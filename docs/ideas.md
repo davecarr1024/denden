@@ -15,7 +15,9 @@ whose sections are given as §, the [post-V1 concept](post-v1-concept.md), given
 as *post-V1*, and the [long-term directions](long-term-directions.md), whose
 sections are given as LT. They explain the ideas at length, partly under [older
 names](design.md#names). The [philosophy](philosophy.md), given as
-*Philosophy*, says what all of them are for.
+*Philosophy*, says what all of them are for. The
+[visual identity](visual-identity.md), given as *Visual identity*, says how Denden
+should look and feel.
 
 ## The Vision
 
@@ -195,7 +197,21 @@ rebuilding what was known. I remain the one who decides what is worth doing. (§
   longest path; knowledge with its versions and sources; views with their use;
   machines with their load. (§18) *Overview and tasks in V2, projects in V4,
   then open*
-- **As interesting to explore as a railway's dispatching office.** (§18) *Open*
+- **A living map.** Tasks appear, branch, and resolve, values travel between them, and
+  a project is a region of activity. Its shape follows from ownership, dependencies,
+  shared knowledge, and time, and not from a layout made by hand. Knowledge that is
+  much used stands out, and so does a decision that holds back a large structure.
+  It is as interesting to explore as a railway's dispatching office. (§18, Visual
+  identity) *Open: the first pages show which parts help*
+- **A visual language.** Each kind of event has its own sign: running, waiting for me,
+  held up, reused, retried, and finished, and later escalation, priority, capacity,
+  values that travel, and what kind of worker does the work. (Visual identity) *A few
+  signs in V2, then open*
+- **Several scales:** all projects, one project, one request, one attempt, and moving
+  between them without losing the place. (Visual identity) *The last two in V2,
+  projects in V4*
+- **Pleasant to leave open** on a second screen, like a model railway that does
+  useful work. (Visual identity) *Open*
 - **Telemetry** in stores made for it, with summaries kept as knowledge.
   Sensitive parts are removed, and raw data is kept for a limited time. (*post-V1*)
   *V5*

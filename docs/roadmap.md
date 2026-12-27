@@ -53,7 +53,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    waiting, and correct findings, or says which are unknown.
 2. Home on a fixed port, with the command line outside the container, a local
    backup and restore, and the rehearsed upgrade.
-3. The overview page and the task page.
+3. The overview page and the task page, with the [few signs](v2.md#watching) that
+   show what each task is doing.
 4. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once
    GitHub shows it as merged, GitHub refuses direct pushes if it can do so and
@@ -68,9 +69,16 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 - I start a drift check at Home and follow it in the browser from start to
   question to result.
 - Automated tests stop a worker in the middle of a task, and see the lost attempt
-  and its replacement appear on an open page. They stop the server, and the page
-  says that its facts are old.
+  and its replacement appear on an open page. They stop the server while one
+  task is lit and a question pulses: the page says that its facts are old, and both
+  signs go out.
 - A test repository whose text contains markup and scripts is shown as plain text.
+- For a prepared set of tasks, one for each sign and mark, the page shows exactly the
+  expected sign and words. A task whose lease has ended is not lit, even before that
+  is recorded, and neither is a parent that handed off. It is lit again when another worker takes it, and the page tells the
+  two attempts apart.
+- A question pulses while it waits for me, and stops when it is answered. With
+  reduced motion it is still shown and does not pulse.
 - For each kind of waiting, the page gives the right reason, including a cap that
   is not used up but too small for the next attempt.
 - The server refuses a request for a page, and one to the API, that names another
