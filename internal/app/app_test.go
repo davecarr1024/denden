@@ -11,6 +11,7 @@ import (
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
@@ -70,6 +71,13 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 			env{config.DatabaseURL: unreachable, config.ListenAddr: occupied.Addr().String()},
 			"listen:",
 		},
+		{
+			"an unknown contract for a person", "serve",
+			env{config.DatabaseURL: unreachable, config.HumanContracts: "no.such.Contract"},
+			`read DENDEN_HUMAN_CONTRACTS: no contract named "no.such.Contract"`,
+		},
+		{"no settings", "work", nil, "set DENDEN_SERVER_URL"},
+		{"nothing it can do", "work", env{config.ServerURL: "http://127.0.0.1:1"}, "this program can fulfil no contracts"},
 		{"address without a port", "healthcheck", env{config.ListenAddr: "localhost"}, "read listen address"},
 		{"nothing listening", "healthcheck", env{config.ListenAddr: ":1"}, "ask for readiness"},
 	} {
@@ -164,7 +172,8 @@ func TestServeRefusesHugeRequests(t *testing.T) {
 	huge := strings.Repeat("x", 5<<20)
 	_, knowledgeErr := server.Knowledge.GetVersion(t.Context(), connect.NewRequest(&knowledgev1.GetVersionRequest{Item: huge}))
 	_, viewsErr := server.Views.ListViews(t.Context(), connect.NewRequest(&viewv1.ListViewsRequest{Contract: huge}))
-	for service, err := range map[string]error{"knowledge": knowledgeErr, "views": viewsErr} {
+	_, tasksErr := server.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: huge}))
+	for service, err := range map[string]error{"knowledge": knowledgeErr, "views": viewsErr, "tasks": tasksErr} {
 		if connect.CodeOf(err) != connect.CodeResourceExhausted {
 			t.Errorf("5 MiB sent to %s = %v, want resource exhausted", service, err)
 		}

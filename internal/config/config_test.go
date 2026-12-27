@@ -5,8 +5,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/davecarr1024/denden/internal/config"
 )
@@ -33,25 +35,30 @@ func TestLoad(t *testing.T) {
 		want config.Config
 	}{
 		{
-			"database from the environment, default address",
+			"database from the environment, defaults for the rest",
 			map[string]string{config.DatabaseURL: "postgres://env"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: ":8080"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: ":8080", HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"database from a file, without its final newline",
 			map[string]string{config.DatabaseURLFile: secretFile(t, "postgres://file\n")},
-			config.Config{DatabaseURL: "postgres://file", ListenAddr: ":8080"},
+			config.Config{DatabaseURL: "postgres://file", ListenAddr: ":8080", HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"chosen address",
 			map[string]string{config.DatabaseURL: "postgres://env", config.ListenAddr: "127.0.0.1:9"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:9"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:9", HumanContracts: []string{}, Lease: 30 * time.Second},
+		},
+		{
+			"contracts for a person, and the shortest lease",
+			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.Lease: "100ms"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: ":8080", HumanContracts: []string{"a.B", "c.D"}, Lease: 100 * time.Millisecond},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			got, err := config.Load(env(test.env))
-			if err != nil || got != test.want {
+			if err != nil || !reflect.DeepEqual(got, test.want) {
 				t.Errorf("Load = %+v, %v; want %+v", got, err, test.want)
 			}
 		})
@@ -77,6 +84,14 @@ func TestLoadRejects(t *testing.T) {
 			"DENDEN_DATABASE_URL_FILE names an empty file",
 		},
 		{"another format", map[string]string{config.DatabaseURL: "host=db"}, "must start with postgres://"},
+		{
+			"lease that is not a duration", map[string]string{config.DatabaseURL: "postgres://env", config.Lease: "30"},
+			`DENDEN_LEASE must be a duration of at least 100ms, not "30"`,
+		},
+		{
+			"lease that is too short", map[string]string{config.DatabaseURL: "postgres://env", config.Lease: "99ms"},
+			`DENDEN_LEASE must be a duration of at least 100ms, not "99ms"`,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -95,5 +110,61 @@ func TestLoadReportsAMissingFile(t *testing.T) {
 	}))
 	if !errors.Is(err, fs.ErrNotExist) || !strings.Contains(err.Error(), config.DatabaseURLFile) {
 		t.Errorf("error = %v, want a missing file named by its setting", err)
+	}
+}
+
+func TestLoadWorker(t *testing.T) {
+	t.Parallel()
+	host, err := os.Hostname()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name string
+		env  map[string]string
+		want config.Worker
+	}{
+		{
+			"named after its host",
+			map[string]string{config.ServerURL: "http://server:8080"},
+			config.Worker{ServerURL: "http://server:8080", Name: host},
+		},
+		{
+			"chosen name",
+			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann"},
+			config.Worker{ServerURL: "https://server", Name: "ann"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := config.LoadWorker(env(test.env))
+			if err != nil || got != test.want {
+				t.Errorf("LoadWorker = %+v, %v; want %+v", got, err, test.want)
+			}
+		})
+	}
+}
+
+func TestLoadWorkerNeedsAServerAddress(t *testing.T) {
+	t.Parallel()
+	for _, url := range []string{"", "server:8080", "ftp://server", "http://", "http://ann:hunter2@server:port"} {
+		_, err := config.LoadWorker(env(map[string]string{config.ServerURL: url}))
+		if err == nil || !strings.Contains(err.Error(), "set DENDEN_SERVER_URL to an address") {
+			t.Errorf("error for %q = %v, want how to set the address", url, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("error %q shows the password", err)
+		}
+	}
+}
+
+func TestAddressHidesSecrets(t *testing.T) {
+	t.Parallel()
+	worker, err := config.LoadWorker(env(map[string]string{config.ServerURL: "https://ann:hunter2@server:8080/?token=hunter2"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := worker.Address(), "https://server:8080"; got != want {
+		t.Errorf("address is %q, want %q", got, want)
 	}
 }

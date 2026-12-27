@@ -9,8 +9,8 @@ The [design](design.md) explains what each layer means.
 | 2. Knowledge | Done | Two racing writers cannot silently overwrite each other. |
 | 3. Views | Done | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
 | 4a. Task rules | Done | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
-| 4b. Distributed tasks | Next | Killing workers and schedulers loses and duplicates nothing. |
-| 4c. Models and humans | Not started | One contract is fulfilled by a program, a model, a person, and a composition. |
+| 4b. Distributed tasks | Done | Killing workers and schedulers loses and duplicates nothing. |
+| 4c. Models and humans | Next | One contract is fulfilled by a program, a model, a person, and a composition. |
 | 4d. End-to-end demo | Not started | Facts and claims are imported from pinned repositories. A question is answered later, with no worker running, and the report arrives. V1 ends here. |
 
 ## Layer 1: Platform
@@ -60,3 +60,18 @@ Delivered:
    timeline when a test fails.
 3. Tests that run random commands against random trees and check that the rules
    in the design always hold.
+
+## Layer 4b: Distributed Tasks
+
+Delivered:
+
+1. `TaskService`, which applies the rules inside PostgreSQL transactions. Any
+   number of servers may run it. Each also ends expired leases, and goes on with
+   tasks that a server with other contract versions had to leave.
+2. `internal/work`, the SDK: typed `Submit`, `Await`, `Bind` and `HandOff`, and a
+   worker that claims tasks, renews leases, and stops cleanly.
+3. `denden work`, which runs a worker. Only the build for the container tests can
+   use it so far, because layer 4c brings the first implementations.
+4. `worktest`, which runs workers against real or simulated schedulers, and
+   container tests of the proof: a killed worker, a paused worker, and a killed
+   server.

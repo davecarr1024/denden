@@ -1,0 +1,657 @@
+//go:build integration
+
+package scheduler_test
+
+import (
+	"context"
+	"errors"
+	"math/rand/v2"
+	"slices"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+)
+
+// start returns two schedulers on one empty database.
+func start(t *testing.T) (left, right server) {
+	t.Helper()
+	pool := dbtest.New(t)
+	return serve(t, pool, lease), serve(t, dbtest.Another(t, pool), lease)
+}
+
+// hasty returns a third scheduler, whose leases have always just expired.
+func (s server) hasty() server { return serve(s.t, s.pool, 0) }
+
+func TestATaskReturnsEverythingItWasGiven(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+
+	submitted := left.submit("job", tt.Study("rail").Cap(100))
+
+	if submitted.SubmittedAt.AsTime().Unix() <= 0 {
+		t.Errorf("submitted at %v, want the time it was stored", submitted.SubmittedAt.AsTime())
+	}
+	input := tt.Study("rail").Request("", nil).Input
+	want := &taskv1.Task{
+		Id: "job", Contract: study, ContractVersion: 1, Input: input, CompleteInput: input, State: tt.Ready,
+		CapMicrodollars: 100, SubmittedAt: submitted.SubmittedAt,
+	}
+	if !proto.Equal(submitted, want) {
+		t.Errorf("submitted {%v}, want {%v}", submitted, want)
+	}
+	if got := right.get("job"); !proto.Equal(got, want) {
+		t.Errorf("stored {%v}, want {%v}", got, want)
+	}
+}
+
+func TestAClaimRecordsWhoIsWorkingAndHowLongItMay(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+
+	claimed, err := left.tryClaim("ann", costing(study, 40))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !proto.Equal(claimed.Lease, &taskv1.Lease{Task: "job", Attempt: 1}) || claimed.LeaseDuration.AsDuration() != lease {
+		t.Errorf("lease is {%v} for %v, want the first attempt for %v", claimed.Lease, claimed.LeaseDuration.AsDuration(), lease)
+	}
+	stored := right.get("job")
+	if !proto.Equal(claimed.Task, stored) {
+		t.Errorf("claimed {%v}, but stored {%v}", claimed.Task, stored)
+	}
+	attempt := stored.Attempts[0]
+	want := &taskv1.Attempt{
+		Number: 1, Worker: "ann", Implementation: "pen", ImplementationVersion: "v2", State: tt.AttemptActive,
+		StartedAt: attempt.StartedAt, Deadline: attempt.Deadline, ReservedMicrodollars: 40,
+	}
+	if !proto.Equal(attempt, want) || attempt.Deadline.AsTime().Sub(attempt.StartedAt.AsTime()) != lease {
+		t.Errorf("attempt is {%v}, want {%v} with a deadline after %v", attempt, want, lease)
+	}
+}
+
+func TestRenewingMovesTheDeadline(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	held := left.claim("job", offer(look))
+	before := left.get("job").Attempts[0].Deadline.AsTime()
+
+	renewed, err := right.tryRenew(held)
+
+	if err != nil || renewed.LeaseDuration.AsDuration() != lease {
+		t.Fatalf("renewed {%v}, %v; want %v more", renewed, err, lease)
+	}
+	if after := left.get("job").Attempts[0].Deadline.AsTime(); !after.After(before) {
+		t.Errorf("the deadline moved from %v to %v, want later", before, after)
+	}
+}
+
+func TestAnyServerCanContinueWhatAnotherBegan(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail"))
+	job := right.claim("job", offer(study))
+	left.submitChild(job, "facts", tt.Look("rail"))
+	right.submitChild(job, "report", tt.Draft("plain").Fill("sources", "facts"))
+	left.finish(job, handOff("report"))
+	facts := right.claim("job/facts", offer(look), offer(draft))
+	left.finish(facts, note("fact"))
+	report := right.claim("job/report", offer(look), offer(draft))
+	left.finish(report, note("report"))
+
+	right.expectNote("job", "report")
+	right.expectHistory("job",
+		"job blocked", "job ready", "job running",
+		"job/facts blocked", "job/facts ready", "job/report blocked", "job handed_off",
+		"job/facts running", "job/facts succeeded", "job/report ready",
+		"job/report running", "job/report succeeded", "job succeeded")
+}
+
+func TestHistoryBelongsToOneTree(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("one", tt.Look("rail"))
+	left.submit("two", tt.Look("rail"))
+	left.expectHistory("one", "one blocked", "one ready")
+}
+
+func TestARepeatedRequestReturnsWhatTheFirstDid(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	first := left.submit("job", tt.Look("rail"))
+	if again := right.submit("job", tt.Look("rail")); !proto.Equal(again, first) {
+		t.Errorf("submitting again returned {%v}, want {%v}", again, first)
+	}
+	held := left.claim("job", offer(look))
+	finished := left.finish(held, note("fact"))
+	if again := right.finish(held, note("fact")); !proto.Equal(again, finished) {
+		t.Errorf("finishing again returned {%v}, want {%v}", again, finished)
+	}
+	left.expectHistory("job", "job blocked", "job ready", "job running", "job succeeded")
+}
+
+func TestCancellingStopsATree(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail"))
+	job := left.claim("job", offer(study))
+	left.submitChild(job, "facts", tt.Look("rail"))
+
+	response, err := right.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: "job", Reason: "rain"}))
+
+	if err != nil || response.Msg.Task.GetState() != tt.Cancelled || response.Msg.Task.GetId() != "job" {
+		t.Errorf("cancelled {%v}, %v; want the job, cancelled", response, err)
+	}
+	left.expectState("job/facts", tt.Cancelled)
+	left.claim("", offer(look))
+}
+
+func TestAPersonAnswersWhatNoWorkerMayClaim(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("ask", tt.Review("draft"))
+	right.claim("", offer(review))
+
+	answered, err := right.tryAnswer("ask", tt.No)
+
+	if err != nil || answered.State != tt.Succeeded || !proto.Equal(answered.Outcome.GetValue(), tt.Pack(tt.No)) {
+		t.Errorf("answered {%v}, %v; want success with a no", answered, err)
+	}
+	if stored := left.get("ask"); !stored.Human || !proto.Equal(stored, answered) {
+		t.Errorf("stored {%v}, want {%v}", stored, answered)
+	}
+}
+
+func TestAClaimTakesTheOldestTaskItCan(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("foreign", tt.Study("rail"))
+	rewrite(t, left.pool, "foreign", otherVersion)
+	left.submit("postponed", tt.Study("rail"))
+	left.finish(left.claim("postponed", offer(study)), postpone(time.Hour))
+	left.submit("poor", tt.Study("rail").Cap(9))
+	left.submit("z-older", tt.Study("rail").Cap(10))
+	left.submit("a-newer", tt.Study("rail").Cap(10))
+
+	right.claim("", offer(look))
+	right.claim("z-older", costing(study, 10))
+	right.claim("a-newer", costing(study, 10))
+	right.claim("", costing(study, 10))
+	right.claim("poor", costing(study, 9))
+	right.claim("")
+}
+
+// Looking for work happens often, so it must not lock trees in vain.
+func TestAClaimDoesNotTouchTasksItCannotHave(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("postponed", tt.Study("rail"))
+	left.finish(left.claim("postponed", offer(study)), postpone(time.Hour))
+	left.submit("person", tt.Review("draft"))
+	left.submit("foreign", tt.Look("rail"))
+	rewrite(t, left.pool, "foreign", otherVersion)
+	watched := serve(t, dbtest.Breaking(t, left.pool, "begin"), lease)
+
+	watched.claim("", offer(study), offer(review), offer(look))
+}
+
+func TestAPostponedTaskIsClaimedOnceItsTimeComes(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("job", tt.Study("rail"))
+	left.finish(left.claim("job", offer(study)), postpone(time.Hour))
+	left.claim("", offer(study))
+
+	rewrite(t, left.pool, "job", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+
+	left.claim("job", offer(study))
+}
+
+func TestATaskOfAnotherVersionIsLeftToAnotherServer(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("foreign", tt.Look("rail"))
+	rewrite(t, left.pool, "foreign", otherVersion)
+	left.submit("job", tt.Look("sea"))
+	newer := offer(look)
+	newer.ContractVersion = 7
+
+	left.claim("", newer)
+	left.expectState("foreign", tt.Ready)
+	left.claim("job", offer(look))
+}
+
+// While servers are being replaced, the one that sees the last dependency
+// succeed may lack the version of the task that waits for it.
+func TestATaskThatOneServerCannotUnblockIsUnblockedByAnother(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail"))
+	job := left.claim("job", offer(study))
+	left.submitChild(job, "facts", tt.Look("rail"))
+	left.submitChild(job, "text", tt.Draft("plain").Fill("sources", "facts"))
+	rewrite(t, left.pool, "job/text", otherVersion)
+	left.finish(left.claim("job/facts", offer(look)), note("seen"))
+	left.expectState("job/text", tt.Blocked)
+	stored := contents(t, left.pool)
+	left.expire()
+	left.expectContents(stored) // A server without the version leaves it alone.
+
+	rewrite(t, left.pool, "job/text", func(stored *taskv1.Task) { stored.ContractVersion = 1 })
+	right.expire()
+
+	left.expectState("job/text", tt.Ready)
+	stored = contents(t, left.pool)
+	left.expire()
+	left.expectContents(stored)
+}
+
+func TestAValueMadeBeforeARetirementIsNotReused(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("first", tt.Look("rail"))
+	left.submit("second", tt.Look("rail"))
+	first, second := left.claim("first", offer(look)), left.claim("second", offer(look))
+	left.finish(first, note("wrong"))
+	if _, err := left.pool.Exec(t.Context(), "UPDATE views SET retired_at = clock_timestamp(), retired_reason = 'wrong'"); err != nil {
+		t.Fatal(err)
+	}
+
+	left.finish(second, note("wrong again"))
+
+	left.expectNote("second", "wrong again")
+	left.expectViews(look, "wrong")
+	left.submit("third", tt.Look("rail"))
+	history := left.history("third")
+	if why := history[len(history)-1].Why; why != "its input is complete, and view 1 was retired" {
+		t.Errorf("third is ready because %q", why)
+	}
+}
+
+// A worker may offer several versions of a contract, or a cheap and a costly
+// way to fulfil one.
+func TestEveryOfferCounts(t *testing.T) {
+	t.Parallel()
+	other := offer(study)
+	other.ContractVersion = 7
+	for name, offers := range map[string][]*taskv1.Offer{
+		"usable first":  {offer(study), other, costing(study, 10)},
+		"usable last":   {costing(study, 10), other, offer(study)},
+		"usable middle": {other, offer(study), costing(study, 10)},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			left, _ := start(t)
+			left.submit("job", tt.Study("rail"))
+			left.claim("job", offers...)
+		})
+	}
+}
+
+func TestListingFilters(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("b", tt.Study("rail"))
+	b := left.claim("b", offer(study))
+	left.submitChild(b, "review", tt.Review("draft"))
+	left.submitChild(b, "facts", tt.Look("rail"))
+	left.submit("a", tt.Look("rail"))
+	left.submit("c", tt.Review("draft"))
+	if _, err := left.tryAnswer("c", tt.Yes); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, test := range []struct {
+		name   string
+		filter *taskv1.ListRequest
+		want   []string
+	}{
+		{"everything, oldest first", &taskv1.ListRequest{}, []string{"b", "b/review", "b/facts", "a", "c"}},
+		{"one tree", &taskv1.ListRequest{Root: "b"}, []string{"b", "b/review", "b/facts"}},
+		{"one state", &taskv1.ListRequest{State: tt.Ready}, []string{"b/review", "b/facts", "a"}},
+		{"waiting for a person", &taskv1.ListRequest{WaitingForPerson: true}, []string{"b/review"}},
+		{"only roots", &taskv1.ListRequest{Roots: true}, []string{"b", "a", "c"}},
+		{"every filter must match", &taskv1.ListRequest{Roots: true, State: tt.Ready}, []string{"a"}},
+		{"no match", &taskv1.ListRequest{Root: "b/facts"}, []string{}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := right.in(t).list(test.filter); !slices.Equal(got, test.want) {
+				t.Errorf("listed %q, want %q", got, test.want)
+			}
+		})
+	}
+}
+
+func TestRefusalsSayWhatIsWrong(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	held := left.claim("job", offer(look))
+	left.submit("done", tt.Look("sea"))
+	left.finish(left.claim("done", offer(look)), note("fact"))
+
+	const invalid, notFound, conflict = connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodeFailedPrecondition
+	missing := calls(right, "missing")
+	for _, test := range []struct {
+		name string
+		call func() error
+		code connect.Code
+		want string
+	}{
+		{"get a missing task", missing["get"], notFound, `no task "missing"`},
+		{"history of a missing task", missing["history"], notFound, `no root task "missing"`},
+		{"cancel a missing task", missing["cancel"], notFound, `no task "missing"`},
+		{"answer a missing task", missing["answer"], notFound, `no task "missing"`},
+		{"renew a missing task", missing["renew"], notFound, `no task "missing"`},
+		{"finish a missing task", missing["finish"], notFound, `no task "missing"`},
+		{"report usage of a missing task", missing["report usage"], notFound, `no attempt 1 of "missing"`},
+		{"submit under a missing task", missing["submit"], notFound, `no task "missing"`},
+		{"finish without a lease", func() error { _, err := right.tryFinish(nil, note("x")); return err }, notFound, `no task ""`},
+		{"renew without a lease", func() error { _, err := right.tryRenew(nil); return err }, notFound, `no task ""`},
+		{"answer a worker's task", func() error { _, err := right.tryAnswer("job", tt.Yes); return err }, invalid, "not waiting for a person"},
+		{"finish without a result", func() error { _, err := right.tryFinish(held, &taskv1.FinishRequest{}); return err }, invalid, "finishing needs a result"},
+		{"report a negative cost", func() error { return right.tryReportUsage(held, -1) }, invalid, "cannot be negative"},
+		{"submit something else", func() error { _, err := right.trySubmit(tt.Look("x").Request("job", nil)); return err }, conflict, "asks for something else"},
+		{"finish twice", func() error {
+			_, err := right.tryFinish(&taskv1.Lease{Task: "done", Attempt: 1}, note("other"))
+			return err
+		}, conflict, "attempt 1 of done is over"},
+		{"offer to spend what is not permitted", func() error {
+			left.submit("free", tt.Look("moon"))
+			_, err := right.tryClaim("ann", costing(look, 1))
+			return err
+		}, invalid, "does not permit spending"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			expectError(t, test.call(), test.code, test.want)
+		})
+	}
+}
+
+// randomKey returns text that does not compress, because PostgreSQL compresses
+// text before it applies some of its limits.
+func randomKey(length int) string {
+	letters := make([]byte, length)
+	for i := range letters {
+		letters[i] = byte('a' + rand.IntN(26))
+	}
+	return string(letters)
+}
+
+func TestTheLongestIDIsStored(t *testing.T) {
+	t.Parallel()
+	const longestKey, deepest = 60, 16
+	left, _ := start(t)
+	var owner *taskv1.Lease
+	for range deepest {
+		submitted := left.submitChild(owner, randomKey(longestKey), tt.Study("rail"))
+		owner = left.claim(submitted.Id, offer(study))
+	}
+	left.expectState(owner.Task, tt.Running)
+}
+
+func TestARefusedRequestStoresNothing(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	long := randomKey(10_000)
+	empty := contents(t, left.pool)
+
+	for name, request := range map[string]*taskv1.SubmitRequest{
+		"no key":           tt.Look("rail").Request("", nil),
+		"invalid key":      tt.Look("rail").Request("Upper", nil),
+		"huge key":         tt.Look("rail").Request(long, nil),
+		"unknown contract": tt.Any("no.such.Contract", tt.Note("x")).Request("job", nil),
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := left.trySubmit(request)
+			expectError(t, err, connect.CodeInvalidArgument, "")
+		})
+	}
+	for _, owner := range []string{"missing", long} {
+		if _, err := left.trySubmit(tt.Look("rail").Request("job", &taskv1.Lease{Task: owner, Attempt: 1})); err == nil {
+			t.Error("a task without an owner was accepted")
+		}
+	}
+	left.expectContents(empty)
+}
+
+func TestAnExpiredAttemptCannotAct(t *testing.T) {
+	t.Parallel()
+	for name, act := range map[string]func(server, *taskv1.Lease) error{
+		"finish": func(s server, held *taskv1.Lease) error { _, err := s.tryFinish(held, note("late")); return err },
+		"renew":  func(s server, held *taskv1.Lease) error { _, err := s.tryRenew(held); return err },
+		"submit": func(s server, held *taskv1.Lease) error {
+			_, err := s.trySubmit(tt.Look("sea").Request("child", held))
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			left, right := start(t)
+			left.submit("job", tt.Study("rail"))
+			held := left.hasty().claim("job", offer(study))
+
+			expectError(t, act(right, held), connect.CodeFailedPrecondition, "attempt 1 of job is over")
+
+			// The expiry is saved although the command that noticed it is refused.
+			left.expectHistory("job", "job blocked", "job ready", "job running", "job ready")
+			stored := left.get("job")
+			if stored.State != tt.Ready || stored.Attempts[0].State != tt.AttemptExpired {
+				t.Errorf("stored {%v}, want it ready after an expired attempt", stored)
+			}
+		})
+	}
+}
+
+func TestUsageCanBeReportedAfterAnAttemptExpired(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	held := left.hasty().claim("job", costing(study, 40))
+
+	if err := right.tryReportUsage(held, 25); err != nil {
+		t.Fatal(err)
+	}
+
+	attempt := left.get("job").Attempts[0]
+	if attempt.State != tt.AttemptExpired || attempt.Usage.GetMicrodollars() != 25 {
+		t.Errorf("attempt is {%v}, want it expired at a cost of 25", attempt)
+	}
+}
+
+func TestExpiringLeasesFreesOnlyWhatRanOut(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	for _, key := range []string{"late-1", "late-2"} {
+		left.submit(key, tt.Look("rail"))
+		left.hasty().claim(key, offer(look))
+	}
+	left.submit("live", tt.Look("rail"))
+	left.claim("live", offer(look))
+
+	for _, s := range []server{left, right} {
+		if err := s.ExpireLeases(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	left.expectState("live", tt.Running)
+	for _, key := range []string{"late-1", "late-2"} {
+		left.expectHistory(key, key+" blocked", key+" ready", key+" running", key+" ready")
+	}
+}
+
+func TestOneUnreadableTreeDoesNotStopExpiry(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	keys := []string{"a", "b", "c"}
+	for _, key := range keys {
+		left.submit(key, tt.Look("rail"))
+		left.hasty().claim(key, offer(look))
+	}
+	for _, key := range []string{"a", "c"} {
+		if _, err := left.pool.Exec(t.Context(), `UPDATE tasks SET record = '\xff' WHERE id = $1`, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	err := left.ExpireLeases(t.Context())
+
+	for _, key := range []string{"a", "c"} {
+		expectError(t, err, connect.CodeUnknown, "expire leases of "+key+": load tasks")
+	}
+	left.expectState("b", tt.Ready)
+}
+
+func TestWatchExpiresLeasesAgainAndAgain(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	ctx, stop := context.WithCancel(t.Context())
+	stopped := background(t, func() error { right.Watch(ctx, time.Millisecond); return nil })
+
+	for _, key := range []string{"first", "second"} {
+		left.submit(key, tt.Look("rail"))
+		left.hasty().claim(key, offer(look))
+		eventually.Within(t, limit, key+" to be ready again", func() error {
+			if left.get(key).State != tt.Ready {
+				return errors.New("still running")
+			}
+			return nil
+		})
+	}
+
+	stop()
+	_ = stopped()
+}
+
+func TestAReusableSuccessIsReusedByAnotherTree(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("first", tt.Look("rail"))
+	left.finish(left.claim("first", offer(look)), note("fact"))
+
+	stored := left.views(look)
+	if len(stored) != 1 {
+		t.Fatalf("stored views %v, want one", stored)
+	}
+	want := &viewv1.View{
+		Id: stored[0].Id, Contract: look, ContractVersion: 1, StoredAt: stored[0].StoredAt,
+		Input: tt.Look("rail").Request("", nil).Input, Value: tt.Pack(tt.Note("fact")),
+		Producer: &viewv1.Producer{Implementation: "pen", Version: "v2"},
+	}
+	if !proto.Equal(stored[0], want) {
+		t.Errorf("stored {%v}, want {%v}", stored[0], want)
+	}
+
+	reused := right.submit("second", tt.Look("rail"))
+	if reused.State != tt.Succeeded || reused.ReusedView != want.Id || len(reused.Attempts) != 0 {
+		t.Errorf("the second task is {%v}, want it to have reused view %d", reused, want.Id)
+	}
+	right.expectNote("second", "fact")
+	right.expectViews(look, "fact")
+	if other := right.submit("third", tt.Look("sea")); other.State != tt.Ready {
+		t.Errorf("another question is %s, want ready", other.State)
+	}
+}
+
+func TestAForwardedValueIsReusedByAnotherTree(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	job := left.claim("job", offer(look))
+	left.submitChild(job, "draft", tt.Draft("plain"))
+	left.finish(job, handOff("draft"))
+	left.finish(left.claim("job/draft", offer(draft)), note("story"))
+
+	// Both questions now have an answer.
+	left.expectViews(look, "story")
+	left.expectViews(draft, "story")
+	if reused := right.submit("again", tt.Look("rail")); reused.State != tt.Succeeded || reused.ReusedView == 0 {
+		t.Errorf("the same question is {%v}, want a reused view", reused)
+	}
+	right.expectNote("again", "story")
+}
+
+func TestATaskReusesAViewOnceItsInputIsComplete(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	for _, key := range []string{"first", "second"} {
+		left.submit(key, tt.Study("rail"))
+		job := left.claim(key, offer(study))
+		left.submitChild(job, "facts", tt.Study("rail"))
+		left.submitChild(job, "draft", tt.Draft("plain").Fill("sources", "facts"))
+		left.finish(left.claim(key+"/facts", offer(study)), note("fact"))
+		if key == "first" {
+			left.finish(left.claim("first/draft", offer(draft)), note("story"))
+		}
+	}
+	right.expectNote("second/draft", "story")
+	right.expectViews(draft, "story")
+}
+
+func TestOnlyReusableSuccessesBecomeViews(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("study", tt.Study("rail"))
+	left.finish(left.claim("study", offer(study)), note("fact"))
+	left.submit("failed", tt.Look("rail"))
+	left.finish(left.claim("failed", offer(look)), &taskv1.FinishRequest{Result: &taskv1.FinishRequest_Failure{
+		Failure: &taskv1.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no map"},
+	}})
+
+	left.expectViews(study)
+	left.expectViews(look)
+	if again := right.submit("again", tt.Study("rail")); again.State != tt.Ready {
+		t.Errorf("a question that forbids reuse is %s, want ready", again.State)
+	}
+}
+
+func TestATaskKeepsItsOwnValueWhenAnotherIsAlreadyStored(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("one", tt.Look("rail"))
+	right.submit("two", tt.Look("rail"))
+	one, two := left.claim("one", offer(look)), right.claim("two", offer(look))
+
+	left.finish(one, note("first"))
+	right.finish(two, note("second"))
+
+	left.expectNote("one", "first")
+	left.expectNote("two", "second")
+	left.expectViews(look, "first")
+}
+
+// A server that has another version of a contract can finish the task that took
+// over, but leaves the value and its view to a server that has the version.
+func TestAValueWaitsForAServerWithItsContractVersion(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	job := left.claim("job", offer(look))
+	left.submitChild(job, "draft", tt.Draft("plain"))
+	left.finish(job, handOff("draft"))
+	child := left.claim("job/draft", offer(draft))
+	rewrite(t, left.pool, "job", otherVersion)
+
+	right.finish(child, note("story"))
+
+	right.expectViews(draft, "story")
+	right.expire()
+	right.expectState("job", tt.HandedOff)
+	right.expectViews(look)
+
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) { job.ContractVersion = 1 })
+	left.expire()
+	left.expectNote("job", "story")
+	left.expectViews(look, "story")
+}

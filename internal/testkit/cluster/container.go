@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
@@ -63,6 +65,31 @@ func (c *Container) StartedAt() time.Time {
 	return c.state().StartedAt
 }
 
+// Pause freezes the process without telling it, as a suspended machine would.
+// The container must be resumed before the test ends.
+func (c *Container) Pause() {
+	c.t.Helper()
+	c.docker("pause", c.id)
+}
+
+// Resume continues a paused process, which does not know that time has passed.
+func (c *Container) Resume() {
+	c.t.Helper()
+	c.docker("unpause", c.id)
+}
+
+// WaitForLog waits until the container has written one of some texts.
+func (c *Container) WaitForLog(texts ...string) {
+	c.t.Helper()
+	eventually.Within(c.t, readyLimit, c.name+" to log "+strings.Join(texts, " or "), func() error {
+		logs, err := docker("logs", c.id)
+		if err == nil && !slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(logs, text) }) {
+			err = errors.New("it has not")
+		}
+		return err
+	})
+}
+
 func (c *Container) docker(args ...string) {
 	c.t.Helper()
 	if _, err := docker(args...); err != nil {
@@ -112,6 +139,13 @@ func (s *Server) Knowledge() knowledgev1connect.KnowledgeServiceClient {
 func (s *Server) Views() viewv1connect.ViewServiceClient {
 	s.t.Helper()
 	return viewv1connect.NewViewServiceClient(client, s.mustURL())
+}
+
+// Tasks returns a client for the server's TaskService. Get a new one after a
+// restart, because the address changes.
+func (s *Server) Tasks() taskv1connect.TaskServiceClient {
+	s.t.Helper()
+	return taskv1connect.NewTaskServiceClient(client, s.mustURL())
 }
 
 // WaitReady waits until the server says it is ready.

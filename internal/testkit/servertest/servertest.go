@@ -6,11 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"testing"
 	"time"
 
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
@@ -37,6 +39,8 @@ type Server struct {
 	Knowledge knowledgev1connect.KnowledgeServiceClient
 	// Views calls the server's ViewService.
 	Views viewv1connect.ViewServiceClient
+	// Tasks calls the server's TaskService.
+	Tasks taskv1connect.TaskServiceClient
 	// Logs holds everything the server has logged.
 	Logs *Logs
 
@@ -49,7 +53,8 @@ type Server struct {
 // Start runs `denden serve` on a free local port and returns once it listens.
 // It does not need a usable database; call WaitReady when the test does. The
 // server stops when the test ends, and its logs are printed if the test failed.
-func Start(t testing.TB, databaseURL string) *Server {
+// Settings are added to its environment.
+func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Server {
 	t.Helper()
 	// Not t.Context, which ends before cleanup can stop the server.
 	ctx, cancel := context.WithCancel(context.Background())
@@ -65,6 +70,9 @@ func Start(t testing.TB, databaseURL string) *Server {
 		config.DatabaseURL: databaseURL,
 		config.ListenAddr:  "127.0.0.1:0",
 	}
+	for _, more := range settings {
+		maps.Copy(environment, more)
+	}
 	go func() {
 		defer close(s.exited)
 		s.code = app.Run(ctx, []string{"serve"}, func(key string) string { return environment[key] }, s.Logs)
@@ -73,6 +81,7 @@ func Start(t testing.TB, databaseURL string) *Server {
 	s.URL = "http://" + s.waitForAddress()
 	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL)
 	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL)
+	s.Tasks = taskv1connect.NewTaskServiceClient(http.DefaultClient, s.URL)
 	return s
 }
 

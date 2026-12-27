@@ -19,3 +19,20 @@ services:
     build:
       args:
         GO_BUILD_FLAGS: ${GO_BUILD_FLAGS:?set it to the coverage flags for go build}
+    environment:
+      GOCOVERDIR: /coverage
+      DENDEN_HUMAN_CONTRACTS: denden.testing.v1.WritingService.Review
+      DENDEN_LEASE: 5s
+
+  # Fulfils the contracts for testing. See internal/testkit/clusterwork.
+  worker:
+    <<: *coverage
+    pull_policy: never
+    command: ["work"]
+    environment:
+      GOCOVERDIR: /coverage
+      DENDEN_SERVER_URL: http://server:8080
+    depends_on:
+      server:
+        condition: service_healthy
+    stop_grace_period: 15s

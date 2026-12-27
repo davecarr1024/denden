@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+package denden.task.v1;
+
+import "denden/task/v1/task.proto";
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/task/v1;taskv1";
+
+// TaskService is the scheduler. Every command may be repeated safely, except
+// Claim: a claim whose answer is lost simply expires.
+service TaskService {
+  // Submit adds a task, or returns the one an equal request already added.
+  rpc Submit(SubmitRequest) returns (SubmitResponse);
+  // Get returns a task as it is now.
+  rpc Get(GetRequest) returns (GetResponse);
+  // List returns matching tasks, oldest first.
+  rpc List(ListRequest) returns (ListResponse);
+  // History returns every transition of a root task and its descendants.
+  rpc History(HistoryRequest) returns (HistoryResponse);
+  // Cancel stops a task and everything below it.
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+  // Answer fulfils a task that waits for a person.
+  rpc Answer(AnswerRequest) returns (AnswerResponse);
+  // Claim starts an attempt at a task that matches one of the offers.
+  rpc Claim(ClaimRequest) returns (ClaimResponse);
+  // Renew gives an attempt more time.
+  rpc Renew(RenewRequest) returns (RenewResponse);
+  // Finish ends an attempt with its result.
+  rpc Finish(FinishRequest) returns (FinishResponse);
+  // ReportUsage records what an attempt cost, even after it has ended.
+  rpc ReportUsage(ReportUsageRequest) returns (ReportUsageResponse);
+}
+
+message GetRequest {
+  string id = 1;
+}
+
+message GetResponse {
+  Task task = 1;
+}
+
+message ListRequest {
+  // Each filter that is set must match.
+  string root = 1;
+  State state = 2;
+  // Only tasks that wait for a person.
+  bool waiting_for_person = 3;
+  // Only root tasks.
+  bool roots = 4;
+}
+
+message ListResponse {
+  repeated Task tasks = 1;
+}
+
+message HistoryRequest {
+  string root = 1;
+}
+
+message HistoryResponse {
+  repeated Transition transitions = 1;
+}
+
+message CancelRequest {
+  string id = 1;
+  string reason = 2;
+}
+
+message CancelResponse {
+  Task task = 1;
+}
+
+message AnswerRequest {
+  string id = 1;
+  string by = 2;
+  google.protobuf.Any value = 3;
+  // The version of the contract that the caller was built with.
+  int32 contract_version = 4;
+}
+
+message AnswerResponse {
+  Task task = 1;
+}
+
+message ClaimRequest {
+  string worker = 1;
+  repeated Offer offers = 2;
+}
+
+message ClaimResponse {
+  // Unset if there is nothing to do now.
+  Task task = 1;
+  Lease lease = 2;
+  // How long the lease lasts from now. It is a duration because the clocks of
+  // workers and the database may differ.
+  google.protobuf.Duration lease_duration = 3;
+}
+
+message RenewRequest {
+  Lease lease = 1;
+}
+
+message RenewResponse {
+  google.protobuf.Duration lease_duration = 1;
+}
+
+message FinishResponse {
+  Task task = 1;
+}
+
+message ReportUsageRequest {
+  Lease lease = 1;
+  Usage usage = 2;
+}
+
+message ReportUsageResponse {}

@@ -1,5 +1,5 @@
 // Package cluster runs Denden in real containers for tests: PostgreSQL and any
-// number of servers, each of which a test can kill, stop, and start again.
+// number of servers and workers, each of which a test can kill, stop, and start again.
 //
 // Every cluster is its own Docker Compose project, so tests can run in
 // parallel. The containers write coverage data to DENDEN_COVER_DIR if it is
@@ -38,19 +38,26 @@ func projectPrefix() string {
 // Option changes how a cluster is started.
 type Option func(*options)
 
-type options struct{ servers int }
+type options struct{ servers, workers int }
 
 // Servers sets how many copies of the server run. The default is one.
 func Servers(n int) Option {
 	return func(o *options) { o.servers = n }
 }
 
+// Workers sets how many workers run. They do what clusterwork says. The default
+// is none.
+func Workers(n int) Option {
+	return func(o *options) { o.workers = n }
+}
+
 // Cluster is a running set of containers, bound to the test that uses it.
 type Cluster struct {
 	t        testing.TB
 	compose  compose
-	size     int      // how many servers there are
+	size     options
 	servers  []string // container IDs
+	workers  []string // container IDs
 	database string   // container ID
 }
 
@@ -73,7 +80,7 @@ func Start(t testing.TB, opts ...Option) *Cluster {
 	slots <- struct{}{}
 	t.Cleanup(func() { <-slots })
 
-	c := &Cluster{t: t, size: o.servers, compose: compose{
+	c := &Cluster{t: t, size: o, compose: compose{
 		project:  projectPrefix() + strings.ToLower(rand.Text()[:8]),
 		coverDir: coverDir,
 	}}
@@ -86,10 +93,13 @@ func Start(t testing.TB, opts ...Option) *Cluster {
 func (c *Cluster) up() {
 	c.t.Helper()
 	c.must(c.compose.run(startLimit, "up", "--detach", "--no-build", "--wait",
-		"--scale", fmt.Sprintf("server=%d", c.size)))
-	c.servers = nil
-	for i := range c.size {
+		"--scale", fmt.Sprintf("server=%d", c.size.servers), "--scale", fmt.Sprintf("worker=%d", c.size.workers)))
+	c.servers, c.workers = nil, nil
+	for i := range c.size.servers {
 		c.servers = append(c.servers, c.containerID("server", i+1))
+	}
+	for i := range c.size.workers {
+		c.workers = append(c.workers, c.containerID("worker", i+1))
 	}
 	c.database = c.containerID("postgres", 1)
 }
@@ -113,6 +123,9 @@ func (c *Cluster) For(t testing.TB) *Cluster {
 		lent.Server(i + 1).Start()
 	}
 	lent.WaitReady()
+	for i := range lent.workers {
+		lent.Worker(i + 1).Start()
+	}
 	return &lent
 }
 
@@ -123,6 +136,28 @@ func (c *Cluster) Server(n int) *Server {
 		c.t.Fatalf("there is no server %d: the cluster has %d", n, len(c.servers))
 	}
 	return &Server{Container{t: c.t, id: c.servers[n-1], name: fmt.Sprintf("server %d", n)}}
+}
+
+// Worker returns one worker, counting from 1.
+func (c *Cluster) Worker(n int) *Container {
+	c.t.Helper()
+	if n < 1 || n > len(c.workers) {
+		c.t.Fatalf("there is no worker %d: the cluster has %d", n, len(c.workers))
+	}
+	return &Container{t: c.t, id: c.workers[n-1], name: fmt.Sprintf("worker %d", n)}
+}
+
+// WorkerNamed returns the worker that calls itself by a name. Workers use the
+// name of their host, which is the start of the container's ID.
+func (c *Cluster) WorkerNamed(name string) *Container {
+	c.t.Helper()
+	for i, id := range c.workers {
+		if name != "" && strings.HasPrefix(id, name) {
+			return c.Worker(i + 1)
+		}
+	}
+	c.t.Fatalf("no worker is named %q", name)
+	return nil
 }
 
 // Database returns the PostgreSQL container.

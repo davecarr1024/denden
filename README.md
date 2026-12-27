@@ -9,8 +9,9 @@ in Docker, and is built so that it can move to Kubernetes later.
 
 **Status:** the first three layers, Platform, Knowledge and Views, work. Programs
 can store versioned knowledge through the API, and reuse values derived from it.
-The rules of the fourth, Tasks, work in memory; a scheduler and workers that
-follow them are next. Nothing here is useful by itself yet.
+The scheduler and workers of the fourth, Tasks, work too, and survive killed
+containers. Their first real use, finding outdated claims about projects, is
+next. Nothing here is useful by itself yet.
 
 ## Run It
 

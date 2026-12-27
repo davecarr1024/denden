@@ -480,15 +480,15 @@ func TestStoredTasksUnderAnotherContractVersion(t *testing.T) {
 
 	s.Rewrite("job/look", otherVersion)
 	job.Refused(task.Conflict, why).Submit("draft", tt.Draft("plain").Fill("subject", "look"))
-	job.Refused(task.Conflict, why).HandOff("look")
+	job.Refused(task.Elsewhere, why).HandOff("look")
 	s.Rewrite("job/person", otherVersion)
 	s.Refused(task.Conflict, why).Answer("job/person", "dave", tt.Yes)
 	s.Rewrite("job", otherVersion)
 	job.Refused(task.Conflict, why).Submit("other", tt.Look("road"))
-	job.Refused(task.Conflict, why).HandOff("look")
+	job.Refused(task.Elsewhere, why).HandOff("look")
 
 	// The value cannot be checked here, but another server may know how.
-	job.Refused(task.Conflict, why).Return(tt.Note("unchecked"))
+	job.Refused(task.Elsewhere, why).Return(tt.Note("unchecked"))
 	s.ExpectState(tt.Running, "job")
 	if task.NewTree(s.Tasks()...).Stalled(s.Task("job")) {
 		t.Error("a running task counts as stalled, but its worker can still finish it")
@@ -625,6 +625,32 @@ func TestATaskOfAnotherVersionTakesItsHeirsValueLater(t *testing.T) {
 	}
 }
 
+// Work that another server had to leave is caught up on before leases are
+// looked at, so an attempt that nobody needs any more is cancelled, not expired.
+func TestCatchingUpComesBeforeExpiry(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	job := startJob(s)
+	job.Submit("look", tt.Look("rail"))
+	job.Submit("draft", tt.Draft("plain").Fill("sources", "look"))
+	job.Submit("slow", tt.Look("road"))
+	job.Submit("heir", tt.Draft("plain").Fill("subject", "draft").Fill("sources", "slow"))
+	job.HandOff("heir")
+	s.Rewrite("job/draft", otherVersion)
+	complete(s, "job/look", "seen")
+	s.Claim("job/slow")
+
+	s.Rewrite("job/draft", func(t *taskv1.Task) {
+		t.ContractVersion, t.Input.TypeUrl = 1, "type.googleapis.com/no.longer.Here"
+	})
+	s.Advance(tt.Lease)
+
+	s.ExpectState(tt.Failed, "job")
+	if attempt := s.Task("job/slow").Attempts[0]; attempt.State != tt.AttemptCancelled {
+		t.Errorf("the attempt that was no longer needed is %s", attempt.State)
+	}
+}
+
 func TestAReusedValueDoesNotShareMemoryWithItsView(t *testing.T) {
 	t.Parallel()
 	tree, stored := task.NewTree(), tt.Pack(tt.Note("known"))
@@ -680,7 +706,7 @@ func TestStoredTasksOfUnknownContracts(t *testing.T) {
 	job.Submit("gone", tt.Study("x"))
 	s.Rewrite("job/gone", func(t *taskv1.Task) { t.Contract = "no.longer.Here" })
 	s.Refused(task.Conflict, "no contract named").Claim("job/gone")
-	job.Refused(task.Conflict, "no contract named").HandOff("gone")
+	job.Refused(task.Elsewhere, "no contract named").HandOff("gone")
 	s.Rewrite("job/draft", func(t *taskv1.Task) { t.Input.TypeUrl = "type.googleapis.com/no.longer.Here" })
 	complete(s, "job/look", "seen")
 	s.ExpectFailure("job/draft", invalidInput, "", "no.longer.Here")

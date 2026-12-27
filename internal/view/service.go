@@ -44,14 +44,12 @@ func (s *Service) FindView(ctx context.Context, req *connect.Request[viewv1.Find
 	if !d.Reusable {
 		return connect.NewResponse(&viewv1.FindViewResponse{Finding: viewv1.Finding_FINDING_NOT_ALLOWED}), nil
 	}
-	// A reusable view sorts before every retired one.
-	found, err := one(ctx, s.pool, `SELECT `+columns+` FROM views WHERE fingerprint = $1
-		ORDER BY retired_at IS NOT NULL, id DESC LIMIT 1`, fingerprint(d, input))
+	found, err := latest(ctx, s.pool, d, input)
 	switch {
-	case errors.Is(err, pgx.ErrNoRows):
-		return connect.NewResponse(&viewv1.FindViewResponse{Finding: viewv1.Finding_FINDING_NEVER_STORED}), nil
 	case err != nil:
 		return nil, rpcerr.Storage(ctx, s.log, "find view", err)
+	case found == nil:
+		return connect.NewResponse(&viewv1.FindViewResponse{Finding: viewv1.Finding_FINDING_NEVER_STORED}), nil
 	case found.Retirement != nil:
 		return connect.NewResponse(&viewv1.FindViewResponse{
 			Finding: viewv1.Finding_FINDING_RETIRED, Retirement: found.Retirement,
@@ -79,7 +77,8 @@ func (s *Service) PutView(ctx context.Context, req *connect.Request[viewv1.PutVi
 	if err := value.CheckText("the producer", req.Msg.Producer.Implementation, req.Msg.Producer.Version); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
-	stored, existed, err := put(ctx, s.pool, d, input, output, req.Msg.Producer, req.Msg.RetiredView)
+	stored, existed, err := put(ctx, s.pool, d, input, output, req.Msg.Producer,
+		func(latest int64, _ *time.Time) bool { return latest == req.Msg.RetiredView })
 	if errors.Is(err, errWithdrawn) {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
@@ -92,9 +91,9 @@ func (s *Service) PutView(ctx context.Context, req *connect.Request[viewv1.PutVi
 var errWithdrawn = errors.New("a matching view was retired since you looked: look again")
 
 // put stores a value or returns the one that is already there. It returns
-// errWithdrawn if the latest retirement of a matching view is not the given
-// one.
-func put(ctx context.Context, db database, d contract.Definition, input, output *anypb.Any, by *viewv1.Producer, retired int64) (v *viewv1.View, existed bool, err error) {
+// errWithdrawn if the caller does not accept the latest retirement of a matching
+// view, given as the view's ID and time, or zero and nil if there is none.
+func put(ctx context.Context, db database, d contract.Definition, input, output *anypb.Any, by *viewv1.Producer, accept func(int64, *time.Time) bool) (v *viewv1.View, existed bool, err error) {
 	question := fingerprint(d, input)
 	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		// The no-op update locks an existing row and makes the statement return
@@ -115,9 +114,11 @@ func put(ctx context.Context, db database, d contract.Definition, input, output 
 		// The insert may have waited for a retirement, which only a new
 		// statement is sure to see.
 		var latest int64
+		var at *time.Time
 		err = tx.QueryRow(ctx, `
-			SELECT coalesce(max(id), 0) FROM views WHERE fingerprint = $1 AND retired_at IS NOT NULL`, question).Scan(&latest)
-		if err == nil && latest != retired {
+			SELECT coalesce(max(id), 0), max(retired_at) FROM views
+			WHERE fingerprint = $1 AND retired_at IS NOT NULL`, question).Scan(&latest, &at)
+		if err == nil && !accept(latest, at) {
 			err = errWithdrawn
 		}
 		return err
@@ -242,4 +243,48 @@ func parseQuestion(q question) (contract.Definition, *anypb.Any, error) {
 		return d, nil, rpcerr.Invalid("%w", err)
 	}
 	return d, input, nil
+}
+
+// reusable returns a contract, and whether this program has it and its values
+// may be reused.
+func reusable(name string) (contract.Definition, bool) {
+	d, err := contract.Find(name)
+	return d, err == nil && d.Reusable
+}
+
+// Find returns the view that may be reused for a canonical input, or else the
+// latest retired one, or else nil. It is for code that already holds a
+// transaction.
+func Find(ctx context.Context, db database, name string, input *anypb.Any) (*viewv1.View, error) {
+	d, ok := reusable(name)
+	if !ok {
+		return nil, nil
+	}
+	return latest(ctx, db, d, input)
+}
+
+func latest(ctx context.Context, db database, d contract.Definition, input *anypb.Any) (*viewv1.View, error) {
+	// A reusable view sorts before every retired one.
+	found, err := one(ctx, db, `SELECT `+columns+` FROM views WHERE fingerprint = $1
+		ORDER BY retired_at IS NOT NULL, id DESC LIMIT 1`, fingerprint(d, input))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return found, err
+}
+
+// Offer stores a canonical value for reuse, if its contract allows that and no
+// view answers the same question yet. It stores nothing for a version of a
+// contract that this program does not have, or if a matching view was retired
+// since the work began, because the new value may have the same fault.
+func Offer(ctx context.Context, db database, name string, version int32, input, output *anypb.Any, by *viewv1.Producer, began time.Time) error {
+	d, ok := reusable(name)
+	if !ok || d.Version != version {
+		return nil
+	}
+	_, _, err := put(ctx, db, d, input, output, by, func(_ int64, at *time.Time) bool { return at == nil || at.Before(began) })
+	if errors.Is(err, errWithdrawn) {
+		return nil
+	}
+	return err
 }

@@ -1,0 +1,281 @@
+// Package scheduler makes the task rules durable and distributed. Any number of
+// servers may run it at once: PostgreSQL holds all state and settles races.
+package scheduler
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/durationpb"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/rpcerr"
+	"github.com/davecarr1024/denden/internal/task"
+	"github.com/davecarr1024/denden/internal/value"
+)
+
+// maxIDLength is more than any ID that the rules allow, and less than
+// PostgreSQL refuses to index.
+const maxIDLength = 1000
+
+// Service implements TaskService on PostgreSQL.
+type Service struct {
+	pool  *pgxpool.Pool
+	log   *slog.Logger
+	lease time.Duration
+	human func(contract string) bool
+}
+
+// Options are the scheduler's settings.
+type Options struct {
+	// Lease is how long an attempt has before it must renew.
+	Lease time.Duration
+	// Human reports whether a contract is fulfilled by a person.
+	Human func(contract string) bool
+}
+
+// NewService returns a scheduler that stores its tasks through pool.
+func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
+	return &Service{pool: pool, log: log, lease: options.Lease, human: options.Human}
+}
+
+// do applies a command and turns failures into errors for the caller.
+func (s *Service) do(ctx context.Context, action, id string, command task.Command) (*task.Tree, error) {
+	if err := value.CheckText("the task ID", id); err != nil {
+		return nil, rpcerr.Invalid("%w", err)
+	}
+	if len(id) > maxIDLength {
+		return nil, rpcerr.Invalid("a task ID has at most %d bytes", maxIDLength)
+	}
+	tree, err := s.change(ctx, task.Root(id), command)
+	var refusal *task.Refusal
+	if errors.As(err, &refusal) {
+		return nil, connect.NewError(codes[refusal.Kind], refusal)
+	}
+	if err != nil {
+		return nil, rpcerr.Storage(ctx, s.log.With("task", id), action, err)
+	}
+	return tree, nil
+}
+
+var codes = map[task.Kind]connect.Code{
+	task.Invalid:   connect.CodeInvalidArgument,
+	task.NotFound:  connect.CodeNotFound,
+	task.Conflict:  connect.CodeFailedPrecondition,
+	task.Elsewhere: connect.CodeAborted,
+}
+
+// Submit adds a task.
+func (s *Service) Submit(ctx context.Context, req *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
+	command := task.Submit{Request: req.Msg}
+	tree, err := s.do(ctx, "submit", command.ID(), command)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.SubmitResponse{Task: tree.Task(command.ID())}), nil
+}
+
+// Get returns a task as it is now.
+func (s *Service) Get(ctx context.Context, req *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	tasks, err := s.load(ctx, "get", "WHERE id = $1", req.Msg.Id)
+	if err != nil {
+		return nil, err
+	}
+	if len(tasks) == 0 {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no task %q", req.Msg.Id))
+	}
+	return connect.NewResponse(&taskv1.GetResponse{Task: tasks[0]}), nil
+}
+
+// List returns matching tasks, oldest first.
+func (s *Service) List(ctx context.Context, req *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	tasks, err := s.load(ctx, "list", `
+		WHERE ($1 = '' OR root = $1) AND ($2 = 0 OR state = $2)
+			AND (NOT $3 OR (human AND state = $4)) AND (NOT $5 OR id = root)`,
+		req.Msg.Root, int32(req.Msg.State), req.Msg.WaitingForPerson, int32(taskv1.State_STATE_READY), req.Msg.Roots)
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.ListResponse{Tasks: tasks}), nil
+}
+
+func (s *Service) load(ctx context.Context, action, where, id string, args ...any) ([]*taskv1.Task, error) {
+	if err := value.CheckText("the task ID", id); err != nil {
+		return nil, rpcerr.Invalid("%w", err)
+	}
+	tasks, err := loadTasks(ctx, s.pool, where, append([]any{id}, args...)...)
+	if err != nil {
+		return nil, rpcerr.Storage(ctx, s.log, action, err)
+	}
+	return tasks, nil
+}
+
+// History returns every transition of a root task and its descendants.
+func (s *Service) History(ctx context.Context, req *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	if err := value.CheckText("the task ID", req.Msg.Root); err != nil {
+		return nil, rpcerr.Invalid("%w", err)
+	}
+	transitions, err := loadRecords[taskv1.Transition](ctx, s.pool,
+		"SELECT record FROM transitions WHERE root = $1 ORDER BY number", req.Msg.Root)
+	if err != nil {
+		return nil, rpcerr.Storage(ctx, s.log, "history", err)
+	}
+	if len(transitions) == 0 {
+		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no root task %q", req.Msg.Root))
+	}
+	return connect.NewResponse(&taskv1.HistoryResponse{Transitions: transitions}), nil
+}
+
+// Cancel stops a task and everything below it.
+func (s *Service) Cancel(ctx context.Context, req *connect.Request[taskv1.CancelRequest]) (*connect.Response[taskv1.CancelResponse], error) {
+	tree, err := s.do(ctx, "cancel", req.Msg.Id, task.Cancel{Task: req.Msg.Id, Reason: req.Msg.Reason})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.CancelResponse{Task: tree.Task(req.Msg.Id)}), nil
+}
+
+// Answer fulfils a task that waits for a person.
+func (s *Service) Answer(ctx context.Context, req *connect.Request[taskv1.AnswerRequest]) (*connect.Response[taskv1.AnswerResponse], error) {
+	tree, err := s.do(ctx, "answer", req.Msg.Id, task.Answer{Task: req.Msg.Id, By: req.Msg.By, ContractVersion: req.Msg.ContractVersion, Value: req.Msg.Value})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.AnswerResponse{Task: tree.Task(req.Msg.Id)}), nil
+}
+
+// Claim starts an attempt at the oldest task that matches one of the offers.
+func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
+	contracts, versions := []string{}, []int32{}
+	texts := []string{req.Msg.Worker}
+	for _, offer := range req.Msg.Offers {
+		contracts, versions = append(contracts, offer.Contract), append(versions, offer.ContractVersion)
+		// A view of the value will name the implementation.
+		texts = append(texts, offer.Contract, offer.Implementation, offer.ImplementationVersion)
+	}
+	if err := value.CheckText("the offer", texts...); err != nil {
+		return nil, rpcerr.Invalid("%w", err)
+	}
+	// This only looks for candidates. Another worker may take one first, or it
+	// may be held by its budget, which the rules decide under the tree's lock.
+	// Query reports its own failure through the rows it returns.
+	rows, _ := s.pool.Query(ctx, `
+		SELECT id, number FROM tasks JOIN unnest($2::text[], $3::integer[])
+			WITH ORDINALITY AS offers (contract, contract_version, number) USING (contract, contract_version)
+		WHERE state = $1 AND NOT human AND coalesce(not_before <= clock_timestamp(), true)
+		ORDER BY position, number`,
+		int32(taskv1.State_STATE_READY), contracts, versions)
+	type candidate struct {
+		ID    string
+		Offer int // Counted from 1.
+	}
+	candidates, err := pgx.CollectRows(rows, pgx.RowToStructByPos[candidate])
+	if err != nil {
+		return nil, rpcerr.Storage(ctx, s.log, "look for work", err)
+	}
+	var failure error // One tree that cannot be read must not hold up the others.
+	for _, c := range candidates {
+		tree, err := s.do(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: req.Msg.Offers[c.Offer-1]})
+		switch connect.CodeOf(err) {
+		case connect.CodeUnavailable:
+			failure = err
+			continue
+		case connect.CodeFailedPrecondition:
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		claimed := tree.Task(c.ID)
+		return connect.NewResponse(&taskv1.ClaimResponse{
+			Task:          claimed,
+			Lease:         &taskv1.Lease{Task: claimed.Id, Attempt: int32(len(claimed.Attempts))},
+			LeaseDuration: durationpb.New(s.lease),
+		}), nil
+	}
+	if failure != nil {
+		return nil, failure
+	}
+	return connect.NewResponse(&taskv1.ClaimResponse{}), nil
+}
+
+// Renew gives an attempt more time.
+func (s *Service) Renew(ctx context.Context, req *connect.Request[taskv1.RenewRequest]) (*connect.Response[taskv1.RenewResponse], error) {
+	if _, err := s.do(ctx, "renew", req.Msg.GetLease().GetTask(), task.Renew{Lease: req.Msg.Lease}); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.RenewResponse{LeaseDuration: durationpb.New(s.lease)}), nil
+}
+
+// Finish ends an attempt with its result.
+func (s *Service) Finish(ctx context.Context, req *connect.Request[taskv1.FinishRequest]) (*connect.Response[taskv1.FinishResponse], error) {
+	id := req.Msg.GetLease().GetTask()
+	tree, err := s.do(ctx, "finish", id, task.Finish{Request: req.Msg})
+	if err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.FinishResponse{Task: tree.Task(id)}), nil
+}
+
+// ReportUsage records what an attempt cost.
+func (s *Service) ReportUsage(ctx context.Context, req *connect.Request[taskv1.ReportUsageRequest]) (*connect.Response[taskv1.ReportUsageResponse], error) {
+	command := task.ReportUsage{Lease: req.Msg.Lease, Usage: req.Msg.Usage}
+	if _, err := s.do(ctx, "report usage", req.Msg.GetLease().GetTask(), command); err != nil {
+		return nil, err
+	}
+	return connect.NewResponse(&taskv1.ReportUsageResponse{}), nil
+}
+
+// ExpireLeases ends attempts that ran out of time, which frees their tasks even
+// if nobody asks about them. It also goes on with tasks that a server with
+// another version of their contract had to leave. Every server does this. Doing
+// it twice is harmless.
+func (s *Service) ExpireLeases(ctx context.Context) error {
+	// Query reports its own failure through the rows it returns.
+	rows, _ := s.pool.Query(ctx, `
+		SELECT DISTINCT root, CASE WHEN stalled THEN contract ELSE '' END, contract_version FROM tasks
+		WHERE (state = $1 AND deadline <= clock_timestamp()) OR (state IN ($2, $3) AND stalled)`,
+		int32(taskv1.State_STATE_RUNNING), int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF))
+	type waiting struct {
+		Root, Stalled string // Stalled is the contract that some server lacked.
+		Version       int32
+	}
+	found, err := pgx.CollectRows(rows, pgx.RowToStructByPos[waiting])
+	if err != nil {
+		return fmt.Errorf("look for expired leases: %w", err)
+	}
+	roots := map[string]bool{}
+	for _, w := range found {
+		if known, err := contract.Find(w.Stalled); w.Stalled == "" || err == nil && known.Version == w.Version {
+			roots[w.Root] = true
+		}
+	}
+	var failures []error // One tree that cannot be read must not hold up the others.
+	for root := range roots {
+		if _, err := s.change(ctx, root, task.Expire{}); err != nil {
+			failures = append(failures, fmt.Errorf("expire leases of %s: %w", root, err))
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// Watch expires leases at every interval until ctx ends.
+func (s *Service) Watch(ctx context.Context, interval time.Duration) {
+	for {
+		if err := s.ExpireLeases(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "expiring leases failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(interval):
+		}
+	}
+}

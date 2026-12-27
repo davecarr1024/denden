@@ -21,14 +21,14 @@ import (
 type Command interface{ apply(*step) error }
 
 // Apply changes the tree as a command asks and returns the transitions that
-// followed. Expired leases, and whatever a program without some version of a
-// contract had to leave, are dealt with first, so a command never sees a tree
-// that is out of date. The transitions must be recorded even if the command is
+// followed. Whatever a program without some version of a contract had to leave,
+// and expired leases, are dealt with first, so a command sees a tree that is up
+// to date, as far as this program knows the contracts. The transitions must be recorded even if the command is
 // refused, because those changes still happened.
 func Apply(tree *Tree, command Command, env Env) ([]*taskv1.Transition, error) {
 	s := &step{tree: tree, env: env}
-	s.expire()
 	s.settle()
+	s.expire()
 	err := command.apply(s)
 	s.settle()
 	return s.transitions, err
@@ -343,7 +343,7 @@ func (c Finish) apply(s *step) error {
 	case *taskv1.FinishRequest_Value:
 		promised, err := contractOf(task)
 		if err != nil {
-			return refuse(Conflict, "%v", err)
+			return refuse(Elsewhere, "%v", err)
 		}
 		value, err := promised.CheckOutput(result.Value)
 		if err != nil {
@@ -371,6 +371,9 @@ func (c Finish) apply(s *step) error {
 		failure := &taskv1.Failure{Reason: result.Failure.Reason, Explanation: result.Failure.Explanation, Cause: result.Failure.Cause}
 		if cause := s.tree.Task(failure.Cause); failure.Cause != "" && (cause == nil || Owner(cause.Id) != task.Id || cause.Outcome.GetFailure() == nil) {
 			return refuse(Invalid, "%s has no child %q that failed", task.Id, failure.Cause)
+		}
+		if failure.Reason == taskv1.Reason_REASON_DEPENDENCY_FAILED && failure.Cause == "" {
+			return refuse(Invalid, "a failed dependency needs the name of the child")
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_FAILED, failure.Explanation)
 		s.fail(task, failure)
@@ -433,11 +436,11 @@ func (s *step) checkHandoff(task *taskv1.Task, key string) (*taskv1.Task, error)
 	}
 	promised, err := contractOf(task)
 	if err != nil {
-		return nil, refuse(Conflict, "%v", err)
+		return nil, refuse(Elsewhere, "%v", err)
 	}
 	offered, err := contractOf(child)
 	if err != nil {
-		return nil, refuse(Conflict, "%v", err)
+		return nil, refuse(Elsewhere, "%v", err)
 	}
 	if offered.Output != promised.Output {
 		return nil, refuse(Invalid, "%s must return %s, but %s returns %s", task.Id, promised.Output, child.Id, offered.Output)

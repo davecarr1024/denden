@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
@@ -57,6 +58,16 @@ func TestServerThatCannotStartFailsAtOnce(t *testing.T) {
 	}
 	if !strings.Contains(fake.logged, "must start with postgres") {
 		t.Errorf("printed %q, want the cause", fake.logged)
+	}
+}
+
+func TestSettingsReachTheServer(t *testing.T) {
+	t.Parallel()
+	fake := runFake(func(t testing.TB) {
+		servertest.Start(t, unreachable, map[string]string{config.Lease: "soon"})
+	})
+	if !strings.Contains(fake.logged, config.Lease+" must be a duration") {
+		t.Errorf("printed %q, want a complaint about the setting", fake.logged)
 	}
 }
 

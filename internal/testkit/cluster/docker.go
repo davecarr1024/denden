@@ -72,7 +72,7 @@ var findSource = sync.OnceValues(func() (source, error) {
 	}
 	return source{
 		root:       root,
-		buildFlags: "-cover -covermode=atomic -coverpkg=" + strings.Join(strings.Fields(packages), ","),
+		buildFlags: "-tags=clustertest -cover -covermode=atomic -coverpkg=" + strings.Join(strings.Fields(packages), ","),
 		image:      imageName(root),
 	}, nil
 })

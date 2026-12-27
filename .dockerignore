@@ -8,3 +8,5 @@
 !internal
 **/*_test.go
 internal/testkit
+# The workers in the container tests need this one.
+!internal/testkit/clusterwork

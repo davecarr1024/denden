@@ -155,6 +155,10 @@ const (
 	// Conflict means that the task is not in a state that allows the command, or
 	// that this program has another version of its contract.
 	Conflict
+	// Elsewhere means that this program cannot check the result of finished
+	// work, because it lacks the version of the contract. Another server may
+	// have it, so the same command is worth repeating.
+	Elsewhere
 )
 
 // Refusal is a command that the rules do not allow. The tree is unchanged,

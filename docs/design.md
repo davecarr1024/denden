@@ -165,8 +165,9 @@ Submit(contract, input, dependencies, key) -> TaskID
 Get(TaskID) -> state, and outcome if finished
 ```
 
-The SDK wraps a task ID in a typed `Handle[T]` and builds `Await`, `Join`, and
-`Map` from these two calls. The scheduler needs no knowledge of those patterns.
+The SDK wraps a task ID in a typed `Handle[T]` and builds `Await` from these two
+calls. Waiting for several children, or for one per item of a list, is ordinary
+code around it. The scheduler needs no knowledge of those patterns.
 
 - **Retries.** `key` is unique within the parent. When a retried parent submits
   the same key and request, it gets the existing task back. The same key with a
@@ -178,8 +179,12 @@ The SDK wraps a task ID in a typed `Handle[T]` and builds `Await`, `Join`, and
   same plan.
 - **Failure.** `Await` returns a failure to the parent, which may handle it. A
   declared dependency that fails instead fails the dependent task, naming the
-  cause. A parent that cannot handle a failure reports a failed dependency and
-  names the child, or hands off to the child to pass its outcome on unchanged.
+  cause.
+- **Passing a failure on.** A parent that returns the failure of a child ends for
+  the same reason, naming the child, so its caller sees what a handoff would have
+  shown. If the child was cancelled or ran out of attempts, the reason is a
+  failed dependency. A parent with nothing left to do can instead hand off to
+  the child, which passes any outcome on unchanged.
 - **Waiting.** `Await` keeps the parent's worker process alive and renews its
   lease. The SDK releases the worker's execution slot meanwhile, so waiting
   parents cannot starve their children.
@@ -270,11 +275,12 @@ retired view, if there was one.
   renew, and only while `now < deadline`. Each attempt records which `Finish`
   ended it, so that repeating that request changes nothing and is accepted.
 - **Upgrades.** Submitting, claiming, and answering name the version of the
-  contract that the caller was built with, and another version is refused. A server that does
-  not have the version of a stored task leaves that task alone: it does not
-  unblock it, hand it out, or accept a value for it, even from the task that took
-  over. A server that has the
-  version goes on with it later.
+  contract that the caller was built with, and another version is refused. A
+  server that does not have the version of a stored task leaves that task alone:
+  it does not unblock it, hand it out, or accept a value for it, even from the
+  task that took over. A server that has the version goes on with it later. A
+  worker whose result cannot be checked repeats it for a minute, in case another
+  server can.
 - **Money.** Each root task has a spending cap shared by its descendants.
   Claiming a paid task reserves its maximum cost. If the attempt expires or is
   cancelled, the reservation stays charged as *unknown* until usage is
@@ -321,8 +327,8 @@ Moving to Kubernetes should need new deployment files, not new application
 code. V1 therefore follows these rules:
 
 - **Containers are disposable.** Any scheduler or worker can be stopped or
-  replaced at any time. On a stop signal, a worker claims nothing new and
-  finishes or gives up its current attempts.
+  replaced at any time. On a stop signal, a worker claims nothing new, gives its
+  current attempts a few seconds to finish, and returns the others at once.
 - **Workers connect out.** They call the scheduler to claim work, so nothing
   needs to know a worker's address, and adding workers needs no registration.
 - **No shared disk.** Workers fetch repositories by URL and commit, not from
@@ -331,14 +337,17 @@ code. V1 therefore follows these rules:
 - **Configuration comes from outside.** Settings and secrets arrive through
   environment variables or mounted files, and are never built into images.
 - **Services report health.** Each has health and readiness checks, and writes
-  structured logs with task and attempt IDs to standard output.
+  structured logs to standard output. They name the task, and in a worker the
+  attempt, that a line is about.
+- **No server can hold up the others.** One that freezes or is cut off while it
+  holds a tree's lock loses its transaction after a few seconds.
 - **Schema changes are a separate step**, not a side effect of starting a
   scheduler.
 
 ### Task API
 
-`Submit`, `Get`, `Cancel`, `Answer`, `Claim`, `Renew`, `Finish`, and
-`ReportUsage`.
+`Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
+`Finish`, and `ReportUsage`.
 
 ## First Runnable Moments
 

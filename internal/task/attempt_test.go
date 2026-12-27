@@ -161,6 +161,8 @@ func TestAFinishIsChecked(t *testing.T) {
 		switch taskv1.Reason(reason) {
 		case taskv1.Reason_REASON_UNSPECIFIED, attemptsUsedUp, cancelled:
 			job.Refused(task.Invalid, "cannot report "+name).Fail(taskv1.Reason(reason), "no")
+		case dependencyFailed:
+			job.Refused(task.Invalid, "needs the name of the child").Fail(dependencyFailed, "no")
 		default:
 			other := tt.New(t)
 			startJob(other).Fail(taskv1.Reason(reason), "because")
