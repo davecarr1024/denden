@@ -8,7 +8,9 @@ It is a personal, self-hosted distributed system written in Go. It runs locally
 in Docker, and is built so that it can move to Kubernetes later.
 
 **Status:** version 1 works. Its first use is finding *status drift*: claims in a
-written record of projects that the projects themselves contradict.
+written record of projects that the projects themselves contradict. Version 2,
+in which I can watch Denden work and it reviews its own changes, is designed and
+not started.
 
 ## Run It
 
@@ -75,6 +77,7 @@ Denden is built from the bottom up:
 ## Documents
 
 - [Design](docs/design.md): the ideas, names, rules, and scope.
-- [Roadmap](docs/roadmap.md): build order and progress.
+- [V2 design](docs/v2.md): what comes next, and why.
+- [Roadmap](docs/roadmap.md): build order and progress, from v1 to v6.
 - [Post-V1 concept](docs/post-v1-concept.md): bootstrapping, development workflows, and continuous improvement.
 - [Agent guide](AGENTS.md): how to work in this repository.

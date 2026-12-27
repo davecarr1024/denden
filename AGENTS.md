@@ -1,8 +1,8 @@
 # Denden Agent Guide
 
-Read the [README](README.md), [design](docs/design.md), and
-[roadmap](docs/roadmap.md) before changing anything. Work only on the layer the
-roadmap marks as current.
+Read the [README](README.md), [design](docs/design.md),
+[v2 design](docs/v2.md), and [roadmap](docs/roadmap.md) before changing anything.
+Work only on the milestone the roadmap marks as current.
 
 `~/projects/davecarr1024` holds the cross-project guide and coding standards.
 Use them where this repository is silent, and promote reusable lessons there.
@@ -19,7 +19,7 @@ Use them where this repository is silent, and promote reusable lessons there.
   disk, or a fixed address.
 - **Use the names in the design.** In particular, do not call knowledge
   "context", because Go already uses that word.
-- **Build only what the status-drift demo needs.**
+- **Build only what the current milestone needs.**
 
 ## Checks
 
@@ -42,7 +42,8 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
-Work goes to `main` in focused commits, without pull requests. For each one:
+Work goes to `main` in focused commits, without pull requests until milestone 0
+of v2 changes that. For each one:
 
 1. Update the design and roadmap in the same change as the behavior.
 2. Run `make all`.

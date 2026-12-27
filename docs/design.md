@@ -1,7 +1,8 @@
 # Denden Design
 
-This is the canonical design for Denden. See the [roadmap](roadmap.md) for
-progress. The [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
+This is the canonical design for Denden as it runs today. See the
+[roadmap](roadmap.md) for progress, and the [v2 design](v2.md) for what comes
+next. The [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
 holds long-range ideas not repeated here; section numbers refer to it. Several
 names have changed since then; see [Names](#names).
 
@@ -327,8 +328,8 @@ Compose:
 - a CLI to browse knowledge and views, and to submit, answer, cancel, and
   inspect tasks.
 
-V1 configuration chooses one implementation per contract. Scheduler-driven
-selection comes later without changing any caller.
+V1 configuration chooses which implementation of a contract each worker offers.
+Scheduler-driven selection comes later without changing any caller.
 
 ### Ready For Kubernetes Later
 
@@ -408,10 +409,11 @@ Tests are part of the product, not a check on it.
 
 ## Later Directions
 
-These build on v1 without replacing it: scheduler-driven choice and escalation
-between implementations, project priorities and budgets, richer knowledge
-selection, approximate view reuse, a web UI, and deployment to Kubernetes. Real
-use decides the order.
+The [v2 design](v2.md) comes next. The [roadmap](roadmap.md) orders what follows:
+scheduler-driven choice and escalation between implementations, project
+priorities and budgets, richer knowledge selection, approximate view reuse, a web
+UI that acts as well as shows, and deployment to Kubernetes. All of them build on
+v1 without replacing it.
 
 ## Out Of Scope For V1
 
@@ -458,8 +460,13 @@ should use API keys. Neither it nor the
 says whether unattended personal use is ordinary. I start every check by hand
 and cap it, and will move to an API key if that is ever ruled out.
 
-## What Would Make A V2 Worth Starting
+## Why V2 Starts Now
 
-- V1 is useful enough that I keep running it.
-- The same contracts and API have supported substantially different work.
-- Real runs have exposed a specific, documented limitation.
+While v1 was being built, the conditions for a v2 were that I keep running v1,
+that its contracts support substantially different work, and that real runs expose
+a specific limitation. V1 had only just been finished when I chose to start v2,
+so the first two were not met. The reason is the third: building Denden took many
+hand-run reviews and decisions that only a chat log records, and v1 can neither
+run those reviews nor prove who decided. It also shows its work only one command
+at a time. V2 tests the other two conditions, by using the same task model for
+that different work every day.
