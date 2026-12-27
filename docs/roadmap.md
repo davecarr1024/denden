@@ -134,7 +134,9 @@ when work starts, stops, or is blocked.
    global instruction files of Claude and Codex, and each project's own guide,
    point to it instead of repeating the review rule.
 2. The worker secret.
-3. The list of published contract versions, before one changes.
+3. The list of published contract versions, before one changes. Built ahead of
+   its milestone, on the coordinator's decision, so that the baseline exists
+   before the first contract changes.
 4. `PrepareReview`, both reviewers of the whole change and `RankFindings`, answered
    by Claude, `review start`, and `task wait`. The rules are read from a named
    commit. There is one round, every review stands alone, and `ReviewChange`
