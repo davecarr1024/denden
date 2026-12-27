@@ -42,13 +42,22 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
-Work goes to `main` in focused commits, without pull requests until milestone 0
-of v2 changes that. For each one:
+**Every change reaches `main` through a pull request.** Never push a commit to
+`main` that has none, not even for documents or a repair. For each one:
 
-1. Update the design and roadmap in the same change as the behavior.
-2. Run `make all`.
-3. Stage the change and get two independent reviews of it: a fresh subagent
+1. Work on a branch, with one purpose for each pull request.
+2. Update the design and roadmap in the same change as the behavior.
+3. Run `make all`.
+4. Stage the change and get two independent reviews of it: a fresh subagent
    that did not write it, and `make review`, which asks Codex with the Astra
    model. Fix what is right, and repeat after material changes.
-4. Commit, then run `make submit`. GitHub accepts a commit on `main` only after
-   its `presubmit` check has passed.
+5. Commit, push the branch, and open the pull request to `main`. Say why, how it
+   was checked, and what the reviews found and decided, without anything
+   private.
+6. Check that the pull request is open, is for `main`, and shows exactly your
+   local commit, because `make submit` does not check it yet. After a rebase or
+   a late fix, push the branch again. Then run `make submit` from the branch. It
+   lands exactly the commit that was reviewed, after its `presubmit` check has
+   passed, and GitHub then marks the pull request as merged.
+7. When GitHub shows the pull request as merged, delete the branch, here and on
+   GitHub.

@@ -3,7 +3,8 @@
 This is the canonical design for Denden as it runs today. See the
 [roadmap](roadmap.md) for progress, and the [v2 design](v2.md) for what comes
 next. The [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
-holds long-range ideas not repeated here; section numbers refer to it. Several
+explains the long-range ideas that [ideas](ideas.md) lists; section numbers refer
+to it. Several
 names have changed since then; see [Names](#names).
 
 ## Core Question
@@ -413,7 +414,8 @@ The [v2 design](v2.md) comes next. The [roadmap](roadmap.md) orders what follows
 scheduler-driven choice and escalation between implementations, project
 priorities and budgets, richer knowledge selection, approximate view reuse, a web
 UI that acts as well as shows, and deployment to Kubernetes. All of them build on
-v1 without replacing it.
+v1 without replacing it. The full list, with everything further away, is in
+[ideas](ideas.md).
 
 ## Out Of Scope For V1
 
