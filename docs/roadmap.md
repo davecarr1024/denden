@@ -34,7 +34,7 @@ not done.
 
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | In progress: the retrospective and the pages are done |
+| 0. Watch it run | In progress: the retrospective, the pages, and Home are done |
 | 1. Reports | |
 | 2. First review | |
 | 3. Both models, in rounds | |

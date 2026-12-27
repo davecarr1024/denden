@@ -68,7 +68,7 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 
 			code := app.Run(ctx, []string{"work"}, environment(map[string]string{
 				config.ServerURL: url, config.Compare: setting, config.ClaudeModel: "haiku",
-			}), &bytes.Buffer{})
+			}), &bytes.Buffer{}, &bytes.Buffer{})
 
 			if code != 0 {
 				t.Errorf("exit code is %d, want 0", code)
@@ -102,14 +102,17 @@ func TestCommandsForPeople(t *testing.T) {
 		"success":         {[]string{"tasks"}, url, 0, "TASK"},
 		"failure":         {[]string{"cancel", "a", "why"}, url, 1, "denden: unimplemented"},
 		"wrong arguments": {[]string{"tasks", "please"}, url, 2, "usage: denden"},
-		"no server":       {[]string{"tasks"}, "", 1, "denden: set DENDEN_SERVER_URL"},
+		"no address":      {[]string{"tasks"}, "server", 1, "denden: set DENDEN_SERVER_URL"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			out := &bytes.Buffer{}
-			code := app.Run(t.Context(), test.args, environment(map[string]string{config.ServerURL: test.url}), out)
+			out, notes := &bytes.Buffer{}, &bytes.Buffer{}
+			code := app.Run(t.Context(), test.args, environment(map[string]string{config.ServerURL: test.url}), out, notes)
 			if code != test.code || !strings.HasPrefix(out.String(), test.want) {
 				t.Errorf("exit code %d and output:\n%s\nwant %d and %q", code, out, test.code, test.want)
+			}
+			if used := "using " + url + "\n"; test.url == url && notes.String() != used {
+				t.Errorf("noted %q, want %q", notes, used)
 			}
 		})
 	}
@@ -121,7 +124,7 @@ func TestAWorkerRefusesAnUnknownWayToCompare(t *testing.T) {
 		out := &bytes.Buffer{}
 		code := app.Run(t.Context(), []string{"work"}, environment(map[string]string{
 			config.ServerURL: "http://127.0.0.1:1", config.Compare: setting,
-		}), out)
+		}), out, out)
 		if code != 1 || !strings.Contains(out.String(), "DENDEN_COMPARE must be") {
 			t.Errorf("%s gave exit code %d and\n%s", setting, code, out)
 		}

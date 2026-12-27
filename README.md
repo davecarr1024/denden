@@ -27,7 +27,36 @@ Open the address in a browser to watch: what waits for you, what runs, what is
 held up and why, and what has ended. Each task has a page with its steps, attempts,
 and history.
 
+## Home
+
+`make up` starts a copy for development. The one that I rely on is called Home. It
+runs only what is committed, shares nothing with the other copies, and starts again
+with the machine:
+
+```sh
+scripts/home.sh up               # start it, or upgrade it to the newest main
+scripts/home.sh backup           # store everything in it, and print where
+scripts/home.sh check            # prove that the newest backup can be restored
+scripts/home.sh restore BACKUP   # make Home what it was, or a new Home
+```
+
+It is at <http://localhost:7373>, for this machine only. `up` also installs `denden`
+in `~/.local/bin`, which talks to Home unless `DENDEN_SERVER_URL` names another
+server, and says which one it used. Backups stay in `~/.local/share/denden/home`, so
+they do not survive the loss of the machine yet.
+
+An upgrade or a restore stops Home, backs it up, and makes a copy ready in a new
+Docker volume. If that fails, Home starts again with the old one, which was never
+touched. Otherwise it changes to the new volume, and only a restore goes back. If the
+machine stops meanwhile, run the same command again. But if a restore had already
+changed Home, a second one would replace what Home has accepted since. If it shows
+what you restored, finish with `up` and the commit in
+`~/.local/share/denden/home/current`.
+
 ## Find Outdated Claims
+
+These commands ask the development copy. For Home, write `denden` in place of
+`scripts/denden`.
 
 ```sh
 scripts/denden drift davecarr1024/davecarr1024 davecarr1024/go_forth

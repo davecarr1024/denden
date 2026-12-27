@@ -15,6 +15,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
@@ -750,4 +751,22 @@ func TestARefusedPriceIsStoredAlthoughNothingElseChanged(t *testing.T) {
 		}
 	}
 	right.expectHistory("job", "job blocked", "job ready")
+}
+
+func TestPreflightNamesUnfinishedTasksThatThisProgramCannotFinish(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("done", tt.Look("rail"))
+	left.finish(left.claim("done", offer(look)), note("seen"))
+	left.submit("known", tt.Look("sea"))
+	left.submit("old", tt.Look("road"))
+	rewrite(t, left.pool, "done", otherVersion)
+	if err := scheduler.Preflight(t.Context(), left.pool); err != nil {
+		t.Errorf("preflight = %v, although only a finished task has another version", err)
+	}
+	rewrite(t, left.pool, "old", otherVersion)
+	err := scheduler.Preflight(t.Context(), left.pool)
+	if want := "finish or cancel these first: old needs version 7 of " + look; err == nil || err.Error() != want {
+		t.Errorf("preflight = %v, want %q", err, want)
+	}
 }

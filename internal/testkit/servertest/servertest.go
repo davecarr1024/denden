@@ -75,7 +75,7 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 	}
 	go func() {
 		defer close(s.exited)
-		s.code = app.Run(ctx, []string{"serve"}, func(key string) string { return environment[key] }, s.Logs)
+		s.code = app.Run(ctx, []string{"serve"}, func(key string) string { return environment[key] }, s.Logs, s.Logs)
 	}()
 
 	s.URL = "http://" + s.waitForAddress()

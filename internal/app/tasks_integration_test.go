@@ -126,7 +126,7 @@ func TestWorkFulfilsTasksUntilItIsStopped(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	logs, exited := &servertest.Logs{}, make(chan int, 1)
 	go func() {
-		exited <- app.Run(ctx, []string{"work"}, func(key string) string { return settings[key] }, logs, answer)
+		exited <- app.Run(ctx, []string{"work"}, func(key string) string { return settings[key] }, logs, logs, answer)
 	}()
 	submit(t, server, "job", tt.Look("rail"))
 

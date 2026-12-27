@@ -41,9 +41,10 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"text": visible, "link": link, "clock": clock, "state": show.StateName, "attempt": attemptName,
 }).Parse(source))
 
-// Handler serves the overview at / and a task at /task?id=ID.
-func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handler {
-	p := pages{tasks: tasks, log: log}
+// Handler serves the overview at / and a task at /task?id=ID. The command is how
+// people call this program.
+func Handler(tasks taskv1connect.TaskServiceClient, command string, log *slog.Logger) http.Handler {
+	p := pages{tasks: tasks, command: command, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show(p.overview))
 	mux.HandleFunc("GET /task", p.show(p.task))
@@ -69,8 +70,9 @@ func guard(next http.Handler) http.Handler {
 }
 
 type pages struct {
-	tasks taskv1connect.TaskServiceClient
-	log   *slog.Logger
+	tasks   taskv1connect.TaskServiceClient
+	command string
+	log     *slog.Logger
 }
 
 // page is what a template shows.
@@ -254,7 +256,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		content.Value = show.Value(v)
 	}
 	if shown.Sign.Look == "asks" {
-		content.Answer = fmt.Sprintf("scripts/denden answer %s '{...}'   # %s", id, show.AnswerForm(shown.Task))
+		content.Answer = fmt.Sprintf("%s answer %s '{...}'   # %s", p.command, id, show.AnswerForm(shown.Task))
 	}
 	for _, change := range history.Msg.Transitions {
 		if change.At.AsTime().After(listed.ReadAt.AsTime()) {

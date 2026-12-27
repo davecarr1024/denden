@@ -1,0 +1,413 @@
+//go:build cluster
+
+// Package home_test proves scripts/home.sh with real containers: that Home is
+// backed up, restored, and upgraded without losing anything.
+package home_test
+
+import (
+	"bytes"
+	"crypto/rand"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/anypb"
+
+	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+)
+
+// home is a Home of its own, run from a copy of this checkout.
+type home struct {
+	t       *testing.T
+	source  string
+	dir     string
+	project string
+	port    string
+	path    string // Where to look for programs first.
+}
+
+// in returns the same Home for a subtest.
+func (h *home) in(t *testing.T) *home {
+	subtest := *h
+	subtest.t = t
+	return &subtest
+}
+
+// backup returns the newest backup.
+func (h *home) backup() string {
+	h.t.Helper()
+	backups, err := filepath.Glob(filepath.Join(h.dir, "home", "backups", "*"))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return backups[len(backups)-1]
+}
+
+func newHome(t *testing.T, source string) *home {
+	t.Helper()
+	h := &home{
+		t: t, source: source, dir: t.TempDir(), port: freePort(t),
+		project: "denden-test-" + os.Getenv("DENDEN_TEST_RUN") + "-home-" + strings.ToLower(rand.Text()[:8]),
+	}
+	t.Cleanup(func() {
+		for _, project := range []string{h.project, h.project + "-copy"} {
+			h.docker("compose", "--project-name", project, "down", "--remove-orphans")
+		}
+		for _, volume := range h.volumes() {
+			h.docker("volume", "rm", volume)
+		}
+		versions, _ := filepath.Glob(filepath.Join(h.dir, "home", "versions", "*.yaml"))
+		for _, version := range versions {
+			// Another Home of this test may have removed it.
+			_, _ = try("", nil, "docker", "image", "rm", "denden:home-"+strings.TrimSuffix(filepath.Base(version), ".yaml"))
+		}
+	})
+	return h
+}
+
+// copySource commits this checkout as it is now, also what is not committed yet,
+// to a new repository.
+func copySource(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	run(t, "", nil, "bash", "-c", `cd "$(git rev-parse --show-toplevel)" &&
+		git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' file; do
+			[ ! -e "$file" ] || printf '%s\0' "$file"
+		done | tar --null --files-from - --create | tar --extract --directory "$0"`, dir)
+	run(t, dir, nil, "git", "init", "--quiet")
+	commit(t, dir)
+	return dir
+}
+
+// copyRepository returns another repository with the same commits.
+func copyRepository(t *testing.T, source string) string {
+	t.Helper()
+	dir := filepath.Join(t.TempDir(), "copy")
+	run(t, "", nil, "git", "clone", "--quiet", source, dir)
+	return dir
+}
+
+// commit stores every change in a repository and returns its name.
+func commit(t *testing.T, dir string) string {
+	t.Helper()
+	run(t, dir, nil, "git", "add", "--all")
+	run(t, dir, nil, "git", "-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "--quiet", "--message", "test")
+	return strings.TrimSpace(run(t, dir, nil, "git", "rev-parse", "HEAD"))
+}
+
+// addMigration writes the migration that follows the real ones.
+func addMigration(t *testing.T, dir, sql string) {
+	t.Helper()
+	existing, err := filepath.Glob(filepath.Join(dir, "internal/postgres/migrations/*.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := fmt.Sprintf("%04d_test.sql", len(existing)+1)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(existing[0]), name), []byte(sql), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func freePort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	return strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+}
+
+func try(dir string, env []string, name string, args ...string) (string, error) {
+	command := exec.Command(name, args...)
+	command.Dir, command.Env = dir, append(os.Environ(), env...)
+	out := &bytes.Buffer{}
+	command.Stdout, command.Stderr = out, out
+	err := command.Run()
+	return out.String(), err
+}
+
+func run(t *testing.T, dir string, env []string, name string, args ...string) string {
+	t.Helper()
+	out, err := try(dir, env, name, args...)
+	if err != nil {
+		t.Fatalf("%s %q: %v\n%s", name, args, err, out)
+	}
+	return out
+}
+
+func (h *home) docker(args ...string) string {
+	h.t.Helper()
+	return run(h.t, "", nil, "docker", args...)
+}
+
+func (h *home) volumes() []string {
+	h.t.Helper()
+	return strings.Fields(h.docker("volume", "ls", "--quiet", "--filter", "name=^"+h.project+"-"))
+}
+
+func (h *home) program() string { return filepath.Join(h.dir, "bin", "denden") }
+
+func (h *home) try(args ...string) (string, error) {
+	return try(h.source, []string{
+		"PATH=" + h.path + os.Getenv("PATH"),
+		"DENDEN_HOME_PROJECT=" + h.project, "DENDEN_HOME_PORT=" + h.port,
+		"DENDEN_HOME_DIR=" + filepath.Join(h.dir, "home"), "DENDEN_HOME_PROGRAM=" + h.program(),
+	}, "scripts/home.sh", args...)
+}
+
+func (h *home) script(args ...string) string {
+	h.t.Helper()
+	out, err := h.try(args...)
+	if err != nil {
+		h.t.Fatalf("home.sh %q: %v\n%s", args, err, out)
+	}
+	return out
+}
+
+// refused runs a command that must fail, and say why.
+func (h *home) refused(why string, args ...string) string {
+	h.t.Helper()
+	out, err := h.try(args...)
+	h.path = ""
+	h.t.Logf("home.sh %q:\n%s", args, out)
+	if err == nil || !strings.Contains(out, why) {
+		h.t.Fatalf("home.sh %q = %v, want it to fail with %q", args, err, why)
+	}
+	return out
+}
+
+// denden runs the installed program, as a person would.
+func (h *home) denden(args ...string) string {
+	h.t.Helper()
+	return run(h.t, h.dir, []string{"DENDEN_SERVER_URL=http://localhost:" + h.port}, h.program(), args...)
+}
+
+// ask submits a drift check of projects that do not exist.
+func (h *home) ask(key string) {
+	h.t.Helper()
+	input, err := anypb.New(&driftv1.CheckDriftRequest{
+		Record:   &driftv1.Repository{Name: "nobody/record", Commit: strings.Repeat("a", 40)},
+		Projects: []*driftv1.Repository{{Name: "nobody/project", Commit: strings.Repeat("b", 40)}},
+	})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
+		Key: key, Contract: "denden.drift.v1.DriftService.CheckDrift", ContractVersion: 1, Input: input,
+	})); err != nil {
+		h.t.Fatalf("submit: %v", err)
+	}
+}
+
+func (h *home) sql(statement string) string {
+	h.t.Helper()
+	return h.docker("exec", h.project+"-postgres-1", "psql", "--username", "denden", "--no-align", "--tuples-only", "--command", statement)
+}
+
+func (h *home) image() string {
+	h.t.Helper()
+	return h.docker("inspect", "--format", "{{.Config.Image}} {{.HostConfig.RestartPolicy.Name}}", h.project+"-server-1")
+}
+
+func (h *home) expectVersion(commit string) {
+	h.t.Helper()
+	if got, want := strings.TrimSpace(h.image()), "denden:home-"+commit+" always"; got != want {
+		h.t.Fatalf("the server runs %q, want %q", got, want)
+	}
+	if got := h.denden("tasks"); !strings.Contains(got, "asked") || !strings.Contains(got, "using http://localhost:"+h.port) {
+		h.t.Fatalf("Home lost its task, or does not say who answered:\n%s", got)
+	}
+	if left := h.docker("ps", "--all", "--quiet", "--filter", "label=com.docker.compose.project="+h.project+"-copy"); left != "" {
+		h.t.Errorf("the copy is still there: %s", left)
+	}
+}
+
+// Starting a Home takes long, so two of them go through everything: one that is
+// upgraded, and one made from its backup, whose upgrades all fail on the copy.
+func TestHomeKeepsEverything(t *testing.T) {
+	t.Parallel()
+	source := copySource(t)
+	first := strings.TrimSpace(run(t, source, nil, "git", "rev-parse", "HEAD"))
+	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
+	h.refused("there is no Home yet", "backup")
+	if out := h.script("up", first); !strings.Contains(out, "http://localhost:"+h.port) {
+		t.Errorf("up does not say where Home is:\n%s", out)
+	}
+	h.ask("asked")
+	h.expectVersion(first)
+	lines := strings.Split(strings.TrimSpace(h.script("backup")), "\n")
+	backup := lines[len(lines)-1]
+
+	t.Run("restored", func(t *testing.T) {
+		t.Parallel()
+		h := restored.in(t)
+		h.script("restore", backup)
+		h.expectVersion(first)
+		h.failOnTheCopy(first)
+
+		// Damaged data is a reason to restore, so it must not prevent that.
+		h.sql("DROP TABLE transitions, tasks, trees CASCADE")
+		h.sql("DROP SCHEMA public CASCADE")
+		h.script("restore", backup)
+		h.expectVersion(first)
+	})
+	t.Run("upgraded", func(t *testing.T) {
+		t.Parallel()
+		h := h.in(t)
+		addMigration(t, h.source, "CREATE TABLE more (a integer)")
+		next := commit(t, h.source)
+		h.script("up", next)
+		h.expectVersion(next)
+		h.sql("SELECT * FROM more")
+		h.script("up", next) // Starting the same version again changes nothing.
+		h.expectVersion(next)
+		h.failAtHome(next, backup)
+		h.expectVersion(first)
+	})
+}
+
+// failOnTheCopy tries upgrades that must not touch Home.
+func (h *home) failOnTheCopy(old string) {
+	h.t.Helper()
+	h.script("backup")
+	run(h.t, h.backup(), nil, "sed", "-i", "/^transitions|/d", "contents")
+	// An earlier run was cut short.
+	h.docker("volume", "create", h.project+"-half")
+	if err := os.WriteFile(filepath.Join(h.dir, "home", "unfinished"), []byte(h.project+"-half\n"), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+	h.refused("the copy differs from the backup", "check") // It takes the newest.
+	if left := h.volumes(); len(left) != 1 {
+		h.t.Errorf("volumes are %q, want only the one of Home", left)
+	}
+	if err := os.Truncate(filepath.Join(h.backup(), "database"), 2000); err != nil {
+		h.t.Fatal(err)
+	}
+	h.refused("cannot be restored", "check")
+
+	// A version that keeps its data outside the volume.
+	run(h.t, h.source, nil, "sed", "-i", "s/postgres-data:/renamed-data:/", "compose.yaml")
+	h.refused("keeps its data outside", "up", commit(h.t, h.source))
+	h.expectVersion(old)
+
+	for _, test := range []struct{ migration, stuck, why string }{
+		{"CREATE TABLE more (a integer); SELECT * FROM nowhere", "", `relation \"nowhere\" does not exist`},
+		{"UPDATE tasks SET human = NOT human", "", "the copy differs from the backup"},
+		{"CREATE TABLE more (a integer)", `INSERT INTO trees VALUES ('stuck');
+			INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record)
+			VALUES ('stuck', 'stuck', 1, 'gone.Contract', 3, false, false, '')`, "stuck needs version 3 of gone.Contract"},
+	} {
+		if test.stuck != "" {
+			h.sql(test.stuck)
+		}
+		run(h.t, h.source, nil, "git", "reset", "--quiet", "--hard", old)
+		addMigration(h.t, h.source, test.migration)
+
+		h.refused(test.why, "up", commit(h.t, h.source))
+
+		h.expectVersion(old)
+		if got := strings.TrimSpace(h.sql("SELECT count(*) > 0, to_regclass('more') IS NULL FROM transitions")); got != "t|t" {
+			h.t.Errorf("Home changed: %s", got)
+		}
+	}
+}
+
+// stub puts a program before the real one of that name, for the next command only.
+func (h *home) stub(name, script string) {
+	h.t.Helper()
+	dir := h.t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\n"+script), 0o700); err != nil {
+		h.t.Fatal(err)
+	}
+	h.path = dir + ":"
+}
+
+// failAtHome tries upgrades that work on the copy, and fail only then. Home runs a
+// version that follows the one of the backup.
+func (h *home) failAtHome(old, backup string) {
+	h.t.Helper()
+	addMigration(h.t, h.source, "CREATE TABLE evenmore (a integer)")
+	next := commit(h.t, h.source)
+
+	h.stub("docker", `case "$*" in *" rm --stop "*)
+	/usr/bin/env PATH="${PATH#*:}" docker exec "$DENDEN_HOME_PROJECT-postgres-1" psql --username denden --command "INSERT INTO trees VALUES ('late')" ;;
+esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	h.refused("Home was used meanwhile", "up", next)
+	h.expectVersion(old)
+	if got := h.sql("SELECT count(*) FROM trees WHERE root = 'late'"); strings.TrimSpace(got) != "1" {
+		h.t.Errorf("Home lost what it accepted during the upgrade: %s", got)
+	}
+
+	// Once the new volume is written down, Home goes on with it, but not while a power
+	// cut could still undo that.
+	h.stub("sync", "TARGET="+next+`
+if [ "$1" = "$DENDEN_HOME_DIR" ] && grep -qs "^$TARGET " "$DENDEN_HOME_DIR/current"; then
+	echo "cut short"
+	exit 1
+fi
+PATH="${PATH#*:}" exec sync "$@"
+`)
+	h.refused("cut short", "up", next)
+	if running := h.docker("ps", "--quiet", "--filter", "name=^"+h.project+"-server-"); running != "" {
+		h.t.Errorf("the server runs although its volume may change: %s", running)
+	}
+	h.script("up", next)
+	h.expectVersion(next)
+	h.sql("SELECT * FROM evenmore")
+
+	// The machine stops between two versions, and Docker removes unused images.
+	h.docker("compose", "--project-name", h.project, "down")
+	h.docker("image", "rm", "denden:home-"+next)
+	// It has run before, so if it does not start now, no older backup is advised.
+	h.stub("docker", `case "$*" in *" up "*server*) exit 1 ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	if out := h.refused("its data is still there", "up"); strings.Contains(out, "To go back") {
+		h.t.Error("a version that has run before must not be left for an older backup")
+	}
+	h.script("up") // There is no origin to fetch from.
+	h.expectVersion(next)
+
+	// Home alone has a fixed port, so this starts on the copy only.
+	run(h.t, h.source, nil, "sed", "-i", `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`, "compose.yaml")
+	broken := commit(h.t, h.source)
+	out := h.refused("To go back", "up", broken)
+	advice := "scripts/home.sh restore " + h.backup()
+	if !strings.Contains(out, advice) || !strings.HasSuffix(advice, next[:12]) {
+		h.t.Errorf("want the advice %q", advice)
+	}
+	// After a second one, the way back is still the same.
+	addMigration(h.t, h.source, "CREATE TABLE another (a integer)")
+	broken = commit(h.t, h.source)
+	if out := h.refused("To go back", "up", broken); !strings.Contains(out, advice) {
+		h.t.Errorf("want the advice %q again", advice)
+	}
+	// Going back must not be advised once it would hide something.
+	h.sql("INSERT INTO another VALUES (1)")
+	if out := h.refused("its data is still there", "up", broken); strings.Contains(out, "To go back") {
+		h.t.Error("following this advice would hide what Home has accepted")
+	}
+	h.refused("does not follow", "up", old)
+
+	// A restore that cannot start Home must not advise to go back to what it replaced.
+	h.stub("docker", `case "$*" in *"--project-name $DENDEN_HOME_PROJECT "*" up "*server) exit 1 ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	if out := h.refused("its data is still there", "restore", backup); strings.Contains(out, "To go back") {
+		h.t.Error("following this advice would undo the restore")
+	}
+	h.script("up")
+}

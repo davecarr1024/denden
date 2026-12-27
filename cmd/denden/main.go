@@ -17,7 +17,7 @@ var implementations []work.Implementation
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	code := app.Run(ctx, os.Args[1:], os.Getenv, os.Stdout, implementations...)
+	code := app.Run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr, implementations...)
 	stop()
 	os.Exit(code)
 }

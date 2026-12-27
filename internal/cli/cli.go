@@ -74,8 +74,10 @@ type CLI struct {
 	GitHub    drift.GitHub
 	// Person is who answers questions.
 	Person string
-	Out    io.Writer
-	Now    func() time.Time
+	// Command is how this program is called, for advice on what to run next.
+	Command string
+	Out     io.Writer
+	Now     func() time.Time
 }
 
 // command is something a person can ask for, with how many arguments it takes.
@@ -168,7 +170,7 @@ func (c CLI) drift(ctx context.Context, args []string) error {
 	if err != nil {
 		// The check may have started although the answer was lost. The same
 		// request under the same key finds it instead of starting another.
-		again := fmt.Sprintf("scripts/denden drift -key %s -cap %v", *key, *dollars)
+		again := fmt.Sprintf("%s drift -key %s -cap %v", c.Command, *key, *dollars)
 		for _, r := range repositories {
 			again += " " + r.Name + "@" + r.Commit
 		}

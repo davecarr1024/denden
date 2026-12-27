@@ -20,6 +20,8 @@ remove_leftovers() {
     while read -r project; do
       docker compose --project-name "$project" down --volumes --remove-orphans
     done || true
+  # The volumes of a Home belong to no project.
+  docker volume ls --quiet --filter "name=^denden-test-$DENDEN_TEST_RUN-" | xargs --no-run-if-empty docker volume rm || true
 }
 # Twice, because Docker may still be creating something when it is first asked.
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
@@ -30,4 +32,4 @@ trap 'exit 130' INT TERM
 image="$(docker build --quiet --target claude .)"
 docker run --rm --entrypoint sh "$image" -c 'claude --version && test -s /etc/ssl/certs/ca-certificates.crt'
 
-go test -tags cluster -count=1 -timeout 10m ./test/cluster/... ./internal/testkit/cluster/...
+go test -tags cluster -count=1 -timeout 15m ./test/... ./internal/testkit/cluster/...

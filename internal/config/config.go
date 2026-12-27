@@ -46,8 +46,16 @@ const (
 	// Person names whoever answers questions. By default it is the user who
 	// runs the command.
 	Person = "DENDEN_PERSON"
+	// Command names how people call this program, for the commands that it tells
+	// them to run.
+	Command = "DENDEN_COMMAND"
+
+	// HomeURL is where people's commands go unless told otherwise: Home, as
+	// scripts/home.sh starts it.
+	HomeURL = "http://localhost:7373"
 
 	defaultListenAddr = "127.0.0.1:8080"
+	defaultCommand    = "denden"
 	defaultLease      = 30 * time.Second
 	minLease          = 100 * time.Millisecond
 
@@ -63,6 +71,7 @@ type Config struct {
 	DatabaseURL    string
 	ListenAddr     string
 	ServerNames    []string
+	Command        string
 	HumanContracts []string
 	Lease          time.Duration
 }
@@ -81,15 +90,38 @@ type Worker struct {
 type Client struct {
 	ServerURL string
 	Person    string
+	Command   string
 }
 
 // LoadClient reads the configuration of a command line through getenv.
 func LoadClient(getenv func(string) string) (Client, error) {
-	server, err := loadServerURL(getenv)
+	server, err := loadServerURL(func(key string) string { return cmp.Or(getenv(key), HomeURL) })
 	if err != nil {
 		return Client{}, err
 	}
-	return Client{ServerURL: server, Person: cmp.Or(getenv(Person), getenv("USER"))}, nil
+	command := loadCommand(getenv)
+	if getenv(Command) == "" {
+		// A command to repeat must not go to another server than the first time,
+		// whatever the settings are by then.
+		shown := address(server)
+		if shown != strings.TrimSuffix(server, "/") {
+			// The rest may be secret. This is refused until somebody fills it in.
+			shown = "'the same as before'"
+		}
+		command = ServerURL + "=" + shown + " " + command
+	}
+	return Client{ServerURL: server, Person: cmp.Or(getenv(Person), getenv("USER")), Command: command}, nil
+}
+
+func loadCommand(getenv func(string) string) string { return cmp.Or(getenv(Command), defaultCommand) }
+
+// Address returns where the server is, without anything secret that the URL may
+// hold.
+func (c Client) Address() string { return address(c.ServerURL) }
+
+func address(server string) string {
+	parsed, _ := url.Parse(server) // loadServerURL has checked it.
+	return parsed.Scheme + "://" + parsed.Host
 }
 
 func loadServerURL(getenv func(string) string) (string, error) {
@@ -104,10 +136,7 @@ func loadServerURL(getenv func(string) string) (string, error) {
 
 // Address returns where the server is, without anything secret that the URL may
 // hold.
-func (w Worker) Address() string {
-	address, _ := url.Parse(w.ServerURL) // LoadWorker has checked it.
-	return address.Scheme + "://" + address.Host
-}
+func (w Worker) Address() string { return address(w.ServerURL) }
 
 // LoadWorker reads a worker's configuration through getenv.
 func LoadWorker(getenv func(string) string) (Worker, error) {
@@ -149,7 +178,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return Config{
-		DatabaseURL: databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease,
+		DatabaseURL: databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), HumanContracts: list(getenv(HumanContracts)),
 	}, nil
 }

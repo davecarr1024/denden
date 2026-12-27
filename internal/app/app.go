@@ -45,6 +45,7 @@ commands:
   work         fulfil tasks for a server
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
+  preflight    check that this version can go on with every stored task
 
 commands for people:
 ` + cli.Usage
@@ -61,9 +62,10 @@ const (
 
 // Run executes one command and returns its exit code: 0 for success, 1 for
 // failure, and 2 for a command it does not know. Services write their logs to
-// out as JSON. The work command can fulfil the given implementations besides
+// out as JSON. Commands for people write what they found to out, and which server
+// they asked to notes. The work command can fulfil the given implementations besides
 // its own.
-func Run(ctx context.Context, args []string, getenv func(string) string, out io.Writer, implementations ...work.Implementation) int {
+func Run(ctx context.Context, args []string, getenv func(string) string, out, notes io.Writer, implementations ...work.Implementation) int {
 	commands := map[string]func(context.Context, func(string) string, *slog.Logger) error{
 		"serve": serve,
 		"work": func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
@@ -71,9 +73,10 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out io.
 		},
 		"migrate":     migrate,
 		"healthcheck": healthcheck,
+		"preflight":   preflight,
 	}
 	if len(args) > 0 && cli.Has(args[0]) {
-		return runForPerson(ctx, args[0], args[1:], getenv, out)
+		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
 	}
 	if len(args) != 1 || commands[args[0]] == nil {
 		_, _ = io.WriteString(out, usage)
@@ -89,15 +92,16 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out io.
 
 // runForPerson runs a command that talks to a server, and explains its failure
 // in plain text.
-func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out io.Writer) int {
+func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out, notes io.Writer) int {
 	cfg, err := config.LoadClient(getenv)
 	if err == nil {
+		_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
 		client := &http.Client{Timeout: requestTimeout}
 		err = cli.CLI{
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
 			Knowledge: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL),
 			Views:     viewv1connect.NewViewServiceClient(client, cfg.ServerURL),
-			GitHub:    drift.PublicGitHub(), Person: cfg.Person, Out: out, Now: time.Now,
+			GitHub:    drift.PublicGitHub(), Person: cfg.Person, Command: cfg.Command, Out: out, Now: time.Now,
 		}.Run(ctx, name, args)
 	}
 	switch {
@@ -138,7 +142,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledge.NewService(pool, log), options))
 	server.Handle(viewv1connect.NewViewServiceHandler(view.NewService(pool, log), options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
-	server.Handle("/", pages.Handler(tasks, log))
+	server.Handle("/", pages.Handler(tasks, cfg.Command, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
@@ -213,6 +217,21 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 	}
 	log.InfoContext(ctx, "schema is up to date")
 	return nil
+}
+
+// preflight fails if some unfinished task needs a version of a contract that this
+// program lacks. Nothing here could go on with it.
+func preflight(ctx context.Context, getenv func(string) string, _ *slog.Logger) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return scheduler.Preflight(ctx, pool)
 }
 
 // healthcheck lets a container without a shell or curl check itself.

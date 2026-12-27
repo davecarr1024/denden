@@ -27,7 +27,7 @@ type env map[string]string
 func run(t *testing.T, env env, args ...string) (int, *servertest.Logs) {
 	t.Helper()
 	logs := &servertest.Logs{}
-	code := app.Run(t.Context(), args, func(key string) string { return env[key] }, logs)
+	code := app.Run(t.Context(), args, func(key string) string { return env[key] }, logs, logs)
 	return code, logs
 }
 
@@ -66,6 +66,9 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 		{"malformed database URL", "serve", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
 		{"malformed database URL", "migrate", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
 		{"unreachable database", "migrate", env{config.DatabaseURL: unreachable}, "migrate:"},
+		{"no settings", "preflight", nil, "set DENDEN_DATABASE_URL"},
+		{"malformed database URL", "preflight", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"unreachable database", "preflight", env{config.DatabaseURL: unreachable}, "read unfinished tasks"},
 		{
 			"address in use", "serve",
 			env{config.DatabaseURL: unreachable, config.ListenAddr: occupied.Addr().String()},
