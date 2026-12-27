@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Denden passkey trial</title>
+<h1>Denden passkey trial</h1>
+<h2>1. Make a passkey</h2>
+<p>It is named "Denden trial", for the site localhost. You can delete it afterwards.</p>
+<p><button id="enrol">Enrol a passkey</button></p>
+<h2>2. Approve this text</h2>
+<pre id="statement">{{.Statement}}</pre>
+<p><button id="approve" data-credential="{{.CredentialID}}">Approve this text</button></p>
+<h2>Result</h2>
+<pre id="result" role="status">{{if .Fingerprint}}A passkey is enrolled. The fingerprint of its public key is
+{{.Fingerprint}}{{else}}No passkey is enrolled yet.{{end}}</pre>
+<script src="/page.js"></script>
+</html>
