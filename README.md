@@ -1,5 +1,7 @@
 # Denden
 
+**An operating system for getting things done with intelligence.**
+
 Denden runs AI-assisted work as durable, typed tasks. A program, a model, a
 person, or a group of other tasks can each fulfil the same task, and whoever
 asked for the work cannot tell which one did.
@@ -76,6 +78,7 @@ Denden is built from the bottom up:
 
 ## Documents
 
+- [Philosophy](docs/philosophy.md): why Denden exists, and what it should stay.
 - [Design](docs/design.md): the ideas, names, rules, and scope.
 - [V2 design](docs/v2.md): what comes next, and why.
 - [Roadmap](docs/roadmap.md): build order and progress, from v1 to v6.

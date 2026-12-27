@@ -15,6 +15,9 @@ in for any other without its caller knowing?
 
 ## Point of View
 
+The [philosophy](philosophy.md) says why Denden exists. This is the view that
+the design takes from it:
+
 Denden is a personal computation environment that keeps working on several
 projects at once. I can open it, see what is running, blocked, or waiting for
 me, make a decision, and walk away without keeping an agent session alive.

@@ -4,6 +4,12 @@ Read the [README](README.md), [design](docs/design.md),
 [v2 design](docs/v2.md), and [roadmap](docs/roadmap.md) before changing anything.
 Work only on the milestone the roadmap marks as current.
 
+The [philosophy](docs/philosophy.md) says what Denden is for. It changes no rule
+here and adds nothing to the current milestone. Where the rules, the design, and
+the milestone still leave a choice open, take the one that makes something useful
+and visible sooner with fewer new concepts, and check it against
+[what Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
+
 `~/projects/davecarr1024` holds the cross-project guide and coding standards.
 Use them where this repository is silent, and promote reusable lessons there.
 

@@ -17,6 +17,10 @@ order. The numbers in the conditions are guides, so that they can be checked. I 
 start a version earlier by writing down the evidence that it is time. Every other
 idea is kept in [ideas](ideas.md).
 
+From v2 on, each version should hand a real responsibility over to Denden, and
+make it more useful before the next one begins. The [philosophy](philosophy.md) says why, and a retrospective
+also asks whether Denden is turning into something listed there as unwanted.
+
 ## V2: Seeing And Reviewing
 
 The [v2 design](v2.md) explains the parts. A milestone is done when its proof

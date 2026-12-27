@@ -14,7 +14,8 @@ concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-d
 whose sections are given as §, the [post-V1 concept](post-v1-concept.md), given
 as *post-V1*, and the [long-term directions](long-term-directions.md), whose
 sections are given as LT. They explain the ideas at length, partly under [older
-names](design.md#names).
+names](design.md#names). The [philosophy](philosophy.md), given as
+*Philosophy*, says what all of them are for.
 
 ## The Vision
 
@@ -229,6 +230,10 @@ rebuilding what was known. I remain the one who decides what is worth doing. (§
 - **The outside coordinator shrinks.** An agent's session works through the same
   public commands as I do, and gives up one duty after another as tasks take over.
   What is still done outside is measured. (*post-V1*) *From V2 on*
+- **Helping me not to be stuck.** When a project stops moving, a task finds what
+  blocks it, looks for earlier work, tries several ways, suggests a smaller step, or
+  asks me, while other work goes on. It aims at satisfying progress, not at the most
+  activity. (Philosophy) *Open*
 - **Finding work that already exists.** Before planning something new, a task
   looks up whether a contract for it is there. (LT 10) *V5*
 - **A retrospective after each milestone,** whose findings change the next plan.
@@ -322,6 +327,9 @@ From the original concept (§25), where evidence is still missing:
 - What should not become a distributed system?
 
 ## Not Wanted
+
+The [philosophy](philosophy.md#what-i-do-not-want-denden-to-become) lists what
+Denden as a whole must not become. Beyond that:
 
 - **A custom distributed database,** in Denden. It could be a project of its own.
   PostgreSQL is the authority here. (§7.5)
