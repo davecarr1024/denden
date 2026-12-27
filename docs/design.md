@@ -148,8 +148,8 @@ It has these consequences:
   failure reasons, so an outcome can pass between tasks without translation. An
   expected answer that a caller should act on, such as "no" or "nothing found",
   belongs in the output type instead.
-- **Contract versions are immutable.** Changing a type, its meaning, or the
-  permitted effects makes a new version. V1 matches versions exactly. Old values
+- **Contract versions are immutable.** Changing a type, its meaning, its
+  rule, or the permitted effects makes a new version. V1 matches versions exactly. Old values
   stay readable, and a conversion between versions is ordinary work with its
   own contract.
 - **Authority is part of the interface.** An implementation, including any tasks

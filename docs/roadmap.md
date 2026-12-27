@@ -1,11 +1,11 @@
 # Roadmap
 
-Current: **V2, milestone 0**, not started. Work only on the current milestone.
+Current: **V2, milestone 0**, started. Work only on the current milestone.
 
 | Version | Question | Status |
 | --- | --- | --- |
 | [V1: Tasks](#v1-tasks) | Can a program, a model, a person, or a group of tasks stand in for each other? | Done |
-| [V2: Seeing and reviewing](#v2-seeing-and-reviewing) | Can I watch Denden work, and can it review its own changes with decisions that are provably mine? | Next |
+| [V2: Seeing and reviewing](#v2-seeing-and-reviewing) | Can I watch Denden work, and can it review its own changes with decisions that are provably mine? | In progress |
 | [V3: Hands](#v3-hands) | Can Denden make a change, not only judge one? | Later |
 | [V4: Attention](#v4-attention) | Can I run several projects from one place without watching any of them? | Later |
 | [V5: Improvement](#v5-improvement) | Can Denden use its own history to get better at its work? | Later |
@@ -18,8 +18,9 @@ start a version earlier by writing down the evidence that it is time. Every othe
 idea is kept in [ideas](ideas.md).
 
 From v2 on, each version should hand a real responsibility over to Denden, and
-make it more useful before the next one begins. The [philosophy](philosophy.md) says why, and a retrospective
-also asks whether Denden is turning into something listed there as unwanted.
+make it more useful before the next one begins. The [philosophy](philosophy.md)
+says why, and a retrospective also asks whether Denden is turning into something
+listed there as unwanted.
 
 ## V2: Seeing And Reviewing
 
@@ -33,7 +34,7 @@ not done.
 
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | Next |
+| 0. Watch it run | In progress: the retrospective is done |
 | 1. Reports | |
 | 2. First review | |
 | 3. Both models, in rounds | |
@@ -45,12 +46,12 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 
 ### Milestone 0: Watch It Run
 
-1. Save what is left of the v1 review logs. `review.sh` deletes its own, so some
-   verdicts are gone. Then write a short `docs/retrospective-v1.md` from the
-   commits, checks, and logs, which also says what could not be recovered: what
-   was repeated, found, done by hand, and slow. It may change the next steps. It
-   also records the numbers that V3 will be compared with: manual steps, cost,
-   waiting, and correct findings, or says which are unknown.
+1. Save what is left of the v1 review logs, which `review.sh` deleted at that
+   time. Then write a short `docs/retrospective-v1.md` from the commits, checks,
+   and logs, which also says what could not be recovered: what was repeated,
+   found, done by hand, and slow. It may change the next steps. It also records
+   the numbers that V3 will be compared with: manual steps, cost, waiting, and
+   correct findings, or says which are unknown.
 2. Home on a fixed port, with the command line outside the container, a local
    backup and restore, and the rehearsed upgrade.
 3. The overview page and the task page, with the [few signs](v2.md#watching) that

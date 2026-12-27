@@ -11,8 +11,7 @@ in Docker, and is built so that it can move to Kubernetes later.
 
 **Status:** version 1 works. Its first use is finding *status drift*: claims in a
 written record of projects that the projects themselves contradict. Version 2,
-in which I can watch Denden work and it reviews its own changes, is designed and
-not started.
+in which I can watch Denden work and it reviews its own changes, has begun.
 
 ## Run It
 

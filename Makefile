@@ -28,8 +28,8 @@ up: ## Start Denden locally and show its address
 down: ## Stop the local Denden, keeping its data
 	docker compose --profile claude down
 
-review: ## Ask Codex, using Astra, to review the staged changes
-	@scripts/review.sh
+review: ## Ask Codex, using Astra, to review the staged changes; NOTES=file tells it what was settled
+	@NOTES="$$NOTES" scripts/review.sh
 
 submit: ## Send the current commit to main through GitHub's required check
 	@scripts/submit.sh
