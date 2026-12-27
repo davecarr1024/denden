@@ -89,7 +89,7 @@ func (s *Service) insert(ctx context.Context, v *knowledgev1.Version) (bool, err
 			FROM added, unnest($7::text[], $8::text[]) AS link (relation, target)
 		)
 		SELECT EXISTS (SELECT FROM added)`,
-		v.Ref.Item, v.Ref.Version, typeName(v.Value), v.Value.Value, v.Source.Uri, v.Source.Revision,
+		v.Ref.Item, v.Ref.Version, typeName(v.Value), value.ToStored(v.Value), v.Source.Uri, v.Source.Revision,
 		relations, targets).Scan(&added)
 	return added, err
 }

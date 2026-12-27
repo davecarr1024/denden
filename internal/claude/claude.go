@@ -100,12 +100,9 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage,
 		return nil, nil, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), lastLine(stderr.String()))
 	}
 	if out.TotalCostUSD == nil {
-		failure := out.failure()
-		var refused *work.Postponement
-		if errors.As(failure, &refused) {
-			return nil, &taskv1.Usage{}, failure // No model was asked.
-		}
-		return out.StructuredOutput, nil, failure // The cost is not known.
+		// The cost is not known, even if no tokens are reported: a recorded
+		// answer over its budget says that it used none, and what it cost.
+		return out.StructuredOutput, nil, out.failure()
 	}
 	usage := &taskv1.Usage{
 		Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),

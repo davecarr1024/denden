@@ -116,7 +116,7 @@ func quoting(claims []*driftv1.Claim, facts []*driftv1.Facts, out *driftv1.Findi
 			return c.Project == finding.Project && proto.Equal(c, finding.Claim)
 		})
 		known := slices.ContainsFunc(facts, func(f *driftv1.Facts) bool { return f.GetRepository().GetName() == finding.Project })
-		if !quoted || !known || strings.TrimSpace(finding.Contradiction) == "" {
+		if finding.Project == "" || !quoted || !known || strings.TrimSpace(finding.Contradiction) == "" {
 			return fmt.Errorf("finding %d must quote a claim about a project whose facts are known, and say what contradicts it", i+1)
 		}
 	}

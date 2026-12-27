@@ -105,8 +105,8 @@ func put(ctx context.Context, db database, d contract.Definition, input, output 
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			ON CONFLICT (fingerprint) WHERE retired_at IS NULL DO UPDATE SET fingerprint = excluded.fingerprint
 			RETURNING `+columns+`, xmax <> 0`,
-			d.Name, d.Version, question, input.MessageName(), input.Value,
-			output.MessageName(), output.Value, by.Implementation, by.Version)
+			d.Name, d.Version, question, input.MessageName(), value.ToStored(input),
+			output.MessageName(), value.ToStored(output), by.Implementation, by.Version)
 		v, err = pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (*viewv1.View, error) { return scan(row, &existed) })
 		if err != nil || existed {
 			return err

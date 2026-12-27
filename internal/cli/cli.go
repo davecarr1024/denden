@@ -39,10 +39,11 @@ import (
 )
 
 // Usage describes the commands, one on each line.
-const Usage = `  drift [-cap DOLLARS] RECORD PROJECT...
+const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                compare what a record says with the projects themselves; each is
                a public GitHub repository such as owner/name;
-               no paid work starts beyond the cap, which is 0 by default
+               no paid work starts beyond the cap, which is 0 by default;
+               the same request with the same key does not start a second check
   tasks        list root tasks
   task ID      show a task: its children, attempts, cost, history, and outcome
   questions    list the tasks that wait for a person
@@ -143,6 +144,8 @@ func (c CLI) drift(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("drift", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	dollars := flags.Float64("cap", 0, "")
+	// The random end keeps apart two checks that start in the same second.
+	key := flags.String("key", "drift-"+c.Now().UTC().Format("20060102-150405")+"-"+strings.ToLower(rand.Text()[:4]), "")
 	if err := flags.Parse(args); err != nil || flags.NArg() < 2 {
 		return ErrUsage
 	}
@@ -158,13 +161,19 @@ func (c CLI) drift(ctx context.Context, args []string) error {
 		repositories = append(repositories, r)
 	}
 	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(*dollars * 1e6))}
-	// The random end keeps apart two checks that start in the same second.
-	key := "drift-" + c.Now().UTC().Format("20060102-150405") + "-" + strings.ToLower(rand.Text()[:4])
-	h, err := work.Submit(ctx, client, key, drift.CheckDrift,
+	h, err := work.Submit(ctx, client, *key, drift.CheckDrift,
 		&driftv1.CheckDriftRequest{Record: repositories[0], Projects: repositories[1:]})
+	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
+		return err // The server refused it.
+	}
 	if err != nil {
-		// The answer may be lost although the check has started.
-		return fmt.Errorf("before you try again, see whether it started with: task %s: %w", key, err)
+		// The check may have started although the answer was lost. The same
+		// request under the same key finds it instead of starting another.
+		again := fmt.Sprintf("scripts/denden drift -key %s -cap %v", *key, *dollars)
+		for _, r := range repositories {
+			again += " " + r.Name + "@" + r.Commit
+		}
+		return fmt.Errorf("%w\nit may have started all the same, so try again with:\n%s", err, again)
 	}
 	c.printf("started %s\n", h.ID)
 	return nil
@@ -392,18 +401,20 @@ func maySpend(t *taskv1.Task) bool {
 
 func dollars(micro int64) string { return fmt.Sprintf("$%.4f", float64(micro)/1e6) }
 
-// cost adds up a task's own attempts. A reservation whose real cost was never
-// reported counts in full.
+// cost adds up a task's own attempts, and apart from them the reservations
+// whose real cost was never reported.
 func cost(t *taskv1.Task) string {
-	var total int64
-	unknown := ""
+	var spent, unknown int64
 	for _, a := range t.Attempts {
 		if a.Usage == nil && a.ReservedMicrodollars > 0 {
-			total, unknown = total+a.ReservedMicrodollars, " set aside, real cost unknown"
+			unknown += a.ReservedMicrodollars
 		}
-		total += a.Usage.GetMicrodollars()
+		spent += a.Usage.GetMicrodollars()
 	}
-	return dollars(total) + unknown
+	if unknown > 0 {
+		return fmt.Sprintf("%s and %s set aside, real cost unknown", dollars(spent), dollars(unknown))
+	}
+	return dollars(spent)
 }
 
 func clock(t *timestamppb.Timestamp) string { return t.AsTime().Local().Format("2006-01-02 15:04:05") }

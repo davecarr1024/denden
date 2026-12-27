@@ -729,11 +729,14 @@ func TestNobodyCanReportWhatWasNotClaimed(t *testing.T) {
 	misquoted := proto.CloneOf(in.Claims.Claims[0])
 	misquoted.Text = "something else"
 	unknown := &driftv1.Claim{Project: planes, Text: "planned"}
-	in.Claims.Claims = append(in.Claims.Claims, unknown)
+	nameless := &driftv1.Claim{Text: "planned"}
+	in.Claims.Claims = append(in.Claims.Claims, unknown, nameless)
+	in.Facts = append(in.Facts, &driftv1.Facts{})
 	for name, bad := range map[string]*driftv1.Finding{
 		"another project": {Project: "nobody/nothing", Claim: in.Claims.Claims[0], Contradiction: "x"},
 		"without facts":   {Project: planes, Claim: unknown, Contradiction: "x"},
 		"misquoted":       {Project: soft, Claim: misquoted, Contradiction: "x"},
+		"no project":      {Claim: nameless, Contradiction: "x"},
 		"no claim":        {Project: soft, Contradiction: "x"},
 		"no reason":       {Project: soft, Claim: in.Claims.Claims[0], Contradiction: " "},
 	} {

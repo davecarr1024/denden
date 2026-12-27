@@ -61,6 +61,13 @@ func holdsAny(message proto.Message) bool {
 	}) != nil
 }
 
+// ToStored returns the bytes of a canonical value. An empty message encodes to no
+// bytes, which are nil once it has been read back, and PostgreSQL would take nil
+// for a missing value.
+func ToStored(value *anypb.Any) []byte {
+	return append([]byte{}, value.Value...)
+}
+
 // FromStored rebuilds a value from its type name and canonical bytes.
 func FromStored(typeName string, encoded []byte) *anypb.Any {
 	return &anypb.Any{TypeUrl: "type.googleapis.com/" + typeName, Value: encoded}

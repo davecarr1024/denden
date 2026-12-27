@@ -110,11 +110,11 @@ for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{}}'`
 
 func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 	t.Parallel()
-	limited, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"subtype":"success","result":"You have hit your session limit"}'; exit 1`)
+	limited, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"total_cost_usd":0,"subtype":"success","result":"You have hit your session limit"}'; exit 1`)
 	silent, _ := program(t, `cat >/dev/null; echo '{"subtype":"success","result":"hello"}'`)
 	overloaded, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"api_error_status":529,"result":"Overloaded"}'; exit 1`)
-	loggedOut, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"result":"Not logged in \u00b7 Please run /login"}'; exit 1`)
-	limitedByStatus, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"api_error_status":429,"result":"Slow down"}'; exit 1`)
+	loggedOut, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"total_cost_usd":0,"result":"Not logged in \u00b7 Please run /login"}'; exit 1`)
+	limitedByStatus, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"total_cost_usd":0,"api_error_status":429,"result":"Slow down"}'; exit 1`)
 	broken, _ := program(t, `cat >/dev/null; echo 'first line' >&2; echo 'no such option' >&2; exit 2`)
 
 	for _, test := range []struct {
@@ -210,5 +210,16 @@ func TestTheCostIsZeroOnlyIfNothingRan(t *testing.T) {
 	answer, usage, err := silent.Ask(t.Context(), "?", "{}")
 	if err != nil || usage != nil || string(answer) != `{"a":1}` {
 		t.Errorf("answer %s, usage %v, %v; want an answer whose cost is unknown", answer, usage, err)
+	}
+}
+
+// A run can be paid for before it meets the usage limit.
+func TestALimitWithoutACostIsNotFree(t *testing.T) {
+	t.Parallel()
+	limited, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"api_error_status":429,"result":"Slow down"}'; exit 1`)
+	_, usage, err := limited.Ask(t.Context(), "?", "{}")
+	var postponement *work.Postponement
+	if !errors.As(err, &postponement) || usage != nil {
+		t.Errorf("usage %v, %v; want a postponement whose cost is unknown", usage, err)
 	}
 }

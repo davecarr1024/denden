@@ -117,6 +117,23 @@ func TestAnyServerCanContinueWhatAnotherBegan(t *testing.T) {
 		"job/report running", "job/report succeeded", "job succeeded")
 }
 
+// An empty message encodes to no bytes, which are easily taken for no value.
+func TestEmptyInputsAndValuesAreValues(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look(""))
+	job := right.claim("job", offer(look))
+	left.submitChild(job, "draft", tt.Draft(""))
+	left.finish(job, handOff("draft"))
+	left.finish(right.claim("job/draft", offer(draft)), note(""))
+	right.expectNote("job", "")
+	right.expectViews(look, "")
+	right.expectViews(draft, "")
+
+	left.submit("again", tt.Look(""))
+	right.expectNote("again", "")
+}
+
 func TestHistoryBelongsToOneTree(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)

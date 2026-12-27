@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -95,12 +96,12 @@ func (c *terminal) drift(args ...string) string {
 	return found[1]
 }
 
-// until repeats a command until it shows a text.
-func (c *terminal) until(text, command string, args ...string) string {
+// until repeats a command until its output matches a pattern.
+func (c *terminal) until(pattern, command string, args ...string) string {
 	c.t.Helper()
 	var out string
-	eventually.Within(c.t, limit, fmt.Sprintf("%s to show %q", command, text), func() error {
-		if out = c.run(command, args...); !strings.Contains(out, text) {
+	eventually.Within(c.t, limit, fmt.Sprintf("%s to match %s", command, pattern), func() error {
+		if out = c.run(command, args...); !regexp.MustCompile(pattern).MatchString(out) {
 			return errors.New(out)
 		}
 		return nil
@@ -133,7 +134,8 @@ func TestAPersonChecksDriftFromStartToEnd(t *testing.T) {
 	c.work(append(drift.Implementations(c.cli.GitHub, c.server.Knowledge), drift.ByRules().Directly()...)...)
 	asked := c.until("choose asks", "questions")
 	expect(t, asked, root+`/choose asks for Choose:`, `1\. dave/planes\n +claim: - planes: fold paper \(projects\.md, line 3, under "Future designs"\)\n +fact:  The project exists`, `answer with a Choice: \{"accepted": list of int32\}`)
-	expect(t, c.until("/report ", "task", root), root+`/choose +waiting for a person`, root+`/report +blocked`)
+	// The planner may still be adding the report. The history names it too.
+	expect(t, c.until(`(?m)^ *`+root+`/report +blocked`, "task", root), `(?m)^ *`+root+`/choose +waiting for a person`)
 
 	if got := c.run("answer", root+"/choose", `{"accepted": [1]}`); got != "answered "+root+"/choose\n" {
 		t.Errorf("answer said %q", got)
@@ -201,7 +203,7 @@ func TestTasksExplainWhyTheyStopped(t *testing.T) {
 	submit("later", about("later"))
 	submit("never", about("never"))
 	expect(t, c.until("later  waiting for", "task", "later"), `later +waiting for better weather`)
-	expect(t, c.until("Failed", "task", "never"), `never +failed +moody +1 +\$0\.0200 set aside, real cost unknown`, `Failed: no idea`, `set aside: \$0\.0200 of \$1\.0000`)
+	expect(t, c.until("Failed", "task", "never"), `never +failed +moody +1 +\$0\.0000 and \$0\.0200 set aside, real cost unknown`, `Failed: no idea`, `set aside: \$0\.0200 of \$1\.0000`)
 }
 
 // What a repository says is shown, but it cannot take over the screen.
@@ -325,4 +327,64 @@ func TestEveryCommandReportsAServerThatDoesNotAnswer(t *testing.T) {
 			t.Errorf("%s said %q and gave the error %v, want unavailable", command, out, err)
 		}
 	}
+}
+
+// forgetful loses the answer to the first submission.
+type forgetful struct {
+	taskv1connect.TaskServiceClient
+	lost bool
+}
+
+func (f *forgetful) Submit(ctx context.Context, request *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
+	response, err := f.TaskServiceClient.Submit(ctx, request)
+	if err == nil && !f.lost {
+		f.lost = true
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("connection lost"))
+	}
+	return response, err
+}
+
+func TestALostAnswerDoesNotStartASecondCheck(t *testing.T) {
+	t.Parallel()
+	c := open(t)
+	c.cli.Tasks = &forgetful{TaskServiceClient: c.server.Tasks}
+	_, err := c.try("drift", "-cap", "0.5", "dave/record", "dave/planes")
+	if err == nil || !strings.Contains(err.Error(), "connection lost") {
+		t.Fatalf("drift = %v, want the lost connection", err)
+	}
+	advice := strings.Fields(err.Error()[strings.LastIndex(err.Error(), "\n")+1:])
+	if len(advice) < 2 || advice[0] != "scripts/denden" || advice[1] != "drift" {
+		t.Fatalf("the advice is %q, want a command to run", advice)
+	}
+	c.cli.GitHub = drift.GitHub{} // The commits are in the command, so nobody needs to look them up.
+	root := c.drift(advice[2:]...)
+	if got := c.run("tasks"); strings.Count(got, "CheckDrift") != 1 || !strings.Contains(got, root) {
+		t.Errorf("tasks said %q, want only %s", got, root)
+	}
+
+	// Trying again cannot help if the server refused the request.
+	for key, want := range map[string]string{root: "asks for something else", "": "invalid_argument", "Bad Key": "invalid_argument"} {
+		_, err := c.try("drift", "-key", key, "dave/record@"+newest, "dave/planes@"+newest)
+		if err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "try again") {
+			t.Errorf("drift with the key %q = %v, want only %q", key, err, want)
+		}
+	}
+}
+
+func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
+	t.Parallel()
+	c := open(t)
+	var attempts atomic.Int32
+	c.work(work.Implement(drift.Compare, "wasteful", "v1",
+		func(ctx context.Context, t *work.Task, _ *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
+			if attempts.Add(1) == 1 {
+				return work.Result[*driftv1.Findings]{}, errors.Join(t.ReportUsage(ctx, &taskv1.Usage{Microdollars: 10_000}), errors.New("try again"))
+			}
+			return work.Return(&driftv1.Findings{})
+		}).Costing(20_000))
+	client := work.Client{Tasks: c.server.Tasks, CapMicrodollars: 1_000_000}
+	if _, err := work.Submit(t.Context(), client, "costly", drift.Compare, &driftv1.CompareRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, c.until("Value:", "task", "costly"), `costly +succeeded +wasteful +2 +\$0\.0100 and \$0\.0200 set aside, real cost unknown`)
 }

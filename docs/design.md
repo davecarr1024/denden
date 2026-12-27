@@ -187,7 +187,7 @@ code around it. The scheduler needs no knowledge of those patterns.
   the same reason, naming the child, so its caller sees what a handoff would have
   shown. If the child was cancelled or ran out of attempts, the reason is a
   failed dependency. A parent with nothing left to do can instead hand off to
-  the child, which passes its outcome on unchanged.
+  the child, as [the next section](#tasks-handoff) explains.
 - **Waiting.** `Await` keeps the parent's worker process alive and renews its
   lease. The SDK releases the worker's execution slot meanwhile, so waiting
   parents cannot starve their children.
