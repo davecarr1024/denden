@@ -32,6 +32,8 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # A test compares the published contract versions with those on main.
+      - run: git fetch --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - run: scripts/test.sh
       - uses: actions/upload-artifact@v7
         with:
