@@ -1,0 +1,10 @@
+# Send only what the build needs, so that nothing else can enter the image and
+# editing a test does not rebuild it.
+*
+!go.mod
+!go.sum
+!cmd
+!gen
+!internal
+**/*_test.go
+internal/testkit

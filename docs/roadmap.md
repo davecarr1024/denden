@@ -5,8 +5,8 @@ The [design](design.md) explains what each layer means.
 
 | Layer | Status | Proof |
 | --- | --- | --- |
-| 1. Platform | Next | A trivial service keeps its data when killed and restarted, and works with two copies running. |
-| 2. Knowledge | Not started | Facts and claims are imported from pinned repositories. Two racing writers cannot silently overwrite each other. |
+| 1. Platform | Done | A trivial service keeps its data when killed and restarted, and works with two copies running. |
+| 2. Knowledge | Next | Facts and claims are imported from pinned repositories. Two racing writers cannot silently overwrite each other. |
 | 3. Views | Not started | A fact table is computed once, reused, and explains each reuse or rebuild. |
 | 4a. Task rules | Not started | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
 | 4b. Distributed tasks | Not started | Killing workers and schedulers loses and duplicates nothing. |
@@ -15,7 +15,7 @@ The [design](design.md) explains what each layer means.
 
 ## Layer 1: Platform
 
-Deliver, in order:
+Delivered:
 
 1. Go module, `make all`, the 100% coverage gate, and CI that GitHub requires
    before a change reaches `main`.

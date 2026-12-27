@@ -1,0 +1,19 @@
+version: "2"
+run:
+  build-tags: [integration, cluster]
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gocritic
+    - misspell
+    - nilerr
+    - revive
+    - sqlclosecheck
+    - unconvert
+    - unparam
+  exclusions:
+    generated: strict
+formatters:
+  enable: [gofmt, goimports]

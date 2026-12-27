@@ -1,0 +1,15 @@
+# Packages that do not need 100% coverage, as patterns, with the reason for each.
+# Everything else does.
+
+# Generated from proto/.
+^github\.com/davecarr1024/denden/gen/
+
+# Test harnesses. They have their own tests, but many of their branches run only
+# when a test fails.
+^github\.com/davecarr1024/denden/internal/testkit/
+
+# Holds only tests.
+^github\.com/davecarr1024/denden/test/
+
+# Development tools, which never run as part of Denden. They have their own tests.
+^github\.com/davecarr1024/denden/tools/

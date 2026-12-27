@@ -1,0 +1,86 @@
+name: presubmit
+
+on:
+  push:
+    branches: [main, "presubmit/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: presubmit-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: scripts/install-tools.sh
+      - run: scripts/lint.sh
+
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: scripts/test.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-test
+          path: coverage/test
+
+  cluster-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: scripts/cluster-test.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-cluster
+          path: coverage/cluster
+
+  coverage:
+    needs: [test, cluster-test]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-test
+          path: coverage/test
+      - uses: actions/download-artifact@v8
+        with:
+          name: coverage-cluster
+          path: coverage/cluster
+      - run: scripts/coverage.sh
+
+  # The one check that main requires. It always runs, because GitHub treats a
+  # skipped required check as passed.
+  presubmit:
+    if: always()
+    needs: [lint, test, cluster-test, coverage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: |
+          echo "$RESULTS"
+          jq -e 'all(.[]; .result == "success")' <<<"$RESULTS" >/dev/null
+        env:
+          RESULTS: ${{ toJSON(needs) }}

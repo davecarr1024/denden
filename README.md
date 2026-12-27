@@ -7,8 +7,21 @@ asked for the work cannot tell which one did.
 It is a personal, self-hosted distributed system written in Go. It runs locally
 in Docker, and is built so that it can move to Kubernetes later.
 
-**Status:** just started. The design is written and the first layer, Platform,
-is next. Nothing runs yet.
+**Status:** the first layer, Platform, works. It stores one trivial kind of
+record, only to prove that nothing is lost when containers are killed. Nothing
+here is useful by itself yet. Knowledge is next.
+
+## Run It
+
+You need Go, Docker with Compose, and Make.
+
+```sh
+make up      # build and start everything, and print the server's address
+make down    # stop it, keeping its data
+make all     # run every check, as GitHub does
+```
+
+`scripts/install-tools.sh` installs the pinned lint and generator tools.
 
 ## Layers
 

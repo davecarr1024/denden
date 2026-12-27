@@ -1,0 +1,61 @@
+# Runs Denden locally: docker compose up --build
+#
+# The server gets a free port on this machine, so that it can be scaled and
+# several projects can run at once. Find it with: docker compose port server 8080
+
+x-database-url: &database-url
+  # The password is for local development only. The database is not published
+  # outside this project's network.
+  DENDEN_DATABASE_URL: postgres://denden:development-only@postgres:5432/denden?sslmode=disable
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: denden
+      POSTGRES_PASSWORD: development-only
+      POSTGRES_DB: denden
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Ask over TCP. While the image sets up a new database, it runs a
+      # temporary server that answers only on a local socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "denden", "-d", "denden"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 60s
+      start_interval: 250ms
+
+  migrate:
+    # Built by the server service.
+    image: denden:dev
+    pull_policy: never
+    command: ["migrate"]
+    environment: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  server:
+    image: denden:dev
+    build: .
+    environment: *database-url
+    ports:
+      - "127.0.0.1::8080"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "/denden", "healthcheck"]
+      interval: 10s
+      # Longer than the 3s that the command itself waits.
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+      start_interval: 250ms
+    # Longer than the 10s that the server gives running requests.
+    stop_grace_period: 15s
+
+volumes:
+  postgres-data:

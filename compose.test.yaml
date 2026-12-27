@@ -1,0 +1,21 @@
+# Changes compose.yaml for the container tests, which measure the coverage of
+# code running inside containers. internal/testkit/cluster sets the variables.
+
+x-coverage: &coverage
+  image: ${DENDEN_TEST_IMAGE:?set it to a name for this checkout's image}
+  environment:
+    GOCOVERDIR: /coverage
+  volumes:
+    - type: bind
+      source: ${DENDEN_COVER_DIR:?set it to a directory that any user can write}
+      target: /coverage
+
+services:
+  migrate:
+    <<: *coverage
+
+  server:
+    <<: *coverage
+    build:
+      args:
+        GO_BUILD_FLAGS: ${GO_BUILD_FLAGS:?set it to the coverage flags for go build}

@@ -1,0 +1,182 @@
+package app_test
+
+import (
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	platformv1 "github.com/davecarr1024/denden/gen/denden/platform/v1"
+	"github.com/davecarr1024/denden/internal/app"
+	"github.com/davecarr1024/denden/internal/config"
+	"github.com/davecarr1024/denden/internal/httpserver"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
+)
+
+const unreachable = "postgres://127.0.0.1:1/denden"
+
+type env map[string]string
+
+// run runs a command to its end and returns its exit code and output.
+func run(t *testing.T, env env, args ...string) (int, *servertest.Logs) {
+	t.Helper()
+	logs := &servertest.Logs{}
+	code := app.Run(t.Context(), args, func(key string) string { return env[key] }, logs)
+	return code, logs
+}
+
+func TestUnknownCommandsPrintUsage(t *testing.T) {
+	t.Parallel()
+	for name, args := range map[string][]string{
+		"no command":     nil,
+		"unknown":        {"dance"},
+		"extra argument": {"serve", "now"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			code, output := run(t, nil, args...)
+			if code != 2 || !strings.HasPrefix(output.String(), "usage: denden <command>") {
+				t.Errorf("exit code %d, output %q; want 2 and usage", code, output)
+			}
+		})
+	}
+}
+
+func TestCommandFailuresAreLogged(t *testing.T) {
+	t.Parallel()
+	occupied, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = occupied.Close() })
+
+	for _, test := range []struct {
+		name, command string
+		env           env
+		want          string
+	}{
+		{"no settings", "serve", nil, "set DENDEN_DATABASE_URL"},
+		{"no settings", "migrate", nil, "set DENDEN_DATABASE_URL"},
+		{"malformed database URL", "serve", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"malformed database URL", "migrate", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"unreachable database", "migrate", env{config.DatabaseURL: unreachable}, "migrate:"},
+		{
+			"address in use", "serve",
+			env{config.DatabaseURL: unreachable, config.ListenAddr: occupied.Addr().String()},
+			"listen:",
+		},
+		{"address without a port", "healthcheck", env{config.ListenAddr: "localhost"}, "read listen address"},
+		{"nothing listening", "healthcheck", env{config.ListenAddr: ":1"}, "ask for readiness"},
+	} {
+		t.Run(test.command+" with "+test.name, func(t *testing.T) {
+			t.Parallel()
+			code, logs := run(t, test.env, test.command)
+			if code != 1 {
+				t.Errorf("exit code = %d, want 1", code)
+			}
+			record := logs.Wait(t, "failed", servertest.Fields{"level": "ERROR", "command": test.command})
+			if cause, _ := record["error"].(string); !strings.Contains(cause, test.want) {
+				t.Errorf("logged %q, want %q", cause, test.want)
+			}
+		})
+	}
+}
+
+func TestBadDatabaseURLsAreNeverLogged(t *testing.T) {
+	t.Parallel()
+	const secret = "hunter2"
+	for _, url := range []string{
+		secret,
+		"host=db password = " + secret + " port=x",
+		"postgres://user:" + secret + "@db:port/%zz",
+	} {
+		for _, command := range []string{"serve", "migrate"} {
+			code, logs := run(t, env{config.DatabaseURL: url}, command)
+			if code != 1 || strings.Contains(logs.String(), secret) {
+				t.Errorf("%s with %q: exit code %d, logs %s; want 1 and no secret", command, url, code, logs)
+			}
+		}
+	}
+}
+
+func TestHealthcheckAsksWhereTheServiceListens(t *testing.T) {
+	t.Parallel()
+	for listen, configured := range map[string]string{
+		"[::1]:0":     "",
+		"127.0.0.1:0": "",
+		"0.0.0.0:0":   "0.0.0.0",
+		":0":          "",
+	} {
+		listener, err := net.Listen("tcp", listen)
+		if err != nil {
+			t.Fatal(err)
+		}
+		service := &http.Server{Handler: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})}
+		go func() { _ = service.Serve(listener) }()
+		t.Cleanup(func() { _ = service.Close() })
+
+		addr := listener.Addr().String()
+		if configured != "" || listen == ":0" {
+			_, port, _ := net.SplitHostPort(addr)
+			addr = net.JoinHostPort(configured, port)
+		}
+		if code, logs := run(t, env{config.ListenAddr: addr}, "healthcheck"); code != 0 {
+			t.Errorf("health check of %s = %d, want 0; logs:\n%s", addr, code, logs)
+		}
+	}
+}
+
+func TestHealthcheckRepeatsWhatTheServiceSays(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name         string
+		status, code int
+	}{
+		{"ready", http.StatusOK, 0},
+		{"not ready", http.StatusServiceUnavailable, 1},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			mux := http.NewServeMux()
+			mux.HandleFunc(httpserver.ReadyPath, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(test.status)
+			})
+			service := httptest.NewServer(mux)
+			defer service.Close()
+
+			code, logs := run(t, env{config.ListenAddr: service.Listener.Addr().String()}, "healthcheck")
+
+			if code != test.code {
+				t.Errorf("exit code = %d, want %d; logs:\n%s", code, test.code, logs)
+			}
+		})
+	}
+}
+
+func TestServeRefusesHugeRequests(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, unreachable)
+	_, err := server.Notes.PutNote(t.Context(), connect.NewRequest(&platformv1.PutNoteRequest{
+		Note: &platformv1.Note{Key: "k", Text: strings.Repeat("x", 5<<20)},
+	}))
+	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Errorf("5 MiB note = %v, want resource exhausted", err)
+	}
+}
+
+func TestServeStaysUpButUnreadyWithoutItsDatabase(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, unreachable)
+	if status, _ := servertest.Get(t, server.URL+httpserver.LivePath); status != http.StatusOK {
+		t.Errorf("live = %d, want 200", status)
+	}
+	if status, _ := servertest.Get(t, server.URL+httpserver.ReadyPath); status != http.StatusServiceUnavailable {
+		t.Errorf("ready = %d, want 503", status)
+	}
+	if code := server.Stop(); code != 0 {
+		t.Errorf("exit code = %d, want 0", code)
+	}
+}

@@ -23,10 +23,17 @@ Use them where this repository is silent, and promote reusable lessons there.
 
 ## Checks
 
-Commands arrive with the Platform layer. Combined unit and integration coverage
-of hand-written production code must be 100%. Never lower the gate to make a
-change pass. Put setup and waiting in shared test harnesses so each test reads
-as set up, act, expect. Ordinary checks never spend money or call a model.
+- `make all` runs every check, as GitHub does. To run one part, use
+  `make unit`, `make test`, `make cluster-test`, `make lint`, or
+  `make coverage`.
+- `scripts/install-tools.sh` installs the pinned lint and generator tools.
+  Tests also need Docker.
+- `make generate` rebuilds `gen/` after a change under `proto/`.
+
+Combined unit and integration coverage of hand-written production code must be
+100%. Never lower the gate to make a change pass. Put setup and waiting in
+shared harnesses under `internal/testkit` so each test reads as set up, act,
+expect. Ordinary checks never spend money or call a model.
 
 ## Safety
 
@@ -35,6 +42,12 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
-Work goes straight to `main` in focused commits. Before each push, run the local
-checks and do a fresh-context self review of the exact contents. Update the
-design and roadmap in the same change as the behavior they describe.
+Work goes to `main` in focused commits, without pull requests. For each one:
+
+1. Update the design and roadmap in the same change as the behavior.
+2. Run `make all`.
+3. Stage the change and get two independent reviews of it: a fresh subagent
+   that did not write it, and `make review`, which asks Codex with the Astra
+   model. Fix what is right, and repeat after material changes.
+4. Commit, then run `make submit`. GitHub accepts a commit on `main` only after
+   its `presubmit` check has passed.

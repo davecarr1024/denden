@@ -1,0 +1,150 @@
+// Package httpserver serves HTTP with the behavior every Denden service needs:
+// health, readiness, request logs, and a clean stop.
+package httpserver
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+)
+
+// Paths of the health endpoints.
+const (
+	// LivePath answers whether the process is running. It ignores the
+	// database, because restarting a service does not repair its database.
+	LivePath = "/livez"
+	// ReadyPath answers whether the service can do useful work now.
+	ReadyPath = "/readyz"
+)
+
+const (
+	defaultGrace          = 10 * time.Second
+	defaultReceiveTimeout = 30 * time.Second
+	readinessTimeout      = 2 * time.Second
+)
+
+// Server is an HTTP server that has not started yet.
+type Server struct {
+	// Grace is how long a stopping server waits for running requests.
+	Grace time.Duration
+	// ReceiveTimeout is how long a client may take to send a whole request. It
+	// keeps stalled clients from holding connections open for nothing.
+	ReceiveTimeout time.Duration
+
+	log *slog.Logger
+	mux *http.ServeMux
+}
+
+// New returns a server whose readiness is decided by ready.
+func New(log *slog.Logger, ready func(context.Context) error) *Server {
+	s := &Server{Grace: defaultGrace, ReceiveTimeout: defaultReceiveTimeout, log: log, mux: http.NewServeMux()}
+	s.mux.HandleFunc("GET "+LivePath, func(w http.ResponseWriter, _ *http.Request) {
+		reply(w, http.StatusOK, "live")
+	})
+	s.mux.HandleFunc("GET "+ReadyPath, func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), readinessTimeout)
+		defer cancel()
+		if err := ready(ctx); err != nil {
+			log.WarnContext(ctx, "not ready", "error", err)
+			reply(w, http.StatusServiceUnavailable, "not ready")
+			return
+		}
+		reply(w, http.StatusOK, "ready")
+	})
+	return s
+}
+
+// Handle adds a handler for a path or path prefix.
+func (s *Server) Handle(pattern string, handler http.Handler) {
+	s.mux.Handle(pattern, handler)
+}
+
+// Serve answers requests until ctx ends, then lets running requests finish.
+func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
+	// Clients that speak gRPC need HTTP/2, here without encryption.
+	protocols := &http.Protocols{}
+	protocols.SetHTTP1(true)
+	protocols.SetUnencryptedHTTP2(true)
+	server := &http.Server{
+		Handler:     s.logRequests(s.mux),
+		ReadTimeout: s.ReceiveTimeout,
+		ErrorLog:    slog.NewLogLogger(s.log.Handler(), slog.LevelError),
+		Protocols:   protocols,
+	}
+	failed := make(chan error, 1)
+	go func() { failed <- server.Serve(listener) }()
+	s.log.InfoContext(ctx, "listening", "addr", listener.Addr().String())
+
+	select {
+	case err := <-failed:
+		return fmt.Errorf("serve: %w", err)
+	case <-ctx.Done():
+	}
+
+	s.log.InfoContext(ctx, "stopping")
+	graceCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.Grace)
+	defer cancel()
+	if err := server.Shutdown(graceCtx); err != nil {
+		// Closing the connections cancels the requests that are still running,
+		// so that they release what the caller is about to close.
+		_ = server.Close()
+		return fmt.Errorf("requests still running after %s: %w", s.Grace, err)
+	}
+	s.log.InfoContext(ctx, "stopped")
+	return nil
+}
+
+func (s *Server) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		// Deferred, so that a request whose handler panics is logged too. The
+		// panic itself goes on to net/http, which logs it and drops the
+		// connection.
+		finished := false
+		defer func() {
+			if !finished {
+				recorder.status = http.StatusInternalServerError
+			}
+			s.log.InfoContext(r.Context(), "request",
+				"method", r.Method, "path", r.URL.Path,
+				"status", recorder.status, "duration", time.Since(start))
+		}()
+		next.ServeHTTP(recorder, r)
+		finished = true
+	})
+}
+
+// statusRecorder remembers the status code for the request log. As for the
+// client, the first one counts, and writing a body without one means 200.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+	sent   bool
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	if !r.sent {
+		r.status = status
+		r.sent = status >= http.StatusOK // Before that, it only announces more.
+	}
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Write(body []byte) (int, error) {
+	r.sent = true
+	return r.ResponseWriter.Write(body)
+}
+
+// Unwrap lets http.ResponseController reach the real writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
+func reply(w http.ResponseWriter, status int, text string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(status)
+	// A failed write means the caller has gone, and there is nobody to tell.
+	_, _ = fmt.Fprintln(w, text)
+}
