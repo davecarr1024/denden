@@ -8,8 +8,8 @@ The [design](design.md) explains what each layer means.
 | 1. Platform | Done | A trivial service keeps its data when killed and restarted, and works with two copies running. |
 | 2. Knowledge | Done | Two racing writers cannot silently overwrite each other. |
 | 3. Views | Done | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
-| 4a. Task rules | Next | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
-| 4b. Distributed tasks | Not started | Killing workers and schedulers loses and duplicates nothing. |
+| 4a. Task rules | Done | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
+| 4b. Distributed tasks | Next | Killing workers and schedulers loses and duplicates nothing. |
 | 4c. Models and humans | Not started | One contract is fulfilled by a program, a model, a person, and a composition. |
 | 4d. End-to-end demo | Not started | Facts and claims are imported from pinned repositories. A question is answered later, with no worker running, and the report arrives. V1 ends here. |
 
@@ -46,3 +46,17 @@ Delivered:
 3. `view.Get`, which reuses a view or computes it, and says why.
 4. The contracts of status drift, as definitions only. Their implementations
    arrive with the task layer.
+
+## Layer 4a: Task Rules
+
+Delivered:
+
+1. `task.Apply`, one pure function that decides every change to a tree of tasks:
+   children, dependencies, handoffs, attempts, leases, money, human answers,
+   cancellation, and reuse of views. Storing the views, and going on with
+   tasks that a server with another contract version had to leave, belong to
+   layer 4b.
+2. `tasktest`, a scheduler in memory with a simulated clock, which prints a
+   timeline when a test fails.
+3. Tests that run random commands against random trees and check that the rules
+   in the design always hold.

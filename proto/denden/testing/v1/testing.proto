@@ -42,3 +42,75 @@ message RollResponse {
 message UndeclaredRequest {}
 
 message UndeclaredResponse {}
+
+// WritingService holds contracts for testing tasks. Look, Study, and Draft all
+// return a Note, so any of them may hand off to another.
+service WritingService {
+  // Look has one permitted effect, and may be reused.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Look(LookRequest) returns (Note) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // Study may spend money.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Study(StudyRequest) returns (Note) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // Draft joins notes that other tasks return. It has no effects, and may be
+  // reused.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Draft(DraftRequest) returns (Note) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+    };
+  }
+  // Review is for a person.
+  rpc Review(ReviewRequest) returns (ReviewResponse) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+}
+
+message Note {
+  string text = 1;
+}
+
+message LookRequest {
+  string topic = 1;
+}
+
+message StudyRequest {
+  string topic = 1;
+}
+
+message DraftRequest {
+  string style = 1;
+  Note subject = 2;
+  repeated Note sources = 3;
+  map<string, Note> named = 4;
+  oneof opinion {
+    Note praise = 5;
+    Note criticism = 6;
+  }
+}
+
+message ReviewRequest {
+  Note note = 1;
+}
+
+message ReviewResponse {
+  bool approved = 1;
+}

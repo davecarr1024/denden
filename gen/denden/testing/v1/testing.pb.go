@@ -270,6 +270,340 @@ func (*UndeclaredResponse) Descriptor() ([]byte, []int) {
 	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{5}
 }
 
+type Note struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Text          string                 `protobuf:"bytes,1,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Note) Reset() {
+	*x = Note{}
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Note) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Note) ProtoMessage() {}
+
+func (x *Note) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Note.ProtoReflect.Descriptor instead.
+func (*Note) Descriptor() ([]byte, []int) {
+	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *Note) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+type LookRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         string                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookRequest) Reset() {
+	*x = LookRequest{}
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookRequest) ProtoMessage() {}
+
+func (x *LookRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookRequest.ProtoReflect.Descriptor instead.
+func (*LookRequest) Descriptor() ([]byte, []int) {
+	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *LookRequest) GetTopic() string {
+	if x != nil {
+		return x.Topic
+	}
+	return ""
+}
+
+type StudyRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Topic         string                 `protobuf:"bytes,1,opt,name=topic,proto3" json:"topic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StudyRequest) Reset() {
+	*x = StudyRequest{}
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StudyRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StudyRequest) ProtoMessage() {}
+
+func (x *StudyRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StudyRequest.ProtoReflect.Descriptor instead.
+func (*StudyRequest) Descriptor() ([]byte, []int) {
+	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *StudyRequest) GetTopic() string {
+	if x != nil {
+		return x.Topic
+	}
+	return ""
+}
+
+type DraftRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Style   string                 `protobuf:"bytes,1,opt,name=style,proto3" json:"style,omitempty"`
+	Subject *Note                  `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Sources []*Note                `protobuf:"bytes,3,rep,name=sources,proto3" json:"sources,omitempty"`
+	Named   map[string]*Note       `protobuf:"bytes,4,rep,name=named,proto3" json:"named,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Types that are valid to be assigned to Opinion:
+	//
+	//	*DraftRequest_Praise
+	//	*DraftRequest_Criticism
+	Opinion       isDraftRequest_Opinion `protobuf_oneof:"opinion"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftRequest) Reset() {
+	*x = DraftRequest{}
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftRequest) ProtoMessage() {}
+
+func (x *DraftRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftRequest.ProtoReflect.Descriptor instead.
+func (*DraftRequest) Descriptor() ([]byte, []int) {
+	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DraftRequest) GetStyle() string {
+	if x != nil {
+		return x.Style
+	}
+	return ""
+}
+
+func (x *DraftRequest) GetSubject() *Note {
+	if x != nil {
+		return x.Subject
+	}
+	return nil
+}
+
+func (x *DraftRequest) GetSources() []*Note {
+	if x != nil {
+		return x.Sources
+	}
+	return nil
+}
+
+func (x *DraftRequest) GetNamed() map[string]*Note {
+	if x != nil {
+		return x.Named
+	}
+	return nil
+}
+
+func (x *DraftRequest) GetOpinion() isDraftRequest_Opinion {
+	if x != nil {
+		return x.Opinion
+	}
+	return nil
+}
+
+func (x *DraftRequest) GetPraise() *Note {
+	if x != nil {
+		if x, ok := x.Opinion.(*DraftRequest_Praise); ok {
+			return x.Praise
+		}
+	}
+	return nil
+}
+
+func (x *DraftRequest) GetCriticism() *Note {
+	if x != nil {
+		if x, ok := x.Opinion.(*DraftRequest_Criticism); ok {
+			return x.Criticism
+		}
+	}
+	return nil
+}
+
+type isDraftRequest_Opinion interface {
+	isDraftRequest_Opinion()
+}
+
+type DraftRequest_Praise struct {
+	Praise *Note `protobuf:"bytes,5,opt,name=praise,proto3,oneof"`
+}
+
+type DraftRequest_Criticism struct {
+	Criticism *Note `protobuf:"bytes,6,opt,name=criticism,proto3,oneof"`
+}
+
+func (*DraftRequest_Praise) isDraftRequest_Opinion() {}
+
+func (*DraftRequest_Criticism) isDraftRequest_Opinion() {}
+
+type ReviewRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Note          *Note                  `protobuf:"bytes,1,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewRequest) Reset() {
+	*x = ReviewRequest{}
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewRequest) ProtoMessage() {}
+
+func (x *ReviewRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewRequest.ProtoReflect.Descriptor instead.
+func (*ReviewRequest) Descriptor() ([]byte, []int) {
+	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ReviewRequest) GetNote() *Note {
+	if x != nil {
+		return x.Note
+	}
+	return nil
+}
+
+type ReviewResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Approved      bool                   `protobuf:"varint,1,opt,name=approved,proto3" json:"approved,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReviewResponse) Reset() {
+	*x = ReviewResponse{}
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReviewResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReviewResponse) ProtoMessage() {}
+
+func (x *ReviewResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_testing_v1_testing_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReviewResponse.ProtoReflect.Descriptor instead.
+func (*ReviewResponse) Descriptor() ([]byte, []int) {
+	return file_denden_testing_v1_testing_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReviewResponse) GetApproved() bool {
+	if x != nil {
+		return x.Approved
+	}
+	return false
+}
+
 var File_denden_testing_v1_testing_proto protoreflect.FileDescriptor
 
 const file_denden_testing_v1_testing_proto_rawDesc = "" +
@@ -285,12 +619,40 @@ const file_denden_testing_v1_testing_proto_rawDesc = "" +
 	"\fRollResponse\x12\x16\n" +
 	"\x06result\x18\x01 \x01(\x05R\x06result\"\x13\n" +
 	"\x11UndeclaredRequest\"\x14\n" +
-	"\x12UndeclaredResponse2\x8f\x02\n" +
+	"\x12UndeclaredResponse\"\x1a\n" +
+	"\x04Note\x12\x12\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"#\n" +
+	"\vLookRequest\x12\x14\n" +
+	"\x05topic\x18\x01 \x01(\tR\x05topic\"$\n" +
+	"\fStudyRequest\x12\x14\n" +
+	"\x05topic\x18\x01 \x01(\tR\x05topic\"\x96\x03\n" +
+	"\fDraftRequest\x12\x14\n" +
+	"\x05style\x18\x01 \x01(\tR\x05style\x121\n" +
+	"\asubject\x18\x02 \x01(\v2\x17.denden.testing.v1.NoteR\asubject\x121\n" +
+	"\asources\x18\x03 \x03(\v2\x17.denden.testing.v1.NoteR\asources\x12@\n" +
+	"\x05named\x18\x04 \x03(\v2*.denden.testing.v1.DraftRequest.NamedEntryR\x05named\x121\n" +
+	"\x06praise\x18\x05 \x01(\v2\x17.denden.testing.v1.NoteH\x00R\x06praise\x127\n" +
+	"\tcriticism\x18\x06 \x01(\v2\x17.denden.testing.v1.NoteH\x00R\tcriticism\x1aQ\n" +
+	"\n" +
+	"NamedEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12-\n" +
+	"\x05value\x18\x02 \x01(\v2\x17.denden.testing.v1.NoteR\x05value:\x028\x01B\t\n" +
+	"\aopinion\"<\n" +
+	"\rReviewRequest\x12+\n" +
+	"\x04note\x18\x01 \x01(\v2\x17.denden.testing.v1.NoteR\x04note\",\n" +
+	"\x0eReviewResponse\x12\x1a\n" +
+	"\bapproved\x18\x01 \x01(\bR\bapproved2\x8f\x02\n" +
 	"\x11ArithmeticService\x12N\n" +
 	"\x03Sum\x12\x1d.denden.testing.v1.SumRequest\x1a\x1e.denden.testing.v1.SumResponse\"\b\xa2\xbb\x18\x04\b\x01\x10\x01\x12O\n" +
 	"\x04Roll\x12\x1e.denden.testing.v1.RollRequest\x1a\x1f.denden.testing.v1.RollResponse\"\x06\xa2\xbb\x18\x02\b\x01\x12Y\n" +
 	"\n" +
-	"Undeclared\x12$.denden.testing.v1.UndeclaredRequest\x1a%.denden.testing.v1.UndeclaredResponseB@Z>github.com/davecarr1024/denden/gen/denden/testing/v1;testingv1b\x06proto3"
+	"Undeclared\x12$.denden.testing.v1.UndeclaredRequest\x1a%.denden.testing.v1.UndeclaredResponse2\xd1\x02\n" +
+	"\x0eWritingService\x12L\n" +
+	"\x04Look\x12\x1e.denden.testing.v1.LookRequest\x1a\x17.denden.testing.v1.Note\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12M\n" +
+	"\x05Study\x12\x1f.denden.testing.v1.StudyRequest\x1a\x17.denden.testing.v1.Note\"\n" +
+	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12K\n" +
+	"\x05Draft\x12\x1f.denden.testing.v1.DraftRequest\x1a\x17.denden.testing.v1.Note\"\b\xa2\xbb\x18\x04\b\x01\x10\x01\x12U\n" +
+	"\x06Review\x12 .denden.testing.v1.ReviewRequest\x1a!.denden.testing.v1.ReviewResponse\"\x06\xa2\xbb\x18\x02\b\x01B@Z>github.com/davecarr1024/denden/gen/denden/testing/v1;testingv1b\x06proto3"
 
 var (
 	file_denden_testing_v1_testing_proto_rawDescOnce sync.Once
@@ -304,7 +666,7 @@ func file_denden_testing_v1_testing_proto_rawDescGZIP() []byte {
 	return file_denden_testing_v1_testing_proto_rawDescData
 }
 
-var file_denden_testing_v1_testing_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_denden_testing_v1_testing_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_denden_testing_v1_testing_proto_goTypes = []any{
 	(*SumRequest)(nil),         // 0: denden.testing.v1.SumRequest
 	(*SumResponse)(nil),        // 1: denden.testing.v1.SumResponse
@@ -312,19 +674,41 @@ var file_denden_testing_v1_testing_proto_goTypes = []any{
 	(*RollResponse)(nil),       // 3: denden.testing.v1.RollResponse
 	(*UndeclaredRequest)(nil),  // 4: denden.testing.v1.UndeclaredRequest
 	(*UndeclaredResponse)(nil), // 5: denden.testing.v1.UndeclaredResponse
+	(*Note)(nil),               // 6: denden.testing.v1.Note
+	(*LookRequest)(nil),        // 7: denden.testing.v1.LookRequest
+	(*StudyRequest)(nil),       // 8: denden.testing.v1.StudyRequest
+	(*DraftRequest)(nil),       // 9: denden.testing.v1.DraftRequest
+	(*ReviewRequest)(nil),      // 10: denden.testing.v1.ReviewRequest
+	(*ReviewResponse)(nil),     // 11: denden.testing.v1.ReviewResponse
+	nil,                        // 12: denden.testing.v1.DraftRequest.NamedEntry
 }
 var file_denden_testing_v1_testing_proto_depIdxs = []int32{
-	0, // 0: denden.testing.v1.ArithmeticService.Sum:input_type -> denden.testing.v1.SumRequest
-	2, // 1: denden.testing.v1.ArithmeticService.Roll:input_type -> denden.testing.v1.RollRequest
-	4, // 2: denden.testing.v1.ArithmeticService.Undeclared:input_type -> denden.testing.v1.UndeclaredRequest
-	1, // 3: denden.testing.v1.ArithmeticService.Sum:output_type -> denden.testing.v1.SumResponse
-	3, // 4: denden.testing.v1.ArithmeticService.Roll:output_type -> denden.testing.v1.RollResponse
-	5, // 5: denden.testing.v1.ArithmeticService.Undeclared:output_type -> denden.testing.v1.UndeclaredResponse
-	3, // [3:6] is the sub-list for method output_type
-	0, // [0:3] is the sub-list for method input_type
-	0, // [0:0] is the sub-list for extension type_name
-	0, // [0:0] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	6,  // 0: denden.testing.v1.DraftRequest.subject:type_name -> denden.testing.v1.Note
+	6,  // 1: denden.testing.v1.DraftRequest.sources:type_name -> denden.testing.v1.Note
+	12, // 2: denden.testing.v1.DraftRequest.named:type_name -> denden.testing.v1.DraftRequest.NamedEntry
+	6,  // 3: denden.testing.v1.DraftRequest.praise:type_name -> denden.testing.v1.Note
+	6,  // 4: denden.testing.v1.DraftRequest.criticism:type_name -> denden.testing.v1.Note
+	6,  // 5: denden.testing.v1.ReviewRequest.note:type_name -> denden.testing.v1.Note
+	6,  // 6: denden.testing.v1.DraftRequest.NamedEntry.value:type_name -> denden.testing.v1.Note
+	0,  // 7: denden.testing.v1.ArithmeticService.Sum:input_type -> denden.testing.v1.SumRequest
+	2,  // 8: denden.testing.v1.ArithmeticService.Roll:input_type -> denden.testing.v1.RollRequest
+	4,  // 9: denden.testing.v1.ArithmeticService.Undeclared:input_type -> denden.testing.v1.UndeclaredRequest
+	7,  // 10: denden.testing.v1.WritingService.Look:input_type -> denden.testing.v1.LookRequest
+	8,  // 11: denden.testing.v1.WritingService.Study:input_type -> denden.testing.v1.StudyRequest
+	9,  // 12: denden.testing.v1.WritingService.Draft:input_type -> denden.testing.v1.DraftRequest
+	10, // 13: denden.testing.v1.WritingService.Review:input_type -> denden.testing.v1.ReviewRequest
+	1,  // 14: denden.testing.v1.ArithmeticService.Sum:output_type -> denden.testing.v1.SumResponse
+	3,  // 15: denden.testing.v1.ArithmeticService.Roll:output_type -> denden.testing.v1.RollResponse
+	5,  // 16: denden.testing.v1.ArithmeticService.Undeclared:output_type -> denden.testing.v1.UndeclaredResponse
+	6,  // 17: denden.testing.v1.WritingService.Look:output_type -> denden.testing.v1.Note
+	6,  // 18: denden.testing.v1.WritingService.Study:output_type -> denden.testing.v1.Note
+	6,  // 19: denden.testing.v1.WritingService.Draft:output_type -> denden.testing.v1.Note
+	11, // 20: denden.testing.v1.WritingService.Review:output_type -> denden.testing.v1.ReviewResponse
+	14, // [14:21] is the sub-list for method output_type
+	7,  // [7:14] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_denden_testing_v1_testing_proto_init() }
@@ -332,15 +716,19 @@ func file_denden_testing_v1_testing_proto_init() {
 	if File_denden_testing_v1_testing_proto != nil {
 		return
 	}
+	file_denden_testing_v1_testing_proto_msgTypes[9].OneofWrappers = []any{
+		(*DraftRequest_Praise)(nil),
+		(*DraftRequest_Criticism)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_testing_v1_testing_proto_rawDesc), len(file_denden_testing_v1_testing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   13,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   2,
 		},
 		GoTypes:           file_denden_testing_v1_testing_proto_goTypes,
 		DependencyIndexes: file_denden_testing_v1_testing_proto_depIdxs,

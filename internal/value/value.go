@@ -13,8 +13,8 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 )
 
-// maxValueSize keeps large contents out of the table. They belong in blobs.
-const maxValueSize = 1 << 20
+// MaxSize is the most bytes a value may encode to. It keeps large contents out of the table. They belong in blobs.
+const MaxSize = 1 << 20
 
 // Canonical checks that a value is of a type this program knows and returns it
 // in the one encoding that Denden stores and compares.
@@ -42,8 +42,8 @@ func Canonical(value *anypb.Any) (*anypb.Any, error) {
 	}
 	canonical := &anypb.Any{}
 	err = anypb.MarshalFrom(canonical, known, proto.MarshalOptions{Deterministic: true})
-	if err != nil || len(canonical.Value) > maxValueSize {
-		return nil, fmt.Errorf("the value must encode to at most %d bytes", maxValueSize)
+	if err != nil || len(canonical.Value) > MaxSize {
+		return nil, fmt.Errorf("the value must encode to at most %d bytes", MaxSize)
 	}
 	return canonical, nil
 }

@@ -1,0 +1,565 @@
+package task
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/contract"
+)
+
+// Command is something a person or worker asks of a tree.
+type Command interface{ apply(*step) error }
+
+// Apply changes the tree as a command asks and returns the transitions that
+// followed. Expired leases, and whatever a program without some version of a
+// contract had to leave, are dealt with first, so a command never sees a tree
+// that is out of date. The transitions must be recorded even if the command is
+// refused, because those changes still happened.
+func Apply(tree *Tree, command Command, env Env) ([]*taskv1.Transition, error) {
+	s := &step{tree: tree, env: env}
+	s.expire()
+	s.settle()
+	err := command.apply(s)
+	s.settle()
+	return s.transitions, err
+}
+
+// Expire only does what Apply does before any command.
+type Expire struct{}
+
+func (Expire) apply(*step) error { return nil }
+
+// expire settles after each lease, so that when an owner gives up, the attempts
+// below it are cancelled instead of being given another try.
+func (s *step) expire() {
+	for _, task := range s.tree.Tasks() {
+		attempt := active(task)
+		if attempt == nil || s.env.Now.Before(attempt.Deadline.AsTime()) {
+			continue
+		}
+		why := fmt.Sprintf("attempt %d by %s ran out of time", attempt.Number, attempt.Worker)
+		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_EXPIRED, why)
+		s.retry(task, why)
+		s.settle()
+	}
+}
+
+// retry makes a task ready again after a broken attempt, or fails it if it has
+// had enough of them.
+func (s *step) retry(task *taskv1.Task, why string) {
+	broken := 0
+	for _, attempt := range task.Attempts {
+		if attempt.State != taskv1.AttemptState_ATTEMPT_STATE_POSTPONED {
+			broken++
+		}
+	}
+	if broken >= maxAttempts {
+		s.fail(task, &taskv1.Failure{
+			Reason:      taskv1.Reason_REASON_ATTEMPTS_EXHAUSTED,
+			Explanation: fmt.Sprintf("gave up after %d attempts: %s", broken, why),
+		})
+		return
+	}
+	s.postpone(task, time.Second<<(broken-1), "a pause before trying again", why)
+}
+
+func (s *step) postpone(task *taskv1.Task, delay time.Duration, waitingFor, why string) {
+	s.move(task, taskv1.State_STATE_READY, "%s", why)
+	task.NotBefore, task.WaitingFor = timestamppb.New(s.env.Now.Add(delay)), waitingFor
+}
+
+// settle follows every consequence of a change until nothing more happens.
+// Each step moves one task closer to a final state, so it ends. Endings are
+// followed as far as they go before anything is unblocked, so a task that is no
+// longer needed is always cancelled, whatever the tasks are called.
+func (s *step) settle() {
+	tasks := s.tree.Tasks()
+	for changed := true; changed; {
+		changed = slices.ContainsFunc(tasks, s.close) || slices.ContainsFunc(tasks, s.unblock)
+	}
+}
+
+// close ends a task whose owner has ended, or whose child has ended after
+// taking over. It reports whether it did.
+func (s *step) close(task *taskv1.Task) bool {
+	if owner := s.tree.Task(Owner(task.Id)); owner != nil && Final(owner.State) && !Final(task.State) {
+		s.cancel(task, "its owner no longer needs it", owner.Id)
+		return true
+	}
+	return task.State == taskv1.State_STATE_HANDED_OFF && s.forward(task)
+}
+
+// unblock fails a blocked task as soon as any dependency has, and otherwise
+// moves it on once all of them have succeeded. It reports whether it did either.
+func (s *step) unblock(task *taskv1.Task) bool {
+	if task.State != taskv1.State_STATE_BLOCKED {
+		return false
+	}
+	waiting := false
+	for _, binding := range task.Bindings {
+		dependency := s.tree.Task(sibling(task.Id, binding.From))
+		if failure := dependency.Outcome.GetFailure(); failure != nil {
+			s.fail(task, &taskv1.Failure{
+				Reason:      taskv1.Reason_REASON_DEPENDENCY_FAILED,
+				Explanation: fmt.Sprintf("%s: %s", dependency.Id, failure.Explanation),
+				Cause:       dependency.Id,
+			})
+			return true
+		}
+		waiting = waiting || !Final(dependency.State)
+	}
+	if waiting || s.tree.Stalled(task) {
+		return false
+	}
+	input, err := s.completeInput(task)
+	if err != nil {
+		s.fail(task, &taskv1.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: err.Error()})
+		return true
+	}
+	task.CompleteInput = input
+	view := s.env.FindView(task.Contract, input)
+	switch {
+	case view == nil:
+		s.move(task, taskv1.State_STATE_READY, "its input is complete")
+	case view.Retired:
+		s.move(task, taskv1.State_STATE_READY, "its input is complete, and view %d was retired", view.ID)
+	default:
+		task.ReusedView = view.ID
+		s.succeed(task, proto.CloneOf(view.Value), "reused view %d", view.ID)
+	}
+	return true
+}
+
+// forward gives a handed-off task the outcome of the child that took over, and
+// reports whether there is one yet.
+func (s *step) forward(task *taskv1.Task) bool {
+	child := s.tree.Task(task.HandedOffTo)
+	if !Final(child.State) || s.tree.Stalled(task) {
+		return false
+	}
+	task.Outcome = proto.CloneOf(child.Outcome)
+	if failure := task.Outcome.GetFailure(); failure != nil && failure.Cause == "" {
+		failure.Cause = child.Id
+	}
+	s.move(task, child.State, "%s took over and is done", child.Id)
+	return true
+}
+
+// Submit adds a task.
+type Submit struct{ Request *taskv1.SubmitRequest }
+
+// ID returns the ID of the task that a request is about.
+func (c Submit) ID() string {
+	if owner := c.Request.GetOwner().GetTask(); owner != "" {
+		return owner + "/" + c.Request.Key
+	}
+	return c.Request.Key
+}
+
+func (c Submit) apply(s *step) error {
+	r := c.Request
+	if len(r.Key) > maxKeyLength || !keyPattern.MatchString(r.Key) {
+		return refuse(Invalid, "%q is not a key: use lower-case letters, digits, and . _ -", r.Key)
+	}
+	wanted, err := contract.Find(r.Contract)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
+	}
+	if r.ContractVersion != wanted.Version {
+		return refuse(Conflict, "this server has version %d of %s, not %d", wanted.Version, wanted.Name, r.ContractVersion)
+	}
+	input, err := wanted.CheckInput(r.Input)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
+	}
+	if r.CapMicrodollars < 0 || (r.Owner != nil && r.CapMicrodollars != 0) {
+		return refuse(Invalid, "only a root task has a spending cap, which cannot be negative")
+	}
+	if r.Owner != nil {
+		if err := s.checkOwner(r.Owner, wanted); err != nil {
+			return err
+		}
+	} else if len(s.tree.tasks) > 0 && s.tree.Task(r.Key) == nil {
+		return refuse(Invalid, "%s is a root task, and this tree has another", r.Key)
+	}
+	task := &taskv1.Task{
+		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
+		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
+	}
+	if existing := s.tree.Task(task.Id); existing != nil {
+		if !sameRequest(existing, task) {
+			return refuse(Conflict, "%s already exists and asks for something else", task.Id)
+		}
+		return nil
+	}
+	if err := s.checkBindings(task, wanted); err != nil {
+		return err
+	}
+	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= maxDepth {
+		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, maxDepth)
+	}
+	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
+	s.tree.tasks[task.Id] = task
+	s.move(task, taskv1.State_STATE_BLOCKED, "submitted")
+	return nil
+}
+
+func sameRequest(a, b *taskv1.Task) bool {
+	return a.Contract == b.Contract && a.ContractVersion == b.ContractVersion &&
+		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars &&
+		slices.EqualFunc(a.Bindings, b.Bindings, func(x, y *taskv1.Binding) bool { return proto.Equal(x, y) })
+}
+
+// checkOwner allows only an active attempt to submit, and only work that its
+// own contract permits.
+func (s *step) checkOwner(lease *taskv1.Lease, wanted contract.Definition) error {
+	owner, _, err := s.leased(lease)
+	if err != nil {
+		return err
+	}
+	allowed, err := contractOf(owner)
+	if err != nil {
+		return refuse(Conflict, "%v", err)
+	}
+	for _, effect := range wanted.Effects {
+		if !slices.Contains(allowed.Effects, effect) {
+			return refuse(Invalid, "%s may not ask for %s, which can %s", allowed.Name, wanted.Name, effect)
+		}
+	}
+	return nil
+}
+
+// leased returns the task and attempt that a lease allows to act now.
+func (s *step) leased(lease *taskv1.Lease) (*taskv1.Task, *taskv1.Attempt, error) {
+	task := s.tree.Task(lease.GetTask())
+	if task == nil {
+		return nil, nil, refuse(NotFound, "no task %q", lease.GetTask())
+	}
+	attempt := active(task)
+	if attempt == nil || attempt.Number != lease.Attempt {
+		return nil, nil, refuse(Conflict, "attempt %d of %s is over", lease.Attempt, task.Id)
+	}
+	return task, attempt, nil
+}
+
+// Claim starts an attempt at one ready task.
+type Claim struct {
+	Task   string
+	Worker string
+	Offer  *taskv1.Offer
+}
+
+// Claimable reports whether an offer may start a task now, and if not, why.
+func (t *Tree) Claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) error {
+	switch {
+	case offer.GetImplementation() == "" || offer.ImplementationVersion == "":
+		return refuse(Invalid, "an offer needs the name and version of an implementation")
+	case task.State != taskv1.State_STATE_READY || task.Human:
+		return refuse(Conflict, "%s is not waiting for a worker", task.Id)
+	case task.Contract != offer.Contract || task.ContractVersion != offer.ContractVersion:
+		return refuse(Conflict, "%s needs %s version %d", task.Id, task.Contract, task.ContractVersion)
+	case task.NotBefore != nil && now.Before(task.NotBefore.AsTime()):
+		return refuse(Conflict, "%s is waiting for %s", task.Id, task.WaitingFor)
+	case offer.MaxMicrodollars < 0:
+		return refuse(Invalid, "a cost cannot be negative")
+	}
+	// While servers are being replaced, one that lacks this version of the
+	// contract leaves the task to another, because it could not check the value.
+	wanted, err := contractOf(task)
+	if err != nil {
+		return refuse(Conflict, "%v", err)
+	}
+	if offer.MaxMicrodollars > 0 {
+		if !slices.Contains(wanted.Effects, contractv1.Effect_EFFECT_SPEND_MONEY) {
+			return refuse(Invalid, "%s does not permit spending", task.Contract)
+		}
+		if left := t.Task(Root(task.Id)).CapMicrodollars - t.Committed(); offer.MaxMicrodollars > left {
+			return refuse(Conflict, "%s is held by its budget: an attempt may cost %d and %d is left", task.Id, offer.MaxMicrodollars, left)
+		}
+	}
+	return nil
+}
+
+func (c Claim) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	if c.Worker == "" {
+		return refuse(Invalid, "a claim needs the name of the worker")
+	}
+	if err := s.tree.Claimable(task, c.Offer, s.env.Now); err != nil {
+		return err
+	}
+	attempt := &taskv1.Attempt{
+		Number: int32(len(task.Attempts) + 1), Worker: c.Worker,
+		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
+		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(),
+		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
+	}
+	task.Attempts = append(task.Attempts, attempt)
+	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
+	return nil
+}
+
+// Renew extends the lease of an active attempt.
+type Renew struct{ Lease *taskv1.Lease }
+
+func (c Renew) apply(s *step) error {
+	_, attempt, err := s.leased(c.Lease)
+	if err != nil {
+		return err
+	}
+	// Another server may have granted a longer lease.
+	if later := s.env.Now.Add(s.env.Lease); later.After(attempt.Deadline.AsTime()) {
+		attempt.Deadline = timestamppb.New(later)
+	}
+	return nil
+}
+
+// Finish ends an active attempt with its result.
+type Finish struct{ Request *taskv1.FinishRequest }
+
+func (c Finish) apply(s *step) error {
+	r := c.Request
+	task, attempt, err := s.leased(r.Lease)
+	if err != nil {
+		if s.alreadyFinished(r) {
+			return nil
+		}
+		return err
+	}
+	switch result := r.Result.(type) {
+	case *taskv1.FinishRequest_Value:
+		promised, err := contractOf(task)
+		if err != nil {
+			return refuse(Conflict, "%v", err)
+		}
+		value, err := promised.CheckOutput(result.Value)
+		if err != nil {
+			s.breakAttempt(task, attempt, err.Error())
+			break
+		}
+		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, "")
+		s.succeed(task, value, "attempt %d returned a value", attempt.Number)
+	case *taskv1.FinishRequest_HandOffTo:
+		child, err := s.checkHandoff(task, result.HandOffTo)
+		if err != nil {
+			return err
+		}
+		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_HANDED_OFF, "")
+		task.HandedOffTo = child.Id
+		s.move(task, taskv1.State_STATE_HANDED_OFF, "attempt %d handed off to %s", attempt.Number, child.Id)
+		s.dropUnneeded(task)
+	case *taskv1.FinishRequest_Failure:
+		if !reportable(result.Failure.GetReason()) {
+			return refuse(Invalid, "a worker cannot report %s", result.Failure.GetReason())
+		}
+		if result.Failure.Explanation == "" {
+			return refuse(Invalid, "a failure needs an explanation")
+		}
+		failure := &taskv1.Failure{Reason: result.Failure.Reason, Explanation: result.Failure.Explanation, Cause: result.Failure.Cause}
+		if cause := s.tree.Task(failure.Cause); failure.Cause != "" && (cause == nil || Owner(cause.Id) != task.Id || cause.Outcome.GetFailure() == nil) {
+			return refuse(Invalid, "%s has no child %q that failed", task.Id, failure.Cause)
+		}
+		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_FAILED, failure.Explanation)
+		s.fail(task, failure)
+	case *taskv1.FinishRequest_RetryBecause:
+		if result.RetryBecause == "" {
+			return refuse(Invalid, "trying again needs a reason")
+		}
+		s.breakAttempt(task, attempt, result.RetryBecause)
+	case *taskv1.FinishRequest_Postpone:
+		delay, waitingFor := result.Postpone.GetDelay().AsDuration(), result.Postpone.GetWaitingFor()
+		if result.Postpone.GetDelay().CheckValid() != nil || delay <= 0 || waitingFor == "" {
+			return refuse(Invalid, "postponing needs a delay and a reason")
+		}
+		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
+		s.postpone(task, delay, waitingFor, "postponed: "+waitingFor)
+	default:
+		return refuse(Invalid, "finishing needs a result")
+	}
+	attempt.FinishedBy = fingerprint(r)
+	return nil
+}
+
+func (s *step) breakAttempt(task *taskv1.Task, attempt *taskv1.Attempt, why string) {
+	s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_FAILED, why)
+	s.retry(task, fmt.Sprintf("attempt %d broke: %s", attempt.Number, why))
+}
+
+// alreadyFinished recognizes a repeated request whose first answer was lost.
+func (s *step) alreadyFinished(r *taskv1.FinishRequest) bool {
+	attempts := s.tree.Task(r.Lease.GetTask()).GetAttempts()
+	number := int(r.Lease.GetAttempt())
+	return number >= 1 && number <= len(attempts) && bytes.Equal(attempts[number-1].FinishedBy, fingerprint(r))
+}
+
+// fingerprint identifies a request to finish.
+func fingerprint(r *taskv1.FinishRequest) []byte {
+	// This fails only for text that is not UTF-8, which cannot arrive.
+	encoded, _ := proto.MarshalOptions{Deterministic: true}.Marshal(r)
+	sum := sha256.Sum256(encoded)
+	return sum[:]
+}
+
+// reportable limits the reasons a worker may give to those about the work
+// itself. The others are decided by these rules.
+func reportable(reason taskv1.Reason) bool {
+	switch reason {
+	case taskv1.Reason_REASON_INVALID_INPUT, taskv1.Reason_REASON_INSUFFICIENT_INFORMATION,
+		taskv1.Reason_REASON_NOT_POSSIBLE, taskv1.Reason_REASON_NOT_PERMITTED,
+		taskv1.Reason_REASON_BUDGET_EXHAUSTED, taskv1.Reason_REASON_DEPENDENCY_FAILED:
+		return true
+	default:
+		return false
+	}
+}
+
+func (s *step) checkHandoff(task *taskv1.Task, key string) (*taskv1.Task, error) {
+	child := s.tree.Task(task.Id + "/" + key)
+	if child == nil || Owner(child.Id) != task.Id {
+		return nil, refuse(Invalid, "%s has no child %q to hand off to", task.Id, key)
+	}
+	promised, err := contractOf(task)
+	if err != nil {
+		return nil, refuse(Conflict, "%v", err)
+	}
+	offered, err := contractOf(child)
+	if err != nil {
+		return nil, refuse(Conflict, "%v", err)
+	}
+	if offered.Output != promised.Output {
+		return nil, refuse(Invalid, "%s must return %s, but %s returns %s", task.Id, promised.Output, child.Id, offered.Output)
+	}
+	return child, nil
+}
+
+// dropUnneeded cancels the children that the one taking over does not depend on.
+// Nobody can use their values any more, and they would spend from the same cap.
+func (s *step) dropUnneeded(task *taskv1.Task) {
+	needed := map[string]bool{}
+	var need func(id string)
+	need = func(id string) {
+		if needed[id] {
+			return
+		}
+		needed[id] = true
+		for _, binding := range s.tree.Task(id).Bindings {
+			need(sibling(id, binding.From))
+		}
+	}
+	need(task.HandedOffTo)
+	for _, child := range s.tree.Tasks() {
+		if Owner(child.Id) == task.Id && !needed[child.Id] && !Final(child.State) {
+			s.cancel(child, "its owner handed off to a task that does not need it", task.Id)
+		}
+	}
+}
+
+// Answer fulfils a task that waits for a person.
+type Answer struct {
+	Task string
+	By   string
+	// ContractVersion is the one that the person's program was built with.
+	ContractVersion int32
+	Value           *anypb.Any
+}
+
+func (c Answer) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	if !task.Human {
+		return refuse(Invalid, "%s is not waiting for a person", task.Id)
+	}
+	if c.By == "" {
+		return refuse(Invalid, "an answer needs the name of who gave it")
+	}
+	promised, err := contractOf(task)
+	if err != nil {
+		return refuse(Conflict, "%v", err)
+	}
+	if c.ContractVersion != promised.Version {
+		return refuse(Conflict, "%s needs an answer under version %d of its contract, not %d", task.Id, promised.Version, c.ContractVersion)
+	}
+	value, err := promised.CheckOutput(c.Value)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
+	}
+	if task.State == taskv1.State_STATE_SUCCEEDED && task.ReusedView == 0 && task.Attempts[0].Worker == c.By && proto.Equal(value, task.Outcome.GetValue()) {
+		return nil
+	}
+	if task.State != taskv1.State_STATE_READY {
+		return refuse(Conflict, "%s cannot be answered now: it is %s", task.Id, task.State)
+	}
+	task.Attempts = append(task.Attempts, &taskv1.Attempt{
+		Number: 1, Worker: c.By, Implementation: "person", ImplementationVersion: "1",
+		State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, StartedAt: s.now(), EndedAt: s.now(),
+	})
+	s.succeed(task, value, "answered by %s", c.By)
+	return nil
+}
+
+// Cancel stops a task and everything below it.
+type Cancel struct{ Task, Reason string }
+
+func (c Cancel) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	if c.Reason == "" {
+		return refuse(Invalid, "cancelling a task needs a reason")
+	}
+	if !Final(task.State) {
+		s.cancel(task, "cancelled: "+c.Reason, "")
+	}
+	return nil
+}
+
+// ReportUsage records what an attempt really cost in total. It is accepted even
+// after the attempt has ended, because the money was spent either way.
+type ReportUsage struct {
+	Lease *taskv1.Lease
+	Usage *taskv1.Usage
+}
+
+func (c ReportUsage) apply(s *step) error {
+	task := s.tree.Task(c.Lease.GetTask())
+	if task == nil || c.Lease.Attempt < 1 || int(c.Lease.Attempt) > len(task.Attempts) {
+		return refuse(NotFound, "no attempt %d of %q", c.Lease.GetAttempt(), c.Lease.GetTask())
+	}
+	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens) < 0 {
+		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
+	}
+	attempt := task.Attempts[c.Lease.Attempt-1]
+	if attempt.Usage != nil && !proto.Equal(attempt.Usage, c.Usage) {
+		return refuse(Conflict, "attempt %d of %s has already reported a different cost", c.Lease.Attempt, task.Id)
+	}
+	attempt.Usage = proto.CloneOf(c.Usage)
+	return nil
+}
+
+// contractOf returns the contract a stored task was submitted under. This
+// program may be older or newer than the one that stored the task, so the
+// contract may be missing or have moved on to another version.
+func contractOf(task *taskv1.Task) (contract.Definition, error) {
+	d, err := contract.Find(task.Contract)
+	if err == nil && d.Version != task.ContractVersion {
+		err = fmt.Errorf("%s needs version %d of %s, but this program has version %d",
+			task.Id, task.ContractVersion, task.Contract, d.Version)
+	}
+	return d, err
+}

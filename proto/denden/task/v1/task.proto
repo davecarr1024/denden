@@ -1,0 +1,191 @@
+syntax = "proto3";
+
+package denden.task.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/task/v1;taskv1";
+
+// Task is a durable request to fulfil a contract.
+message Task {
+  // The keys of the task and its owners, such as "drift-1/facts/denden". The
+  // part before the last slash names the owner. A root task has no slash.
+  string id = 1;
+  // The full name of the contract's method.
+  string contract = 2;
+  int32 contract_version = 3;
+  // The input as submitted. Bindings fill in the rest.
+  google.protobuf.Any input = 4;
+  repeated Binding bindings = 5;
+  // Whether a person, not a worker, fulfils this task.
+  bool human = 6;
+  State state = 7;
+  // The input with every binding filled in. Set once dependencies succeed.
+  google.protobuf.Any complete_input = 8;
+  // Set in a final state.
+  Outcome outcome = 9;
+  // The child that took over the obligation, if there is one.
+  string handed_off_to = 10;
+  // The view that was reused instead of doing the work, if there is one.
+  int64 reused_view = 11;
+  repeated Attempt attempts = 12;
+  // No attempt may start before this time.
+  google.protobuf.Timestamp not_before = 13;
+  // Why the task is waiting until not_before.
+  string waiting_for = 14;
+  google.protobuf.Timestamp submitted_at = 15;
+  // Set only on a root task: the most that it and its descendants may spend.
+  int64 cap_microdollars = 16;
+}
+
+// Binding fills one field of a task's input with the value of a sibling.
+message Binding {
+  // The input field. Several bindings may add to the same repeated field.
+  string field = 1;
+  // The key of the sibling whose value fills it.
+  string from = 2;
+}
+
+enum State {
+  STATE_UNSPECIFIED = 0;
+  STATE_BLOCKED = 1;
+  STATE_READY = 2;
+  STATE_RUNNING = 3;
+  STATE_HANDED_OFF = 4;
+  STATE_SUCCEEDED = 5;
+  STATE_FAILED = 6;
+  STATE_CANCELLED = 7;
+}
+
+message Outcome {
+  oneof kind {
+    google.protobuf.Any value = 1;
+    Failure failure = 2;
+  }
+}
+
+message Failure {
+  Reason reason = 1;
+  string explanation = 2;
+  // The task that caused this failure, if it was another one.
+  string cause = 3;
+}
+
+// Reason is the vocabulary of failure that all contracts share.
+enum Reason {
+  REASON_UNSPECIFIED = 0;
+  REASON_INVALID_INPUT = 1;
+  REASON_INSUFFICIENT_INFORMATION = 2;
+  REASON_NOT_POSSIBLE = 3;
+  REASON_NOT_PERMITTED = 4;
+  REASON_BUDGET_EXHAUSTED = 5;
+  REASON_ATTEMPTS_EXHAUSTED = 6;
+  REASON_DEPENDENCY_FAILED = 7;
+  REASON_CANCELLED = 8;
+}
+
+// Attempt is one run of an implementation for one task.
+message Attempt {
+  // Attempts of a task count up from 1.
+  int32 number = 1;
+  string worker = 2;
+  string implementation = 3;
+  string implementation_version = 4;
+  AttemptState state = 5;
+  google.protobuf.Timestamp started_at = 6;
+  // The attempt may finish its task only before this time.
+  google.protobuf.Timestamp deadline = 7;
+  google.protobuf.Timestamp ended_at = 8;
+  // Why the attempt ended without fulfilling its task.
+  string explanation = 9;
+  // The most this attempt may cost, set aside when it started.
+  int64 reserved_microdollars = 10;
+  // What it did cost. Until the attempt has ended and this is set, the
+  // reservation counts in full.
+  Usage usage = 11;
+  // Identifies the FinishRequest that ended the attempt, so that a worker whose
+  // answer was lost can repeat it.
+  bytes finished_by = 12;
+}
+
+enum AttemptState {
+  ATTEMPT_STATE_UNSPECIFIED = 0;
+  ATTEMPT_STATE_ACTIVE = 1;
+  ATTEMPT_STATE_SUCCEEDED = 2;
+  ATTEMPT_STATE_HANDED_OFF = 3;
+  ATTEMPT_STATE_FAILED = 4;
+  ATTEMPT_STATE_EXPIRED = 5;
+  ATTEMPT_STATE_POSTPONED = 6;
+  ATTEMPT_STATE_CANCELLED = 7;
+}
+
+message Usage {
+  int64 microdollars = 1;
+  int64 input_tokens = 2;
+  int64 output_tokens = 3;
+}
+
+// Transition is a recorded change of a task's state.
+message Transition {
+  string task = 1;
+  State from = 2;
+  State to = 3;
+  google.protobuf.Timestamp at = 4;
+  string why = 5;
+}
+
+// Lease identifies the attempt a worker is making.
+message Lease {
+  string task = 1;
+  int32 attempt = 2;
+}
+
+// Offer is an implementation that a worker can run.
+message Offer {
+  string contract = 1;
+  int32 contract_version = 2;
+  string implementation = 3;
+  string implementation_version = 4;
+  int64 max_microdollars = 5;
+}
+
+message SubmitRequest {
+  // The owner's attempt, or unset for a root task.
+  Lease owner = 1;
+  // Unique among the owner's tasks. Repeating a request returns the same task.
+  string key = 2;
+  string contract = 3;
+  google.protobuf.Any input = 4;
+  repeated Binding bindings = 5;
+  // Only for a root task. Zero allows no spending.
+  int64 cap_microdollars = 6;
+  // The version of the contract that the caller was built with. A server that
+  // has another version refuses the request.
+  int32 contract_version = 7;
+}
+
+message SubmitResponse {
+  Task task = 1;
+}
+
+message FinishRequest {
+  Lease lease = 1;
+  oneof result {
+    google.protobuf.Any value = 2;
+    // The key of a child whose outcome becomes this task's outcome.
+    string hand_off_to = 3;
+    // The task cannot be fulfilled, so more attempts are pointless.
+    Failure failure = 4;
+    // This attempt broke, but another might work.
+    string retry_because = 5;
+    // Nothing broke, but the work must wait. This uses up no attempt.
+    Postponement postpone = 6;
+  }
+}
+
+message Postponement {
+  google.protobuf.Duration delay = 1;
+  string waiting_for = 2;
+}

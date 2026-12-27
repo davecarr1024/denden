@@ -23,6 +23,8 @@ const _ = connect.IsAtLeastVersion1_13_0
 const (
 	// ArithmeticServiceName is the fully-qualified name of the ArithmeticService service.
 	ArithmeticServiceName = "denden.testing.v1.ArithmeticService"
+	// WritingServiceName is the fully-qualified name of the WritingService service.
+	WritingServiceName = "denden.testing.v1.WritingService"
 )
 
 // These constants are the fully-qualified names of the RPCs defined in this package. They're
@@ -40,6 +42,14 @@ const (
 	// ArithmeticServiceUndeclaredProcedure is the fully-qualified name of the ArithmeticService's
 	// Undeclared RPC.
 	ArithmeticServiceUndeclaredProcedure = "/denden.testing.v1.ArithmeticService/Undeclared"
+	// WritingServiceLookProcedure is the fully-qualified name of the WritingService's Look RPC.
+	WritingServiceLookProcedure = "/denden.testing.v1.WritingService/Look"
+	// WritingServiceStudyProcedure is the fully-qualified name of the WritingService's Study RPC.
+	WritingServiceStudyProcedure = "/denden.testing.v1.WritingService/Study"
+	// WritingServiceDraftProcedure is the fully-qualified name of the WritingService's Draft RPC.
+	WritingServiceDraftProcedure = "/denden.testing.v1.WritingService/Draft"
+	// WritingServiceReviewProcedure is the fully-qualified name of the WritingService's Review RPC.
+	WritingServiceReviewProcedure = "/denden.testing.v1.WritingService/Review"
 )
 
 // ArithmeticServiceClient is a client for the denden.testing.v1.ArithmeticService service.
@@ -168,4 +178,174 @@ func (UnimplementedArithmeticServiceHandler) Roll(context.Context, *connect.Requ
 
 func (UnimplementedArithmeticServiceHandler) Undeclared(context.Context, *connect.Request[v1.UndeclaredRequest]) (*connect.Response[v1.UndeclaredResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.testing.v1.ArithmeticService.Undeclared is not implemented"))
+}
+
+// WritingServiceClient is a client for the denden.testing.v1.WritingService service.
+type WritingServiceClient interface {
+	// Look has one permitted effect, and may be reused.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Look(context.Context, *connect.Request[v1.LookRequest]) (*connect.Response[v1.Note], error)
+	// Study may spend money.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Study(context.Context, *connect.Request[v1.StudyRequest]) (*connect.Response[v1.Note], error)
+	// Draft joins notes that other tasks return. It has no effects, and may be
+	// reused.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Draft(context.Context, *connect.Request[v1.DraftRequest]) (*connect.Response[v1.Note], error)
+	// Review is for a person.
+	Review(context.Context, *connect.Request[v1.ReviewRequest]) (*connect.Response[v1.ReviewResponse], error)
+}
+
+// NewWritingServiceClient constructs a client for the denden.testing.v1.WritingService service. By
+// default, it uses the Connect protocol with the binary Protobuf Codec, asks for gzipped responses,
+// and sends uncompressed requests. To use the gRPC or gRPC-Web protocols, supply the
+// connect.WithGRPC() or connect.WithGRPCWeb() options.
+//
+// The URL supplied here should be the base URL for the Connect or gRPC server (for example,
+// http://api.acme.com or https://acme.com/grpc).
+func NewWritingServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...connect.ClientOption) WritingServiceClient {
+	baseURL = strings.TrimRight(baseURL, "/")
+	writingServiceMethods := v1.File_denden_testing_v1_testing_proto.Services().ByName("WritingService").Methods()
+	return &writingServiceClient{
+		look: connect.NewClient[v1.LookRequest, v1.Note](
+			httpClient,
+			baseURL+WritingServiceLookProcedure,
+			connect.WithSchema(writingServiceMethods.ByName("Look")),
+			connect.WithClientOptions(opts...),
+		),
+		study: connect.NewClient[v1.StudyRequest, v1.Note](
+			httpClient,
+			baseURL+WritingServiceStudyProcedure,
+			connect.WithSchema(writingServiceMethods.ByName("Study")),
+			connect.WithClientOptions(opts...),
+		),
+		draft: connect.NewClient[v1.DraftRequest, v1.Note](
+			httpClient,
+			baseURL+WritingServiceDraftProcedure,
+			connect.WithSchema(writingServiceMethods.ByName("Draft")),
+			connect.WithClientOptions(opts...),
+		),
+		review: connect.NewClient[v1.ReviewRequest, v1.ReviewResponse](
+			httpClient,
+			baseURL+WritingServiceReviewProcedure,
+			connect.WithSchema(writingServiceMethods.ByName("Review")),
+			connect.WithClientOptions(opts...),
+		),
+	}
+}
+
+// writingServiceClient implements WritingServiceClient.
+type writingServiceClient struct {
+	look   *connect.Client[v1.LookRequest, v1.Note]
+	study  *connect.Client[v1.StudyRequest, v1.Note]
+	draft  *connect.Client[v1.DraftRequest, v1.Note]
+	review *connect.Client[v1.ReviewRequest, v1.ReviewResponse]
+}
+
+// Look calls denden.testing.v1.WritingService.Look.
+func (c *writingServiceClient) Look(ctx context.Context, req *connect.Request[v1.LookRequest]) (*connect.Response[v1.Note], error) {
+	return c.look.CallUnary(ctx, req)
+}
+
+// Study calls denden.testing.v1.WritingService.Study.
+func (c *writingServiceClient) Study(ctx context.Context, req *connect.Request[v1.StudyRequest]) (*connect.Response[v1.Note], error) {
+	return c.study.CallUnary(ctx, req)
+}
+
+// Draft calls denden.testing.v1.WritingService.Draft.
+func (c *writingServiceClient) Draft(ctx context.Context, req *connect.Request[v1.DraftRequest]) (*connect.Response[v1.Note], error) {
+	return c.draft.CallUnary(ctx, req)
+}
+
+// Review calls denden.testing.v1.WritingService.Review.
+func (c *writingServiceClient) Review(ctx context.Context, req *connect.Request[v1.ReviewRequest]) (*connect.Response[v1.ReviewResponse], error) {
+	return c.review.CallUnary(ctx, req)
+}
+
+// WritingServiceHandler is an implementation of the denden.testing.v1.WritingService service.
+type WritingServiceHandler interface {
+	// Look has one permitted effect, and may be reused.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Look(context.Context, *connect.Request[v1.LookRequest]) (*connect.Response[v1.Note], error)
+	// Study may spend money.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Study(context.Context, *connect.Request[v1.StudyRequest]) (*connect.Response[v1.Note], error)
+	// Draft joins notes that other tasks return. It has no effects, and may be
+	// reused.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Draft(context.Context, *connect.Request[v1.DraftRequest]) (*connect.Response[v1.Note], error)
+	// Review is for a person.
+	Review(context.Context, *connect.Request[v1.ReviewRequest]) (*connect.Response[v1.ReviewResponse], error)
+}
+
+// NewWritingServiceHandler builds an HTTP handler from the service implementation. It returns the
+// path on which to mount the handler and the handler itself.
+//
+// By default, handlers support the Connect, gRPC, and gRPC-Web protocols with the binary Protobuf
+// and JSON codecs. They also support gzip compression.
+func NewWritingServiceHandler(svc WritingServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
+	writingServiceMethods := v1.File_denden_testing_v1_testing_proto.Services().ByName("WritingService").Methods()
+	writingServiceLookHandler := connect.NewUnaryHandler(
+		WritingServiceLookProcedure,
+		svc.Look,
+		connect.WithSchema(writingServiceMethods.ByName("Look")),
+		connect.WithHandlerOptions(opts...),
+	)
+	writingServiceStudyHandler := connect.NewUnaryHandler(
+		WritingServiceStudyProcedure,
+		svc.Study,
+		connect.WithSchema(writingServiceMethods.ByName("Study")),
+		connect.WithHandlerOptions(opts...),
+	)
+	writingServiceDraftHandler := connect.NewUnaryHandler(
+		WritingServiceDraftProcedure,
+		svc.Draft,
+		connect.WithSchema(writingServiceMethods.ByName("Draft")),
+		connect.WithHandlerOptions(opts...),
+	)
+	writingServiceReviewHandler := connect.NewUnaryHandler(
+		WritingServiceReviewProcedure,
+		svc.Review,
+		connect.WithSchema(writingServiceMethods.ByName("Review")),
+		connect.WithHandlerOptions(opts...),
+	)
+	return "/denden.testing.v1.WritingService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case WritingServiceLookProcedure:
+			writingServiceLookHandler.ServeHTTP(w, r)
+		case WritingServiceStudyProcedure:
+			writingServiceStudyHandler.ServeHTTP(w, r)
+		case WritingServiceDraftProcedure:
+			writingServiceDraftHandler.ServeHTTP(w, r)
+		case WritingServiceReviewProcedure:
+			writingServiceReviewHandler.ServeHTTP(w, r)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+}
+
+// UnimplementedWritingServiceHandler returns CodeUnimplemented from all methods.
+type UnimplementedWritingServiceHandler struct{}
+
+func (UnimplementedWritingServiceHandler) Look(context.Context, *connect.Request[v1.LookRequest]) (*connect.Response[v1.Note], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.testing.v1.WritingService.Look is not implemented"))
+}
+
+func (UnimplementedWritingServiceHandler) Study(context.Context, *connect.Request[v1.StudyRequest]) (*connect.Response[v1.Note], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.testing.v1.WritingService.Study is not implemented"))
+}
+
+func (UnimplementedWritingServiceHandler) Draft(context.Context, *connect.Request[v1.DraftRequest]) (*connect.Response[v1.Note], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.testing.v1.WritingService.Draft is not implemented"))
+}
+
+func (UnimplementedWritingServiceHandler) Review(context.Context, *connect.Request[v1.ReviewRequest]) (*connect.Response[v1.ReviewResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.testing.v1.WritingService.Review is not implemented"))
 }

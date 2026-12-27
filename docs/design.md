@@ -112,7 +112,7 @@ A view answers: has this contract already been fulfilled for these inputs?
   so.
 - **Only values are stored**, never failures.
 - **Races are harmless.** If two computations finish together, the first stored
-  value wins and both callers receive it.
+  value wins and both callers receive it. Tasks differ: see below.
 - **Invalidation retires a view without deleting it.** This is how a faulty
   implementation's values are withdrawn.
   A caller storing a new value names the latest retirement it has seen, so that
@@ -170,13 +170,16 @@ The SDK wraps a task ID in a typed `Handle[T]` and builds `Await`, `Join`, and
 
 - **Retries.** `key` is unique within the parent. When a retried parent submits
   the same key and request, it gets the existing task back. The same key with a
-  different request is rejected.
+  different request is rejected. The contract's version is part of the request,
+  so a parent that is retried after an upgrade cannot adopt a child that was
+  submitted under the old version; it fails instead of mixing the two.
 - **Nondeterministic plans.** If a model decides what to submit, planning is its
   own task. Its stored value then drives submission, so a retry repeats the
   same plan.
 - **Failure.** `Await` returns a failure to the parent, which may handle it. A
   declared dependency that fails instead fails the dependent task, naming the
-  cause.
+  cause. A parent that cannot handle a failure reports a failed dependency and
+  names the child, or hands off to the child to pass its outcome on unchanged.
 - **Waiting.** `Await` keeps the parent's worker process alive and renews its
   lease. The SDK releases the worker's execution slot meanwhile, so waiting
   parents cannot starve their children.
@@ -197,14 +200,15 @@ return HandOff(Submit(ctx, "report", WriteReport, facts))  // Handle[Report]
 at compile time and the scheduler checks it again. A chain whose last step
 produces something else needs a final task that converts it.
 
-- **The outcome is forwarded; the state is not.** `Get` on the original task
-  reports `HandedOff` and names the child, and keeps the original's own
-  attempts and cost. `Await` follows the chain to the final success, failure,
-  or cancellation.
+- **The outcome is forwarded.** `Get` on the original task reports `HandedOff`
+  until the child ends, and then the child's success, failure, or cancellation.
+  It always names the child, and keeps the original's own attempts and cost.
 - **It is atomic.** Ending the attempt and linking the child happen in one
   transaction. A crash before it leads to a retry, which finds the already
   submitted tasks by key.
 - **A handed-off task is not retried.** The child has its own attempts.
+- **Other children stop.** The child that takes over and its dependencies go on.
+  Any other unfinished child is cancelled, because nobody can use its value.
 
 A handoff is therefore how a task waits without staying alive. It suits long
 waits, especially for humans; `Await` suits short ones.
@@ -233,18 +237,25 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Ready | claimed, and any cost reservation fits | Running |
 | Ready, human | valid answer | Succeeded |
 | Running | valid value | Succeeded |
-| Running | valid handoff | HandedOff |
+| Running | valid handoff | HandedOff, and children it does not need are cancelled |
 | Running | retryable failure, invalid value, or expiry, with attempts left | Ready |
 | Running | the same with no attempts left, or a permanent failure | Failed |
 | HandedOff | the child reaches a final state | the same final state |
-| any unfinished | cancelled, or its owner reached a final state | Cancelled |
+| any unfinished | cancelled, its owner reached a final state, or its owner handed off without it | Cancelled |
 
 "Waiting for me" and "held by budget" describe Ready tasks; they are not extra
 states. A dependent task's inputs are complete only when its dependencies
-succeed, so it looks for a matching view then.
+succeed, so it looks for a matching view then. Every task is recorded as Blocked
+first, even if it is Ready in the same transaction.
 
 When a task succeeds, directly or through a handoff, and its contract allows
-reuse, its value is stored as a view.
+reuse, its value is stored as a view. The rules only say which tasks succeeded;
+the scheduler stores the views in the same transaction. If two tasks answer the
+same question at the same time, each keeps its own value, because both fulfil the
+contract, and later tasks reuse the one that was stored first. A value is not
+stored if a matching view was retired after the attempt began, because the same
+fault may be in both. The transition that makes a task Ready names a
+retired view, if there was one.
 
 ## Tasks: Execution Rules
 
@@ -256,13 +267,22 @@ reuse, its value is stored as a view.
   comes from the database clock. Correctness never depends on there being only
   one scheduler process.
 - **Leases.** Only the active attempt can finish a task, submit children, or
-  renew, and only while `now < deadline`. Repeating an accepted `Finish`
-  returns the recorded outcome.
+  renew, and only while `now < deadline`. Each attempt records which `Finish`
+  ended it, so that repeating that request changes nothing and is accepted.
+- **Upgrades.** Submitting, claiming, and answering name the version of the
+  contract that the caller was built with, and another version is refused. A server that does
+  not have the version of a stored task leaves that task alone: it does not
+  unblock it, hand it out, or accept a value for it, even from the task that took
+  over. A server that has the
+  version goes on with it later.
 - **Money.** Each root task has a spending cap shared by its descendants.
   Claiming a paid task reserves its maximum cost. If the attempt expires or is
   cancelled, the reservation stays charged as *unknown* until usage is
   reported. Late outcomes are rejected; late usage reports are accepted. The cap
-  is only as firm as the bound that can be enforced on each call.
+  is only as firm as the bound that can be enforced on each call: if an attempt
+  reports that it spent more than it reserved, that is counted, because it is
+  true. Each attempt reports its total usage once, when it will spend no more.
+  Until the attempt ends, its whole reservation still counts.
 - **Uncertain spending.** When a worker dies after sending a paid call, a retry
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
@@ -270,9 +290,10 @@ reuse, its value is stored as a view.
 - **No spending by default.** The cap is zero unless I set one.
 - **Subscription limits.** A subscription has usage limits instead of a price
   per call. Reaching one is not a failure of the task: the task waits and
-  records when the limit resets.
-- **Human decisions.** They have no lease or timeout. An answer names the exact
-  question and its pinned evidence, and is accepted once. "No" is a value, not
+  records when to try again. Such an attempt does not count towards the limit on
+  attempts, so a task can wait like this for as long as it takes.
+- **Human decisions.** They have no lease or timeout. An answer names the task,
+  whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
 - **Authority.** V1 workers cannot change repositories. Model implementations
   see only allow-listed files at pinned commits, and store the exact text sent.
