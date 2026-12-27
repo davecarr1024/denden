@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -129,16 +130,35 @@ func (s *Service) load(ctx context.Context, action, which, id string, args ...an
 	// At this level, everything is read as it was at the first statement.
 	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
-		err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&readAt)
+		var stalled []string
+		// Naming the states, which are the only ones that stall, lets it use an index.
+		err := tx.QueryRow(ctx, "SELECT clock_timestamp(), array(SELECT id FROM tasks WHERE state IN ($1, $2) AND stalled)",
+			int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF)).Scan(&readAt, &stalled)
 		if err == nil {
 			tasks, err = loadTasks(ctx, tx, which, append([]any{id}, args...)...)
 		}
+		explain(tasks, stalled)
 		return err
 	})
 	if err != nil {
 		return nil, nil, rpcerr.Storage(ctx, s.log, action, err)
 	}
 	return tasks, timestamppb.New(readAt), nil
+}
+
+// explain fills in what readers may know about why tasks wait, and leaves out
+// what is no longer true because a server without the field moved a task on.
+func explain(tasks []*taskv1.Task, stalled []string) {
+	for _, t := range tasks {
+		t.Stalled = slices.Contains(stalled, t.Id)
+		if t.State != taskv1.State_STATE_READY {
+			t.UnaffordableMicrodollars = 0
+			continue
+		}
+		// This server can neither hand out such a task nor accept an answer to it.
+		known, err := contract.Find(t.Contract)
+		t.Stalled = err != nil || known.Version != t.ContractVersion
+	}
 }
 
 // History returns every transition of a root task and its descendants.

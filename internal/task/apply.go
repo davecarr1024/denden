@@ -3,6 +3,7 @@ package task
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -23,15 +24,29 @@ type Command interface{ apply(*step) error }
 // Apply changes the tree as a command asks and returns the transitions that
 // followed. Whatever a program without some version of a contract had to leave,
 // and expired leases, are dealt with first, so a command sees a tree that is up
-// to date, as far as this program knows the contracts. The transitions must be recorded even if the command is
+// to date, as far as this program knows the contracts. The transitions, and a
+// price that a task now waits for, must be recorded even if the command is
 // refused, because those changes still happened.
 func Apply(tree *Tree, command Command, env Env) ([]*taskv1.Transition, error) {
 	s := &step{tree: tree, env: env}
 	s.settle()
 	s.expire()
+	s.forgetPrices() // Before a claim compares its own price with them.
 	err := command.apply(s)
 	s.settle()
+	s.forgetPrices()
 	return s.transitions, err
+}
+
+// forgetPrices removes prices that tasks no longer wait for. A program without
+// this field may have moved a task on and left its price.
+func (s *step) forgetPrices() {
+	for _, task := range s.tree.tasks {
+		price := task.UnaffordableMicrodollars
+		if price > 0 && (task.State != taskv1.State_STATE_READY || price <= s.tree.Left()) {
+			task.UnaffordableMicrodollars = 0
+		}
+	}
 }
 
 // Expire only does what Apply does before any command.
@@ -296,8 +311,12 @@ func (t *Tree) Claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) 
 		if !slices.Contains(wanted.Effects, contractv1.Effect_EFFECT_SPEND_MONEY) {
 			return refuse(Invalid, "%s does not permit spending", task.Contract)
 		}
-		if left := t.Task(Root(task.Id)).CapMicrodollars - t.Committed(); offer.MaxMicrodollars > left {
-			return refuse(Conflict, "%s is held by its budget: an attempt may cost %d and %d is left", task.Id, offer.MaxMicrodollars, left)
+		if left := t.Left(); offer.MaxMicrodollars > left {
+			return &Refusal{
+				Kind:    Conflict,
+				Message: fmt.Sprintf("%s is held by its budget: an attempt may cost %d and %d is left", task.Id, offer.MaxMicrodollars, left),
+				cause:   ErrUnaffordable,
+			}
 		}
 	}
 	return nil
@@ -312,6 +331,10 @@ func (c Claim) apply(s *step) error {
 		return refuse(Invalid, "a claim needs the name of the worker")
 	}
 	if err := s.tree.Claimable(task, c.Offer, s.env.Now); err != nil {
+		lowest := task.UnaffordableMicrodollars
+		if errors.Is(err, ErrUnaffordable) && (lowest == 0 || c.Offer.MaxMicrodollars < lowest) {
+			task.UnaffordableMicrodollars = c.Offer.MaxMicrodollars
+		}
 		return err
 	}
 	attempt := &taskv1.Attempt{

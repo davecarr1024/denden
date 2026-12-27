@@ -222,7 +222,7 @@ func (s *Scheduler) Try(command task.Command) error {
 	}
 	if err != nil {
 		expired, expiries, _ := run(task.Expire{})
-		if d := difference(expired.Tasks(), after.Tasks()); d != "" || !sameTransitions(expiries, transitions) {
+		if d := difference(withRefusedPrice(command, err, expired), after.Tasks()); d != "" || !sameTransitions(expiries, transitions) {
 			broken = append(broken, "a refused command changed "+d)
 		}
 	}
@@ -369,4 +369,22 @@ type description struct{ command task.Command }
 
 func (d description) String() string {
 	return shorten.Replace(fmt.Sprintf("%T%+v", d.command, d.command))
+}
+
+// withRefusedPrice returns the tasks that a refused command must leave. A claim
+// that is refused for its price, and only that, leaves the lowest such price.
+func withRefusedPrice(command task.Command, refusal error, before *task.Tree) []*taskv1.Task {
+	tasks := before.Tasks()
+	claim, ok := command.(task.Claim)
+	if !ok || !errors.Is(refusal, task.ErrUnaffordable) {
+		return tasks
+	}
+	for i, t := range tasks {
+		price := claim.Offer.MaxMicrodollars
+		if t.Id == claim.Task && (t.UnaffordableMicrodollars == 0 || price < t.UnaffordableMicrodollars) {
+			tasks[i] = proto.CloneOf(t)
+			tasks[i].UnaffordableMicrodollars = price
+		}
+	}
+	return tasks
 }

@@ -38,6 +38,14 @@ message Task {
   google.protobuf.Timestamp submitted_at = 15;
   // Set only on a root task: the most that it and its descendants may spend.
   int64 cap_microdollars = 16;
+  // Whether only a server with this version of its contract can go on with the
+  // task. Get and List fill it in. It is not part of what is stored here, because
+  // servers with different versions would disagree about it.
+  bool stalled = 17;
+  // The lowest price of an attempt that was refused because it was more than what
+  // is left of the cap. Zero if there is none, if there is enough left again, or
+  // if the task is not ready.
+  int64 unaffordable_microdollars = 18;
 }
 
 // Binding fills one field of a task's input with the value of a sibling.

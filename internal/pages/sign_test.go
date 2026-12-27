@@ -44,7 +44,7 @@ func from(keys ...string) []*taskv1.Binding {
 
 func TestEverySignSaysWhatIsRecorded(t *testing.T) {
 	t.Parallel()
-	siblings := []*taskv1.Task{{Id: "a", State: handedOff}, {Id: "a/done", State: succeeded}, {Id: "a/slow", State: running}, {Id: "a/later", State: blocked}}
+	siblings := []*taskv1.Task{{Id: "a", State: handedOff, CapMicrodollars: 250_000}, {Id: "a/done", State: succeeded}, {Id: "a/slow", State: running}, {Id: "a/later", State: blocked}}
 	for _, test := range []struct {
 		name  string
 		task  *taskv1.Task
@@ -87,6 +87,22 @@ func TestEverySignSaysWhatIsRecorded(t *testing.T) {
 		{
 			"left by another server", &taskv1.Task{State: blocked, Bindings: from("done")},
 			"dim", "held up", "everything it needs has ended, and no server has gone on with it; the reason is not known", nil, nil,
+		},
+		{
+			"blocked, but only here", &taskv1.Task{State: blocked, Stalled: true, Contract: "a.b.Look", ContractVersion: 7, Bindings: from("done")},
+			"dim", "held up", "because only a server with version 7 of Look can go on with it", nil, nil,
+		},
+		{
+			"handed off, but only here", &taskv1.Task{State: handedOff, Stalled: true, Contract: "a.b.Look", ContractVersion: 7, HandedOffTo: "a/x/y"},
+			"dim", "held up", "because only a server with version 7 of Look can go on with it, although a/x/y took over and is done", nil, nil,
+		},
+		{
+			"too expensive", &taskv1.Task{State: ready, UnaffordableMicrodollars: 250_001},
+			"dim", "held up", "because an attempt may cost $0.250001, and $0.2500 is left of the cap", nil, nil,
+		},
+		{
+			"affordable again", &taskv1.Task{State: ready, UnaffordableMicrodollars: 250_000},
+			"dim", "ready", "no worker has taken it; the reason is not known", nil, nil,
 		},
 		{"handed off", &taskv1.Task{State: handedOff, HandedOffTo: "a/x/y"}, "passed", "handed off", "to a/x/y", nil, nil},
 		{

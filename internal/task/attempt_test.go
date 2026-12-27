@@ -432,6 +432,83 @@ func TestNothingIsSpentWithoutACap(t *testing.T) {
 	s.Claim("job").Return(tt.Note("for free"))
 }
 
+func TestATaskSaysWhichPriceItWaitsFor(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	expect := func(want int64) {
+		t.Helper()
+		if got := s.Task("job").UnaffordableMicrodollars; got != want {
+			t.Fatalf("the task waits for %d, want %d", got, want)
+		}
+	}
+	s.Submit("job", tt.Study("rail").Cap(100))
+	first := s.ClaimCosting("job", 60)
+	first.Postpone(time.Second, "a limit")
+	s.Refused(task.Conflict, "waiting for a limit").ClaimCosting("job", 90)
+	expect(0)
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 70)
+	expect(70)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	expect(50)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 80)
+	expect(50)
+	first.Spent(55)
+	expect(50)
+	s.Claim("job").Postpone(time.Second, "another look")
+	expect(0)
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	expect(50)
+}
+
+func TestAPriceIsForgottenIfAnOlderProgramMovedTheTaskOn(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	s.Claim("job")
+	tree := task.NewTree(s.Tasks()...)
+	tree.Task("job").UnaffordableMicrodollars = 200
+	if _, err := task.Apply(tree, task.Expire{}, task.Env{Now: time.Unix(0, 0)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := tree.Task("job").UnaffordableMicrodollars; got != 0 {
+		t.Errorf("a running task waits for %d", got)
+	}
+}
+
+func TestAPriceIsKeptIfTheSameCommandMadeALowerOneAffordable(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	job := s.Claim("job")
+	job.Submit("a", tt.Study("a"))
+	job.Submit("b", tt.Study("b"))
+	s.ClaimCosting("job/a", 60).Spent(10)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job/b", 50)
+	s.Skip(tt.Lease * 3 / 4)
+	job.Renew()
+	s.Skip(tt.Lease / 2) // The next command is the first to see that job/a expired.
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job/b", 95)
+	if got := s.Task("job/b").UnaffordableMicrodollars; got != 95 {
+		t.Errorf("the task waits for %d, want 95", got)
+	}
+}
+
+func TestATaskNoLongerWaitsOnceThereIsEnoughLeft(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	first := s.ClaimCosting("job", 60)
+	first.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	first.Spent(50)
+	if got := s.Task("job").UnaffordableMicrodollars; got != 0 {
+		t.Errorf("the task waits for %d, although 50 is left", got)
+	}
+}
+
 func TestOnlyContractsThatSpendMayReserveMoney(t *testing.T) {
 	t.Parallel()
 	s := tt.New(t)

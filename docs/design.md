@@ -259,7 +259,10 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | any unfinished | cancelled, its owner reached a final state, or its owner handed off without it | Cancelled |
 
 "Waiting for me" and "held by budget" describe Ready tasks; they are not extra
-states. A dependent task's inputs are complete only when its dependencies
+states. A claim that is refused because of its price leaves the lowest such price
+on the task, until enough is left of the cap or the task moves on. A task that
+only a server with another contract version can go on with says so when it is
+read. A dependent task's inputs are complete only when its dependencies
 succeed, so it looks for a matching view then. Every task is recorded as Blocked
 first, even if it is Ready in the same transaction.
 

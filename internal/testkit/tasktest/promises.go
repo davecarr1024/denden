@@ -301,6 +301,10 @@ func (c *checker) checkBudget(tasks []*taskv1.Task) {
 			committed = sum(committed, cost)
 		}
 	}
+	for _, t := range tasks {
+		price := t.UnaffordableMicrodollars
+		c.require(price == 0 || t.State == Ready && price > limit-committed, "%s is %s, and waits for %d although %d is left", t.Id, name(t.State), price, limit-committed)
+	}
 	c.require(committed <= sum(limit, excess), "%d is committed, but the cap is %d", committed, limit)
 }
 

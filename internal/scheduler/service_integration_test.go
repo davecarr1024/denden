@@ -701,9 +701,53 @@ func TestAValueWaitsForAServerWithItsContractVersion(t *testing.T) {
 	right.expire()
 	right.expectState("job", tt.HandedOff)
 	right.expectViews(look)
+	if !left.get("job").Stalled {
+		t.Error("the task does not say that it waits for another server")
+	}
 
 	rewrite(t, left.pool, "job", func(job *taskv1.Task) { job.ContractVersion = 1 })
 	left.expire()
 	left.expectNote("job", "story")
 	left.expectViews(look, "story")
+	if left.get("job").Stalled {
+		t.Error("the task still waits for another server")
+	}
+}
+
+func TestReadingSaysWhatWaitsForAnotherServer(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("ask", tt.Review("draft"))
+	left.submit("done", tt.Look("rail"))
+	left.finish(left.claim("done", offer(look)), note("seen"))
+	rewrite(t, left.pool, "ask", otherVersion)
+	// As a server without these fields leaves them, when it finishes the task.
+	rewrite(t, left.pool, "done", func(done *taskv1.Task) {
+		done.ContractVersion, done.Stalled, done.UnaffordableMicrodollars = 7, true, 200
+	})
+	listed, err := right.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tasks := range [][]*taskv1.Task{listed.Msg.Tasks, {right.get("ask"), right.get("done")}} {
+		if ask, done := tasks[0], tasks[1]; !ask.Stalled || done.Stalled || done.UnaffordableMicrodollars != 0 {
+			t.Errorf("read {%v} and {%v}, want only the question to wait for another server", ask, done)
+		}
+	}
+}
+
+func TestARefusedPriceIsStoredAlthoughNothingElseChanged(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	for _, price := range []int64{300, 200, 200} {
+		claimed, err := left.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{Worker: "ann", Offers: []*taskv1.Offer{costing(study, price)}}))
+		if err != nil || claimed.Msg.Lease != nil {
+			t.Fatalf("claimed {%v}, %v; want nothing", claimed, err)
+		}
+		if got := right.get("job").UnaffordableMicrodollars; got != price {
+			t.Errorf("the task waits for %d, want %d", got, price)
+		}
+	}
+	right.expectHistory("job", "job blocked", "job ready")
 }

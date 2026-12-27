@@ -34,7 +34,7 @@ not done.
 
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | In progress: the retrospective and the first pages are done |
+| 0. Watch it run | In progress: the retrospective and the pages are done |
 | 1. Reports | |
 | 2. First review | |
 | 3. Both models, in rounds | |
@@ -53,7 +53,7 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    the numbers that V3 will be compared with: manual steps, cost, waiting, and
    correct findings, or says which are unknown.
 2. The overview page and the task page, with the [few signs](v2.md#watching) that
-   show what each task is doing. Then two reasons for waiting that v1 does not
+   show what each task is doing, with two reasons for waiting that v1 did not
    show: a price above what is left of the cap, and a contract version that only
    another server has.
 3. Home on a fixed port, with the command line outside the container, a local

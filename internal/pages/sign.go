@@ -43,6 +43,13 @@ func signOf(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 }
 
 func stateSign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
+	if t.Stalled {
+		why := fmt.Sprintf("because only a server with version %d of %s can go on with it", t.ContractVersion, show.ShortName(t.Contract))
+		if t.HandedOffTo != "" {
+			why += ", although " + t.HandedOffTo + " took over and is done"
+		}
+		return sign{Look: "dim", Words: "held up", Why: why}
+	}
 	switch t.State {
 	case taskv1.State_STATE_BLOCKED:
 		if waits := unfinishedInputs(tree, t); len(waits) > 0 {
@@ -50,7 +57,7 @@ func stateSign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 		}
 		return sign{Look: "dim", Words: "held up", Why: "everything it needs has ended, and no server has gone on with it; the reason is not known"}
 	case taskv1.State_STATE_READY:
-		return readySign(t, readAt)
+		return readySign(tree, t, readAt)
 	case taskv1.State_STATE_RUNNING:
 		return runningSign(tree, t, readAt)
 	case taskv1.State_STATE_HANDED_OFF:
@@ -68,12 +75,16 @@ func stateSign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 	return sign{Look: "dim", Words: show.StateName(t.State), Why: "this program does not know the state"}
 }
 
-func readySign(t *taskv1.Task, readAt time.Time) sign {
+func readySign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 	switch {
 	case t.Human:
 		return sign{Look: "asks", Words: "waits for you", Why: "to answer " + show.ShortName(t.Contract)}
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(readAt):
 		return sign{Look: "dim", Words: "postponed", Why: "because of " + t.WaitingFor, When: "until", At: t.NotBefore}
+	}
+	if price := t.UnaffordableMicrodollars; price > 0 && price > tree.Left() {
+		return sign{Look: "dim", Words: "held up", Why: fmt.Sprintf(
+			"because an attempt may cost %s, and %s is left of the cap", show.Dollars(price), show.Dollars(max(tree.Left(), 0)))}
 	}
 	return sign{Look: "dim", Words: untaken, Why: "no worker has taken it; the reason is not known"}
 }

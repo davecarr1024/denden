@@ -248,7 +248,11 @@ func (c CLI) questions(ctx context.Context, _ []string) error {
 		c.printf("nothing waits for you\n")
 	}
 	for _, t := range response.Msg.Tasks {
-		c.printf("%s asks for %s:\n%s\nanswer with a %s\n\n", t.Id, show.ShortName(t.Contract), show.Value(t.CompleteInput), show.AnswerForm(t))
+		how := "answer with a " + show.AnswerForm(t)
+		if t.Stalled {
+			how = fmt.Sprintf("only a server with version %d of its contract accepts an answer", t.ContractVersion)
+		}
+		c.printf("%s asks for %s:\n%s\n%s\n\n", t.Id, show.ShortName(t.Contract), show.Value(t.CompleteInput), how)
 	}
 	return nil
 }

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
@@ -300,6 +301,27 @@ func (newer) Get(context.Context, *connect.Request[taskv1.GetRequest]) (*connect
 
 func (newer) History(context.Context, *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
 	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no history"))
+}
+
+// elsewhere is a server that lacks the version of a question's contract.
+type elsewhere struct {
+	taskv1connect.TaskServiceClient
+}
+
+func (elsewhere) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	stalled := proto.CloneOf(strange)
+	stalled.Stalled, stalled.ContractVersion = true, 9
+	return connect.NewResponse(&taskv1.ListResponse{Tasks: []*taskv1.Task{stalled}}), nil
+}
+
+func TestAQuestionThatThisServerCannotSettleSaysSo(t *testing.T) {
+	t.Parallel()
+	c := &terminal{t: t, out: &bytes.Buffer{}}
+	c.cli = cli.CLI{Tasks: elsewhere{}, Out: c.out}
+	got := c.run("questions")
+	if strings.Contains(got, "answer with") || !strings.Contains(got, "only a server with version 9 of its contract accepts an answer") {
+		t.Errorf("questions said %q", got)
+	}
 }
 
 func TestANewerServerIsDescribedAsFarAsPossible(t *testing.T) {

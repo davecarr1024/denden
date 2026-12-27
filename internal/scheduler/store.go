@@ -68,7 +68,7 @@ func (s *Service) change(ctx context.Context, root string, command task.Command)
 		if viewErr != nil {
 			return fmt.Errorf("find view: %w", viewErr)
 		}
-		if refusal != nil && len(transitions) == 0 {
+		if refusal != nil && !slices.ContainsFunc(tree.Tasks(), func(t *taskv1.Task) bool { return !bytes.Equal(encode(t), before[t.Id]) }) {
 			return refusal
 		}
 		if err := saveTasks(ctx, tx, root, tree, before); err != nil {

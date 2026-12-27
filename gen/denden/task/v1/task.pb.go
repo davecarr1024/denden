@@ -251,8 +251,16 @@ type Task struct {
 	SubmittedAt *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
 	// Set only on a root task: the most that it and its descendants may spend.
 	CapMicrodollars int64 `protobuf:"varint,16,opt,name=cap_microdollars,json=capMicrodollars,proto3" json:"cap_microdollars,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Whether only a server with this version of its contract can go on with the
+	// task. Get and List fill it in. It is not part of what is stored here, because
+	// servers with different versions would disagree about it.
+	Stalled bool `protobuf:"varint,17,opt,name=stalled,proto3" json:"stalled,omitempty"`
+	// The lowest price of an attempt that was refused because it was more than what
+	// is left of the cap. Zero if there is none, if there is enough left again, or
+	// if the task is not ready.
+	UnaffordableMicrodollars int64 `protobuf:"varint,18,opt,name=unaffordable_microdollars,json=unaffordableMicrodollars,proto3" json:"unaffordable_microdollars,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Task) Reset() {
@@ -393,6 +401,20 @@ func (x *Task) GetSubmittedAt() *timestamppb.Timestamp {
 func (x *Task) GetCapMicrodollars() int64 {
 	if x != nil {
 		return x.CapMicrodollars
+	}
+	return 0
+}
+
+func (x *Task) GetStalled() bool {
+	if x != nil {
+		return x.Stalled
+	}
+	return false
+}
+
+func (x *Task) GetUnaffordableMicrodollars() int64 {
+	if x != nil {
+		return x.UnaffordableMicrodollars
 	}
 	return 0
 }
@@ -1342,7 +1364,7 @@ var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\n" +
-	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb1\x05\n" +
+	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x88\x06\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcontract\x18\x02 \x01(\tR\bcontract\x12)\n" +
@@ -1363,7 +1385,9 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\vwaiting_for\x18\x0e \x01(\tR\n" +
 	"waitingFor\x12=\n" +
 	"\fsubmitted_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12)\n" +
-	"\x10cap_microdollars\x18\x10 \x01(\x03R\x0fcapMicrodollars\"3\n" +
+	"\x10cap_microdollars\x18\x10 \x01(\x03R\x0fcapMicrodollars\x12\x18\n" +
+	"\astalled\x18\x11 \x01(\bR\astalled\x12;\n" +
+	"\x19unaffordable_microdollars\x18\x12 \x01(\x03R\x18unaffordableMicrodollars\"3\n" +
 	"\aBinding\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\"t\n" +

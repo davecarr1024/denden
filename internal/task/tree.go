@@ -4,6 +4,7 @@
 package task
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
@@ -103,6 +104,17 @@ func (t *Tree) Stalled(task *taskv1.Task) bool {
 	}
 }
 
+// Left returns what is left of the cap. Only the root has one.
+func (t *Tree) Left() int64 {
+	left := -t.Committed()
+	for id, task := range t.tasks {
+		if Owner(id) == "" {
+			left += task.CapMicrodollars
+		}
+	}
+	return left
+}
+
 // Committed returns what the tree has spent or may still turn out to have
 // spent. An attempt that is still running, or has not reported its cost, counts
 // with all that it reserved.
@@ -162,13 +174,20 @@ const (
 )
 
 // Refusal is a command that the rules do not allow. The tree is unchanged,
-// apart from leases that had already expired.
+// apart from leases that had already expired, and the price that a task waits for.
 type Refusal struct {
 	Kind    Kind
 	Message string
+	cause   error
 }
 
 func (r *Refusal) Error() string { return r.Message }
+
+func (r *Refusal) Unwrap() error { return r.cause }
+
+// ErrUnaffordable is the cause of refusing an attempt whose price is more than
+// what is left of the cap.
+var ErrUnaffordable = errors.New("more than what is left of the cap")
 
 func refuse(kind Kind, format string, args ...any) error {
 	return &Refusal{Kind: kind, Message: fmt.Sprintf(format, args...)}
@@ -187,7 +206,7 @@ func (s *step) move(task *taskv1.Task, to taskv1.State, format string, args ...a
 	s.transitions = append(s.transitions, &taskv1.Transition{
 		Task: task.Id, From: task.State, To: to, At: s.now(), Why: fmt.Sprintf(format, args...),
 	})
-	task.State, task.NotBefore, task.WaitingFor = to, nil, ""
+	task.State, task.NotBefore, task.WaitingFor, task.UnaffordableMicrodollars = to, nil, "", 0
 }
 
 func (s *step) succeed(task *taskv1.Task, value *anypb.Any, format string, args ...any) {

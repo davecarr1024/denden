@@ -42,8 +42,12 @@ func AnswerForm(t *taskv1.Task) string {
 // State describes where a task stands, including why it waits.
 func State(t *taskv1.Task) string {
 	switch {
+	case t.Stalled:
+		return "waiting for another server"
 	case t.State == taskv1.State_STATE_READY && t.Human:
 		return "waiting for a person"
+	case t.UnaffordableMicrodollars > 0:
+		return "waiting for budget"
 	case t.State == taskv1.State_STATE_READY && t.WaitingFor != "":
 		return "waiting for " + t.WaitingFor
 	default:
@@ -74,8 +78,11 @@ func MaySpend(t *taskv1.Task) bool {
 	return err == nil && slices.Contains(d.Effects, contractv1.Effect_EFFECT_SPEND_MONEY)
 }
 
-// Dollars writes an amount of money.
-func Dollars(micro int64) string { return fmt.Sprintf("$%.4f", float64(micro)/1e6) }
+// Dollars writes an amount of money, exactly.
+func Dollars(micro int64) string {
+	fraction := strings.TrimSuffix(fmt.Sprintf("%06d", micro%1e6), "00")
+	return fmt.Sprintf("$%d.%s", micro/1e6, fraction)
+}
 
 // Cost adds up a task's own attempts, and apart from them the reservations
 // whose real cost was never reported.
