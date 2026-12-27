@@ -5,6 +5,7 @@ package denden.task.v1;
 import "denden/task/v1/task.proto";
 import "google/protobuf/any.proto";
 import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/task/v1;taskv1";
 
@@ -39,6 +40,9 @@ message GetRequest {
 
 message GetResponse {
   Task task = 1;
+  // The database's time when the task was read. A lease is judged by this
+  // clock, because those of callers may differ.
+  google.protobuf.Timestamp read_at = 2;
 }
 
 message ListRequest {
@@ -49,10 +53,25 @@ message ListRequest {
   bool waiting_for_person = 3;
   // Only root tasks.
   bool roots = 4;
+  Progress progress = 5;
+  // Those whose request had the latest transition come first, instead of the
+  // oldest. A cost that is reported late is not a transition.
+  bool last_changed_first = 6;
+  // At most this many tasks. Zero means all of them.
+  int32 limit = 7;
+}
+
+// Progress selects tasks by whether they have ended.
+enum Progress {
+  PROGRESS_UNSPECIFIED = 0;
+  PROGRESS_UNFINISHED = 1;
+  PROGRESS_ENDED = 2;
 }
 
 message ListResponse {
   repeated Task tasks = 1;
+  // The database's time when the tasks were read.
+  google.protobuf.Timestamp read_at = 2;
 }
 
 message HistoryRequest {

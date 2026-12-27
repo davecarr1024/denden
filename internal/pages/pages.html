@@ -1,0 +1,58 @@
+{{define "page"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{text .Title}}</title>
+<link rel="stylesheet" href="/static/denden.css">
+<script src="/static/live.js" defer></script>
+</head>
+{{/* Dark until the script runs, because nothing else would ever put a light out. */}}<body class="old">
+<header><a class="name" href="/">denden</a><p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p><p id="old" role="status">Not live: this page is not being refreshed.</p></header>
+<main>
+{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else}}{{template "task" .Content}}{{end}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "time"}}<time datetime="{{clock .}}">{{clock .}}</time>{{end}}
+
+{{define "why"}}<span class="why">{{text .Why}}{{with .At}}, {{$.When}} {{template "time" .}}{{end}}</span>{{end}}
+
+{{define "sign"}}<span class="sign {{.Look}}">{{.Words}}</span>{{range .Marks}} <span class="mark">{{.}}</span>{{end}}{{end}}
+
+{{define "node"}}<li><div class="node {{.Sign.Look}}{{if .Selected}} selected{{end}}" data-task="{{text .Id}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}"{{if .Selected}} aria-current="true"{{end}}>{{text .Key}}</a> {{template "sign" .Sign}} {{template "why" .Sign}} <span class="contract">{{text .Contract}}</span></div>
+{{with .Children}}<ul>{{range .}}{{template "node" .}}{{end}}</ul>{{end}}</li>
+{{end}}
+
+{{define "money"}}{{with .Money}}<p class="money">{{.}}</p>{{end}}{{end}}
+
+{{define "overview"}}
+<section id="asks"><h1>Waits for you</h1>
+{{range .Asks}}<p class="node asks" data-task="{{text .Id}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}">{{text .Id}}</a> {{template "sign" .Sign}} {{template "why" .Sign}}</p>
+{{else}}<p class="none">Nothing.</p>{{end}}</section>
+<section id="unfinished"><h1>In progress</h1>
+{{range .Unfinished}}<article><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</article>
+{{else}}<p class="none">Nothing.</p>{{end}}</section>
+<section id="done"><h1>Ended, latest first</h1>
+{{range .Done}}<article><p class="node {{.Root.Sign.Look}}" data-task="{{text .Root.Id}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Root.Id}}">{{text .Root.Id}}</a> {{template "sign" .Root.Sign}} {{template "why" .Root.Sign}} <span class="contract">{{text .Root.Contract}}</span></p>{{template "money" .}}</article>
+{{else}}<p class="none">Nothing.</p>{{end}}</section>
+{{end}}
+
+{{define "task"}}
+<h1>{{text .Shown.Id}}</h1>
+<p class="node {{.Shown.Sign.Look}}" id="shown"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Shown.Sign}} {{template "why" .Shown.Sign}}</p>
+{{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2><pre>{{text .Answer}}</pre></section>{{end}}
+<section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>
+{{if .Value}}<section id="value"><h2>Result</h2><pre>{{text .Value}}</pre></section>{{end}}
+<section id="attempts"><h2>Attempts</h2>
+{{if .Shown.Attempts}}<table><thead><tr><th>#</th><th>Worker</th><th>Implementation</th><th>Outcome</th><th>Started</th><th>Ended</th></tr></thead><tbody>
+{{range .Shown.Attempts}}<tr data-attempt="{{.Number}}"><td>{{.Number}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}</td><td>{{template "time" .StartedAt}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
+{{end}}</tbody></table>{{else}}<p class="none">None.</p>{{end}}
+{{with .Cost}}<p class="money">Cost: {{.}}</p>{{end}}</section>
+<section id="timeline"><h2>What happened</h2><ol class="timeline">
+{{range .Events}}<li>{{template "time" .At}} <a href="{{link .Task}}">{{text .Task}}</a> <b>{{state .To}}</b> <span class="why">{{text .Why}}</span></li>
+{{end}}</ol></section>
+{{if not .Answer}}<section id="input"><h2>Input</h2><pre>{{text .Input}}</pre></section>{{end}}
+{{end}}

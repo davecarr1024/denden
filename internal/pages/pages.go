@@ -1,0 +1,316 @@
+// Package pages shows Denden in a browser. The pages are a client of the public
+// API: they own no state, and opening one changes nothing.
+package pages
+
+import (
+	"bytes"
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/show"
+	"github.com/davecarr1024/denden/internal/task"
+)
+
+// recentRequests is how many ended requests the overview shows.
+const recentRequests = 10
+
+//go:embed pages.html
+var source string
+
+//go:embed static
+var embedded embed.FS
+
+var templates = template.Must(template.New("").Funcs(template.FuncMap{
+	"text": visible, "link": link, "clock": clock, "state": show.StateName, "attempt": attemptName,
+}).Parse(source))
+
+// Handler serves the overview at / and a task at /task?id=ID.
+func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handler {
+	p := pages{tasks: tasks, log: log}
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", p.show(p.overview))
+	mux.HandleFunc("GET /task", p.show(p.task))
+	static, _ := fs.Sub(embedded, "static") // The name is part of the program.
+	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	return guard(mux)
+}
+
+// guard keeps other sites out of the pages, and the pages from loading or
+// sending anything elsewhere, whatever text they show.
+func guard(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for name, value := range map[string]string{
+			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+			"X-Content-Type-Options":  "nosniff",
+			"Referrer-Policy":         "no-referrer",
+			"Cache-Control":           "no-store",
+		} {
+			w.Header().Set(name, value)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+type pages struct {
+	tasks taskv1connect.TaskServiceClient
+	log   *slog.Logger
+}
+
+// page is what a template shows.
+type page struct {
+	Title  string
+	ReadAt *timestamppb.Timestamp
+	// Name chooses the template of the content.
+	Name    string
+	Content any
+	Problem string
+}
+
+// show writes the page that build returns, or says why there is none.
+func (p pages) show(build func(context.Context, *http.Request) (page, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		made, err := build(r.Context(), r)
+		status := http.StatusOK
+		if err != nil {
+			made, status = page{Title: "Not available", Problem: "Denden cannot read its tasks now."}, http.StatusServiceUnavailable
+			if code := connect.CodeOf(err); code == connect.CodeNotFound || code == connect.CodeInvalidArgument {
+				made, status = page{Title: "Not found", Problem: "There is no such task."}, http.StatusNotFound
+			}
+		}
+		var b bytes.Buffer
+		if err := templates.ExecuteTemplate(&b, "page", made); err != nil {
+			p.log.ErrorContext(r.Context(), "a page could not be written", "error", err)
+			http.Error(w, "this page could not be written", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(status)
+		// A failed write means the reader has gone, and there is nobody to tell.
+		_, _ = w.Write(b.Bytes())
+	}
+}
+
+// node is a task as a page shows it.
+type node struct {
+	*taskv1.Task
+	Key      string
+	Contract string
+	Sign     sign
+	Selected bool
+	Children []*node
+}
+
+// request is a root task with everything below it.
+type request struct {
+	ID    string
+	Root  *node
+	Ended bool
+	// Money says what was spent of the cap, if any of it may cost money.
+	Money string
+	// Asks are the tasks of this request that wait for a person.
+	Asks []*node
+}
+
+type overview struct {
+	Asks             []*node
+	Unfinished, Done []request
+}
+
+func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
+	var content overview
+	unfinished, err := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
+	if err != nil {
+		return page{}, err
+	}
+	var open []request
+	for _, root := range unfinished.Tasks {
+		r, _, err := p.request(ctx, root.Id, "")
+		if err != nil {
+			return page{}, err
+		}
+		open = append(open, r)
+	}
+	// Asked last, so that it has every request that ended meanwhile, in order.
+	done, err := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: recentRequests})
+	if err != nil {
+		return page{}, err
+	}
+	ended := map[string]bool{}
+	for _, root := range done.Tasks {
+		ended[root.Id] = true
+		r, _, err := p.request(ctx, root.Id, "")
+		if err != nil {
+			return page{}, err
+		}
+		content.Done = append(content.Done, r)
+	}
+	for _, r := range open {
+		if !r.Ended && !ended[r.ID] {
+			content.Unfinished = append(content.Unfinished, r)
+			content.Asks = append(content.Asks, r.Asks...)
+		}
+	}
+	title := "Denden"
+	if n := len(content.Asks); n > 0 {
+		title = fmt.Sprintf("(%d) Denden", n)
+	}
+	return page{Title: title, ReadAt: unfinished.ReadAt, Name: "overview", Content: content}, nil
+}
+
+func (p pages) list(ctx context.Context, request *taskv1.ListRequest) (*taskv1.ListResponse, error) {
+	response, err := p.tasks.List(ctx, connect.NewRequest(request))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg, nil
+}
+
+// request reads a whole tree. The selected task may be any of them, or none.
+func (p pages) request(ctx context.Context, root, selected string) (request, *taskv1.ListResponse, error) {
+	listed, err := p.list(ctx, &taskv1.ListRequest{Root: root})
+	if err != nil {
+		return request{}, nil, err
+	}
+	tree := task.NewTree(listed.Tasks...)
+	nodes := map[string]*node{}
+	r := request{ID: root}
+	for _, t := range listed.Tasks { // An owner comes before its children.
+		n := &node{
+			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
+			Sign: signOf(tree, t, listed.ReadAt.AsTime()), Selected: t.Id == selected,
+		}
+		nodes[t.Id] = n
+		if owner := nodes[task.Owner(t.Id)]; owner != nil {
+			owner.Children = append(owner.Children, n)
+		} else {
+			r.Root, r.Ended = n, task.Final(t.State)
+		}
+		if n.Sign.Look == "asks" {
+			r.Asks = append(r.Asks, n)
+		}
+	}
+	switch committed := tree.Committed(); {
+	case committed > 0 || tree.Task(root).GetCapMicrodollars() > 0:
+		r.Money = fmt.Sprintf("%s spent or set aside of %s", show.Dollars(committed), show.Dollars(tree.Task(root).GetCapMicrodollars()))
+	case slices.ContainsFunc(listed.Tasks, show.MaySpend):
+		r.Money = "May not spend money."
+	}
+	return r, listed, nil
+}
+
+type taskPage struct {
+	request
+	Shown  *node
+	Cost   string
+	Input  string
+	Value  string
+	Answer string
+	Events []*taskv1.Transition
+}
+
+func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
+	id := r.URL.Query().Get("id")
+	root := task.Root(id)
+	if root == "" { // The API would list every root.
+		return page{}, connect.NewError(connect.CodeNotFound, errors.New("no task was named"))
+	}
+	whole, listed, err := p.request(ctx, root, id)
+	if err != nil {
+		return page{}, err
+	}
+	shown := find(whole.Root, id)
+	if shown == nil {
+		return page{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no task %q", id))
+	}
+	history, err := p.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+	if err != nil {
+		return page{}, err
+	}
+	content := taskPage{request: whole, Shown: shown, Input: input(shown.Task)}
+	paid := slices.ContainsFunc(shown.Attempts, func(a *taskv1.Attempt) bool {
+		return a.ReservedMicrodollars > 0 || a.Usage != nil
+	})
+	if paid || show.MaySpend(shown.Task) { // Its contract may be unknown here.
+		content.Cost = show.Cost(shown.Task)
+	}
+	if v := shown.Outcome.GetValue(); v != nil {
+		content.Value = show.Value(v)
+	}
+	if shown.Sign.Look == "asks" {
+		content.Answer = fmt.Sprintf("scripts/denden answer %s '{...}'   # %s", id, show.AnswerForm(shown.Task))
+	}
+	for _, change := range history.Msg.Transitions {
+		if change.At.AsTime().After(listed.ReadAt.AsTime()) {
+			continue // It happened after the tasks were read. The next refresh shows it.
+		}
+		if change.Task == id || strings.HasPrefix(change.Task, id+"/") {
+			content.Events = append(content.Events, change)
+		}
+		if change.Task == id && change.To == taskv1.State_STATE_READY && shown.Sign.Words == untaken {
+			shown.Sign.When, shown.Sign.At = "since", change.At
+			if shown.NotBefore != nil { // It could not be taken before this.
+				shown.Sign.At = shown.NotBefore
+			}
+		}
+	}
+	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
+}
+
+func find(n *node, id string) *node {
+	if n == nil || n.Id == id {
+		return n
+	}
+	for _, child := range n.Children {
+		if found := find(child, id); found != nil {
+			return found
+		}
+	}
+	return nil
+}
+
+func input(t *taskv1.Task) string {
+	var known *anypb.Any
+	if known = t.CompleteInput; known == nil {
+		known = t.Input
+	}
+	return show.Value(known)
+}
+
+func link(id string) string { return "/task?id=" + url.QueryEscape(id) }
+
+func clock(t *timestamppb.Timestamp) string { return t.AsTime().Format(time.RFC3339) }
+
+// visible shows the control and formatting characters in text, some of which
+// comes from strangers' repositories. They could otherwise hide or reorder it.
+func visible(text string) string {
+	var b strings.Builder
+	for _, r := range text {
+		if r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf) {
+			_, _ = fmt.Fprintf(&b, "[U+%04X]", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func attemptName(s taskv1.AttemptState) string {
+	return strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(s.String(), "ATTEMPT_STATE_"), "_", " "))
+}

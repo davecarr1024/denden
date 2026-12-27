@@ -37,22 +37,22 @@ func TestLoad(t *testing.T) {
 		{
 			"database from the environment, defaults for the rest",
 			map[string]string{config.DatabaseURL: "postgres://env"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: ":8080", HumanContracts: []string{}, Lease: 30 * time.Second},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"database from a file, without its final newline",
 			map[string]string{config.DatabaseURLFile: secretFile(t, "postgres://file\n")},
-			config.Config{DatabaseURL: "postgres://file", ListenAddr: ":8080", HumanContracts: []string{}, Lease: 30 * time.Second},
+			config.Config{DatabaseURL: "postgres://file", ListenAddr: "127.0.0.1:8080", ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"chosen address",
 			map[string]string{config.DatabaseURL: "postgres://env", config.ListenAddr: "127.0.0.1:9"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:9", HumanContracts: []string{}, Lease: 30 * time.Second},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:9", ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
-			"contracts for a person, and the shortest lease",
-			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.Lease: "100ms"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: ":8080", HumanContracts: []string{"a.B", "c.D"}, Lease: 100 * time.Millisecond},
+			"names, contracts for a person, and the shortest lease",
+			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.Lease: "100ms"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", ServerNames: []string{"server", "home"}, HumanContracts: []string{"a.B", "c.D"}, Lease: 100 * time.Millisecond},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

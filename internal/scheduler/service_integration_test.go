@@ -327,19 +327,24 @@ func TestListingFilters(t *testing.T) {
 	if _, err := left.tryAnswer("c", tt.Yes); err != nil {
 		t.Fatal(err)
 	}
+	left.submitChild(b, "more", tt.Look("sea")) // Now b is the last to change, and still the oldest.
 
 	for _, test := range []struct {
 		name   string
 		filter *taskv1.ListRequest
 		want   []string
 	}{
-		{"everything, oldest first", &taskv1.ListRequest{}, []string{"b", "b/review", "b/facts", "a", "c"}},
-		{"one tree", &taskv1.ListRequest{Root: "b"}, []string{"b", "b/review", "b/facts"}},
-		{"one state", &taskv1.ListRequest{State: tt.Ready}, []string{"b/review", "b/facts", "a"}},
+		{"everything, oldest first", &taskv1.ListRequest{}, []string{"b", "b/review", "b/facts", "a", "c", "b/more"}},
+		{"one tree", &taskv1.ListRequest{Root: "b"}, []string{"b", "b/review", "b/facts", "b/more"}},
+		{"one state", &taskv1.ListRequest{State: tt.Ready}, []string{"b/review", "b/facts", "a", "b/more"}},
 		{"waiting for a person", &taskv1.ListRequest{WaitingForPerson: true}, []string{"b/review"}},
 		{"only roots", &taskv1.ListRequest{Roots: true}, []string{"b", "a", "c"}},
 		{"every filter must match", &taskv1.ListRequest{Roots: true, State: tt.Ready}, []string{"a"}},
 		{"no match", &taskv1.ListRequest{Root: "b/facts"}, []string{}},
+		{"unfinished", &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED}, []string{"b", "b/review", "b/facts", "a", "b/more"}},
+		{"ended", &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_ENDED}, []string{"c"}},
+		{"last changed first", &taskv1.ListRequest{Roots: true, LastChangedFirst: true}, []string{"b", "c", "a"}},
+		{"the first two", &taskv1.ListRequest{Limit: 2}, []string{"b", "b/review"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			if got := right.in(t).list(test.filter); !slices.Equal(got, test.want) {
@@ -347,6 +352,36 @@ func TestListingFilters(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReadingTellsTheTimeOfTheDatabase(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	left.claim("job", offer(look))
+	started := right.get("job").Attempts[0].StartedAt.AsTime()
+
+	got, err := right.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "job"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := right.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, second := got.Msg.ReadAt.AsTime(), listed.Msg.ReadAt.AsTime()
+	if !first.After(started) || !second.After(first) || second.Sub(started) > limit {
+		t.Errorf("started %v, read at %v and %v; want them soon after each other", started, first, second)
+	}
+}
+
+func TestAListRefusesWhatItCannotDo(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	_, err := left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Limit: -1}))
+	expectError(t, err, connect.CodeInvalidArgument, "the limit must not be negative")
+	_, err = left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: 9}))
+	expectError(t, err, connect.CodeInvalidArgument, "this server does not know progress 9")
 }
 
 func TestRefusalsSayWhatIsWrong(t *testing.T) {

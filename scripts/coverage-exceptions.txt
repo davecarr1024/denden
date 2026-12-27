@@ -13,3 +13,6 @@
 
 # Development tools, which never run as part of Denden. They have their own tests.
 ^github\.com/davecarr1024/denden/tools/
+
+# Not a package, and so not measured: internal/pages/static/live.js, the one
+# script of the pages. The browser tests check each thing that it does.

@@ -30,6 +30,7 @@ import (
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
+	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/strictjson"
@@ -132,10 +133,12 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	})
 
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
+	server.Names = cfg.ServerNames
 	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), strictjson.Handler())
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledge.NewService(pool, log), options))
 	server.Handle(viewv1connect.NewViewServiceHandler(view.NewService(pool, log), options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
+	server.Handle("/", pages.Handler(tasks, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

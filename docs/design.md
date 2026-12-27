@@ -401,8 +401,8 @@ Tests are part of the product, not a check on it.
   change to `main` that has not passed. An exception must be narrow, listed in
   one file, and explained there.
 - **Unit tests** cover rules in memory with a simulated clock.
-- **Integration tests** use real PostgreSQL and real containers. Code running
-  inside containers counts toward coverage.
+- **Integration tests** use real PostgreSQL, real containers, and a real
+  browser. Code running inside containers counts toward coverage.
 - **Harnesses keep tests readable.** A test should read as a short story: set
   up, act, expect. Starting databases, killing containers, waiting, and
   collecting logs belong in shared harnesses, which have their own tests.

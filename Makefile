@@ -6,7 +6,7 @@ all: ## Run every check, as GitHub does
 unit: ## Run only the tests that need neither Docker nor a database
 	go test ./...
 
-test: ## Run the unit and database tests
+test: ## Run the unit, database, and browser tests
 	@scripts/test.sh
 
 cluster-test: ## Run the tests that kill and restart containers

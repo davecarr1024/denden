@@ -40,7 +40,7 @@ func (s *Service) change(ctx context.Context, root string, command task.Command)
 		if err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
 			return fmt.Errorf("read the clock: %w", err)
 		}
-		tasks, err := loadTasks(ctx, tx, "WHERE root = $1", root)
+		tasks, err := loadTasks(ctx, tx, "WHERE root = $1 ORDER BY position", root)
 		if err != nil {
 			return err
 		}
@@ -158,8 +158,9 @@ type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-func loadTasks(ctx context.Context, db querier, where string, args ...any) ([]*taskv1.Task, error) {
-	tasks, err := loadRecords[taskv1.Task](ctx, db, "SELECT record FROM tasks "+where+" ORDER BY position", args...)
+// loadTasks returns the tasks that the end of a SELECT statement chooses.
+func loadTasks(ctx context.Context, db querier, which string, args ...any) ([]*taskv1.Task, error) {
+	tasks, err := loadRecords[taskv1.Task](ctx, db, "SELECT record FROM tasks "+which, args...)
 	if err != nil {
 		return nil, fmt.Errorf("load tasks: %w", err)
 	}

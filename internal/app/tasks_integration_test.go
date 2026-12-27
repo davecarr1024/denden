@@ -5,6 +5,8 @@ package app_test
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -74,6 +76,32 @@ func TestServeFreesTheTasksOfSilentWorkers(t *testing.T) {
 
 	if len(freed.Attempts) != 1 || freed.Attempts[0].State != tt.AttemptExpired {
 		t.Errorf("attempts are %v, want one that expired", freed.Attempts)
+	}
+}
+
+func TestServeShowsItsTasksAndRefusesOtherNames(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), env{config.HumanContracts: review, config.ServerNames: "home"})
+	submit(t, server, "ask", tt.Review("draft"))
+	for _, path := range []string{"/", "/task?id=ask", "/denden.task.v1.TaskService/List"} {
+		for host, refused := range map[string]bool{"home": false, "evil.example": true} {
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL+path, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Host = host
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = response.Body.Close()
+			if got := response.StatusCode == http.StatusMisdirectedRequest; got != refused {
+				t.Errorf("%s at %s = %s, want refused: %v", path, host, response.Status, refused)
+			}
+		}
+	}
+	if status, body := servertest.Get(t, server.URL); status != http.StatusOK || !strings.Contains(body, "waits for you") {
+		t.Errorf("the overview = %d %s, want the question", status, body)
 	}
 }
 

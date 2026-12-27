@@ -8,6 +8,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
+	"slices"
+	"strings"
 	"time"
 )
 
@@ -33,6 +36,11 @@ type Server struct {
 	// ReceiveTimeout is how long a client may take to send a whole request. It
 	// keeps stalled clients from holding connections open for nothing.
 	ReceiveTimeout time.Duration
+	// Names are the host names, besides localhost, under which clients reach
+	// the server. It refuses requests that name another one. Otherwise a website
+	// could give its own name the address of this machine, and have a visitor's
+	// browser read everything here. An address in numbers cannot be misused so.
+	Names []string
 
 	log *slog.Logger
 	mux *http.ServeMux
@@ -69,7 +77,7 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
 	server := &http.Server{
-		Handler:     s.logRequests(s.mux),
+		Handler:     s.logRequests(s.checkHost(s.mux)),
 		ReadTimeout: s.ReceiveTimeout,
 		ErrorLog:    slog.NewLogLogger(s.log.Handler(), slog.LevelError),
 		Protocols:   protocols,
@@ -95,6 +103,17 @@ func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
 	}
 	s.log.InfoContext(ctx, "stopped")
 	return nil
+}
+
+func (s *Server) checkHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := (&url.URL{Host: r.Host}).Hostname()
+		if net.ParseIP(host) == nil && !strings.EqualFold(host, "localhost") && !slices.ContainsFunc(s.Names, func(name string) bool { return strings.EqualFold(name, host) }) {
+			reply(w, http.StatusMisdirectedRequest, "this server does not go by that name")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (s *Server) logRequests(next http.Handler) http.Handler {

@@ -19,12 +19,10 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
-	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
-	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
@@ -34,6 +32,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
+	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -186,7 +185,7 @@ func (c CLI) tasks(ctx context.Context, _ []string) error {
 	}
 	rows := [][]string{{"TASK", "STATE", "CONTRACT", "SUBMITTED"}}
 	for _, t := range response.Msg.Tasks {
-		rows = append(rows, []string{t.Id, state(t), shortName(t.Contract), clock(t.SubmittedAt)})
+		rows = append(rows, []string{t.Id, show.State(t), show.ShortName(t.Contract), clock(t.SubmittedAt)})
 	}
 	c.table(rows)
 	return nil
@@ -212,22 +211,22 @@ func (c CLI) task(ctx context.Context, args []string) error {
 			shown = t
 		}
 		if below(t.Id) {
-			rows = append(rows, []string{t.Id, state(t), fulfilledBy(t), strconv.Itoa(len(t.Attempts)), cost(t)})
+			rows = append(rows, []string{t.Id, show.State(t), show.FulfilledBy(t), strconv.Itoa(len(t.Attempts)), show.Cost(t)})
 		}
 	}
 	if shown == nil {
 		return fmt.Errorf("there is no task %q", id)
 	}
 	c.table(rows)
-	if tree := task.NewTree(listed.Msg.Tasks...); slices.ContainsFunc(listed.Msg.Tasks, maySpend) {
+	if tree := task.NewTree(listed.Msg.Tasks...); slices.ContainsFunc(listed.Msg.Tasks, show.MaySpend) {
 		c.printf("\nSpent or set aside: %s of %s. A paid task that needs more than is left stays ready.\n",
-			dollars(tree.Committed()), dollars(tree.Task(root).CapMicrodollars))
+			show.Dollars(tree.Committed()), show.Dollars(tree.Task(root).CapMicrodollars))
 	}
 	c.printf("\nHistory:\n")
 	rows = nil
 	for _, change := range history.Msg.Transitions {
 		if below(change.Task) {
-			rows = append(rows, []string{"  " + clock(change.At), change.Task, stateName(change.To), change.Why})
+			rows = append(rows, []string{"  " + clock(change.At), change.Task, show.StateName(change.To), change.Why})
 		}
 	}
 	c.table(rows)
@@ -235,7 +234,7 @@ func (c CLI) task(ctx context.Context, args []string) error {
 		c.printf("\nFailed: %s\n", failure.Explanation)
 	}
 	if value := shown.Outcome.GetValue(); value != nil {
-		c.printf("\nValue:\n%s\n", display(value))
+		c.printf("\nValue:\n%s\n", show.Value(value))
 	}
 	return nil
 }
@@ -249,29 +248,9 @@ func (c CLI) questions(ctx context.Context, _ []string) error {
 		c.printf("nothing waits for you\n")
 	}
 	for _, t := range response.Msg.Tasks {
-		c.printf("%s asks for %s:\n%s\nanswer with a %s\n\n", t.Id, shortName(t.Contract), display(t.CompleteInput), answerForm(t))
+		c.printf("%s asks for %s:\n%s\nanswer with a %s\n\n", t.Id, show.ShortName(t.Contract), show.Value(t.CompleteInput), show.AnswerForm(t))
 	}
 	return nil
-}
-
-// answerForm names the fields that an answer can have.
-func answerForm(t *taskv1.Task) string {
-	d, err := contract.Find(t.Contract)
-	if err != nil {
-		return "value that this program does not know"
-	}
-	// A contract is only found together with its types.
-	found, _ := protoregistry.GlobalFiles.FindDescriptorByName(d.Output)
-	var fields []string
-	for i := range found.(protoreflect.MessageDescriptor).Fields().Len() {
-		field := found.(protoreflect.MessageDescriptor).Fields().Get(i)
-		kind := field.Kind().String()
-		if field.IsList() {
-			kind = "list of " + kind
-		}
-		fields = append(fields, fmt.Sprintf("%q: %s", field.JSONName(), kind))
-	}
-	return fmt.Sprintf("%s: {%s}", d.Output.Name(), strings.Join(fields, ", "))
 }
 
 func (c CLI) answer(ctx context.Context, args []string) error {
@@ -305,7 +284,7 @@ func (c CLI) cancel(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	c.printf("%s is %s\n", args[0], state(response.Msg.Task))
+	c.printf("%s is %s\n", args[0], show.State(response.Msg.Task))
 	return nil
 }
 
@@ -317,7 +296,7 @@ func (c CLI) items(ctx context.Context, args []string) error {
 	}
 	rows := [][]string{{"ITEM", "VERSION", "TYPE"}}
 	for _, item := range response.Msg.Items {
-		rows = append(rows, []string{item.Ref.GetItem(), strconv.Itoa(int(item.Ref.GetVersion())), shortName(item.Type)})
+		rows = append(rows, []string{item.Ref.GetItem(), strconv.Itoa(int(item.Ref.GetVersion())), show.ShortName(item.Type)})
 	}
 	c.table(rows)
 	return nil
@@ -337,7 +316,7 @@ func (c CLI) item(ctx context.Context, args []string) error {
 		return err
 	}
 	v := response.Msg.Version
-	c.printf("%s, version %d\nfrom %s at %s\n\n%s\n", v.Ref.GetItem(), v.Ref.GetVersion(), v.Source.GetUri(), v.Source.GetRevision(), display(v.Value))
+	c.printf("%s, version %d\nfrom %s at %s\n\n%s\n", v.Ref.GetItem(), v.Ref.GetVersion(), v.Source.GetUri(), v.Source.GetRevision(), show.Value(v.Value))
 	return nil
 }
 
@@ -366,80 +345,4 @@ func (c CLI) retire(ctx context.Context, args []string) error {
 	return nil
 }
 
-// state describes where a task stands, including why it waits.
-func state(t *taskv1.Task) string {
-	switch {
-	case t.State == taskv1.State_STATE_READY && t.Human:
-		return "waiting for a person"
-	case t.State == taskv1.State_STATE_READY && t.WaitingFor != "":
-		return "waiting for " + t.WaitingFor
-	default:
-		return stateName(t.State)
-	}
-}
-
-func stateName(s taskv1.State) string {
-	return strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(s.String(), "STATE_"), "_", " "))
-}
-
-func fulfilledBy(t *taskv1.Task) string {
-	switch {
-	case t.ReusedView != 0:
-		return fmt.Sprintf("view %d", t.ReusedView)
-	case len(t.Attempts) == 0:
-		return "-"
-	default:
-		return t.Attempts[len(t.Attempts)-1].Implementation
-	}
-}
-
-// maySpend reports whether the contract of a task permits spending.
-func maySpend(t *taskv1.Task) bool {
-	d, err := contract.Find(t.Contract)
-	return err == nil && slices.Contains(d.Effects, contractv1.Effect_EFFECT_SPEND_MONEY)
-}
-
-func dollars(micro int64) string { return fmt.Sprintf("$%.4f", float64(micro)/1e6) }
-
-// cost adds up a task's own attempts, and apart from them the reservations
-// whose real cost was never reported.
-func cost(t *taskv1.Task) string {
-	var spent, unknown int64
-	for _, a := range t.Attempts {
-		if a.Usage == nil && a.ReservedMicrodollars > 0 {
-			unknown += a.ReservedMicrodollars
-		}
-		spent += a.Usage.GetMicrodollars()
-	}
-	if unknown > 0 {
-		return fmt.Sprintf("%s and %s set aside, real cost unknown", dollars(spent), dollars(unknown))
-	}
-	return dollars(spent)
-}
-
 func clock(t *timestamppb.Timestamp) string { return t.AsTime().Local().Format("2006-01-02 15:04:05") }
-
-func shortName(full string) string { return full[strings.LastIndex(full, ".")+1:] }
-
-// display writes a value for a person to read.
-func display(value *anypb.Any) string {
-	message, err := value.UnmarshalNew()
-	if err != nil {
-		return fmt.Sprintf("a %s, which this program does not know", value.MessageName())
-	}
-	switch m := message.(type) {
-	case *driftv1.Report:
-		return m.Text
-	case *driftv1.ChooseRequest:
-		var b strings.Builder
-		for i, f := range m.Findings.GetFindings() {
-			_, _ = fmt.Fprintf(&b, "%d. %s\n   claim: %s\n   fact:  %s\n", i+1,
-				drift.OneLine(f.Project), drift.Quote(f.Claim), drift.OneLine(f.Contradiction))
-		}
-		if b.Len() == 0 {
-			return "Nothing was found, so there is nothing to accept."
-		}
-		return b.String() + "Accept the findings that are right by their numbers."
-	}
-	return protojson.MarshalOptions{Multiline: true}.Format(message)
-}

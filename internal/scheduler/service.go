@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -84,37 +85,60 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[taskv1.Submit
 
 // Get returns a task as it is now.
 func (s *Service) Get(ctx context.Context, req *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
-	tasks, err := s.load(ctx, "get", "WHERE id = $1", req.Msg.Id)
+	tasks, readAt, err := s.load(ctx, "get", "WHERE id = $1 ORDER BY position", req.Msg.Id)
 	if err != nil {
 		return nil, err
 	}
 	if len(tasks) == 0 {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no task %q", req.Msg.Id))
 	}
-	return connect.NewResponse(&taskv1.GetResponse{Task: tasks[0]}), nil
+	return connect.NewResponse(&taskv1.GetResponse{Task: tasks[0], ReadAt: readAt}), nil
 }
 
-// List returns matching tasks, oldest first.
+// List returns matching tasks, oldest first unless the request says otherwise.
 func (s *Service) List(ctx context.Context, req *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	tasks, err := s.load(ctx, "list", `
+	if req.Msg.Limit < 0 {
+		return nil, rpcerr.Invalid("the limit must not be negative")
+	}
+	if _, known := taskv1.Progress_name[int32(req.Msg.Progress)]; !known {
+		return nil, rpcerr.Invalid("this server does not know progress %d", req.Msg.Progress)
+	}
+	tasks, readAt, err := s.load(ctx, "list", `
 		WHERE ($1 = '' OR root = $1) AND ($2 = 0 OR state = $2)
-			AND (NOT $3 OR (human AND state = $4)) AND (NOT $5 OR id = root)`,
-		req.Msg.Root, int32(req.Msg.State), req.Msg.WaitingForPerson, int32(taskv1.State_STATE_READY), req.Msg.Roots)
+			AND (NOT $3 OR (human AND state = $4)) AND (NOT $5 OR id = root)
+			AND ($6 = 0 OR ($6 = $7) = (state IN ($8, $9, $10)))
+		ORDER BY CASE WHEN $11 THEN -(SELECT max(number) FROM transitions WHERE transitions.root = tasks.root) END, position
+		LIMIT nullif($12::integer, 0)`,
+		req.Msg.Root, int32(req.Msg.State), req.Msg.WaitingForPerson, int32(taskv1.State_STATE_READY), req.Msg.Roots,
+		int32(req.Msg.Progress), int32(taskv1.Progress_PROGRESS_ENDED),
+		int32(taskv1.State_STATE_SUCCEEDED), int32(taskv1.State_STATE_FAILED), int32(taskv1.State_STATE_CANCELLED),
+		req.Msg.LastChangedFirst, req.Msg.Limit)
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&taskv1.ListResponse{Tasks: tasks}), nil
+	return connect.NewResponse(&taskv1.ListResponse{Tasks: tasks, ReadAt: readAt}), nil
 }
 
-func (s *Service) load(ctx context.Context, action, where, id string, args ...any) ([]*taskv1.Task, error) {
+// load returns tasks, and the time when they were read.
+func (s *Service) load(ctx context.Context, action, which, id string, args ...any) ([]*taskv1.Task, *timestamppb.Timestamp, error) {
 	if err := value.CheckText("the task ID", id); err != nil {
-		return nil, rpcerr.Invalid("%w", err)
+		return nil, nil, rpcerr.Invalid("%w", err)
 	}
-	tasks, err := loadTasks(ctx, s.pool, where, append([]any{id}, args...)...)
+	var tasks []*taskv1.Task
+	var readAt time.Time
+	// At this level, everything is read as it was at the first statement.
+	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&readAt)
+		if err == nil {
+			tasks, err = loadTasks(ctx, tx, which, append([]any{id}, args...)...)
+		}
+		return err
+	})
 	if err != nil {
-		return nil, rpcerr.Storage(ctx, s.log, action, err)
+		return nil, nil, rpcerr.Storage(ctx, s.log, action, err)
 	}
-	return tasks, nil
+	return tasks, timestamppb.New(readAt), nil
 }
 
 // History returns every transition of a root task and its descendants.

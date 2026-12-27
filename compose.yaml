@@ -42,6 +42,10 @@ services:
     build: .
     environment:
       <<: *database-url
+      # Every address of the container. Only this machine reaches its port.
+      DENDEN_LISTEN_ADDR: ":8080"
+      # How the workers below call it.
+      DENDEN_SERVER_NAMES: server
       DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose
       # For the commands that people run inside this container.
       DENDEN_SERVER_URL: http://localhost:8080

@@ -22,6 +22,10 @@ const (
 	DatabaseURLFile = "DENDEN_DATABASE_URL_FILE"
 	// ListenAddr names the address the service listens on.
 	ListenAddr = "DENDEN_LISTEN_ADDR"
+	// ServerNames names the hosts, besides localhost, under which clients reach
+	// the service, separated by commas. If ListenAddr has a name, it belongs here
+	// too, for the health check.
+	ServerNames = "DENDEN_SERVER_NAMES"
 	// HumanContracts names the contracts that a person fulfils, separated by
 	// commas.
 	HumanContracts = "DENDEN_HUMAN_CONTRACTS"
@@ -43,7 +47,7 @@ const (
 	// runs the command.
 	Person = "DENDEN_PERSON"
 
-	defaultListenAddr = ":8080"
+	defaultListenAddr = "127.0.0.1:8080"
 	defaultLease      = 30 * time.Second
 	minLease          = 100 * time.Millisecond
 
@@ -58,6 +62,7 @@ const (
 type Config struct {
 	DatabaseURL    string
 	ListenAddr     string
+	ServerNames    []string
 	HumanContracts []string
 	Lease          time.Duration
 }
@@ -143,10 +148,14 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	humans := strings.FieldsFunc(getenv(HumanContracts), func(r rune) bool { return r == ',' || r == ' ' })
 	return Config{
-		DatabaseURL: databaseURL, ListenAddr: LoadListenAddr(getenv), HumanContracts: humans, Lease: lease,
+		DatabaseURL: databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease,
+		ServerNames: list(getenv(ServerNames)), HumanContracts: list(getenv(HumanContracts)),
 	}, nil
+}
+
+func list(text string) []string {
+	return strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == ' ' })
 }
 
 // LoadListenAddr reads only the listen address, which has a default. The

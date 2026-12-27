@@ -11,6 +11,7 @@ import (
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	anypb "google.golang.org/protobuf/types/known/anypb"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -22,6 +23,56 @@ const (
 	// Verify that runtime/protoimpl is sufficiently up-to-date.
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
+
+// Progress selects tasks by whether they have ended.
+type Progress int32
+
+const (
+	Progress_PROGRESS_UNSPECIFIED Progress = 0
+	Progress_PROGRESS_UNFINISHED  Progress = 1
+	Progress_PROGRESS_ENDED       Progress = 2
+)
+
+// Enum value maps for Progress.
+var (
+	Progress_name = map[int32]string{
+		0: "PROGRESS_UNSPECIFIED",
+		1: "PROGRESS_UNFINISHED",
+		2: "PROGRESS_ENDED",
+	}
+	Progress_value = map[string]int32{
+		"PROGRESS_UNSPECIFIED": 0,
+		"PROGRESS_UNFINISHED":  1,
+		"PROGRESS_ENDED":       2,
+	}
+)
+
+func (x Progress) Enum() *Progress {
+	p := new(Progress)
+	*p = x
+	return p
+}
+
+func (x Progress) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Progress) Descriptor() protoreflect.EnumDescriptor {
+	return file_denden_task_v1_service_proto_enumTypes[0].Descriptor()
+}
+
+func (Progress) Type() protoreflect.EnumType {
+	return &file_denden_task_v1_service_proto_enumTypes[0]
+}
+
+func (x Progress) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Progress.Descriptor instead.
+func (Progress) EnumDescriptor() ([]byte, []int) {
+	return file_denden_task_v1_service_proto_rawDescGZIP(), []int{0}
+}
 
 type GetRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -68,8 +119,11 @@ func (x *GetRequest) GetId() string {
 }
 
 type GetResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Task          *Task                  `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Task  *Task                  `protobuf:"bytes,1,opt,name=task,proto3" json:"task,omitempty"`
+	// The database's time when the task was read. A lease is judged by this
+	// clock, because those of callers may differ.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -111,6 +165,13 @@ func (x *GetResponse) GetTask() *Task {
 	return nil
 }
 
+func (x *GetResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
+}
+
 type ListRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Each filter that is set must match.
@@ -119,7 +180,13 @@ type ListRequest struct {
 	// Only tasks that wait for a person.
 	WaitingForPerson bool `protobuf:"varint,3,opt,name=waiting_for_person,json=waitingForPerson,proto3" json:"waiting_for_person,omitempty"`
 	// Only root tasks.
-	Roots         bool `protobuf:"varint,4,opt,name=roots,proto3" json:"roots,omitempty"`
+	Roots    bool     `protobuf:"varint,4,opt,name=roots,proto3" json:"roots,omitempty"`
+	Progress Progress `protobuf:"varint,5,opt,name=progress,proto3,enum=denden.task.v1.Progress" json:"progress,omitempty"`
+	// Those whose request had the latest transition come first, instead of the
+	// oldest. A cost that is reported late is not a transition.
+	LastChangedFirst bool `protobuf:"varint,6,opt,name=last_changed_first,json=lastChangedFirst,proto3" json:"last_changed_first,omitempty"`
+	// At most this many tasks. Zero means all of them.
+	Limit         int32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -182,9 +249,32 @@ func (x *ListRequest) GetRoots() bool {
 	return false
 }
 
+func (x *ListRequest) GetProgress() Progress {
+	if x != nil {
+		return x.Progress
+	}
+	return Progress_PROGRESS_UNSPECIFIED
+}
+
+func (x *ListRequest) GetLastChangedFirst() bool {
+	if x != nil {
+		return x.LastChangedFirst
+	}
+	return false
+}
+
+func (x *ListRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
 type ListResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tasks         []*Task                `protobuf:"bytes,1,rep,name=tasks,proto3" json:"tasks,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Tasks []*Task                `protobuf:"bytes,1,rep,name=tasks,proto3" json:"tasks,omitempty"`
+	// The database's time when the tasks were read.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -222,6 +312,13 @@ func (*ListResponse) Descriptor() ([]byte, []int) {
 func (x *ListResponse) GetTasks() []*Task {
 	if x != nil {
 		return x.Tasks
+	}
+	return nil
+}
+
+func (x *ListResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
 	}
 	return nil
 }
@@ -862,19 +959,24 @@ var File_denden_task_v1_service_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_service_proto_rawDesc = "" +
 	"\n" +
-	"\x1cdenden/task/v1/service.proto\x12\x0edenden.task.v1\x1a\x19denden/task/v1/task.proto\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\"\x1c\n" +
+	"\x1cdenden/task/v1/service.proto\x12\x0edenden.task.v1\x1a\x19denden/task/v1/task.proto\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x1c\n" +
 	"\n" +
 	"GetRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"7\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"l\n" +
 	"\vGetResponse\x12(\n" +
-	"\x04task\x18\x01 \x01(\v2\x14.denden.task.v1.TaskR\x04task\"\x92\x01\n" +
+	"\x04task\x18\x01 \x01(\v2\x14.denden.task.v1.TaskR\x04task\x123\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\x8c\x02\n" +
 	"\vListRequest\x12\x12\n" +
 	"\x04root\x18\x01 \x01(\tR\x04root\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.denden.task.v1.StateR\x05state\x12,\n" +
 	"\x12waiting_for_person\x18\x03 \x01(\bR\x10waitingForPerson\x12\x14\n" +
-	"\x05roots\x18\x04 \x01(\bR\x05roots\":\n" +
+	"\x05roots\x18\x04 \x01(\bR\x05roots\x124\n" +
+	"\bprogress\x18\x05 \x01(\x0e2\x18.denden.task.v1.ProgressR\bprogress\x12,\n" +
+	"\x12last_changed_first\x18\x06 \x01(\bR\x10lastChangedFirst\x12\x14\n" +
+	"\x05limit\x18\a \x01(\x05R\x05limit\"o\n" +
 	"\fListResponse\x12*\n" +
-	"\x05tasks\x18\x01 \x03(\v2\x14.denden.task.v1.TaskR\x05tasks\"$\n" +
+	"\x05tasks\x18\x01 \x03(\v2\x14.denden.task.v1.TaskR\x05tasks\x123\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"$\n" +
 	"\x0eHistoryRequest\x12\x12\n" +
 	"\x04root\x18\x01 \x01(\tR\x04root\"O\n" +
 	"\x0fHistoryResponse\x12<\n" +
@@ -907,7 +1009,11 @@ const file_denden_task_v1_service_proto_rawDesc = "" +
 	"\x12ReportUsageRequest\x12+\n" +
 	"\x05lease\x18\x01 \x01(\v2\x15.denden.task.v1.LeaseR\x05lease\x12+\n" +
 	"\x05usage\x18\x02 \x01(\v2\x15.denden.task.v1.UsageR\x05usage\"\x15\n" +
-	"\x13ReportUsageResponse2\xe4\x05\n" +
+	"\x13ReportUsageResponse*Q\n" +
+	"\bProgress\x12\x18\n" +
+	"\x14PROGRESS_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13PROGRESS_UNFINISHED\x10\x01\x12\x12\n" +
+	"\x0ePROGRESS_ENDED\x10\x022\xe4\x05\n" +
 	"\vTaskService\x12G\n" +
 	"\x06Submit\x12\x1d.denden.task.v1.SubmitRequest\x1a\x1e.denden.task.v1.SubmitResponse\x12>\n" +
 	"\x03Get\x12\x1a.denden.task.v1.GetRequest\x1a\x1b.denden.task.v1.GetResponse\x12A\n" +
@@ -932,79 +1038,85 @@ func file_denden_task_v1_service_proto_rawDescGZIP() []byte {
 	return file_denden_task_v1_service_proto_rawDescData
 }
 
+var file_denden_task_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
 var file_denden_task_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_denden_task_v1_service_proto_goTypes = []any{
-	(*GetRequest)(nil),          // 0: denden.task.v1.GetRequest
-	(*GetResponse)(nil),         // 1: denden.task.v1.GetResponse
-	(*ListRequest)(nil),         // 2: denden.task.v1.ListRequest
-	(*ListResponse)(nil),        // 3: denden.task.v1.ListResponse
-	(*HistoryRequest)(nil),      // 4: denden.task.v1.HistoryRequest
-	(*HistoryResponse)(nil),     // 5: denden.task.v1.HistoryResponse
-	(*CancelRequest)(nil),       // 6: denden.task.v1.CancelRequest
-	(*CancelResponse)(nil),      // 7: denden.task.v1.CancelResponse
-	(*AnswerRequest)(nil),       // 8: denden.task.v1.AnswerRequest
-	(*AnswerResponse)(nil),      // 9: denden.task.v1.AnswerResponse
-	(*ClaimRequest)(nil),        // 10: denden.task.v1.ClaimRequest
-	(*ClaimResponse)(nil),       // 11: denden.task.v1.ClaimResponse
-	(*RenewRequest)(nil),        // 12: denden.task.v1.RenewRequest
-	(*RenewResponse)(nil),       // 13: denden.task.v1.RenewResponse
-	(*FinishResponse)(nil),      // 14: denden.task.v1.FinishResponse
-	(*ReportUsageRequest)(nil),  // 15: denden.task.v1.ReportUsageRequest
-	(*ReportUsageResponse)(nil), // 16: denden.task.v1.ReportUsageResponse
-	(*Task)(nil),                // 17: denden.task.v1.Task
-	(State)(0),                  // 18: denden.task.v1.State
-	(*Transition)(nil),          // 19: denden.task.v1.Transition
-	(*anypb.Any)(nil),           // 20: google.protobuf.Any
-	(*Offer)(nil),               // 21: denden.task.v1.Offer
-	(*Lease)(nil),               // 22: denden.task.v1.Lease
-	(*durationpb.Duration)(nil), // 23: google.protobuf.Duration
-	(*Usage)(nil),               // 24: denden.task.v1.Usage
-	(*SubmitRequest)(nil),       // 25: denden.task.v1.SubmitRequest
-	(*FinishRequest)(nil),       // 26: denden.task.v1.FinishRequest
-	(*SubmitResponse)(nil),      // 27: denden.task.v1.SubmitResponse
+	(Progress)(0),                 // 0: denden.task.v1.Progress
+	(*GetRequest)(nil),            // 1: denden.task.v1.GetRequest
+	(*GetResponse)(nil),           // 2: denden.task.v1.GetResponse
+	(*ListRequest)(nil),           // 3: denden.task.v1.ListRequest
+	(*ListResponse)(nil),          // 4: denden.task.v1.ListResponse
+	(*HistoryRequest)(nil),        // 5: denden.task.v1.HistoryRequest
+	(*HistoryResponse)(nil),       // 6: denden.task.v1.HistoryResponse
+	(*CancelRequest)(nil),         // 7: denden.task.v1.CancelRequest
+	(*CancelResponse)(nil),        // 8: denden.task.v1.CancelResponse
+	(*AnswerRequest)(nil),         // 9: denden.task.v1.AnswerRequest
+	(*AnswerResponse)(nil),        // 10: denden.task.v1.AnswerResponse
+	(*ClaimRequest)(nil),          // 11: denden.task.v1.ClaimRequest
+	(*ClaimResponse)(nil),         // 12: denden.task.v1.ClaimResponse
+	(*RenewRequest)(nil),          // 13: denden.task.v1.RenewRequest
+	(*RenewResponse)(nil),         // 14: denden.task.v1.RenewResponse
+	(*FinishResponse)(nil),        // 15: denden.task.v1.FinishResponse
+	(*ReportUsageRequest)(nil),    // 16: denden.task.v1.ReportUsageRequest
+	(*ReportUsageResponse)(nil),   // 17: denden.task.v1.ReportUsageResponse
+	(*Task)(nil),                  // 18: denden.task.v1.Task
+	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
+	(State)(0),                    // 20: denden.task.v1.State
+	(*Transition)(nil),            // 21: denden.task.v1.Transition
+	(*anypb.Any)(nil),             // 22: google.protobuf.Any
+	(*Offer)(nil),                 // 23: denden.task.v1.Offer
+	(*Lease)(nil),                 // 24: denden.task.v1.Lease
+	(*durationpb.Duration)(nil),   // 25: google.protobuf.Duration
+	(*Usage)(nil),                 // 26: denden.task.v1.Usage
+	(*SubmitRequest)(nil),         // 27: denden.task.v1.SubmitRequest
+	(*FinishRequest)(nil),         // 28: denden.task.v1.FinishRequest
+	(*SubmitResponse)(nil),        // 29: denden.task.v1.SubmitResponse
 }
 var file_denden_task_v1_service_proto_depIdxs = []int32{
-	17, // 0: denden.task.v1.GetResponse.task:type_name -> denden.task.v1.Task
-	18, // 1: denden.task.v1.ListRequest.state:type_name -> denden.task.v1.State
-	17, // 2: denden.task.v1.ListResponse.tasks:type_name -> denden.task.v1.Task
-	19, // 3: denden.task.v1.HistoryResponse.transitions:type_name -> denden.task.v1.Transition
-	17, // 4: denden.task.v1.CancelResponse.task:type_name -> denden.task.v1.Task
-	20, // 5: denden.task.v1.AnswerRequest.value:type_name -> google.protobuf.Any
-	17, // 6: denden.task.v1.AnswerResponse.task:type_name -> denden.task.v1.Task
-	21, // 7: denden.task.v1.ClaimRequest.offers:type_name -> denden.task.v1.Offer
-	17, // 8: denden.task.v1.ClaimResponse.task:type_name -> denden.task.v1.Task
-	22, // 9: denden.task.v1.ClaimResponse.lease:type_name -> denden.task.v1.Lease
-	23, // 10: denden.task.v1.ClaimResponse.lease_duration:type_name -> google.protobuf.Duration
-	22, // 11: denden.task.v1.RenewRequest.lease:type_name -> denden.task.v1.Lease
-	23, // 12: denden.task.v1.RenewResponse.lease_duration:type_name -> google.protobuf.Duration
-	17, // 13: denden.task.v1.FinishResponse.task:type_name -> denden.task.v1.Task
-	22, // 14: denden.task.v1.ReportUsageRequest.lease:type_name -> denden.task.v1.Lease
-	24, // 15: denden.task.v1.ReportUsageRequest.usage:type_name -> denden.task.v1.Usage
-	25, // 16: denden.task.v1.TaskService.Submit:input_type -> denden.task.v1.SubmitRequest
-	0,  // 17: denden.task.v1.TaskService.Get:input_type -> denden.task.v1.GetRequest
-	2,  // 18: denden.task.v1.TaskService.List:input_type -> denden.task.v1.ListRequest
-	4,  // 19: denden.task.v1.TaskService.History:input_type -> denden.task.v1.HistoryRequest
-	6,  // 20: denden.task.v1.TaskService.Cancel:input_type -> denden.task.v1.CancelRequest
-	8,  // 21: denden.task.v1.TaskService.Answer:input_type -> denden.task.v1.AnswerRequest
-	10, // 22: denden.task.v1.TaskService.Claim:input_type -> denden.task.v1.ClaimRequest
-	12, // 23: denden.task.v1.TaskService.Renew:input_type -> denden.task.v1.RenewRequest
-	26, // 24: denden.task.v1.TaskService.Finish:input_type -> denden.task.v1.FinishRequest
-	15, // 25: denden.task.v1.TaskService.ReportUsage:input_type -> denden.task.v1.ReportUsageRequest
-	27, // 26: denden.task.v1.TaskService.Submit:output_type -> denden.task.v1.SubmitResponse
-	1,  // 27: denden.task.v1.TaskService.Get:output_type -> denden.task.v1.GetResponse
-	3,  // 28: denden.task.v1.TaskService.List:output_type -> denden.task.v1.ListResponse
-	5,  // 29: denden.task.v1.TaskService.History:output_type -> denden.task.v1.HistoryResponse
-	7,  // 30: denden.task.v1.TaskService.Cancel:output_type -> denden.task.v1.CancelResponse
-	9,  // 31: denden.task.v1.TaskService.Answer:output_type -> denden.task.v1.AnswerResponse
-	11, // 32: denden.task.v1.TaskService.Claim:output_type -> denden.task.v1.ClaimResponse
-	13, // 33: denden.task.v1.TaskService.Renew:output_type -> denden.task.v1.RenewResponse
-	14, // 34: denden.task.v1.TaskService.Finish:output_type -> denden.task.v1.FinishResponse
-	16, // 35: denden.task.v1.TaskService.ReportUsage:output_type -> denden.task.v1.ReportUsageResponse
-	26, // [26:36] is the sub-list for method output_type
-	16, // [16:26] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	18, // 0: denden.task.v1.GetResponse.task:type_name -> denden.task.v1.Task
+	19, // 1: denden.task.v1.GetResponse.read_at:type_name -> google.protobuf.Timestamp
+	20, // 2: denden.task.v1.ListRequest.state:type_name -> denden.task.v1.State
+	0,  // 3: denden.task.v1.ListRequest.progress:type_name -> denden.task.v1.Progress
+	18, // 4: denden.task.v1.ListResponse.tasks:type_name -> denden.task.v1.Task
+	19, // 5: denden.task.v1.ListResponse.read_at:type_name -> google.protobuf.Timestamp
+	21, // 6: denden.task.v1.HistoryResponse.transitions:type_name -> denden.task.v1.Transition
+	18, // 7: denden.task.v1.CancelResponse.task:type_name -> denden.task.v1.Task
+	22, // 8: denden.task.v1.AnswerRequest.value:type_name -> google.protobuf.Any
+	18, // 9: denden.task.v1.AnswerResponse.task:type_name -> denden.task.v1.Task
+	23, // 10: denden.task.v1.ClaimRequest.offers:type_name -> denden.task.v1.Offer
+	18, // 11: denden.task.v1.ClaimResponse.task:type_name -> denden.task.v1.Task
+	24, // 12: denden.task.v1.ClaimResponse.lease:type_name -> denden.task.v1.Lease
+	25, // 13: denden.task.v1.ClaimResponse.lease_duration:type_name -> google.protobuf.Duration
+	24, // 14: denden.task.v1.RenewRequest.lease:type_name -> denden.task.v1.Lease
+	25, // 15: denden.task.v1.RenewResponse.lease_duration:type_name -> google.protobuf.Duration
+	18, // 16: denden.task.v1.FinishResponse.task:type_name -> denden.task.v1.Task
+	24, // 17: denden.task.v1.ReportUsageRequest.lease:type_name -> denden.task.v1.Lease
+	26, // 18: denden.task.v1.ReportUsageRequest.usage:type_name -> denden.task.v1.Usage
+	27, // 19: denden.task.v1.TaskService.Submit:input_type -> denden.task.v1.SubmitRequest
+	1,  // 20: denden.task.v1.TaskService.Get:input_type -> denden.task.v1.GetRequest
+	3,  // 21: denden.task.v1.TaskService.List:input_type -> denden.task.v1.ListRequest
+	5,  // 22: denden.task.v1.TaskService.History:input_type -> denden.task.v1.HistoryRequest
+	7,  // 23: denden.task.v1.TaskService.Cancel:input_type -> denden.task.v1.CancelRequest
+	9,  // 24: denden.task.v1.TaskService.Answer:input_type -> denden.task.v1.AnswerRequest
+	11, // 25: denden.task.v1.TaskService.Claim:input_type -> denden.task.v1.ClaimRequest
+	13, // 26: denden.task.v1.TaskService.Renew:input_type -> denden.task.v1.RenewRequest
+	28, // 27: denden.task.v1.TaskService.Finish:input_type -> denden.task.v1.FinishRequest
+	16, // 28: denden.task.v1.TaskService.ReportUsage:input_type -> denden.task.v1.ReportUsageRequest
+	29, // 29: denden.task.v1.TaskService.Submit:output_type -> denden.task.v1.SubmitResponse
+	2,  // 30: denden.task.v1.TaskService.Get:output_type -> denden.task.v1.GetResponse
+	4,  // 31: denden.task.v1.TaskService.List:output_type -> denden.task.v1.ListResponse
+	6,  // 32: denden.task.v1.TaskService.History:output_type -> denden.task.v1.HistoryResponse
+	8,  // 33: denden.task.v1.TaskService.Cancel:output_type -> denden.task.v1.CancelResponse
+	10, // 34: denden.task.v1.TaskService.Answer:output_type -> denden.task.v1.AnswerResponse
+	12, // 35: denden.task.v1.TaskService.Claim:output_type -> denden.task.v1.ClaimResponse
+	14, // 36: denden.task.v1.TaskService.Renew:output_type -> denden.task.v1.RenewResponse
+	15, // 37: denden.task.v1.TaskService.Finish:output_type -> denden.task.v1.FinishResponse
+	17, // 38: denden.task.v1.TaskService.ReportUsage:output_type -> denden.task.v1.ReportUsageResponse
+	29, // [29:39] is the sub-list for method output_type
+	19, // [19:29] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_denden_task_v1_service_proto_init() }
@@ -1018,13 +1130,14 @@ func file_denden_task_v1_service_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_task_v1_service_proto_rawDesc), len(file_denden_task_v1_service_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      1,
 			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_denden_task_v1_service_proto_goTypes,
 		DependencyIndexes: file_denden_task_v1_service_proto_depIdxs,
+		EnumInfos:         file_denden_task_v1_service_proto_enumTypes,
 		MessageInfos:      file_denden_task_v1_service_proto_msgTypes,
 	}.Build()
 	File_denden_task_v1_service_proto = out.File

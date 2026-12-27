@@ -34,7 +34,7 @@ not done.
 
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | In progress: the retrospective is done |
+| 0. Watch it run | In progress: the retrospective and the first pages are done |
 | 1. Reports | |
 | 2. First review | |
 | 3. Both models, in rounds | |
@@ -52,10 +52,12 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    found, done by hand, and slow. It may change the next steps. It also records
    the numbers that V3 will be compared with: manual steps, cost, waiting, and
    correct findings, or says which are unknown.
-2. Home on a fixed port, with the command line outside the container, a local
+2. The overview page and the task page, with the [few signs](v2.md#watching) that
+   show what each task is doing. Then two reasons for waiting that v1 does not
+   show: a price above what is left of the cap, and a contract version that only
+   another server has.
+3. Home on a fixed port, with the command line outside the container, a local
    backup and restore, and the rehearsed upgrade.
-3. The overview page and the task page, with the [few signs](v2.md#watching) that
-   show what each task is doing.
 4. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once
    GitHub shows it as merged, GitHub refuses direct pushes if it can do so and

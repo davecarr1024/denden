@@ -122,6 +122,33 @@ func TestHealth(t *testing.T) {
 	}
 }
 
+func TestOnlyExpectedNamesAreServed(t *testing.T) {
+	t.Parallel()
+	server := httpserver.New((&servertest.Logs{}).Logger(), alwaysReady)
+	server.Names = []string{"Server"}
+	r := serve(t, server)
+	for host, want := range map[string]int{
+		"localhost": http.StatusOK, "localhost:80": http.StatusOK, "server:8080": http.StatusOK, "LOCALHOST": http.StatusOK,
+		"127.0.0.1:1": http.StatusOK, "[::1]:1": http.StatusOK, "10.0.0.7": http.StatusOK,
+		"evil.example": http.StatusMisdirectedRequest, "localhost.evil.example:80": http.StatusMisdirectedRequest,
+		"127.0.0.1.evil.example": http.StatusMisdirectedRequest,
+	} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, r.url(httpserver.LivePath), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Host = host
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != want {
+			t.Errorf("%s got %d, want %d", host, response.StatusCode, want)
+		}
+	}
+}
+
 func TestNotReadyLogsTheCause(t *testing.T) {
 	t.Parallel()
 	logs := &servertest.Logs{}
