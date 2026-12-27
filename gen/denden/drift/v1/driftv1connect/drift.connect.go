@@ -69,7 +69,8 @@ type DriftServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ExtractClaims(context.Context, *connect.Request[v1.ExtractClaimsRequest]) (*connect.Response[v1.Claims], error)
 	// Compare finds the claims that the facts contradict. Every finding names a
-	// project that was in the input and quotes a claim that was made about it.
+	// project that was in the input, quotes a claim that was made about it, and
+	// says what contradicts it.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Compare(context.Context, *connect.Request[v1.CompareRequest]) (*connect.Response[v1.Findings], error)
@@ -78,7 +79,8 @@ type DriftServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Judge(context.Context, *connect.Request[v1.JudgeRequest]) (*connect.Response[v1.Findings], error)
-	// Choose decides which findings are real. It is meant for a person.
+	// Choose decides which findings are real. It is meant for a person. Every
+	// position is that of a finding in the input.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Choose(context.Context, *connect.Request[v1.ChooseRequest]) (*connect.Response[v1.Choice], error)
@@ -221,7 +223,8 @@ type DriftServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ExtractClaims(context.Context, *connect.Request[v1.ExtractClaimsRequest]) (*connect.Response[v1.Claims], error)
 	// Compare finds the claims that the facts contradict. Every finding names a
-	// project that was in the input and quotes a claim that was made about it.
+	// project that was in the input, quotes a claim that was made about it, and
+	// says what contradicts it.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Compare(context.Context, *connect.Request[v1.CompareRequest]) (*connect.Response[v1.Findings], error)
@@ -230,7 +233,8 @@ type DriftServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Judge(context.Context, *connect.Request[v1.JudgeRequest]) (*connect.Response[v1.Findings], error)
-	// Choose decides which findings are real. It is meant for a person.
+	// Choose decides which findings are real. It is meant for a person. Every
+	// position is that of a finding in the input.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Choose(context.Context, *connect.Request[v1.ChooseRequest]) (*connect.Response[v1.Choice], error)

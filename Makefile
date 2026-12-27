@@ -26,7 +26,7 @@ up: ## Start Denden locally and show its address
 	@docker compose port server 8080
 
 down: ## Stop the local Denden, keeping its data
-	docker compose down
+	docker compose --profile claude down
 
 review: ## Ask Codex, using Astra, to review the staged changes
 	@scripts/review.sh

@@ -1,0 +1,18 @@
+{
+  "type": "result",
+  "subtype": "success",
+  "is_error": false,
+  "result": "{\"contradictions\":[]}",
+  "structured_output": {
+    "contradictions": []
+  },
+  "api_error_status": null,
+  "total_cost_usd": 0.00036040000000000003,
+  "terminal_reason": "completed",
+  "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 1251,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 220
+  }
+}

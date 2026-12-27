@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -51,9 +52,35 @@ func (d Definition) CheckInput(input *anypb.Any) (*anypb.Any, error) {
 	return check("input", d.Input, input)
 }
 
-// CheckOutput returns the canonical form of a value this contract promises.
-func (d Definition) CheckOutput(output *anypb.Any) (*anypb.Any, error) {
-	return check("output", d.Output, output)
+// CheckOutput returns the canonical form of a value that this contract promises
+// for an input, which CheckInput has accepted.
+func (d Definition) CheckOutput(input, output *anypb.Any) (*anypb.Any, error) {
+	canonical, err := check("output", d.Output, output)
+	if rule := rules[d.Name]; err == nil && rule != nil {
+		err = rule(input, canonical)
+	}
+	return canonical, err
+}
+
+// rules are what contracts promise beyond their types. They are only added
+// while a program starts, so reading them needs no lock.
+var rules = map[string]func(input, output *anypb.Any) error{}
+
+// Promising adds a rule that ties every value of the contract to its input,
+// whoever or whatever made the value. Use it where the contract is declared.
+func (c Contract[In, Out]) Promising(rule func(In, Out) error) Contract[In, Out] {
+	rules[c.Name] = func(input, output *anypb.Any) error {
+		in, inErr := input.UnmarshalNew()
+		out, outErr := output.UnmarshalNew()
+		if err := errors.Join(inErr, outErr); err != nil {
+			return err
+		}
+		if err := rule(in.(In), out.(Out)); err != nil {
+			return fmt.Errorf("%s promises more: %w", c.Name, err)
+		}
+		return nil
+	}
+	return c
 }
 
 func check(role string, want protoreflect.FullName, v *anypb.Any) (*anypb.Any, error) {

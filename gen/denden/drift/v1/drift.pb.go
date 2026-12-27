@@ -420,9 +420,11 @@ func (x *ExtractClaimsRequest) GetProjects() []string {
 }
 
 type Claims struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Record        *Repository            `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
-	Claims        []*Claim               `protobuf:"bytes,2,rep,name=claims,proto3" json:"claims,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Record *Repository            `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	Claims []*Claim               `protobuf:"bytes,2,rep,name=claims,proto3" json:"claims,omitempty"`
+	// The projects that the record says nothing about.
+	Unmentioned   []string `protobuf:"bytes,3,rep,name=unmentioned,proto3" json:"unmentioned,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -467,6 +469,13 @@ func (x *Claims) GetRecord() *Repository {
 func (x *Claims) GetClaims() []*Claim {
 	if x != nil {
 		return x.Claims
+	}
+	return nil
+}
+
+func (x *Claims) GetUnmentioned() []string {
+	if x != nil {
+		return x.Unmentioned
 	}
 	return nil
 }
@@ -949,6 +958,7 @@ type WriteReportRequest struct {
 	Findings      *Findings              `protobuf:"bytes,1,opt,name=findings,proto3" json:"findings,omitempty"`
 	Choice        *Choice                `protobuf:"bytes,2,opt,name=choice,proto3" json:"choice,omitempty"`
 	Evidence      *Remembered            `protobuf:"bytes,3,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	Claims        *Claims                `protobuf:"bytes,4,opt,name=claims,proto3" json:"claims,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1000,6 +1010,13 @@ func (x *WriteReportRequest) GetChoice() *Choice {
 func (x *WriteReportRequest) GetEvidence() *Remembered {
 	if x != nil {
 		return x.Evidence
+	}
+	return nil
+}
+
+func (x *WriteReportRequest) GetClaims() *Claims {
+	if x != nil {
+		return x.Claims
 	}
 	return nil
 }
@@ -1083,10 +1100,11 @@ const file_denden_drift_v1_drift_proto_rawDesc = "" +
 	"\x04text\x18\x02 \x01(\tR\x04text\"g\n" +
 	"\x14ExtractClaimsRequest\x123\n" +
 	"\x06record\x18\x01 \x01(\v2\x1b.denden.drift.v1.RepositoryR\x06record\x12\x1a\n" +
-	"\bprojects\x18\x02 \x03(\tR\bprojects\"m\n" +
+	"\bprojects\x18\x02 \x03(\tR\bprojects\"\x8f\x01\n" +
 	"\x06Claims\x123\n" +
 	"\x06record\x18\x01 \x01(\v2\x1b.denden.drift.v1.RepositoryR\x06record\x12.\n" +
-	"\x06claims\x18\x02 \x03(\v2\x16.denden.drift.v1.ClaimR\x06claims\"w\n" +
+	"\x06claims\x18\x02 \x03(\v2\x16.denden.drift.v1.ClaimR\x06claims\x12 \n" +
+	"\vunmentioned\x18\x03 \x03(\tR\vunmentioned\"w\n" +
 	"\x05Claim\x12\x18\n" +
 	"\aproject\x18\x01 \x01(\tR\aproject\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x12\n" +
@@ -1114,11 +1132,12 @@ const file_denden_drift_v1_drift_proto_rawDesc = "" +
 	"\x05facts\x18\x02 \x03(\v2\x16.denden.drift.v1.FactsR\x05facts\":\n" +
 	"\n" +
 	"Remembered\x12,\n" +
-	"\x04refs\x18\x01 \x03(\v2\x18.denden.knowledge.v1.RefR\x04refs\"\xb5\x01\n" +
+	"\x04refs\x18\x01 \x03(\v2\x18.denden.knowledge.v1.RefR\x04refs\"\xe6\x01\n" +
 	"\x12WriteReportRequest\x125\n" +
 	"\bfindings\x18\x01 \x01(\v2\x19.denden.drift.v1.FindingsR\bfindings\x12/\n" +
 	"\x06choice\x18\x02 \x01(\v2\x17.denden.drift.v1.ChoiceR\x06choice\x127\n" +
-	"\bevidence\x18\x03 \x01(\v2\x1b.denden.drift.v1.RememberedR\bevidence\"\x1c\n" +
+	"\bevidence\x18\x03 \x01(\v2\x1b.denden.drift.v1.RememberedR\bevidence\x12/\n" +
+	"\x06claims\x18\x04 \x01(\v2\x17.denden.drift.v1.ClaimsR\x06claims\"\x1c\n" +
 	"\x06Report\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text2\xb9\x05\n" +
 	"\fDriftService\x12V\n" +
@@ -1192,27 +1211,28 @@ var file_denden_drift_v1_drift_proto_depIdxs = []int32{
 	11, // 20: denden.drift.v1.WriteReportRequest.findings:type_name -> denden.drift.v1.Findings
 	14, // 21: denden.drift.v1.WriteReportRequest.choice:type_name -> denden.drift.v1.Choice
 	16, // 22: denden.drift.v1.WriteReportRequest.evidence:type_name -> denden.drift.v1.Remembered
-	1,  // 23: denden.drift.v1.DriftService.CheckDrift:input_type -> denden.drift.v1.CheckDriftRequest
-	2,  // 24: denden.drift.v1.DriftService.ExtractFacts:input_type -> denden.drift.v1.ExtractFactsRequest
-	6,  // 25: denden.drift.v1.DriftService.ExtractClaims:input_type -> denden.drift.v1.ExtractClaimsRequest
-	9,  // 26: denden.drift.v1.DriftService.Compare:input_type -> denden.drift.v1.CompareRequest
-	10, // 27: denden.drift.v1.DriftService.Judge:input_type -> denden.drift.v1.JudgeRequest
-	13, // 28: denden.drift.v1.DriftService.Choose:input_type -> denden.drift.v1.ChooseRequest
-	15, // 29: denden.drift.v1.DriftService.Remember:input_type -> denden.drift.v1.RememberRequest
-	17, // 30: denden.drift.v1.DriftService.WriteReport:input_type -> denden.drift.v1.WriteReportRequest
-	18, // 31: denden.drift.v1.DriftService.CheckDrift:output_type -> denden.drift.v1.Report
-	3,  // 32: denden.drift.v1.DriftService.ExtractFacts:output_type -> denden.drift.v1.Facts
-	7,  // 33: denden.drift.v1.DriftService.ExtractClaims:output_type -> denden.drift.v1.Claims
-	11, // 34: denden.drift.v1.DriftService.Compare:output_type -> denden.drift.v1.Findings
-	11, // 35: denden.drift.v1.DriftService.Judge:output_type -> denden.drift.v1.Findings
-	14, // 36: denden.drift.v1.DriftService.Choose:output_type -> denden.drift.v1.Choice
-	16, // 37: denden.drift.v1.DriftService.Remember:output_type -> denden.drift.v1.Remembered
-	18, // 38: denden.drift.v1.DriftService.WriteReport:output_type -> denden.drift.v1.Report
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	7,  // 23: denden.drift.v1.WriteReportRequest.claims:type_name -> denden.drift.v1.Claims
+	1,  // 24: denden.drift.v1.DriftService.CheckDrift:input_type -> denden.drift.v1.CheckDriftRequest
+	2,  // 25: denden.drift.v1.DriftService.ExtractFacts:input_type -> denden.drift.v1.ExtractFactsRequest
+	6,  // 26: denden.drift.v1.DriftService.ExtractClaims:input_type -> denden.drift.v1.ExtractClaimsRequest
+	9,  // 27: denden.drift.v1.DriftService.Compare:input_type -> denden.drift.v1.CompareRequest
+	10, // 28: denden.drift.v1.DriftService.Judge:input_type -> denden.drift.v1.JudgeRequest
+	13, // 29: denden.drift.v1.DriftService.Choose:input_type -> denden.drift.v1.ChooseRequest
+	15, // 30: denden.drift.v1.DriftService.Remember:input_type -> denden.drift.v1.RememberRequest
+	17, // 31: denden.drift.v1.DriftService.WriteReport:input_type -> denden.drift.v1.WriteReportRequest
+	18, // 32: denden.drift.v1.DriftService.CheckDrift:output_type -> denden.drift.v1.Report
+	3,  // 33: denden.drift.v1.DriftService.ExtractFacts:output_type -> denden.drift.v1.Facts
+	7,  // 34: denden.drift.v1.DriftService.ExtractClaims:output_type -> denden.drift.v1.Claims
+	11, // 35: denden.drift.v1.DriftService.Compare:output_type -> denden.drift.v1.Findings
+	11, // 36: denden.drift.v1.DriftService.Judge:output_type -> denden.drift.v1.Findings
+	14, // 37: denden.drift.v1.DriftService.Choose:output_type -> denden.drift.v1.Choice
+	16, // 38: denden.drift.v1.DriftService.Remember:output_type -> denden.drift.v1.Remembered
+	18, // 39: denden.drift.v1.DriftService.WriteReport:output_type -> denden.drift.v1.Report
+	32, // [32:40] is the sub-list for method output_type
+	24, // [24:32] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_denden_drift_v1_drift_proto_init() }

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Runs a denden command in the local server's container, such as:
+# scripts/denden tasks
+cd "$(dirname "$0")/.."
+exec docker compose exec server /denden "$@"

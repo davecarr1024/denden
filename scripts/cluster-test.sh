@@ -25,4 +25,9 @@ remove_leftovers() {
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
 trap 'exit 130' INT TERM
 
+# No other test builds the worker that asks Claude. It needs the program, and
+# certificates to download repositories.
+image="$(docker build --quiet --target claude .)"
+docker run --rm --entrypoint sh "$image" -c 'claude --version && test -s /etc/ssl/certs/ca-certificates.crt'
+
 go test -tags cluster -count=1 -timeout 10m ./test/cluster/... ./internal/testkit/cluster/...

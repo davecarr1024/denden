@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,8 +23,11 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/claude"
+	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/postgres"
@@ -40,7 +44,9 @@ commands:
   work         fulfil tasks for a server
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
-`
+
+commands for people:
+` + cli.Usage
 
 const (
 	healthcheckTimeout = 3 * time.Second
@@ -53,8 +59,9 @@ const (
 )
 
 // Run executes one command and returns its exit code: 0 for success, 1 for
-// failure, and 2 for a command it does not know. Logs go to out as JSON. The
-// implementations are what the work command can do.
+// failure, and 2 for a command it does not know. Services write their logs to
+// out as JSON. The work command can fulfil the given implementations besides
+// its own.
 func Run(ctx context.Context, args []string, getenv func(string) string, out io.Writer, implementations ...work.Implementation) int {
 	commands := map[string]func(context.Context, func(string) string, *slog.Logger) error{
 		"serve": serve,
@@ -64,6 +71,9 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out io.
 		"migrate":     migrate,
 		"healthcheck": healthcheck,
 	}
+	if len(args) > 0 && cli.Has(args[0]) {
+		return runForPerson(ctx, args[0], args[1:], getenv, out)
+	}
 	if len(args) != 1 || commands[args[0]] == nil {
 		_, _ = io.WriteString(out, usage)
 		return 2
@@ -71,6 +81,30 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out io.
 	log := slog.New(slog.NewJSONHandler(out, nil)).With("command", args[0])
 	if err := commands[args[0]](ctx, getenv, log); err != nil {
 		log.ErrorContext(ctx, "failed", "error", err)
+		return 1
+	}
+	return 0
+}
+
+// runForPerson runs a command that talks to a server, and explains its failure
+// in plain text.
+func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out io.Writer) int {
+	cfg, err := config.LoadClient(getenv)
+	if err == nil {
+		client := &http.Client{Timeout: requestTimeout}
+		err = cli.CLI{
+			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
+			Knowledge: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL),
+			Views:     viewv1connect.NewViewServiceClient(client, cfg.ServerURL),
+			GitHub:    drift.PublicGitHub(), Person: cfg.Person, Out: out, Now: time.Now,
+		}.Run(ctx, name, args)
+	}
+	switch {
+	case errors.Is(err, cli.ErrUsage):
+		_, _ = io.WriteString(out, usage)
+		return 2
+	case err != nil:
+		_, _ = fmt.Fprintf(out, "denden: %v\n", err)
 		return 1
 	}
 	return 0
@@ -121,15 +155,39 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	if err != nil {
 		return err
 	}
-	if len(implementations) == 0 {
-		return errors.New("this program can fulfil no contracts")
+	compare, err := comparing(cfg)
+	if err != nil {
+		return err
 	}
 	client := &http.Client{Timeout: requestTimeout}
+	implementations = slices.Concat(implementations, compare,
+		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
 	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address())
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
 	return nil
+}
+
+// comparing returns how a worker compares claims with facts.
+func comparing(cfg config.Worker) ([]work.Implementation, error) {
+	method, perProject := strings.CutSuffix(cfg.Compare, "-per-project")
+	var by drift.Method
+	switch method {
+	case "rules":
+		by = drift.ByRules()
+	case "claude":
+		by = drift.ByModel(claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget})
+	default:
+		if cfg.Compare == "none" {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("%s must be rules, claude, either of them with -per-project, or none; not %q", config.Compare, cfg.Compare)
+	}
+	if perProject {
+		return by.PerProject(), nil
+	}
+	return by.Directly(), nil
 }
 
 func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) error {

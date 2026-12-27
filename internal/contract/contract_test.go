@@ -95,13 +95,13 @@ func TestInputAndOutputMustHaveTheDeclaredTypes(t *testing.T) {
 	if got, err := definition.CheckInput(input); err != nil || !proto.Equal(got, input) {
 		t.Errorf("input = {%v}, %v; want {%v}", got, err, input)
 	}
-	if got, err := definition.CheckOutput(output); err != nil || !proto.Equal(got, output) {
+	if got, err := definition.CheckOutput(input, output); err != nil || !proto.Equal(got, output) {
 		t.Errorf("output = {%v}, %v; want {%v}", got, err, output)
 	}
 
 	_, err = definition.CheckInput(output)
 	expectError(t, err, `the input is "denden.testing.v1.SumResponse", but the contract needs "denden.testing.v1.SumRequest"`)
-	_, err = definition.CheckOutput(input)
+	_, err = definition.CheckOutput(input, input)
 	expectError(t, err, `the output is "denden.testing.v1.SumRequest", but the contract needs "denden.testing.v1.SumResponse"`)
 	_, err = definition.CheckInput(nil)
 	expectError(t, err, `the input is ""`)
@@ -149,5 +149,33 @@ func TestMustPanicsOnAMistake(t *testing.T) {
 			}()
 			test.declare()
 		})
+	}
+}
+
+// A roll here is never more than the die has sides. Contracts are declared before
+// any test runs.
+var fairRoll = contract.Must[*testingv1.RollRequest, *testingv1.RollResponse](roll).
+	Promising(func(in *testingv1.RollRequest, out *testingv1.RollResponse) error {
+		if out.Result > in.Sides {
+			return fmt.Errorf("%d is more than %d", out.Result, in.Sides)
+		}
+		return nil
+	})
+
+func TestAContractCanPromiseMoreThanItsType(t *testing.T) {
+	t.Parallel()
+	in := pack(t, &testingv1.RollRequest{Sides: 6})
+	found, err := contract.Find(roll) // Whoever looks it up is held to the promise.
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []contract.Definition{found, fairRoll.Definition} {
+		if _, err := d.CheckOutput(in, pack(t, &testingv1.RollResponse{Result: 6})); err != nil {
+			t.Error(err)
+		}
+		_, err := d.CheckOutput(in, pack(t, &testingv1.RollResponse{Result: 7}))
+		expectError(t, err, roll+" promises more: 7 is more than 6")
+		_, err = d.CheckOutput(&anypb.Any{TypeUrl: "x/unknown.Type"}, pack(t, &testingv1.RollResponse{Result: 6}))
+		expectError(t, err, "not found")
 	}
 }

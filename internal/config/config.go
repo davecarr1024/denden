@@ -3,10 +3,13 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -29,10 +32,26 @@ const (
 	ServerURL = "DENDEN_SERVER_URL"
 	// WorkerName names a worker. By default it is the name of its host.
 	WorkerName = "DENDEN_WORKER_NAME"
+	// Compare names how a worker compares claims with facts: rules or claude,
+	// either of them with -per-project, or none to leave it to other workers.
+	Compare = "DENDEN_COMPARE"
+	// ClaudeModel names the model that Claude Code uses.
+	ClaudeModel = "DENDEN_CLAUDE_MODEL"
+	// ClaudeBudget names what is set aside for one answer, in dollars.
+	ClaudeBudget = "DENDEN_CLAUDE_BUDGET"
+	// Person names whoever answers questions. By default it is the user who
+	// runs the command.
+	Person = "DENDEN_PERSON"
 
 	defaultListenAddr = ":8080"
 	defaultLease      = 30 * time.Second
 	minLease          = 100 * time.Millisecond
+
+	defaultCompare      = "rules"
+	defaultClaudeModel  = "sonnet"
+	defaultClaudeBudget = "0.50"
+	minClaudeBudget     = 0.01 // dollars; less than this does not buy one reply
+	maxClaudeBudget     = 100  // dollars
 )
 
 // Config holds the settings of a Denden server.
@@ -45,8 +64,37 @@ type Config struct {
 
 // Worker holds the settings of a Denden worker.
 type Worker struct {
+	ServerURL   string
+	Name        string
+	Compare     string
+	ClaudeModel string
+	// ClaudeBudget is in millionths of a dollar.
+	ClaudeBudget int64
+}
+
+// Client holds the settings of someone who uses Denden from a command line.
+type Client struct {
 	ServerURL string
-	Name      string
+	Person    string
+}
+
+// LoadClient reads the configuration of a command line through getenv.
+func LoadClient(getenv func(string) string) (Client, error) {
+	server, err := loadServerURL(getenv)
+	if err != nil {
+		return Client{}, err
+	}
+	return Client{ServerURL: server, Person: cmp.Or(getenv(Person), getenv("USER"))}, nil
+}
+
+func loadServerURL(getenv func(string) string) (string, error) {
+	server := getenv(ServerURL)
+	// Neither the value nor the cause is shown, because the URL may hold a
+	// password.
+	if address, err := url.Parse(server); err != nil || address.Host == "" || address.Scheme != "http" && address.Scheme != "https" {
+		return "", fmt.Errorf("set %s to an address that starts with http:// or https://", ServerURL)
+	}
+	return server, nil
 }
 
 // Address returns where the server is, without anything secret that the URL may
@@ -58,11 +106,19 @@ func (w Worker) Address() string {
 
 // LoadWorker reads a worker's configuration through getenv.
 func LoadWorker(getenv func(string) string) (Worker, error) {
-	w := Worker{ServerURL: getenv(ServerURL), Name: getenv(WorkerName)}
-	// Neither the value nor the cause is shown, because the URL may hold a
-	// password.
-	if address, err := url.Parse(w.ServerURL); err != nil || address.Host == "" || address.Scheme != "http" && address.Scheme != "https" {
-		return Worker{}, fmt.Errorf("set %s to an address that starts with http:// or https://", ServerURL)
+	server, err := loadServerURL(getenv)
+	if err != nil {
+		return Worker{}, err
+	}
+	budget := cmp.Or(getenv(ClaudeBudget), defaultClaudeBudget)
+	dollars, err := strconv.ParseFloat(budget, 64)
+	if err != nil || !(dollars >= minClaudeBudget && dollars <= maxClaudeBudget) {
+		return Worker{}, fmt.Errorf("%s must be a number of dollars from %.2f to %d, not %q", ClaudeBudget, minClaudeBudget, maxClaudeBudget, budget)
+	}
+	w := Worker{
+		ServerURL: server, Name: getenv(WorkerName),
+		Compare:     cmp.Or(getenv(Compare), defaultCompare),
+		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: int64(math.Round(dollars * 1e6)),
 	}
 	if w.Name != "" {
 		return w, nil

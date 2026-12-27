@@ -67,7 +67,7 @@ func (s *Service) PutView(ctx context.Context, req *connect.Request[viewv1.PutVi
 	if !d.Reusable {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("contract %s does not allow reuse", d.Name))
 	}
-	output, err := d.CheckOutput(req.Msg.Value)
+	output, err := d.CheckOutput(input, req.Msg.Value)
 	if err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}

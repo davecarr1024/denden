@@ -12,6 +12,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
+	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/task"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -763,4 +764,50 @@ func TestAHandoffStopsTheChildrenThatItDoesNotNeed(t *testing.T) {
 	complete(s, "job/middle", "M")
 	complete(s, "job/heir", "H")
 	s.ExpectValue("job", tt.Note("H"))
+}
+
+// In these tests, the note of a Study is never gibberish.
+var _ = contract.Must[*testingv1.StudyRequest, *testingv1.Note](writing + "Study").
+	Promising(func(_ *testingv1.StudyRequest, out *testingv1.Note) error {
+		if out.Text == "gibberish" {
+			return errors.New("that is gibberish")
+		}
+		return nil
+	})
+
+func TestAValueMustKeepThePromiseOfItsContract(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	startJob(s).Return(tt.Note("gibberish"))
+	s.ExpectState(tt.Ready, "job")
+	if why := s.Task("job").Attempts[0].Explanation; !strings.Contains(why, "that is gibberish") {
+		t.Errorf("the attempt broke because %q", why)
+	}
+}
+
+// The child keeps its own promise, but the task that handed off to it made
+// another one.
+func TestAnHeirsValueMustKeepThePromiseOfTheFirstTask(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]taskv1.State{"gibberish": tt.Failed, "sense": tt.Succeeded} {
+		s := tt.New(t)
+		job := startJob(s)
+		job.Submit("heir", tt.Look("rail"))
+		job.HandOff("heir")
+		complete(s, "job/heir", text)
+		s.ExpectState(want, "job")
+		if want == tt.Failed {
+			s.ExpectFailure("job", dependencyFailed, "job/heir", "that is gibberish")
+		}
+	}
+}
+
+func TestAQuestionThatIsNotAskedYetCannotBeAnswered(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	job := startJob(s)
+	job.Submit("look", tt.Look("rail"))
+	job.Submit("draft", tt.Draft("plain").Fill("sources", "look"))
+	s.Rewrite("job/draft", func(t *taskv1.Task) { t.Human = true })
+	s.Refused(task.Conflict, "cannot be answered now").Answer("job/draft", "dave", tt.Note("early"))
 }

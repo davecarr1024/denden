@@ -77,7 +77,7 @@ useful before the next one exists.
 4. Tasks      who does the work, when, and at what cost
 3. Views      typed values derived from knowledge, stored for reuse
 2. Knowledge  versioned items, links, and sources
-1. Platform   PostgreSQL, blobs, API, containers, health, logs
+1. Platform   PostgreSQL, API, containers, health, logs
 ```
 
 These are code boundaries. They do not have to be separate services.
@@ -135,7 +135,10 @@ It has these consequences:
 
 - **Values are checked, not trusted.** The layer that accepts a value checks
   it: Views for in-process work, the scheduler for tasks. A value that does not
-  match the output type is rejected and counts as a failure.
+  match the output type is rejected and counts as a failure. A contract can also
+  state a rule that ties the value to its input, such as that every finding
+  quotes a claim. It is checked in the same place, whoever made the value. A
+  person whose answer is rejected can answer again.
 - **Failure is part of the interface.** All contracts share one small set of
   failure reasons, so an outcome can pass between tasks without translation. An
   expected answer that a caller should act on, such as "no" or "nothing found",
@@ -184,7 +187,7 @@ code around it. The scheduler needs no knowledge of those patterns.
   the same reason, naming the child, so its caller sees what a handoff would have
   shown. If the child was cancelled or ran out of attempts, the reason is a
   failed dependency. A parent with nothing left to do can instead hand off to
-  the child, which passes any outcome on unchanged.
+  the child, which passes its outcome on unchanged.
 - **Waiting.** `Await` keeps the parent's worker process alive and renews its
   lease. The SDK releases the worker's execution slot meanwhile, so waiting
   parents cannot starve their children.
@@ -207,7 +210,9 @@ produces something else needs a final task that converts it.
 
 - **The outcome is forwarded.** `Get` on the original task reports `HandedOff`
   until the child ends, and then the child's success, failure, or cancellation.
-  It always names the child, and keeps the original's own attempts and cost.
+  It always names the child, and keeps the original's own attempts and cost. The
+  one exception is a value that breaks a rule of the original's own contract:
+  the original then fails, naming the child.
 - **It is atomic.** Ending the attempt and linking the child happen in one
   transaction. A crash before it leads to a retry, which finds the already
   submitted tasks by key.
@@ -245,7 +250,7 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Running | valid handoff | HandedOff, and children it does not need are cancelled |
 | Running | retryable failure, invalid value, or expiry, with attempts left | Ready |
 | Running | the same with no attempts left, or a permanent failure | Failed |
-| HandedOff | the child reaches a final state | the same final state |
+| HandedOff | the child reaches a final state | the same final state, or Failed if its value breaks this contract's rule |
 | any unfinished | cancelled, its owner reached a final state, or its owner handed off without it | Cancelled |
 
 "Waiting for me" and "held by budget" describe Ready tasks; they are not extra
@@ -302,7 +307,11 @@ retired view, if there was one.
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
 - **Authority.** V1 workers cannot change repositories. Model implementations
-  see only allow-listed files at pinned commits, and store the exact text sent.
+  see only allow-listed files at pinned commits, in the work that a check plans.
+  Whoever can reach the API can also submit a comparison of other text, so it is
+  published only on the local machine. The exact text sent is not
+  stored, but can be made again from the task's pinned input and the version of
+  the implementation, which both are.
   V1 allows only repositories that are already public.
 
 ## V1 Shape
@@ -332,8 +341,8 @@ code. V1 therefore follows these rules:
 - **Workers connect out.** They call the scheduler to claim work, so nothing
   needs to know a worker's address, and adding workers needs no registration.
 - **No shared disk.** Workers fetch repositories by URL and commit, not from
-  mounted folders. Small blobs live in PostgreSQL behind an interface that
-  object storage can implement later.
+  mounted folders. Values are small enough to live in PostgreSQL. Larger blobs,
+  which could move to object storage, are not needed yet.
 - **Configuration comes from outside.** Settings and secrets arrive through
   environment variables or mounted files, and are never built into images.
 - **Services report health.** Each has health and readiness checks, and writes
@@ -429,16 +438,25 @@ own credential to their own worker. Anyone offering Denden to other people needs
 API keys instead. Other providers are other implementations of the same
 contracts.
 
-## Open Decisions
+**How the cap holds.** Claude Code reports an estimated cost for each run, and
+stops at a limit that it checks only between replies. So each attempt reserves
+the worker's budget for one answer, and gives Claude Code half of it as the
+limit. The estimate counts against the task's cap like a price, although a
+subscription bills nothing extra. If the usage limit is reached, the task waits.
 
-Before layer 4c:
+The cap is therefore firm about what starts, not about what one answer costs. A
+single reply can pass the limit before Claude Code looks, as it does if the
+limit is tiny. What it cost then still counts, so nothing more is started. A
+budget under one cent is refused, because it does not buy a reply.
 
-1. How is a cap enforced on a subscription? Claude Code reports estimated cost
-   per run, but an estimate is not a price. The likely answer is a limit on
-   model attempts, plus a bound on each run.
-2. Confirm that Anthropic's current terms cover this kind of unattended
-   personal use. The published pages permit ordinary individual use but do not
-   address it directly.
+**Terms.** Read on 2026-12-27, Claude Code's
+[legal page](https://code.claude.com/docs/en/legal-and-compliance) says that plan
+limits assume "ordinary, individual usage", that people may sign in to the
+unmodified program with their own subscription, and that products for others
+should use API keys. Neither it nor the
+[page on running the program from scripts](https://code.claude.com/docs/en/headless)
+says whether unattended personal use is ordinary. I start every check by hand
+and cap it, and will move to an API key if that is ever ruled out.
 
 ## What Would Make A V2 Worth Starting
 

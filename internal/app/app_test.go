@@ -77,7 +77,7 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 			`read DENDEN_HUMAN_CONTRACTS: no contract named "no.such.Contract"`,
 		},
 		{"no settings", "work", nil, "set DENDEN_SERVER_URL"},
-		{"nothing it can do", "work", env{config.ServerURL: "http://127.0.0.1:1"}, "this program can fulfil no contracts"},
+		{"an unknown way to compare", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Compare: "magic"}, "not \"magic\""},
 		{"address without a port", "healthcheck", env{config.ListenAddr: "localhost"}, "read listen address"},
 		{"nothing listening", "healthcheck", env{config.ListenAddr: ":1"}, "ask for readiness"},
 	} {

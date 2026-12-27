@@ -7,11 +7,8 @@ asked for the work cannot tell which one did.
 It is a personal, self-hosted distributed system written in Go. It runs locally
 in Docker, and is built so that it can move to Kubernetes later.
 
-**Status:** the first three layers, Platform, Knowledge and Views, work. Programs
-can store versioned knowledge through the API, and reuse values derived from it.
-The scheduler and workers of the fourth, Tasks, work too, and survive killed
-containers. Their first real use, finding outdated claims about projects, is
-next. Nothing here is useful by itself yet.
+**Status:** version 1 works. Its first use is finding *status drift*: claims in a
+written record of projects that the projects themselves contradict.
 
 ## Run It
 
@@ -22,6 +19,47 @@ make up      # build and start everything, and print the server's address
 make down    # stop it, keeping its data
 make all     # run every check, as GitHub does
 ```
+
+## Find Outdated Claims
+
+```sh
+scripts/denden drift davecarr1024/davecarr1024 davecarr1024/go_forth
+scripts/denden questions               # what waits for a person, once it is ready
+scripts/denden answer ID '{"accepted":[1]}'    # the numbers of the findings that are right, or []
+scripts/denden task ID                 # its steps, cost, history, and report
+```
+
+The first repository holds the record; the others are the projects to compare it
+with. All must be public. The question can wait for days, and nothing but the
+server and its database needs to run meanwhile. Run `scripts/denden` alone to see
+every command.
+
+### With Claude
+
+By default, a worker compares using simple rules, which cost nothing. To ask Claude
+Code instead, using your own subscription, make a token and start its worker:
+
+```sh
+export CLAUDE_CODE_OAUTH_TOKEN=...     # from: claude setup-token
+DENDEN_COMPARE=none docker compose --profile claude up --build --detach --wait
+scripts/denden drift -cap 1 davecarr1024/davecarr1024 davecarr1024/go_forth
+```
+
+`-cap` is in dollars, by Claude Code's own estimate. No answer is started that
+would take the request past it, so without it the comparison waits. One answer
+can still cost more than was set aside for it: the
+[design](docs/design.md#first-model-provider) says how firm the cap is.
+
+Denden does not compare the same claims and facts twice, whoever compared them
+first. To ask Claude about something that the rules have already compared, retire
+the stored value:
+
+```sh
+scripts/denden views denden.drift.v1.DriftService.Compare
+scripts/denden retire VIEW 'ask Claude instead'
+```
+
+## Develop
 
 `scripts/install-tools.sh` installs the pinned lint and generator tools.
 

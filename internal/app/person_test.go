@@ -1,0 +1,129 @@
+package app_test
+
+import (
+	"bytes"
+	"context"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/app"
+	"github.com/davecarr1024/denden/internal/config"
+)
+
+// scheduler is a server without tasks. It passes on what a worker offers.
+type scheduler struct {
+	taskv1connect.UnimplementedTaskServiceHandler
+	offered func([]*taskv1.Offer)
+}
+
+func (s scheduler) Claim(_ context.Context, req *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
+	s.offered(req.Msg.Offers)
+	return connect.NewResponse(&taskv1.ClaimResponse{}), nil
+}
+
+func (scheduler) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	return connect.NewResponse(&taskv1.ListResponse{}), nil
+}
+
+func (s scheduler) start(t *testing.T) string {
+	t.Helper()
+	_, handler := taskv1connect.NewTaskServiceHandler(s)
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	return server.URL
+}
+
+func environment(values map[string]string) func(string) string {
+	return func(key string) string { return values[key] }
+}
+
+func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
+	t.Parallel()
+	for setting, want := range map[string][]string{
+		"":                   {"Compare by rules", "Judge by rules"},
+		"rules":              {"Compare by rules", "Judge by rules"},
+		"rules-per-project":  {"Compare by per-project", "Judge by rules"},
+		"claude":             {"Compare by claude-code/haiku", "Judge by claude-code/haiku"},
+		"claude-per-project": {"Compare by per-project", "Judge by claude-code/haiku"},
+		"none":               nil,
+	} {
+		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			offers := make(chan []*taskv1.Offer, 1)
+			url := scheduler{offered: func(o []*taskv1.Offer) {
+				select {
+				case offers <- o:
+				default:
+				}
+				stop()
+			}}.start(t)
+
+			code := app.Run(ctx, []string{"work"}, environment(map[string]string{
+				config.ServerURL: url, config.Compare: setting, config.ClaudeModel: "haiku",
+			}), &bytes.Buffer{})
+
+			if code != 0 {
+				t.Errorf("exit code is %d, want 0", code)
+			}
+			var compares []string
+			others := 0
+			for _, o := range <-offers {
+				name := o.Contract[strings.LastIndex(o.Contract, ".")+1:]
+				if name == "Compare" || name == "Judge" {
+					compares = append(compares, name+" by "+o.Implementation)
+				} else {
+					others++
+				}
+			}
+			if slices.Sort(compares); !slices.Equal(compares, want) || others != 5 {
+				t.Errorf("the worker offers %q and %d others, want %q and 5", compares, others, want)
+			}
+		})
+	}
+}
+
+func TestCommandsForPeople(t *testing.T) {
+	t.Parallel()
+	url := scheduler{}.start(t)
+	for name, test := range map[string]struct {
+		args []string
+		url  string
+		code int
+		want string
+	}{
+		"success":         {[]string{"tasks"}, url, 0, "TASK"},
+		"failure":         {[]string{"cancel", "a", "why"}, url, 1, "denden: unimplemented"},
+		"wrong arguments": {[]string{"tasks", "please"}, url, 2, "usage: denden"},
+		"no server":       {[]string{"tasks"}, "", 1, "denden: set DENDEN_SERVER_URL"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			out := &bytes.Buffer{}
+			code := app.Run(t.Context(), test.args, environment(map[string]string{config.ServerURL: test.url}), out)
+			if code != test.code || !strings.HasPrefix(out.String(), test.want) {
+				t.Errorf("exit code %d and output:\n%s\nwant %d and %q", code, out, test.code, test.want)
+			}
+		})
+	}
+}
+
+func TestAWorkerRefusesAnUnknownWayToCompare(t *testing.T) {
+	t.Parallel()
+	for _, setting := range []string{"guess", "none-per-project"} {
+		out := &bytes.Buffer{}
+		code := app.Run(t.Context(), []string{"work"}, environment(map[string]string{
+			config.ServerURL: "http://127.0.0.1:1", config.Compare: setting,
+		}), out)
+		if code != 1 || !strings.Contains(out.String(), "DENDEN_COMPARE must be") {
+			t.Errorf("%s gave exit code %d and\n%s", setting, code, out)
+		}
+	}
+}

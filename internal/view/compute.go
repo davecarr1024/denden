@@ -74,7 +74,7 @@ func Get[In, Out proto.Message](ctx context.Context, views viewv1connect.ViewSer
 	if err != nil {
 		return fail("encode value", err)
 	}
-	if packedOutput, err = c.CheckOutput(packedOutput); err != nil {
+	if packedOutput, err = c.CheckOutput(packedInput, packedOutput); err != nil {
 		return fail("check value", err)
 	}
 	if found.Msg.Finding == viewv1.Finding_FINDING_NOT_ALLOWED {

@@ -45,7 +45,8 @@ service DriftService {
     };
   }
   // Compare finds the claims that the facts contradict. Every finding names a
-  // project that was in the input and quotes a claim that was made about it.
+  // project that was in the input, quotes a claim that was made about it, and
+  // says what contradicts it.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Compare(CompareRequest) returns (Findings) {
@@ -66,7 +67,8 @@ service DriftService {
       effects: [EFFECT_SPEND_MONEY]
     };
   }
-  // Choose decides which findings are real. It is meant for a person.
+  // Choose decides which findings are real. It is meant for a person. Every
+  // position is that of a finding in the input.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Choose(ChooseRequest) returns (Choice) {
@@ -137,6 +139,8 @@ message ExtractClaimsRequest {
 message Claims {
   Repository record = 1;
   repeated Claim claims = 2;
+  // The projects that the record says nothing about.
+  repeated string unmentioned = 3;
 }
 
 message Claim {
@@ -193,6 +197,7 @@ message WriteReportRequest {
   Findings findings = 1;
   Choice choice = 2;
   Remembered evidence = 3;
+  Claims claims = 4;
 }
 
 message Report {
