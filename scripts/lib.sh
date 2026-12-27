@@ -20,3 +20,19 @@ fresh_cover_dir() {
   mkdir -p "$dir"
   echo "$dir"
 }
+
+# Prints the number and branch of the open pull request to main whose head is
+# the given commit, or fails and says that there is none. A pull request from a
+# fork does not count, because its branch is not in this repository.
+open_pull_request() {
+  local found
+  # gh prints GitHub's error as if it were an answer, so its exit code decides.
+  found="$(gh api "repos/{owner}/{repo}/commits/$1/pulls" --jq '.[]
+    | select(.state == "open" and .base.ref == "main")
+    | select(.head.sha == "'"$1"'" and .head.repo.full_name == .base.repo.full_name)
+    | "\(.number) \(.head.ref)"')" ||
+    { echo "GitHub did not list the pull requests of $1: is it pushed?" >&2; return 1; }
+  [ -n "$found" ] ||
+    { echo "$1 is not the head of an open pull request to main" >&2; return 1; }
+  echo "$found"
+}

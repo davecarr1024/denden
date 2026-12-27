@@ -1,16 +1,14 @@
 name: presubmit
 
+# Only scripts/submit.sh starts this, for the exact commit that would land. A run
+# for the pull request would test a merge, yet its result would count for the
+# commit. Whatever is on main has already passed.
 on:
   push:
-    branches: [main, "presubmit/**"]
-  pull_request:
+    branches: ["presubmit/**"]
 
 permissions:
   contents: read
-
-concurrency:
-  group: presubmit-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   lint:

@@ -63,8 +63,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    that is not the head of an open one to `main`, and deletes the branch once
    GitHub shows it as merged, GitHub refuses direct pushes if it can do so and
    still accept the exact commit, and `review.sh` covers the whole pull request
-   and puts its findings there. GitHub then checks the exact commit once, and
-   not a merge of it as well.
+   and can put its findings there, once someone has read them. GitHub then checks
+   the exact commit once, and not a merge of it as well.
 5. Try a passkey with me, at Den's address and port. If the passkey fails, the end
    of v2 has to change, but the pages do not wait for it.
 
