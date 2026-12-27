@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package denden.testing.v1;
+
+import "denden/contract/v1/contract.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/testing/v1;testingv1";
+
+// ArithmeticService holds small contracts for tests.
+service ArithmeticService {
+  // Sum may be reused.
+  rpc Sum(SumRequest) returns (SumResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+    };
+  }
+  // Roll gives a new answer every time, so it may not be reused.
+  rpc Roll(RollRequest) returns (RollResponse) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+  // Undeclared is not a contract.
+  rpc Undeclared(UndeclaredRequest) returns (UndeclaredResponse);
+}
+
+message SumRequest {
+  repeated int64 terms = 1;
+}
+
+message SumResponse {
+  int64 total = 1;
+}
+
+message RollRequest {
+  int32 sides = 1;
+}
+
+message RollResponse {
+  int32 result = 1;
+}
+
+message UndeclaredRequest {}
+
+message UndeclaredResponse {}

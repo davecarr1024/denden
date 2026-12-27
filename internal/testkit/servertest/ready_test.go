@@ -7,19 +7,24 @@ import (
 
 	"connectrpc.com/connect"
 
-	platformv1 "github.com/davecarr1024/denden/gen/denden/platform/v1"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
 
-func TestReadyServerAnswersItsClient(t *testing.T) {
+func TestReadyServerAnswersItsClients(t *testing.T) {
 	t.Parallel()
 	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
 	server.WaitReady()
 
-	_, err := server.Notes.GetNote(t.Context(), connect.NewRequest(&platformv1.GetNoteRequest{Key: "missing"}))
+	_, knowledgeErr := server.Knowledge.GetVersion(t.Context(), connect.NewRequest(&knowledgev1.GetVersionRequest{Item: "missing"}))
+	_, viewErr := server.Views.RetireView(t.Context(), connect.NewRequest(&viewv1.RetireViewRequest{Id: 1, Reason: "missing"}))
 
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("get = %v, want not found", err)
+	if connect.CodeOf(knowledgeErr) != connect.CodeNotFound {
+		t.Errorf("get version = %v, want not found", knowledgeErr)
+	}
+	if connect.CodeOf(viewErr) != connect.CodeNotFound {
+		t.Errorf("retire view = %v, want not found", viewErr)
 	}
 }

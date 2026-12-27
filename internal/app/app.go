@@ -13,11 +13,17 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/davecarr1024/denden/gen/denden/platform/v1/platformv1connect"
+	// The server can check only values and contracts whose types it was built
+	// with.
+	_ "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
-	"github.com/davecarr1024/denden/internal/note"
+	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/strictjson"
+	"github.com/davecarr1024/denden/internal/view"
 )
 
 const usage = `usage: denden <command>
@@ -66,7 +72,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	defer pool.Close()
 
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
-	server.Handle(platformv1connect.NewNoteServiceHandler(note.NewService(pool, log), connect.WithReadMaxBytes(maxRequestBytes)))
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), strictjson.Handler())
+	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledge.NewService(pool, log), options))
+	server.Handle(viewv1connect.NewViewServiceHandler(view.NewService(pool, log), options))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

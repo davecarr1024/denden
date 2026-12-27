@@ -189,11 +189,7 @@ func TestConcurrentMigratorsApplyEachMigrationOnce(t *testing.T) {
 func TestMigrateWaitsForAnotherMigratorUntilCancelled(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.Empty(t)
-	other, err := pool.Begin(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = other.Rollback(context.Background()) }()
+	other := dbtest.Begin(t, pool)
 	if _, err := other.Exec(t.Context(), "SELECT pg_advisory_xact_lock($1)", postgres.MigrationLock); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +213,7 @@ func TestMigrateWaitsForAnotherMigratorUntilCancelled(t *testing.T) {
 	})
 	cancel()
 
-	err = eventually.Receive(t, limit, "the cancelled migrator to give up", result)
+	err := eventually.Receive(t, limit, "the cancelled migrator to give up", result)
 	expectError(t, err, "wait for other migrations")
 	if !errors.Is(err, context.Canceled) {
 		t.Errorf("error = %v, want it to report the cancellation", err)

@@ -9,7 +9,9 @@ import (
 
 	"connectrpc.com/connect"
 
-	platformv1 "github.com/davecarr1024/denden/gen/denden/platform/v1"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
@@ -159,11 +161,35 @@ func TestHealthcheckRepeatsWhatTheServiceSays(t *testing.T) {
 func TestServeRefusesHugeRequests(t *testing.T) {
 	t.Parallel()
 	server := servertest.Start(t, unreachable)
-	_, err := server.Notes.PutNote(t.Context(), connect.NewRequest(&platformv1.PutNoteRequest{
-		Note: &platformv1.Note{Key: "k", Text: strings.Repeat("x", 5<<20)},
-	}))
-	if connect.CodeOf(err) != connect.CodeResourceExhausted {
-		t.Errorf("5 MiB note = %v, want resource exhausted", err)
+	huge := strings.Repeat("x", 5<<20)
+	_, knowledgeErr := server.Knowledge.GetVersion(t.Context(), connect.NewRequest(&knowledgev1.GetVersionRequest{Item: huge}))
+	_, viewsErr := server.Views.ListViews(t.Context(), connect.NewRequest(&viewv1.ListViewsRequest{Contract: huge}))
+	for service, err := range map[string]error{"knowledge": knowledgeErr, "views": viewsErr} {
+		if connect.CodeOf(err) != connect.CodeResourceExhausted {
+			t.Errorf("5 MiB sent to %s = %v, want resource exhausted", service, err)
+		}
+	}
+}
+
+func TestJSONWithUnknownFieldsIsRefused(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, unreachable)
+	const source = `"@type": "type.googleapis.com/denden.knowledge.v1.Source", "uri": "x"`
+	for _, contentType := range []string{"application/json", "application/json; charset=utf-8"} {
+		for value, want := range map[string]int{
+			source:                         http.StatusServiceUnavailable, // It gets as far as the missing database.
+			source + `, "revison": "typo"`: http.StatusBadRequest,
+		} {
+			body := `{"item": "a", "value": {` + value + `}, "source": {"uri": "https://example.com"}}`
+			response, err := http.Post(server.URL+knowledgev1connect.KnowledgeServicePutVersionProcedure, contentType, strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_ = response.Body.Close()
+			if response.StatusCode != want {
+				t.Errorf("%s as %s = %d, want %d", body, contentType, response.StatusCode, want)
+			}
+		}
 	}
 }
 

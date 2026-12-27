@@ -10,7 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecarr1024/denden/gen/denden/platform/v1/platformv1connect"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
@@ -18,6 +19,8 @@ import (
 )
 
 const (
+	// startLimit is generous, because the kernel can take seconds to open a
+	// port while containers start and stop on the same machine.
 	startLimit = time.Minute
 	// stopLimit is longer than the server's own grace period.
 	stopLimit = 15 * time.Second
@@ -30,8 +33,10 @@ var client = &http.Client{Timeout: 5 * time.Second}
 type Server struct {
 	// URL is the address of the server, without a trailing slash.
 	URL string
-	// Notes calls the server's NoteService.
-	Notes platformv1connect.NoteServiceClient
+	// Knowledge calls the server's KnowledgeService.
+	Knowledge knowledgev1connect.KnowledgeServiceClient
+	// Views calls the server's ViewService.
+	Views viewv1connect.ViewServiceClient
 	// Logs holds everything the server has logged.
 	Logs *Logs
 
@@ -66,7 +71,8 @@ func Start(t testing.TB, databaseURL string) *Server {
 	}()
 
 	s.URL = "http://" + s.waitForAddress()
-	s.Notes = platformv1connect.NewNoteServiceClient(http.DefaultClient, s.URL)
+	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL)
+	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL)
 	return s
 }
 

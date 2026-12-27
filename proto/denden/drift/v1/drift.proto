@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package denden.drift.v1;
+
+import "denden/contract/v1/contract.proto";
+import "denden/knowledge/v1/knowledge.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/drift/v1;driftv1";
+
+// DriftService holds the contracts of status drift: finding where a written
+// record of projects no longer matches the projects themselves.
+service DriftService {
+  // CheckDrift goes from repositories to a finished report.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc CheckDrift(CheckDriftRequest) returns (Report) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY,
+        EFFECT_WRITE_KNOWLEDGE
+      ]
+    };
+  }
+  // ExtractFacts says what a repository contains at one commit.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ExtractFacts(ExtractFactsRequest) returns (Facts) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // ExtractClaims finds what a record says about some projects.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ExtractClaims(ExtractClaimsRequest) returns (Claims) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // Compare finds the claims that the facts contradict. Every finding names a
+  // project that was in the input and quotes a claim that was made about it.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Compare(CompareRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // Judge is Compare for a single project, so that a change to one project does
+  // not repeat the work for the others.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Judge(JudgeRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // Choose decides which findings are real. It is meant for a person.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Choose(ChooseRequest) returns (Choice) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+  // Remember stores facts and claims as knowledge, and returns where.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Remember(RememberRequest) returns (Remembered) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_WRITE_KNOWLEDGE]
+    };
+  }
+  // WriteReport writes the chosen findings for a reader.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc WriteReport(WriteReportRequest) returns (Report) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+}
+
+// Repository is a public GitHub repository at one commit.
+message Repository {
+  // Such as "davecarr1024/denden".
+  string name = 1;
+  // The full commit hash, so that the content can never change.
+  string commit = 2;
+}
+
+message CheckDriftRequest {
+  repeated Repository projects = 1;
+  // The repository whose documents make claims about the projects.
+  Repository record = 2;
+}
+
+message ExtractFactsRequest {
+  Repository repository = 1;
+}
+
+message Facts {
+  Repository repository = 1;
+  google.protobuf.Timestamp committed_at = 2;
+  int32 files = 3;
+  // How many files have each extension, for the most common ones.
+  repeated FileKind kinds = 4;
+  int32 test_files = 5;
+  // The start of each document that describes the project's own status.
+  repeated Excerpt documents = 6;
+}
+
+message FileKind {
+  string extension = 1;
+  int32 files = 2;
+}
+
+message Excerpt {
+  string path = 1;
+  string text = 2;
+}
+
+message ExtractClaimsRequest {
+  Repository record = 1;
+  // Repository names, such as "davecarr1024/denden".
+  repeated string projects = 2;
+}
+
+message Claims {
+  Repository record = 1;
+  repeated Claim claims = 2;
+}
+
+message Claim {
+  // The name of the repository that the claim is about.
+  string project = 1;
+  string path = 2;
+  int32 line = 3;
+  // The heading that the claim stands under.
+  string heading = 4;
+  string text = 5;
+}
+
+message CompareRequest {
+  Claims claims = 1;
+  repeated Facts facts = 2;
+}
+
+message JudgeRequest {
+  // All of them are about the project that the facts describe.
+  repeated Claim claims = 1;
+  Facts facts = 2;
+}
+
+message Findings {
+  repeated Finding findings = 1;
+}
+
+message Finding {
+  string project = 1;
+  Claim claim = 2;
+  // What the facts say instead.
+  string contradiction = 3;
+}
+
+message ChooseRequest {
+  Findings findings = 1;
+}
+
+message Choice {
+  // The positions of the real findings, counted from 1.
+  repeated int32 accepted = 1;
+}
+
+message RememberRequest {
+  Claims claims = 1;
+  repeated Facts facts = 2;
+}
+
+message Remembered {
+  repeated denden.knowledge.v1.Ref refs = 1;
+}
+
+message WriteReportRequest {
+  Findings findings = 1;
+  Choice choice = 2;
+  Remembered evidence = 3;
+}
+
+message Report {
+  // Markdown.
+  string text = 1;
+}

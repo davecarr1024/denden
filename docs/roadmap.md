@@ -6,12 +6,12 @@ The [design](design.md) explains what each layer means.
 | Layer | Status | Proof |
 | --- | --- | --- |
 | 1. Platform | Done | A trivial service keeps its data when killed and restarted, and works with two copies running. |
-| 2. Knowledge | Next | Facts and claims are imported from pinned repositories. Two racing writers cannot silently overwrite each other. |
-| 3. Views | Not started | A fact table is computed once, reused, and explains each reuse or rebuild. |
-| 4a. Task rules | Not started | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
+| 2. Knowledge | Done | Two racing writers cannot silently overwrite each other. |
+| 3. Views | Done | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
+| 4a. Task rules | Next | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
 | 4b. Distributed tasks | Not started | Killing workers and schedulers loses and duplicates nothing. |
 | 4c. Models and humans | Not started | One contract is fulfilled by a program, a model, a person, and a composition. |
-| 4d. End-to-end demo | Not started | A question is answered later, with no worker running, and the report arrives. V1 ends here. |
+| 4d. End-to-end demo | Not started | Facts and claims are imported from pinned repositories. A question is answered later, with no worker running, and the report arrives. V1 ends here. |
 
 ## Layer 1: Platform
 
@@ -25,5 +25,24 @@ Delivered:
 4. Docker Compose, and tests that kill and restart real containers.
 5. Test harnesses for the database, the service, and the container cluster.
 
-The trivial service stores and returns one small record. It exists only to
-prove the platform, and is removed when Knowledge gives the platform real data.
+The trivial service that proved this was replaced by Knowledge.
+
+## Layer 2: Knowledge
+
+Delivered: `KnowledgeService`, which stores versioned items with typed values,
+links and sources. A writer names the version it replaces, so a racing writer is
+refused rather than overwritten, and a repeated request changes nothing.
+
+Importing repositories and browsing from the command line moved to layer 4d,
+where the demo gives them something real to import.
+
+## Layer 3: Views
+
+Delivered:
+
+1. Contracts, declared as annotated Protocol Buffers methods.
+2. `ViewService`, which finds, stores, retires, fetches and lists views. When
+   writers race, the first stored value wins and everyone receives it.
+3. `view.Get`, which reuses a view or computes it, and says why.
+4. The contracts of status drift, as definitions only. Their implementations
+   arrive with the task layer.

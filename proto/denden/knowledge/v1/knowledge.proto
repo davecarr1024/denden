@@ -1,0 +1,105 @@
+syntax = "proto3";
+
+package denden.knowledge.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/knowledge/v1;knowledgev1";
+
+// KnowledgeService is the versioned store of what the system knows.
+service KnowledgeService {
+  // PutVersion adds the next version of an item. It fails with ABORTED if the
+  // item is no longer at the version the writer expected to replace. Repeating
+  // a request that already succeeded returns the same ref.
+  rpc PutVersion(PutVersionRequest) returns (PutVersionResponse);
+  // GetVersion returns one version, or the latest.
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse);
+  // ListVersions returns the history of an item, newest first.
+  rpc ListVersions(ListVersionsRequest) returns (ListVersionsResponse);
+  // ListItems returns the latest version of each matching item, by name.
+  rpc ListItems(ListItemsRequest) returns (ListItemsResponse);
+}
+
+// Ref points to exactly one version of an item.
+message Ref {
+  // A lower-case path such as "repository/denden/facts".
+  string item = 1;
+  // Versions count up from 1.
+  int32 version = 2;
+}
+
+// Source says where a version came from.
+message Source {
+  // A location, such as a repository URL or the identifier of some work.
+  string uri = 1;
+  // The exact state of that location, such as a commit.
+  string revision = 2;
+}
+
+// Link is a typed relationship from one version to another item.
+message Link {
+  // What the relationship means, such as "about".
+  string relation = 1;
+  string item = 2;
+}
+
+// Version is one immutable state of an item.
+message Version {
+  Ref ref = 1;
+  google.protobuf.Any value = 2;
+  Source source = 3;
+  repeated Link links = 4;
+  google.protobuf.Timestamp recorded_at = 5;
+}
+
+// VersionSummary is a version without its value or links.
+message VersionSummary {
+  Ref ref = 1;
+  // The full name of the value's message type.
+  string type = 2;
+  Source source = 3;
+  google.protobuf.Timestamp recorded_at = 4;
+}
+
+message PutVersionRequest {
+  string item = 1;
+  // The version being replaced, or 0 to create the item.
+  int32 replaces = 2;
+  google.protobuf.Any value = 3;
+  Source source = 4;
+  repeated Link links = 5;
+}
+
+message PutVersionResponse {
+  Ref ref = 1;
+}
+
+message GetVersionRequest {
+  string item = 1;
+  // 0 asks for the latest version.
+  int32 version = 2;
+}
+
+message GetVersionResponse {
+  Version version = 1;
+}
+
+message ListVersionsRequest {
+  string item = 1;
+}
+
+message ListVersionsResponse {
+  repeated VersionSummary versions = 1;
+}
+
+message ListItemsRequest {
+  // Each filter that is set must match.
+  string prefix = 1;
+  string type = 2;
+  Link link = 3;
+}
+
+message ListItemsResponse {
+  repeated VersionSummary items = 1;
+}

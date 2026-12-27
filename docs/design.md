@@ -115,6 +115,8 @@ A view answers: has this contract already been fulfilled for these inputs?
   value wins and both callers receive it.
 - **Invalidation retires a view without deleting it.** This is how a faulty
   implementation's values are withdrawn.
+  A caller storing a new value names the latest retirement it has seen, so that
+  repeating an old request never brings a withdrawn value back.
 - **Every answer explains itself:** reused, or computed because no view matched
   or the match had been retired.
 
@@ -319,9 +321,10 @@ code. V1 therefore follows these rules:
 
 ## First Runnable Moments
 
-- **Knowledge:** import status claims and repository facts from pinned commits,
-  then browse any past version.
-- **Views:** build a fact table once, reuse it, change one repository, and see
+- **Knowledge:** two programs write to one item, and neither can silently
+  overwrite the other. Importing repositories and browsing arrive with the
+  end-to-end demo.
+- **Views:** derive values from facts once, reuse them, change one fact, and see
   exactly what was rebuilt and why.
 - **Tasks:** `Analyze` submits two fact-finding tasks that run in parallel, then
   hands off to a task that joins them. Replacing it with a single-step
@@ -332,12 +335,12 @@ code. V1 therefore follows these rules:
 | Layer | Deliverable | Proof |
 | --- | --- | --- |
 | 1. Platform | Compose, PostgreSQL, migrations, API skeleton, health checks, logs, and a container test harness | A trivial service keeps its data when killed and restarted, and works with two copies running. |
-| 2. Knowledge | Items, versions, links, refs, sources, and CLI browsing | Facts and claims are imported from pinned repositories. Two racing writers cannot silently overwrite each other. |
-| 3. Views | Contracts, fingerprints, stored values, reuse, and invalidation | A fact table is computed once, reused, and explains each reuse or rebuild. |
+| 2. Knowledge | Items, versions, links, refs, and sources | Two racing writers cannot silently overwrite each other. |
+| 3. Views | Contracts, fingerprints, stored values, reuse, and invalidation | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
 | 4a. Task rules | `Apply`, child tasks, and handoffs, in memory | The task runnable moment, plus randomized crash and ordering tests. |
 | 4b. Distributed tasks | Scheduler, SDK, and worker containers | A worker is killed between submitting and handing off, without duplicated children. A paused worker's late outcome is rejected. Two schedulers run at once, and one is killed, without a lost or doubled transition. |
 | 4c. Models and humans | Model and human implementations, with a spending cap | One contract is fulfilled by a program, a model, me, and a composition, and all pass its conformance test. |
-| 4d. End-to-end demo | Status drift, from import to report | I answer a question later, with no worker running, and get the report. **V1 ends here.** |
+| 4d. End-to-end demo | Status drift, from import to report, and CLI browsing | Facts and claims are imported from pinned repositories. I answer a question later, with no worker running, and get the report. **V1 ends here.** |
 
 The provisional thread through every layer is **status drift**: extract facts
 from several pinned repositories, compare them with the claims in my developer

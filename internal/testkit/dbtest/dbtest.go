@@ -5,19 +5,24 @@ package dbtest
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"net/url"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/testkit/eventually"
 )
 
 // ServerURL names the environment variable that locates the PostgreSQL server.
 const ServerURL = "DENDEN_TEST_DATABASE_URL"
+
+const blockLimit = 10 * time.Second
 
 // New returns a pool on a fresh database with the current schema.
 func New(t testing.TB) *pgxpool.Pool {
@@ -69,12 +74,32 @@ func create(ctx context.Context, t testing.TB) string {
 	name := "test_" + strings.ToLower(rand.Text())
 	quoted := pgx.Identifier{name}.Sanitize()
 
-	administer(ctx, t, server, "CREATE DATABASE "+quoted)
+	// The PostgreSQL image sorts text byte by byte, but other servers sort it
+	// by language. This makes a query that forgot to choose an order fail here.
+	administer(ctx, t, server, "CREATE DATABASE "+quoted+" TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'en-US'")
 	// FORCE disconnects anything a failed test left behind.
 	t.Cleanup(func() { administer(ctx, t, server, "DROP DATABASE "+quoted+" WITH (FORCE)") })
 
 	location.Path = "/" + name
 	return location.String()
+}
+
+// WaitUntilBlocked waits until a statement in the pool's database is waiting
+// for another transaction, so that a test can force the order of a race.
+func WaitUntilBlocked(t testing.TB, pool *pgxpool.Pool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), blockLimit)
+	defer cancel()
+	eventually.Within(t, blockLimit, "a statement to wait for a lock", func() error {
+		var blocked bool
+		err := pool.QueryRow(ctx, `
+			SELECT EXISTS (SELECT FROM pg_stat_activity
+				WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&blocked)
+		if err == nil && !blocked {
+			err = errors.New("nothing is waiting")
+		}
+		return err
+	})
 }
 
 // administer runs one statement on the server's own database.
@@ -88,4 +113,17 @@ func administer(ctx context.Context, t testing.TB, server, statement string) {
 	if _, err := conn.Exec(ctx, statement); err != nil {
 		t.Fatalf("%s: %v", statement, err)
 	}
+}
+
+// Begin starts a transaction, for a test that plays a rival. It is rolled back
+// when the test ends, unless the test has committed it.
+func Begin(t testing.TB, pool *pgxpool.Pool) pgx.Tx {
+	t.Helper()
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatalf("begin a transaction: %v", err)
+	}
+	// Not t.Context, which has ended by then. After a commit, this does nothing.
+	t.Cleanup(func() { _ = tx.Rollback(context.WithoutCancel(t.Context())) })
+	return tx
 }

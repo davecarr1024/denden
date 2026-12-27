@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-
-	platformv1 "github.com/davecarr1024/denden/gen/denden/platform/v1"
-	"github.com/davecarr1024/denden/gen/denden/platform/v1/platformv1connect"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	"github.com/davecarr1024/denden/internal/testkit/knowledgetest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
 
@@ -25,27 +25,6 @@ func migrate(t *testing.T, databaseURL string) *servertest.Logs {
 		t.Fatalf("migrate exited with %d:\n%s", code, logs)
 	}
 	return logs
-}
-
-func put(t *testing.T, server *servertest.Server, key, text string) {
-	t.Helper()
-	_, err := server.Notes.PutNote(t.Context(), connect.NewRequest(&platformv1.PutNoteRequest{
-		Note: &platformv1.Note{Key: key, Text: text},
-	}))
-	if err != nil {
-		t.Fatalf("put %q: %v", key, err)
-	}
-}
-
-func expectNote(t *testing.T, server *servertest.Server, key, want string) {
-	t.Helper()
-	response, err := server.Notes.GetNote(t.Context(), connect.NewRequest(&platformv1.GetNoteRequest{Key: key}))
-	if err != nil {
-		t.Fatalf("get %q: %v", key, err)
-	}
-	if got := response.Msg.GetNote().GetText(); got != want {
-		t.Errorf("note %q = %q, want %q", key, got, want)
-	}
 }
 
 func TestMigrateLogsWhatItApplied(t *testing.T) {
@@ -80,36 +59,42 @@ func TestServerBecomesReadyOnceMigrated(t *testing.T) {
 	}
 }
 
-func TestNotesOutliveTheServerThatWroteThem(t *testing.T) {
+func TestItemsOutliveTheServerThatWroteThem(t *testing.T) {
 	t.Parallel()
 	url := dbtest.URL(dbtest.New(t))
 	writer := servertest.Start(t, url)
-	put(t, writer, "greeting", "hello")
+	knowledgetest.In(t, writer.Knowledge).Put(knowledgetest.Request("greeting", 0, "hello"))
 	if code := writer.Stop(); code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
 
-	expectNote(t, servertest.Start(t, url), "greeting", "hello")
+	reader := servertest.Start(t, url)
+
+	knowledgetest.In(t, reader.Knowledge).Expect("greeting", knowledgetest.Latest, "hello")
 }
 
 func TestServersShareOneDatabase(t *testing.T) {
 	t.Parallel()
 	url := dbtest.URL(dbtest.New(t))
-	left, right := servertest.Start(t, url), servertest.Start(t, url)
-	put(t, left, "greeting", "from the left")
-	expectNote(t, right, "greeting", "from the left")
+	left := knowledgetest.In(t, servertest.Start(t, url).Knowledge)
+	right := knowledgetest.In(t, servertest.Start(t, url).Knowledge)
+
+	left.Put(knowledgetest.Request("greeting", 0, "from the left"))
+	right.Put(knowledgetest.Request("greeting", 1, "from the right"))
+
+	left.Expect("greeting", knowledgetest.Latest, "from the right")
+	right.Expect("greeting", 1, "from the left")
 }
 
 func TestGRPCClientsCanConnect(t *testing.T) {
 	t.Parallel()
-	url := dbtest.URL(dbtest.New(t))
-	server := servertest.Start(t, url)
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
 	protocols := &http.Protocols{}
 	protocols.SetUnencryptedHTTP2(true)
 	client := &http.Client{Transport: &http.Transport{Protocols: protocols}}
 
-	notes := platformv1connect.NewNoteServiceClient(client, server.URL, connect.WithGRPC())
-	_, err := notes.GetNote(t.Context(), connect.NewRequest(&platformv1.GetNoteRequest{Key: "absent"}))
+	store := knowledgev1connect.NewKnowledgeServiceClient(client, server.URL, connect.WithGRPC())
+	_, err := store.GetVersion(t.Context(), connect.NewRequest(&knowledgev1.GetVersionRequest{Item: "absent"}))
 
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("get over gRPC = %v, want not found", err)

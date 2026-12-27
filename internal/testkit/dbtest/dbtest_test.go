@@ -9,12 +9,14 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	"github.com/davecarr1024/denden/internal/testkit/eventually"
 )
 
 func TestNewHasTheCurrentSchema(t *testing.T) {
@@ -35,13 +37,53 @@ func TestEmptyHasNoSchema(t *testing.T) {
 
 func TestDatabasesAreSeparate(t *testing.T) {
 	t.Parallel()
-	first, second := dbtest.New(t), dbtest.New(t)
-	if _, err := first.Exec(t.Context(), "INSERT INTO notes VALUES ('k', 'v')"); err != nil {
+	first, second := dbtest.Empty(t), dbtest.Empty(t)
+	if _, err := first.Exec(t.Context(), "CREATE TABLE marks AS SELECT 1"); err != nil {
 		t.Fatal(err)
 	}
-	var count int
-	if err := second.QueryRow(t.Context(), "SELECT count(*) FROM notes").Scan(&count); err != nil || count != 0 {
-		t.Errorf("second database has %d notes, %v; want 0", count, err)
+	var absent bool
+	if err := second.QueryRow(t.Context(), "SELECT to_regclass('marks') IS NULL").Scan(&absent); err != nil || !absent {
+		t.Errorf("the first database's table is absent from the second = %t, %v; want true", absent, err)
+	}
+}
+
+func TestTextIsNotSortedByteByByteByDefault(t *testing.T) {
+	t.Parallel()
+	var differs bool
+	err := dbtest.Empty(t).QueryRow(t.Context(), "SELECT 'a_b' < 'a-b' AND 'a_b' > 'a-b' COLLATE \"C\"").Scan(&differs)
+	if err != nil || !differs {
+		t.Errorf("default order differs from byte order = %t, %v; want true", differs, err)
+	}
+}
+
+func TestWaitUntilBlockedSeesAWaitingStatement(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.Empty(t)
+	if _, err := pool.Exec(t.Context(), "CREATE TABLE marks AS SELECT 1 AS n"); err != nil {
+		t.Fatal(err)
+	}
+	holder := dbtest.Begin(t, pool)
+	if _, err := holder.Exec(t.Context(), "UPDATE marks SET n = 2"); err != nil {
+		t.Fatal(err)
+	}
+	finished := make(chan error, 1)
+	go func() {
+		_, err := pool.Exec(t.Context(), "UPDATE marks SET n = 3")
+		finished <- err
+	}()
+
+	dbtest.WaitUntilBlocked(t, pool)
+
+	select {
+	case err := <-finished:
+		t.Errorf("the statement finished with %v while its row was locked", err)
+	default:
+	}
+	if err := holder.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := eventually.Receive(t, 10*time.Second, "the statement to finish", finished); err != nil {
+		t.Error(err)
 	}
 }
 

@@ -7,9 +7,9 @@ asked for the work cannot tell which one did.
 It is a personal, self-hosted distributed system written in Go. It runs locally
 in Docker, and is built so that it can move to Kubernetes later.
 
-**Status:** the first layer, Platform, works. It stores one trivial kind of
-record, only to prove that nothing is lost when containers are killed. Nothing
-here is useful by itself yet. Knowledge is next.
+**Status:** the first three layers, Platform, Knowledge and Views, work. Programs
+can store versioned knowledge through the API, and reuse values derived from it.
+Nothing here is useful by itself yet. Tasks are next.
 
 ## Run It
 

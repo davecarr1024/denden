@@ -8,18 +8,22 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 
-	platformv1 "github.com/davecarr1024/denden/gen/denden/platform/v1"
+	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/testkit/cluster"
+	"github.com/davecarr1024/denden/internal/testkit/knowledgetest"
 )
 
 func TestServers(t *testing.T) {
 	t.Parallel()
 	shared := cluster.Start(t, cluster.Servers(2))
 
-	t.Run("a note survives a crash of the server that stored it", func(t *testing.T) {
+	t.Run("an item survives a crash of the server that stored it", func(t *testing.T) {
 		c := shared.For(t)
-		put(t, c.Server(1), "crash", "still here")
+		create(t, c.Server(1), "crash", "still here")
 
 		c.Server(1).Kill()
 		c.Server(1).Start()
@@ -28,16 +32,40 @@ func TestServers(t *testing.T) {
 		expect(t, c.Server(1), "crash", "still here")
 	})
 
-	t.Run("two servers share notes, and one serves without the other", func(t *testing.T) {
+	t.Run("two servers share knowledge, and one serves without the other", func(t *testing.T) {
 		c := shared.For(t)
-		put(t, c.Server(1), "shared", "from server 1")
+		create(t, c.Server(1), "shared", "from server 1")
 		expect(t, c.Server(2), "shared", "from server 1")
 
 		c.Server(1).Kill()
 
 		expect(t, c.Server(2), "shared", "from server 1")
-		put(t, c.Server(2), "shared", "from server 2")
+		at(t, c.Server(2)).Put(knowledgetest.Request("shared", 1, "from server 2"))
 		expect(t, c.Server(2), "shared", "from server 2")
+	})
+
+	t.Run("a view stored through one server is found through another", func(t *testing.T) {
+		c := shared.For(t)
+		name := "denden.drift.v1.DriftService.ExtractClaims"
+		input := pack(t, &driftv1.ExtractClaimsRequest{Projects: []string{"dave/planes"}})
+		stored, err := c.Server(1).Views().PutView(t.Context(), connect.NewRequest(&viewv1.PutViewRequest{
+			Contract: name, ContractVersion: 1, Input: input, Value: pack(t, &driftv1.Claims{}),
+			Producer: &viewv1.Producer{Implementation: "test", Version: "v1"},
+		}))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		found, err := c.Server(2).Views().FindView(t.Context(), connect.NewRequest(&viewv1.FindViewRequest{
+			Contract: name, ContractVersion: 1, Input: input,
+		}))
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found.Msg.Finding != viewv1.Finding_FINDING_REUSABLE || !proto.Equal(found.Msg.View, stored.Msg.View) {
+			t.Errorf("found {%v}, want {%v}", found.Msg, stored.Msg.View)
+		}
 	})
 
 	t.Run("a server asked to stop exits with code 0", func(t *testing.T) {
@@ -52,7 +80,7 @@ func TestServers(t *testing.T) {
 
 	t.Run("migrating again while servers run is harmless", func(t *testing.T) {
 		c := shared.For(t)
-		put(t, c.Server(1), "migrated", "still here")
+		create(t, c.Server(1), "migrated", "still here")
 
 		c.Migrate()
 
@@ -62,10 +90,10 @@ func TestServers(t *testing.T) {
 	})
 }
 
-func TestNotesSurviveReplacingEveryContainer(t *testing.T) {
+func TestKnowledgeSurvivesReplacingEveryContainer(t *testing.T) {
 	t.Parallel()
 	c := cluster.Start(t)
-	put(t, c.Server(1), "replaced", "still here")
+	create(t, c.Server(1), "replaced", "still here")
 
 	c.Replace()
 
@@ -75,7 +103,7 @@ func TestNotesSurviveReplacingEveryContainer(t *testing.T) {
 func TestServersOutliveADatabaseCrash(t *testing.T) {
 	t.Parallel()
 	c := cluster.Start(t, cluster.Servers(2))
-	put(t, c.Server(1), "database", "still here")
+	create(t, c.Server(1), "database", "still here")
 	started1, started2 := c.Server(1).StartedAt(), c.Server(2).StartedAt()
 
 	c.Database().Kill()
@@ -90,23 +118,27 @@ func TestServersOutliveADatabaseCrash(t *testing.T) {
 	}
 }
 
-func put(t *testing.T, server *cluster.Server, key, text string) {
+func pack(t *testing.T, message proto.Message) *anypb.Any {
 	t.Helper()
-	_, err := server.Notes().PutNote(t.Context(), connect.NewRequest(&platformv1.PutNoteRequest{
-		Note: &platformv1.Note{Key: key, Text: text},
-	}))
+	packed, err := anypb.New(message)
 	if err != nil {
-		t.Fatalf("put note %q: %v", key, err)
+		t.Fatal(err)
 	}
+	return packed
 }
 
-func expect(t *testing.T, server *cluster.Server, key, want string) {
+// at returns the knowledge that a server serves at its current address.
+func at(t *testing.T, server *cluster.Server) knowledgetest.Store {
 	t.Helper()
-	response, err := server.Notes().GetNote(t.Context(), connect.NewRequest(&platformv1.GetNoteRequest{Key: key}))
-	if err != nil {
-		t.Fatalf("get note %q: %v", key, err)
-	}
-	if got := response.Msg.GetNote().GetText(); got != want {
-		t.Errorf("note %q is %q, want %q", key, got, want)
-	}
+	return knowledgetest.In(t, server.Knowledge())
+}
+
+func create(t *testing.T, server *cluster.Server, item, text string) {
+	t.Helper()
+	at(t, server).Put(knowledgetest.Request(item, 0, text))
+}
+
+func expect(t *testing.T, server *cluster.Server, item, want string) {
+	t.Helper()
+	at(t, server).Expect(item, knowledgetest.Latest, want)
 }

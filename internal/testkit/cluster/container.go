@@ -10,7 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/davecarr1024/denden/gen/denden/platform/v1/platformv1connect"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 )
@@ -99,15 +100,18 @@ func (c *Container) inspect() (state, error) {
 // Server is one copy of the Denden server.
 type Server struct{ Container }
 
-// Notes returns a client for the server's note API. Get a new one after a
-// restart, because the address changes.
-func (s *Server) Notes() platformv1connect.NoteServiceClient {
+// Knowledge returns a client for the server's KnowledgeService. Get a new one
+// after a restart, because the address changes.
+func (s *Server) Knowledge() knowledgev1connect.KnowledgeServiceClient {
 	s.t.Helper()
-	url, err := s.url()
-	if err != nil {
-		s.t.Fatal(err)
-	}
-	return platformv1connect.NewNoteServiceClient(client, url)
+	return knowledgev1connect.NewKnowledgeServiceClient(client, s.mustURL())
+}
+
+// Views returns a client for the server's ViewService. Get a new one after a
+// restart, because the address changes.
+func (s *Server) Views() viewv1connect.ViewServiceClient {
+	s.t.Helper()
+	return viewv1connect.NewViewServiceClient(client, s.mustURL())
 }
 
 // WaitReady waits until the server says it is ready.
@@ -132,6 +136,15 @@ func (s *Server) waitForReadiness(want string, status int) {
 		}
 		return expectStatus(url+httpserver.ReadyPath, status)
 	})
+}
+
+func (s *Server) mustURL() string {
+	s.t.Helper()
+	url, err := s.url()
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return url
 }
 
 // url looks up the server's address, which changes whenever it restarts.

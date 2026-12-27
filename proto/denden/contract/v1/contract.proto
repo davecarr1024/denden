@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package denden.contract.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/contract/v1;contractv1";
+
+extend google.protobuf.MethodOptions {
+  // Marks a method as a contract. The method's request and response types are
+  // the contract's input and output types. The method is never called as an
+  // RPC: views and tasks fulfil it.
+  Contract contract = 50100;
+}
+
+// Contract is a kind of work. A published version never changes: a new type,
+// meaning, or effect needs a new version.
+message Contract {
+  int32 version = 1;
+  // Whether a value may be reused for the same input.
+  bool reusable = 2;
+  // Everything an implementation may do besides computing.
+  repeated Effect effects = 3;
+}
+
+enum Effect {
+  EFFECT_UNSPECIFIED = 0;
+  EFFECT_READ_NETWORK = 1;
+  EFFECT_SPEND_MONEY = 2;
+  EFFECT_WRITE_KNOWLEDGE = 3;
+}

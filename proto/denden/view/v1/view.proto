@@ -1,0 +1,130 @@
+syntax = "proto3";
+
+package denden.view.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/view/v1;viewv1";
+
+// ViewService stores values derived under a contract, for reuse.
+service ViewService {
+  // FindView looks for a value that may be reused for an input, and explains
+  // the answer either way.
+  rpc FindView(FindViewRequest) returns (FindViewResponse);
+  // PutView stores a value. If another caller stored one first, that value
+  // wins and is returned. If there is no such value, a request that does not
+  // know about the latest retirement is refused, so that repeating an old
+  // request never brings back a value that was withdrawn since.
+  rpc PutView(PutViewRequest) returns (PutViewResponse);
+  // RetireView stops a view from being reused, without deleting it. Retiring a
+  // retired view changes nothing.
+  rpc RetireView(RetireViewRequest) returns (RetireViewResponse);
+  // GetView returns one view, even if it is retired.
+  rpc GetView(GetViewRequest) returns (GetViewResponse);
+  // ListViews describes every view of a contract, newest first, including the
+  // retired ones.
+  rpc ListViews(ListViewsRequest) returns (ListViewsResponse);
+}
+
+message View {
+  int64 id = 1;
+  // The full name of the contract's method.
+  string contract = 2;
+  int32 contract_version = 3;
+  google.protobuf.Any input = 4;
+  google.protobuf.Any value = 5;
+  Producer producer = 6;
+  google.protobuf.Timestamp stored_at = 7;
+  // Set once the view is retired.
+  Retirement retirement = 8;
+}
+
+// Producer says which implementation made a value.
+message Producer {
+  string implementation = 1;
+  string version = 2;
+}
+
+message Retirement {
+  string reason = 1;
+  google.protobuf.Timestamp retired_at = 2;
+  // The ID of the retired view.
+  int64 view = 3;
+}
+
+message FindViewRequest {
+  string contract = 1;
+  google.protobuf.Any input = 2;
+  // The version that the caller was built with. During a rollout it can differ
+  // from the server's, and then the request is refused.
+  int32 contract_version = 3;
+}
+
+message FindViewResponse {
+  // Set only if a view may be reused.
+  View view = 1;
+  Finding finding = 2;
+  // The most recently retired match, if that is why nothing was found.
+  Retirement retirement = 3;
+}
+
+enum Finding {
+  FINDING_UNSPECIFIED = 0;
+  FINDING_REUSABLE = 1;
+  FINDING_NEVER_STORED = 2;
+  FINDING_RETIRED = 3;
+  // The contract does not allow reuse.
+  FINDING_NOT_ALLOWED = 4;
+}
+
+message PutViewRequest {
+  string contract = 1;
+  google.protobuf.Any input = 2;
+  google.protobuf.Any value = 3;
+  Producer producer = 4;
+  // As in FindViewRequest.
+  int32 contract_version = 5;
+  // The retired view that FindView named, or 0 if it named none.
+  int64 retired_view = 6;
+}
+
+message PutViewResponse {
+  View view = 1;
+  // Whether the view was already there, which means the sent value was dropped.
+  bool existed = 2;
+}
+
+message RetireViewRequest {
+  int64 id = 1;
+  string reason = 2;
+}
+
+message RetireViewResponse {
+  View view = 1;
+}
+
+message GetViewRequest {
+  int64 id = 1;
+}
+
+message GetViewResponse {
+  View view = 1;
+}
+
+message ListViewsRequest {
+  string contract = 1;
+}
+
+message ListViewsResponse {
+  repeated ViewSummary views = 1;
+}
+
+// ViewSummary is a view without its input and value.
+message ViewSummary {
+  int64 id = 1;
+  int32 contract_version = 2;
+  Producer producer = 3;
+  google.protobuf.Timestamp stored_at = 4;
+  Retirement retirement = 5;
+}
