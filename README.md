@@ -76,4 +76,5 @@ Denden is built from the bottom up:
 
 - [Design](docs/design.md): the ideas, names, rules, and scope.
 - [Roadmap](docs/roadmap.md): build order and progress.
+- [Post-V1 concept](docs/post-v1-concept.md): bootstrapping, development workflows, and continuous improvement.
 - [Agent guide](AGENTS.md): how to work in this repository.
