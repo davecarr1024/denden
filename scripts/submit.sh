@@ -3,19 +3,63 @@
 # GitHub accepts a commit on main only after its presubmit check has passed, so
 # this first sends the commit to a temporary ref, waits for the check, and then
 # moves main to that same commit. It deletes the pull request's branch once
-# GitHub shows it as merged.
+# GitHub shows it as merged. After an interruption, run it again.
 source "$(dirname "$0")/lib.sh"
+use_github
 
-commit="$(git rev-parse HEAD)"
+# Deletes a branch on GitHub, unless it has moved on from the commit. One that is
+# already gone counts as deleted.
+delete_branch() {
+  local there
+  there="$(git ls-remote origin "refs/heads/$1")" || return 1
+  [ -z "$there" ] || git push -q --force-with-lease="refs/heads/$1:$commit" origin ":refs/heads/$1"
+}
+
+# Prints the number of the pull request, if it may land.
+ready_pull_request() {
+  local pull
+  pull="$(open_pull_request)" || return 1
+  [ "${pull#* }" = false ] || { echo "pull request ${pull% *} is a draft" >&2; return 1; }
+  echo "${pull% *}"
+}
+
+# Waits until GitHub shows a pull request as merged, and deletes its branch.
+finish() {
+  local merged
+  echo "waiting for GitHub to show pull request $1 as merged"
+  for _ in $(seq 24); do
+    if merged="$(gh api "repos/{owner}/{repo}/pulls/$1" --jq .merged)" && [ "$merged" = true ]; then
+      delete_branch "$branch" && return
+      echo "the commit is on main, but $branch was kept: it has moved on, or GitHub refused"
+      return 1
+    fi
+    sleep 5
+  done
+  echo "the commit is on main, but GitHub does not show pull request $1 as merged, so $branch was kept"
+  return 1
+}
+
+[ "$branch" != main ] || { echo "check out the pull request branch, not main"; exit 1; }
 git fetch -q origin main
-[ "$commit" != "$(git rev-parse origin/main)" ] || { echo "nothing to submit"; exit 0; }
-git merge-base --is-ancestor origin/main HEAD || { echo "main has moved: rebase first"; exit 1; }
-open_pull_request "$commit" >/dev/null
+if git merge-base --is-ancestor "$commit" origin/main; then
+  # An earlier run may have been interrupted after it moved main.
+  number="$(pulls all "[.[] | select(.head.sha == \"$commit\")][0].number // empty")"
+  [ -n "$number" ] || { echo "nothing to submit"; exit 0; }
+  finish "$number"
+  exit
+fi
+base="$(git rev-parse origin/main)"
+git merge-base --is-ancestor "$base" "$commit" || { echo "main has moved: rebase first"; exit 1; }
+ready_pull_request >/dev/null
 
 # A new ref each time, so that a second try never finds the first one's result.
-ref="presubmit/${commit:0:12}-$(date +%s)"
-git push -q origin "$commit:refs/heads/$ref"
-trap 'git push -q origin --delete "$ref"' EXIT
+# It must not exist yet. The empty lease says so, but Git ignores that if the ref
+# is already at this commit, so its answer must also say that the ref is new.
+ref="presubmit/${commit:0:12}-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')"
+pushed="$(git push --porcelain --force-with-lease="refs/heads/$ref:" origin "$commit:refs/heads/$ref")" ||
+  { echo "could not create the temporary branch $ref"; exit 1; }
+grep -q '^\*' <<<"$pushed" || { echo "the temporary branch $ref already exists"; exit 1; }
+trap 'delete_branch "$ref" || echo "warning: the temporary branch $ref was not deleted"' EXIT
 
 # Prints the ID and result of the run for this ref, or nothing if GitHub has
 # not started it yet or did not answer. A failed request must print nothing,
@@ -28,32 +72,16 @@ run_state() {
   fi
 }
 
-# Moves main, and then removes the branch, unless it has moved on by then.
-land() {
-  local pull number branch merged
-  # The pull request may have changed while GitHub was checking the commit.
-  pull="$(open_pull_request "$commit")"
-  read -r number branch <<<"$pull"
-  git push origin "$commit:refs/heads/main"
-  echo "waiting for GitHub to show pull request $number as merged"
-  for _ in $(seq 24); do
-    if merged="$(gh api "repos/{owner}/{repo}/pulls/$number" --jq .merged)" && [ "$merged" = true ]; then
-      git push --force-with-lease="refs/heads/$branch:$commit" origin ":refs/heads/$branch" && return
-      echo "the commit is on main, but its branch $branch could not be deleted"
-      return 1
-    fi
-    sleep 5
-  done
-  echo "the commit is on main, but GitHub does not show pull request $number as merged, so $branch was kept"
-  return 1
-}
-
 echo "waiting for GitHub to check $ref"
 for _ in $(seq 240); do
   read -r run result <<<"$(run_state)" || true
   case "${result:-}" in
     success)
-      land
+      # The pull request may have changed during the check. It can still change
+      # between this look and the push, which only GitHub could prevent.
+      number="$(ready_pull_request)"
+      git push --force-with-lease="refs/heads/main:$base" origin "$commit:refs/heads/main"
+      finish "$number"
       exit
       ;;
     "" | running) sleep 5 ;;

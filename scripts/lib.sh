@@ -21,18 +21,35 @@ fresh_cover_dir() {
   echo "$dir"
 }
 
-# Prints the number and branch of the open pull request to main whose head is
-# the given commit, or fails and says that there is none. A pull request from a
-# fork does not count, because its branch is not in this repository.
+# Finds the commit, its branch, and the repository on GitHub that origin pushes
+# to. Every later call of gh is about that repository, whatever GH_REPO said.
+use_github() {
+  local url
+  commit="$(git rev-parse HEAD)"
+  branch="$(git symbolic-ref --quiet --short HEAD)" || { echo "check out the pull request's branch first"; exit 1; }
+  url="$(git remote get-url --push origin)"
+  # The address is not shown, because it may hold a password.
+  [[ "$url" =~ (^|[/@])github\.com[:/]([^/]+/[^/]+)$ ]] || { echo "origin is not a repository on GitHub"; exit 1; }
+  export GH_HOST=github.com GH_REPO="${BASH_REMATCH[2]%.git}"
+}
+
+# Applies a jq filter to the pull requests from this branch to main, which are
+# open, closed, or all.
+pulls() {
+  gh api --method GET "repos/{owner}/{repo}/pulls" \
+    -f state="$1" -f base=main -f head="${GH_REPO%/*}:$branch" --jq "$2"
+}
+
+# Prints the number of the open pull request to main whose head is this commit,
+# and whether it is a draft. If there is none, it fails and says why.
 open_pull_request() {
-  local found
+  local found number draft head
   # gh prints GitHub's error as if it were an answer, so its exit code decides.
-  found="$(gh api "repos/{owner}/{repo}/commits/$1/pulls" --jq '.[]
-    | select(.state == "open" and .base.ref == "main")
-    | select(.head.sha == "'"$1"'" and .head.repo.full_name == .base.repo.full_name)
-    | "\(.number) \(.head.ref)"')" ||
-    { echo "GitHub did not list the pull requests of $1: is it pushed?" >&2; return 1; }
-  [ -n "$found" ] ||
-    { echo "$1 is not the head of an open pull request to main" >&2; return 1; }
-  echo "$found"
+  found="$(pulls open '.[] | "\(.number) \(.draft) \(.head.sha)"')" ||
+    { echo "GitHub did not say which pull requests are open" >&2; return 1; }
+  read -r number draft head <<<"$found"
+  [ -n "$number" ] || { echo "$branch has no open pull request to main" >&2; return 1; }
+  [ "$head" = "$commit" ] ||
+    { echo "$commit is not the head of pull request $number: push the branch first" >&2; return 1; }
+  echo "$number $draft"
 }

@@ -5,13 +5,14 @@
 # change found, and what was decided. Each report is kept outside the repository,
 # because it may quote what is private.
 #
-# With POST=report it reviews nothing, and puts that report on the pull request
+# With --post FILE it reviews nothing, and puts that report on the pull request
 # of the current commit. It is a separate step so that someone reads it first.
 source "$(dirname "$0")/lib.sh"
 
-if [ -n "${POST:-}" ]; then
-  pull="$(open_pull_request "$(git rev-parse HEAD)")"
-  gh pr comment "${pull%% *}" --body-file "$POST"
+if [ "${1:-}" = --post ]; then
+  use_github
+  pull="$(open_pull_request)"
+  gh pr comment "${pull% *}" --body-file "$2"
   exit
 fi
 
@@ -21,10 +22,11 @@ if [ -n "$notes" ] && ! { [ -f "$notes" ] && [ -r "$notes" ]; }; then
   exit 1
 fi
 git fetch -q origin main
-base="$(git merge-base origin/main HEAD)"
-git diff --cached --quiet "$base" && { echo "nothing differs from main"; exit 1; }
-# The commit made from the staged changes will have this same tree.
+# The review is of these, whatever is committed or staged while it runs.
+head="$(git rev-parse HEAD)"
 tree="$(git write-tree)"
+base="$(git merge-base origin/main "$head")"
+[ "$base" != "$head" ] || ! git diff --quiet "$head" "$tree" || { echo "nothing differs from main"; exit 1; }
 
 kept="${XDG_DATA_HOME:-$HOME/.local/share}/denden/reviews"
 mkdir -p "$kept"
@@ -35,11 +37,15 @@ trap 'rm -f "$report" "$log"' EXIT
 
 prompt() {
   cat <<PROMPT
-Review everything that this pull request changes, committed or staged:
-git diff --cached $base
+Review everything in this pull request. First its commits, with their messages,
+because each of them is published:
+git log --reverse --patch --cc $base..$head
+Then what is staged on top of them:
+git diff $head $tree
 PROMPT
   cat <<'PROMPT'
-Do not edit anything. Read AGENTS.md and the parts of docs/design.md the change touches,
+
+Do not edit anything. Read AGENTS.md, the parts of docs/design.md the change touches,
 and any surrounding code you need.
 
 Look for: incorrect behavior, races, lost or duplicated writes, unhandled
@@ -63,8 +69,17 @@ PROMPT
   cat "$notes"
 }
 
-prompt | codex exec --sandbox read-only --model gpt-6.2-astra --output-last-message "$report" - >"$log" 2>&1 ||
-  { tail -40 "$log"; exit 1; }
+# Give Codex no input. With the reviewer and its children in the
+# same process group, the time limit also stops any helpers it started.
+limit="${DENDEN_REVIEW_LIMIT:-20m}"
+code=0
+timeout --kill-after=10s "$limit" codex exec --sandbox read-only --model gpt-6.2-astra \
+  --output-last-message "$report" "$(prompt)" </dev/null >"$log" 2>&1 || code=$?
+case "$code" in
+  0) ;;
+  124 | 137) tail -40 "$log"; echo "Codex did not finish in $limit, so there is no review"; exit 1 ;;
+  *) tail -40 "$log"; exit 1 ;;
+esac
 cat "$report"
 verdict="$(grep -v '^[[:space:]]*$' "$report" | tail -1)"
 case "$verdict" in

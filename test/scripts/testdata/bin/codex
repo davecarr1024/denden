@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Stands in for Codex. It keeps the prompt, and runs the command in it that shows
+# Stands in for Codex. It keeps the prompt, and runs the commands in it that show
 # the changes, so that a test can see what a reviewer would.
 set -euo pipefail
-cat >"$GITHUB/prompt"
+[ -z "$(cat)" ] || { echo "Codex was given input"; exit 1; }
+[ ! -f "$GITHUB/hang" ] || exec tail -f /dev/null
 while [ "$1" != --output-last-message ]; do shift; done
-bash -c "$(grep '^git diff ' "$GITHUB/prompt")" >"$GITHUB/reviewed"
+grep '^git ' <<<"$3" | bash -e >"$GITHUB/reviewed"
 printf 'One finding.\n\n%s\n' "$(cat "$GITHUB/verdict")" >"$2"

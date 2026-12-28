@@ -1,24 +1,46 @@
 #!/usr/bin/env bash
-# Stands in for GitHub. It answers from the files in $GITHUB, and applies the
-# caller's own --jq filter to them, as gh does.
+# Stands in for GitHub. It answers from the files in $GITHUB about the repository
+# dave/denden, and applies the caller's query and --jq filter, as gh does.
 set -euo pipefail
 echo "$*" >>"$GITHUB/calls"
+[ "$GH_HOST/$GH_REPO" = github.com/dave/denden ] || { echo "wrong repository: $GH_HOST/$GH_REPO" >&2; exit 2; }
 if [ "$1 $2" = "pr comment" ]; then
   cp "$5" "$GITHUB/comment-$3"
   exit
 fi
-case "$1 $2 $3" in
-  "api "*/commits/*"/pulls --jq") answer=pulls ;;
-  "api "*/pulls/*" --jq") answer=pull ;;
-  "api "*"/actions/runs?branch=presubmit/"*" --jq") answer=runs ;;
-  *) echo "unexpected: gh $*" >&2; exit 2 ;;
+[ "$1 $2" != "run view" ] || exit 0
+
+state="" base="" head="" path="" filter=""
+shift
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --method) shift ;;
+    --jq) filter="$2"; shift ;;
+    -f) declare "$2"; shift ;;
+    *) path="$1" ;;
+  esac
+  shift
+done
+case "$path" in
+  "repos/{owner}/{repo}/pulls") answer=pulls ;;
+  "repos/{owner}/{repo}/pulls/7") answer=pull ;;
+  "repos/{owner}/{repo}/actions/runs?branch=presubmit/"*) answer=runs ;;
+  *) echo "unexpected path: $path" >&2; exit 2 ;;
 esac
 if [ ! -f "$GITHUB/$answer.json" ]; then
   echo '{"message":"Server Error"}'
   exit 1
 fi
-jq -r "$4" "$GITHUB/$answer.json"
-# What GitHub knows may change while it checks the commit.
-if [ "$answer" = runs ] && [ -f "$GITHUB/pulls-after-check.json" ]; then
-  mv "$GITHUB/pulls-after-check.json" "$GITHUB/pulls.json"
+if [ "$answer" = pulls ]; then
+  jq --arg state "${state:-open}" --arg base "$base" --arg head "$head" '[.[]
+    | select($state == "all" or .state == $state)
+    | select($base == "" or .base.ref == $base)
+    | select($head == "" or (.head.repo.full_name | split("/")[0]) + ":" + .head.ref == $head)]' \
+    "$GITHUB/pulls.json" | jq -r "$filter"
+else
+  jq -r "$filter" "$GITHUB/$answer.json"
+fi
+# Other things may happen while GitHub checks the commit.
+if [ "$answer" = runs ] && [ -f "$GITHUB/during-check" ]; then
+  REF="${path#*branch=}" bash -e "$GITHUB/during-check"
 fi

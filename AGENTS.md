@@ -73,9 +73,9 @@ content, or model transcripts that contain either.
 3. Run `make all`.
 4. Stage the change and get two independent reviews of it: a fresh subagent that
    did not write it, and `make review`, which asks Codex with the Astra model.
-   Both cover the whole pull request: every commit since `main`, and what is
-   staged.
-   From the second round on, `make review NOTES=file` tells it what was found
+   Both cover the whole pull request: every commit since `main` with its
+   message, and what is staged. From the second round on,
+   `make review NOTES=file` tells it what was found
    before, and what was fixed or turned down and why. Fix what is right, and
    repeat after material changes. Stop after five rounds, or when the number of
    blocking findings has not fallen in two rounds running. Whoever coordinates
@@ -85,13 +85,17 @@ content, or model transcripts that contain either.
    smaller fixes that were not reviewed again.
 5. Commit, push the branch, and open the pull request to `main`. Say why, how it
    was checked, and for each finding that matters whether it was right and
-   what was done. Leave out anything private. Read each kept report of
-   `make review`, and if nothing in it is private, put it there with
-   `make review POST=file`.
-6. Run `make submit` from the branch. It refuses a commit that is not the head of
-   an open pull request to `main`, so push the branch again after a rebase or a
-   late fix. It lands exactly that commit, after its `presubmit` check has passed.
-   GitHub checks only then, so a pull request shows no checks before.
+   what was done. Leave out anything private. Whoever coordinates development
+   reads each kept report of `make review` for private content, and decides
+   whether it may be posted. `make review POST=file` then puts it there.
+6. Run `make submit` from the branch, which has the same name on GitHub. It
+   refuses a commit that is not the head of the branch's open pull request to
+   `main`, and a draft, so push the branch again after a rebase or a late fix. It
+   lands exactly that commit, after its `presubmit` check has passed. GitHub
+   checks only then, so a pull request shows no checks before. The pull request
+   can still change between the script's last look and its push, which only
+   GitHub could prevent.
 7. `make submit` deletes the branch on GitHub once the pull request shows as
-   merged. If it says that it could not, delete that branch by hand once the pull
-   request shows as merged. Always delete your local branch yourself.
+   merged, unless the branch has moved on. If it was interrupted or could not,
+   run it again from the same commit. Do not delete the branch there by hand,
+   because it may hold newer work. Delete your local branch yourself.

@@ -29,7 +29,7 @@ down: ## Stop the local Denden, keeping its data
 	docker compose --profile claude down
 
 review: ## Ask Codex to review all changes since main; NOTES=file says what was settled, POST=report publishes a report
-	@NOTES="$$NOTES" POST="$$POST" scripts/review.sh
+	@NOTES="$$NOTES" scripts/review.sh $(if $(filter command,$(origin POST)),--post "$$POST")
 
 submit: ## Send the current commit of an open pull request to main through GitHub's required check
 	@scripts/submit.sh
