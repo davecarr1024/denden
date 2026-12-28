@@ -222,18 +222,18 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 		}
 	})
 	o.round("round", commit, func(p *work.Plan) {
-		for key, test := range map[string]struct{ first, second, want string }{
-			"none":                 {"", "", unreviewed},
-			"others":               {"elsewhere/next/review", "elsewhere/next/second", unreviewed},
-			"a-mixture":            {"round/next/review", "elsewhere/next/second", unreviewed},
-			"no-such-task":         {"round/next/none", "round/next/second", unreviewed},
-			"another-kind-of-task": {"round/next/prepare", "round/next/second", unreviewed},
-			"no-second-opinion":    {"round/next/review", "round/next/none", unreviewed},
-			"one-provider-twice":   {"round/next/review", "round/next/review", unreviewed},
+		for key, test := range map[string]struct{ first, second string }{
+			"none":                 {"", ""},
+			"others":               {"elsewhere/next/review", "elsewhere/next/second"},
+			"a-mixture":            {"round/next/review", "elsewhere/next/second"},
+			"no-such-task":         {"round/next/none", "round/next/second"},
+			"another-kind-of-task": {"round/next/prepare", "round/next/second"},
+			"no-second-opinion":    {"round/next/review", "round/next/none"},
+			"one-provider-twice":   {"round/next/review", "round/next/review"},
 		} {
 			in.Review, in.SecondOpinion = test.first, test.second
-			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
-				t.Errorf("%s gave %v, %v, want %q", key, got, err, test.want)
+			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
+				t.Errorf("%s gave %v, %v", key, got, err)
 			}
 		}
 		if main := o.hub.Branches()["main"]; main != o.hub.Base {
@@ -337,7 +337,7 @@ func TestLandingFailsIfItCannotLook(t *testing.T) {
 		"the runs":         {failing{method: "GET", path: "/actions/runs"}, ordinary, leave},
 		"moving main":      {failing{method: "PATCH", path: "/git/refs/"}, ordinary, leave},
 		"the setting":      {failing{}, ordinary + strings.Repeat(" ", 64<<10), leave},
-		"the reviews":      {failing{}, ordinary, leave},
+		"the tasks":        {failing{}, ordinary, leave},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -346,7 +346,7 @@ func TestLandingFailsIfItCannotLook(t *testing.T) {
 			test.broken.under = http.DefaultTransport
 			client.HTTP = &http.Client{Transport: test.broken}
 			tasks := taskv1connect.TaskServiceClient(o.Tasks)
-			if name == "the reviews" {
+			if name == "the tasks" {
 				tasks = forgetful{tasks}
 			}
 			o.replace(client, tasks)
