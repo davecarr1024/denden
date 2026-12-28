@@ -117,9 +117,8 @@ func (w *Workspace) list(ctx context.Context, tree string) (map[string]blob, err
 		if !found {
 			continue
 		}
-		// git refuses such a tree when it fetches it, but it is cheap to be sure.
-		if !filepath.IsLocal(name) || hasGit(name) {
-			return nil, &Refusal{name, "is not a path inside a repository"}
+		if err := checkPath(name); err != nil {
+			return nil, err
 		}
 		fields := strings.Fields(head)
 		size, err := strconv.ParseInt(fields[3], 10, 64)
@@ -135,6 +134,21 @@ func (w *Workspace) list(ctx context.Context, tree string) (map[string]blob, err
 	return blobs, distinct(blobs)
 }
 
+// checkPath refuses a path that cannot be written, or not inside the files. git
+// refuses most of them too, but not all, and without saying why. A long path is
+// not repeated.
+func checkPath(name string) error {
+	const longest, longestPart = 1024, 255
+	switch {
+	case len(name) > longest,
+		slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return len(part) > longestPart }):
+		return &Refusal{Reason: "a path is too long"}
+	case !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
+		return &Refusal{name, "is not a path inside a repository"}
+	}
+	return nil
+}
+
 // distinct refuses files that some file system would take for one, and a file
 // that is also a directory. Otherwise one could replace another when they are
 // written, after both were checked.
@@ -146,20 +160,31 @@ func distinct(files map[string]blob) error {
 	uses := map[string]use{}
 	// In order, so that the same files always give the same answer.
 	for _, name := range slices.Sorted(maps.Keys(files)) {
-		for part := name; part != "."; part = path.Dir(part) {
+		// Both have the same number of parts. The parents are parts of the same two
+		// strings, so that a deep path takes little memory.
+		part, key := name, folded(name)
+		for more := true; more; {
 			now := use{part, part == name}
-			before, found := uses[folded(part)]
+			before, found := uses[key]
 			switch {
 			case !found:
-				uses[folded(part)] = now
+				uses[key] = now
 			case before.name != part:
 				return &Refusal{name, "has the name of another file, but for case or form"}
 			case before.file || now.file:
 				return &Refusal{name, "is a file and a directory"}
 			}
+			part, more = parent(part)
+			key, _ = parent(key)
 		}
 	}
 	return nil
+}
+
+// parent returns the directory that a path is in, and false at the top.
+func parent(name string) (string, bool) {
+	at := strings.LastIndexByte(name, '/')
+	return name[:max(at, 0)], at >= 0
 }
 
 // folded returns the path in a form that is the same for all names that macOS or
@@ -574,10 +599,11 @@ func (w *Workspace) screen(ctx context.Context, patch []byte) error {
 		// Two counts of lines, and the path.
 		_, rest, _ := strings.Cut(record, "\t")
 		_, name, _ := strings.Cut(rest, "\t")
+		if err := checkPath(name); err != nil {
+			return err
+		}
 		before, exists := files[name]
 		switch {
-		case !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
-			return &Refusal{name, "is not a path inside a repository"}
 		case seen[name]:
 			return &Refusal{name, "is changed twice"}
 		case before.size > w.limits.file:

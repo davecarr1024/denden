@@ -1112,7 +1112,7 @@ func TestWhatLeavesTheGroupIsNoticed(t *testing.T) {
 
 // A program that nobody has collected still belongs to its group.
 func TestAGroupThatDoesNotEnd(t *testing.T) {
-	command := shell("sleep 60")("")
+	command := shell("exec sleep 60")("")
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
@@ -1300,6 +1300,29 @@ func TestAPatchShowsAllThatItDoes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			refused(t, apply(patch), "", "not what git writes")
 		})
+	}
+}
+
+func TestLongPaths(t *testing.T) {
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "one\n"})
+	for name, long := range map[string]string{
+		"part": strings.Repeat("x", 256),
+		// Under the limit of a patch, but far too deep to look at each parent.
+		"deep": strings.Repeat("a/", 100_000) + "x",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := o.open(base, base).Apply(t.Context(), []byte(added(long, "100644", "x")), Rules{})
+			refused(t, err, "", "too long")
+		})
+	}
+	long := o.commit(map[string]string{strings.Repeat("a/", 512) + "x": "x\n"})
+	_, err := o.open(long, long).Edit(t.Context(), shell("exit"), Rules{})
+	refused(t, err, "", "too long")
+	// The longest that is accepted can be written.
+	most := o.commit(map[string]string{strings.Repeat(strings.Repeat("d", 254)+"/", 4) + "abcd": "x\n"})
+	if _, err := o.open(most, most).Edit(t.Context(), shell("exit"), Rules{}); err != nil {
+		t.Fatal(err)
 	}
 }
 
