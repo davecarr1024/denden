@@ -466,6 +466,16 @@ own credential to their own worker. Anyone offering Denden to other people needs
 API keys instead. Other providers are other implementations of the same
 contracts.
 
+**Asking a model.** Every implementation that uses a model asks it through one
+small interface, in `internal/model`, which the Claude Code program satisfies.
+A question has a JSON schema, and the output is read as a typed value. An answer
+also names the models that gave it, as reported, and says what it cost, if that
+is known, also when it comes with an error. Both are recorded before anything
+else is done with the answer. The error says what the task does next: wait,
+because a usage limit was reached or the login is refused; fail, because asking
+again cannot help, as when the answer would cost too much; or try again, after
+any other failure.
+
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves
 the worker's budget for one answer, and gives Claude Code half of it as the
