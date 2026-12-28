@@ -146,7 +146,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	}}
 	switch {
 	case said.completed && said.acted != "":
-		return answer, fmt.Errorf("the program used a tool that it was not to have: %s", said.acted)
+		return answer, fmt.Errorf("the program used a tool that it was not to have: %s", clean(said.acted))
 	case said.completed && json.Valid([]byte(said.message)):
 		answer.Output = json.RawMessage(said.message)
 		return answer, nil
@@ -219,6 +219,9 @@ type said struct {
 // is that the tools are disabled.
 var harmless = map[string]bool{"agent_message": true, "reasoning": true, "error": true, "tool_call": true}
 
+// noKind names an item that has no kind, which is not known to be harmless.
+const noKind = "an item without a kind"
+
 // read reads the events, one JSON object on each line. Lines that are something
 // else are passed over.
 func read(events []byte) said {
@@ -244,8 +247,12 @@ func read(events []byte) said {
 		}
 		switch event.Type {
 		case "item.started", "item.updated", "item.completed":
-			if !harmless[event.Item.Type] {
-				s.acted = event.Item.Type
+			switch kind := event.Item.Type; {
+			case harmless[kind]:
+			case kind != "":
+				s.acted = kind
+			case s.acted == "":
+				s.acted = noKind
 			}
 			if event.Type == "item.completed" && event.Item.Type == "agent_message" {
 				s.message = event.Item.Text
