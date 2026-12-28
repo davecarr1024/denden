@@ -262,7 +262,8 @@ func TestOnlyWhatTheWriterMadeLands(t *testing.T) {
 		return patch
 	}
 	one, two := earlier("one"), earlier("two")
-	done := func(contract string, from proto.Message, to *changev1.Patch) *taskv1.Task {
+	headOf := func(patch *changev1.Patch) *changev1.Head { return &changev1.Head{Branch: patch.Title} }
+	done := func(contract string, from proto.Message, to proto.Message) *taskv1.Task {
 		input, inputErr := anypb.New(from)
 		value, valueErr := anypb.New(to)
 		if err := errors.Join(inputErr, valueErr); err != nil {
@@ -280,7 +281,10 @@ func TestOnlyWhatTheWriterMadeLands(t *testing.T) {
 		return done(publish.UpdateChange.Name, &changev1.UpdateChangeRequest{Patch: from}, to)
 	}
 	fix := func(from, to *changev1.Patch) *taskv1.Task {
-		return done(develop.FixChange.Name, &changev1.FixChangeRequest{Patch: from}, to)
+		return done(develop.FixChange.Name, &changev1.FixChangeRequest{Patch: from, Checked: &changev1.Checked{Head: headOf(from)}}, to)
+	}
+	published := func(patch *changev1.Patch, head *changev1.Head) *taskv1.Task {
+		return done(publish.PublishChange.Name, &changev1.PublishChangeRequest{Patch: patch}, head)
 	}
 	failed := write(in.Patch)
 	failed.State = taskv1.State_STATE_FAILED
@@ -294,9 +298,11 @@ func TestOnlyWhatTheWriterMadeLands(t *testing.T) {
 			{"a-writer-who-failed", foreign, []*taskv1.Task{failed}},
 			{"another-kind-of-task", foreign, []*taskv1.Task{done(develop.DevelopChange.Name, &changev1.DevelopChangeRequest{}, in.Patch)}},
 			{"an-update-of-a-foreign-one", foreign, []*taskv1.Task{update(one, in.Patch), write(two)}},
-			{"a-repair-of-itself", foreign, []*taskv1.Task{fix(in.Patch, in.Patch), update(in.Patch, in.Patch), write(one)}},
+			{"a-repair-of-itself", foreign, []*taskv1.Task{fix(in.Patch, in.Patch), published(in.Patch, headOf(in.Patch)), update(in.Patch, in.Patch), write(one)}},
+			{"a-repair-of-an-unknown-head", foreign, []*taskv1.Task{fix(one, in.Patch), write(one)}},
+			{"a-repair-of-a-foreign-head", foreign, []*taskv1.Task{fix(one, in.Patch), published(two, headOf(one)), published(one, headOf(two)), write(one)}},
 			// Last, because a change lands only once.
-			{"repaired-and-updated-twice", "", []*taskv1.Task{update(two, in.Patch), update(in.Patch, in.Patch), fix(one, two), update(one, one), write(one)}},
+			{"repaired-and-updated-twice", "", []*taskv1.Task{update(two, in.Patch), update(in.Patch, in.Patch), fix(one, two), update(one, one), published(one, headOf(one)), write(one)}},
 		} {
 			o.Tasks.Alter(func(response any) {
 				if listed, ok := response.(*taskv1.ListResponse); ok {

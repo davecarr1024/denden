@@ -439,7 +439,14 @@ Tests are part of the product, not a check on it.
 
 ## Watching
 
-The pages of Den and what they show have [a document of their own](watching.md).
+The pages of Den and what they show have [a document of their own](watching.md). What
+keeps them safe is a rule, and stays here:
+
+- Reading a page changes nothing.
+- The server refuses requests for pages and for the API that name another host than
+  localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
+- Pages escape text from outside, show its control characters, cannot be framed, and load
+  nothing from elsewhere.
 
 ## Plan Readings
 
@@ -537,9 +544,10 @@ and hands off to the last:
 1. `PrepareReview` gathers what the reviewers see: every commit since the base,
    with its message and patch; the difference between the two trees; in full, as
    they are at the head, the files that differ or that some commit touched, also
-   if the change as a whole does not keep that; and `AGENTS.md`, `CLAUDE.md`, and
-   this design as they are at the base, so that a change cannot relax the rules
-   of its own review. Files that the head does not have, and generated and binary
+   if the change as a whole does not keep that; and `AGENTS.md`, `CLAUDE.md`,
+   this design, and the documents on [developing](developing.md) and
+   [watching](watching.md) as they are at the base, so that a change cannot relax
+   the rules of its own review. Files that the head does not have, and generated and binary
    files, are named but not shown in full. A change that does not fit in a stored
    value, about 768 KiB, fails before anything is paid for.
 2. `FindDefects` and `FindSimplifications` ask a model about that material, and
@@ -617,7 +625,8 @@ all of this holds for exactly the opened head:
 - **Denden wrote it, as it was asked.** All of it began with a request to `DevelopChange`,
   from its first round on, and the patch answers that very request, at most on a newer
   base. And the patch goes back to one that `WriteChange` returned in that work, through
-  repairs and updates alone. So nobody can hand in a patch of their own, have the same one
+  repairs and updates alone, and each repair started from the commit that was published for
+  the patch it repairs. So nobody can hand in a patch of their own, have the same one
   reviewed again until two reviewers find nothing, or widen on the way what the request may
   change.
 - **It takes nothing away, and is not large.** It deletes no file, and no test function

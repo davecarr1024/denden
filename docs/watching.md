@@ -49,7 +49,3 @@ Whatever glows or moves on them stands for something recorded.
 - **Old facts.** A visible page asks again every two seconds. If no answer comes for a
   few seconds, or the page was hidden, it says that its facts are old and puts out every
   light until it has new ones.
-- **Safety.** Reading a page changes nothing. The server refuses requests for pages and
-  for the API that name another host than localhost, a numeric address, or one in
-  `DENDEN_SERVER_NAMES`. Pages escape text from outside, show its control characters,
-  cannot be framed, and load nothing from elsewhere.

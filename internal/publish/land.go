@@ -183,7 +183,7 @@ func (p Publisher) undeveloped(ctx context.Context, t *work.Task, _ commit, in *
 		reasons = append(reasons, "the patch does not answer the request that it began with")
 	}
 	tasks, err := p.tree(ctx, t)
-	if !written(in.GetPatch(), tasks) {
+	if !(made{tasks: tasks, seen: map[*taskv1.Task]bool{}}).written(in.GetPatch()) {
 		reasons = append(reasons, "no writer in the work that asks made this patch")
 	}
 	return reasons, err
@@ -196,35 +196,50 @@ const (
 	fixChange     = "denden.change.v1.ChangeService.FixChange"
 )
 
+// made is what the tasks of one work made.
+type made struct {
+	tasks []*taskv1.Task
+	// seen are the tasks that were followed already.
+	seen map[*taskv1.Task]bool
+}
+
 // written reports whether a patch goes back to one that WriteChange returned. A repair or
 // an update of a patch counts only if that one does, because either may return what it
 // was given.
-func written(patch *changev1.Patch, tasks []*taskv1.Task) bool {
-	for i, one := range tasks {
-		made := &changev1.Patch{}
-		if one.State != taskv1.State_STATE_SUCCEEDED || one.Outcome.GetValue().UnmarshalTo(made) != nil || !proto.Equal(made, patch) {
-			continue
+func (m made) written(patch *changev1.Patch) bool {
+	return slices.ContainsFunc(m.tasks, func(one *taskv1.Task) bool {
+		returned := &changev1.Patch{}
+		if m.seen[one] || !succeeded(one, returned) || !proto.Equal(returned, patch) {
+			return false
 		}
-		var from interface {
-			proto.Message
-			GetPatch() *changev1.Patch
-		}
+		m.seen[one] = true
 		switch one.Contract {
 		case writeChange:
 			return true
 		case fixChange:
-			from = &changev1.FixChangeRequest{}
+			from := &changev1.FixChangeRequest{}
+			// The repair started from the files of that head, whatever the patch said.
+			return one.CompleteInput.UnmarshalTo(from) == nil && m.published(from.Patch, from.Checked.GetHead()) && m.written(from.Patch)
 		case UpdateChange.Name:
-			from = &changev1.UpdateChangeRequest{}
-		default:
-			continue
+			from := &changev1.UpdateChangeRequest{}
+			return one.CompleteInput.UnmarshalTo(from) == nil && m.written(from.Patch)
 		}
-		// Without this task, so that one that returned what it was given is not asked for ever.
-		if one.CompleteInput.UnmarshalTo(from) == nil && written(from.GetPatch(), slices.Delete(slices.Clone(tasks), i, i+1)) {
-			return true
-		}
-	}
-	return false
+		return false
+	})
+}
+
+// published reports whether PublishChange made a head from a patch.
+func (m made) published(patch *changev1.Patch, head *changev1.Head) bool {
+	return slices.ContainsFunc(m.tasks, func(one *taskv1.Task) bool {
+		from, returned := &changev1.PublishChangeRequest{}, &changev1.Head{}
+		return one.Contract == PublishChange.Name && succeeded(one, returned) && proto.Equal(returned, head) &&
+			one.CompleteInput.UnmarshalTo(from) == nil && proto.Equal(from.Patch, patch)
+	})
+}
+
+// succeeded reads what a task returned, if it did.
+func succeeded(one *taskv1.Task, value proto.Message) bool {
+	return one.State == taskv1.State_STATE_SUCCEEDED && one.Outcome.GetValue().UnmarshalTo(value) == nil
 }
 
 // tree returns all tasks of the work that a task belongs to.
