@@ -21,6 +21,15 @@ echo "$*" >>"$DENDEN_HOME_DIR/asked"
 [ "$1" != up ] || [ ! -e "$DENDEN_HOME_DIR/broken" ] || { cat "$DENDEN_HOME_DIR/broken"; exit 1; }
 `
 
+// A stand-in for Docker, which has the images that the file "images" lists, and says
+// which it removes.
+const fakeDocker = `#!/usr/bin/env bash
+case "$1 $2" in
+  "image ls") cat "$DENDEN_HOME_DIR/images" 2>/dev/null || true ;;
+  "image rm") echo "$3" >>"$DENDEN_HOME_DIR/removed" ;;
+esac
+`
+
 type server struct {
 	t              *testing.T
 	checkout, main string // The server's checkout, and what main comes from.
@@ -41,6 +50,7 @@ func newServer(t *testing.T) *server {
 	}
 	s.write(filepath.Join(s.main, "scripts/host.sh"), string(script))
 	s.write(filepath.Join(s.main, "scripts/den.sh"), fakeDen)
+	s.write(filepath.Join(s.dir, "bin/docker"), fakeDocker)
 	s.git(s.main, "init", "--quiet", "--initial-branch=main")
 	s.commit()
 	s.git("", "clone", "--quiet", s.main, s.checkout)
@@ -108,7 +118,8 @@ func (s *server) deploy() (asked string, ok bool) {
 	command := exec.Command("bash", filepath.Join(s.checkout, "scripts/host.sh"), "deploy")
 	command.Env = append(withoutGit(os.Environ()), "DENDEN_HOME_DIR="+s.dir, "DENDEN_GITHUB_API="+s.api.URL,
 		// The stand-in is on this machine.
-		"no_proxy=127.0.0.1", "NO_PROXY=127.0.0.1")
+		"no_proxy=127.0.0.1", "NO_PROXY=127.0.0.1",
+		"PATH="+filepath.Join(s.dir, "bin")+":"+os.Getenv("PATH"))
 	out, err := command.CombinedOutput()
 	s.t.Logf("deploy:\n%s", out)
 	said, _ := os.ReadFile(filepath.Join(s.dir, "asked"))
@@ -144,6 +155,25 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.expect("up "+next, true)
 	s.expectReported(`"state": "success"`)
 	s.expect("", true)
+
+	// The next one waits its turn, and then removes what neither version uses.
+	after := s.commit()
+	s.expect("", true)
+	s.age("deployed")
+	s.write(filepath.Join(s.dir, "images"), "home-old\nhome-"+next+"\nhome-"+after+"\ndev\n")
+	s.expect("up "+after, true)
+	if removed, err := os.ReadFile(filepath.Join(s.dir, "removed")); err != nil || string(removed) != "denden:home-old\n" {
+		t.Errorf("removed %q, %v; want only the image that neither version uses", removed, err)
+	}
+}
+
+// age makes a file in Den's directory look two hours old.
+func (s *server) age(file string) {
+	s.t.Helper()
+	old := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(filepath.Join(s.dir, file), old, old); err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 func TestHostTriesAFailedCommitAgainLater(t *testing.T) {
@@ -157,10 +187,7 @@ func TestHostTriesAFailedCommitAgainLater(t *testing.T) {
 	s.expectReported(`"description": "the migration failed"`)
 	s.expect("", true)
 
-	old := time.Now().Add(-2 * time.Hour)
-	if err := os.Chtimes(filepath.Join(s.dir, "failed"), old, old); err != nil {
-		t.Fatal(err)
-	}
+	s.age("failed")
 	s.expect("up "+next, false)
 }
 
@@ -171,10 +198,7 @@ func TestHostGoesBackWhenNothingIsLost(t *testing.T) {
 	s.write(filepath.Join(s.dir, "broken"), "den: Den does not start\nden: nothing was added since the upgrade. To go back: scripts/den.sh restore /backups/old\n")
 
 	s.expect("up "+next+"\nrestore /backups/old", false)
-	old := time.Now().Add(-2 * time.Hour)
-	if err := os.Chtimes(filepath.Join(s.dir, "failed"), old, old); err != nil {
-		t.Fatal(err)
-	}
+	s.age("failed")
 	s.expect("", true)
 }
 
