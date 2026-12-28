@@ -333,9 +333,28 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.sql("SELECT * FROM more")
 		h.script("up", next) // Starting the same version again changes nothing.
 		h.expectVersion(next)
+		h.buildsAgain(next)
 		h.failAtHome(next, backup)
 		h.expectVersion(first)
 	})
+}
+
+// buildsAgain replaces the image of Den's version by one as an older script built
+// it, without its label and commit. It serves while it cannot be built again, and
+// is built again as soon as it can.
+func (h *home) buildsAgain(commit string) {
+	h.t.Helper()
+	run(h.t, h.source, nil, "bash", "-c", `git archive "$0" | docker build --quiet --tag "denden:home-$0" -`, commit)
+	h.stub("docker", `case "$1" in build) exit 1 ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	if out := h.script("up"); !strings.Contains(out, "commit is unknown") {
+		h.t.Errorf("up does not say that the image lacks its commit:\n%s", out)
+	}
+	h.script("backup")
+	h.path = ""
+	h.script("up")
+	h.expectVersion(commit)
 }
 
 // failOnTheCopy tries upgrades that must not touch Den.

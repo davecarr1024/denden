@@ -16,10 +16,10 @@ type Model interface {
 	Name() string
 	// MaxMicrodollars is the most that one answer may cost.
 	MaxMicrodollars() int64
-	// Ask returns the answer and what it cost. The cost is meaningful even if
-	// there is an error, and nil if it is not known. Then the models that
-	// answered are returned apart, if the model says which they were.
-	Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error)
+	// Ask returns the answer, what it cost, and the names of the models that
+	// answered, if they are reported. The cost and the names are meaningful even
+	// if there is an error. The cost is nil if it is not known.
+	Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, []string, error)
 }
 
 const instructions = `You compare what a written record claims about some software projects with facts
@@ -74,7 +74,8 @@ func askModel(ctx context.Context, t *work.Task, m Model, in *driftv1.CompareReq
 		}
 		return work.Return(&driftv1.Findings{})
 	}
-	reply, usage, unpriced, err := m.Ask(ctx, question(in), answerSchema)
+	reply, usage, models, err := m.Ask(ctx, question(in), answerSchema)
+	t.AnsweredBy(models...)
 	if usage != nil {
 		if reportErr := t.ReportUsage(ctx, usage); reportErr != nil {
 			return none, fmt.Errorf("report usage: %w", reportErr)
@@ -98,8 +99,7 @@ func askModel(ctx context.Context, t *work.Task, m Model, in *driftv1.CompareReq
 		claim := claims[c.Claim-1]
 		found.Findings = append(found.Findings, &driftv1.Finding{Project: claim.Project, Claim: claim, Contradiction: c.FactsShow})
 	}
-	result, err := work.Return(found)
-	return result.AnsweredBy(unpriced), err
+	return work.Return(found)
 }
 
 // question writes out everything that the model is shown.

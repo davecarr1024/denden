@@ -200,6 +200,7 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 		log.InfoContext(ctx, "attempt did not succeed", "error", err)
 		request = finishError(err)
 	}
+	request.Models = task.answeredBy()
 	// From here on only the scheduler decides whether the result is in time. A
 	// renewal that is refused may just mean that the result was accepted.
 	reporting, end := outlive(ctx, reportLimit)
@@ -245,7 +246,7 @@ func (w *Worker) finish(ctx context.Context, lease *taskv1.Lease, request *taskv
 		return err
 	}
 	refused := finishError(fmt.Errorf("the scheduler refused the result: %w", err))
-	refused.Lease = lease
+	refused.Lease, refused.Models = lease, request.Models
 	return retry(ctx, func() error {
 		_, err := w.Tasks.Finish(ctx, connect.NewRequest(refused))
 		return err
@@ -306,6 +307,23 @@ type Task struct {
 	mu        sync.Mutex
 	waiting   int
 	holdsSlot bool
+	models    []string
+}
+
+// AnsweredBy records the names of models that have answered, as their provider
+// reports them. They are kept with the attempt however it ends.
+func (t *Task) AnsweredBy(models ...string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, name := range models {
+		t.models = append(t.models, text(name))
+	}
+}
+
+func (t *Task) answeredBy() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.models
 }
 
 // Worker returns the name of the worker that runs this attempt.

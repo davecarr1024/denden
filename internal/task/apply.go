@@ -377,6 +377,7 @@ func (c Finish) apply(s *step) error {
 		}
 		return err
 	}
+	attempt.Models = boundedNames(r.Models) // Kept only if the result is accepted.
 	switch result := r.Result.(type) {
 	case *taskv1.FinishRequest_Value:
 		promised, err := contractOf(task)
@@ -429,11 +430,6 @@ func (c Finish) apply(s *step) error {
 		s.postpone(task, delay, waitingFor, "postponed: "+waitingFor)
 	default:
 		return refuse(Invalid, "finishing needs a result")
-	}
-	if models := r.UnpricedModels; models != nil {
-		attempt.UnpricedModels = &taskv1.Models{
-			Models: boundedNames(models.Models), UnresolvedModels: boundedNames(models.UnresolvedModels),
-		}
 	}
 	attempt.FinishedBy = fingerprint(r)
 	return nil
@@ -594,17 +590,15 @@ func (c ReportUsage) apply(s *step) error {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]
-	usage := proto.CloneOf(c.Usage)
-	usage.Models, usage.UnresolvedModels = boundedNames(usage.Models), boundedNames(usage.UnresolvedModels)
 	if attempt.Usage != nil {
 		// A repeat changes nothing. Usage that was stored without a time stays
 		// without one, because this is not when it first arrived.
-		if !proto.Equal(attempt.Usage, usage) {
+		if !proto.Equal(attempt.Usage, c.Usage) {
 			return refuse(Conflict, "attempt %d of %s has already reported a different cost", c.Lease.Attempt, task.Id)
 		}
 		return nil
 	}
-	attempt.Usage, attempt.UsageReportedAt = usage, s.now()
+	attempt.Usage, attempt.UsageReportedAt = proto.CloneOf(c.Usage), s.now()
 	return nil
 }
 

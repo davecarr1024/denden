@@ -206,7 +206,7 @@ func TestATaskPageSaysSinceWhenNoWorkerTookIt(t *testing.T) {
 func TestSpendingShowsEvenWithoutACap(t *testing.T) {
 	t.Parallel()
 	spent := &taskv1.Task{Id: "job", Contract: "from.another.version.Study", State: taskv1.State_STATE_SUCCEEDED,
-		Attempts: []*taskv1.Attempt{{Build: "0123456789abcdef", Usage: &taskv1.Usage{Microdollars: 30_000, Models: []string{"<claude>\x1b"}}}}}
+		Attempts: []*taskv1.Attempt{{Build: "0123456789abcdef", Usage: &taskv1.Usage{Microdollars: 30_000}, Models: []string{"<claude>\x1b"}}}}
 	answer, _ := open(changing{tree: []*taskv1.Task{spent}}, "/task?id=job")
 	if want := "$0.0300 spent or set aside of $0.0000"; !strings.Contains(answer.Body.String(), want) {
 		t.Errorf("the page does not say %q:\n%s", want, answer.Body)

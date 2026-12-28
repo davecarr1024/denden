@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -356,20 +357,17 @@ type model struct {
 	reply string
 	err   error
 	asked *atomic.Value
-	// unpriced is who answered, for a model that does not say what it cost.
-	unpriced *taskv1.Models
+	// names are those of the models that answered.
+	names []string
 }
 
 func (model) Name() string           { return "fake-model" }
 func (model) MaxMicrodollars() int64 { return 1000 }
-func (m model) Ask(_ context.Context, question, _ string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error) {
+func (m model) Ask(_ context.Context, question, _ string) (json.RawMessage, *taskv1.Usage, []string, error) {
 	if m.asked != nil {
 		m.asked.Store(question)
 	}
-	if m.unpriced != nil {
-		return json.RawMessage(m.reply), nil, m.unpriced, m.err
-	}
-	return json.RawMessage(m.reply), &taskv1.Usage{Microdollars: 10}, nil, m.err
+	return json.RawMessage(m.reply), &taskv1.Usage{Microdollars: 10}, m.names, m.err
 }
 
 const springsExist = `{"contradictions":[{"claim":1,"facts_show":"It has code and tests."}]}`
@@ -386,20 +384,20 @@ func comparison() *driftv1.CompareRequest {
 	}
 }
 
-// A model that does not say what it cost has no usage to report, but the attempt
-// still names it.
-func TestAnAttemptOfUnknownCostNamesItsModels(t *testing.T) {
+// The models are named although their answer is of no use.
+func TestAnUnreadableAnswerStillNamesItsModels(t *testing.T) {
 	t.Parallel()
-	named := &taskv1.Models{Models: []string{"claude-test-20990101"}}
-	s := start(t, drift.ByModel(model{reply: springsExist, unpriced: named}).Directly()...)
+	names := []string{"claude-test-20990101"}
+	s := start(t, drift.ByModel(model{reply: "not an answer", names: names}).Directly()...)
 
-	if _, err := run(s, "compared", drift.Compare, comparison()); err != nil {
-		t.Fatal(err)
+	if _, err := run(s, "compared", drift.Compare, comparison()); err == nil {
+		t.Fatal("expected the answer to be refused")
 	}
 
-	attempt := s.task("compared").Attempts[0]
-	if attempt.Usage != nil || !proto.Equal(attempt.UnpricedModels, named) {
-		t.Errorf("usage = %v, models = %v", attempt.Usage, attempt.UnpricedModels)
+	for _, attempt := range s.task("compared").Attempts {
+		if !slices.Equal(attempt.Models, names) {
+			t.Errorf("the attempt names %q, want %q", attempt.Models, names)
+		}
 	}
 }
 

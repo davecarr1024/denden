@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"os"
 	"os/exec"
@@ -70,44 +71,20 @@ type output struct {
 	ModelUsage json.RawMessage `json:"modelUsage"`
 }
 
-// models returns the names of the models that answered: those whose exact
-// version is known, and apart from them the others, both sorted. What the
-// installed program really puts in modelUsage is unconfirmed: no live answer
-// that has it was recorded.
-func (o output) models() (exact, unresolved []string) {
+// models returns the names under which the program reports the models that
+// answered, sorted. What the installed program really puts in modelUsage is
+// unconfirmed: no live answer that has it was recorded.
+func (o output) models() []string {
 	var used map[string]json.RawMessage
 	if json.Unmarshal(o.ModelUsage, &used) != nil {
-		return nil, nil
+		return nil
 	}
-	for name, entry := range used {
-		var model struct {
-			CanonicalModel string `json:"canonicalModel"`
-		}
-		if json.Unmarshal(entry, &model) != nil {
-			model.CanonicalModel = ""
-		}
-		// A dated name says more than any other. Otherwise only the provider can
-		// say which version a name stood for.
-		switch {
-		case snapshot.MatchString(name):
-			exact = append(exact, name)
-		case model.CanonicalModel != "":
-			exact = append(exact, model.CanonicalModel)
-		case name != "":
-			unresolved = append(unresolved, name)
-		}
-	}
-	slices.Sort(exact)
-	slices.Sort(unresolved)
-	return slices.Compact(exact), unresolved
+	return slices.Sorted(maps.Keys(used))
 }
-
-// snapshot matches a name that ends in the date of a snapshot of a model.
-var snapshot = regexp.MustCompile(`[-@]20\d{6}$`)
 
 // Ask sends a question and returns an answer that has the given JSON schema.
 // The program gets no tools, settings, or files: only the question.
-func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error) {
+func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, []string, error) {
 	ctx, cancel := context.WithTimeout(ctx, answerLimit)
 	defer cancel()
 	home, err := os.MkdirTemp("", "denden-claude-")
@@ -141,17 +118,14 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage,
 	if out.TotalCostUSD == nil {
 		// The cost is not known, even if no tokens are reported: a recorded
 		// answer over its budget says that it used none, and what it cost.
-		models := &taskv1.Models{}
-		models.Models, models.UnresolvedModels = out.models()
-		return out.StructuredOutput, nil, models, out.failure()
+		return out.StructuredOutput, nil, out.models(), out.failure()
 	}
 	usage := &taskv1.Usage{
 		Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),
 		InputTokens:  out.Usage.InputTokens + out.Usage.CacheCreationInputTokens + out.Usage.CacheReadInputTokens,
 		OutputTokens: out.Usage.OutputTokens,
 	}
-	usage.Models, usage.UnresolvedModels = out.models()
-	return out.StructuredOutput, usage, nil, out.failure()
+	return out.StructuredOutput, usage, out.models(), out.failure()
 }
 
 var noLogin = regexp.MustCompile(`(?i)not logged in|run /login`)

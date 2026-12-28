@@ -138,14 +138,6 @@ func (p *Postponement) Error() string {
 type Result[Out proto.Message] struct {
 	value  Out
 	handOf string // The ID of a child.
-	models *taskv1.Models
-}
-
-// AnsweredBy returns the result with the models that answered, for an attempt
-// whose cost is not known and that therefore reports no usage.
-func (r Result[Out]) AnsweredBy(models *taskv1.Models) Result[Out] {
-	r.models = models
-	return r
 }
 
 // Return fulfils a task with a value.
@@ -176,7 +168,7 @@ func (r Result[Out]) finish(id string) (*taskv1.FinishRequest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("encode value: %w", err)
 	}
-	return &taskv1.FinishRequest{Result: &taskv1.FinishRequest_Value{Value: packed}, UnpricedModels: r.models}, nil
+	return &taskv1.FinishRequest{Result: &taskv1.FinishRequest_Value{Value: packed}}, nil
 }
 
 // finishError describes to the scheduler how an attempt failed. An error can

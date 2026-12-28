@@ -76,54 +76,31 @@ func TestAnAnswerComesWithItsCost(t *testing.T) {
 
 // UNCONFIRMED: the recordings have no modelUsage, so these answers and the model
 // names in them are written here. No live answer that has it was recorded.
-func TestUsageNamesTheModelsThatAnswered(t *testing.T) {
+func TestTheModelsThatAnsweredAreNamedAsReported(t *testing.T) {
 	t.Parallel()
+	named := `,"modelUsage":{"sonnet":{"canonicalModel":"claude-sonnet-9"},"claude-haiku-9-20990101":{}}`
+	both := []string{"claude-haiku-9-20990101", "sonnet"}
 	for name, test := range map[string]struct {
-		modelUsage        string
-		exact, unresolved []string
+		answer string
+		want   []string
+		fails  bool
 	}{
-		"dated, sorted":            {`{"claude-sonnet-9-20990102":{"costUSD":1},"claude-haiku-9-20990101":{}}`, []string{"claude-haiku-9-20990101", "claude-sonnet-9-20990102"}, nil},
-		"undated, no canonical":    {`{"claude-haiku-4-5":{}}`, nil, []string{"claude-haiku-4-5"}},
-		"undated, with canonical":  {`{"claude-haiku-4-5":{"canonicalModel":"claude-haiku-4-5-20251001"}}`, []string{"claude-haiku-4-5-20251001"}, nil},
-		"another undated":          {`{"claude-sonnet-4-6":{}}`, nil, []string{"claude-sonnet-4-6"}},
-		"canonical without a date": {`{"claude-sonnet-4-6":{"canonicalModel":"claude-sonnet-4-6"}}`, []string{"claude-sonnet-4-6"}, nil},
-		"an alias with canonical":  {`{"haiku":{"canonicalModel":"claude-haiku-9"}}`, []string{"claude-haiku-9"}, nil},
-		"a dated name is kept":     {`{"claude-haiku-9-20990101":{"canonicalModel":"claude-haiku-9"}}`, []string{"claude-haiku-9-20990101"}, nil},
-		"aliases and nothing":      {`{"sonnet":{},"claude-haiku-latest":{}}`, nil, []string{"claude-haiku-latest", "sonnet"}},
-		"the same model twice":     {`{"haiku":{"canonicalModel":"claude-haiku-9-20990101"},"claude-haiku-9-20990101":{}}`, []string{"claude-haiku-9-20990101"}, nil},
-		"odd entries":              {`{"opus":7,"haiku":{"canonicalModel":5},"":{}}`, nil, []string{"haiku", "opus"}},
-		"missing":                  {``, nil, nil},
-		"null":                     {`null`, nil, nil},
-		"not an object":            {`["claude-haiku-9"]`, nil, nil},
+		"success":        {`"structured_output":{},"total_cost_usd":0` + named, both, false},
+		"without a cost": {`"structured_output":{}` + named, both, false},
+		"failure":        {`"is_error":true,"total_cost_usd":0` + named, both, true},
+		"missing":        {`"structured_output":{},"total_cost_usd":0`, nil, false},
+		"not an object":  {`"structured_output":{},"total_cost_usd":0,"modelUsage":["x"]`, nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			field := ""
-			if test.modelUsage != "" {
-				field = `,"modelUsage":` + test.modelUsage
-			}
-			cli, _ := program(t, `cat >/dev/null; echo '{"structured_output":{},"total_cost_usd":0`+field+`}'`)
+			cli, _ := program(t, `cat >/dev/null; echo '{`+test.answer+`}'`)
 
-			_, usage, _, err := cli.Ask(t.Context(), "?", "{}")
+			_, _, models, err := cli.Ask(t.Context(), "?", "{}")
 
-			if err != nil || !slices.Equal(usage.GetModels(), test.exact) || !slices.Equal(usage.GetUnresolvedModels(), test.unresolved) {
-				t.Errorf("models = %q and %q, %v; want %q and %q",
-					usage.GetModels(), usage.GetUnresolvedModels(), err, test.exact, test.unresolved)
+			if (err != nil) != test.fails || !slices.Equal(models, test.want) {
+				t.Errorf("models = %q, %v; want %q", models, err, test.want)
 			}
 		})
-	}
-}
-
-// Without a cost there is no usage to report, but the answer still says who gave it.
-func TestAnAnswerWithoutACostNamesItsModels(t *testing.T) {
-	t.Parallel()
-	cli, _ := program(t, `cat >/dev/null; echo '{"structured_output":{},"modelUsage":{"claude-haiku-9-20990101":{},"haiku":{}}}'`)
-
-	_, usage, models, err := cli.Ask(t.Context(), "?", "{}")
-
-	if err != nil || usage != nil || !slices.Equal(models.GetModels(), []string{"claude-haiku-9-20990101"}) ||
-		!slices.Equal(models.GetUnresolvedModels(), []string{"haiku"}) {
-		t.Errorf("usage = %v, models = %v, %v", usage, models, err)
 	}
 }
 

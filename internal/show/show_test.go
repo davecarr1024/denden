@@ -39,22 +39,13 @@ func TestAnAttemptSaysWhatDidTheWork(t *testing.T) {
 			t.Errorf("the commit %q is shown as %q, want %q", build, got, want)
 		}
 	}
-	for want, usage := range map[string]*taskv1.Usage{
-		"-":                              nil,
-		"a, b":                           {Models: []string{"a", "b"}},
-		"a, c (exact version not known)": {Models: []string{"a"}, UnresolvedModels: []string{"c"}},
+	for want, models := range map[string][]string{
+		"-":    nil,
+		"a, b": {"a", "b"},
 	} {
-		if got := show.Models(&taskv1.Attempt{Usage: usage}); got != want {
-			t.Errorf("{%v} is shown as %q, want %q", usage, got, want)
+		if got := show.Models(&taskv1.Attempt{Models: models}); got != want {
+			t.Errorf("%q is shown as %q, want %q", models, got, want)
 		}
-	}
-}
-
-func TestAnAttemptWithoutACostStillNamesItsModels(t *testing.T) {
-	t.Parallel()
-	attempt := &taskv1.Attempt{UnpricedModels: &taskv1.Models{Models: []string{"a"}, UnresolvedModels: []string{"c"}}}
-	if got, want := show.Models(attempt), "a, c (exact version not known)"; got != want {
-		t.Errorf("the models are shown as %q, want %q", got, want)
 	}
 }
 

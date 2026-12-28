@@ -60,8 +60,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    The command line runs outside the container. I can back up and restore Den
    locally and rehearse an upgrade.
 4. Before Den is used for real work, each attempt records the commit of the
-   program that ran it, the models that answered, as the provider names them and
-   with the exact version where it is known, and when its usage first arrived. A development copy says that its
+   program that ran it, the models that answered, as the provider reports them,
+   and when its usage first arrived. A development copy says that its
    commit is not known.
 5. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once
@@ -93,8 +93,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
   host.
 - Everything at Den is backed up, restored into an empty copy, and looks the same
   there. An upgrade whose migration fails leaves Den as it was.
-- An attempt at Den names the commit it ran from, and one by a model names the
-  exact model and not only the alias in the settings.
+- An attempt at Den names the commit it ran from, and one by a model names it
+  as the provider reported it.
 - Every change of this milestone reached `main` through a pull request that
   holds its reviews. A commit without one is refused, and so is one whose pull
   request is closed, has another head, or is for another branch. `main` stays as

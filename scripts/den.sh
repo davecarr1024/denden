@@ -144,12 +144,14 @@ stamps() { grep -qs '^ARG DENDEN_COMMIT' <<<"$(git show "$1:Dockerfile" 2>/dev/n
 
 # build COMMIT makes its image and keeps its Compose file, unless both are there. An
 # image that an older script built of a version that names its commit does not know
-# it, and is built again. An image of an older version is kept, label or not.
+# it, and is built again, but serves if that fails. An image of an older version is
+# kept, label or not.
 build() {
-  local source built=0 label
+  local source built=0 label unstamped=""
   if [ -s "$dir/versions/$1.yaml" ] &&
     label="$(docker image inspect --format '{{index .Config.Labels "denden.commit"}}' "denden:home-$1" 2>/dev/null)"; then
     [ "$label" != "$1" ] && stamps "$1" || return 0
+    unstamped=1
   fi
   say "building ${1:0:12}"
   source="$(mktemp -d)" || return 1
@@ -158,6 +160,10 @@ build() {
     quietly docker build --quiet --build-arg "DENDEN_COMMIT=$1" --label "denden.commit=$1" --tag "denden:home-$1" "$source" 8>&- &&
     write "versions/$1.yaml" "$(cat "$source/compose.yaml")" || built=1
   rm -rf "$source"
+  if [ "$built" != 0 ] && [ -n "$unstamped" ]; then
+    say "cannot build ${1:0:12} again, so its attempts will say that their commit is unknown"
+    return 0
+  fi
   return "$built"
 }
 

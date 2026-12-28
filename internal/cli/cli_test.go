@@ -403,7 +403,8 @@ func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
 	c.work(work.Implement(drift.Compare, "wasteful", "v1",
 		func(ctx context.Context, t *work.Task, _ *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
 			if attempts.Add(1) == 1 {
-				return work.Result[*driftv1.Findings]{}, errors.Join(t.ReportUsage(ctx, &taskv1.Usage{Microdollars: 10_000, Models: []string{"claude-test-1"}, UnresolvedModels: []string{"haiku"}}), errors.New("try again"))
+				t.AnsweredBy("claude-test-1", "haiku")
+				return work.Result[*driftv1.Findings]{}, errors.Join(t.ReportUsage(ctx, &taskv1.Usage{Microdollars: 10_000}), errors.New("try again"))
 			}
 			return work.Return(&driftv1.Findings{})
 		}).Costing(20_000))
@@ -412,5 +413,5 @@ func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(t, c.until("Value:", "task", "costly"), `costly +succeeded +wasteful +2 +\$0\.0100 and \$0\.0200 set aside, real cost unknown`,
-		`Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS\ncostly +1 +wasteful v1 +not known +claude-test-1, haiku \(exact version not known\)\ncostly +2 +wasteful v1 +not known +-\n`)
+		`Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS\ncostly +1 +wasteful v1 +not known +claude-test-1, haiku\ncostly +2 +wasteful v1 +not known +-\n`)
 }

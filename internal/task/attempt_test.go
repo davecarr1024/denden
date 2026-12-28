@@ -604,7 +604,7 @@ func TestAttemptsRecordWhoHowAndWhen(t *testing.T) {
 	}})
 	s.Advance(time.Second)
 	reported := timestamppb.New(s.Now())
-	usage := &taskv1.Usage{Microdollars: 7, InputTokens: 8, OutputTokens: 9, Models: []string{"claude-test-1"}}
+	usage := &taskv1.Usage{Microdollars: 7, InputTokens: 8, OutputTokens: 9}
 	s.Do(task.ReportUsage{Lease: &taskv1.Lease{Task: "job", Attempt: 1}, Usage: usage})
 	s.Advance(tt.Lease)
 	s.Do(task.ReportUsage{Lease: &taskv1.Lease{Task: "job", Attempt: 1}, Usage: usage}) // The answer was lost.
@@ -650,27 +650,18 @@ func TestARecordOfAWorkerIsBounded(t *testing.T) {
 		Contract: writing + "Study", ContractVersion: 1, Implementation: "pen", ImplementationVersion: "1",
 		Build: strings.Repeat("b", 101),
 	}})
-	lease := &taskv1.Lease{Task: "job", Attempt: 1}
+
 	many := append([]string{long, fits}, slices.Repeat([]string{"m"}, 20)...)
-	usage := &taskv1.Usage{Microdollars: 7, Models: many, UnresolvedModels: []string{long}}
-	s.Do(task.ReportUsage{Lease: lease, Usage: usage})
-	s.Do(task.ReportUsage{Lease: lease, Usage: usage}) // The answer was lost.
 	s.Do(task.Finish{Request: &taskv1.FinishRequest{
-		Lease:          lease,
-		Result:         &taskv1.FinishRequest_Value{Value: tt.Pack(tt.Note("done"))},
-		UnpricedModels: &taskv1.Models{Models: []string{long, "n"}, UnresolvedModels: many},
+		Lease:  &taskv1.Lease{Task: "job", Attempt: 1},
+		Result: &taskv1.FinishRequest_Value{Value: tt.Pack(tt.Note("done"))},
+		Models: many,
 	}})
 
 	attempt := s.Task("job").Attempts[0]
 	kept := append([]string{fits}, slices.Repeat([]string{"m"}, 15)...)
-	if attempt.State != tt.AttemptSucceeded || attempt.Build != "unknown" {
-		t.Errorf("the attempt is %s and names the commit %q", attempt.State, attempt.Build)
-	}
-	if got := attempt.Usage; got.Microdollars != 7 || !slices.Equal(got.Models, kept) || got.UnresolvedModels != nil {
-		t.Errorf("usage = %v", got)
-	}
-	if got := attempt.UnpricedModels; !slices.Equal(got.Models, []string{"n"}) || !slices.Equal(got.UnresolvedModels, kept) {
-		t.Errorf("unpriced models = %v", got)
+	if attempt.State != tt.AttemptSucceeded || attempt.Build != "unknown" || !slices.Equal(attempt.Models, kept) {
+		t.Errorf("the attempt is %s, names the commit %q, and the models %q", attempt.State, attempt.Build, attempt.Models)
 	}
 }
 

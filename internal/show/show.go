@@ -90,21 +90,12 @@ func Commit(a *taskv1.Attempt) string {
 	return drift.OneLine(short)
 }
 
-// Models names the models that answered in an attempt, and says of which the
-// exact version is not known.
+// Models names the models that answered in an attempt, as reported.
 func Models(a *taskv1.Attempt) string {
-	exact, unresolved := a.Usage.GetModels(), a.Usage.GetUnresolvedModels()
-	if a.Usage == nil {
-		exact, unresolved = a.UnpricedModels.GetModels(), a.UnpricedModels.GetUnresolvedModels()
-	}
-	names := slices.Clone(exact)
-	for _, name := range unresolved {
-		names = append(names, name+" (exact version not known)")
-	}
-	if len(names) == 0 {
+	if len(a.Models) == 0 {
 		return "-"
 	}
-	return drift.OneLine(strings.Join(names, ", "))
+	return drift.OneLine(strings.Join(a.Models, ", "))
 }
 
 // MaySpend reports whether the contract of a task permits spending.
