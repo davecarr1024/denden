@@ -48,6 +48,7 @@ func Implement[In, Out proto.Message](c contract.Contract[In, Out], name, versio
 	return Implementation{
 		offer: &taskv1.Offer{
 			Contract: c.Name, ContractVersion: c.Version, Implementation: name, ImplementationVersion: version,
+			Build: build.Commit(),
 		},
 		run: func(ctx context.Context, task *Task, input *anypb.Any) (*taskv1.FinishRequest, error) {
 			var in In
@@ -103,9 +104,7 @@ func NewWorker(name string, tasks taskv1connect.TaskServiceClient, log *slog.Log
 		if _, twice := w.runs[i.offer.Contract]; twice {
 			panic("two implementations of " + i.offer.Contract)
 		}
-		offer := proto.CloneOf(i.offer) // Workers may share an implementation.
-		offer.Build = build.Commit()
-		w.offers, w.runs[i.offer.Contract] = append(w.offers, offer), i
+		w.offers, w.runs[i.offer.Contract] = append(w.offers, i.offer), i
 	}
 	return w
 }

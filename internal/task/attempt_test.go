@@ -2,6 +2,8 @@ package task_test
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -634,6 +636,41 @@ func TestAWorkerThatNamesNoCommitStillFinishes(t *testing.T) {
 	s.Claim("job").Return(tt.Note("done"))
 	if got := s.Task("job").Attempts[0].Build; got != "" {
 		t.Errorf("the attempt names the commit %q, want none", got)
+	}
+}
+
+// An answer is kept whatever its worker says about itself. What is too long or
+// too much is dropped, so that records stay small.
+func TestARecordOfAWorkerIsBounded(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	long, fits := strings.Repeat("a", 201), strings.Repeat("a", 200)
+	s.Do(task.Claim{Task: "job", Worker: "ann", Offer: &taskv1.Offer{
+		Contract: writing + "Study", ContractVersion: 1, Implementation: "pen", ImplementationVersion: "1",
+		Build: strings.Repeat("b", 101),
+	}})
+	lease := &taskv1.Lease{Task: "job", Attempt: 1}
+	many := append([]string{long, fits}, slices.Repeat([]string{"m"}, 20)...)
+	usage := &taskv1.Usage{Microdollars: 7, Models: many, UnresolvedModels: []string{long}}
+	s.Do(task.ReportUsage{Lease: lease, Usage: usage})
+	s.Do(task.ReportUsage{Lease: lease, Usage: usage}) // The answer was lost.
+	s.Do(task.Finish{Request: &taskv1.FinishRequest{
+		Lease:          lease,
+		Result:         &taskv1.FinishRequest_Value{Value: tt.Pack(tt.Note("done"))},
+		UnpricedModels: &taskv1.Models{Models: []string{long, "n"}, UnresolvedModels: many},
+	}})
+
+	attempt := s.Task("job").Attempts[0]
+	kept := append([]string{fits}, slices.Repeat([]string{"m"}, 15)...)
+	if attempt.State != tt.AttemptSucceeded || attempt.Build != "unknown" {
+		t.Errorf("the attempt is %s and names the commit %q", attempt.State, attempt.Build)
+	}
+	if got := attempt.Usage; got.Microdollars != 7 || !slices.Equal(got.Models, kept) || got.UnresolvedModels != nil {
+		t.Errorf("usage = %v", got)
+	}
+	if got := attempt.UnpricedModels; !slices.Equal(got.Models, []string{"n"}) || !slices.Equal(got.UnresolvedModels, kept) {
+		t.Errorf("unpriced models = %v", got)
 	}
 }
 

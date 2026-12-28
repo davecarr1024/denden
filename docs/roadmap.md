@@ -60,8 +60,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    The command line runs outside the container. I can back up and restore Den
    locally and rehearse an upgrade.
 4. Before Den is used for real work, each attempt records the commit of the
-   program that ran it, the exact models that answered, as the provider names
-   them, and when its usage first arrived. A development copy says that its
+   program that ran it, the models that answered, as the provider names them and
+   with the exact version where it is known, and when its usage first arrived. A development copy says that its
    commit is not known.
 5. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once

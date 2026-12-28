@@ -246,19 +246,38 @@ func (h *home) expectVersion(commit string) {
 	}
 }
 
-// expectCommit waits for the worker to say that it was built from the commit
-// that was archived for its image. Every attempt records the same value.
+// expectCommit gives Den's worker a small task, and expects the stored attempt to
+// name the commit that was archived for the worker's image.
 func (h *home) expectCommit(commit string) {
 	h.t.Helper()
-	eventually.Within(h.t, time.Minute, "the worker to say its commit", func() error {
-		logs := h.docker("logs", h.project+"-worker-1")
-		for line := range strings.Lines(logs) {
-			if strings.Contains(line, `"msg":"working"`) && strings.Contains(line, `"commit":"`+commit+`"`) {
-				return nil
-			}
+	// A text of its own, so that no earlier result is reused.
+	key := "commit-" + strings.ToLower(rand.Text()[:8])
+	input, err := anypb.New(&driftv1.CompareRequest{Claims: &driftv1.Claims{
+		Claims: []*driftv1.Claim{{Project: "nobody/project", Heading: "Commit", Text: key}},
+	}})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
+		Key: key, Contract: "denden.drift.v1.DriftService.Compare", ContractVersion: 1, Input: input,
+	})); err != nil {
+		h.t.Fatalf("submit: %v", err)
+	}
+	var task *taskv1.Task
+	eventually.Within(h.t, time.Minute, "the worker to complete a task", func() error {
+		response, err := tasks.Get(h.t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: key}))
+		if err != nil {
+			return err
 		}
-		return fmt.Errorf("the worker does not say that it was built from %s:\n%s", commit, logs)
+		if task = response.Msg.Task; task.State != taskv1.State_STATE_SUCCEEDED {
+			return fmt.Errorf("the task is %s", task.State)
+		}
+		return nil
 	})
+	if len(task.Attempts) != 1 || task.Attempts[0].Build != commit {
+		h.t.Fatalf("the attempts are %v, want one by a worker built from %s", task.Attempts, commit)
+	}
 }
 
 // Starting a Den takes long, so two of them go through everything: one that is

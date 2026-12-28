@@ -323,9 +323,12 @@ retired view, if there was one.
   people and does not identify its code.
 - **What did the work.** A worker says in each offer which commit its program
   was built from, and the attempt keeps it. A development build says `unknown`.
-  Usage names the models that answered as the provider names them. A name that
-  was asked for and could not be resolved to an exact model is kept apart, as an
-  alias, and never counts as a model.
+  Usage names the models that answered as they are reported. A name counts as an
+  exact version only if the provider gives a canonical name for it or it ends in
+  the date of a snapshot. Other names are kept apart, as of a version that is not
+  known. What Claude Code reports of this has not been confirmed by a live run.
+  An answer whose cost is not known still names its models. The server drops
+  what is too long or too much in these records, and keeps the answer.
   V1 allows only repositories that are already public.
 
 ## V1 Shape

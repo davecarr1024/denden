@@ -45,7 +45,8 @@ in Chrome. It uses `curl` and `xdg-open` and also works on a Linux desktop.
 install -Dm644 scripts/den.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/denden-den.desktop"
 ```
 
-Run Den itself from a checkout with `scripts/den.sh`:
+Run Den itself from a checkout with `scripts/den.sh`. `up` runs the checkout's
+copy of the script, so bring the checkout up to date first:
 
 ```sh
 scripts/den.sh up               # start it, or upgrade it to the newest main

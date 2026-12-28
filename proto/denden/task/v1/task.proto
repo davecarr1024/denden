@@ -122,6 +122,15 @@ message Attempt {
   string build = 13;
   // When usage first arrived. A report that repeats it does not change this.
   google.protobuf.Timestamp usage_reported_at = 14;
+  // The models that answered, if the cost is not known, so that there is no
+  // usage to name them.
+  Models unpriced_models = 15;
+}
+
+// Models names the models that answered, as the fields of Usage do.
+message Models {
+  repeated string models = 1;
+  repeated string unresolved_models = 2;
 }
 
 enum AttemptState {
@@ -139,11 +148,12 @@ message Usage {
   int64 microdollars = 1;
   int64 input_tokens = 2;
   int64 output_tokens = 3;
-  // The exact models that answered, as their provider names them, sorted. Empty
-  // if no model was asked or the program did not say.
+  // The models whose exact version is known, sorted: the provider gave a
+  // canonical name, or the name ends in the date of a snapshot. Empty if no model
+  // was asked or the program did not say.
   repeated string models = 4;
-  // Names that answered but could not be resolved to an exact model, such as an
-  // alias from the settings, which can move to another model. Sorted.
+  // The other names that answered, as reported, sorted. Their exact version is
+  // not known.
   repeated string unresolved_models = 5;
 }
 
@@ -205,6 +215,8 @@ message FinishRequest {
     // Nothing broke, but the work must wait. This uses up no attempt.
     Postponement postpone = 6;
   }
+  // What Attempt.unpriced_models records.
+  Models unpriced_models = 7;
 }
 
 message Postponement {

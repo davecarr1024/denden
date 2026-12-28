@@ -17,8 +17,9 @@ type Model interface {
 	// MaxMicrodollars is the most that one answer may cost.
 	MaxMicrodollars() int64
 	// Ask returns the answer and what it cost. The cost is meaningful even if
-	// there is an error, and nil if it is not known.
-	Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, error)
+	// there is an error, and nil if it is not known. Then the models that
+	// answered are returned apart, if the model says which they were.
+	Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error)
 }
 
 const instructions = `You compare what a written record claims about some software projects with facts
@@ -73,7 +74,7 @@ func askModel(ctx context.Context, t *work.Task, m Model, in *driftv1.CompareReq
 		}
 		return work.Return(&driftv1.Findings{})
 	}
-	reply, usage, err := m.Ask(ctx, question(in), answerSchema)
+	reply, usage, unpriced, err := m.Ask(ctx, question(in), answerSchema)
 	if usage != nil {
 		if reportErr := t.ReportUsage(ctx, usage); reportErr != nil {
 			return none, fmt.Errorf("report usage: %w", reportErr)
@@ -97,7 +98,8 @@ func askModel(ctx context.Context, t *work.Task, m Model, in *driftv1.CompareReq
 		claim := claims[c.Claim-1]
 		found.Findings = append(found.Findings, &driftv1.Finding{Project: claim.Project, Claim: claim, Contradiction: c.FactsShow})
 	}
-	return work.Return(found)
+	result, err := work.Return(found)
+	return result.AnsweredBy(unpriced), err
 }
 
 // question writes out everything that the model is shown.

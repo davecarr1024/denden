@@ -70,10 +70,10 @@ type output struct {
 	ModelUsage json.RawMessage `json:"modelUsage"`
 }
 
-// models returns the names of the exact models that answered, and apart from
-// them the names that could not be resolved to one, both sorted. The shape of
-// modelUsage and the form of its names are unconfirmed: no real answer that
-// has it was recorded.
+// models returns the names of the models that answered: those whose exact
+// version is known, and apart from them the others, both sorted. What the
+// installed program really puts in modelUsage is unconfirmed: no live answer
+// that has it was recorded.
 func (o output) models() (exact, unresolved []string) {
 	var used map[string]json.RawMessage
 	if json.Unmarshal(o.ModelUsage, &used) != nil {
@@ -83,14 +83,16 @@ func (o output) models() (exact, unresolved []string) {
 		var model struct {
 			CanonicalModel string `json:"canonicalModel"`
 		}
-		// An entry may be keyed by an alias, which can move to another model.
-		// Then only the canonical name says which it was.
-		if !exactModel(name) && json.Unmarshal(entry, &model) == nil && exactModel(model.CanonicalModel) {
-			name = model.CanonicalModel
+		if json.Unmarshal(entry, &model) != nil {
+			model.CanonicalModel = ""
 		}
+		// A dated name says more than any other. Otherwise only the provider can
+		// say which version a name stood for.
 		switch {
-		case exactModel(name):
+		case snapshot.MatchString(name):
 			exact = append(exact, name)
+		case model.CanonicalModel != "":
+			exact = append(exact, model.CanonicalModel)
 		case name != "":
 			unresolved = append(unresolved, name)
 		}
@@ -100,22 +102,17 @@ func (o output) models() (exact, unresolved []string) {
 	return slices.Compact(exact), unresolved
 }
 
-// exactModel reports whether a name is a model's own, judged by its form: it
-// begins with claude-, which an alias such as sonnet does not, and does not end
-// in -latest, which names whichever model is newest. A claude- name without a
-// date is taken as the provider reports it.
-func exactModel(name string) bool {
-	return strings.HasPrefix(name, "claude-") && !strings.HasSuffix(name, "-latest")
-}
+// snapshot matches a name that ends in the date of a snapshot of a model.
+var snapshot = regexp.MustCompile(`[-@]20\d{6}$`)
 
 // Ask sends a question and returns an answer that has the given JSON schema.
 // The program gets no tools, settings, or files: only the question.
-func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, error) {
+func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error) {
 	ctx, cancel := context.WithTimeout(ctx, answerLimit)
 	defer cancel()
 	home, err := os.MkdirTemp("", "denden-claude-")
 	if err != nil {
-		return nil, &taskv1.Usage{}, fmt.Errorf("prepare to run Claude Code: %w", err)
+		return nil, &taskv1.Usage{}, nil, fmt.Errorf("prepare to run Claude Code: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(home) }()
 
@@ -131,20 +128,22 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage,
 	command.Stdout, command.Stderr = &stdout, &stderr
 	runErr := command.Run()
 	if command.ProcessState == nil {
-		return nil, &taskv1.Usage{}, fmt.Errorf("start Claude Code: %w", runErr)
+		return nil, &taskv1.Usage{}, nil, fmt.Errorf("start Claude Code: %w", runErr)
 	}
 
 	var out output
 	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
 		if ctx.Err() != nil {
-			return nil, nil, context.Cause(ctx)
+			return nil, nil, nil, context.Cause(ctx)
 		}
-		return nil, nil, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), lastLine(stderr.String()))
+		return nil, nil, nil, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), lastLine(stderr.String()))
 	}
 	if out.TotalCostUSD == nil {
 		// The cost is not known, even if no tokens are reported: a recorded
 		// answer over its budget says that it used none, and what it cost.
-		return out.StructuredOutput, nil, out.failure()
+		models := &taskv1.Models{}
+		models.Models, models.UnresolvedModels = out.models()
+		return out.StructuredOutput, nil, models, out.failure()
 	}
 	usage := &taskv1.Usage{
 		Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),
@@ -152,7 +151,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage,
 		OutputTokens: out.Usage.OutputTokens,
 	}
 	usage.Models, usage.UnresolvedModels = out.models()
-	return out.StructuredOutput, usage, out.failure()
+	return out.StructuredOutput, usage, nil, out.failure()
 }
 
 var noLogin = regexp.MustCompile(`(?i)not logged in|run /login`)

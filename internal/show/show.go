@@ -90,12 +90,16 @@ func Commit(a *taskv1.Attempt) string {
 	return drift.OneLine(short)
 }
 
-// Models names the models that answered in an attempt, and says which names are
-// only aliases.
+// Models names the models that answered in an attempt, and says of which the
+// exact version is not known.
 func Models(a *taskv1.Attempt) string {
-	names := slices.Clone(a.Usage.GetModels())
-	for _, name := range a.Usage.GetUnresolvedModels() {
-		names = append(names, name+" (alias; exact model not known)")
+	exact, unresolved := a.Usage.GetModels(), a.Usage.GetUnresolvedModels()
+	if a.Usage == nil {
+		exact, unresolved = a.UnpricedModels.GetModels(), a.UnpricedModels.GetUnresolvedModels()
+	}
+	names := slices.Clone(exact)
+	for _, name := range unresolved {
+		names = append(names, name+" (exact version not known)")
 	}
 	if len(names) == 0 {
 		return "-"
