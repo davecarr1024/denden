@@ -57,7 +57,7 @@ func (f *flaky) History(context.Context, *connect.Request[taskv1.HistoryRequest]
 
 func open(tasks taskv1connect.TaskServiceClient, path string) (*httptest.ResponseRecorder, *servertest.Logs) {
 	logs, answer := &servertest.Logs{}, httptest.NewRecorder()
-	pages.Handler(tasks, "denden", logs.Logger()).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, path, nil))
+	pages.Handler(tasks, "denden", "Den", logs.Logger()).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, path, nil))
 	return answer, logs
 }
 
@@ -69,6 +69,9 @@ func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 			want := http.StatusServiceUnavailable
 			if failAt == 0 {
 				want = http.StatusOK
+			}
+			if !strings.Contains(answer.Body.String(), " · Den</title>") {
+				t.Errorf("%s with failing call %d lost the name of the server", path, failAt)
 			}
 			if answer.Code != want || strings.Contains(answer.Body.String(), "secret") {
 				t.Errorf("%s with failing call %d = %d %s, want %d and no detail", path, failAt, answer.Code, answer.Body, want)
@@ -101,7 +104,7 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 		}
 	}
 	answer := httptest.NewRecorder()
-	pages.Handler(&flaky{}, "denden", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
+	pages.Handler(&flaky{}, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
 	if answer.Code != http.StatusMethodNotAllowed {
 		t.Errorf("a POST gave %d, want it refused", answer.Code)
 	}

@@ -142,7 +142,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledge.NewService(pool, log), options))
 	server.Handle(viewv1connect.NewViewServiceHandler(view.NewService(pool, log), options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
-	server.Handle("/", pages.Handler(tasks, cfg.Command, log))
+	server.Handle("/", pages.Handler(tasks, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

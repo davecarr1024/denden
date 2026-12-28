@@ -193,6 +193,18 @@ rebuilding what was known. I remain the one who decides what is worth doing. (§
 
 ## Seeing It
 
+- **Den.** A bear’s cave, or a little basement bar in Osaka. A place I can
+  drop into at any time. The pages use light mode. *V2*
+- **Several ways to see the same work.** An overview, active tasks, questions
+  waiting for me, the graphical world and a knowledge explorer. All have the
+  same text box in a banner at the top. I can move between them while writing.
+  *Overview and task pages in V2, the other views and input later*
+- **What I was looking at.** I read a failed attempt, follow a link to a piece
+  of knowledge, and type “Did this cause that failure?” Denden should know which
+  two things I mean. Keep a short list of recent views in this tab, recording
+  the item and version I actually saw. Refreshing the page adds nothing. When
+  I send the question, let me see and remove the references that go with it.
+  If two failures fit, ask me which one. *Open*
 - **Project, graph, knowledge, view, and resource pages.** The graph with its
   longest path; knowledge with its versions and sources; views with their use;
   machines with their load. (§18) *Overview and tasks in V2, projects in V4,
@@ -223,7 +235,7 @@ rebuilding what was known. I remain the one who decides what is worth doing. (§
   rights. (§19) *V3*
 - **Stopping and recovering without the scheduler.** A way to halt Denden,
   inspect it, and restore it that works when Denden does not. (*post-V1*)
-  *`home.sh restore` in V2, then open*
+  *`den.sh restore` in V2, then open*
 - **Backup as ordinary work:** scheduled and budgeted, with a list of what it
   holds, the last one that was tested, and a stated limit on what may be lost
   and for how long. It covers large values too, once they exist. (*post-V1*) *A

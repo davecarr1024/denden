@@ -51,8 +51,8 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			"names, contracts for a person, and the shortest lease",
-			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.Lease: "100ms"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{"server", "home"}, HumanContracts: []string{"a.B", "c.D"}, Lease: 100 * time.Millisecond},
+			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.Instance: "Den", config.Lease: "100ms"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{"server", "home"}, HumanContracts: []string{"a.B", "c.D"}, Instance: "Den", Lease: 100 * time.Millisecond},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

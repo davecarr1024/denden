@@ -22,6 +22,8 @@ const (
 	DatabaseURLFile = "DENDEN_DATABASE_URL_FILE"
 	// ListenAddr names the address the service listens on.
 	ListenAddr = "DENDEN_LISTEN_ADDR"
+	// Instance names this copy in the browser.
+	Instance = "DENDEN_INSTANCE"
 	// ServerNames names the hosts, besides localhost, under which clients reach
 	// the service, separated by commas. If ListenAddr has a name, it belongs here
 	// too, for the health check.
@@ -50,9 +52,9 @@ const (
 	// them to run.
 	Command = "DENDEN_COMMAND"
 
-	// HomeURL is where people's commands go unless told otherwise: Home, as
-	// scripts/home.sh starts it.
-	HomeURL = "http://localhost:7373"
+	// DenURL is where people's commands go unless told otherwise: Den, as
+	// scripts/den.sh starts it.
+	DenURL = "http://localhost:7373"
 
 	defaultListenAddr = "127.0.0.1:8080"
 	defaultCommand    = "denden"
@@ -68,6 +70,7 @@ const (
 
 // Config holds the settings of a Denden server.
 type Config struct {
+	Instance       string
 	DatabaseURL    string
 	ListenAddr     string
 	ServerNames    []string
@@ -95,7 +98,7 @@ type Client struct {
 
 // LoadClient reads the configuration of a command line through getenv.
 func LoadClient(getenv func(string) string) (Client, error) {
-	server, err := loadServerURL(func(key string) string { return cmp.Or(getenv(key), HomeURL) })
+	server, err := loadServerURL(func(key string) string { return cmp.Or(getenv(key), DenURL) })
 	if err != nil {
 		return Client{}, err
 	}
@@ -178,6 +181,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return Config{
+		Instance:    getenv(Instance),
 		DatabaseURL: databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), HumanContracts: list(getenv(HumanContracts)),
 	}, nil

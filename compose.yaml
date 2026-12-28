@@ -3,7 +3,7 @@
 # The server gets a free port on this machine, so that it can be scaled and
 # several projects can run at once. Find it with: docker compose port server 8080
 #
-# scripts/home.sh runs the same file as Home, the copy that I rely on, with a
+# scripts/den.sh runs the same file as Den, the copy that I rely on, with a
 # fixed port and an image of its own, and starts it again with the machine.
 
 x-database-url: &database-url
@@ -57,6 +57,7 @@ services:
       # For the commands that people run inside this container.
       DENDEN_SERVER_URL: http://localhost:8080
       DENDEN_PERSON: ${USER:-person}
+      DENDEN_INSTANCE: ${DENDEN_INSTANCE:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
     ports:

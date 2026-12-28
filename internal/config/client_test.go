@@ -40,11 +40,11 @@ func TestClaudeSettings(t *testing.T) {
 	}
 }
 
-func TestCommandsGoHomeUnlessToldOtherwise(t *testing.T) {
+func TestCommandsGoToDenUnlessToldOtherwise(t *testing.T) {
 	t.Parallel()
 	got, err := config.LoadClient(func(string) string { return "" })
 	if err != nil || got.ServerURL != "http://localhost:7373" || got.Command != "DENDEN_SERVER_URL=http://localhost:7373 denden" {
-		t.Errorf("client is %+v, %v; want it to use Home", got, err)
+		t.Errorf("client is %+v, %v; want it to use Den", got, err)
 	}
 	if _, err := config.LoadWorker(func(string) string { return "" }); err == nil {
 		t.Error("a worker without a server used some other one")

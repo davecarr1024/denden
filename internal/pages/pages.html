@@ -3,12 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{text .Title}}</title>
+<title>{{text .Title}}{{with .Instance}} · {{text .}}{{end}}</title>
 <link rel="stylesheet" href="/static/denden.css">
 <script src="/static/live.js" defer></script>
 </head>
-{{/* Dark until the script runs, because nothing else would ever put a light out. */}}<body class="old">
-<header><a class="name" href="/">denden</a><p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p><p id="old" role="status">Not live: this page is not being refreshed.</p></header>
+{{/* Keep the lamps off until the script can tell how old the facts are. */}}<body class="old">
+<header>
+<a class="name" href="/" aria-label="Denden overview{{with .Instance}} · {{text .}}{{end}}">
+<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
+  <rect width="36" height="36" rx="10" fill="currentColor"/>
+  <g fill="#fff5df">
+    <circle cx="9" cy="11" r="4"/><circle cx="27" cy="11" r="4"/>
+    <path d="M6 21a12 12 0 1 1 24 0v2c0 8-24 8-24 0Z"/>
+  </g>
+  <g fill="currentColor">
+    <circle cx="12.5" cy="18" r="1.6"/><circle cx="23.5" cy="18" r="1.6"/>
+    <path d="M15 21q3-1.5 6 0c0 4-6 4-6 0Z"/>
+  </g>
+</svg>
+denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
+<p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p>
+<p id="old" role="status">Not live: this page is not being refreshed.</p>
+</header>
 <main>
 {{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>

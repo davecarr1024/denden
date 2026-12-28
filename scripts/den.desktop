@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Den
+Comment=Open Denden on this machine
+Icon=web-browser
+Terminal=false
+# Starting a Linux app on ChromeOS may start Linux itself. Wait for the server
+# and database, then open the page even on timeout so failures are visible.
+Exec=sh -c "curl -qfs --noproxy localhost --max-time 2 --retry 60 --retry-connrefused --retry-delay 1 --retry-max-time 60 --output /dev/null http://localhost:7373/readyz; exec xdg-open http://localhost:7373/"
+Categories=Utility;

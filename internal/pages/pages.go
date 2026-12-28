@@ -42,9 +42,9 @@ var templates = template.Must(template.New("").Funcs(template.FuncMap{
 }).Parse(source))
 
 // Handler serves the overview at / and a task at /task?id=ID. The command is how
-// people call this program.
-func Handler(tasks taskv1connect.TaskServiceClient, command string, log *slog.Logger) http.Handler {
-	p := pages{tasks: tasks, command: command, log: log}
+// people call this program. The instance names the running copy.
+func Handler(tasks taskv1connect.TaskServiceClient, command, instance string, log *slog.Logger) http.Handler {
+	p := pages{tasks: tasks, command: command, instance: instance, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show(p.overview))
 	mux.HandleFunc("GET /task", p.show(p.task))
@@ -70,15 +70,17 @@ func guard(next http.Handler) http.Handler {
 }
 
 type pages struct {
-	tasks   taskv1connect.TaskServiceClient
-	command string
-	log     *slog.Logger
+	tasks    taskv1connect.TaskServiceClient
+	command  string
+	instance string
+	log      *slog.Logger
 }
 
 // page is what a template shows.
 type page struct {
-	Title  string
-	ReadAt *timestamppb.Timestamp
+	Instance string
+	Title    string
+	ReadAt   *timestamppb.Timestamp
 	// Name chooses the template of the content.
 	Name    string
 	Content any
@@ -96,6 +98,7 @@ func (p pages) show(build func(context.Context, *http.Request) (page, error)) ht
 				made, status = page{Title: "Not found", Problem: "There is no such task."}, http.StatusNotFound
 			}
 		}
+		made.Instance = p.instance
 		var b bytes.Buffer
 		if err := templates.ExecuteTemplate(&b, "page", made); err != nil {
 			p.log.ErrorContext(r.Context(), "a page could not be written", "error", err)
