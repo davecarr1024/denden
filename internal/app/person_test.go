@@ -120,7 +120,7 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 		got = append(got, o.Contract[strings.LastIndex(o.Contract, ".")+1:]+" by "+o.Implementation)
 	}
 	slices.Sort(got)
-	if want := []string{"FixChange by claude-code/haiku", "WriteChange by claude-code/haiku"}; !slices.Equal(got, want) {
+	if want := []string{"FixChange by claude-code/haiku", "SecondOpinion by claude-code/haiku", "WriteChange by claude-code/haiku"}; !slices.Equal(got, want) {
 		t.Errorf("the worker offers %q, want %q", got, want)
 	}
 }

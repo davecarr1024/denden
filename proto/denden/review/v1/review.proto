@@ -50,6 +50,17 @@ service ReviewService {
       effects: [EFFECT_SPEND_MONEY]
     };
   }
+  // SecondOpinion looks for defects too, by another provider than FindDefects, so
+  // that no change is judged only by the provider that wrote it. Every finding
+  // names a file of the material.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc SecondOpinion(SecondOpinionRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
   // CombineFindings puts two lists together and leaves out nothing.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -114,6 +125,10 @@ message FindSimplificationsRequest {
   Material material = 1;
 }
 
+message SecondOpinionRequest {
+  Material material = 1;
+}
+
 message CombineFindingsRequest {
   Findings defects = 1;
   Findings simplifications = 2;
@@ -138,6 +153,7 @@ message Finding {
   // A file of the material.
   string file = 2;
   string problem = 3;
-  // Which kind of review found it: "defects" or "simplifications".
+  // Which kind of review found it: "defects",
+  // "simplifications", or "second opinion".
   string source = 4;
 }

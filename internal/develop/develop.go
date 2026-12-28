@@ -22,7 +22,7 @@ import (
 )
 
 const (
-	version = "v2"
+	version = "v3"
 
 	defaultRounds = 3
 	// maxRounds is how many rounds fit into a tree of tasks, which each round
@@ -217,16 +217,31 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
-// reviewHead has a head reviewed. A review that fails, such as for its size, is no
-// reason to lose the change.
+// reviewHead has a head reviewed, and asks another provider for a second opinion.
+// If one of them fails, such as for the size of the change, what the other found
+// still counts. No failure of a review is a reason to lose the change.
 func reviewHead(ctx context.Context, t *work.Task, head *changev1.Head) (*changev1.Reviewed, error) {
 	p := work.NewPlan(ctx, t)
-	asked := work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: &reviewv1.Change{
+	change := &reviewv1.Change{
 		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
-	}})
-	found, err := work.Outcome(p, asked)
-	if failed(err) {
-		return &changev1.Reviewed{Skipped: err.Error()}, nil
 	}
-	return &changev1.Reviewed{Findings: found.GetFindings()}, err
+	material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
+	asked := []work.Handle[*reviewv1.Findings]{
+		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change}),
+		work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material)),
+	}
+	reviewed := &changev1.Reviewed{}
+	var skipped []string
+	for _, one := range asked {
+		found, err := work.Outcome(p, one)
+		switch {
+		case failed(err):
+			skipped = append(skipped, err.Error())
+		case err != nil:
+			return nil, err
+		}
+		reviewed.Findings = append(reviewed.Findings, found.GetFindings()...)
+	}
+	reviewed.Skipped = strings.Join(skipped, "\n")
+	return reviewed, nil
 }
