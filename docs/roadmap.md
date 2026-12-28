@@ -447,6 +447,9 @@ Delivered:
 4. `worktest`, which runs workers against real or simulated schedulers, and
    container tests of the proof: a killed worker, a paused worker, and a killed
    server.
+5. A test holds a retirement open across a claim. The task keeps its answer,
+   but the attempt that missed the retirement stores no view, and neither does
+   a later attempt that gets its children back.
 
 ### Layer 4c: Models And Humans
 

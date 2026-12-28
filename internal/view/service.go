@@ -77,8 +77,7 @@ func (s *Service) PutView(ctx context.Context, req *connect.Request[viewv1.PutVi
 	if err := value.CheckText("the producer", req.Msg.Producer.Implementation, req.Msg.Producer.Version); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
-	stored, existed, err := put(ctx, s.pool, d, input, output, req.Msg.Producer,
-		func(latest int64, _ *time.Time) bool { return latest == req.Msg.RetiredView })
+	stored, existed, err := put(ctx, s.pool, d, input, output, req.Msg.Producer, req.Msg.RetiredView)
 	if errors.Is(err, errWithdrawn) {
 		return nil, connect.NewError(connect.CodeAborted, err)
 	}
@@ -91,9 +90,9 @@ func (s *Service) PutView(ctx context.Context, req *connect.Request[viewv1.PutVi
 var errWithdrawn = errors.New("a matching view was retired since you looked: look again")
 
 // put stores a value or returns the one that is already there. It returns
-// errWithdrawn if the caller does not accept the latest retirement of a matching
-// view, given as the view's ID and time, or zero and nil if there is none.
-func put(ctx context.Context, db database, d contract.Definition, input, output *anypb.Any, by *viewv1.Producer, accept func(int64, *time.Time) bool) (v *viewv1.View, existed bool, err error) {
+// errWithdrawn if a different matching view has been retired since the caller
+// looked. A caller that saw no retirement passes zero.
+func put(ctx context.Context, db database, d contract.Definition, input, output *anypb.Any, by *viewv1.Producer, retiredView int64) (v *viewv1.View, existed bool, err error) {
 	question := fingerprint(d, input)
 	err = pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		// The no-op update locks an existing row and makes the statement return
@@ -114,11 +113,10 @@ func put(ctx context.Context, db database, d contract.Definition, input, output 
 		// The insert may have waited for a retirement, which only a new
 		// statement is sure to see.
 		var latest int64
-		var at *time.Time
 		err = tx.QueryRow(ctx, `
-			SELECT coalesce(max(id), 0), max(retired_at) FROM views
-			WHERE fingerprint = $1 AND retired_at IS NOT NULL`, question).Scan(&latest, &at)
-		if err == nil && !accept(latest, at) {
+			SELECT coalesce(max(id), 0) FROM views
+			WHERE fingerprint = $1 AND retired_at IS NOT NULL`, question).Scan(&latest)
+		if err == nil && latest != retiredView {
 			err = errWithdrawn
 		}
 		return err
@@ -277,12 +275,12 @@ func latest(ctx context.Context, db database, d contract.Definition, input *anyp
 // view answers the same question yet. It stores nothing for a version of a
 // contract that this program does not have, or if a matching view was retired
 // since the work began, because the new value may have the same fault.
-func Offer(ctx context.Context, db database, name string, version int32, input, output *anypb.Any, by *viewv1.Producer, began time.Time) error {
+func Offer(ctx context.Context, db database, name string, version int32, input, output *anypb.Any, by *viewv1.Producer, retiredView int64) error {
 	d, ok := reusable(name)
 	if !ok || d.Version != version {
 		return nil
 	}
-	_, _, err := put(ctx, db, d, input, output, by, func(_ int64, at *time.Time) bool { return at == nil || at.Before(began) })
+	_, _, err := put(ctx, db, d, input, output, by, retiredView)
 	if errors.Is(err, errWithdrawn) {
 		return nil
 	}

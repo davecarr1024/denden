@@ -124,7 +124,7 @@ func request(t *taskv1.Task) *taskv1.Task {
 func start(a *taskv1.Attempt) *taskv1.Attempt {
 	return &taskv1.Attempt{
 		Number: a.Number, Worker: a.Worker, Implementation: a.Implementation, ImplementationVersion: a.ImplementationVersion,
-		StartedAt: a.StartedAt, ReservedMicrodollars: a.ReservedMicrodollars,
+		StartedAt: a.StartedAt, RetiredView: a.RetiredView, ReservedMicrodollars: a.ReservedMicrodollars,
 	}
 }
 
