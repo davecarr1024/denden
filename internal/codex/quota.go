@@ -101,8 +101,10 @@ func (c CLI) askAppServer(ctx context.Context) (reply, error) {
 	return reply{}, errors.New("the program ended without an answer")
 }
 
-// windows returns every window of every limit. A window without a number is left
-// out, and a plan that says it is used up has one that is full.
+// windows returns every window of every limit. A plan that says it is used up
+// has one that is full. Otherwise, if a window that is there has no number, how
+// full the plan is is not known, and no window is returned. A limit need not
+// have both windows.
 func (r reply) windows() []model.Window {
 	limits := r.Result.ByID
 	if len(limits) == 0 && r.Result.Limit != nil {
@@ -110,10 +112,15 @@ func (r reply) windows() []model.Window {
 	}
 	var windows []model.Window
 	usedUp := r.Result.Allowed != nil && !*r.Result.Allowed
+	unknown := false
 	for _, l := range limits {
 		usedUp = usedUp || l.Reached != nil || l.SpendControlReached != nil && *l.SpendControlReached
 		for _, w := range []*window{l.Primary, l.Secondary} {
-			if w == nil || w.UsedPercent == nil {
+			if w == nil {
+				continue
+			}
+			if w.UsedPercent == nil {
+				unknown = true
 				continue
 			}
 			known := model.Window{UsedPercent: *w.UsedPercent}
@@ -123,8 +130,11 @@ func (r reply) windows() []model.Window {
 			windows = append(windows, known)
 		}
 	}
-	if usedUp {
+	switch {
+	case usedUp:
 		windows = append(windows, model.Window{UsedPercent: 100})
+	case unknown:
+		return nil
 	}
 	return windows
 }

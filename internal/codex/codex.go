@@ -182,8 +182,10 @@ type said struct {
 	inputTokens, outputTokens int64
 }
 
-// acting are the kinds of items that show that the program did something.
-var acting = map[string]bool{"command_execution": true, "file_change": true, "mcp_tool_call": true, "web_search": true}
+// harmless are the kinds of items that show nothing done: what was said or
+// thought, a warning, and a call of a tool that was refused. Any other kind, also
+// one that is not known yet, counts as a tool that was used.
+var harmless = map[string]bool{"agent_message": true, "reasoning": true, "error": true, "tool_call": true}
 
 // read reads the events, one JSON object on each line. Lines that are something
 // else are passed over.
@@ -209,12 +211,12 @@ func read(events []byte) said {
 			continue
 		}
 		switch event.Type {
-		case "item.completed":
-			if event.Item.Type == "agent_message" {
-				s.message = event.Item.Text
-			}
-			if acting[event.Item.Type] {
+		case "item.started", "item.updated", "item.completed":
+			if !harmless[event.Item.Type] {
 				s.acted = event.Item.Type
+			}
+			if event.Type == "item.completed" && event.Item.Type == "agent_message" {
+				s.message = event.Item.Text
 			}
 		case "turn.completed":
 			s.completed = true

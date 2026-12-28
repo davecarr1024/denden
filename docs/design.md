@@ -481,8 +481,8 @@ The login is never put in this repository or in GitHub's checks.
 **The plan ceiling.** A plan is shared with its owner's other work, so before
 Codex is asked, its program is asked how full each window of the plan is, which
 uses none of it. At the ceiling, 80% unless a worker is given another and never
-above 90%, the task waits until the window resets. It also waits if the program
-cannot say. One answer can still pass the ceiling after the check. The worker
+above 90%, the task waits until the window resets, and the plan is read again at
+least every hour. It also waits if the program cannot say how full a window is. One answer can still pass the ceiling after the check. The worker
 setting `DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a
 worker asks Codex.
 

@@ -22,8 +22,9 @@ func TestAPlanHasRoomOnlyUnderItsCeiling(t *testing.T) {
 		waiting string
 	}{
 		"room":             {[]model.Window{window(0, time.Hour), window(79, time.Hour)}, 0, ""},
-		"at the ceiling":   {[]model.Window{window(80, time.Hour)}, time.Hour, full},
-		"the later reset":  {[]model.Window{window(95, 48*time.Hour), window(90, time.Hour), window(1, 99*time.Hour)}, 48 * time.Hour, full},
+		"at the ceiling":   {[]model.Window{window(80, time.Minute)}, time.Minute, full},
+		"the later reset":  {[]model.Window{window(95, 40*time.Minute), window(90, time.Minute), window(1, 50*time.Minute)}, 40 * time.Minute, full},
+		"a far reset":      {[]model.Window{window(95, 48*time.Hour)}, time.Hour, full},
 		"reset is past":    {[]model.Window{window(99, -time.Hour)}, 30 * time.Minute, full},
 		"reset is unknown": {[]model.Window{{UsedPercent: 99}}, 30 * time.Minute, full},
 		"nothing known":    {nil, 30 * time.Minute, "the made-up plan to say how full it is"},

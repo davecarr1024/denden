@@ -8,9 +8,15 @@ import (
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-// windowDelay is how long a task waits if it is not known when a plan has room
-// again.
-const windowDelay = 30 * time.Minute
+const (
+	// windowDelay is how long a task waits if it is not known when a plan has
+	// room again.
+	windowDelay = 30 * time.Minute
+	// longestDelay is the longest a task waits before the plan is read again,
+	// which costs nothing. The plan may free up, the ceiling may be raised, and
+	// a reset time may be wrong.
+	longestDelay = time.Hour
+)
 
 // Window is one period of a subscription plan, and how much of it is used, by
 // Denden and by everything else that uses the plan.
@@ -22,8 +28,9 @@ type Window struct {
 }
 
 // Room returns nil if every window of a plan is under the ceiling, in percent.
-// Otherwise it returns a *work.Postponement until the full windows reset. With
-// no window, how full the plan is is not known, and that is not room.
+// Otherwise it returns a *work.Postponement until the full windows reset, but
+// for no longer than an hour, after which the plan is read again. With no
+// window, how full the plan is is not known, and that is not room.
 func Room(plan string, windows []Window, ceiling int, now time.Time) error {
 	if len(windows) == 0 {
 		return &work.Postponement{Delay: windowDelay, WaitingFor: "the " + plan + " to say how full it is"}
@@ -41,7 +48,7 @@ func Room(plan string, windows []Window, ceiling int, now time.Time) error {
 		delay = max(delay, wait)
 	}
 	return &work.Postponement{
-		Delay:      delay,
+		Delay:      min(delay, longestDelay),
 		WaitingFor: fmt.Sprintf("the %s to refresh, because Denden stops at %d%%", plan, ceiling),
 	}
 }
