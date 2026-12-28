@@ -985,7 +985,10 @@ type Developed struct {
 	//	*Developed_Stopped_
 	End isDeveloped_End `protobuf_oneof:"end"`
 	// What was said about that head, if it passed. Its findings are still open.
-	Reviewed      *Reviewed `protobuf:"bytes,5,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
+	Reviewed *Reviewed `protobuf:"bytes,5,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
+	// Why the round after that head failed, if it did. It is empty if that round
+	// ended with a verdict.
+	RepairFailed  string `protobuf:"bytes,6,opt,name=repair_failed,json=repairFailed,proto3" json:"repair_failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1064,6 +1067,13 @@ func (x *Developed) GetReviewed() *Reviewed {
 		return x.Reviewed
 	}
 	return nil
+}
+
+func (x *Developed) GetRepairFailed() string {
+	if x != nil {
+		return x.RepairFailed
+	}
+	return ""
 }
 
 type isDeveloped_End interface {
@@ -1151,13 +1161,14 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x0fNextStepRequest\x12@\n" +
 	"\adevelop\x18\x01 \x01(\v2&.denden.change.v1.DevelopChangeRequestR\adevelop\x12-\n" +
 	"\x05patch\x18\x02 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
-	"\achecked\x18\x03 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"\xf6\x02\n" +
+	"\achecked\x18\x03 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"\x9b\x03\n" +
 	"\tDeveloped\x123\n" +
 	"\achecked\x18\x01 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12\x16\n" +
 	"\x06rounds\x18\x02 \x01(\x05R\x06rounds\x12B\n" +
 	"\fpull_request\x18\x03 \x01(\v2\x1d.denden.change.v1.PullRequestH\x00R\vpullRequest\x12?\n" +
 	"\astopped\x18\x04 \x01(\x0e2#.denden.change.v1.Developed.StoppedH\x00R\astopped\x126\n" +
-	"\breviewed\x18\x05 \x01(\v2\x1a.denden.change.v1.ReviewedR\breviewed\"X\n" +
+	"\breviewed\x18\x05 \x01(\v2\x1a.denden.change.v1.ReviewedR\breviewed\x12#\n" +
+	"\rrepair_failed\x18\x06 \x01(\tR\frepairFailed\"X\n" +
 	"\aStopped\x12\x17\n" +
 	"\x13STOPPED_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13STOPPED_ROUND_LIMIT\x10\x01\x12\x1b\n" +

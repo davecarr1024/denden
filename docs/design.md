@@ -555,8 +555,9 @@ elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 
 **It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
 head passed the check: the latest one that did is opened, whatever became of the repairs
-after it, because the `NextStep` that saw it pass waits for them. There are three rounds unless I ask for up to seven, which is what a tree
-has room for.
+after it, because the `NextStep` that saw it pass waits for them. If a repair failed
+outright, the value says why. There are three rounds unless I ask for up to seven, which is
+what a tree has room for.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
@@ -587,7 +588,9 @@ request allows to change.
 
 **Not yet:** only one provider reviews. The reasons for not following a finding are lost if
 the fixer changed nothing at all. A round that what is left of the cap does not cover is still
-started, and waits, *held by budget*, instead of ending with that reason.
+started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+A head that passed waits with them, and cancelling the request gives it up; cancelling only
+the round or the review that waits has it opened.
 
 ## Reviews
 

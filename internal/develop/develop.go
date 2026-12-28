@@ -159,7 +159,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	none := work.Result[*changev1.Developed]{}
 	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1}
 	passed := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
-	unchanged := in.Develop.GetLastPatch() != nil && in.Develop.LastPatch.Diff == in.Patch.GetDiff()
+	// A head can pass after it failed, such as if its check was run again. Then
+	// nobody has reviewed it, although the fixer changed nothing.
+	last := in.Develop.GetLastChecked()
+	unchanged := last.GetResult() == in.Checked.GetResult() && proto.Equal(last.GetHead(), in.Checked.GetHead())
 	reviewed := in.Develop.GetLastReviewed()
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		var err error
@@ -180,7 +183,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		}
 		// This head passed, so it is not lost if a repair comes to nothing.
 		later, err := work.Outcome(p, round)
-		if err != nil && !failed(err) {
+		switch {
+		case failed(err):
+			end.RepairFailed = err.Error()
+		case err != nil:
 			return none, err
 		}
 		if later.GetPullRequest() != nil {

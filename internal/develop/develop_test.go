@@ -43,6 +43,9 @@ func request() *changev1.ChangeRequest {
 // patch is one that is good.
 type team struct {
 	good string
+	// late is a patch whose head passes the check only the second time.
+	late   string
+	checks atomic.Int32
 	// review says what the reviewers find in a patch. By default they find nothing.
 	review func(diff string) ([]*reviewv1.Finding, error)
 	// fix makes the next diff. By default it counts up: d1, d2, and so on. An empty
@@ -82,11 +85,12 @@ func (s *team) implementations() []work.Implementation {
 			if in.Checked.Result == failed && in.Checked.Log != "broken "+text(in.Patch) {
 				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, text(in.Patch))
 			}
-			if s.fix != nil && s.fix(text(in.Patch)) == "" {
-				return work.Result[*changev1.Patch]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "refused"}
-			}
 			if s.fix != nil {
-				return work.Return(patch(s.fix(text(in.Patch))))
+				diff := s.fix(text(in.Patch))
+				if diff == "" {
+					return work.Result[*changev1.Patch]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "refused"}
+				}
+				return work.Return(patch(diff))
 			}
 			return work.Return(patch(fmt.Sprintf("d%c", text(in.Patch)[1]+1)))
 		}),
@@ -102,7 +106,8 @@ func (s *team) implementations() []work.Implementation {
 					return work.Result[*changev1.Checked]{}, err
 				}
 			}
-			if strings.Contains(s.good, in.Head.Repository.Commit[:2]) {
+			name := in.Head.Repository.Commit[:2]
+			if strings.Contains(s.good, name) && (name != s.late || s.checks.Add(1) > 1) {
 				return work.Return(&changev1.Checked{Head: in.Head, Result: passed})
 			}
 			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + in.Head.Repository.Commit[:2]})
@@ -225,6 +230,7 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		head          string
 		// open is what is left open at the end, and shown is what the fixer saw last.
 		open, shown, skipped string
+		repairFailed         string
 	}{
 		"what blocks is repaired": {
 			team: &team{good: "d1 d2", review: in("d1", all...)}, rounds: 2, reviews: 2, head: "d2", shown: "wrong, long",
@@ -246,7 +252,14 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		},
 		"a head that passed is not lost to a repair that gives no patch": {
 			team:   &team{good: "d1", review: in("d1", all[0]), fix: func(string) string { return "" }},
-			rounds: 1, reviews: 1, head: "d1", open: "wrong", shown: "wrong",
+			rounds: 1, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
+		},
+		"a head that passes late is reviewed": {
+			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[1])}, rounds: 2, reviews: 1, head: "d1", open: "long",
+		},
+		"a repair that passes late has a review of its own": {
+			team:   &team{good: "d1 d2", late: "d2", fix: func(string) string { return "d2" }, review: in("d1", all[0])},
+			rounds: 3, reviews: 2, head: "d2", shown: "wrong",
 		},
 		"a review that fails loses no change": {
 			team: &team{good: "d1", review: func(string) ([]*reviewv1.Finding, error) {
@@ -269,6 +282,9 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 				}
 				if open := problems(got.Reviewed.GetFindings()); open != test.open || got.Reviewed.GetSkipped() != test.skipped {
 					t.Errorf("%q is open and the review was skipped for %q, want %q and %q", open, got.Reviewed.GetSkipped(), test.open, test.skipped)
+				}
+				if why := got.RepairFailed; (why != "") != (test.repairFailed != "") || !strings.HasPrefix(why, test.repairFailed) || why != "" && !strings.HasSuffix(why, "refused") {
+					t.Errorf("the repair failed for %q, want %q and the reason", why, test.repairFailed)
 				}
 				if test.team.reviews.Load() != test.reviews {
 					t.Errorf("there were %d reviews, want %d", test.team.reviews.Load(), test.reviews)
