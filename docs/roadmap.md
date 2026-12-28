@@ -27,8 +27,8 @@ everything else here.
 - At least one was asked for in a sentence or two, without naming files or tests, because
   otherwise somebody else has done the planning.
 
-**Reached on 28 December 2026,** with #105, #106, #107, #108, and #111, which landed one
-after another with no step by hand:
+**Five in a row on 28 December 2026:** #105, #106, #107, #108, and #111 landed one after
+another with no step by hand, and show the list:
 
 - Each repairs or improves something that got in the way that day.
 - #105 told the writer to weigh a way that a request prescribes against its purpose. #108
@@ -38,9 +38,16 @@ after another with no step by hand:
 - Denden repaired #105, #107, and #108 itself after findings.
 - #106 was asked for in two sentences, without naming a file or a test.
 
-A session asked for all five. In the same hour it left one change of Denden's for a person,
-because it touches a closed file, and dropped two that were larger than their problem, so
-planning well is still work for a session.
+**What speaks against it:**
+
+- A session asked for all five, and the goal says that the request is mine. Whether they
+  count is for me to say, and until then the goal is not called reached.
+- They took nine requests. [The table](#moving-development-onto-denden) says what became of
+  the other four.
+- #104, one of those, was ready before #105 landed. A session held it back until the five
+  were through, because landing it by hand between them would have started the count again.
+- #111 is the third try at one wish. After the first two, a session thought of a simpler
+  one, so planning well is still work for a session.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -50,7 +57,7 @@ planning well is still work for a session.
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| **Bootstrapped** | 4 | [Reached](#the-goal) |
+| **Bootstrapped** | 4 | Five in a row, [for me to judge](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 One loop comes first: write, check, fix. Review joins it, then my approval, then
