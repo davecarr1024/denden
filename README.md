@@ -45,11 +45,13 @@ in Chrome. It uses `curl` and `xdg-open` and also works on a Linux desktop.
 install -Dm644 scripts/den.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/denden-den.desktop"
 ```
 
+Run Den itself from a checkout with `scripts/den.sh`:
+
 ```sh
 scripts/den.sh up               # start it, or upgrade it to the newest main
 scripts/den.sh backup           # store everything in it, and print where
 scripts/den.sh check            # prove that the newest backup can be restored
-scripts/den.sh restore BACKUP   # restore a saved copy of Den
+scripts/den.sh restore BACKUP   # make Den what it was, or a new Den
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless

@@ -164,8 +164,8 @@ func (h *home) program() string { return filepath.Join(h.dir, "bin", "denden") }
 func (h *home) try(script string, args ...string) (string, error) {
 	return try(h.source, []string{
 		"PATH=" + h.path + os.Getenv("PATH"),
-		// A script from before the name change sets the volume alone.
-		"DENDEN_INSTANCE=", "DENDEN_HOME_PROJECT=" + h.project, "DENDEN_HOME_PORT=" + h.port,
+		// A value in the owner's shell must not relabel Den.
+		"DENDEN_INSTANCE=Other", "DENDEN_HOME_PROJECT=" + h.project, "DENDEN_HOME_PORT=" + h.port,
 		"DENDEN_HOME_DIR=" + filepath.Join(h.dir, "home"), "DENDEN_HOME_PROGRAM=" + h.program(),
 	}, script, args...)
 }

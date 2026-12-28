@@ -89,11 +89,11 @@ compose() {
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="$port" DENDEN_RESTART=always compose "$project" "$home_commit" "$@"
+    DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE= compose "$project" "$home_commit" "$@"
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no compose "$project-copy" "$copy_commit" "$@"
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE= compose "$project-copy" "$copy_commit" "$@"
 }
 
 # has_volume VOLUME returns 1 if it is gone. If Docker does not answer, nobody knows:
