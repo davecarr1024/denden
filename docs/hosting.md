@@ -52,15 +52,51 @@ that is an `e2-medium` in a region near you:
 Whoever your tailnet lets reach the server can use Den, which has no sign-in. Keep
 only your own devices on it.
 
+## Let Den Write Changes
+
+Den can write changes to code with your Claude plan, which bills nothing extra. In a
+terminal on the server:
+
+```sh
+denden/scripts/den.sh login claude
+```
+
+It prints a link. Open it on any device, sign in to Claude, and paste the code that you
+get. Claude Code then prints a token, which you paste once more. Copy it without a line
+break. It stays on the server, readable by your user alone, and only the worker that
+writes gets it. That worker comes back after every deployment. To stop it, run
+`denden/scripts/den.sh logout claude`.
+
+Without a monthly budget, Den can use the plan and spend no money.
+
+## Let Den Review With Codex
+
+Den can also review changes with your ChatGPT plan. First turn on device code login
+for Codex in ChatGPT's security settings. Then:
+
+```sh
+denden/scripts/den.sh login codex
+```
+
+It shows a link and a one-time code. Open the link on any device, sign in to ChatGPT,
+and type the code. Nothing is pasted anywhere else. The login stays on the server, in a
+volume that only the worker that reviews gets. To stop it, run
+`denden/scripts/den.sh logout codex`.
+
 ## Deployments
 
-Every five minutes the server looks at `main`. It deploys the newest commit there once
-GitHub's `presubmit` check of it has passed, and Den does not run it, with [`den.sh up`](design.md#den-and-backup), which
-tries it on a copy of the data first. If the new version does not start after the
-switch and nothing was added since, the server restores what it had, and does not try
-that commit again. Another failure is tried again after an hour.
-Deployments are at least 30 minutes apart, because each stops Den for a moment, and
-after one only the images of the new and the previous version stay.
+Every five minutes the server looks at `main`. It deploys the newest commit there if
+GitHub's `presubmit` check of it has passed and Den does not run it yet, with
+[`den.sh up`](design.md#den-and-backup), which tries it on a copy of the data first.
+If the new version does not start after the switch and nothing was added since, the
+server restores what it had, and does not try that commit again. Another failure is
+tried again after an hour. Deployments are at least 30 minutes apart, because each
+stops Den for a moment, and after one only the images of the new and the previous
+version stay.
+
+This also undoes a restore of an older version by hand. To stay on that version, stop
+the timer first with `sudo systemctl stop denden-deploy.timer`, and `start` it again
+when Den may follow `main`. A restart of the server starts it too.
 
 With the token, each deployment appears under **Deployments** on GitHub, for the
 environment `den`, with the reason if it failed. The full log is
