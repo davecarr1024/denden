@@ -561,8 +561,10 @@ and hands off to the last:
    does not fit in a stored value, about 768 KiB, fails before anything is paid
    for.
 2. `FindDefects` and `FindSimplifications` ask a model about that material, and
-   may run in parallel. Each finding has a rank (blocking, should fix, or minor),
-   a file of the material, and the problem.
+   may run in parallel. The answer's schema lists the material's files, up to 250
+   of them, so a model cannot name another one and lose the answer to it. Each
+   finding has a rank (blocking, should fix, or minor), a file of the material,
+   and the problem.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing

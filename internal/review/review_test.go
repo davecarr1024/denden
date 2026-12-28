@@ -3,6 +3,7 @@ package review_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -90,13 +91,17 @@ func (o *origin) commit(message string, files map[string]string) string {
 type reviewer struct {
 	defects, simplifications string
 	questions                chan string
+	schemas                  chan string
 	err                      error
 }
 
 func (reviewer) Name() string           { return "made-up" }
 func (reviewer) MaxMicrodollars() int64 { return 1000 }
 
-func (r reviewer) Ask(_ context.Context, question, _ string) (model.Answer, error) {
+func (r reviewer) Ask(_ context.Context, question, schema string) (model.Answer, error) {
+	if r.schemas != nil {
+		r.schemas <- schema
+	}
 	if r.questions != nil {
 		r.questions <- question
 	}
@@ -244,9 +249,9 @@ func TestAReviewersMistakesNeverBecomeFindings(t *testing.T) {
 	material := &reviewv1.Material{Files: []*reviewv1.File{{Path: "a", Text: "1"}}}
 	for name, test := range map[string]struct{ answer, want string }{
 		"no list":        {`{}`, "without a list"},
-		"no such file":   {`{"findings":[{"rank":"minor","file":"b","problem":"p"}]}`, "a file of the material"},
-		"no such rank":   {`{"findings":[{"rank":"grave","file":"a","problem":"p"}]}`, "must have a rank"},
-		"no problem":     {`{"findings":[{"rank":"minor","file":"a","problem":" "}]}`, "a problem"},
+		"no such file":   {`{"findings":[{"rank":"minor","file":"b","problem":"p"}]}`, `names "b", which is not a file of the material`},
+		"no such rank":   {`{"findings":[{"rank":"grave","file":"a","problem":"p"}]}`, "finding 1 has no known rank"},
+		"no problem":     {`{"findings":[{"rank":"minor","file":"a","problem":" "}]}`, "finding 1 has no problem"},
 		"not the answer": {`[]`, "unreadable"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -289,6 +294,56 @@ func TestACombinationThatLosesAFindingIsNotTaken(t *testing.T) {
 
 	if err == nil || !strings.Contains(err.Error(), "every finding of both lists") {
 		t.Errorf("a list that lost a finding gave %v, %v", got, err)
+	}
+}
+
+// A name that the model cannot give is a paid answer that cannot be lost to it.
+func TestTheModelMayNameOnlyTheFilesThatItIsShown(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		files int
+		want  string
+	}{
+		"a few":            {1, `"file": {"type": "string", "enum": ["a0","rules"]},`},
+		"too many to list": {300, `"file": {"type": "string"},`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			material := &reviewv1.Material{Rules: []*reviewv1.File{{Path: "rules"}}}
+			for i := range test.files {
+				material.Files = append(material.Files, &reviewv1.File{Path: fmt.Sprintf("a%d", i)})
+			}
+			// A file may be both changed and a rule, and is listed once.
+			material.Files = append(material.Files, &reviewv1.File{Path: "rules"})
+			m := reviewer{defects: `{"findings":[]}`, schemas: make(chan string, 1)}
+			s := start(t, newOrigin(t), m)
+
+			_, err := run(s, "r", review.FindDefects, &reviewv1.FindDefectsRequest{Material: material})
+
+			if err != nil {
+				t.Fatal(err)
+			}
+			if schema := <-m.schemas; !strings.Contains(schema, test.want) || !json.Valid([]byte(schema)) {
+				t.Errorf("schema = %s, want %s", schema, test.want)
+			}
+		})
+	}
+}
+
+func TestAFindingSaysWhichReviewFoundIt(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
+	startWorker(t, server.Tasks, server, work.Implement(review.FindDefects, "anonymous", "1",
+		func(context.Context, *work.Task, *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {
+			return work.Return(&reviewv1.Findings{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_MINOR, File: "a", Problem: "p"}}})
+		}))
+	system := &system{t, server, work.Client{Tasks: server.Tasks, CapMicrodollars: 1_000_000}}
+
+	got, err := run(system, "r", review.FindDefects,
+		&reviewv1.FindDefectsRequest{Material: &reviewv1.Material{Files: []*reviewv1.File{{Path: "a"}}}})
+
+	if err == nil || !strings.Contains(err.Error(), "finding 1 has no source") {
+		t.Errorf("a finding from nowhere gave %v, %v", got, err)
 	}
 }
 
