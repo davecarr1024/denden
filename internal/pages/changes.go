@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -68,37 +69,72 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		if t.Contract != develop.DevelopChange.Name {
 			continue
 		}
-		row := changeOf(t, listed.ReadAt.AsTime())
-		if task.Final(t.State) {
-			row.Took, row.Cost, err = p.measure(ctx, t)
-		} else {
-			row.Now, err = p.doing(ctx, t.Id)
-		}
-		if err != nil {
-			return page{}, err
-		}
-		content.Rows = append(content.Rows, row)
+		content.Rows = append(content.Rows, changeOf(t, listed.ReadAt.AsTime()))
 	}
+	// The unfinished ones come first, so that no ended one can hold them up.
+	p.follow(ctx, content.Rows)
+	p.recall(ctx, content.Rows)
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 
-// measure says how long an ended request took, from its submission to the
-// transition that ended it, and what the attempts of all its tasks cost, in the
-// words of a task's page.
-func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, error) {
+// measure reads what is not yet known for good of an ended request. Its two
+// values are read side by side, so that one that cannot be read does not hold up
+// the other. What cannot be read stays as it was.
+func (p pages) measure(ctx context.Context, root *taskv1.Task, m measured) measured {
+	m.tried = time.Now()
+	var reads sync.WaitGroup
+	if !m.tookKnown {
+		reads.Go(func() {
+			if took, err := p.tookOf(ctx, root); err == nil {
+				m.took, m.tookKnown = took, true
+			}
+		})
+	}
+	if !m.settled && !m.tried.Before(m.due) {
+		reads.Go(func() {
+			used, after, err := p.usedBy(ctx, root)
+			switch {
+			case err == nil:
+				m.cost, m.settled, m.read, m.due = used, after == 0, m.tried, m.tried.Add(after)
+			case !m.read.IsZero():
+				// There is a cost to show, so the next try can wait.
+				m.due = m.tried.Add(lookAgain)
+			}
+		})
+	}
+	reads.Wait()
+	return m
+}
+
+// tookOf says how long an ended request took, from its submission to the
+// transition that ended it.
+func (p pages) tookOf(ctx context.Context, root *taskv1.Task) (string, error) {
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+	if err != nil {
+		return "", err
+	}
+	var ended *timestamppb.Timestamp
+	for _, change := range history.Msg.Transitions {
+		if change.Task == root.Id && task.Final(change.To) {
+			ended = change.At
+		}
+	}
+	return span(root.SubmittedAt, ended), nil
+}
+
+// usedBy says what the attempts of all the tasks of an ended request cost, in
+// the words of a task's page, and after how long that is worth reading again. It
+// is zero if it can no longer change.
+func (p pages) usedBy(ctx context.Context, root *taskv1.Task) (string, time.Duration, error) {
 	tasks := []*taskv1.Task{root}
 	// Only an attempt can submit a child, so a request that no worker ever took
 	// has no other tasks to read.
 	if len(root.Attempts) > 0 {
 		listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
 		if err != nil {
-			return "", "", err
+			return "", 0, err
 		}
 		tasks = listed.Tasks
-	}
-	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
-	if err != nil {
-		return "", "", err
 	}
 	whole := &taskv1.Task{}
 	for _, t := range tasks {
@@ -109,13 +145,31 @@ func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, 
 	if used == "" && slices.ContainsFunc(tasks, show.MaySpend) {
 		used = show.Cost(whole)
 	}
-	var ended *timestamppb.Timestamp
-	for _, change := range history.Msg.Transitions {
-		if change.Task == root.Id && task.Final(change.To) {
-			ended = change.At
+	return used, lookAfter(tasks), nil
+}
+
+// lookAfter says after how long the cost of these tasks is worth reading again,
+// or zero if all have ended and every attempt has reported what it used. A
+// report is expected soon of a task that has not ended, and of an attempt that
+// set money or a part of a plan aside. One that set nothing aside may report
+// too, but most never do, such as a step that only waits for others.
+func lookAfter(tasks []*taskv1.Task) time.Duration {
+	var after time.Duration
+	for _, t := range tasks {
+		if !task.Final(t.State) {
+			return lookAgain
+		}
+		for _, a := range t.Attempts {
+			switch {
+			case a.Usage != nil:
+			case a.ReservedMicrodollars > 0:
+				return lookAgain
+			default:
+				after = lookSeldom
+			}
 		}
 	}
-	return span(root.SubmittedAt, ended), used, nil
+	return after
 }
 
 func changeOf(t *taskv1.Task, readAt time.Time) changeRow {

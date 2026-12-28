@@ -156,12 +156,21 @@ func TestTheChangesSayWhatRunningOnesDo(t *testing.T) {
 		}
 	}
 
-	for name, broken := range map[string]underWay{
-		"tree":    {tasks: scheduler.tasks, failTree: true},
-		"history": {tasks: scheduler.tasks, failsHistory: true},
+	// Only what could not be read is left out.
+	for name, test := range map[string]struct {
+		broken underWay
+		doing  bool
+	}{
+		"tree":    {underWay{tasks: scheduler.tasks, failTree: true}, false},
+		"history": {underWay{tasks: scheduler.tasks, failsHistory: true}, true},
 	} {
-		if answer, _ := open(broken, "/changes"); answer.Code != http.StatusServiceUnavailable {
-			t.Errorf("without the %s, status = %d, want 503", name, answer.Code)
+		answer, _ := open(test.broken, "/changes")
+		body := answer.Body.String()
+		if answer.Code != http.StatusOK || !strings.Contains(body, `data-task="writes"`) {
+			t.Errorf("without the %s, status = %d, want the table:\n%s", name, answer.Code, body)
+		}
+		if strings.Contains(body, "<br>now writing") != test.doing || strings.Contains(body, " since <time") {
+			t.Errorf("without the %s, want what is done shown: %t, and not since when:\n%s", name, test.doing, body)
 		}
 	}
 }
