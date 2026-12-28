@@ -22,7 +22,8 @@ elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 
 **It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
 head passed the check: the latest one that did is opened, whatever became of the repairs
-after it, because the `NextStep` that saw it pass waits for them. If a repair failed
+after it, because the `NextStep` that saw it pass waits for them. It is not landed if a
+fixer said that the request [cannot be done](#developing-a-change). If a repair failed
 outright, the value says why in `repair_failed`. Its `rounds` then go up to the first one
 after the opened head, although later ones may have been tried. There are three rounds
 unless I ask for up to six, which is what a tree has room for.
@@ -64,6 +65,13 @@ and to say in its explanation, which the commit and the pull request carry, what
 prescribed, why it does not fit, and what it did instead. A limit that the request sets,
 such as what not to add or change, still binds it: if nothing within the limits would do,
 it is told to change nothing, and say why.
+
+In a repair, changing nothing would keep the change and drop what the fixer says. So the
+fixer says instead that it cannot be done, and the repair fails with its reason. A head
+that passed earlier is still opened, but not landed: `repair_failed` and the reasons of the
+landing say why. The pull request itself does not, because its text is part of the commit
+that was checked. The fixer is also told to keep what the explanation says about having
+left a prescribed way.
 
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against

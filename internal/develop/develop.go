@@ -264,11 +264,14 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		end.Rounds = max(end.Rounds, later.GetRounds())
 	}
 
+	// A fixer that gave up says that the change does not do what it is for. A head
+	// that passed is still opened, but left for a person.
+	abandoned := strings.Contains(end.RepairFailed, gaveUp)
 	switch {
 	case passed:
 		// What is still blocked waits for a person. A new head would only have it
 		// reviewed until nobody finds the fault.
-		if good && behind == nil {
+		if good && behind == nil && !abandoned {
 			var err error
 			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end.Rounds); err != nil {
 				return none, err
@@ -288,6 +291,11 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			return none, err
 		}
 		end.Reviewed, end.End = reviewed, &changev1.Developed_PullRequest{PullRequest: pull}
+		// The reason may have come through a head that was brought up to main.
+		if strings.Contains(end.RepairFailed, gaveUp) {
+			end.Landing = &changev1.Landing{Reasons: []string{end.RepairFailed}}
+			break
+		}
 		land := work.Step(p, "land", publish.LandChange, &changev1.LandChangeRequest{
 			Patch: in.Patch, PullRequest: pull,
 			Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),

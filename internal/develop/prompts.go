@@ -67,7 +67,11 @@ reviewers found something. Repair it.
   Repair what is right and within the request. If the head failed after a repair, the
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
-` + wayRule + `- You cannot build or test. The check runs again afterwards.
+` + wayRule + `- In a repair, changing nothing keeps the change, which can still be opened and landed, and
+  drops what you say. So where the rule above says to change nothing, set cannot_be_done
+  instead, and say why in the explanation. The repair then fails with what you say.
+- Keep what the explanation so far says about having left a prescribed way.
+- You cannot build or test. The check runs again afterwards.
 ` + compileRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.
