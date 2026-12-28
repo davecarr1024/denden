@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	version = "v5"
+	version = "v6"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -224,10 +224,13 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	p := work.NewPlan(ctx, t)
 	// behind is how the head did after it was brought up to main, if it was.
 	var behind *changev1.Developed
+	// impossible is whether what was tried after this head failed as not possible.
+	// Then the head is still opened, but left for a person.
+	var impossible bool
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, "update", in, reviewed, end.Rounds); err != nil {
+		if behind, impossible, err = keepUp(p, "update", in, reviewed, end.Rounds); err != nil {
 			return none, err
 		}
 		if behind.GetPullRequest() != nil {
@@ -253,7 +256,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		case failed(err):
 			// That round was begun, so it counts. Only the explanation could tell
 			// whether more were begun after it, and that is not parsed.
-			end.RepairFailed = err.Error()
+			end.RepairFailed, impossible = err.Error(), notPossible(err)
 			end.Rounds++
 		case err != nil:
 			return none, err
@@ -268,9 +271,9 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	case passed:
 		// What is still blocked waits for a person. A new head would only have it
 		// reviewed until nobody finds the fault.
-		if good && behind == nil {
+		if good && behind == nil && !impossible {
 			var err error
-			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end.Rounds); err != nil {
+			if behind, impossible, err = keepUp(p, "update-reviewed", in, reviewed, end.Rounds); err != nil {
 				return none, err
 			}
 			if behind.GetPullRequest() != nil {
@@ -288,6 +291,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			return none, err
 		}
 		end.Reviewed, end.End = reviewed, &changev1.Developed_PullRequest{PullRequest: pull}
+		if impossible {
+			end.Landing = &changev1.Landing{Reasons: []string{end.RepairFailed}}
+			break
+		}
 		land := work.Step(p, "land", publish.LandChange, &changev1.LandChangeRequest{
 			Patch: in.Patch, PullRequest: pull,
 			Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
@@ -312,17 +319,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 // how that ended, or nil if the head is not behind or does not fit onto main.
 //
 // The head that passed is not lost if the new one comes to nothing: then what is
-// returned has no pull request.
-func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, begun int32) (*changev1.Developed, error) {
+// returned has no pull request. It also reports whether that failed as not possible.
+func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, begun int32) (*changev1.Developed, bool, error) {
 	if in.Develop.GetUpdates() >= maxUpdates {
-		return nil, nil
+		return nil, false, nil
 	}
 	newer, err := work.Outcome(p, work.Step(p, key, publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: in.Patch}))
 	switch {
 	case failed(err), err == nil && proto.Equal(newer, in.Patch):
-		return nil, nil
+		return nil, false, nil
 	case err != nil:
-		return nil, err
+		return nil, false, err
 	}
 	develop := proto.CloneOf(in.Develop)
 	develop.Request, develop.Updates, develop.LastReviewed = newer.Request, develop.Updates+1, reviewed
@@ -332,9 +339,16 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer}, work.Bind("checked", checked))
 	later, err := work.Outcome(p, next)
 	if failed(err) {
-		return &changev1.Developed{RepairFailed: err.Error()}, nil
+		return &changev1.Developed{RepairFailed: err.Error()}, notPossible(err), nil
 	}
-	return later, err
+	return later, false, err
+}
+
+// notPossible reports whether a child failed because what it was asked cannot be
+// done, as a fixer says of a request. The reason is passed up from task to task.
+func notPossible(err error) bool {
+	var failure *work.Failure
+	return errors.As(err, &failure) && failure.Reason == taskv1.Reason_REASON_NOT_POSSIBLE
 }
 
 // failed reports whether a child ended without a value.
