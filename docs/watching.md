@@ -74,3 +74,37 @@ Whatever glows or moves on them stands for something recorded.
   light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
+
+## Phone Alerts
+
+[For you](#watching-denden) can have this device alerted when a decision is ready. It takes
+Chrome on Android, and Den under its public name over `https`, with
+[private access](hosting.md) connected. [How alerts work](design.md#alerts) is in the design.
+The list and the answers need neither alerts nor JavaScript.
+
+- **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
+  *Alerts are on for this device*.
+- **Disable.** Tap *Turn off alerts*. If Denden cannot be reached, the device is off all the
+  same, and the server drops it when it next tries to alert it.
+- **Recover.**
+  - After a failed or partial setup, tap *Enable alerts* again.
+  - If notifications are blocked, allow them in Chrome's settings for the site, then tap
+    *Enable alerts*.
+  - If alerts stop although the page says they are on, turn them off and enable them again.
+    The server may have dropped this device, for example after its secret changed.
+  - A decision that was already alerted is not sent again to a device that stays enrolled.
+    Look at *For you* for what still waits.
+
+### Acceptance On A Phone
+
+This trial is by hand, and **has not been recorded as passed.** On a real Android phone, in
+Chrome:
+
+1. Connect private access, open *For you*, and enable alerts.
+2. Close every Den tab.
+3. Let a decision become ready.
+4. Check that the alert says only *Den needs a decision* and has no answer buttons.
+5. With private access still connected, tap the alert.
+6. Check that the page shows that decision's question, and that it is still unanswered.
+
+Record the date, the phone's Android and Chrome versions, and what was seen.

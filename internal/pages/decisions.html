@@ -12,6 +12,16 @@
 {{else}}<p class="none">Nothing yet.</p>{{end}}</section>
 {{end}}
 
+{{define "alerts"}}
+<section id="alerts" aria-labelledby="alerts-title">
+<h2 id="alerts-title">Phone alerts</h2>
+<p role="status" data-state></p>
+<p><button type="button" data-enable hidden>Enable alerts</button> <button type="button" data-disable hidden>Turn off alerts</button></p>
+<noscript><p class="why">Alerts need JavaScript. The list and the answers work without it.</p></noscript>
+</section>
+<script src="/static/alerts.js" defer></script>
+{{end}}
+
 {{define "facts"}}{{with .GetFacts}}<dl class="facts">{{range .}}<div class="{{gauge .Level}}"><dt>{{text .Label}}</dt><dd>{{text .Value}}{{if .Level}} <i class="gauge" aria-hidden="true"><b></b><b></b><b></b></i>{{end}}</dd></div>{{end}}</dl>{{end}}{{end}}
 
 {{define "decision"}}
