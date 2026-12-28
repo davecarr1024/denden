@@ -30,7 +30,7 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc WriteChange(WriteChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 1
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -51,8 +51,9 @@ service ChangeService {
       ]
     };
   }
-  // NextStep ends a round: it opens the pull request, starts another round, or
-  // stops.
+  // NextStep ends a round: it has a head that passed the check reviewed, and then
+  // opens the pull request, starts another round, or stops. A head that passed is
+  // opened if no later round gets further.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
@@ -87,19 +88,6 @@ service ChangeService {
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE
-      ]
-    };
-  }
-  // ReviewHead has a head reviewed if it passed the check, and only once: a head
-  // that did not change since it was reviewed gets the same review again. A review that
-  // cannot be made is a value, not a failure.
-  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-  rpc ReviewHead(ReviewHeadRequest) returns (Reviewed) {
-    option (denden.contract.v1.contract) = {
-      version: 1
-      effects: [
-        EFFECT_READ_NETWORK,
-        EFFECT_SPEND_MONEY
       ]
     };
   }
@@ -178,12 +166,6 @@ message Checked {
   string run_url = 4;
 }
 
-message ReviewHeadRequest {
-  Checked checked = 1;
-  // The latest round before this one whose head passed, if one did.
-  Round last_passed = 2;
-}
-
 // Reviewed is what the reviewers said about a head.
 message Reviewed {
   repeated denden.review.v1.Finding findings = 1;
@@ -213,18 +195,11 @@ message DevelopChangeRequest {
   int32 finished_rounds = 3;
   Patch last_patch = 4;
   Checked last_checked = 5;
-  // The latest round whose head passed the check, if one did. That head is opened
-  // if no later one passes.
-  Round last_passed = 6;
+  // The latest review of this change, if there was one. It can be of an earlier
+  // head than the last.
+  Reviewed last_reviewed = 6;
   // The change is not reviewed.
   bool without_review = 7;
-}
-
-// Round is what one round came to.
-message Round {
-  Patch patch = 1;
-  Checked checked = 2;
-  Reviewed reviewed = 3;
 }
 
 message WriteChangeRequest {
@@ -247,7 +222,6 @@ message NextStepRequest {
   // What it came to.
   Patch patch = 2;
   Checked checked = 3;
-  Reviewed reviewed = 4;
 }
 
 // Developed is where the work on a change ended.
@@ -266,6 +240,6 @@ message Developed {
     PullRequest pull_request = 3;
     Stopped stopped = 4;
   }
-  // What was said about that head. Its findings are still open.
+  // What was said about that head, if it passed. Its findings are still open.
   Reviewed reviewed = 5;
 }

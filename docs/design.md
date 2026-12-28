@@ -545,18 +545,17 @@ check, and was reviewed. It works in rounds, and each step is a task:
 2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
-3. `ReviewHead` has a head that passed [reviewed](#reviews).
-4. `NextStep` opens the pull request if the head passed and no finding is blocking.
-   Otherwise it submits the next round and hands off. The fixer is shown the patch, the
-   cleaned log of the check, and the findings that are more than minor.
+3. `NextStep` has a head that passed [reviewed](#reviews), and opens the pull request if
+   no finding is blocking. Otherwise it submits the next round. The fixer is shown the
+   patch, the cleaned log of the check, and the findings that are more than minor.
 
 **Everything a round knows is in its input,** the finished rounds included, so an
 attempt that starts over decides the same. No worker is held while a check runs
 elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 
-**It stops** at the last round, or when a fix changed nothing. It then opens the latest
-head that passed the check, also if a later repair failed; without one, its value says
-why it stopped. There are three rounds unless I ask for up to seven, which is what a tree
+**It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
+head passed the check: the latest one that did is opened, whatever became of the repairs
+after it, because the `NextStep` that saw it pass waits for them. There are three rounds unless I ask for up to seven, which is what a tree
 has room for.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
