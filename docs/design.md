@@ -722,7 +722,7 @@ that ends more than a week after its request is not reported any more, and
 `/denden task ask-NUMBER` still shows it. Answers are public, so what looks like a key is
 removed, and nobody is notified by a name in them.
 
-**Nothing is kept beside GitHub and the tasks.** The task is named after the comment, as
+**Nothing that counts is kept beside GitHub and the tasks.** The task is named after the comment, as
 `ask-NUMBER`, so a request starts one task however often it is read. A hidden first line
 says which request an answer is for, and counts only in a comment by the App's own
 account. If an answer comes back under another account, the publisher takes no more
@@ -755,7 +755,9 @@ person wrote beside the yes goes into each request, and so into its pull request
 public. Before that the publisher checks the proposal itself, because a worker says what was
 decided: at most five changes, at most 12 dollars for each. A yes opens nothing else: each
 change is checked and reviewed, and lands or waits for a person,
-[like any other](#landing-ordinary-changes). The publisher looks at the 200 requests that
+[like any other](#landing-ordinary-changes). Once the publisher has seen on `main` a step that
+was left to a person, it does not ask GitHub about that step again until it restarts, and then
+once more. The publisher looks at the 200 requests that
 changed last. An approval that waits behind that many for a person to land something would
 be forgotten.
 
