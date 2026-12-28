@@ -78,6 +78,24 @@ func TestTheChangesSayWhatRunningOnesDo(t *testing.T) {
 			step("reviews/next/review", reviewing.ReviewChange.Name, handed),
 			step("reviews/next/second-opinion", reviewing.SecondOpinion.Name, ready),
 			step("reviews/next/review/defects", reviewing.FindDefects.Name, running),
+			step("reviews/next/open", publish.OpenChange.Name, taskv1.State_STATE_CANCELLED),
+			asking(t, "rounds", "Rounds", handed),
+			step("rounds/next", develop.NextStep.Name, handed),
+			step("rounds/next/check", publish.CheckChange.Name, taskv1.State_STATE_SUCCEEDED),
+			step("rounds/next/next", develop.NextStep.Name, running),
+			asking(t, "new", "New", ready),
+			asking(t, "prepares", "Prepare", handed),
+			step("prepares/next", develop.NextStep.Name, running),
+			step("prepares/next/prepare", reviewing.Prepare.Name, running),
+			step("prepares/next/review", reviewing.ReviewChange.Name, handed),
+			step("prepares/next/second-opinion", reviewing.SecondOpinion.Name, blocked),
+			step("prepares/next/review/prepare", reviewing.Prepare.Name, running),
+			step("prepares/next/review/defects", reviewing.FindDefects.Name, blocked),
+			asking(t, "again", "Again", handed),
+			step("again/next", develop.NextStep.Name, running),
+			step("again/next/update", publish.UpdateChange.Name, taskv1.State_STATE_SUCCEEDED),
+			step("again/next/prepare", reviewing.Prepare.Name, taskv1.State_STATE_SUCCEEDED),
+			step("again/next/update-reviewed", publish.UpdateChange.Name, running),
 		},
 		history: []*taskv1.Transition{
 			moved("writes/publish", blocked, -30),
@@ -85,7 +103,23 @@ func TestTheChangesSayWhatRunningOnesDo(t *testing.T) {
 			moved("writes/write", running, -19),
 			moved("checks/check", ready, -15),
 			moved("reviews/next/prepare", ready, -10),
+			moved("reviews/next/open", blocked, -10),
+			moved("reviews/next/open", taskv1.State_STATE_CANCELLED, -7), // It never began.
+			moved("rounds/next", ready, -40),
+			moved("rounds/next/next", blocked, -21),
+			moved("rounds/next/check", ready, -20),
+			moved("rounds/next/next", ready, -6),
 			moved("reviews/next/second-opinion", ready, -5),
+			moved("new", ready, -2),
+			moved("prepares/next/prepare", ready, -8),
+			moved("prepares/next/review", ready, -8),
+			moved("prepares/next/second-opinion", blocked, -8),
+			moved("prepares/next/review/prepare", ready, -7),
+			moved("again/next/update", ready, -30),
+			moved("again/next/prepare", ready, -25),
+			moved("again/next/update-reviewed", ready, -4),
+			moved("again/next/update-reviewed", running, -3),
+			moved("again/next/update-reviewed", ready, -1),
 		},
 	}
 	answer, _ := open(scheduler, "/changes")
@@ -99,9 +133,13 @@ func TestTheChangesSayWhatRunningOnesDo(t *testing.T) {
 	}
 	since := func(clock string) string { return ` since <time datetime="2026-12-27T` + clock + `Z">` }
 	for id, wants := range map[string][]string{
-		"writes":  {"now writing" + since("11:40:00")},
-		"checks":  {"now waiting for the check" + since("11:45:00"), `<span class="sign dim">postponed</span>`, "because of GitHub"},
-		"reviews": {"now being reviewed" + since("11:50:00")},
+		"writes":   {"now writing" + since("11:40:00")},
+		"checks":   {"now waiting for the check" + since("11:45:00"), `<span class="sign dim">postponed</span>`, "because of GitHub"},
+		"reviews":  {"now being reviewed" + since("11:50:00")},
+		"new":      {"now planning" + since("11:58:00")},
+		"prepares": {"now being reviewed" + since("11:52:00")},
+		"again":    {"now being brought up to main" + since("11:56:00")},
+		"rounds":   {"now deciding what comes next" + since("11:54:00")},
 	} {
 		for _, want := range wants {
 			if !strings.Contains(rows[id], want) {
