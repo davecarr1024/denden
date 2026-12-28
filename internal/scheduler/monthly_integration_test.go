@@ -121,6 +121,25 @@ func TestASpendingCheckThatFailsStartsNothing(t *testing.T) {
 	}
 }
 
+func TestOneRequestForWorkAddsUpTheMonthOnceForHeldTasks(t *testing.T) {
+	t.Parallel()
+	left, _ := within(t, 5)
+	ids := []string{"a", "b", "c"}
+	for _, id := range ids {
+		left.submit(id, tt.Study("rail").Cap(100))
+	}
+	pool, sums := dbtest.Counting(t, left.pool, "changed_at >=")
+
+	serve(t, pool, lease).allowing(5).claim("", costing(study, 10))
+
+	if got := sums(); got != 1 {
+		t.Errorf("the month was added up %d times, want once", got)
+	}
+	for _, id := range ids {
+		left.expectWaiting(id, held)
+	}
+}
+
 // A server from before the column changes rows without naming it.
 func TestEveryChangeToATaskIsDated(t *testing.T) {
 	t.Parallel()
