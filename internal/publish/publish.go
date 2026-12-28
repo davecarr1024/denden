@@ -1,0 +1,310 @@
+package publish
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+	"unicode"
+
+	"google.golang.org/protobuf/proto"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/work"
+	"github.com/davecarr1024/denden/internal/workspace"
+)
+
+var (
+	// PublishChange makes a commit of a patch and has it checked.
+	PublishChange = contract.Must[*changev1.PublishChangeRequest, *changev1.Head]("denden.change.v1.ChangeService.PublishChange").
+			Promising(madeFromItsPatch)
+	// CheckChange says what the check found about a head.
+	CheckChange = contract.Must[*changev1.CheckChangeRequest, *changev1.Checked]("denden.change.v1.ChangeService.CheckChange").
+			Promising(aboutItsHead)
+	// OpenChange opens the pull request of a head that passed.
+	OpenChange = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange").
+			Promising(forTheCheckedHead)
+)
+
+var commitID = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+func madeFromItsPatch(in *changev1.PublishChangeRequest, out *changev1.Head) error {
+	asked := in.GetPatch().GetRequest().GetRepository()
+	if !commitID.MatchString(out.GetRepository().GetCommit()) {
+		return errors.New("the head is not a full commit ID")
+	}
+	if out.Repository.Name != asked.GetName() || out.Base != asked.GetCommit() {
+		return errors.New("the head is not on the patch's repository and base")
+	}
+	return nil
+}
+
+func forTheCheckedHead(in *changev1.OpenChangeRequest, out *changev1.PullRequest) error {
+	if !proto.Equal(out.Head, in.GetChecked().GetHead()) {
+		return errors.New("the pull request is not for the checked head")
+	}
+	return nil
+}
+
+func aboutItsHead(in *changev1.CheckChangeRequest, out *changev1.Checked) error {
+	if !proto.Equal(out.Head, in.GetHead()) {
+		return errors.New("the verdict is about another head")
+	}
+	if out.Result == changev1.Checked_RESULT_UNSPECIFIED {
+		return errors.New("the verdict has no result")
+	}
+	return nil
+}
+
+const (
+	version = "1"
+	// mainBranch is what pull requests propose to change.
+	mainBranch = "main"
+	maxTitle   = 200      // bytes
+	maxText    = 16 << 10 // bytes, of each part of a description
+)
+
+// Publisher fulfils the contracts that need to write to GitHub. It serves one
+// repository.
+type Publisher struct {
+	Hub github.Client
+	// Wait is how long to leave a running check before looking again.
+	Wait time.Duration
+	// Now is the time, which says how long a run has not started.
+	Now func() time.Time
+	// LocalRepositories is for tests only, as in workspace.Source.
+	LocalRepositories string
+}
+
+// Implementations returns a way to fulfil the three contracts.
+func (p Publisher) Implementations() []work.Implementation {
+	return []work.Implementation{
+		work.Implement(PublishChange, "github", version, p.publish),
+		work.Implement(CheckChange, "github", version, p.check),
+		work.Implement(OpenChange, "github", version, p.open),
+	}
+}
+
+func failure(reason taskv1.Reason, format string, args ...any) error {
+	return &work.Failure{Reason: reason, Explanation: fmt.Sprintf(format, args...)}
+}
+
+// serves refuses a repository that is not the publisher's.
+func (p Publisher) serves(name string) error {
+	if name != p.Hub.Repository {
+		return failure(taskv1.Reason_REASON_NOT_PERMITTED, "this publisher serves %s alone, not %q", p.Hub.Repository, name)
+	}
+	return nil
+}
+
+// commit is a patch made into a commit, in a workspace that can push it.
+type commit struct {
+	id     string
+	source workspace.Source
+	files  *workspace.Workspace
+}
+
+// make turns a patch into its commit. The same patch always gives the same one.
+// Every refusal is final, because no other attempt could accept the patch.
+func (p Publisher) make(ctx context.Context, patch *changev1.Patch) (commit, error) {
+	request := patch.GetRequest()
+	name, base := request.GetRepository().GetName(), request.GetRepository().GetCommit()
+	if err := p.serves(name); err != nil {
+		return commit{}, err
+	}
+	if len(patch.GetDiff()) == 0 {
+		return commit{}, failure(taskv1.Reason_REASON_INVALID_INPUT, "the patch changes nothing")
+	}
+	// The repository is public, so what is published cannot be taken back.
+	for _, text := range []string{added(patch.Diff), patch.Title, patch.Explanation, request.Text} {
+		if secrets.MatchString(text) {
+			return commit{}, failure(taskv1.Reason_REASON_NOT_PERMITTED, "the change holds what looks like a key or token")
+		}
+	}
+	source := workspace.Source{Repository: name, Base: base, Head: base, LocalRepositories: p.LocalRepositories}
+	files, err := workspace.Open(ctx, source)
+	if err != nil {
+		return commit{}, err
+	}
+	made := commit{source: source, files: files}
+	_, err = files.Apply(ctx, []byte(patch.Diff), workspace.Rules{Allow: workspace.Allowed(request.GetMayChange())})
+	if err == nil {
+		made.id, err = files.Commit(ctx, title(patch)+"\n\n"+quiet(patch.Explanation))
+	}
+	if err == nil {
+		return made, nil
+	}
+	var refusal *workspace.Refusal
+	if errors.As(err, &refusal) {
+		err = failure(taskv1.Reason_REASON_NOT_POSSIBLE, "%v", refusal)
+	}
+	return commit{}, errors.Join(err, files.Close())
+}
+
+func (p Publisher) push(ctx context.Context, made commit, branch string) error {
+	token, err := p.Hub.Tokens.Token(ctx)
+	if err == nil {
+		err = made.files.Push(ctx, made.source, made.id, branch, token)
+	}
+	return err
+}
+
+// head is what publishing a commit gives.
+func (p Publisher) head(made commit) *changev1.Head {
+	return &changev1.Head{
+		Repository: &changev1.Repository{Name: p.Hub.Repository, Commit: made.id},
+		Base:       made.source.Base,
+		Branch:     checkRef(made.id, 1),
+	}
+}
+
+func (p Publisher) publish(ctx context.Context, _ *work.Task, in *changev1.PublishChangeRequest) (result work.Result[*changev1.Head], err error) {
+	if err := p.guarded(ctx); err != nil {
+		return result, err
+	}
+	made, err := p.make(ctx, in.GetPatch())
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, made.files.Close()) }()
+	branch := checkRef(made.id, 1)
+	// The answer to an earlier push may have been lost, so look first.
+	at, found, err := p.Hub.Branch(ctx, branch)
+	if err == nil && (!found || at != made.id) {
+		err = p.push(ctx, made, branch)
+	}
+	if err != nil {
+		return result, err
+	}
+	return work.Return(p.head(made))
+}
+
+func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (result work.Result[*changev1.Checked], err error) {
+	head := in.GetHead()
+	if err := p.serves(head.GetRepository().GetName()); err != nil {
+		return result, err
+	}
+	id := head.GetRepository().GetCommit()
+	at, found, err := p.Hub.Branch(ctx, checkRef(id, 1))
+	if err != nil {
+		return result, err
+	}
+	// Without its branch no run can start, and waiting would never end.
+	if !found || at != id {
+		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the head %q is not published for its check", id)
+	}
+	verdict, err := p.verdict(ctx, id)
+	if err != nil {
+		return result, err
+	}
+	if verdict == nil {
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "GitHub's check"}
+	}
+	checked := &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_FAILED, Log: verdict.Log, RunUrl: verdict.URL}
+	if verdict.Passed {
+		checked.Result = changev1.Checked_RESULT_PASSED
+	}
+	return work.Return(checked)
+}
+
+func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (result work.Result[*changev1.PullRequest], err error) {
+	if err := p.guarded(ctx); err != nil {
+		return result, err
+	}
+	made, err := p.make(ctx, in.GetPatch())
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, made.files.Close()) }()
+	head := p.head(made)
+	if claimed := in.GetChecked(); claimed.GetResult() != changev1.Checked_RESULT_PASSED || !proto.Equal(claimed.GetHead(), head) {
+		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
+	}
+	// The input could say anything, so GitHub is asked.
+	verdict, err := p.verdict(ctx, made.id)
+	if err != nil {
+		return result, err
+	}
+	if verdict == nil || !verdict.Passed {
+		return result, failure(taskv1.Reason_REASON_NOT_PERMITTED, "the head %s has not passed GitHub's check", made.id)
+	}
+	branch := "denden/" + made.id[:12]
+	pull, found, err := p.Hub.OpenPull(ctx, branch, mainBranch)
+	if err == nil && !found {
+		if err = p.push(ctx, made, branch); err == nil {
+			pull, err = p.Hub.CreatePull(ctx, branch, mainBranch, title(in.Patch), description(in.Patch, verdict.URL))
+		}
+	}
+	if err != nil {
+		return result, err
+	}
+	return work.Return(&changev1.PullRequest{Number: int32(pull.Number), Url: pull.URL, Head: head})
+}
+
+// added returns the lines that a patch adds, without their signs. What the base
+// already holds is public, so only these can give something away.
+func added(diff string) string {
+	var lines strings.Builder
+	for line := range strings.Lines(diff) {
+		if text, found := strings.CutPrefix(line, "+"); found {
+			lines.WriteString(text)
+		}
+	}
+	return lines.String()
+}
+
+// guarded waits until GitHub keeps main from being changed by the App. Without
+// that rule, a token that can push a branch can push a checked commit to main.
+func (p Publisher) guarded(ctx context.Context) error {
+	rules, err := p.Hub.Rules(ctx, mainBranch)
+	if err != nil {
+		return err
+	}
+	if !slices.Contains(rules, "update") {
+		return &work.Postponement{Delay: p.Wait, WaitingFor: "the ruleset that restricts updates of main (docs/v2.md)"}
+	}
+	return nil
+}
+
+// verdict looks once at the check of a head. A check that GitHub never starts
+// ends the task.
+func (p Publisher) verdict(ctx context.Context, commit string) (*Verdict, error) {
+	verdict, err := Check(ctx, p.Hub, commit, p.Now())
+	if errors.Is(err, ErrNoRun) {
+		err = failure(taskv1.Reason_REASON_NOT_POSSIBLE, "%v of %s", err, commit)
+	}
+	return verdict, err
+}
+
+// quiet makes text from a model or a request safe to publish: without control
+// characters, bounded, and without notifying anyone whom it names.
+func quiet(text string) string {
+	text = end(strings.Map(func(r rune) rune {
+		if r != '\n' && r != '\t' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(text, "\uFFFD")), maxText)
+	return strings.ReplaceAll(text, "@", "@\u200b")
+}
+
+// title is the first line of the patch's title.
+func title(patch *changev1.Patch) string {
+	line, _, _ := strings.Cut(strings.TrimSpace(patch.GetTitle()), "\n")
+	line = strings.ToValidUTF8(line[:min(len(line), maxTitle)], "")
+	if line = strings.TrimSpace(quiet(line)); line == "" {
+		return "A change by Denden"
+	}
+	return line
+}
+
+func description(patch *changev1.Patch, run string) string {
+	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\nNo one has reviewed it.\n",
+		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
+}

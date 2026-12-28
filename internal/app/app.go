@@ -32,11 +32,13 @@ import (
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/strictjson"
@@ -49,6 +51,9 @@ const usage = `usage: denden <command>
 commands:
   serve        run the service
   work         fulfil tasks for a server
+  publisher    publish changes to GitHub and have them checked, for a server
+  publisher-check
+               try a publisher's key, without changing anything
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
@@ -71,6 +76,8 @@ const (
 	reviewGrace = 11 * time.Minute
 	// expiryInterval is how often a server looks for workers that went silent.
 	expiryInterval = time.Second
+	// checkWait is how long a publisher leaves a running check.
+	checkWait = 30 * time.Second
 )
 
 // Run executes one command and returns its exit code: 0 for success, 1 for
@@ -84,9 +91,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"work": func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
 			return fulfil(ctx, getenv, log, implementations)
 		},
-		"migrate":     migrate,
-		"healthcheck": healthcheck,
-		"preflight":   preflight,
+		"publisher":       publisher,
+		"publisher-check": publisherCheck,
+		"migrate":         migrate,
+		"healthcheck":     healthcheck,
+		"preflight":       preflight,
 	}
 	if len(args) > 0 && cli.Has(args[0]) {
 		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
@@ -213,6 +222,55 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
 	return nil
+}
+
+// publisher is a worker of its own, so that only it holds the key that can
+// write to GitHub.
+func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	cfg, hub, err := gitHub(getenv)
+	if err != nil {
+		return err
+	}
+	client := &http.Client{Timeout: requestTimeout}
+	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log,
+		publish.Publisher{Hub: hub, Wait: checkWait, Now: time.Now}.Implementations()...)
+	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
+	worker.Run(ctx)
+	log.InfoContext(ctx, "stopped")
+	return nil
+}
+
+// publisherCheck tries a publisher's key, and says whether main is guarded. It
+// changes nothing.
+func publisherCheck(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	cfg, hub, err := gitHub(getenv)
+	if err != nil {
+		return err
+	}
+	rules, err := hub.Rules(ctx, "main")
+	if err != nil {
+		return err
+	}
+	log.InfoContext(ctx, "the key works", "repository", cfg.Repository, "main_restricts_updates", slices.Contains(rules, "update"))
+	return nil
+}
+
+// gitHub returns a publisher's settings, and its way to GitHub.
+func gitHub(getenv func(string) string) (config.Publisher, github.Client, error) {
+	cfg, err := config.LoadPublisher(getenv)
+	if err != nil {
+		return cfg, github.Client{}, err
+	}
+	key, err := github.ParseKey(cfg.Key)
+	if err != nil {
+		return cfg, github.Client{}, err
+	}
+	client := &http.Client{Timeout: requestTimeout}
+	_, repository, _ := strings.Cut(cfg.Repository, "/")
+	return cfg, github.Client{HTTP: client, API: cfg.API, Repository: cfg.Repository, Tokens: &github.App{
+		HTTP: client, API: cfg.API, ID: cfg.AppID, Installation: cfg.Installation,
+		Repository: repository, Key: key, Now: time.Now,
+	}}, nil
 }
 
 func claudeCode(cfg config.Worker) claude.CLI {

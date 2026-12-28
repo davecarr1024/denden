@@ -48,6 +48,18 @@ const (
 	ClaudeModel = "DENDEN_CLAUDE_MODEL"
 	// ClaudeBudget names what is set aside for one answer, in dollars.
 	ClaudeBudget = "DENDEN_CLAUDE_BUDGET"
+	// GitHubRepository names the repository that a publisher serves, as
+	// owner/name.
+	GitHubRepository = "DENDEN_GITHUB_REPOSITORY"
+	// GitHubAppID names the GitHub App that a publisher acts as.
+	GitHubAppID = "DENDEN_GITHUB_APP_ID"
+	// GitHubInstallation names where that App is installed.
+	GitHubInstallation = "DENDEN_GITHUB_INSTALLATION_ID"
+	// GitHubAPI names the address of GitHub's API, if not the public one.
+	GitHubAPI = "DENDEN_GITHUB_API"
+	// GitHubKey holds the App's private key itself, as GitHub gives it.
+	GitHubKey = "DENDEN_GITHUB_KEY"
+
 	// ClaudeQuota names the plan that Claude Code's login draws on, such as
 	// claude-plan, if it bills no money. Without it, answers count as billed.
 	ClaudeQuota = "DENDEN_CLAUDE_QUOTA"
@@ -128,6 +140,45 @@ type Worker struct {
 	CodexModel       string
 	// CodexCharge is in millionths of a dollar.
 	CodexCharge int64
+}
+
+// Publisher holds the settings of the worker that writes to GitHub.
+type Publisher struct {
+	ServerURL, Name, Repository string
+	// API is the address of GitHub's API.
+	API                 string
+	AppID, Installation int64
+	// Key is the private key of the App. It is secret.
+	Key []byte
+}
+
+// LoadPublisher reads the configuration of a publisher through getenv.
+func LoadPublisher(getenv func(string) string) (Publisher, error) {
+	// A publisher needs what every worker needs to reach the server.
+	worker, err := LoadWorker(getenv)
+	if err != nil {
+		return Publisher{}, err
+	}
+	p := Publisher{ServerURL: worker.ServerURL, Name: worker.Name, Repository: getenv(GitHubRepository),
+		API: cmp.Or(getenv(GitHubAPI), "https://api.github.com")}
+	if owner, name, found := strings.Cut(p.Repository, "/"); !found || owner == "" || name == "" {
+		return Publisher{}, fmt.Errorf("%s must be given as owner/name", GitHubRepository)
+	}
+	for _, setting := range []struct {
+		name string
+		into *int64
+	}{{GitHubAppID, &p.AppID}, {GitHubInstallation, &p.Installation}} {
+		*setting.into, err = strconv.ParseInt(getenv(setting.name), 10, 64)
+		if err != nil || *setting.into <= 0 {
+			return Publisher{}, fmt.Errorf("%s must be a number that GitHub gave", setting.name)
+		}
+	}
+	key := getenv(GitHubKey)
+	if key == "" {
+		return Publisher{}, fmt.Errorf("set %s", GitHubKey)
+	}
+	p.Key = []byte(key)
+	return p, nil
 }
 
 // Client holds the settings of someone who uses Denden from a command line.

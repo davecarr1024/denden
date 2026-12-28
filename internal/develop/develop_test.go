@@ -17,6 +17,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -27,12 +28,6 @@ const (
 
 	roundLimit     = changev1.Developed_STOPPED_ROUND_LIMIT
 	nothingChanged = changev1.Developed_STOPPED_NOTHING_CHANGED
-)
-
-var (
-	publishChange = contract.Must[*changev1.PublishChangeRequest, *changev1.Head]("denden.change.v1.ChangeService.PublishChange")
-	checkChange   = contract.Must[*changev1.CheckChangeRequest, *changev1.Checked]("denden.change.v1.ChangeService.CheckChange")
-	openChange    = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange")
 )
 
 func request() *changev1.ChangeRequest {
@@ -59,6 +54,9 @@ func patch(text string) *changev1.Patch {
 	return &changev1.Patch{Request: request(), Diff: diff, Title: "Do it", Explanation: "Because."}
 }
 
+// full makes a commit ID of a name of two digits.
+func full(name string) string { return strings.Repeat(name, 20) }
+
 // text returns what the file of a patch holds.
 func text(p *changev1.Patch) string {
 	return strings.TrimSpace(p.Diff[strings.LastIndexByte(p.Diff, '+')+1:])
@@ -80,26 +78,26 @@ func (s *team) implementations() []work.Implementation {
 			}
 			return work.Return(patch(fmt.Sprintf("d%c", text(in.Patch)[1]+1)))
 		}),
-		work.Implement(publishChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.PublishChangeRequest) (work.Result[*changev1.Head], error) {
+		work.Implement(publish.PublishChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.PublishChangeRequest) (work.Result[*changev1.Head], error) {
 			base := in.Patch.Request.Repository
 			return work.Return(&changev1.Head{
-				Repository: &changev1.Repository{Name: base.Name, Commit: text(in.Patch)}, Base: base.Commit,
+				Repository: &changev1.Repository{Name: base.Name, Commit: full(text(in.Patch))}, Base: base.Commit,
 			})
 		}),
-		work.Implement(checkChange, "fake", "1", func(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (work.Result[*changev1.Checked], error) {
+		work.Implement(publish.CheckChange, "fake", "1", func(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (work.Result[*changev1.Checked], error) {
 			if s.check != nil {
 				if err := s.check(ctx); err != nil {
 					return work.Result[*changev1.Checked]{}, err
 				}
 			}
-			if in.Head.Repository.Commit == s.good {
+			if in.Head.Repository.Commit == full(s.good) {
 				return work.Return(&changev1.Checked{Head: in.Head, Result: passed})
 			}
-			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + in.Head.Repository.Commit})
+			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + in.Head.Repository.Commit[:2]})
 		}),
-		work.Implement(openChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
+		work.Implement(publish.OpenChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			s.opens.Add(1)
-			if text(in.Patch) != in.Checked.Head.Repository.Commit {
+			if full(text(in.Patch)) != in.Checked.Head.Repository.Commit {
 				return work.Result[*changev1.PullRequest]{}, errors.New("the verdict is about another patch")
 			}
 			return work.Return(&changev1.PullRequest{Number: 7, Head: in.Checked.Head})
@@ -146,7 +144,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got.Rounds != test.rounds || got.Checked.Head.Repository.Commit != test.head || got.GetStopped() != test.stopped {
+				if got.Rounds != test.rounds || got.Checked.Head.Repository.Commit != full(test.head) || got.GetStopped() != test.stopped {
 					t.Errorf("it ended with %v, want head %s after %d rounds and %s", got, test.head, test.rounds, test.stopped)
 				}
 				opened := int32(0)
@@ -197,7 +195,7 @@ func TestAWorkerThatStopsDuringACheckLosesNoPaidWork(t *testing.T) {
 func TestAPullRequestThatCannotBeOpenedFailsTheChange(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		implementations := (&team{good: "d1"}).implementations()
-		broken := work.Implement(openChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
+		broken := work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			return work.Result[*changev1.PullRequest]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		})
 		o.Worker("w", append(implementations[:len(implementations)-1], broken)...).Start()

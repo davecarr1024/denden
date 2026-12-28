@@ -14,6 +14,7 @@ import (
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
@@ -46,10 +47,6 @@ var (
 			Promising(func(in *changev1.NextStepRequest, out *changev1.Developed) error {
 			return ending(in.Develop, out)
 		})
-
-	publishChange = contract.Must[*changev1.PublishChangeRequest, *changev1.Head]("denden.change.v1.ChangeService.PublishChange")
-	checkChange   = contract.Must[*changev1.CheckChangeRequest, *changev1.Checked]("denden.change.v1.ChangeService.CheckChange")
-	openChange    = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange")
 )
 
 // answering checks that a patch is for the request that was made, so that a
@@ -118,8 +115,8 @@ func developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChange
 	} else {
 		patch = work.Step(p, "fix", FixChange, &changev1.FixChangeRequest{Patch: in.LastPatch, Checked: in.LastChecked})
 	}
-	head := work.Step(p, "publish", publishChange, &changev1.PublishChangeRequest{}, work.Bind("patch", patch))
-	checked := work.Step(p, "check", checkChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
+	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{}, work.Bind("patch", patch))
+	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: in},
 		work.Bind("patch", patch), work.Bind("checked", checked))
 	return work.HandOff(next, p.Err)
@@ -147,7 +144,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	switch {
 	case in.Checked.GetResult() == changev1.Checked_RESULT_PASSED:
 		p := work.NewPlan(ctx, t)
-		opened := work.Step(p, "open", openChange, &changev1.OpenChangeRequest{Patch: in.Patch, Checked: in.Checked})
+		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: in.Patch, Checked: in.Checked})
 		pull, err := work.Outcome(p, opened)
 		if err != nil {
 			return work.Result[*changev1.Developed]{}, err

@@ -13,7 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -39,9 +39,6 @@ type home struct {
 	port    string
 	path    string // Where to look for programs first.
 }
-
-// privateStop is the call that stops the private workers.
-var privateStop = regexp.MustCompile(` stop (writer reviewer|reviewer writer)\n`)
 
 // in returns the same Den for a subtest.
 func (h *home) in(t *testing.T) *home {
@@ -371,11 +368,11 @@ PATH="${PATH#*:}" exec docker "$@"
 		if err != nil {
 			t.Fatal(err)
 		}
-		// What the private workers do was paid for, and they need the server to
-		// finish. Docker Compose is told to stop them together, in any order.
-		stopped := privateStop.FindIndex(calls)
-		if stopped == nil || strings.Contains(string(calls[:stopped[0]]), " stop ") || !strings.Contains(string(calls[stopped[1]:]), " stop ") {
-			t.Errorf("the private workers are not stopped first:\n%s", calls)
+		// What the writer does was paid for, and it needs the server to finish.
+		stops := stopped(string(calls))
+		if len(stops) < 2 || !slices.Contains(stops[0], "writer") || !slices.Contains(stops[0], "reviewer") || slices.Contains(stops[0], "server") ||
+			!slices.Contains(slices.Concat(stops[1:]...), "server") {
+			t.Errorf("the private workers are not stopped first, and the rest after:\n%s", calls)
 		}
 		h.expectVersion(next)
 		h.sql("SELECT * FROM more")
@@ -393,6 +390,17 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Errorf("a writer is left without a login: %s", left)
 		}
 	})
+}
+
+// stopped returns the services of each call that stops some, in their order.
+func stopped(calls string) [][]string {
+	var stops [][]string
+	for line := range strings.Lines(calls) {
+		if _, services, found := strings.Cut(line, " stop "); found {
+			stops = append(stops, strings.Fields(services))
+		}
+	}
+	return stops
 }
 
 const login = "sk-ant-oat01-test-only"

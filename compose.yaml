@@ -96,6 +96,28 @@ services:
         condition: service_healthy
     stop_grace_period: 15s
 
+  # Publishes changes to GitHub and reads its check. It alone holds the key of
+  # the GitHub App. Start it with: docker compose --profile publish up
+  publisher:
+    profiles: [publish]
+    image: ${DENDEN_PUBLISHER_IMAGE:-denden-publisher:dev}
+    build:
+      context: .
+      target: publisher
+    restart: *restart
+    command: ["publisher"]
+    environment:
+      DENDEN_SERVER_URL: http://server:8080
+      DENDEN_GITHUB_REPOSITORY: ${DENDEN_GITHUB_REPOSITORY:-davecarr1024/denden}
+      DENDEN_GITHUB_APP_ID: ${DENDEN_GITHUB_APP_ID:-}
+      DENDEN_GITHUB_INSTALLATION_ID: ${DENDEN_GITHUB_INSTALLATION_ID:-}
+      # The key itself, so that no file must be readable by the container's user.
+      DENDEN_GITHUB_KEY: ${DENDEN_GITHUB_KEY:-}
+    depends_on:
+      server:
+        condition: service_healthy
+    stop_grace_period: 15s
+
   # Compares by asking Claude, using the subscription of whoever made the token
   # with: claude setup-token
   claude-worker:

@@ -7,9 +7,9 @@
 #                                    newest)
 #   scripts/den.sh restore BACKUP   make Den what it was, or a new Den
 #   scripts/den.sh login claude     let Den write changes with your Claude plan
-#   scripts/den.sh logout claude    stop that, and forget the login
 #   scripts/den.sh login codex      let Den review changes with your ChatGPT plan
-#   scripts/den.sh logout codex     stop that, and forget the login
+#   scripts/den.sh login publisher  let Den publish changes with a GitHub App's key
+#   scripts/den.sh logout NAME      stop one of these, and forget the login
 #   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
 #
 # Den shares nothing with development copies, and runs only what is committed.
@@ -92,7 +92,7 @@ monthly_budget=""
 rm -rf "$dir"/partial.* # Backups that were cut short.
 # The workers that get a login: whose login, and the service in compose.yaml. The stage
 # of the Dockerfile that has the program is named like the login.
-declare -A private=([claude]=writer [codex]=reviewer)
+declare -A private=([claude]=writer [codex]=reviewer [publisher]=publisher)
 # Codex renews its login where it keeps it, so it lives in a volume and not here.
 codex_volume="$project-codex-login"
 copy_commit="" copy_volume=""
@@ -102,6 +102,14 @@ compose() {
   docker compose --project-name "$1" --file "$dir/versions/$2.yaml" --file "$dir/volume.yaml" "${@:3}" 8>&-
 }
 
+# publisher_login PART prints a part of the publisher's login: app, installation,
+# or key.
+publisher_login() {
+  local lines=""
+  case "$1" in app) lines=1p ;; installation) lines=2p ;; key) lines='3,$p' ;; esac
+  [ ! -e "$dir/logins/publisher" ] || sed -n "$lines" "$dir/logins/publisher"
+}
+
 # home ARGS... and copy ARGS... run Compose on Den, and on the copy in which a new
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 home() {
@@ -109,6 +117,9 @@ home() {
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
     DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
     DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
+    DENDEN_PUBLISHER_IMAGE="denden:home-$home_commit-publisher" \
+    DENDEN_GITHUB_APP_ID="$(publisher_login app)" DENDEN_GITHUB_INSTALLATION_ID="$(publisher_login installation)" \
+    DENDEN_GITHUB_KEY="$(publisher_login key)" \
     CLAUDE_CODE_OAUTH_TOKEN="$(cat "$dir/logins/claude" 2>/dev/null)" compose "$project" "$home_commit" "$@"
 }
 copy() {
@@ -561,7 +572,7 @@ restore() {
 
 # need_private NAME stops unless there is a Den, with a worker for that login.
 need_private() {
-  [ -n "$1" ] && [ -n "${private[$1]:-}" ] || fail "say whose login: scripts/den.sh login claude, or login codex"
+  [ -n "$1" ] && [ -n "${private[$1]:-}" ] || fail "say whose login: scripts/den.sh login claude, codex, or publisher"
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
   need_volume
   has_private "$1" || fail "${home_commit:0:12} has no ${private[$1]}: scripts/den.sh up"
@@ -598,6 +609,26 @@ ask_codex() {
     return 1
   fi
   echo "signed in"
+}
+
+# ask_publisher asks for the GitHub App that publishes, tries its key, and prints
+# the login: the App's ID, the installation's ID, and the key.
+ask_publisher() {
+  local app="" installation="" file="" key repository="${DENDEN_GITHUB_REPOSITORY:-davecarr1024/denden}"
+  read -r -p "App ID: " app || true
+  read -r -p "Installation ID: " installation || true
+  read -r -p "Path of the private key file (.pem): " file || true
+  file="${file/#\~\//$HOME/}"
+  [[ "$file" = /* ]] || file="$from/$file"
+  key="$(cat -- "$file")" || { say "cannot read the key file"; return 1; }
+  # The key goes by the environment, never by an argument that others can read.
+  DENDEN_GITHUB_KEY="$key" docker run --rm --env DENDEN_GITHUB_KEY \
+    --env DENDEN_SERVER_URL=http://server:8080 --env DENDEN_GITHUB_REPOSITORY="$repository" \
+    --env DENDEN_GITHUB_APP_ID="$app" --env DENDEN_GITHUB_INSTALLATION_ID="$installation" \
+    "denden:home-$home_commit-publisher" publisher-check >&2 8>&- ||
+    { say "GitHub does not accept this App and key, so nothing was kept"; return 1; }
+  say "kept. You can delete $file"
+  printf '%s\n%s\n%s\n' "$app" "$installation" "$key"
 }
 
 login() {
