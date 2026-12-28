@@ -59,6 +59,10 @@ const (
 	requestTimeout = 10 * time.Second
 	// maxRequestBytes bounds what a caller can make the server hold in memory.
 	maxRequestBytes = 4 << 20
+	// writeGrace is how long a worker that was told to stop goes on with a patch,
+	// which was paid for. An edit may take 30 minutes, and needs a workspace
+	// first. compose.yaml waits a little longer.
+	writeGrace = 35 * time.Minute
 	// expiryInterval is how often a server looks for workers that went silent.
 	expiryInterval = time.Second
 )
@@ -175,7 +179,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}.Implementations()...)
-		worker.Slots = 1
+		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		compare, err := comparing(cfg)
 		if err != nil {

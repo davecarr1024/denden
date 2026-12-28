@@ -358,7 +358,20 @@ func TestDenKeepsEverything(t *testing.T) {
 		h := h.in(t)
 		addMigration(t, h.source, "CREATE TABLE more (a integer)")
 		next := commit(t, h.source)
+		h.stub("docker", `echo "$*" >>"$DENDEN_HOME_DIR/calls"
+PATH="${PATH#*:}" exec docker "$@"
+`)
 		h.script("up", next)
+		h.path = ""
+		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// What the writer does was paid for, and it needs the server to finish.
+		_, after, found := strings.Cut(string(calls), " stop writer\n")
+		if before, _, _ := strings.Cut(string(calls), " stop writer\n"); !found || strings.Contains(before, " stop ") || !strings.Contains(after, " stop ") {
+			t.Errorf("the writer is not stopped first:\n%s", calls)
+		}
 		h.expectVersion(next)
 		h.sql("SELECT * FROM more")
 		h.script("up", next) // Starting the same version again changes nothing.
