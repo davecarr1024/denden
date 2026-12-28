@@ -146,7 +146,7 @@ func saveViews(ctx context.Context, tx pgx.Tx, tree *task.Tree, transitions []*t
 	for _, t := range answered {
 		last := t.Attempts[len(t.Attempts)-1]
 		by := &viewv1.Producer{Implementation: last.Implementation, Version: last.ImplementationVersion}
-		if err := view.Offer(ctx, tx, t.Contract, t.ContractVersion, t.CompleteInput, t.Outcome.GetValue(), by, last.StartedAt.AsTime()); err != nil {
+		if err := view.Offer(ctx, tx, t.Contract, t.ContractVersion, t.CompleteInput, t.Outcome.GetValue(), by, last.RetiredView); err != nil {
 			return fmt.Errorf("save view of %s: %w", t.Id, err)
 		}
 	}

@@ -310,3 +310,27 @@ func TestTreesThatStoreTheSameViewsDoNotDeadlock(t *testing.T) {
 	}
 	left.expectViews(draft, "one", "one")
 }
+
+// The retirement starts first but the worker cannot see it when it claims.
+func TestAnAttemptCannotPublishAcrossAnUncommittedRetirement(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("first", tt.Look("rail"))
+	right.submit("second", tt.Look("rail"))
+	left.finish(left.claim("first", offer(look)), note("wrong"))
+	retiring := dbtest.Begin(t, left.pool)
+	if _, err := retiring.Exec(t.Context(), "UPDATE views SET retired_at = now(), retired_reason = 'wrong'"); err != nil {
+		t.Fatal(err)
+	}
+	second := right.claim("second", offer(look))
+	if err := retiring.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	right.finish(second, note("wrong again"))
+
+	left.expectNote("second", "wrong again")
+	left.submit("third", tt.Look("rail"))
+	left.expectState("third", tt.Ready)
+	left.expectViews(look, "wrong")
+}

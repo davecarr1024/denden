@@ -152,7 +152,7 @@ type Env struct {
 type View struct {
 	ID    int64
 	Value *anypb.Any
-	// Retired views only explain why the work is done again.
+	// A retired view tells a new attempt which retirement it has seen.
 	Retired bool
 }
 

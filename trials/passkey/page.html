@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Den · Check a passkey</title>
+<link rel="stylesheet" href="/page.css">
+<main>
+<p class="name">denden · Den</p>
+<h1>Does Chrome check each time?</h1>
+{{if .Fingerprint}}
+<p>Your existing passkey is ready. This test signs only the sample below.</p>
+{{else}}
+<p>First make a passkey named “Denden trial” for localhost.
+Then use that same key for all three tries.</p>
+<p><button id="enrol">Enrol a passkey</button></p>
+{{end}}
+<ol>
+  <li>Click <b>Approve this text</b>. Choose your existing Denden trial passkey.
+    Watch for a fresh fingerprint or PIN prompt. Approve and look for <b>VALID</b>.</li>
+  <li>Click again. <b>Cancel</b> the Chrome prompt. Look for <b>FAILED</b>.</li>
+  <li>Click once more and approve. Did Chrome ask you to verify again?</li>
+</ol>
+<p>Tell me which clicks asked for verification and what happened when you cancelled.
+Keep your PIN private. Enter it only in Chrome’s own prompt.</p>
+<pre id="statement">{{.Statement}}</pre>
+<button id="approve" data-credential="{{.CredentialID}}" disabled>Approve this text</button>
+<h2>Result</h2>
+<pre id="result" role="status">{{if .Fingerprint}}Ready for the first click.{{else}}Enrol a passkey first.{{end}}</pre>
+{{if .Fingerprint}}<details><summary>Public key fingerprint</summary><code>{{.Fingerprint}}</code></details>{{end}}
+</main>
+<script src="/page.js"></script>
+</html>

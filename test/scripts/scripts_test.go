@@ -1,0 +1,631 @@
+// Package scripts_test runs the scripts that review and land a change, against
+// local repositories and a stand-in for GitHub.
+package scripts_test
+
+import (
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const branch = "a-change"
+
+func TestSubmitRefuses(t *testing.T) {
+	t.Parallel()
+	const none = "has no open pull request to main"
+	tests := map[string]struct {
+		change func(*pull)
+		want   string
+	}{
+		"a closed pull request":            {func(p *pull) { p.State = "closed" }, none},
+		"a pull request with another head": {func(p *pull) { p.Head.SHA = strings.Repeat("0", 40) }, "is not the head of pull request 7"},
+		"a pull request to another branch": {func(p *pull) { p.Base.Ref = "other" }, none},
+		"a pull request of another branch": {func(p *pull) { p.Head.Ref = "other" }, none},
+		"a pull request from a fork":       {func(p *pull) { p.Head.Repo.Name = "fork/denden" }, none},
+		"a draft":                          {func(p *pull) { p.Draft = true }, "pull request 7 is a draft"},
+	}
+	for name, test := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			p := r.pull()
+			test.change(&p)
+			r.github("pulls", []pull{p})
+
+			out, ok := r.submit()
+
+			r.expectRefused(out, ok, test.want)
+			r.expectNotChecked()
+		})
+		t.Run(name+", since the check began", func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			p := r.pull()
+			test.change(&p)
+			r.github("later", []pull{p})
+			r.writeGitHub("during-check", `cp "$GITHUB/later.json" "$GITHUB/pulls.json"`)
+
+			out, ok := r.submit()
+
+			r.expectRefused(out, ok, test.want)
+		})
+	}
+
+	t.Run("main even when a tag has the same name", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("switch", "-q", "main")
+		r.git("tag", "main")
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "check out the pull request branch")
+		r.expectNotChecked()
+	})
+
+	t.Run("when origin has two push addresses", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		first := r.git("remote", "get-url", "origin")
+		second := filepath.Join(r.dir, "other", "github.com", "dave", "denden.git")
+		r.git("clone", "--quiet", "--bare", first, second)
+		for _, address := range []string{first, second} {
+			r.git("remote", "set-url", "--add", "--push", "origin", address)
+		}
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "origin must have one push URL")
+		if strings.Contains(out, first) || strings.Contains(out, second) {
+			t.Error("the refusal printed a push address")
+		}
+		if calls := r.read("calls"); calls != "" {
+			t.Errorf("called GitHub before checking the push addresses:\n%s", calls)
+		}
+		if r.git("ls-remote", "--heads", second) != r.git("ls-remote", "--heads", first) {
+			t.Error("the second repository has different branches")
+		}
+	})
+
+	t.Run("when GitHub does not answer", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.remove("pulls")
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "GitHub did not say which pull requests are open")
+		r.expectNotChecked()
+	})
+
+	t.Run("a commit that failed GitHub's check", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.github("runs", runs(r.commit, "failure"))
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "GitHub's check ended with: failure")
+	})
+
+	t.Run("a successful check of another commit on the same branch", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.github("runs", runs(r.base, "success"))
+		r.github("later", runs(r.commit, "failure"))
+		r.writeGitHub("during-check", `cp "$GITHUB/later.json" "$GITHUB/runs.json"`)
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "GitHub's check ended with: failure")
+	})
+
+	t.Run("when main moved during the check", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		other := r.commitOn(r.base, r.base)
+		r.writeGitHub("during-check", "git push -q origin "+other+":refs/heads/main")
+
+		out, ok := r.submit()
+
+		expectFailure(t, out, ok, "failed to push")
+		r.expectRefs(map[string]string{"main": other, branch: r.commit})
+	})
+
+	t.Run("when main disappears during the check", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.writeGitHub("during-check", "git -C ../github.com/dave/denden.git update-ref -d refs/heads/main")
+
+		out, ok := r.submit()
+
+		expectFailure(t, out, ok, "failed to push")
+		r.expectRefs(map[string]string{branch: r.commit})
+	})
+
+	t.Run("a temporary branch that already exists", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.stub("od", "echo 0123")
+		taken := "presubmit/" + r.commit[:12] + "-0123"
+		for at, want := range map[string]string{r.commit: "already exists", r.base: "could not create the temporary branch"} {
+			r.git("push", "-q", "--force", "origin", at+":refs/heads/"+taken)
+
+			out, ok := r.submit()
+
+			expectFailure(t, out, ok, want)
+			r.expectNotChecked()
+			r.expectRefs(map[string]string{"main": r.base, branch: r.commit, taken: at})
+		}
+	})
+}
+
+func TestSubmitLands(t *testing.T) {
+	t.Parallel()
+
+	t.Run("the exact commit, and deletes the merged branch", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		r.expectRefs(map[string]string{"main": r.commit})
+	})
+
+	t.Run("and warns about a temporary branch that has moved on", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		later := r.commitOn(r.commit, r.commit)
+		r.writeGitHub("during-check", `git push -q origin `+later+`:"refs/heads/$REF"; echo "$REF" >"$GITHUB/ref"`)
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		ref := strings.TrimSpace(r.read("ref"))
+		if want := "warning: the temporary branch " + ref + " was not deleted"; !strings.Contains(out, want) {
+			t.Errorf("want %q in:\n%s", want, out)
+		}
+		r.expectRefs(map[string]string{"main": r.commit, ref: later})
+	})
+
+	t.Run("and keeps a branch until GitHub shows it as merged", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.github("pull", map[string]bool{"merged": false})
+		out, ok := r.submit()
+		expectFailure(t, out, ok, "so "+branch+" was kept")
+		r.expectRefs(map[string]string{"main": r.commit, branch: r.commit})
+
+		// The same commit again finishes the work, also when main has moved on.
+		r.github("pull", map[string]bool{"merged": true})
+		p := r.pull()
+		p.State = "closed"
+		r.github("pulls", []pull{p})
+		next := r.commitOn(r.commit, r.commit)
+		r.git("push", "-q", "origin", next+":refs/heads/main")
+		out, ok = r.submit()
+
+		expectSuccess(t, out, ok)
+		r.expectRefs(map[string]string{"main": next})
+
+		// And once more finds the branch gone.
+		out, ok = r.submit()
+
+		expectSuccess(t, out, ok)
+		r.expectRefs(map[string]string{"main": next})
+	})
+
+	t.Run("and keeps a branch that has moved on", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		later := r.commitOn(r.commit, r.commit)
+		r.git("push", "-q", "origin", later+":refs/heads/"+branch)
+
+		for range 2 { // Running it again must not delete the newer work either.
+			out, ok := r.submit()
+
+			expectFailure(t, out, ok, branch+" was kept: it has moved on")
+			r.expectRefs(map[string]string{"main": r.commit, branch: later})
+		}
+	})
+
+	t.Run("nothing when the commit on main has no pull request", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("reset", "-q", "--hard", r.base)
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		if !strings.Contains(out, "nothing to submit") {
+			t.Errorf("want nothing to submit:\n%s", out)
+		}
+		r.expectRefs(map[string]string{"main": r.base, branch: r.commit})
+	})
+}
+
+func TestReview(t *testing.T) {
+	t.Parallel()
+
+	t.Run("covers each commit and what is staged, but not what main gained", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("rm", "-q", "change.txt")
+		r.git("commit", "-q", "-m", "take it back")
+		r.write("staged.txt", "staged\n")
+		r.git("add", "staged.txt")
+		r.write("unstaged.txt", "unstaged\n")
+		r.write("gained.txt", "gained\n")
+		r.git("push", "-q", "origin", r.commitOn(r.base, r.commit)+":refs/heads/main")
+
+		out, ok := r.review()
+
+		expectSuccess(t, out, ok)
+		reviewed := r.read("reviewed")
+		for _, want := range []string{"    change\n", "+changed", "    take it back\n", "-changed", "+staged"} {
+			if strings.Count(reviewed, want) != 1 {
+				t.Errorf("want %q once in the reviewed changes:\n%s", want, reviewed)
+			}
+		}
+		if n := strings.Count(reviewed, "diff --git"); n != 3 {
+			t.Errorf("%d changes to files reviewed, want 3:\n%s", n, reviewed)
+		}
+		r.expectNotPosted()
+	})
+
+	t.Run("covers a change on main that a merge took out", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("switch", "-q", "-c", "other", r.base)
+		r.write("fixed.txt", "fixed on main\n")
+		r.git("add", "fixed.txt")
+		r.git("commit", "-q", "-m", "fix")
+		r.git("push", "-q", "origin", "HEAD:refs/heads/main")
+		r.git("switch", "-q", branch)
+		r.git("merge", "-q", "-s", "ours", "-m", "merge", "other")
+
+		out, ok := r.review()
+
+		expectSuccess(t, out, ok)
+		if got := r.read("reviewed"); !strings.Contains(got, "-fixed on main") {
+			t.Errorf("the missing fix should be reviewed:\n%s", got)
+		}
+	})
+
+	t.Run("covers commits that cancel out", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("revert", "--no-edit", "HEAD")
+
+		out, ok := r.review()
+
+		expectSuccess(t, out, ok)
+		if reviewed := r.read("reviewed"); !strings.Contains(reviewed, "+changed") || !strings.Contains(reviewed, "-changed") {
+			t.Errorf("both commits should be reviewed:\n%s", reviewed)
+		}
+	})
+
+	t.Run("covers staged changes without a commit", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("reset", "-q", "--soft", r.base)
+
+		out, ok := r.review()
+
+		expectSuccess(t, out, ok)
+		if reviewed := r.read("reviewed"); !strings.Contains(reviewed, "+changed") {
+			t.Errorf("the staged change should be reviewed:\n%s", reviewed)
+		}
+	})
+
+	t.Run("has nothing to do when nothing differs from main", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("reset", "-q", "--hard", r.base)
+
+		out, ok := r.review()
+
+		expectFailure(t, out, ok, "nothing differs from main")
+	})
+
+	t.Run("stops a reviewer that hangs", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.writeGitHub("hang", "")
+
+		out, ok := r.make([]string{"DENDEN_REVIEW_LIMIT=1s"}, "review")
+
+		expectFailure(t, out, ok, "Codex did not finish in 1s")
+	})
+
+	t.Run("puts a kept report on the pull request only when make is told to", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.writeGitHub("verdict", "NOT READY")
+		r.writeGitHub("stage", "later\n")
+		out, ok := r.review()
+		expectFailure(t, out, ok, "did not end with READY")
+		report := r.report()
+		if got := r.read("reviewed"); strings.Contains(got, "+later") {
+			t.Errorf("the review includes work staged after it started:\n%s", got)
+		}
+		if now := r.git("write-tree"); now == r.git("rev-parse", "HEAD^{tree}") {
+			t.Fatal("the reviewer did not move the index")
+		}
+
+		out, ok = r.make([]string{"POST=" + report}, "review")
+		expectFailure(t, out, ok, "did not end with READY")
+		r.expectNotPosted()
+
+		out, ok = r.review("POST=" + report)
+
+		expectSuccess(t, out, ok)
+		tree := r.git("rev-parse", "HEAD^{tree}")
+		want := "Review by Codex of the tree " + tree + ", against " + r.base + ".\n\nOne finding.\n\nNOT READY\n"
+		if got := r.read("comment-7"); got != want {
+			t.Errorf("the comment is %q, want %q", got, want)
+		}
+	})
+
+	t.Run("posts nothing without an open pull request", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.github("pulls", []pull{})
+
+		out, ok := r.review("POST=/dev/null")
+
+		expectFailure(t, out, ok, "has no open pull request to main")
+	})
+}
+
+// pull is a pull request, as GitHub's API describes it.
+type pull struct {
+	Number int    `json:"number"`
+	State  string `json:"state"`
+	Draft  bool   `json:"draft"`
+	Head   side   `json:"head"`
+	Base   side   `json:"base"`
+}
+
+type side struct {
+	Ref  string `json:"ref"`
+	SHA  string `json:"sha"`
+	Repo struct {
+		Name string `json:"full_name"`
+	} `json:"repo"`
+}
+
+func runs(commit, conclusion string) any {
+	return map[string]any{"workflow_runs": []any{
+		map[string]any{"id": 1, "name": "presubmit", "head_sha": commit, "conclusion": conclusion},
+	}}
+}
+
+// repo is a clone with the real scripts, on a pushed branch that is one commit
+// ahead of main, and a GitHub that has an open pull request for it and is ready
+// to accept it.
+type repo struct {
+	t            *testing.T
+	dir          string
+	base, commit string
+}
+
+func newRepo(t *testing.T) *repo {
+	t.Helper()
+	r := &repo{t: t, dir: t.TempDir()}
+	for _, dir := range []string{"work/scripts", "github", "bin", "home"} {
+		if err := os.MkdirAll(filepath.Join(r.dir, dir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"Makefile", "scripts/lib.sh", "scripts/submit.sh", "scripts/review.sh"} {
+		contents, err := os.ReadFile(filepath.Join("..", "..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.writeFile(filepath.Join("work", name), string(contents), 0o755)
+	}
+	// The scripts learn from its address which repository it is on GitHub.
+	origin := filepath.Join(r.dir, "github.com", "dave", "denden.git")
+	r.git("init", "-q", "--bare", "-b", "main", origin)
+	r.git("init", "-q", "-b", "main")
+	r.git("remote", "add", "origin", origin)
+	r.git("add", ".")
+	r.git("commit", "-q", "-m", "base")
+	r.git("push", "-q", "origin", "main")
+	r.base = r.git("rev-parse", "HEAD")
+	r.git("switch", "-q", "-c", branch)
+	r.write("change.txt", "changed\n")
+	r.git("add", ".")
+	r.git("commit", "-q", "-m", "change")
+	r.git("push", "-q", "origin", branch)
+	r.commit = r.git("rev-parse", "HEAD")
+
+	r.github("pulls", []pull{r.pull()})
+	r.github("pull", map[string]bool{"merged": true})
+	r.github("runs", runs(r.commit, "success"))
+	r.writeGitHub("calls", "")
+	r.writeGitHub("verdict", "READY")
+	return r
+}
+
+// pull is the open pull request for the branch.
+func (r *repo) pull() pull {
+	p := pull{Number: 7, State: "open", Head: side{Ref: branch, SHA: r.commit}, Base: side{Ref: "main", SHA: r.base}}
+	p.Head.Repo.Name = "dave/denden"
+	p.Base.Repo.Name = "dave/denden"
+	return p
+}
+
+func (r *repo) command(name string, args ...string) *exec.Cmd {
+	r.t.Helper()
+	stubs, err := filepath.Abs("testdata/bin")
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	cmd := exec.CommandContext(r.t.Context(), name, args...)
+	cmd.Dir = filepath.Join(r.dir, "work")
+	cmd.Env = append(os.Environ(),
+		"PATH="+filepath.Join(r.dir, "bin")+":"+stubs+":"+os.Getenv("PATH"),
+		"GITHUB="+filepath.Join(r.dir, "github"),
+		"XDG_DATA_HOME="+filepath.Join(r.dir, "home"),
+		"NOTES=", "GH_REPO=fork/denden", "GH_HOST=example.com",
+		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com",
+		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.com",
+	)
+	return cmd
+}
+
+// make runs a target, and returns what it printed and whether it succeeded.
+func (r *repo) make(env []string, args ...string) (string, bool) {
+	r.t.Helper()
+	cmd := r.command("make", args...)
+	cmd.Env = append(cmd.Env, env...)
+	cmd.Stdin = strings.NewReader("this is not for Codex")
+	out, err := cmd.CombinedOutput()
+	return string(out), err == nil
+}
+
+func (r *repo) submit() (string, bool) {
+	r.t.Helper()
+	return r.make(nil, "submit")
+}
+
+func (r *repo) review(args ...string) (string, bool) {
+	r.t.Helper()
+	return r.make(nil, append([]string{"review"}, args...)...)
+}
+
+func (r *repo) git(args ...string) string {
+	r.t.Helper()
+	out, err := r.command("git", args...).CombinedOutput()
+	if err != nil {
+		r.t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// commitOn makes a commit with this parent and the files of another commit.
+func (r *repo) commitOn(parent, files string) string {
+	r.t.Helper()
+	return r.git("commit-tree", "-p", parent, "-m", "other", files+"^{tree}")
+}
+
+func (r *repo) writeFile(name, contents string, mode os.FileMode) {
+	r.t.Helper()
+	if err := os.WriteFile(filepath.Join(r.dir, name), []byte(contents), mode); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *repo) write(name, contents string) {
+	r.t.Helper()
+	r.writeFile(filepath.Join("work", name), contents, 0o644)
+}
+
+// stub replaces a command for this repository only.
+func (r *repo) stub(name, script string) {
+	r.t.Helper()
+	r.writeFile(filepath.Join("bin", name), "#!/bin/sh\n"+script+"\n", 0o755)
+}
+
+// github sets one of GitHub's answers.
+func (r *repo) github(answer string, value any) {
+	r.t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.writeGitHub(answer+".json", string(data))
+}
+
+func (r *repo) writeGitHub(name, contents string) {
+	r.t.Helper()
+	r.writeFile(filepath.Join("github", name), contents, 0o644)
+}
+
+// remove makes GitHub fail instead of giving this answer.
+func (r *repo) remove(answer string) {
+	r.t.Helper()
+	if err := os.Remove(filepath.Join(r.dir, "github", answer+".json")); err != nil {
+		r.t.Fatal(err)
+	}
+}
+
+func (r *repo) read(name string) string {
+	r.t.Helper()
+	data, err := os.ReadFile(filepath.Join(r.dir, "github", name))
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return string(data)
+}
+
+// report is the path of the one report that was kept.
+func (r *repo) report() string {
+	r.t.Helper()
+	found, err := filepath.Glob(filepath.Join(r.dir, "home", "denden", "reviews", "*.md"))
+	if err != nil || len(found) != 1 {
+		r.t.Fatalf("kept reports are %v (%v), want one", found, err)
+	}
+	return found[0]
+}
+
+func expectSuccess(t *testing.T, out string, ok bool) {
+	t.Helper()
+	if !ok {
+		t.Fatalf("failed:\n%s", out)
+	}
+}
+
+func expectFailure(t *testing.T, out string, ok bool, want string) {
+	t.Helper()
+	if ok || !strings.Contains(out, want) {
+		t.Errorf("succeeded: %v, want a failure that says %q:\n%s", ok, want, out)
+	}
+}
+
+// expectRefused expects that main and the branch are as they were, and that
+// nothing temporary is left.
+func (r *repo) expectRefused(out string, ok bool, want string) {
+	r.t.Helper()
+	expectFailure(r.t, out, ok, want)
+	r.expectRefs(map[string]string{"main": r.base, branch: r.commit})
+}
+
+func (r *repo) expectNotChecked() {
+	r.t.Helper()
+	if calls := r.read("calls"); strings.Contains(calls, "actions/runs") {
+		r.t.Errorf("GitHub was asked to check the commit:\n%s", calls)
+	}
+}
+
+func (r *repo) expectNotPosted() {
+	r.t.Helper()
+	if calls := r.read("calls"); calls != "" {
+		r.t.Errorf("a review alone called GitHub:\n%s", calls)
+	}
+}
+
+// expectRefs expects exactly these branches on GitHub.
+func (r *repo) expectRefs(want map[string]string) {
+	r.t.Helper()
+	got := map[string]string{}
+	for line := range strings.Lines(r.git("ls-remote", "--heads", "origin")) {
+		commit, ref, _ := strings.Cut(strings.TrimSpace(line), "\t")
+		got[strings.TrimPrefix(ref, "refs/heads/")] = commit
+	}
+	if len(got) != len(want) {
+		r.t.Errorf("branches are %v, want %v", got, want)
+	}
+	for name, commit := range want {
+		if got[name] != commit {
+			r.t.Errorf("%s is at %q, want %q", name, got[name], commit)
+		}
+	}
+}
