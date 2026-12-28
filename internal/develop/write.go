@@ -47,22 +47,40 @@ func (w Writer) Implementations() []work.Implementation {
 type said struct {
 	Title       string `json:"title"`
 	Explanation string `json:"explanation"`
+	// CannotBeDone is only asked of a fixer. A writer says it by changing nothing.
+	CannotBeDone bool `json:"cannot_be_done"`
 }
 
-const saidSchema = `{
-	"type": "object",
-	"properties": {
+const saidProperties = `
 		"title": {"type": "string", "minLength": 1, "maxLength": 72,
 			"description": "What the whole change does, in the imperative, as the first line of its commit"},
 		"explanation": {"type": "string", "minLength": 1, "maxLength": 4000,
-			"description": "Why the whole change is made, how it works, and what is left open"}
+			"description": "Why the whole change is made, how it works, and what is left open"}`
+
+const saidSchema = `{
+	"type": "object",
+	"properties": {` + saidProperties + `
 	},
 	"required": ["title", "explanation"],
 	"additionalProperties": false
 }`
 
+const fixSchema = `{
+	"type": "object",
+	"properties": {` + saidProperties + `,
+		"cannot_be_done": {"type": "boolean",
+			"description": "True only if nothing within the limits of the request does what it is for. The explanation then says why"}
+	},
+	"required": ["title", "explanation"],
+	"additionalProperties": false
+}`
+
+// gaveUp begins why a repair failed if the fixer says that the request cannot be
+// done. It stays in the reason of every task that fails because of that one.
+const gaveUp = "the fixer says that nothing within the limits of the request does what it is for"
+
 func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
-	patch, err := w.edit(ctx, t, in.Request, in.Request.GetRepository().GetCommit(), writePrompt, asked(in.Request))
+	patch, err := w.edit(ctx, t, in.Request, in.Request.GetRepository().GetCommit(), writePrompt, saidSchema, asked(in.Request))
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
@@ -73,7 +91,7 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	facts := asked(in.Patch.GetRequest())
 	facts["title"], facts["explanation"], facts["log"] = in.Patch.GetTitle(), in.Patch.GetExplanation(), in.Checked.GetLog()
 	facts["findings"] = findings(in.Findings)
-	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, facts)
+	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, fixSchema, facts)
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
@@ -108,7 +126,7 @@ func asked(request *changev1.ChangeRequest) map[string]any {
 
 // edit has the files of the head changed, and returns the whole difference from
 // the base of the request.
-func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt string, facts map[string]any) (
+func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt, schema string, facts map[string]any) (
 	patch *changev1.Patch, err error,
 ) {
 	generator, err := w.generator(ctx, request.GetMayChange())
@@ -130,7 +148,7 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	defer func() { err = errors.Join(err, files.Close()) }()
 
 	var diff []byte
-	answer, err := model.Edit[said](ctx, t, w.Editor, question.String(), saidSchema,
+	answer, err := model.Edit[said](ctx, t, w.Editor, question.String(), schema,
 		func(ctx context.Context, prepare func(string) *exec.Cmd) error {
 			var editErr error
 			diff, editErr = files.EditAndGenerate(ctx, prepare, generator, workspace.Rules{
@@ -152,6 +170,9 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	}
 	if w.Login != "" && strings.Contains(patch.Title+patch.Explanation, w.Login) {
 		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "the explanation of the patch holds the model's login"}
+	}
+	if answer.CannotBeDone {
+		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: gaveUp + ": " + patch.Explanation}
 	}
 	if err := answering(request, patch); err != nil {
 		return nil, &work.Failure{
