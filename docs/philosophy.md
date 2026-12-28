@@ -53,7 +53,7 @@ city simulation shows whole districts changing as demand shifts. The
 machinery underneath is disciplined, and what it does together is lively. I want to see
 that, and even leave it open on a second screen. So every light, line and movement must
 come from something recorded, and I should be able to point at any of them and find out
-why it changed. The [pages](design.md#watching) start with a few such signs, and the
+why it changed. The [pages](watching.md) start with a few such signs, and the
 [world view](v2.md#the-world-view) says how the rest should look.
 
 ## What I Do Not Want Denden To Become

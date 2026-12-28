@@ -2,6 +2,8 @@
   "landing": {
     "by": "denden",
     "ordinary": [
+      "docs/developing.md",
+      "docs/watching.md",
       "internal/develop/",
       "internal/drift/",
       "internal/pages/",

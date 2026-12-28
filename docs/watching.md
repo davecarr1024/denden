@@ -1,0 +1,55 @@
+# Watching Denden
+
+The server also serves web pages, in light colors, which are a client of the public API.
+Whatever glows or moves on them stands for something recorded.
+
+- **The overview** starts with counts, of which those of tasks and money are about the
+  open requests. Below, it shows what waits for a person, the open requests with what they spent
+  and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
+  that ended last.
+- **The world** draws the requests of the overview as a map, with as many list calls.
+  Each request is a region, and each task in it a shape that differs for each sign.
+  Each knowledge version that these tasks name has a shape too, once in each request.
+  Lines differ for a submitted child, an input from a sibling, a handoff, a reused
+  view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
+  readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
+  stored or given.
+  With less motion, what changed is marked instead. Selecting a shape or line shows its
+  record, and for a question what it holds up. No shape moves while the page is open;
+  *Fit* and reloading arrange the map anew.
+  A task stored a version if its contract permits storing knowledge and its value
+  names the version, although it may have found it stored already. A server that does
+  not know the task's version of the contract cannot tell, and shows nothing as stored
+  by it. A task was given a version if its complete input names it.
+- **The changes** are the requests for a change among the 200 requests that changed last:
+  what was asked for, what came of it, with the pull request or the commit on `main`, the
+  rounds, how many findings the reviewers had, and a repair or review that failed. An
+  unfinished one also says what it is doing, such as writing, waiting for the check, or
+  being reviewed, since when that step no longer waited for another, and why nobody works
+  on it if nobody does.
+- **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
+  has every attempt at them, and what each worker does now, worked out from those attempts
+  because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
+  and *Views* the stored values, also retired ones. An item and a view have pages with
+  their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
+  first items by name.
+  Which knowledge a task read is not recorded, so no page shows it: the map shows
+  only what a task was given.
+- **A task's page** shows its place among the others of its request, its reasons, input,
+  outcome, attempts, cost, and transitions. A question shows the command that answers it.
+  Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
+  that name no plan, and gives for each plan what counts against the cap; a request's total
+  against its cap adds up both.
+- **Signs.** A running attempt is lit while its lease holds by the database's clock. A
+  parent that handed off is not lit, but its child may be. A question pulses until it is
+  answered, unless the system asks for less motion. Every sign also has words.
+- **Reasons for waiting:** a value from another task, unfinished children, a person, a
+  postponement and its end, a price above what is left of the cap, or a contract version
+  that this server lacks. If the reason is not known, the page says so.
+- **Old facts.** A visible page asks again every two seconds. If no answer comes for a
+  few seconds, or the page was hidden, it says that its facts are old and puts out every
+  light until it has new ones.
+- **Safety.** Reading a page changes nothing. The server refuses requests for pages and
+  for the API that name another host than localhost, a numeric address, or one in
+  `DENDEN_SERVER_NAMES`. Pages escape text from outside, show its control characters,
+  cannot be framed, and load nothing from elsewhere.

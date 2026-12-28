@@ -140,7 +140,7 @@ Only fixes, and milestones that already run beside this one, go on meanwhile.
 **Goal:** I can watch a task in a browser, on a copy that I rely on.
 
 **Done:** the [v1 retrospective](retrospective-v1.md), the
-[pages](design.md#watching), [Den](design.md#den-and-backup) with backup, restore,
+[pages](watching.md), [Den](design.md#den-and-backup) with backup, restore,
 and a rehearsed upgrade, and the [pull request rule](design.md#pull-requests) in
 `submit.sh`.
 
@@ -182,7 +182,7 @@ It needs only the pages and the public API, so it is built beside everything els
 
 **Steps:**
 
-1. **Done:** [tables](design.md#watching) of tasks, execution, knowledge, and views, and
+1. **Done:** [tables](watching.md) of tasks, execution, knowledge, and views, and
    counts on the overview. They come first because they show everything soonest.
 2. **Done:** a stable region for each root request, with its tasks inside, distinct shapes
    and states, and different lines for ownership, inputs, and handoffs.
@@ -302,7 +302,7 @@ limit on a real large change:
    without both is an exception to the [rule of two reviews](../AGENTS.md#delivery), and adds
    its number here until it has them. None is open.
 3. **Review joins the loop.** *Built with Codex:* `DevelopChange` has its checked head
-   [reviewed](design.md#developing-a-change), and what matters goes to Denden's own fixer
+   [reviewed](developing.md), and what matters goes to Denden's own fixer
    and not to a session. *Built with Claude too:* a [second opinion](design.md#reviews) on
    the same head, as a question of its own that knows nothing of the writing. The worker
    that writes also answers it, so it is Claude's word on a change that Claude wrote, and
@@ -333,11 +333,11 @@ that is [ready](v2.md#ready) for my decision.
 **Result:** the [loop](v2.md#the-loop) reviews each checked head and fixes what
 matters. A second provider reviews. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`, which is
-[*built*](design.md#developing-a-change). The rounds show on the
+[*built*](developing.md). The rounds show on the
 task page and in the world. The known cases grow from real findings.
 
 A stricter write policy no longer changes what an existing contract version accepts, which
-is [a limitation](design.md#developing-a-change) today.
+is [a limitation](developing.md) today.
 
 **Landing ordinary changes comes before passkeys.** I decided on 2026-12-28 that Denden may
 merge its own ordinary changes. Who may land is to be a setting of an organization, a
@@ -364,6 +364,8 @@ project, and a person, and only the project's is built now:
    `LandChange` checks two things that it took from there on trust: that a commit was
    reviewed only once, and that nobody widened what the request may change. A change also
    waits for a person if it deletes a file, drops a test, or is over 400 lines.
+   The pages and the steps of a change have documents of their own, which are open too:
+   #85 could not land by itself because of three lines in the design.
    The rest of the list stays closed until my approval in milestone 5, `internal/cli/` too,
    because it reads the cap and the permitted files of a request on GitHub.
 9. A finding ranked *should fix* gets a round before the change is opened, if one is left and
