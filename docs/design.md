@@ -643,13 +643,16 @@ three dashes ends the text, so that a signature can follow.
 
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
-of an App. The owner's account is what counts: a session that comments with it asks as the
-owner. Nothing else on GitHub gives Denden work. A cap can be at most 15 dollars, and the
+that an App makes under its own account. One that an App makes for the owner counts as the
+owner's, which is how a session asks. Nothing else on GitHub gives Denden work. A cap can be at most 15 dollars, and the
 [monthly budget](#tasks-execution-rules) and the ceiling of a plan hold as for every request.
 
 **Answers** come as comments of the App: one with what the command printed, and for a
-change or a review another with the whole task once it has ended. They are public, so
-what looks like a key is removed, and nobody is notified by a name in them.
+change or a review that started, another with the task once it has ended. The middle of a
+very long answer is left out, and `denden task` at a terminal shows all of a task. A task
+that ends more than a week after its request is not reported any more, and
+`/denden task ask-NUMBER` still shows it. Answers are public, so what looks like a key is
+removed, and nobody is notified by a name in them.
 
 **Nothing is kept beside GitHub and the tasks.** The task is named after the comment, as
 `ask-NUMBER`, so a request starts one task however often it is read. A hidden first line

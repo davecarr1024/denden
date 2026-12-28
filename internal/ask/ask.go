@@ -21,7 +21,6 @@ import (
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/publish"
-	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 )
 
@@ -114,15 +113,15 @@ func read(c github.Comment) (request, bool) {
 		return request{}, false
 	}
 	// A signature may follow a line of dashes.
-	text, _, _ = strings.Cut("\n"+text, "\n---\n")
+	text, _, _ = strings.Cut("\n"+text+"\n", "\n---\n")
 	number, err := strconv.Atoi(pull[1])
 	return request{id: strconv.FormatInt(c.ID, 10), pull: number, words: words[1:], text: strings.TrimSpace(text)}, err == nil
 }
 
-// The two things that the desk says about a request.
+// The two marks of what the desk says about a request.
 const (
-	answer  = "answer"
-	outcome = "outcome"
+	answer  = "answer"  // A task has started, and its outcome follows.
+	outcome = "outcome" // Nothing more follows.
 )
 
 // mark starts a comment of the desk, unseen, and says what it is.
@@ -181,6 +180,11 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 		return err
 	}
 	out, err := d.run(ctx, args)
+	// Only a change or a review that did not fail has started a task.
+	kind := outcome
+	if err == nil && (args[0] == "change" || args[0] == "review") {
+		kind = answer
+	}
 	var refused *connect.Error
 	switch {
 	case errors.Is(err, cli.ErrUsage):
@@ -190,7 +194,7 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 	case err != nil:
 		out = err.Error() + "\n"
 	}
-	return d.say(ctx, me, answer, r, out)
+	return d.say(ctx, me, kind, r, out)
 }
 
 // final reports whether asking the server again would give the same answer.
@@ -262,7 +266,7 @@ func (d Desk) report(ctx context.Context, me string, r request) error {
 	if err != nil {
 		return err
 	}
-	return d.say(ctx, me, outcome, r, found.Id+" "+show.State(found)+"\n\n"+out)
+	return d.say(ctx, me, outcome, r, out)
 }
 
 // say comments with what a command printed, as it is.
