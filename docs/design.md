@@ -423,6 +423,8 @@ finishing tasks, reporting usage and readings of plans, submitting child tasks, 
 knowledge and views. A call that is added later needs the secret until
 `internal/authority` lists it as open.
 
+The server also derives from it the key that protects what [alerts](#alerts) store.
+
 This stops a program from doing a worker's job by accident or for convenience, not a
 determined one: whoever may use Docker on the machine can read the secret, and so can
 whoever reads Den's data directory as its owner. The publisher takes requests from GitHub
@@ -470,6 +472,63 @@ keeps them safe is a rule, and stays here:
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
   nothing from elsewhere.
+
+## Alerts
+
+The server can alert a browser that asked for it about each decision that waits, by Web
+Push for Chrome on Android. This is the server's side only. **The pages have no button and
+no service worker yet, so no browser enrols by itself,** and nothing has been tried against
+a real push service or phone.
+
+| Route | Does |
+| --- | --- |
+| `GET /push/key` | Returns `{"publicKey": …}`, the VAPID key to subscribe with, making one first if needed |
+| `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, and stores it; 204 |
+| `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
+| `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
+
+The server's [check of host names](#watching) covers them too. A `POST` needs an `Origin`
+that is the server's own, over `https` or on its machine, and at most 4 KiB. An endpoint
+must be an `https` address at exactly `fcm.googleapis.com`, and redirects are not followed.
+The way to a decision is open only to a page of the same origin, or to a window that the
+browser opened itself. Nothing lists the subscriptions, of which there are at most 20.
+Like [answering](#decisions), enrolling is open to whoever reaches the server, so an alert
+gives no authority.
+
+A message holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
+and signed by the server (VAPID, RFC 8292). The reference is random: no brief, project, task
+name, or address is in it. The push service keeps it for a day if the phone is away.
+
+Every 10 seconds, and apart from all other work, each server looks at the 500 oldest tasks
+that wait for a person, and alerts those that are decisions with a brief, also ones that
+waited before a browser enrolled. Without a subscription it does nothing. PostgreSQL records
+each alert for each subscription and decision, so that several servers send it once:
+
+- A sender claims an alert for a minute, and sends for at most 10 seconds. A claim that was
+  abandoned lapses, and another takes over. A round sends at most 20.
+- Before each try, the decision must still wait and the subscription still be there.
+- An accepted alert is not sent again. 404 or 410 removes the subscription.
+- No answer, 408, 429, or 5xx is tried again after 30 seconds, 2, 8, and 32 minutes, and
+  then each hour, 8 tries in all. Any other answer ends it at once.
+
+A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
+has the same reference, which is also its `Topic`, and a browser can use it to show one
+notification.
+
+**Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
+a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
+development, whose secret everyone knows, so protects nothing. Logs name no endpoint, key,
+or message, and keep no error of a delivery, only the status of a refusal.
+
+**Replacing the key.** After the server's secret changes, nothing is sent and each round
+says why. The next request for the public key or to subscribe makes a new key and removes
+all subscriptions, and each browser enrols again: it unsubscribes, fetches the key, and
+subscribes. To replace the key otherwise, delete the row of `push_key`, with the same effect.
+
+**Backups** of [Den](#den-and-backup) hold the sealed rows and not the secret. A restore
+beside the same secret goes on as before, but may send again what was accepted after the
+backup, and may bring back a subscription that was removed since. Elsewhere, with another
+secret, every browser enrols again.
 
 ## Plan Readings
 
