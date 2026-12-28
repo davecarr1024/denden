@@ -104,6 +104,10 @@ func (m *memory) Cancel(ctx context.Context, q *connect.Request[taskv1.CancelReq
 func (m *memory) Claim(ctx context.Context, q *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	// A claim that was given up must change nothing.
+	if err := ctx.Err(); err != nil {
+		return nil, connect.NewError(connect.CodeCanceled, err)
+	}
 	var waiting []*taskv1.Task
 	for _, tree := range m.trees {
 		// Leases that have run out, so that their tasks are waiting again.

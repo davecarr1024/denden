@@ -369,6 +369,7 @@ func TestDenKeepsEverything(t *testing.T) {
 		next := commit(t, h.source)
 		h.script("up", next)
 		h.goBack(first, next, backup)
+		h.expectVersion(first)
 	})
 	t.Run("upgraded", func(t *testing.T) {
 		t.Parallel()
