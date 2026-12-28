@@ -4,6 +4,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -14,7 +15,7 @@ import (
 
 const usage = `usage:
   passkey serve [-addr localhost:7391] FILE
-      serve the page, and write the public key and the approval to FILE
+      serve the page, and write the public key and the last approval to FILE
   passkey verify -key FINGERPRINT [-origin http://localhost:7391] [-rp localhost] FILE
       check FILE, without a network`
 
@@ -80,8 +81,13 @@ func readRecord(path string) (record, error) {
 	if err != nil {
 		return r, err
 	}
-	if err := json.Unmarshal(text, &r); err != nil {
-		return r, fmt.Errorf("read %s: %w", path, err)
+	decoder := json.NewDecoder(bytes.NewReader(text))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&r); err != nil {
+		return r, fmt.Errorf("%s is not a file of this trial: %w", path, err)
+	}
+	if _, err := r.Key.ecdsa(); err != nil {
+		return r, fmt.Errorf("%s is not a file of this trial: %w", path, err)
 	}
 	return r, nil
 }

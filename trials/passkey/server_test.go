@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -41,7 +42,8 @@ func TestTrial(t *testing.T) {
 	if got := request(t, handler, "GET", "/", nil, nil).Body.String(); !strings.Contains(got, p.public().fingerprint()) {
 		t.Errorf("the page does not show the enrolled key: %s", got)
 	}
-	if got := request(t, handler, "POST", "/approval", p.sign(server.statement(), nil), nil).Body.String(); !strings.HasPrefix(got, "VALID") {
+	first := begin(t, handler)
+	if got := request(t, handler, "POST", "/approval", p.sign(first, nil), nil).Body.String(); !strings.HasPrefix(got, "VALID") {
 		t.Fatalf("approving says %q", got)
 	}
 
@@ -49,16 +51,57 @@ func TestTrial(t *testing.T) {
 	if err := run([]string{"verify", "-key", p.public().fingerprint(), file}, &out); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(out.String(), "VALID") || !strings.Contains(out.String(), server.statement()) {
+	if !strings.HasPrefix(out.String(), "VALID") || !strings.Contains(out.String(), first) {
 		t.Errorf("verify says %q", out.String())
 	}
 	err := run([]string{"verify", "-key", p.public().fingerprint(), "-origin", "http://localhost:1", file}, io.Discard)
 	wantRefusal(t, err, "REFUSED: it was signed on a page at")
 
 	// The trial must report a passkey that did not verify the person.
-	touched := p.sign(server.statement(), func(c *ceremony) { c.flags = userPresent })
+	touched := p.sign(begin(t, handler), func(c *ceremony) { c.flags = userPresent })
 	if got := request(t, handler, "POST", "/approval", touched, nil).Body.String(); !strings.HasPrefix(got, "REFUSED") {
 		t.Errorf("an approval without verification says %q", got)
+	}
+}
+
+// begin starts an attempt, and returns the text to sign.
+func begin(t *testing.T, handler http.Handler) string {
+	t.Helper()
+	w := request(t, handler, "POST", "/attempt", struct{}{}, nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("begin an attempt: %d %s", w.Code, w.Body)
+	}
+	return w.Body.String()
+}
+
+func TestAnOldApprovalCannotPassForANewOne(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "approval.json")
+	handler, p := (&trial{origin: origin, path: file, out: io.Discard}).handler(), newPasskey(t)
+	request(t, handler, "POST", "/key", p.public(), nil)
+	old := p.sign(begin(t, handler), nil)
+	request(t, handler, "POST", "/approval", old, nil)
+
+	if begin(t, handler) == old.Statement {
+		t.Fatal("two attempts have the same text")
+	}
+	if got := request(t, handler, "POST", "/approval", old, nil); got.Code != http.StatusBadRequest {
+		t.Errorf("the old approval gives %d %s", got.Code, got.Body)
+	}
+	// The new attempt never ended, so there is nothing to verify.
+	err := run([]string{"verify", "-key", p.public().fingerprint(), file}, io.Discard)
+	wantRefusal(t, err, "no approval")
+}
+
+func TestOtherFilesAreNotOverwritten(t *testing.T) {
+	t.Parallel()
+	for _, text := range []string{"", "notes", "{}", `{"name": "denden"}`, `{"key": {}, "more": 1}`} {
+		file := filepath.Join(t.TempDir(), "file")
+		if err := os.WriteFile(file, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// Port 0 would be free, so only the file can stop it.
+		wantRefusal(t, serve("localhost:0", file, io.Discard), "not a file of this trial")
 	}
 }
 
@@ -82,9 +125,11 @@ func TestOnlyPublicDataIsAccepted(t *testing.T) {
 	if got := request(t, server.handler(), "POST", "/key", map[string]string{"private": "AA=="}, nil); got.Code != http.StatusBadRequest {
 		t.Errorf("an unknown field gives %d", got.Code)
 	}
-	other := newPasskey(t).sign("another text", nil)
-	if got := request(t, server.handler(), "POST", "/approval", other, nil); got.Code != http.StatusBadRequest {
-		t.Errorf("another text gives %d", got.Code)
+	for _, text := range []string{"", "another text"} { // No attempt has begun.
+		other := newPasskey(t).sign(text, nil)
+		if got := request(t, server.handler(), "POST", "/approval", other, nil); got.Code != http.StatusBadRequest {
+			t.Errorf("the text %q gives %d", text, got.Code)
+		}
 	}
 }
 

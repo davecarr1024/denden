@@ -1,6 +1,7 @@
 package main
 
 import (
+	"crypto/rand"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -24,8 +25,9 @@ type trial struct {
 	origin, path string
 	out          io.Writer
 
-	mu     sync.Mutex
-	record record
+	mu        sync.Mutex
+	record    record
+	statement string // of the attempt that began last, or empty
 }
 
 func serve(addr, path string, out io.Writer) error {
@@ -38,6 +40,7 @@ func serve(addr, path string, out io.Writer) error {
 		return fmt.Errorf("the address must be localhost:PORT, and not %q", addr)
 	}
 	t := &trial{origin: "http://" + addr, path: path, out: out}
+	// Another file at this path stops the trial here, and is not overwritten.
 	t.record, err = readRecord(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -54,11 +57,12 @@ func serve(addr, path string, out io.Writer) error {
 // say tells the person at the terminal. Nothing depends on it.
 func (t *trial) say(format string, args ...any) { _, _ = fmt.Fprintf(t.out, format+"\n", args...) }
 
-// statement is the sample text, in the spirit of docs/v2.md: what asks, the
-// question, and the exact answer.
-func (t *trial) statement() string {
+// text is the sample to approve, in the spirit of docs/v2.md: what asks, the
+// question, and the exact answer. The attempt stands for the name of a task.
+func (t *trial) text(attempt string) string {
 	return "Denden trial approval, version 1\n" +
 		"server: " + t.origin + "\n" +
+		"attempt: " + attempt + "\n" +
 		"question: Does signing with a passkey work on this laptop?\n" +
 		`answer: {"decision":"yes"}`
 }
@@ -68,6 +72,7 @@ func (t *trial) handler() http.Handler {
 	mux.HandleFunc("GET /{$}", t.show)
 	mux.Handle("GET /page.js", http.FileServerFS(files))
 	mux.HandleFunc("POST /key", t.enrol)
+	mux.HandleFunc("POST /attempt", t.begin)
 	mux.HandleFunc("POST /approval", t.approve)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Other websites can reach this server through the browser.
@@ -85,7 +90,7 @@ func (t *trial) handler() http.Handler {
 func (t *trial) show(w http.ResponseWriter, _ *http.Request) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	data := struct{ Statement, CredentialID, Fingerprint string }{Statement: t.statement()}
+	data := struct{ Statement, CredentialID, Fingerprint string }{Statement: t.text("(new each time you press the button)")}
 	if len(t.record.Key.SPKI) > 0 {
 		id, _ := json.Marshal(t.record.Key.CredentialID) // Bytes always have a form.
 		data.CredentialID = string(id[1 : len(id)-1])
@@ -114,6 +119,18 @@ func (t *trial) enrol(w http.ResponseWriter, r *http.Request) {
 	t.answer(w, "Enrolled. The fingerprint of the public key is\n"+key.fingerprint())
 }
 
+// begin answers with a text that was never signed before. It drops the approval of
+// the attempt before, so that the file never holds an older one than the last.
+func (t *trial) begin(w http.ResponseWriter, _ *http.Request) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if !t.keep(w, record{Key: t.record.Key}) {
+		return
+	}
+	t.statement = t.text(time.Now().UTC().Format("2006-01-02 15:04:05 UTC, ") + rand.Text()[:6])
+	_, _ = io.WriteString(w, t.statement)
+}
+
 func (t *trial) approve(w http.ResponseWriter, r *http.Request) {
 	var a approval
 	if !receive(w, r, &a) {
@@ -121,8 +138,8 @@ func (t *trial) approve(w http.ResponseWriter, r *http.Request) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if a.Statement != t.statement() {
-		http.Error(w, "this is not the text that was asked about", http.StatusBadRequest)
+	if t.statement == "" || a.Statement != t.statement {
+		http.Error(w, "this is not the text of the last attempt", http.StatusBadRequest)
 		return
 	}
 	// A refused one is kept too, because the trial wants to know why.

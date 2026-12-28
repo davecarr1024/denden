@@ -30,17 +30,19 @@ this checkout.
    go run ./trials/passkey serve ~/passkey-trial.json
    ```
 
-2. **Enrol.** Press *Enrol a passkey*. Note where Chrome offers to save it, and
-   what it asks for: fingerprint, PIN, or password. Write the start of the fingerprint
-   of the public key on paper, and keep all of it for step 5.
-3. **Approve.** Read the text and press *Approve this text*. Chrome must ask for your
-   finger or PIN **again**. The page should say `VALID` and `user verified: yes`.
-   Note the line `copies of key`.
+2. **Enrol.** Press *Enrol a passkey*. Note where Chrome offers to save it, what it
+   asks for (fingerprint, PIN, or password), and if the page calls it a real passkey.
+   Write the start of the fingerprint of the public key on paper, and keep all of it
+   for step 5.
+3. **Approve.** Press *Approve this text*. The text gets a new `attempt` line, and
+   Chrome must ask for your finger or PIN **again**. The page should say `VALID`,
+   `user verified: yes`, and that this laptop signed. Note the line `copies of key`.
 4. **Try to do without you.** Press *Approve this text* again and cancel. The page
    must say `FAILED`. Then approve once more, if you can with the other method, PIN
-   instead of finger. Stop the trial with Ctrl-C.
+   instead of finger. Stop the trial with Ctrl-C, but leave the page open.
 5. **Check it offline,** with the fingerprint of the public key. The first command
-   must say `VALID`, and the second, about a changed answer, `REFUSED`.
+   must say `VALID` and show the same `attempt` line as the page. The second, about a
+   changed answer, must say `REFUSED`.
 
    ```bash
    go run ./trials/passkey verify -key FINGERPRINT ~/passkey-trial.json
@@ -50,10 +52,15 @@ this checkout.
 
 6. **Check it on another computer.** Copy `passkey-trial.json` there, and run the first
    command of step 5 in a checkout of this branch. If it has no Go, build the program
-   here for it, for example with
-   `GOOS=darwin GOARCH=arm64 go build -o passkey ./trials/passkey`, and copy that too.
-7. **Tidy up.** Delete the passkey "Denden trial" in Chrome's password manager. The
-   real one is made later, with no agent running.
+   here for it, for example for a Mac, and copy that too:
+
+   ```bash
+   GOOS=darwin GOARCH=arm64 go build -o ~/passkey ./trials/passkey  # here
+   ./passkey verify -key FINGERPRINT passkey-trial.json             # there
+   ```
+
+7. **Tidy up.** Look for the passkey "Denden trial" in Chrome's password manager, note
+   if it is listed, and delete it. The real one is made later, with no agent running.
 
 Do not commit the file. It holds no secret, but it is yours.
 
@@ -61,12 +68,15 @@ Do not commit the file. It holds no secret, but it is yours.
 
 | Result | For the design |
 | --- | --- |
-| Steps 3, 5, and 6 say `VALID`, the changed text is refused, and Chrome asked for you at every approval | **Yes.** The end of v2 can be built as designed. |
-| The same, but `copies of key` says *allowed* | **Yes, with a decision:** the key also lives in your Google account, and any device that can unlock it there can sign. |
+| Steps 3, 5, and 6 say `VALID` with the right `attempt`, the changed text is refused, and Chrome asked for you at every approval | **Yes.** The end of v2 can be built as designed. |
+| The same, but `copies of key` says *allowed* | **Yes, with a decision:** the key can be synced to other devices, which could then sign too. It does not say that it was synced, or where to. |
+| The same, but the passkey is not listed in the password manager, or the page says that it is not a real passkey | **Yes, with a decision:** the approval counts, because the page names the key itself. But Chrome made a simpler key, which you may not be able to see or delete there. |
+| `VALID`, but the page says `NOT THIS LAPTOP` | No answer about this laptop. Approve again here. |
 | `REFUSED: the person was not verified` | **No** for this kind of passkey: it proves a touch, not you. |
 | `VALID`, but Chrome did not ask for you | **No.** The mark cannot be trusted here. |
-| `FAILED` when enrolling, also after a PIN is set | **No** for this laptop's own passkeys. A phone or a security key is the next thing to try. |
-| Valid here and refused on the other computer | A fault of the trial, not an answer. |
+| Enrolling works, but approving fails each time, and you did not cancel | **No** for this laptop's own passkeys: one that cannot sign is no use. |
+| `FAILED while Chrome made the passkey` | If you cancelled or waited too long, it proves nothing: try again. If Chrome refuses each time, also after a PIN is set, **no** for this laptop's own passkeys. A phone or a security key is the next thing to try. |
+| `FAILED while the trial` did something, or valid here and refused on the other computer | A fault of the trial, not an answer. |
 
 If anything fails, keep the exact words on the page.
 
@@ -77,6 +87,8 @@ If anything fails, keep the exact words on the page.
 - **That a real passkey made it.** A program can make a key of its own and set the
   mark. The proof is only as good as the moment of enrolling, and the fingerprint
   that you noted then.
+- **Which device signed.** Chrome tells the page, but does not sign it, so it is not
+  in the file and not part of `VALID`.
 - **That the page was honest.** Any program that serves `localhost:7391` can ask for a
   signature, and Chrome names only the site, `localhost`.
 
