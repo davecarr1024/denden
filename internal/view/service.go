@@ -17,6 +17,7 @@ import (
 
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/rpcerr"
 	"github.com/davecarr1024/denden/internal/value"
 )
@@ -146,14 +147,19 @@ func (s *Service) RetireView(ctx context.Context, req *connect.Request[viewv1.Re
 
 // GetView returns one view, even if it is retired.
 func (s *Service) GetView(ctx context.Context, req *connect.Request[viewv1.GetViewRequest]) (*connect.Response[viewv1.GetViewResponse], error) {
-	found, err := one(ctx, s.pool, `SELECT `+columns+` FROM views WHERE id = $1`, req.Msg.Id)
+	response := &viewv1.GetViewResponse{}
+	err := postgres.Read(ctx, s.pool, func(tx pgx.Tx, at time.Time) (err error) {
+		response.ReadAt = timestamppb.New(at)
+		response.View, err = one(ctx, tx, `SELECT `+columns+` FROM views WHERE id = $1`, req.Msg.Id)
+		return err
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, noView(req.Msg.Id)
 	}
 	if err != nil {
 		return nil, rpcerr.Storage(ctx, s.log, "get view", err)
 	}
-	return connect.NewResponse(&viewv1.GetViewResponse{View: found}), nil
+	return connect.NewResponse(response), nil
 }
 
 func noView(id int64) error {
@@ -168,23 +174,30 @@ func (s *Service) ListViews(ctx context.Context, req *connect.Request[viewv1.Lis
 	if req.Msg.Limit < 0 {
 		return nil, rpcerr.Invalid("the limit must not be negative")
 	}
-	// Query reports its own failure through the rows it returns.
-	rows, _ := s.pool.Query(ctx, `
-		SELECT id, contract, contract_version, implementation, implementation_version, stored_at, retired_at, coalesce(retired_reason, '')
-		FROM views WHERE $1 = '' OR contract = $1 ORDER BY id DESC LIMIT nullif($2::integer, 0)`, req.Msg.Contract, req.Msg.Limit)
-	views, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*viewv1.ViewSummary, error) {
-		v := &viewv1.ViewSummary{Producer: &viewv1.Producer{}}
-		var stored time.Time
-		var retired *time.Time
-		var reason string
-		err := row.Scan(&v.Id, &v.Contract, &v.ContractVersion, &v.Producer.Implementation, &v.Producer.Version, &stored, &retired, &reason)
-		v.StoredAt, v.Retirement = timestamppb.New(stored), retirement(v.Id, retired, reason)
-		return v, err
+	response := &viewv1.ListViewsResponse{}
+	err := postgres.Read(ctx, s.pool, func(tx pgx.Tx, at time.Time) (err error) {
+		response.ReadAt = timestamppb.New(at)
+		// Query reports its own failure through the rows it returns.
+		rows, _ := tx.Query(ctx, `
+			SELECT id, contract, contract_version, implementation, implementation_version, stored_at, retired_at, coalesce(retired_reason, '')
+			FROM views WHERE $1 = '' OR contract = $1 ORDER BY id DESC LIMIT nullif($2::integer, 0)`, req.Msg.Contract, req.Msg.Limit)
+		response.Views, err = pgx.CollectRows(rows, summary)
+		return errors.Join(err, tx.QueryRow(ctx, "SELECT count(*) FROM views WHERE $1 = '' OR contract = $1", req.Msg.Contract).Scan(&response.Total))
 	})
 	if err != nil {
 		return nil, rpcerr.Storage(ctx, s.log, "list views", err)
 	}
-	return connect.NewResponse(&viewv1.ListViewsResponse{Views: views}), nil
+	return connect.NewResponse(response), nil
+}
+
+func summary(row pgx.CollectableRow) (*viewv1.ViewSummary, error) {
+	v := &viewv1.ViewSummary{Producer: &viewv1.Producer{}}
+	var stored time.Time
+	var retired *time.Time
+	var reason string
+	err := row.Scan(&v.Id, &v.Contract, &v.ContractVersion, &v.Producer.Implementation, &v.Producer.Version, &stored, &retired, &reason)
+	v.StoredAt, v.Retirement = timestamppb.New(stored), retirement(v.Id, retired, reason)
+	return v, err
 }
 
 // database is a pool or a transaction.

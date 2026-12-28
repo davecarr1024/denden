@@ -19,6 +19,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/model"
+	"github.com/davecarr1024/denden/internal/program"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -42,10 +43,6 @@ const (
 	answerLimit = 10 * time.Minute
 	// editLimit is how long an edit may take.
 	editLimit = 30 * time.Minute
-	// outputLimit is how many bytes are kept of what the program prints.
-	outputLimit = 4 << 20
-	// explanationLimit is how many bytes are kept of what it says went wrong.
-	explanationLimit = 500
 	// exitDelay is how long the program has to exit once it is told to stop.
 	exitDelay = 5 * time.Second
 )
@@ -154,7 +151,7 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 		arguments = append(arguments, "--restricted", "--permission-mode", "acceptEdits")
 	}
 	var command *exec.Cmd
-	var stdout, stderr beginning
+	var stdout, stderr program.Output
 	runErr = start(func(dir string) *exec.Cmd {
 		command = exec.CommandContext(ctx, c.Program, arguments...)
 		command.Dir, command.Env, command.WaitDelay = dir, environment(), exitDelay
@@ -167,11 +164,11 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 	}
 
 	var out output
-	if err := json.Unmarshal(stdout.kept, &out); err != nil {
+	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
 		if ctx.Err() != nil {
 			return model.Answer{}, runErr, context.Cause(ctx)
 		}
-		return model.Answer{}, runErr, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), clean(lastLine(string(stderr.kept))))
+		return model.Answer{}, runErr, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), clean(program.LastLine(string(stderr.Bytes()))))
 	}
 	answer = model.Answer{Output: out.StructuredOutput, Models: out.models()}
 	// Without a cost, usage is unknown even if no tokens are reported: a
@@ -186,14 +183,6 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 	return answer, runErr, out.failure()
 }
 
-// beginning keeps the first bytes that are written to it, up to outputLimit.
-type beginning struct{ kept []byte }
-
-func (b *beginning) Write(p []byte) (int, error) {
-	b.kept = append(b.kept, p[:min(len(p), outputLimit-len(b.kept))]...)
-	return len(p), nil
-}
-
 var credential = regexp.MustCompile(`sk-ant-[\w-]+`)
 
 // clean makes what the program says fit to be stored and logged: short, and
@@ -203,10 +192,7 @@ func clean(text string) string {
 		text = strings.ReplaceAll(text, login, "[login]")
 	}
 	text = credential.ReplaceAllString(text, "[login]")
-	if len(text) > explanationLimit {
-		text = strings.ToValidUTF8(text[:explanationLimit], "") + " [...]"
-	}
-	return text
+	return program.Short(text)
 }
 
 var noLogin = regexp.MustCompile(`(?i)not logged in|run /login`)
@@ -245,9 +231,4 @@ func environment() []string {
 		}
 	}
 	return kept
-}
-
-func lastLine(text string) string {
-	text = strings.TrimSpace(text)
-	return text[strings.LastIndex(text, "\n")+1:]
 }

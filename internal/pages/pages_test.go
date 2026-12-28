@@ -78,7 +78,7 @@ func around(tasks taskv1connect.TaskServiceClient) pages.API {
 }
 
 func (s stored) ListItems(context.Context, *connect.Request[knowledgev1.ListItemsRequest]) (*connect.Response[knowledgev1.ListItemsResponse], error) {
-	return connect.NewResponse(&knowledgev1.ListItemsResponse{Items: []*knowledgev1.VersionSummary{{Ref: &knowledgev1.Ref{Item: "x", Version: 1}}}}), s.call()
+	return connect.NewResponse(&knowledgev1.ListItemsResponse{Total: 1, Items: []*knowledgev1.VersionSummary{{Ref: &knowledgev1.Ref{Item: "x", Version: 1}}}}), s.call()
 }
 
 func (s stored) GetVersion(context.Context, *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
@@ -90,7 +90,7 @@ func (s stored) ListVersions(context.Context, *connect.Request[knowledgev1.ListV
 }
 
 func (s stored) ListViews(_ context.Context, r *connect.Request[viewv1.ListViewsRequest]) (*connect.Response[viewv1.ListViewsResponse], error) {
-	response := &viewv1.ListViewsResponse{}
+	response := &viewv1.ListViewsResponse{Total: int64(s.views)}
 	for i := range min(s.views, int(r.Msg.Limit)) {
 		response.Views = append(response.Views, &viewv1.ViewSummary{Id: int64(s.views - i)})
 	}

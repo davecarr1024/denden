@@ -426,7 +426,8 @@ Whatever glows or moves on them stands for something recorded.
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
   and *Views* the stored values, also retired ones. An item and a view have pages with
-  their contents. Tasks and views stop at about 200 rows, the latest first, and say so.
+  their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
+  first items by name.
   Which knowledge a task read is not recorded, so no page shows it.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
@@ -546,7 +547,8 @@ API keys instead. Other providers are other implementations of the same
 contracts.
 
 **Asking a model.** Every implementation that uses a model asks it through one
-small interface, in `internal/model`, which the Claude Code program satisfies.
+small interface, in `internal/model`, which the Claude Code program and the
+Codex program satisfy.
 A question has a JSON schema, and the output is read as a typed value. An answer
 also names the models that gave it, as reported, and says what it cost, if that
 is known, also when it comes with an error. Both are recorded before anything
@@ -562,6 +564,25 @@ uses this. The container tests have the real program, in the version that the im
 obey a scripted model that tries to read, search, and write outside its directory, also
 through a link, and to run a command. Each is refused. What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
+
+**Codex** runs under the operator's ChatGPT plan and only answers questions. Its
+tools that run programs, reach the network, or start other agents are turned off,
+and its sandbox lets it write nothing. It reports tokens and no price or model
+name, so an answer counts against a task's cap as a fixed charge, not as a
+measured cost. No worker asks it yet, and no live answer of it has been seen: it
+is tested with output that the real program printed for made-up answers. OpenAI
+[recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+and describes a plan login as an advanced workflow for trusted, private runners.
+The login is never put in this repository or in GitHub's checks.
+
+**The plan ceiling.** A plan is shared with its owner's other work, so before
+Codex is asked, its program is asked how full each window of the plan is, which
+uses none of it. At the ceiling, 80% unless a worker is given another and never
+above 90%, the task waits until the window resets, and the plan is read again at
+least every hour. It also waits if the program cannot say how full a window is.
+One answer can still pass the ceiling after the check. The worker setting
+`DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a worker
+asks Codex.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves

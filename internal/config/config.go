@@ -54,6 +54,15 @@ const (
 	// MonthlyBudget names the most that all requests together may spend in a
 	// calendar month, in dollars. Without it, no paid attempt starts.
 	MonthlyBudget = "DENDEN_MONTHLY_BUDGET"
+	// CodexPlanCeiling names how much of the ChatGPT plan Denden may use in each
+	// of its windows, in percent.
+	CodexPlanCeiling = "DENDEN_CODEX_PLAN_CEILING"
+	// DefaultPlanCeiling is how much of a plan Denden uses in each of its windows
+	// unless told otherwise, in percent.
+	DefaultPlanCeiling = 80
+	// MaxPlanCeiling is the highest ceiling that may be set, so that one answer
+	// can overshoot and the owner of the plan still has some of it left.
+	MaxPlanCeiling = 90
 	// Person names whoever answers questions. By default it is the user who
 	// runs the command.
 	Person = "DENDEN_PERSON"
@@ -102,6 +111,8 @@ type Worker struct {
 	// ClaudeBudget is in millionths of a dollar.
 	ClaudeBudget int64
 	ClaudeQuota  string
+	// CodexPlanCeiling is in percent.
+	CodexPlanCeiling int
 }
 
 // Client holds the settings of someone who uses Denden from a command line.
@@ -167,11 +178,16 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	if err != nil || !(dollars >= minClaudeBudget && dollars <= maxClaudeBudget) {
 		return Worker{}, fmt.Errorf("%s must be a number of dollars from %.2f to %d, not %q", ClaudeBudget, minClaudeBudget, maxClaudeBudget, budget)
 	}
+	ceiling, err := planCeiling(getenv, CodexPlanCeiling)
+	if err != nil {
+		return Worker{}, err
+	}
 	w := Worker{
 		ServerURL: server, Name: getenv(WorkerName),
 		Compare: cmp.Or(getenv(Compare), defaultCompare), Write: cmp.Or(getenv(Write), defaultWrite),
 		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: int64(math.Round(dollars * 1e6)),
-		ClaudeQuota: getenv(ClaudeQuota),
+		ClaudeQuota:      getenv(ClaudeQuota),
+		CodexPlanCeiling: ceiling,
 	}
 	if w.Name != "" {
 		return w, nil
@@ -179,6 +195,16 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	host, err := os.Hostname()
 	w.Name = host
 	return w, err
+}
+
+// planCeiling reads how much of a plan may be used, in percent.
+func planCeiling(getenv func(string) string, name string) (int, error) {
+	value := cmp.Or(getenv(name), strconv.Itoa(DefaultPlanCeiling))
+	percent, err := strconv.Atoi(value)
+	if err != nil || percent < 1 || percent > MaxPlanCeiling {
+		return 0, fmt.Errorf("%s must be a whole number from 1 to %d, not %q", name, MaxPlanCeiling, value)
+	}
+	return percent, nil
 }
 
 // Load reads the configuration through getenv.

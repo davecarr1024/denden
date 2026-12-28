@@ -1,0 +1,5 @@
+{"type":"thread.started","thread_id":"01a2ba76-b512-7fb1-a83a-6caa7ad4e6ff"}
+{"type":"item.completed","item":{"id":"item_0","type":"error","message":"Code Mode is unavailable because code-mode host is disabled. Code mode will fail closed; enable `features.code_mode_host` and install `codex-code-mode-host`.","severity":"warning"}}
+{"type":"turn.started"}
+{"type":"error","message":"Your access token could not be refreshed. Please log out and sign in again."}
+{"type":"turn.failed","error":{"message":"Your access token could not be refreshed. Please log out and sign in again."}}
