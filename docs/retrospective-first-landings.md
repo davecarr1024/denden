@@ -1,7 +1,7 @@
 # First Landings Retrospective
 
 What the first five changes that Denden landed by itself showed, and what comes next. On
-the afternoon of 2026-12-28, #70, #73, #74, #76, and #77 went one after another from a
+the afternoon of 2026-12-28, #70, #73, #74, #76, and #77 went from a
 request to `main`, and nobody touched them on the way. The
 [last retrospective](retrospective-first-change.md) covers the first change that Denden
 wrote.
@@ -62,7 +62,7 @@ changes of this kind would not reach the goal, however many there are.
 
 ## What Went Wrong Or Was Slow
 
-1. **Nearly all the time is GitHub's check:** 44 of 58 minutes. The models needed less than
+1. **Nearly all the time is GitHub's check:** 44 of 58 minutes, before rounding. The models needed less than
    a minute for each step. The container tests take most of each check, and three
    of their four to five minutes are the tests of Den.
 2. **A check was paid for that could not count.** #76 landed 35 seconds before the repair of
@@ -121,8 +121,8 @@ because of something above:
 - **The list of closed folders is gone through,** because the goal cannot be reached while
   whatever improves Denden needs a session to land it. `internal/drift/` opens now, and
   `internal/develop/` once landing no longer trusts it.
-- **A finding ranked *should fix* gets a round,** because of the four changes to one cell.
+- **A finding ranked *should fix* can start a round,** because of the four changes to one cell.
 - **A finding that is only minor gets no request of its own,** so that no work is invented.
-- **Two rules go that nobody followed or needed:** a third review of documents by `agy`, and a
-  row in the roadmap for every request, which Den's page of changes shows by itself.
+- **The roadmap gets no row for every request any more,** because Den's page of changes shows
+  them by itself.
 - **One request in my own words belongs to the goal,** because a session planned all five.

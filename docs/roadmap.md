@@ -27,12 +27,10 @@ everything else here.
 - At least one was asked for in a sentence or two, without naming files or tests, because
   otherwise somebody else has done the planning.
 
-**So far:** #70, #73, #74, #76, and #77 landed one after another with no step by hand, `main`
-moved under two of them, and Denden repaired one. All of them are about Den's pages, so
-[what is missing](retrospective-first-landings.md#is-denden-bootstrapped) is a change that
-improves how Denden develops and is then used for a later one, and a request in my own words.
-Four of the five also mend what a review of an earlier change had found, which is less than a
-wish of mine. Any five in a row that show the whole list above reach the goal.
+**So far:** five of Denden's changes have landed with no step by hand, but they do
+[not show all of this](retrospective-first-landings.md#is-denden-bootstrapped). None improved
+how Denden develops, or was used for a later one. Any five of its changes in a row that show
+the whole list reach the goal, also if a session lands a change of its own between them.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -111,9 +109,9 @@ three stages:
    | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
    | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
 
-   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
-   README comes next, for a request that names it, and generated code when a request
-   needs it.
+   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. Contracts
+   and generated code [come next](#milestone-2-write-check-fix), and then the README, for a
+   request that names it.
 
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
