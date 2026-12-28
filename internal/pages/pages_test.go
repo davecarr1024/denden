@@ -154,7 +154,7 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 	} {
 		answer, _ := open(&flaky{}, path)
 		policy := answer.Header().Get("Content-Security-Policy")
-		for _, rule := range []string{"default-src 'none'", "frame-ancestors 'none'", "form-action 'self'", "script-src 'self'"} {
+		for _, rule := range []string{"default-src 'none'", "frame-ancestors 'none'", "script-src 'self'"} {
 			if !strings.Contains(policy, rule) {
 				t.Errorf("%s has the policy %q, want %s", path, policy, rule)
 			}

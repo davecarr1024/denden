@@ -12,11 +12,13 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
@@ -70,9 +72,9 @@ func TestAPersonDecidesOnAPhone(t *testing.T) {
 	if wide := browser.Eval[bool](tab, `document.documentElement.scrollWidth > innerWidth`); wide {
 		t.Error("the page is wider than the phone")
 	}
-	browser.Eval[bool](tab, `(document.querySelector("textarea").value = "Only by day.", true)`)
+	browser.Eval[bool](tab, `(window.typed = performance.now(), document.querySelector("textarea").value = "Only by day.", true)`)
 	// The page asks for itself again, and must not lose what was typed.
-	tab.Wait(`performance.getEntriesByType("resource").filter((r) => r.initiatorType === "fetch").length > 1`)
+	tab.Wait(`performance.getEntriesByType("resource").filter((r) => r.initiatorType === "fetch" && r.startTime > typed).length > 0`)
 	tab.Follow(`[value="yes"]`)
 	tab.Wait(`location.pathname === "/for-you" && document.querySelectorAll("#open article").length === 1`)
 
@@ -93,9 +95,9 @@ func TestADecisionShowsItsBrief(t *testing.T) {
 }
 
 // post sends the form of a decision as a browser would.
-func (s *site) post(from string, form url.Values) int {
+func (s *site) post(from string, form string) int {
 	s.t.Helper()
-	request, err := http.NewRequestWithContext(s.t.Context(), http.MethodPost, s.URL+"/decide", strings.NewReader(form.Encode()))
+	request, err := http.NewRequestWithContext(s.t.Context(), http.MethodPost, s.URL+"/decide", strings.NewReader(form))
 	s.must(err)
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Sec-Fetch-Site", from)
@@ -108,7 +110,7 @@ func (s *site) post(from string, form url.Values) int {
 
 func TestAResponseIsTakenOnceAndOnlyFromThePage(t *testing.T) {
 	t.Parallel()
-	s := asked(t, "a", "b", "c")
+	s := asked(t, "a", "b", "c", "d")
 	for _, test := range []struct {
 		from, id, say, text string
 		want                int
@@ -122,10 +124,14 @@ func TestAResponseIsTakenOnceAndOnlyFromThePage(t *testing.T) {
 		{"same-origin", "b", "more", "", http.StatusSeeOther},
 		{"same-origin", "c", "text", "Later in the year.", http.StatusSeeOther},
 	} {
-		if got := s.post(test.from, url.Values{"id": {test.id}, "say": {test.say}, "text": {test.text}}); got != test.want {
+		if got := s.post(test.from, url.Values{"id": {test.id}, "say": {test.say}, "text": {test.text}}.Encode()); got != test.want {
 			t.Errorf("%v gave %d", test, got)
 		}
 	}
+	if got := s.post("same-origin", "id=d&choice=yes&text=%zz"); got != http.StatusBadRequest {
+		t.Errorf("a text that cannot be read gave %d", got)
+	}
+	s.expect("/decision?id=d", http.StatusOK, "<form")
 	s.expect("/decision?id=a", http.StatusOK, `<p class="said">Not now</p>`)
 	s.expect("/decision?id=b", http.StatusOK, `<p class="said">Tell me more</p>`)
 	s.expect("/decision?id=c", http.StatusOK, `<p class="said">Later in the year.</p>`)
@@ -148,7 +154,9 @@ func TestWhatWasDecidedShowsHowItGoes(t *testing.T) {
 	s.must(err)
 	_, err = s.tasks.Finish(t.Context(), connect.NewRequest(&taskv1.FinishRequest{Lease: claimed.Msg.Lease, Result: &taskv1.FinishRequest_Value{Value: value}}))
 	s.must(err)
-	s.submit(nil, propose.StepKey("rings", 1), tt.Look("rail"))
+	s.submit(nil, propose.StepKey("rings", 1), tt.Any(develop.DevelopChange.Name, &changev1.DevelopChangeRequest{}))
+	// Somebody else's request, although its key is that of a step.
+	s.submit(nil, propose.StepKey("rings", 2), tt.Look("rail"))
 	s.submit(nil, "old", tt.Review("draft"))
 
 	s.expect("/for-you", http.StatusOK, "Hear about decisions", "Approved.", "Softly.", "rings-step-1", "ready", "<li>Stop</li>",

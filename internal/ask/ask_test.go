@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/ask"
@@ -323,7 +324,7 @@ func (o office) decide(decided *proposalv1.Decided, end func(text string) *chang
 }
 
 // opened is a change that ended with a pull request, landed or not.
-func opened(number int32, commit string, landed bool) *changev1.Developed {
+func opened(commit string, landed bool) *changev1.Developed {
 	head := &changev1.Head{Repository: &changev1.Repository{Name: githubtest.Name, Commit: commit}, Base: "b"}
 	landing := &changev1.Landing{Reasons: []string{"not ordinary"}}
 	if landed {
@@ -331,12 +332,14 @@ func opened(number int32, commit string, landed bool) *changev1.Developed {
 	}
 	return &changev1.Developed{
 		Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}, Rounds: 1, Reviewed: &changev1.Reviewed{},
-		End: &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: number, Url: "https://github.test/pull/1", Head: head}}, Landing: landing,
+		End: &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: 1, Url: "https://github.test/pull/1", Head: head}}, Landing: landing,
 	}
 }
 
 func approved(steps ...string) *proposalv1.Decided {
-	made := &proposalv1.Decided{Approved: true, Note: "Softly.", Proposal: &proposalv1.Proposal{Title: "Ringing", StepCap: 12}}
+	made := &proposalv1.Decided{Approved: true, Note: "Softly.", Proposal: &proposalv1.Proposal{
+		Title: "Ringing", Gain: "You hear.", Reason: "You wait.", Drawback: "It rings.", Risk: decisionv1.Level_LEVEL_LOW, StepCap: 12,
+	}}
 	for _, title := range steps {
 		made.Proposal.Steps = append(made.Proposal.Steps, &proposalv1.Step{Title: title, Text: "Do it.", MayChange: []string{"internal/a_test.go"}})
 	}
@@ -355,7 +358,7 @@ func TestAnApprovedProposalIsCarriedOutStepByStep(t *testing.T) {
 	behind := o.hub.Base
 	o.decide(approved("Ring", "Stop", "Rest"), func(text string) *changev1.Developed {
 		// The second is left to a person, who has landed it.
-		return opened(1, map[bool]string{true: first, false: behind}[strings.HasPrefix(text, "Stop")], !strings.HasPrefix(text, "Stop"))
+		return opened(map[bool]string{true: first, false: behind}[strings.HasPrefix(text, "Stop")], !strings.HasPrefix(text, "Stop"))
 	})
 	// The branch cannot be read at first, and the answer to starting a step is lost.
 	o.tasks.Next("Submit", worktest.AnswerLost, worktest.Unavailable)
@@ -371,7 +374,7 @@ func TestAnApprovedProposalIsCarriedOutStepByStep(t *testing.T) {
 	if err := found.Msg.Task.Input.UnmarshalTo(asked); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, asked.Request.Text, "Stop\n\nDo it.", "The owner said this", "Softly.")
+	expect(t, asked.Request.Text, "Stop\n\nDo it.", "This was said on approving", "Softly.")
 	if asked.Request.Repository.Commit != o.hub.Base || len(asked.Request.MayChange) != 1 || found.Msg.Task.CapMicrodollars != 12e6 {
 		t.Errorf("asked for %v", found.Msg.Task)
 	}
@@ -384,9 +387,10 @@ func TestAProposalStopsAtTheFirstStepThatIsNotOnMain(t *testing.T) {
 		refused bool
 		want    string
 	}{
-		"no":      {&proposalv1.Decided{Proposal: &proposalv1.Proposal{Title: "Ringing"}}, false, "not approved: Ringing"},
-		"failed":  {approved("Ring", "Stop"), false, "did not end with a pull request\n\nThe steps after it are not started."},
-		"refused": {approved("Ring"), true, "could not be started: submit ask-1-step-1: invalid_argument"},
+		"no":       {&proposalv1.Decided{Proposal: &proposalv1.Proposal{Title: "Ringing"}}, false, "not approved: Ringing"},
+		"failed":   {approved("Ring", "Stop"), false, "did not end with a pull request\n\nThe steps after it are not started."},
+		"too many": {approved("1", "2", "3", "4", "5", "6"), false, "Nothing was started: a proposal has from 1 to 5 steps, not 6"},
+		"refused":  {approved("Ring"), true, "could not be started: submit ask-1-step-1: invalid_argument"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -416,7 +420,7 @@ func TestAStepWaitsForWhoeverLandsIt(t *testing.T) {
 			return nil
 		})
 	}
-	o.decide(approved("Ring"), func(string) *changev1.Developed { looks(2); return opened(1, aside, false) })
+	o.decide(approved("Ring"), func(string) *changev1.Developed { looks(2); return opened(aside, false) })
 	o.hub.Comment(1, "/denden propose -cap 2")
 	o.start()
 	// GitHub does not show the pull request yet.
@@ -429,4 +433,44 @@ func TestAStepWaitsForWhoeverLandsIt(t *testing.T) {
 	o.said(1)
 	o.hub.ChangePull(1, func(p *github.Pull) { p.State = "closed" })
 	expect(t, o.said(2), "https://github.test/pull/1 was closed")
+}
+
+// Nobody asked for these on GitHub in the last week.
+func TestAnApprovalIsCarriedOutHoweverOldItIs(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return opened(o.hub.Base, true) })
+	client := work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1e6}
+	if _, err := work.Submit(t.Context(), client, "old", propose.Propose, &proposalv1.ProposeRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	// The first step cannot be looked up at first.
+	o.tasks.Next("Get", worktest.Unavailable)
+	o.tasks.unlisted.Store(true)
+	o.start()
+	o.logged("no list")
+	o.tasks.unlisted.Store(false)
+	eventually.Within(t, 30*time.Second, "the last step to end", func() error {
+		found, err := o.real.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "old-step-2"}))
+		if err == nil && found.Msg.Task.State != taskv1.State_STATE_SUCCEEDED {
+			err = errors.New("it goes on")
+		}
+		return err
+	})
+	if said := o.hub.Said(); len(said) != 0 {
+		t.Errorf("said %q", said)
+	}
+}
+
+func TestAStepIsNotMistakenForAnotherRequest(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	other := &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Something else."}}
+	if _, err := work.Submit(t.Context(), work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1e6}, "ask-1-step-1", develop.DevelopChange, other); err != nil {
+		t.Fatal(err)
+	}
+	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return opened(o.hub.Base, true) })
+	o.hub.Comment(1, "/denden propose -cap 2")
+	o.start()
+	expect(t, o.said(2), "another request has this name\n\nThe steps after it are not started.")
 }

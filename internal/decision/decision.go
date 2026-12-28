@@ -23,14 +23,14 @@ var Decide = contract.Must[*decisionv1.DecideRequest, *decisionv1.Response]("den
 // answers checks that a response says one thing, and only what was offered.
 func answers(brief *decisionv1.Brief, r *decisionv1.Response) error {
 	said := 0
-	for _, is := range []bool{r.Choice != "", r.Defer, r.MoreContext} {
+	for _, is := range []bool{r.Choice != "", r.Defer, r.TellMore} {
 		if is {
 			said++
 		}
 	}
 	switch {
 	case said > 1:
-		return errors.New("a response is one of an option, a deferral, and a wish for more context")
+		return errors.New("a response is one of an option, a deferral, and a wish to be told more")
 	case said == 0 && strings.TrimSpace(r.Text) == "":
 		return errors.New("the response says nothing")
 	case len(r.Text) > MaxText:

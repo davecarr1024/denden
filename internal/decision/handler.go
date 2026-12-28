@@ -37,12 +37,17 @@ func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handl
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		// What cannot be read could be what the person said beside a yes.
+		if err := r.ParseForm(); err != nil {
+			http.Error(w, "Denden could not read this. Go back, and try a shorter text.", http.StatusBadRequest)
+			return
+		}
 		response := &decisionv1.Response{Choice: r.PostFormValue("choice"), Text: strings.TrimSpace(r.PostFormValue("text"))}
 		switch r.PostFormValue("say") {
 		case "defer":
 			response.Defer = true
 		case "more":
-			response.MoreContext = true
+			response.TellMore = true
 		}
 		value, err := anypb.New(response)
 		if err == nil {

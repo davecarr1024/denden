@@ -615,14 +615,14 @@ func (x *Option) GetLabel() string {
 }
 
 // Response is what a person says to a brief. It is one of these: an option, a wish
-// to be asked after everything else that waits, a wish for more context, or a text alone. A text can
+// to be asked after everything else that waits, a wish to be told more, or a text alone. A text can
 // come with each of them.
 type Response struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The key of an option.
 	Choice        string `protobuf:"bytes,1,opt,name=choice,proto3" json:"choice,omitempty"`
 	Defer         bool   `protobuf:"varint,2,opt,name=defer,proto3" json:"defer,omitempty"`
-	MoreContext   bool   `protobuf:"varint,3,opt,name=more_context,json=moreContext,proto3" json:"more_context,omitempty"`
+	TellMore      bool   `protobuf:"varint,3,opt,name=tell_more,json=tellMore,proto3" json:"tell_more,omitempty"`
 	Text          string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -672,9 +672,9 @@ func (x *Response) GetDefer() bool {
 	return false
 }
 
-func (x *Response) GetMoreContext() bool {
+func (x *Response) GetTellMore() bool {
 	if x != nil {
-		return x.MoreContext
+		return x.TellMore
 	}
 	return false
 }
@@ -724,11 +724,11 @@ const file_denden_decision_v1_decision_proto_rawDesc = "" +
 	"\x06target\"0\n" +
 	"\x06Option\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05label\x18\x02 \x01(\tR\x05label\"o\n" +
+	"\x05label\x18\x02 \x01(\tR\x05label\"i\n" +
 	"\bResponse\x12\x16\n" +
 	"\x06choice\x18\x01 \x01(\tR\x06choice\x12\x14\n" +
-	"\x05defer\x18\x02 \x01(\bR\x05defer\x12!\n" +
-	"\fmore_context\x18\x03 \x01(\bR\vmoreContext\x12\x12\n" +
+	"\x05defer\x18\x02 \x01(\bR\x05defer\x12\x1b\n" +
+	"\ttell_more\x18\x03 \x01(\bR\btellMore\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text*O\n" +
 	"\x05Level\x12\x15\n" +
 	"\x11LEVEL_UNSPECIFIED\x10\x00\x12\r\n" +

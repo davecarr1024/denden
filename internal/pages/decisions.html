@@ -25,10 +25,11 @@
 {{end}}
 <ul class="links">{{range .Brief.GetLinks}}<li><a href="{{target .}}">{{text .Label}}</a></li>{{end}}<li><a href="/world?id={{.Request}}">On the map</a></li><li><a href="{{link .Request}}">The whole request</a></li></ul>
 {{if .Said}}<p class="said">{{text .Said}}</p><p><a href="/for-you">Back to what waits for you</a></p>
-{{else if not .Task.Outcome}}<form method="post" action="/decide">
+{{else if and .Task.Human (not .Task.Outcome)}}<form method="post" action="/decide">
 <input type="hidden" name="id" value="{{.Task.Id}}">
 <div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}<button name="say" value="more">Tell me more</button><button name="say" value="defer">Not now</button></div>
 <div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="Or say it in your own words"></textarea><button name="say" value="text">Send</button></div>
+<p class="why">What you write can become public on GitHub.</p>
 </form>{{end}}
 </article>
 {{end}}

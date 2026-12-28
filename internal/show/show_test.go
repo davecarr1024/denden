@@ -6,6 +6,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/show"
 )
@@ -79,9 +80,14 @@ func TestABriefCanBeReadAtATerminal(t *testing.T) {
 		Title: "Ringing", Summary: "Your phone rings.", Reply: "It is quiet at night.",
 		Facts:    []*decisionv1.Fact{{Label: "Risk", Value: "Low"}},
 		Sections: []*decisionv1.Section{{Heading: "Why", Text: "You wait.", Details: []*decisionv1.Detail{{Title: "One", Text: "First."}}}},
-		Options:  []*decisionv1.Option{{Key: "yes", Label: "Build it"}},
+		Stages:   []*decisionv1.Stage{{Label: "It waits"}, {Label: "It\x1b[2Krings", New: true}},
+		Links: []*decisionv1.Link{
+			{Label: "Plan", Target: &decisionv1.Link_Url{Url: "https://a.example"}}, {Label: "Work", Target: &decisionv1.Link_Task{Task: "a"}},
+			{Label: "Known", Target: &decisionv1.Link_Item{Item: &knowledgev1.Ref{Item: "facts/rail", Version: 2}}},
+		},
+		Options: []*decisionv1.Option{{Key: "yes", Label: "Build it"}},
 	}
-	want := "Ringing\n\nYour phone rings.\n\nIt is quiet at night.\n\nRisk: Low\n\nWhy: You wait.\n\n- One\nFirst.\n\nchoice \"yes\": Build it"
+	want := "Ringing\n\nYour phone rings.\n\nIt is quiet at night.\n\nRisk: Low\n\nstage 1: It waits\n\nstage 2: It�[2Krings (new)\n\nWhy: You wait.\n\n- One\nFirst.\n\nPlan: https://a.example\n\nWork: a\n\nKnown: facts/rail, version 2\n\nchoice \"yes\": Build it"
 	value, err := anypb.New(&decisionv1.DecideRequest{Brief: brief})
 	if err != nil {
 		t.Fatal(err)

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -186,7 +187,7 @@ func Value(value *anypb.Any) string {
 	return protojson.MarshalOptions{Multiline: true}.Format(message)
 }
 
-// briefText writes a brief for a terminal. Its links are left to the pages.
+// briefText writes a brief for a terminal, without what could move its cursor.
 func briefText(brief *decisionv1.Brief) string {
 	parts := []string{brief.GetTitle(), brief.GetSummary()}
 	if brief.GetReply() != "" {
@@ -195,14 +196,33 @@ func briefText(brief *decisionv1.Brief) string {
 	for _, fact := range brief.GetFacts() {
 		parts = append(parts, fact.Label+": "+fact.Value)
 	}
+	for i, stage := range brief.GetStages() {
+		line := fmt.Sprintf("stage %d: %s", i+1, stage.Label)
+		if stage.New {
+			line += " (new)"
+		}
+		parts = append(parts, line)
+	}
 	for _, section := range brief.GetSections() {
 		parts = append(parts, section.Heading+": "+section.Text)
 		for _, detail := range section.Details {
 			parts = append(parts, "- "+detail.Title+"\n"+detail.Text)
 		}
 	}
+	for _, link := range brief.GetLinks() {
+		at := link.GetUrl() + link.GetTask()
+		if item := link.GetItem(); item != nil {
+			at = fmt.Sprintf("%s, version %d", item.Item, item.Version)
+		}
+		parts = append(parts, link.Label+": "+at)
+	}
 	for _, option := range brief.GetOptions() {
 		parts = append(parts, fmt.Sprintf("choice %q: %s", option.Key, option.Label))
 	}
-	return strings.Join(parts, "\n\n")
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, strings.Join(parts, "\n\n"))
 }

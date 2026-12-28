@@ -48,16 +48,31 @@ var (
 	Propose       = contract.Must[*proposalv1.ProposeRequest, *proposalv1.Decided]("denden.proposal.v1.ProposalService.Propose")
 	GatherProject = contract.Must[*proposalv1.GatherProjectRequest, *proposalv1.Project]("denden.proposal.v1.ProposalService.GatherProject")
 	DraftProposal = contract.Must[*proposalv1.DraftProposalRequest, *proposalv1.Proposal]("denden.proposal.v1.ProposalService.DraftProposal").
-			Promising(func(_ *proposalv1.DraftProposalRequest, out *proposalv1.Proposal) error { return complete(out) })
+			Promising(func(in *proposalv1.DraftProposalRequest, out *proposalv1.Proposal) error {
+			for _, path := range out.Sources {
+				if !slices.Contains(in.Project.GetFiles(), path) {
+					return fmt.Errorf("the project has no file %q", path)
+				}
+			}
+			return Complete(out)
+		})
 	BriefProposal = contract.Must[*proposalv1.BriefProposalRequest, *decisionv1.Brief]("denden.proposal.v1.ProposalService.BriefProposal").
-			Promising(func(_ *proposalv1.BriefProposalRequest, out *decisionv1.Brief) error { return decision.Complete(out) })
+			Promising(func(_ *proposalv1.BriefProposalRequest, out *decisionv1.Brief) error {
+			// FollowUp knows only these.
+			if len(out.Options) != 2 || out.Options[0].Key != yes || out.Options[1].Key != no {
+				return fmt.Errorf("a proposal is answered with %q or %q", yes, no)
+			}
+			return decision.Complete(out)
+		})
 	FollowUp = contract.Must[*proposalv1.FollowUpRequest, *proposalv1.Decided]("denden.proposal.v1.ProposalService.FollowUp")
 )
 
-// complete checks that a person can decide on a proposal, and that every step can be
+// Complete checks that a person can decide on a proposal, and that every step can be
 // asked for.
-func complete(p *proposalv1.Proposal) error {
+func Complete(p *proposalv1.Proposal) error {
 	switch {
+	case p == nil:
+		return errors.New("there is no proposal")
 	case len(p.Steps) == 0 || len(p.Steps) > maxSteps:
 		return fmt.Errorf("a proposal has from 1 to %d steps, not %d", maxSteps, len(p.Steps))
 	case len(p.Stages) > maxStages || len(p.Sources) > maxSources:
@@ -90,6 +105,10 @@ func complete(p *proposalv1.Proposal) error {
 		}
 	}
 	return nil
+}
+
+func invalid(err error) error {
+	return &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: err.Error()}
 }
 
 // StepKey names the request for a step, counted from 1, of what was proposed for a
@@ -127,39 +146,45 @@ func discuss(p *work.Plan, so *proposalv1.FollowUpRequest) (work.Result[*proposa
 	project := work.Step(p, "gather", GatherProject, &proposalv1.GatherProjectRequest{Repository: so.Request.GetRepository(), Documents: documents})
 	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
 		work.Bind("project", project))
-	return askAbout(p, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1},
-		&proposalv1.BriefProposalRequest{Repository: so.Request.GetRepository()}, work.Bind("proposal", drafted))
+	return askAbout(p, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1}, work.Bind("proposal", drafted))
 }
 
-// askAbout prepares a proposal for a person, asks, and hands off to what follows. The
-// proposal is in both inputs, or else bound to them.
-func askAbout(p *work.Plan, next *proposalv1.FollowUpRequest, shown *proposalv1.BriefProposalRequest, bound ...work.Binding) (work.Result[*proposalv1.Decided], error) {
-	brief := work.Step(p, "brief", BriefProposal, shown, bound...)
+// askAbout prepares a proposal for a person, asks, and hands off to what follows, which
+// is about the same proposal. That is in the input, or else bound to it.
+func askAbout(p *work.Plan, next *proposalv1.FollowUpRequest, bound ...work.Binding) (work.Result[*proposalv1.Decided], error) {
+	brief := work.Step(p, "brief", BriefProposal, &proposalv1.BriefProposalRequest{Repository: next.Request.GetRepository(), Proposal: next.Proposal}, bound...)
 	response := work.Step(p, "decide", decision.Decide, &decisionv1.DecideRequest{}, work.Bind("brief", brief))
 	followed := work.Step(p, "follow-up", FollowUp, next, append(bound, work.Bind("response", response))...)
 	return work.HandOff(followed, p.Err)
 }
 
-// moreContext is what a wish for more context says to the model.
-const moreContext = "Tell me more before I decide: explain it further, and say what you left out."
+// tellMore is what a wish to be told more says to the model.
+const tellMore = "Tell me more before I decide: explain it further, and say what you left out."
 
 // followUp does what a response asks for.
 func followUp(ctx context.Context, t *work.Task, in *proposalv1.FollowUpRequest) (work.Result[*proposalv1.Decided], error) {
 	r, p := in.Response, work.NewPlan(ctx, t)
+	if err := Complete(in.Proposal); err != nil || r == nil {
+		return work.Result[*proposalv1.Decided]{}, invalid(errors.Join(errors.New("nobody was asked about a proposal"), err))
+	}
 	if r.Choice != "" {
 		return work.Return(&proposalv1.Decided{Approved: r.Choice == yes, Note: r.Text, Proposal: in.Proposal})
 	}
 	if in.Asked >= maxAsked {
-		return work.Return(&proposalv1.Decided{Proposal: in.Proposal, Note: fmt.Sprintf("It was asked %d times without a yes or no.", in.Asked)})
+		return work.Return(&proposalv1.Decided{Proposal: in.Proposal, Note: strings.TrimSpace(fmt.Sprintf("It was asked %d times without a yes or no.\n%s", in.Asked, r.Text))})
 	}
 	if r.Defer {
+		earlier := in.Earlier
+		if r.Text != "" {
+			// For when it is written anew.
+			earlier = append(earlier, &proposalv1.Turn{Proposal: in.Proposal, Said: r.Text})
+		}
 		// A new question comes after all that wait already.
-		return askAbout(p, &proposalv1.FollowUpRequest{Request: in.Request, Earlier: in.Earlier, Asked: in.Asked + 1, Proposal: in.Proposal},
-			&proposalv1.BriefProposalRequest{Repository: in.Request.GetRepository(), Proposal: in.Proposal})
+		return askAbout(p, &proposalv1.FollowUpRequest{Request: in.Request, Earlier: earlier, Asked: in.Asked + 1, Proposal: in.Proposal})
 	}
 	said := r.Text
-	if r.MoreContext {
-		said = strings.TrimSpace(moreContext + "\n" + said)
+	if r.TellMore {
+		said = strings.TrimSpace(tellMore + "\n" + said)
 	}
 	return discuss(p, &proposalv1.FollowUpRequest{
 		Request: in.Request, Asked: in.Asked,
@@ -178,7 +203,7 @@ func draft(ctx context.Context, t *work.Task, m model.Model, in *proposalv1.Draf
 	// A name that it made up would be a dead link.
 	drafted.Sources = slices.DeleteFunc(drafted.Sources, func(path string) bool { return !slices.Contains(in.Project.GetFiles(), path) })
 	// Caught here, so that the failure says which model it was.
-	if err := complete(drafted); err != nil {
+	if err := Complete(drafted); err != nil {
 		return none, fmt.Errorf("%s: %w", m.Name(), err)
 	}
 	return work.Return(drafted)

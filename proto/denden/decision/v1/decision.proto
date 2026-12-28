@@ -89,12 +89,12 @@ message Option {
 }
 
 // Response is what a person says to a brief. It is one of these: an option, a wish
-// to be asked after everything else that waits, a wish for more context, or a text alone. A text can
+// to be asked after everything else that waits, a wish to be told more, or a text alone. A text can
 // come with each of them.
 message Response {
   // The key of an option.
   string choice = 1;
   bool defer = 2;
-  bool more_context = 3;
+  bool tell_more = 3;
   string text = 4;
 }

@@ -22,7 +22,7 @@ func TestAResponseSaysOneThing(t *testing.T) {
 	}{
 		{&decisionv1.Response{Choice: "yes", Text: "gladly"}, ""},
 		{&decisionv1.Response{Defer: true}, ""},
-		{&decisionv1.Response{MoreContext: true}, ""},
+		{&decisionv1.Response{TellMore: true}, ""},
 		{&decisionv1.Response{Text: "maybe"}, ""},
 		{&decisionv1.Response{Choice: "maybe"}, "not one of the options"},
 		{&decisionv1.Response{Choice: "yes", Defer: true}, "is one of"},

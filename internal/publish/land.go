@@ -61,7 +61,7 @@ var neverOrdinary = append(workspace.Guarded(),
 	".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "cmd/", "gen/", "proto/", "scripts/",
 	"docs/design.md", "docs/roadmap.md", "docs/v2.md",
 	"internal/app/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
-	"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/httpserver/", "internal/model/",
+	"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/httpserver/", "internal/model/", "internal/pages/decisions.go", "internal/pages/decisions.html",
 	"internal/plans/", "internal/postgres/", "internal/program/", "internal/propose/", "internal/review/",
 	"internal/runas/", "internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
 

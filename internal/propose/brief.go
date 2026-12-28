@@ -14,6 +14,9 @@ import (
 // to be opened.
 func brief(_ context.Context, _ *work.Task, in *proposalv1.BriefProposalRequest) (work.Result[*decisionv1.Brief], error) {
 	p := in.Proposal
+	if err := Complete(p); err != nil {
+		return work.Result[*decisionv1.Brief]{}, invalid(err)
+	}
 	count := fmt.Sprintf("%d changes", len(p.Steps))
 	if len(p.Steps) == 1 {
 		count = "1 change"
@@ -27,7 +30,7 @@ func brief(_ context.Context, _ *work.Task, in *proposalv1.BriefProposalRequest)
 		Heading: "The changes",
 		Text: "After a yes, these are written, checked, reviewed, and merged one after another, without asking again. " +
 			"If one fails, those after it are not started. " +
-			fmt.Sprintf("Each stops before it counts more than $%d. That is a limit on how much of the plans it uses, and no money.", p.StepCap),
+			fmt.Sprintf("Nothing more is started for one that has counted $%d, though its last answer can go a little over. This is no money, but how much of your plans it may use.", p.StepCap),
 	}
 	for _, step := range p.Steps {
 		text := step.Text
@@ -44,7 +47,7 @@ func brief(_ context.Context, _ *work.Task, in *proposalv1.BriefProposalRequest)
 		Facts: []*decisionv1.Fact{
 			{Label: "Size", Value: count, Level: size},
 			{Label: "Risk", Value: riskWords[p.Risk], Level: p.Risk},
-			{Label: "Plan use, at most", Value: fmt.Sprintf("$%d counted", len(p.Steps)*int(p.StepCap))},
+			{Label: "Limit of plan use", Value: fmt.Sprintf("$%d counted", len(p.Steps)*int(p.StepCap))},
 			{Label: "For you to do", Value: byHand},
 		},
 		Sections: []*decisionv1.Section{

@@ -20,7 +20,6 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/github"
-	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -149,9 +148,14 @@ func (d Desk) look(ctx context.Context) error {
 		})
 	}
 	var failed []error
+	var seen []string
 	for _, c := range comments {
 		r, asks := read(c)
-		if !asks || said(outcome, r) {
+		if !asks {
+			continue
+		}
+		seen = append(seen, r.key())
+		if said(outcome, r) {
 			continue
 		}
 		next := d.report
@@ -161,10 +165,10 @@ func (d Desk) look(ctx context.Context) error {
 		err := next(ctx, me, r)
 		failed = append(failed, err)
 		if errors.Is(err, errStranger) {
-			break
+			return errors.Join(failed...)
 		}
 	}
-	return errors.Join(failed...)
+	return errors.Join(append(failed, d.goOn(ctx, seen))...)
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
@@ -194,7 +198,7 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 	switch {
 	case errors.Is(err, cli.ErrUsage):
 		out = usage
-	case errors.As(err, new(*connect.Error)) && !refused(err):
+	case err != nil && !hopeless(err):
 		return err
 	case err != nil:
 		out = err.Error() + "\n"
@@ -202,10 +206,12 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 	return d.say(ctx, me, kind, r, out)
 }
 
-// refused reports whether the server would refuse the same again.
-func refused(err error) bool {
+// hopeless reports whether a command failed in a way that it would again: the server
+// refused it, or it was never sent.
+func hopeless(err error) bool {
 	code := connect.CodeOf(err)
-	return err != nil && (code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition || code == connect.CodeNotFound)
+	return err != nil && (!errors.As(err, new(*connect.Error)) ||
+		code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition || code == connect.CodeNotFound)
 }
 
 // args turns a request into a command and its arguments, or into nothing.
@@ -218,10 +224,7 @@ func (d Desk) args(ctx context.Context, r request) ([]string, error) {
 	// This key is the last one given, so it is the one that counts.
 	flags := func(words []string) []string { return append(append([]string{name}, words...), "-key", r.key()) }
 	switch {
-	case name == "change" && r.text != "":
-		base, _, err := d.Hub.Branch(ctx, mainBranch)
-		return append(flags(words), repository+"@"+base, r.text), err
-	case name == "propose":
+	case name == "change" && r.text != "", name == "propose":
 		base, _, err := d.Hub.Branch(ctx, mainBranch)
 		return append(flags(words), repository+"@"+base, r.text), err
 	case name == "review":
@@ -272,7 +275,7 @@ func (d Desk) report(ctx context.Context, me string, r request) error {
 		return err
 	}
 	var out string
-	if found.Contract == propose.Propose.Name && found.State == taskv1.State_STATE_SUCCEEDED {
+	if proposed(found) {
 		out, err = d.carryOut(ctx, found)
 	} else {
 		out, err = d.run(ctx, []string{"task", found.Id})

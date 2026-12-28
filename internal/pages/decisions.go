@@ -13,6 +13,7 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -52,11 +53,12 @@ type forYou struct {
 // forYou shows what waits for a person, what Denden prepares for one, and what became
 // of what was decided.
 func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
-	waiting, err := p.list(ctx, &taskv1.ListRequest{WaitingForPerson: true})
+	// In this order, so that a question answered in between is not shown as open and decided.
+	roots, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows})
 	if err != nil {
 		return page{}, err
 	}
-	roots, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows})
+	waiting, err := p.list(ctx, &taskv1.ListRequest{WaitingForPerson: true})
 	if err != nil {
 		return page{}, err
 	}
@@ -84,7 +86,7 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 			made := proposal{Request: t.Id, Decided: end}
 			for i, s := range end.Proposal.GetSteps() {
 				one := step{Title: s.Title}
-				if change := started[propose.StepKey(t.Id, i+1)]; change != nil {
+				if change := started[propose.StepKey(t.Id, i+1)]; change.GetContract() == develop.DevelopChange.Name {
 					one.Task, one.Sign = change.Id, signOf(task.NewTree(change), change, roots.ReadAt.AsTime())
 				}
 				made.Steps = append(made.Steps, one)
@@ -123,7 +125,7 @@ func saidIn(brief *decisionv1.Brief, r *decisionv1.Response) string {
 	if r.Defer {
 		said = append(said, "Not now")
 	}
-	if r.MoreContext {
+	if r.TellMore {
 		said = append(said, "Tell me more")
 	}
 	if r.Text != "" {
@@ -132,9 +134,9 @@ func saidIn(brief *decisionv1.Brief, r *decisionv1.Response) string {
 	return strings.Join(said, ". ")
 }
 
-// decision shows one question, and the form that answers it, which internal/decision takes. It gathers nothing: all of
-// it is in the brief. Nothing on it changes by itself, because a page that is replaced
-// loses what was typed.
+// decision shows one question, and the form that answers it, which internal/decision
+// takes. It gathers nothing: all of it is in the brief. Nothing on it changes by itself,
+// because a page that is replaced loses what was typed.
 func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	found, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: r.URL.Query().Get("id")}))
 	if err != nil {

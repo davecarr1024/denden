@@ -4,15 +4,44 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/task"
 )
+
+// recent is how many requests, those that changed last, may hold an approval that is
+// still to be carried out.
+const recent = 200
+
+// proposed reports whether a task is a request for a proposal that was decided on.
+func proposed(t *taskv1.Task) bool {
+	return t.Contract == propose.Propose.Name && t.State == taskv1.State_STATE_SUCCEEDED
+}
+
+// goOn carries out what was approved, however long ago it was asked for, and wherever.
+// Those in the comments that were just read are left out.
+func (d Desk) goOn(ctx context.Context, seen []string) error {
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, t := range listed.Msg.Tasks {
+		if proposed(t) && !slices.Contains(seen, t.Id) {
+			_, err := d.carryOut(ctx, t)
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
 
 // carryOut starts the steps of an approved proposal, each once the last is on main,
 // and says how that ended. It says nothing as long as it goes on.
@@ -28,7 +57,11 @@ func (d Desk) carryOut(ctx context.Context, proposed *taskv1.Task) (string, erro
 		return "not approved: " + title + "\n", nil
 	}
 	said := "approved: " + title + "\n"
-	for i, step := range decided.Proposal.GetSteps() {
+	// Again, because a worker says what was decided on, and nobody else has checked it.
+	if wrong := fault(decided.Proposal); wrong != "" {
+		return said + "\nNothing was started: " + wrong + "\n", nil
+	}
+	for i, step := range decided.Proposal.Steps {
 		id := propose.StepKey(proposed.Id, i+1)
 		said += fmt.Sprintf("\n%d. %s, %s: ", i+1, step.Title, id)
 		how, onMain, err := d.step(ctx, id, step, decided)
@@ -45,8 +78,12 @@ func (d Desk) carryOut(ctx context.Context, proposed *taskv1.Task) (string, erro
 
 // step starts a step, or looks how it is. It says nothing about one that goes on.
 func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decided *proposalv1.Decided) (how string, onMain bool, err error) {
+	text := step.Title + "\n\n" + step.Text
+	if decided.Note != "" {
+		text += "\n\nThis was said on approving the whole feature, of which this is a part:\n" + decided.Note
+	}
 	found, err := d.find(ctx, id)
-	if err != nil || found != nil && !task.Final(found.State) {
+	if err != nil {
 		return "", false, err
 	}
 	if found == nil {
@@ -55,30 +92,30 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 		for _, path := range step.MayChange {
 			args = append(args, "-may-change", path)
 		}
-		text := step.Title + "\n\n" + step.Text
-		if decided.Note != "" {
-			text += "\n\nThe owner said this on approving the whole feature, of which this is a part:\n" + decided.Note
-		}
 		if err == nil {
-			_, err = d.run(ctx, append(args, d.Hub.Repository+"@"+base, text))
-		}
-		if refused(err) {
-			return "could not be started: " + err.Error(), false, nil
+			if _, err = d.run(ctx, append(args, d.Hub.Repository+"@"+base, text)); hopeless(err) {
+				return "could not be started: " + err.Error(), false, nil
+			}
 		}
 		return "", false, err
 	}
 	end := &changev1.Developed{}
-	if !returned(found, end) || end.GetPullRequest() == nil {
+	switch {
+	case !asksFor(found, text):
+		return "another request has this name", false, nil
+	case !task.Final(found.State):
+		return "", false, nil
+	case !returned(found, end) || end.GetPullRequest() == nil:
 		return "did not end with a pull request", false, nil
 	}
 	pull := end.GetPullRequest()
 	if end.Landing.GetCommit() != "" {
 		return "on main with " + pull.Url, true, nil
 	}
-	// It was left to a person, who may land it at any time.
+	// It was left to a person, who may land it at any time, also between these two looks.
 	head := pull.Head.GetRepository().GetCommit()
-	common, commonErr := d.Hub.MergeBase(ctx, mainBranch, head)
 	now, nowErr := d.Hub.Pull(ctx, int(pull.Number))
+	common, commonErr := d.Hub.MergeBase(ctx, mainBranch, head)
 	switch err := errors.Join(commonErr, nowErr); {
 	case err != nil:
 		return "", false, err
@@ -88,6 +125,20 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 		return "", false, nil
 	}
 	return pull.Url + " was closed", false, nil
+}
+
+// fault says why the steps of a proposal cannot be carried out, or nothing.
+func fault(p *proposalv1.Proposal) string {
+	if err := propose.Complete(p); err != nil {
+		return err.Error()
+	}
+	return ""
+}
+
+// asksFor reports whether a task is a request for a change with this text.
+func asksFor(t *taskv1.Task, text string) bool {
+	asked := &changev1.DevelopChangeRequest{}
+	return t.Contract == develop.DevelopChange.Name && t.Input.UnmarshalTo(asked) == nil && asked.Request.GetText() == text
 }
 
 // returned reads what a task returned, if it did.

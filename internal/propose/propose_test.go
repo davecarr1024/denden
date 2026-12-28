@@ -138,7 +138,8 @@ func TestAPersonTalksAboutAProposalUntilTheyDecide(t *testing.T) {
 	}
 
 	brief := s.answer(&decisionv1.Response{Defer: true})
-	again := s.answer(&decisionv1.Response{MoreContext: true, Text: "Does it cost anything?"})
+	again := s.answer(&decisionv1.Response{TellMore: true, Text: "Does it cost anything?"})
+	s.answer(&decisionv1.Response{Defer: true, Text: "Only by day."})
 	s.answer(&decisionv1.Response{Text: "Make it quieter."})
 	s.answer(&decisionv1.Response{Choice: "yes", Text: "But softly."})
 
@@ -155,6 +156,9 @@ func TestAPersonTalksAboutAProposalUntilTheyDecide(t *testing.T) {
 	if want := "https://github.com/" + githubtest.Name + "/blob/" + s.hub.Base + "/docs/roadmap.md"; len(brief.Links) != 1 || brief.Links[0].GetUrl() != want {
 		t.Errorf("got the links %v", brief.Links)
 	}
+	if len(s.asked) != 3 {
+		t.Fatalf("the model was asked %d times", len(s.asked))
+	}
 	first, second, third := <-s.asked, <-s.asked, <-s.asked
 	for _, shown := range []string{"about this:\n\nringing", "# File docs/roadmap.md\n\nThe plan.", "\ncode.go\n"} {
 		if !strings.Contains(first, shown) {
@@ -162,7 +166,7 @@ func TestAPersonTalksAboutAProposalUntilTheyDecide(t *testing.T) {
 		}
 	}
 	if strings.Contains(first, "You have proposed") || !strings.Contains(second, "Tell me more before I decide") || !strings.Contains(second, "Does it cost anything?") ||
-		!strings.Contains(third, "Does it cost anything?") || !strings.Contains(third, "Make it quieter.") {
+		!strings.Contains(third, "Does it cost anything?") || !strings.Contains(third, "Only by day.") || !strings.Contains(third, "Make it quieter.") {
 		t.Errorf("the model was asked again with:\n%s", third)
 	}
 }
@@ -189,39 +193,97 @@ func TestAQuestionIsNotAskedForEver(t *testing.T) {
 	s := start(t, good, nil)
 	h := submit(s, propose.Propose, &proposalv1.ProposeRequest{Repository: s.at(s.hub.Base)})
 	for range 12 {
-		s.answer(&decisionv1.Response{Defer: true})
+		s.answer(&decisionv1.Response{Defer: true, Text: "Not today."})
 	}
 	got, err := await(s, h)
-	if err != nil || got.Approved || !strings.Contains(got.Note, "asked 12 times") {
+	if err != nil || got.Approved || !strings.Contains(got.Note, "asked 12 times") || !strings.Contains(got.Note, "Not today.") {
 		t.Errorf("got %v, %v", got, err)
 	}
 }
 
+// It is refused whoever wrote it.
 func TestAProposalThatNobodyCanDecideOnIsNotTaken(t *testing.T) {
 	t.Parallel()
-	long := strings.Repeat("x", 7000)
-	for name, test := range map[string]struct{ old, now, want string }{
-		"no steps":        {`"steps": [`, `"steps": [], "other": [`, "from 1 to 5 steps"},
-		"many stages":     {`"stages": [`, `"stages": [{}, {}, {}, {}, {}, {}, `, "at most 7 stages"},
-		"no risk":         {`"low"`, `"none"`, "how high its risk is"},
-		"a long reply":    {"Here it is.", long, "more than 700 bytes"},
-		"no reason":       {"You wait less.", " ", "is empty"},
-		"an empty step":   {"Make it stop.", "", "the text of step 2"},
-		"a title of two":  {`"Ring"`, `"Ring\nring"`, "longer than a line"},
-		"no usable model": {"", "", "no answer"},
+	steps := func(n int) (all []*proposalv1.Step) {
+		for range n {
+			all = append(all, &proposalv1.Step{Title: "Ring", Text: "Make it ring."})
+		}
+		return all
+	}
+	for want, spoil := range map[string]func(*proposalv1.Proposal){
+		"":                     func(*proposalv1.Proposal) {},
+		"from 1 to 5 steps":    func(p *proposalv1.Proposal) { p.Steps = steps(6) },
+		"at most 7 stages":     func(p *proposalv1.Proposal) { p.Stages = make([]*decisionv1.Stage, 8) },
+		"how high its risk is": func(p *proposalv1.Proposal) { p.Risk = decisionv1.Level_LEVEL_UNSPECIFIED },
+		"more than 700 bytes":  func(p *proposalv1.Proposal) { p.Reply = strings.Repeat("x", 701) },
+		"is empty":             func(p *proposalv1.Proposal) { p.Reason = " " },
+		"the text of step 2":   func(p *proposalv1.Proposal) { p.Steps[1].Text = "" },
+		"longer than a line":   func(p *proposalv1.Proposal) { p.Steps[0].Title = "Ring\nring" },
+		"at most 12 dollars":   func(p *proposalv1.Proposal) { p.StepCap = 13 },
+		`no file "made/up.md"`: func(p *proposalv1.Proposal) { p.Sources = []string{"made/up.md"} },
 	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			var failure error
-			if test.old == "" {
-				failure = errors.New("no answer")
-			}
-			s := start(t, strings.Replace(good, test.old, test.now, 1), failure)
-			h := submit(s, propose.DraftProposal, &proposalv1.DraftProposalRequest{Project: &proposalv1.Project{}})
-			if _, err := await(s, h); err == nil || !strings.Contains(err.Error(), test.want) {
-				t.Errorf("got %v, want %q", err, test.want)
-			}
-		})
+		proposal := &proposalv1.Proposal{
+			Title: "Hear", Gain: "You hear.", Reason: "You wait.", Drawback: "It rings.", Risk: decisionv1.Level_LEVEL_LOW,
+			Stages: []*decisionv1.Stage{{Label: "It rings"}}, Steps: steps(2), StepCap: 12, Sources: []string{"a.md"},
+		}
+		spoil(proposal)
+		if err := refusal(t, propose.DraftProposal, &proposalv1.DraftProposalRequest{Project: &proposalv1.Project{Files: []string{"a.md"}}}, proposal); (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("got %v, want %q", err, want)
+		}
+	}
+}
+
+// What follows a response knows only yes and no.
+func TestAProposalIsAnsweredWithYesOrNo(t *testing.T) {
+	t.Parallel()
+	brief := &decisionv1.Brief{Title: "Hear", Summary: "You hear.", Options: []*decisionv1.Option{{Key: "approve", Label: "Approve"}, {Key: "no", Label: "No"}}}
+	if err := refusal(t, propose.BriefProposal, &proposalv1.BriefProposalRequest{}, brief); err == nil || !strings.Contains(err.Error(), `"yes" or "no"`) {
+		t.Errorf("got %v", err)
+	}
+}
+
+// refusal says why a value does not keep a contract, or nothing.
+func refusal[In, Out proto.Message](t *testing.T, c contract.Contract[In, Out], in In, out Out) error {
+	t.Helper()
+	input, inputErr := anypb.New(in)
+	output, outputErr := anypb.New(out)
+	if err := errors.Join(inputErr, outputErr); err != nil {
+		t.Fatal(err)
+	}
+	_, err := c.CheckOutput(input, output)
+	return err
+}
+
+func TestWhatCannotBeProposedFails(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		output string
+		err    error
+		want   string
+	}{
+		"a bad proposal": {strings.Replace(good, "You wait less.", " ", 1), nil, "is empty"},
+		"no answer":      {good, errors.New("the model is away"), "the model is away"},
+	} {
+		s := start(t, test.output, test.err)
+		if _, err := await(s, submit(s, propose.DraftProposal, &proposalv1.DraftProposalRequest{Project: &proposalv1.Project{}})); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s gave %v", name, err)
+		}
+	}
+}
+
+func TestNothingIsDecidedWithoutAProposal(t *testing.T) {
+	t.Parallel()
+	s := start(t, good, nil)
+	yes := &decisionv1.Response{Choice: "yes"}
+	if _, err := await(s, submit(s, propose.FollowUp, &proposalv1.FollowUpRequest{Response: yes})); err == nil || !strings.Contains(err.Error(), "there is no proposal") {
+		t.Errorf("got %v", err)
+	}
+	brief, err := work.Submit(t.Context(), s.client(), "brief", propose.BriefProposal, &proposalv1.BriefProposalRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := await(s, brief); err == nil || !strings.Contains(err.Error(), "there is no proposal") {
+		t.Errorf("got %v", err)
 	}
 }
 
@@ -255,18 +317,5 @@ func TestWrongArgumentsForAProposalAreRefused(t *testing.T) {
 		if err := person.Run(t.Context(), "propose", strings.Fields(args)); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q gave %v", args, err)
 		}
-	}
-}
-
-// A step never counts more than the program allows, whoever writes the proposal.
-func TestAStepCannotCountMoreThanTheLimit(t *testing.T) {
-	t.Parallel()
-	in, inErr := anypb.New(&proposalv1.DraftProposalRequest{})
-	out, outErr := anypb.New(&proposalv1.Proposal{Steps: []*proposalv1.Step{{}}, StepCap: 13})
-	if err := errors.Join(inErr, outErr); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := propose.DraftProposal.CheckOutput(in, out); err == nil || !strings.Contains(err.Error(), "at most 12 dollars") {
-		t.Errorf("got %v", err)
 	}
 }

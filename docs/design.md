@@ -346,7 +346,7 @@ view, if there was one.
   worker still has to confine the editor to its directory and end every process
   it leaves.
 
-## Preparing Context
+## Preparing Material
 
 A task that thinks needs the right material, in a form that suits whoever does it. That is
 the same work whether a model, a program, or a person comes next, and Denden does it in
@@ -581,8 +581,8 @@ and hands off to the last:
    problem.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
-A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing
-else, one task at a time, so both reviews then come from one provider. Its attempts
+A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
+[proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts
 are recorded as drawing on that provider's plan, so they do not count against the
 monthly budget. If a person asked for the review, that person decides what to do about
 it.
@@ -740,26 +740,34 @@ takes a repository at a commit, and a wish or none. Its steps are tasks:
    dollars. The model reads what an earlier proposal was answered.
 3. **Brief.** A program lays that out for a person, as above.
 4. **Decide,** which a person does.
-5. **Follow up.** Yes or no ends it. A wish for more context, or a text, goes back to the
+5. **Follow up.** Yes or no ends it. A wish to be told more, or a text, goes back to the
    model with all that was said. Putting it off asks the same again as a new question, which
    comes last in the list. After twelve questions without a decision it ends as not approved.
 
-**A yes starts the changes,** if the proposal was asked for on GitHub. The publisher
-starts each as a request of its own once the last is on `main`, with what the person
-wrote beside the yes, and stops at the first that does not get there. The key of each
-follows from the proposal's, so none starts twice. A yes opens nothing else: each change
-is checked and reviewed, and lands or waits for a person, [like any other](#landing-ordinary-changes).
+**A yes starts the changes,** however long ago the proposal was asked for, and wherever.
+The publisher starts each as a request of its own once the last is on `main`, and stops at
+the first that does not get there. The key of each follows from the proposal's, so none
+starts twice, and a task of that name that asks for something else stops it too. What the
+person wrote beside the yes goes into each request, and so into its pull request, which is
+public. Before that the publisher checks the proposal itself, because a worker says what was
+decided: at most five changes, at most 12 dollars for each. A yes opens nothing else: each
+change is checked and reviewed, and lands or waits for a person,
+[like any other](#landing-ordinary-changes). The publisher looks at the 200 requests that
+changed last. An approval that waits behind that many for a person to land something would
+be forgotten.
 
 ### Decisions
 
 `Decide` takes a brief and returns the response: one of its options, putting it off, a wish
-for more context, or a text of the person's own, which can also go with the others. A
+to be told more, or a text of the person's own, which can also go with the others. A
 brief has a title, a summary, facts, a few stages to draw, sections with details to open, and
 links to tasks, knowledge, and web pages. It does not know what is decided, so alerts and
 reports can use it too.
 
-[The page](watching.md) shows the brief, and its form goes to `internal/decision`, which
-Denden may not change by itself, and neither what proposes nor what starts the changes.
+[The page](watching.md) shows the brief, and its form goes to `internal/decision`. Denden
+may not change either by itself, nor what proposes and what starts the changes. The rest of
+the pages it may change, and a script or a template there could still show a brief wrongly
+or answer in a person's name. Only the two reviews and the check would see that.
 
 - **What was seen is what is decided.** The form names a task, whose question never
   changes. Another version of a proposal is another task.
@@ -776,8 +784,9 @@ models are given no way to do it: Claude Code gets only tools for files, and Cod
 answers. But nothing would stop a worker that is taken over, or a program that breaks out
 of its limits, from saying yes, and the record would not show it. It only says that the
 answer came from a page. Until [passkeys](roadmap.md#milestone-5-my-approval-and-landing) prove
-who approved, a yes therefore must not open more than the owner's request on GitHub does,
-and it does not.
+who approved, a yes therefore must not open more than whoever reaches the server has
+already. It does not: they can ask for the same changes, with a higher cap, without any
+proposal.
 
 ## First Model Provider
 
