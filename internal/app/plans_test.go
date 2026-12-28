@@ -8,7 +8,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -103,17 +102,18 @@ echo '{"type":"result","structured_output":{"findings":[]},"total_cost_usd":0}'
 
 func TestAReviewerSaysWhenItCannotReadItsPlan(t *testing.T) {
 	standIn(t, "codex", "exit 1\n")
-	ctx, stop := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
-	url := scheduler{offered: func([]*taskv1.Offer) {
-		time.Sleep(time.Second)
-		stop()
-	}}.start(t)
-	out := &bytes.Buffer{}
+	url := scheduler{offered: func([]*taskv1.Offer) {}}.start(t)
+	out, exited := &servertest.Logs{}, make(chan int, 1)
 
-	code := app.Run(ctx, []string{"work"}, environment(map[string]string{config.ServerURL: url, config.Review: "codex"}), out, out)
+	go func() {
+		exited <- app.Run(ctx, []string{"work"}, environment(map[string]string{config.ServerURL: url, config.Review: "codex"}), out, out)
+	}()
 
-	if code != 0 || !strings.Contains(out.String(), "the plan's usage was not read") {
+	out.Wait(t, "the plan's usage was not read", nil)
+	stop()
+	if code := eventually.Receive(t, 30*time.Second, "the worker to stop", exited); code != 0 {
 		t.Errorf("exit code %d and\n%s", code, out)
 	}
 }
@@ -123,17 +123,18 @@ func TestAReadingThatCannotBeStoredStopsNothing(t *testing.T) {
 	standIn(t, "codex", `read -r a; read -r b; read -r c
 echo '{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":5}}}}'
 `)
-	ctx, stop := context.WithTimeout(t.Context(), 30*time.Second)
+	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
-	url := scheduler{offered: func([]*taskv1.Offer) {
-		time.Sleep(time.Second)
-		stop()
-	}}.start(t)
-	out := &bytes.Buffer{}
+	url := scheduler{offered: func([]*taskv1.Offer) {}}.start(t)
+	out, exited := &servertest.Logs{}, make(chan int, 1)
 
-	code := app.Run(ctx, []string{"work"}, environment(map[string]string{config.ServerURL: url, config.Review: "codex"}), out, out)
+	go func() {
+		exited <- app.Run(ctx, []string{"work"}, environment(map[string]string{config.ServerURL: url, config.Review: "codex"}), out, out)
+	}()
 
-	if code != 0 || !strings.Contains(out.String(), "a reading of a plan was not stored") {
+	out.Wait(t, "a reading of a plan was not stored", nil)
+	stop()
+	if code := eventually.Receive(t, 30*time.Second, "the worker to stop", exited); code != 0 {
 		t.Errorf("exit code %d and\n%s", code, out)
 	}
 }

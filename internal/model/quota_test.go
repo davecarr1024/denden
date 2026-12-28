@@ -28,6 +28,9 @@ func TestAPlanHasRoomOnlyUnderItsCeiling(t *testing.T) {
 		"reset is past":    {[]model.Window{window(99, -time.Hour)}, 30 * time.Minute, full},
 		"reset is unknown": {[]model.Window{{UsedPercent: 99}}, 30 * time.Minute, full},
 		"nothing known":    {nil, 30 * time.Minute, "the made-up plan to say how full it is"},
+		"use below zero":   {[]model.Window{window(-1, time.Minute)}, 30 * time.Minute, "the made-up plan to say how full it is"},
+		"one below zero":   {[]model.Window{window(95, time.Minute), window(-1, time.Minute)}, 30 * time.Minute, "the made-up plan to say how full it is"},
+		"over a hundred":   {[]model.Window{window(101, time.Minute)}, time.Minute, full},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
