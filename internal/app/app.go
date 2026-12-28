@@ -30,10 +30,12 @@ import (
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/strictjson"
 	"github.com/davecarr1024/denden/internal/view"
@@ -45,6 +47,7 @@ const usage = `usage: denden <command>
 commands:
   serve        run the service
   work         fulfil tasks for a server
+  publisher    publish changes to GitHub and have them checked, for a server
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
@@ -60,6 +63,8 @@ const (
 	maxRequestBytes = 4 << 20
 	// expiryInterval is how often a server looks for workers that went silent.
 	expiryInterval = time.Second
+	// checkWait is how long a publisher leaves a running check.
+	checkWait = 30 * time.Second
 )
 
 // Run executes one command and returns its exit code: 0 for success, 1 for
@@ -73,6 +78,7 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"work": func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
 			return fulfil(ctx, getenv, log, implementations)
 		},
+		"publisher":   publisher,
 		"migrate":     migrate,
 		"healthcheck": healthcheck,
 		"preflight":   preflight,
@@ -174,6 +180,32 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
 	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
+	worker.Run(ctx)
+	log.InfoContext(ctx, "stopped")
+	return nil
+}
+
+// publisher is a worker of its own, so that only it holds the key that can
+// write to GitHub.
+func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	cfg, err := config.LoadPublisher(getenv)
+	if err != nil {
+		return err
+	}
+	key, err := github.ParseKey(cfg.Key)
+	if err != nil {
+		return err
+	}
+	const api = "https://api.github.com"
+	client := &http.Client{Timeout: requestTimeout}
+	_, repository, _ := strings.Cut(cfg.Repository, "/")
+	hub := github.Client{HTTP: client, API: api, Repository: cfg.Repository, Tokens: &github.App{
+		HTTP: client, API: api, ID: cfg.AppID, Installation: cfg.Installation,
+		Repository: repository, Key: key, Now: time.Now,
+	}}
+	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log,
+		publish.Publisher{Hub: hub, Wait: checkWait}.Implementations()...)
+	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
 	return nil

@@ -321,7 +321,7 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
-- **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
+- **Files of a repository.** `internal/workspace`, which [publishing](#publishing) uses, fetches
   exact commits without a credential and treats what they hold as hostile. An
   editor starts from the files of a head commit and only ever yields a patch
   against the base, which holds all that the head and the editor changed. The
@@ -475,6 +475,29 @@ scripts do for them:
 - GitHub refuses a commit on `main` that has not passed the check. It does
   [not yet](roadmap.md#milestone-0-watch-it-run) refuse one without a pull request, and
   the pull request can still change between the last look and the push.
+
+## Publishing
+
+A publisher is a worker of its own, started with `denden publisher`. It alone holds
+the private key of a GitHub App, serves one repository, and asks the App for tokens
+limited to that repository and to writing contents and pull requests and reading
+workflow runs. It offers three contracts:
+
+- `PublishChange` applies a patch in an isolated workspace
+  under the rules for what Denden may write, makes one commit of it, and pushes it
+  to `presubmit/denden-<commit>`. The commit depends only on the base, the patch,
+  and its words, so asking again gives the same head and starts no second check.
+- `CheckChange` reads GitHub's `presubmit` check of that head. While it runs, the
+  task is postponed and holds no worker. A run that could not judge the change is
+  started again on another check branch, three times at most. A failed check is a
+  value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
+- `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
+  whether the head passed, and does not believe its input.
+
+It refuses a patch whose added lines or words look like a key or token. It pushes
+and opens nothing until a ruleset restricts updates of `main`, but it cannot see
+who may bypass that rule. It has run only against a fake GitHub. Check branches are
+kept.
 
 ## First Model Provider
 

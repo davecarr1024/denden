@@ -1,0 +1,253 @@
+// Package github is the part of GitHub's REST API that publishing a change
+// needs: branches, pull requests, and the runs of the check. Its errors never
+// hold a token.
+package github
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+)
+
+// maxAnswer is the most that is read of an answer in JSON.
+const maxAnswer = 4 << 20 // bytes
+
+// Client talks about one repository.
+type Client struct {
+	HTTP *http.Client
+	// API is the address of GitHub's API.
+	API string
+	// Repository is given as owner/name.
+	Repository string
+	Tokens     TokenSource
+}
+
+// TokenSource gives the token that requests are made with.
+type TokenSource interface {
+	Token(ctx context.Context) (string, error)
+}
+
+// Run is one run of a workflow.
+type Run struct {
+	ID int64 `json:"id"`
+	// Path names the workflow's file.
+	Path   string `json:"path"`
+	Branch string `json:"head_branch"`
+	Status string `json:"status"`
+	// Conclusion is empty until Status is completed.
+	Conclusion string `json:"conclusion"`
+	URL        string `json:"html_url"`
+}
+
+// Job is one job of a run.
+type Job struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	Conclusion string `json:"conclusion"`
+	Steps      []Step `json:"steps"`
+}
+
+// Step is one step of a job.
+type Step struct {
+	Name       string `json:"name"`
+	Conclusion string `json:"conclusion"`
+}
+
+// Pull is a pull request.
+type Pull struct {
+	Number int    `json:"number"`
+	URL    string `json:"html_url"`
+	Head   struct {
+		SHA string `json:"sha"`
+	} `json:"head"`
+}
+
+// StatusError is an answer that is not a success.
+type StatusError struct {
+	Method, Path string
+	Status       int
+	// Message is what GitHub said, cut short.
+	Message string
+}
+
+func (e *StatusError) Error() string {
+	return fmt.Sprintf("GitHub answered %d to %s %s: %s", e.Status, e.Method, e.Path, e.Message)
+}
+
+// Branch returns the commit that a branch is at, and whether it exists.
+func (c Client) Branch(ctx context.Context, name string) (string, bool, error) {
+	var ref struct {
+		Object struct {
+			SHA string `json:"sha"`
+		} `json:"object"`
+	}
+	err := c.call(ctx, http.MethodGet, "/git/ref/heads/"+name, nil, &ref)
+	var status *StatusError
+	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+		return "", false, nil
+	}
+	return ref.Object.SHA, err == nil, err
+}
+
+// CreateBranch makes a branch at a commit that GitHub already has. A branch
+// that is already there, at that commit, is accepted.
+func (c Client) CreateBranch(ctx context.Context, name, commit string) error {
+	var made struct{}
+	err := c.call(ctx, http.MethodPost, "/git/refs", map[string]string{"ref": "refs/heads/" + name, "sha": commit}, &made)
+	if err == nil {
+		return nil
+	}
+	// The answer to an earlier try may have been lost.
+	at, found, lookErr := c.Branch(ctx, name)
+	if lookErr == nil && found && at == commit {
+		return nil
+	}
+	return errors.Join(err, lookErr)
+}
+
+// Rules returns the kinds of the rules that GitHub applies to a branch. It does
+// not say who may bypass them.
+func (c Client) Rules(ctx context.Context, branch string) ([]string, error) {
+	var rules []struct {
+		Type string `json:"type"`
+	}
+	err := c.call(ctx, http.MethodGet, "/rules/branches/"+branch+"?per_page=100", nil, &rules)
+	var kinds []string
+	for _, rule := range rules {
+		kinds = append(kinds, rule.Type)
+	}
+	return kinds, err
+}
+
+// Runs lists the runs of workflows for a commit.
+func (c Client) Runs(ctx context.Context, commit string) ([]Run, error) {
+	var answer struct {
+		Runs []Run `json:"workflow_runs"`
+	}
+	err := c.call(ctx, http.MethodGet, "/actions/runs?per_page=100&head_sha="+url.QueryEscape(commit), nil, &answer)
+	return answer.Runs, err
+}
+
+// Jobs lists the jobs of a run's newest attempt.
+func (c Client) Jobs(ctx context.Context, run int64) ([]Job, error) {
+	var answer struct {
+		Jobs []Job `json:"jobs"`
+	}
+	err := c.call(ctx, http.MethodGet, "/actions/runs/"+strconv.FormatInt(run, 10)+"/jobs?per_page=100", nil, &answer)
+	return answer.Jobs, err
+}
+
+// JobLog returns the last bytes of a job's log, at most keep of them.
+func (c Client) JobLog(ctx context.Context, job int64, keep int) ([]byte, error) {
+	response, err := c.send(ctx, http.MethodGet, "/actions/jobs/"+strconv.FormatInt(job, 10)+"/logs", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = response.Body.Close() }()
+	return tail(response.Body, keep)
+}
+
+// tail reads all of a stream and returns its end, without holding more than
+// twice that in memory.
+func tail(r io.Reader, keep int) ([]byte, error) {
+	var kept []byte
+	chunk := make([]byte, 32<<10)
+	for {
+		n, err := r.Read(chunk)
+		kept = append(kept, chunk[:n]...)
+		if len(kept) > 2*keep {
+			kept = append(kept[:0], kept[len(kept)-keep:]...)
+		}
+		if errors.Is(err, io.EOF) {
+			return kept[max(0, len(kept)-keep):], nil
+		}
+		if err != nil {
+			return nil, fmt.Errorf("read a log: %w", err)
+		}
+	}
+}
+
+// OpenPull returns the open pull request from a branch of the repository, and
+// whether there is one.
+func (c Client) OpenPull(ctx context.Context, branch, base string) (Pull, bool, error) {
+	owner, _, _ := strings.Cut(c.Repository, "/")
+	query := url.Values{"state": {"open"}, "head": {owner + ":" + branch}, "base": {base}}
+	var pulls []Pull
+	if err := c.call(ctx, http.MethodGet, "/pulls?"+query.Encode(), nil, &pulls); err != nil || len(pulls) == 0 {
+		return Pull{}, false, err
+	}
+	return pulls[0], true, nil
+}
+
+// CreatePull opens a pull request.
+func (c Client) CreatePull(ctx context.Context, branch, base, title, body string) (Pull, error) {
+	var pull Pull
+	err := c.call(ctx, http.MethodPost, "/pulls", map[string]string{
+		"head": branch, "base": base, "title": title, "body": body,
+	}, &pull)
+	return pull, err
+}
+
+// call sends a request about the repository and decodes the answer.
+func (c Client) call(ctx context.Context, method, path string, body, answer any) error {
+	response, err := c.send(ctx, method, path, body)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = response.Body.Close() }()
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(answer); err != nil {
+		return fmt.Errorf("read GitHub's answer to %s %s: %w", method, path, err)
+	}
+	return nil
+}
+
+// send returns the answer only if it is a success.
+func (c Client) send(ctx context.Context, method, path string, body any) (*http.Response, error) {
+	token, err := c.Tokens.Token(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return send(ctx, c.HTTP, method, c.API, "/repos/"+c.Repository+path, token, body)
+}
+
+func send(ctx context.Context, client *http.Client, method, api, path, token string, body any) (*http.Response, error) {
+	var content io.Reader
+	var failed error
+	if body != nil {
+		encoded, encodeErr := json.Marshal(body)
+		content, failed = bytes.NewReader(encoded), encodeErr
+	}
+	request, err := http.NewRequestWithContext(ctx, method, api+path, content)
+	if err = errors.Join(failed, err); err != nil {
+		return nil, fmt.Errorf("ask GitHub %s %s: %w", method, path, err)
+	}
+	request.Header.Set("Accept", "application/vnd.github+json")
+	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	// The client drops it when a log redirects to another host.
+	request.Header.Set("Authorization", "Bearer "+token)
+	response, err := client.Do(request)
+	if err != nil {
+		// The error of a redirect holds its address, which is signed.
+		var address *url.Error
+		if errors.As(err, &address) {
+			err = address.Err
+		}
+		return nil, fmt.Errorf("ask GitHub %s %s: %w", method, path, err)
+	}
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		defer func() { _ = response.Body.Close() }()
+		var said struct {
+			Message string `json:"message"`
+		}
+		_ = json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&said)
+		return nil, &StatusError{method, path, response.StatusCode, said.Message[:min(len(said.Message), 200)]}
+	}
+	return response, nil
+}

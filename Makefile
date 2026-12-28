@@ -26,7 +26,7 @@ up: ## Start Denden locally and show its address
 	@docker compose port server 8080
 
 down: ## Stop the local Denden, keeping its data
-	docker compose --profile claude down
+	docker compose --profile claude --profile publish down
 
 review: ## Ask Codex to review all changes since main; NOTES=file says what was settled, POST=report publishes a report
 	@NOTES="$$NOTES" scripts/review.sh $(if $(filter command,$(origin POST)),--post "$$POST")

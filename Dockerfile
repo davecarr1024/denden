@@ -28,6 +28,14 @@ USER node
 ENTRYPOINT ["/denden"]
 CMD ["work"]
 
+# The worker that publishes changes to GitHub, which needs git.
+FROM alpine:3.22 AS publisher
+RUN apk add --no-cache git ca-certificates
+COPY --from=build /denden /denden
+USER nobody
+ENTRYPOINT ["/denden"]
+CMD ["publisher"]
+
 # Everything else. The last stage is the one that is built by default.
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /denden /denden

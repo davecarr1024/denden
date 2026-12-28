@@ -1,0 +1,288 @@
+package publish_test
+
+import (
+	"errors"
+	"net/http"
+	"os/exec"
+	"strings"
+	"testing"
+	"time"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/testkit/githubtest"
+	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/workspace"
+)
+
+type office struct {
+	*worktest.Office
+	t   *testing.T
+	hub *githubtest.GitHub
+}
+
+func publishing(t *testing.T) office {
+	t.Helper()
+	hub := githubtest.New(t, map[string]string{"docs/a.md": "a\n"})
+	o := office{Office: worktest.Real(t, time.Minute), t: t, hub: hub}
+	o.Worker("publisher", publish.Publisher{
+		Hub: hub.Client(), Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories,
+	}.Implementations()...).Start()
+	return o
+}
+
+// patch runs a shell command on the base, and returns what it changed.
+func (o office) patch(command string) *changev1.Patch {
+	o.t.Helper()
+	files, err := workspace.Open(o.t.Context(), workspace.Source{
+		Repository: githubtest.Name, Base: o.hub.Base, Head: o.hub.Base, LocalRepositories: o.hub.Repositories,
+	})
+	if err != nil {
+		o.t.Fatal(err)
+	}
+	defer func() { _ = files.Close() }()
+	diff, err := files.Edit(o.t.Context(), func(string) *exec.Cmd { return exec.Command("sh", "-c", command) }, workspace.Rules{Allow: func(workspace.Changed) error { return nil }})
+	if err != nil {
+		o.t.Fatal(err)
+	}
+	return &changev1.Patch{
+		Request: &changev1.ChangeRequest{
+			Repository: &changev1.Repository{Name: githubtest.Name, Commit: o.hub.Base}, Text: "Say b, @owner",
+		},
+		Diff: string(diff), Title: "Say b", Explanation: "It says b.",
+	}
+}
+
+func (o office) publish(key string, patch *changev1.Patch) (*changev1.Head, error) {
+	o.t.Helper()
+	return worktest.Await(o.Office, worktest.Ask(o.Office, key, publish.PublishChange, &changev1.PublishChangeRequest{Patch: patch}))
+}
+
+func TestAPatchBecomesACheckedPullRequest(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := o.publish("again", patch)
+	if err != nil || again.Repository.Commit != head.Repository.Commit {
+		t.Fatalf("a retry gave %v, %v", again, err)
+	}
+	if runs := o.hub.Runs(); len(runs) != 1 || runs[0] != head.Branch {
+		t.Fatalf("got runs %v", runs)
+	}
+
+	checking := worktest.Ask(o.Office, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head})
+	o.Until(checking.ID, "postponed", func(task *taskv1.Task) bool { return len(task.Attempts) > 1 })
+	o.hub.Finish(head.Branch, "success")
+	checked, err := worktest.Await(o.Office, checking)
+	if err != nil || checked.Result != changev1.Checked_RESULT_PASSED {
+		t.Fatalf("got %v, %v", checked, err)
+	}
+
+	opened := &changev1.OpenChangeRequest{Patch: patch, Checked: checked}
+	o.hub.LoseAnswers(1)
+	pull, err := worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange, opened))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pulls, bodies := o.hub.Pulls()
+	if len(pulls) != 1 || pulls[0].URL != pull.Url || pulls[0].Head.SHA != head.Repository.Commit {
+		t.Fatalf("got %v, %v", pulls, pull)
+	}
+	if body := bodies[1]; !strings.Contains(body, "It says b.") || strings.Contains(body, "@owner") {
+		t.Errorf("got body %q", body)
+	}
+	if o.hub.Branches()["main"] != o.hub.Base {
+		t.Error("main moved")
+	}
+}
+
+func TestAHeadThatHasNotPassedGetsNoPullRequest(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The input claims a pass, and GitHub does not.
+	claimed := &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}
+	_, err = worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange,
+		&changev1.OpenChangeRequest{Patch: patch, Checked: claimed}))
+	if err == nil || !strings.Contains(err.Error(), "has not passed") {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestPatchesThatAreRefused(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	for key, c := range map[string]struct {
+		command, want string
+	}{
+		"workflow": {"mkdir -p .github && echo x > .github/x", "refused"},
+		"key":      {"echo ghp_abcdefghijklmnopqrstuvwx > docs/k.md", "key or token"},
+	} {
+		if _, err := o.publish(key, o.patch(c.command)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v", key, err)
+		}
+	}
+	other := o.patch("echo b >> docs/a.md")
+	other.Request.Repository.Name = "owner/other"
+	if _, err := o.publish("another", other); err == nil || !strings.Contains(err.Error(), "alone") {
+		t.Errorf("got %v", err)
+	}
+	if runs := o.hub.Runs(); len(runs) != 0 {
+		t.Errorf("got runs %v", runs)
+	}
+}
+
+func TestInputsThatCannotBeRight(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	empty := o.patch("true")
+	wrong := o.patch("echo c >> docs/a.md")
+	wrong.Diff = strings.Replace(wrong.Diff, " a\n", " z\n", 1)
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, c := range map[string]struct {
+		patch *changev1.Patch
+		want  string
+	}{
+		"empty": {empty, "changes nothing"},
+		"wrong": {wrong, "does not apply"},
+	} {
+		if _, err := o.publish(key, c.patch); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v", key, err)
+		}
+	}
+	open := func(key string, in *changev1.OpenChangeRequest) error {
+		_, err := worktest.Await(o.Office, worktest.Ask(o.Office, key, publish.OpenChange, in))
+		return err
+	}
+	if err := open("nothing", &changev1.OpenChangeRequest{Patch: empty}); err == nil {
+		t.Error("an empty patch was opened")
+	}
+	if err := open("another", &changev1.OpenChangeRequest{Patch: patch}); err == nil || !strings.Contains(err.Error(), "not a pass") {
+		t.Errorf("got %v", err)
+	}
+	look := func(key, repository, commit string) error {
+		_, err := worktest.Await(o.Office, worktest.Ask(o.Office, key, publish.CheckChange, &changev1.CheckChangeRequest{
+			Head: &changev1.Head{Repository: &changev1.Repository{Name: repository, Commit: commit}, Base: head.Base},
+		}))
+		return err
+	}
+	if err := look("elsewhere", "owner/other", head.Repository.Commit); err == nil || !strings.Contains(err.Error(), "alone") {
+		t.Errorf("got %v", err)
+	}
+	if err := look("unpublished", githubtest.Name, o.hub.Base); err == nil || !strings.Contains(err.Error(), "not published") {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestNothingIsPublishedUntilMainIsGuarded(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	o.hub.Unguard(true)
+	patch := o.patch("echo b >> docs/a.md")
+	publishing := worktest.Ask(o.Office, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: patch})
+	o.Until(publishing.ID, "postponed", func(task *taskv1.Task) bool { return len(task.Attempts) > 1 })
+	if branches := o.hub.Branches(); len(branches) != 1 {
+		t.Fatalf("got branches %v", branches)
+	}
+	o.hub.Unguard(false)
+	if _, err := worktest.Await(o.Office, publishing); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOnlyAddedLinesAreSearchedForKeys(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	// The line with the key is in the base, and only near the change.
+	o.hub.Commit("docs/a.md", "ghp_abcdefghijklmnopqrstuvwx\na\n")
+	if _, err := o.publish("publish", o.patch("echo b >> docs/a.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWhatFailsOnGitHubFailsTheTask(t *testing.T) {
+	t.Parallel()
+	// Each request that the three contracts make, failing in turn.
+	for name, broken := range map[string]failing{
+		"the rules":        {method: "GET", path: "/rules/"},
+		"a branch":         {method: "GET", path: "/git/ref/"},
+		"the runs":         {method: "GET", path: "/actions/runs"},
+		"the pull request": {method: "GET", path: "/pulls"},
+		"a new one":        {method: "POST", path: "/pulls"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			broken.under = http.DefaultTransport
+			o := publishing(t)
+			patch := o.patch("echo b >> docs/a.md")
+			head, err := o.publish("publish", patch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.hub.Finish(head.Branch, "success")
+			client := o.hub.Client()
+			client.HTTP = &http.Client{Transport: broken}
+			o.Office = worktest.Real(t, time.Minute)
+			o.Worker("broken", publish.Publisher{Hub: client, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
+			_, published := o.publish("publish", patch)
+			_, checked := worktest.Await(o.Office, worktest.Ask(o.Office, "check", publish.CheckChange,
+				&changev1.CheckChangeRequest{Head: head}))
+			_, opened := worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange,
+				&changev1.OpenChangeRequest{Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}}))
+			if errors.Join(published, checked, opened) == nil {
+				t.Fatal("nothing failed")
+			}
+		})
+	}
+}
+
+func TestABranchThatIsInTheWayIsNotMoved(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.hub.Finish(head.Branch, "success")
+	taken := "denden/" + head.Repository.Commit[:12]
+	other := o.patch("echo c >> docs/a.md")
+	// Someone else made the branches that would be used, at another commit.
+	o.hub.Block(taken)
+	_, err = worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange,
+		&changev1.OpenChangeRequest{Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}}))
+	if err == nil || o.hub.Branches()[taken] != o.hub.Base {
+		t.Fatalf("got %v", err)
+	}
+	other.Request.Repository.Commit = strings.Repeat("0", 40)
+	if _, err := o.publish("nobase", other); err == nil {
+		t.Fatal("a missing base was published on")
+	}
+}
+
+func TestAPublishedBranchThatMovedIsNotTakenBack(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.hub.Block(head.Branch)
+	if _, err := o.publish("again", patch); err == nil || o.hub.Branches()[head.Branch] != o.hub.Base {
+		t.Fatalf("got %v", err)
+	}
+}

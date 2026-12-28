@@ -45,6 +45,15 @@ const (
 	ClaudeModel = "DENDEN_CLAUDE_MODEL"
 	// ClaudeBudget names what is set aside for one answer, in dollars.
 	ClaudeBudget = "DENDEN_CLAUDE_BUDGET"
+	// GitHubRepository names the repository that a publisher serves, as
+	// owner/name.
+	GitHubRepository = "DENDEN_GITHUB_REPOSITORY"
+	// GitHubAppID names the GitHub App that a publisher acts as.
+	GitHubAppID = "DENDEN_GITHUB_APP_ID"
+	// GitHubInstallation names where that App is installed.
+	GitHubInstallation = "DENDEN_GITHUB_INSTALLATION_ID"
+	// GitHubKeyFile names the file that holds the App's private key.
+	GitHubKeyFile = "DENDEN_GITHUB_KEY_FILE"
 	// Person names whoever answers questions. By default it is the user who
 	// runs the command.
 	Person = "DENDEN_PERSON"
@@ -87,6 +96,44 @@ type Worker struct {
 	ClaudeModel string
 	// ClaudeBudget is in millionths of a dollar.
 	ClaudeBudget int64
+}
+
+// Publisher holds the settings of the worker that writes to GitHub.
+type Publisher struct {
+	ServerURL, Name, Repository string
+	AppID, Installation         int64
+	// Key is the private key of the App. It is secret.
+	Key []byte
+}
+
+// LoadPublisher reads the configuration of a publisher through getenv.
+func LoadPublisher(getenv func(string) string) (Publisher, error) {
+	// A publisher needs what every worker needs to reach the server.
+	worker, err := LoadWorker(getenv)
+	if err != nil {
+		return Publisher{}, err
+	}
+	p := Publisher{ServerURL: worker.ServerURL, Name: worker.Name, Repository: getenv(GitHubRepository)}
+	if owner, name, found := strings.Cut(p.Repository, "/"); !found || owner == "" || name == "" {
+		return Publisher{}, fmt.Errorf("%s must be given as owner/name", GitHubRepository)
+	}
+	for _, setting := range []struct {
+		name string
+		into *int64
+	}{{GitHubAppID, &p.AppID}, {GitHubInstallation, &p.Installation}} {
+		*setting.into, err = strconv.ParseInt(getenv(setting.name), 10, 64)
+		if err != nil || *setting.into <= 0 {
+			return Publisher{}, fmt.Errorf("%s must be a number that GitHub gave", setting.name)
+		}
+	}
+	file := getenv(GitHubKeyFile)
+	if file == "" {
+		return Publisher{}, fmt.Errorf("set %s", GitHubKeyFile)
+	}
+	if p.Key, err = os.ReadFile(file); err != nil {
+		return Publisher{}, fmt.Errorf("read %s: %w", GitHubKeyFile, err)
+	}
+	return p, nil
 }
 
 // Client holds the settings of someone who uses Denden from a command line.

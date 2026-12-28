@@ -328,7 +328,7 @@ replace() {
   trap 'exit 130' INT TERM HUP
   if [ "$found" = 0 ]; then
     say "stopping Den at ${home_commit:0:12}"
-    quietly home --profile '*' stop server worker claude-worker
+    quietly home --profile '*' stop server worker claude-worker publisher
     if start_database home && stored="$(store)"; then
       say "backed up to $stored"
     elif [ -n "$backup" ]; then
@@ -344,7 +344,7 @@ replace() {
     # A restart of Docker starts a stopped server again, and it may have accepted
     # something. So it goes for good, and then nothing may have changed. Without
     # containers, a restart of the machine cannot bring back the old Den either.
-    quietly home --profile '*' rm --stop --force server worker claude-worker
+    quietly home --profile '*' rm --stop --force server worker claude-worker publisher
     if [ -n "$stored" ]; then
       start_database home
       same_contents home "$stored" || { say "Den was used meanwhile, or cannot be read: try again"; exit 1; }
