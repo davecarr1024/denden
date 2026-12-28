@@ -139,8 +139,7 @@ denden task ID                                       # the findings
 ```
 
 The [design](docs/design.md#reviews) says what a reviewer sees. The cap limits how
-many answers are asked for, at a fixed charge each, and is not money. This has not
-yet been run against OpenAI.
+many answers are asked for, at a fixed charge each, and is not money.
 
 ## Develop
 

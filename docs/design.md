@@ -545,8 +545,8 @@ newest commit. `-may-change` names an existing test or another protected file th
 request allows to change.
 
 **Not yet:** the first change that a real model wrote passed its check at once, so no
-real failure has been repaired yet. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of
-ending with that reason.
+real failure has been repaired yet. A round that what is left of the cap does not cover
+is still started, and waits, *held by budget*, instead of ending with that reason.
 
 ## Reviews
 
