@@ -723,10 +723,11 @@ all of this holds for exactly the opened head:
 - **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
   and lists the folders and files of an ordinary change. It is read at the commit that the
   change is based on, so no change brings its own, and Denden's writer cannot touch it.
-  This repository says `denden`, for the pages, the words of the output, and the drift check. A
-  path that it does not list waits for a person, so a new folder does too. Below that is
-  a floor in the code: what decides, guards, or tells reviewers what is right is never
-  ordinary, whatever the file lists.
+  This repository says `denden`, for the pages, the words of the output, the drift check, and
+  the steps of a change, without the program that runs the writer's model. A path that it
+  does not list waits for a person, so a new folder does too. Below that is a floor in the
+  code: what decides, guards, or tells reviewers what is right is never ordinary, whatever
+  the file lists.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no

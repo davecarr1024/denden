@@ -167,6 +167,7 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		"a person lands":            {`{"landing": {"by": "person", "ordinary": ["docs/a.md"]}}`, edit, nil, leave, "the project has a person land every change"},
 		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a change to cmd/x is not ordinary"},
 		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a change to internal/publish/a.go is not ordinary"},
+		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a change to internal/develop/write.go is not ordinary"},
 		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "it deletes docs/a.md"},
 		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
 		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},

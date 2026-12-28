@@ -2,6 +2,7 @@
   "landing": {
     "by": "denden",
     "ordinary": [
+      "internal/develop/",
       "internal/drift/",
       "internal/pages/",
       "internal/show/"
