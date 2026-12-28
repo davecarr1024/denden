@@ -30,6 +30,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
+	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
@@ -38,6 +39,7 @@ import (
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
@@ -61,6 +63,9 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                review the commits from a base to a head once; the repository is
                a public one on GitHub, such as owner/name, and each commit is
                given by its full ID
+  propose -cap DOLLARS [-key ID] REPOSITORY [WISH]
+               have a new feature proposed, about the wish if there is one; you
+               decide on it under "questions" or on the server's pages
   tasks        list root tasks
   task ID      show a task: its children, attempts, cost, history, and outcome
   plans        show how much of each subscription plan is used
@@ -112,6 +117,7 @@ var commands = map[string]command{
 	"drift":     {2, math.MaxInt, CLI.drift},
 	"change":    {2, math.MaxInt, CLI.change},
 	"review":    {3, math.MaxInt, CLI.review},
+	"propose":   {1, math.MaxInt, CLI.propose},
 	"tasks":     {0, 0, CLI.tasks},
 	"plans":     {0, 0, CLI.plans},
 	"task":      {1, 1, CLI.task},
@@ -254,6 +260,26 @@ func (c CLI) review(ctx context.Context, args []string) error {
 	change := &reviewv1.Change{Repository: flags.Arg(0), Base: flags.Arg(1), Head: flags.Arg(2)}
 	return start(ctx, c, *dollars, *key, review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change},
 		fmt.Sprintf("%s review -key %s -cap %v %s %s %s", c.Command, *key, *dollars, change.Repository, change.Base, change.Head))
+}
+
+func (c CLI) propose(ctx context.Context, args []string) error {
+	flags, dollars, key := c.starting("propose")
+	if err := c.parse(flags, args, dollars); err != nil {
+		return err
+	}
+	if flags.NArg() < 1 || flags.NArg() > 2 {
+		return ErrUsage
+	}
+	if *dollars == 0 {
+		return errors.New("a proposal costs something, so say with -cap how many dollars it may count")
+	}
+	base, err := c.GitHub.Resolve(ctx, flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	return start(ctx, c, *dollars, *key, propose.Propose,
+		&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: base.Name, Commit: base.Commit}, Wish: flags.Arg(1)},
+		fmt.Sprintf("%s propose -key %s -cap %v %s <the same wish>", c.Command, quote(*key), *dollars, quote(base.Name+"@"+base.Commit)))
 }
 
 // starting returns the flags of a command that starts work.

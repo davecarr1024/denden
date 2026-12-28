@@ -7,6 +7,10 @@ Whatever glows or moves on them stands for something recorded.
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
   that ended last.
+- **For you** lists the questions that wait for a person, the oldest first. One with a
+  [brief](design.md#decisions) has a page made for a phone: the facts at a glance, a
+  picture of the stages, the rest to be opened, links, and the ways to respond, which are its
+  options, *Not now*, *Tell me more*, and a text. *Not now* puts it at the end of the list.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   Each knowledge version that these tasks name has a shape too, once in each request.
@@ -49,3 +53,5 @@ Whatever glows or moves on them stands for something recorded.
 - **Old facts.** A visible page asks again every two seconds. If no answer comes for a
   few seconds, or the page was hidden, it says that its facts are old and puts out every
   light until it has new ones.
+
+What keeps the pages safe is [in the design](design.md#watching).
