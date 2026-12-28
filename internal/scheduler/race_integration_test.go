@@ -334,3 +334,41 @@ func TestAnAttemptCannotPublishAcrossAnUncommittedRetirement(t *testing.T) {
 	left.expectState("third", tt.Ready)
 	left.expectViews(look, "wrong")
 }
+
+// A retry gets the children it already has back, with their old results. Its
+// own result may then carry the fault that was retired.
+func TestARetryWithChildrenStoresNothingAcrossARetirement(t *testing.T) {
+	t.Parallel()
+	for name, last := range map[string]*taskv1.FinishRequest{
+		"await":   note("wrong"),
+		"handoff": handOff("part"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			left, right := start(t)
+			left.submit("first", tt.Look("rail"))
+			right.submit("second", tt.Look("rail"))
+			first := left.claim("first", offer(look))
+			second := right.claim("second", offer(look))
+			right.submitChild(second, "part", tt.Look("signal"))
+			right.finish(right.claim("second/part", offer(look)), note("wrong"))
+			left.finish(first, note("wrong"))
+			rewrite(t, right.pool, "second", func(stored *taskv1.Task) { stored.Attempts[0].Deadline = stored.SubmittedAt })
+			right.expire()
+			if _, err := left.pool.Exec(t.Context(), "UPDATE views SET retired_at = now(), retired_reason = 'wrong'"); err != nil {
+				t.Fatal(err)
+			}
+			rewrite(t, right.pool, "second", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+			retry := right.claim("second", offer(look))
+			right.submitChild(retry, "part", tt.Look("signal"))
+			right.expectNote("second/part", "wrong")
+
+			right.finish(retry, last)
+
+			right.expectNote("second", "wrong")
+			left.expectViews(look, "wrong", "wrong")
+			left.submit("third", tt.Look("rail"))
+			left.expectState("third", tt.Ready)
+		})
+	}
+}

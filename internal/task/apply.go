@@ -348,9 +348,16 @@ func (c Claim) apply(s *step) error {
 	return nil
 }
 
-// retiredView looks again at the start of each attempt. A retirement may
-// have committed while the task was ready, or between attempts.
+// retiredView returns the retirement that a new attempt has seen. It looks
+// again each time, because one may have committed while the task was ready, or
+// between attempts. A task with children does not: the new attempt gets the
+// same children back, so its result may rest on work from before a retirement,
+// and it keeps what the attempt before it saw.
 func (s *step) retiredView(task *taskv1.Task) int64 {
+	child := func(other *taskv1.Task) bool { return Owner(other.Id) == task.Id }
+	if slices.ContainsFunc(s.tree.Tasks(), child) {
+		return task.Attempts[len(task.Attempts)-1].RetiredView
+	}
 	if view := s.env.FindView(task.Contract, task.CompleteInput); view != nil && view.Retired {
 		return view.ID
 	}

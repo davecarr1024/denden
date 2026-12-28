@@ -640,7 +640,8 @@ type Attempt struct {
 	// Identifies the FinishRequest that ended the attempt, so that a worker whose
 	// answer was lost can repeat it.
 	FinishedBy []byte `protobuf:"bytes,12,opt,name=finished_by,json=finishedBy,proto3" json:"finished_by,omitempty"`
-	// The matching retirement this attempt saw when it started. Zero means it
+	// The matching retirement this attempt saw when it started, or, if the task
+	// already had children, what the attempt before it recorded. Zero means it
 	// saw none, also for attempts recorded before this field existed.
 	RetiredView   int64 `protobuf:"varint,13,opt,name=retired_view,json=retiredView,proto3" json:"retired_view,omitempty"`
 	unknownFields protoimpl.UnknownFields

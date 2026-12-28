@@ -272,11 +272,21 @@ the scheduler stores the views in the same transaction. If two tasks answer the
 same question at the same time, each keeps its own value, because both fulfil the
 contract, and later tasks reuse the one that was stored first.
 
-Each attempt records the latest matching retirement it can see when a worker
-claims the task or a person answers it. The scheduler stores a new view only if
-that retirement still matches when it writes. The same fault may be in both
-values, so a retirement that commits during the work rules out reuse even if
-its recorded time is earlier. A retry looks again. This guarantee holds once no
+When a worker claims a task or a person answers it, the attempt records the ID
+of a retired view of the same question if looking one up returns it, and zero
+otherwise, for instance when a live replacement exists. A task that already has
+children does not look again: its new attempt keeps what the attempt before it
+recorded, because it gets the same children back, so its result may rest on
+work from before a retirement. The scheduler stores a new view only if the
+latest retirement of a matching view, or zero if there is none, is what the
+attempt recorded. So a retirement that commits during the work rules out reuse,
+even if its recorded time is earlier.
+
+The cost is some lost reuse. If a matching view was retired since that recorded
+look, a retried task with children still gives its value to its caller but
+stores no view, even if the retry did all the work afresh. A retirement also
+withdraws one view only: a child or a later task may still reuse the view of
+another question, which has to be retired too. These guarantees hold once no
 older scheduler is running, and Den's upgrade stops the servers first. The
 transition that makes a task Ready names a retired view, if there was one.
 
