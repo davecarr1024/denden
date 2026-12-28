@@ -665,6 +665,20 @@ func TestARecordOfAWorkerIsBounded(t *testing.T) {
 	}
 }
 
+// A refusal is saved like any other command, so names that came with it would stay.
+func TestARefusedResultNamesNoModels(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Look("x"))
+	job := s.Claim("job")
+
+	job.Refused(task.Invalid, "needs a result").Finish(&taskv1.FinishRequest{Models: []string{"m"}})
+
+	if models := s.Task("job").Attempts[0].Models; len(models) != 0 {
+		t.Errorf("the attempt names the models %q, want none", models)
+	}
+}
+
 // A server from before this time was recorded stored usage without it. A
 // repeat of that report is not when the usage first arrived.
 func TestARepeatedReportDoesNotDateOlderUsage(t *testing.T) {
