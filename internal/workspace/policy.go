@@ -128,6 +128,24 @@ var newFile = regexp.MustCompile(`(?m)^new file mode `)
 // It is a first look for a contract's rule. Apply is the check that counts: only
 // it knows that the patch is what it says, and sees the contents.
 func CheckPatch(patch []byte, named []string) error {
+	return eachFile(patch, func(name string, added bool) error { return checkWritable(name, !added, named) })
+}
+
+// Paths returns the files that a patch names, without git. What is not a patch
+// names none.
+func Paths(patch []byte) []string {
+	var names []string
+	if err := eachFile(patch, func(name string, _ bool) error {
+		names = append(names, name)
+		return nil
+	}); err != nil {
+		return nil
+	}
+	return names
+}
+
+// eachFile looks at the head of each file of a patch.
+func eachFile(patch []byte, look func(name string, added bool) error) error {
 	headers := header.FindAllIndex(patch, -1)
 	if len(headers) == 0 || headers[0][0] != 0 {
 		return &Refusal{Reason: "the patch is not what git writes"}
@@ -143,7 +161,7 @@ func CheckPatch(patch []byte, named []string) error {
 			return err
 		}
 		// Every line of a file's text has a sign or a space before it.
-		if err := checkWritable(name, !newFile.Match(rest), named); err != nil {
+		if err := look(name, newFile.Match(rest)); err != nil {
 			return err
 		}
 	}

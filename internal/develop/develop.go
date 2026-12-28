@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/proto"
@@ -132,12 +133,54 @@ func developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChange
 		patch = work.Step(p, "fix", FixChange, &changev1.FixChangeRequest{
 			Patch: in.LastPatch, Checked: in.LastChecked, Findings: atLeast(reviewv1.Rank_RANK_SHOULD_FIX, in.LastReviewed),
 		})
+		// A check of a repair that main has left behind would be wasted.
+		var err error
+		if in, patch, err = onNewest(p, in, patch); err != nil {
+			return work.Result[*changev1.Developed]{}, err
+		}
 	}
 	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{}, work.Bind("patch", patch))
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: in},
 		work.Bind("patch", patch), work.Bind("checked", checked))
 	return work.HandOff(next, p.Err)
+}
+
+// onNewest brings a repair up to main, if that has moved and the repair fits onto
+// it. It returns the patch to publish, and what is asked for with its base. This
+// costs no check, so it is not counted as an update.
+func onNewest(p *work.Plan, in *changev1.DevelopChangeRequest, fixed work.Handle[*changev1.Patch]) (
+	*changev1.DevelopChangeRequest, work.Handle[*changev1.Patch], error,
+) {
+	repair, err := work.Outcome(p, fixed)
+	// If nothing was repaired, it has to stay the head that was judged.
+	if err != nil || repair.Diff == in.LastPatch.Diff {
+		return in, fixed, err
+	}
+	updated := work.Step(p, "update", publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: repair})
+	newer, err := work.Outcome(p, updated)
+	if err != nil {
+		if failed(err) {
+			err = nil
+		}
+		return in, fixed, err
+	}
+	in = proto.CloneOf(in)
+	in.Request = newer.Request
+	return in, updated, nil
+}
+
+// worthARound reports whether what the reviewers found is to be repaired. What
+// blocks always is. What should be fixed is only once, after the first review, and
+// only in a file of the change: a review rarely finds nothing at all.
+func worthARound(in *changev1.NextStepRequest, reviewed *changev1.Reviewed) bool {
+	if len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) > 0 {
+		return true
+	}
+	return in.Develop.GetLastReviewed() == nil &&
+		slices.ContainsFunc(atLeast(reviewv1.Rank_RANK_SHOULD_FIX, reviewed), func(f *reviewv1.Finding) bool {
+			return slices.Contains(workspace.Paths([]byte(in.Patch.GetDiff())), f.File)
+		})
 }
 
 // atLeast returns the findings of a rank or a more serious one.
@@ -196,7 +239,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
 
-	if !good && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
+	if (!passed || worthARound(in, reviewed)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
 			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),

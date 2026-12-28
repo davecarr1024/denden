@@ -221,7 +221,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
 		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
-		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
+		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
 			team: &team{fix: func(diff string) string { return diff }}, rounds: 2, head: "d1", stopped: nothingChanged,
 		},
@@ -299,8 +299,17 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		"what blocks is repaired": {
 			team: &team{good: "d1 d2", review: in("d1", all...)}, rounds: 2, reviews: 2, head: "d2", shown: "wrong, long",
 		},
-		"what does not block is only told": {
-			team: &team{good: "d1", review: in("d1", all[1:]...)}, rounds: 1, reviews: 1, head: "d1", open: "long, ugly",
+		"what should be fixed is repaired once, and then only told": {
+			team: &team{good: "d1 d2", review: in("d1 d2", all[1:]...)}, rounds: 2, reviews: 2, head: "d2", open: "long, ugly", shown: "long",
+		},
+		"what should be fixed is only told after the last round": {
+			team: &team{good: "d3", review: in("d3", all[1])}, rounds: 3, reviews: 1, head: "d3", open: "long",
+		},
+		"what should be fixed elsewhere is only told": {
+			team: &team{good: "d1", review: in("d1", &reviewv1.Finding{Rank: shouldFix, File: "docs/b.md", Problem: "old"})}, rounds: 1, reviews: 1, head: "d1", open: "old",
+		},
+		"what is minor is only told": {
+			team: &team{good: "d1", review: in("d1", all[2])}, rounds: 1, reviews: 1, head: "d1", open: "ugly",
 		},
 		"what still blocks after the last round is told": {
 			team: &team{good: "d1 d2 d3", review: in("d1 d2 d3", all[0])}, rounds: 3, reviews: 3, head: "d3", open: "wrong", shown: "wrong",
@@ -335,10 +344,10 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 				}
 				return "d1"
 			}},
-			rounds: 2, reviews: 2, head: "c3", shown: "long",
+			rounds: 3, reviews: 2, head: "c3", shown: "long",
 		},
 		"a head that passes late is reviewed": {
-			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[1])}, rounds: 2, reviews: 1, head: "d1", open: "long",
+			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[2])}, rounds: 2, reviews: 1, head: "d1", open: "ugly",
 		},
 		"a repair that passes late has a review of its own": {
 			team:   &team{good: "d1 d2", late: "d2", fix: func(string) string { return "d2" }, review: in("d1", all[0])},
@@ -415,6 +424,9 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 1},
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
 		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
+		"a repair before its check":   {&team{good: "c1", newer: moving("c1")}, "c1", first, 2, 1, 1},
+		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 1},
+		"but not if that conflicts":   {&team{good: "d2", newer: conflict}, "d2", base, 2, 1, 1},
 		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
 		"and back if that fails":      {&team{good: "d1", newer: moving("c1"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
 		"or fails after the review":   {&team{good: "d1", newer: moving("", "c2"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
@@ -444,9 +456,9 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 }
 
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
-	// Two rounds, with a review of each and three looks at main submit
-	// twenty tasks after the first.
-	for n := range 20 {
+	// Two rounds, with a review of each and four looks at main submit
+	// twenty-one tasks after the first.
+	for n := range 21 {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
 				s := &team{good: "d1 d2", review: func(diff string) ([]*reviewv1.Finding, error) {
@@ -467,7 +479,7 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < 21 {
+				if calls := o.Tasks.Calls("Submit"); calls < 22 {
 					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
 				}
 			})
