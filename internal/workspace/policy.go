@@ -19,6 +19,9 @@ import (
 // A request has to name a file there to change it.
 var guardedCode = []string{"internal/workspace/", "internal/publish/", "internal/github/", "internal/ask/"}
 
+// Guarded returns the folders of guardedCode, to tell a writer of them.
+func Guarded() []string { return slices.Clone(guardedCode) }
+
 // Allowed returns Denden's rules as Rules.Allow. named are the files that the
 // request names, by their full paths.
 func Allowed(named []string) func(Changed) error {
