@@ -97,6 +97,7 @@ These are code boundaries. They do not have to be separate services.
   first, the write is rejected instead of silently overwriting.
 - "Latest" is a question asked before work begins. Its answer is a ref, so a
   computation always knows which version it used.
+- A link says which items belong together, not which version was relied on.
 - Repositories stay in Git. Knowledge stores their URL, commit, and the facts
   and claims taken from them.
 
@@ -107,10 +108,11 @@ composition and automatic expansion wait for real need.
 
 A view answers: has this contract already been fulfilled for these inputs?
 
-- **Fingerprint.** It covers the contract, its version, and the exact inputs.
-  It leaves out the implementation, because the contract rule makes
-  implementations interchangeable. The view still records which one produced
-  it, and its version.
+- **Fingerprint.** It covers the contract, its version, and the exact inputs. It
+  leaves out the implementation, because the contract rule makes implementations
+  interchangeable. The view still records which one produced it, and its
+  version. Different assumptions that are written into the input give different
+  fingerprints. One that only an implementation makes is not seen.
 - **Exact matches only** in v1. Approximate reuse comes later.
 - **Reuse is opt-in per contract.** A deterministic fact extraction can be
   reused freely. A model or human judgment is reused only if its contract says
@@ -284,6 +286,9 @@ retired view, if there was one.
   and commands on one tree are serialized by a database lock on its root. Time
   comes from the database clock. Correctness never depends on there being only
   one scheduler process.
+- **Order.** A claim takes the oldest of the ready tasks that match the worker's
+  offers, and passes over one that is postponed or held back by its budget.
+  Among the matching offers that fit the remaining budget, the first wins.
 - **Leases.** Only the active attempt can finish a task, submit children, or
   renew, and only while `now < deadline`. Each attempt records which `Finish`
   ended it, so that repeating that request changes nothing and is accepted.

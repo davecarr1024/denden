@@ -32,6 +32,13 @@ passes.
 directly. This has held since 2026-12-27. A milestone whose changes did not is
 not done.
 
+**Every milestone ends with a retrospective** in `docs/`, and with the changes to the
+design and this roadmap that follow from it. It may also conclude that nothing in the
+plan changes. All of it is reviewed twice, like any change, and is on `main` before
+the next milestone counts as started. Its main question: which additional feature or
+change of order would let Denden take over its own development sooner? It names what
+was done by hand that Denden could do.
+
 | Milestone | Status |
 | --- | --- |
 | 0. Watch it run | In progress: the retrospective, the pages, and Home are done |
@@ -47,11 +54,11 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 ### Milestone 0: Watch It Run
 
 1. Save what is left of the v1 review logs, which `review.sh` deleted at that
-   time. Then write a short `docs/retrospective-v1.md` from the commits, checks,
-   and logs, which also says what could not be recovered: what was repeated,
-   found, done by hand, and slow. It may change the next steps. It also records
-   the numbers that V3 will be compared with: manual steps, cost, waiting, and
-   correct findings, or says which are unknown.
+   time. Then write the v1 retrospective, a short `docs/retrospective-v1.md`,
+   from the commits, checks, and logs, which also says what could not be
+   recovered: what was repeated, found, done by hand, and slow. It may change
+   the next steps. It also records the numbers that V3 will be compared with:
+   manual steps, cost, waiting, and correct findings, or says which are unknown.
 2. The overview page and the task page, with the [few signs](v2.md#watching) that
    show what each task is doing, with two reasons for waiting that v1 did not
    show: a price above what is left of the cap, and a contract version that only
@@ -64,8 +71,11 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    still accept the exact commit, and `review.sh` covers the whole pull request
    and puts its findings there. GitHub then checks the exact commit once, and
    not a merge of it as well.
-5. Try a passkey with me, at Home's address and port. If the passkey fails, the end
-   of v2 has to change, but the pages do not wait for it.
+5. Try a passkey with me, at `http://localhost:7391`, so that Den keeps running. The
+   port changes only the signed origin. If the passkey fails, the end of v2 has to
+   change, but the pages do not wait for it.
+6. The [retrospective of this milestone](#v2-seeing-and-reviewing), and what it changes,
+   if anything, in the design and this roadmap.
 
 *Proof:*
 
@@ -92,7 +102,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
   holds its reviews. A commit without one is refused, and so is one whose pull
   request is closed, has another head, or is for another branch. `main` stays as
   it was.
-- The retrospective is on `main`, and says what it changed in this plan.
+- The v1 retrospective is on `main`, and says what it changed in this plan. So are
+  this milestone's own and any update of the design that follows from it.
 - The trial approval shows that a fingerprint or PIN was used, and verifies on
   another computer.
 
@@ -142,7 +153,11 @@ when work starts, stops, or is blocked.
    added. Real findings follow, from v1 and from every review by hand since.
    They are built on a base from before the fault was described, and nothing
    that a reviewer sees names it. Each run is stored with the versions that made
-   it, which is also the evidence that V5 will need.
+   it, and the exact model, which is also the evidence that V5 will need. A case
+   holds the commits and the fault, not the input of one contract version, so that it
+   outlives a new version. It also says when its answer became public, because a later
+   model may have learned it. Each run starts with an empty store, so that none
+   reuses another's views, until milestone 3 brings a better way.
 
 *Proof:*
 
@@ -168,7 +183,9 @@ when work starts, stops, or is blocked.
    `ReviewChange` returns the last round's list and why it stopped, until
    `Settle` arrives.
 4. The set of known cases covers at least a race, a broken invariant, a weak test,
-   code that differs from its design, needless complexity, and good changes.
+   code that differs from its design, needless complexity, and good changes. Its
+   runs [ask anew](v2.md#reviews), which the scheduler learns here: no stored view is
+   reused, and none is stored.
 
 *Proof of the loop:*
 
@@ -293,9 +310,13 @@ the pull request, answers the review, and merges what I approved.
 
 - **Needs:** a worker that fulfils `FixFindings`, which people and agents' sessions
   do in v2. Named callers with separate permissions, because Denden now runs code
-  that agents wrote. External effects that can be repeated or reconciled after a
-  lost answer. Timers, notifications, and budgets that span several
-  tasks. Priorities between rounds and other work, once tasks compete for workers.
+  that agents wrote. Submitting, cancelling, answering, and retiring record the
+  caller, and permissions can also limit what a caller reads. External effects that
+  can be repeated or reconciled after a lost answer. Timers, notifications, and
+  budgets that span several tasks. Priorities between rounds and other work, once
+  tasks compete for workers. A cap on a child task, inside the cap of its root. An
+  attempt's own permission, so that a write to Knowledge is refused if its contract
+  does not permit one or the attempt is over.
 - **Starts when** Denden's reviews have proved useful on about ten real changes of
   different kinds, in any project, compared with the v1 retrospective on manual
   steps, cost, waiting, and correct findings.
@@ -321,10 +342,13 @@ One place that shows every project, and where I can act and not only look.
 Denden reviews its own work as a background project with a small budget of its
 own, and proposes changes as experiments that can be undone.
 
-- **Needs:** telemetry in more detail than tasks and reports hold, comparisons
-  before and after a change, and work that gives way to anything more urgent. It
-  never gains authority by proposing something: rules, limits, and approvals stay
-  mine.
+- **Needs:** comparisons before and after a change, and work that gives way to
+  anything more urgent. It never gains authority by proposing something: rules,
+  limits, and approvals stay mine.
+- **First,** the experiments compare implementations and settings on the known cases.
+  More detailed telemetry is added only when such a comparison lacks something. V5
+  does not depend on V4 beyond priorities, so the one whose condition is met first
+  may come first.
 - **Starts when** Home holds enough history to judge one proposed improvement. For a
   frequent task that may be two weeks, and for a rare one half a year.
 - **Ends when** one change that Denden proposed is measured, and kept or undone on
@@ -344,7 +368,8 @@ full list.
 | Approximate reuse of views | Reports show the same work repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
 | Several people | Someone else needs to decide something. |
-| [Incidents and reliability](ideas.md#incidents-and-reliability) | There is a real service to look after. |
+| [Practice incidents](ideas.md#replay-and-practice) | V3 has ended, and three failures of Denden itself have a known cause and recorded evidence. |
+| [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |
 
 ## Gaps In V1
 
@@ -367,7 +392,7 @@ What v1 lacks for running my development, and where it arrives.
 | Changing repositories, timers, and notifications | V3 |
 | Acting in the browser, and views across projects | V4 |
 | Settings by organization, person, project, and path | V4, as far as projects need it |
-| Detailed telemetry | V5 |
+| Detailed telemetry | V5, if a comparison needs it |
 | Private text | V6 |
 
 ## V1: Tasks

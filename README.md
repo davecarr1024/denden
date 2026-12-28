@@ -117,5 +117,6 @@ Denden is built from the bottom up:
 - [Roadmap](docs/roadmap.md): build order and progress, from v1 to v6.
 - [Ideas](docs/ideas.md): every distant idea, and where it stands.
 - [Long-term directions](docs/long-term-directions.md): where this could lead.
+- [Emergent computation](docs/emergent-computation.md): speculative work, replay, and learning through experience.
 - [Post-V1 concept](docs/post-v1-concept.md): bootstrapping, development workflows, and continuous improvement.
 - [Agent guide](AGENTS.md): how to work in this repository.

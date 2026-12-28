@@ -91,3 +91,6 @@ content, or model transcripts that contain either.
    passed, and GitHub then marks the pull request as merged.
 7. When GitHub shows the pull request as merged, delete the branch, here and on
    GitHub.
+
+Every milestone ends with a retrospective, by the rule in the
+[roadmap](docs/roadmap.md#v2-seeing-and-reviewing).
