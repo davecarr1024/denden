@@ -10,6 +10,17 @@ const relations = {
 };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
+// An ID is written into a fragment encoded, so that it reads back as it was,
+// whatever it holds. A fragment that cannot be decoded names nothing.
+const fragment = id => "#" + encodeURI(id);
+function unfragment(hash) {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
+
 // The map is a grid of cells that grows without end to the right and downwards.
 // Where each task and each piece of knowledge stands, and which request each cell belongs to, are kept for
 // as long as the page is open: nothing moves because something else arrived or
@@ -377,7 +388,7 @@ function draw(live) {
     const near = [edge?.to, edge?.from, points.get(id)].find(point => point && !point.item) ??
       [...points.values()].find(point => point.given.has(id) || point.stored.has(id));
     url.searchParams.set("id", near.task);
-    url.hash = near.task === id ? "" : id;
+    url.hash = near.task === id ? "" : fragment(id);
     history.replaceState(null, "", url);
   }
   const anchor = id => points.has(id) ? points.get(id).node.querySelector("a") : links.get(id).element;
@@ -407,7 +418,7 @@ function draw(live) {
   // The same in the inspector, which also goes there with the keyboard.
   function pointer(id, text) {
     const a = element("a", text);
-    a.href = "#" + id;
+    a.href = fragment(id);
     pressable(a, id).onclick = event => {
       event.preventDefault();
       choose(id);
@@ -519,7 +530,7 @@ function draw(live) {
   const wires = canvas.querySelector(".wires");
   function wire(id, from, to, kind, changed, more) {
     const label = from.name + " " + relations[kind] + " " + to.name;
-    const group = svg("a", {href: "#" + id, "aria-label": label});
+    const group = svg("a", {href: fragment(id), "aria-label": label});
     group.classList.add(kind);
     // A line into work that waits is dim.
     if (to.look === "dim" || to.look === "asks") group.classList.add("waiting");
@@ -578,7 +589,7 @@ function draw(live) {
       const id = "reuse:" + point.task;
       wire(id, from, point, "reuse", before ? !before.reused : known, {view: point.reused});
       const hex = element("a", "v" + point.reused, "hex");
-      hex.href = "#" + id;
+      hex.href = fragment(id);
       hex.setAttribute("aria-label", "Stored view " + point.reused + ", reused by " + point.task);
       hex.style.left = from.x + "px";
       hex.style.top = from.y + "px";
@@ -588,7 +599,7 @@ function draw(live) {
   }
   previous = points;
 
-  const hash = location.hash.slice(1);
+  const hash = unfragment(location.hash);
   const named = links.has(hash) || !!points.get(hash)?.item;
   selected = named ? hash
     : points.has(pinned) ? pinned

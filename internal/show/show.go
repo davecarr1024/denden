@@ -102,15 +102,18 @@ func Models(a *taskv1.Attempt) string {
 	return drift.OneLine(strings.Join(a.Models, ", "))
 }
 
-// MaySpend reports whether the contract of a task permits spending.
+// MaySpend reports whether the contract of a task permits spending. The effects
+// can differ between versions, so it is false for a task of a version that this
+// server does not know, whatever that version permits.
 func MaySpend(t *taskv1.Task) bool { return permits(t, contractv1.Effect_EFFECT_SPEND_MONEY) }
 
-// MayStore reports whether the contract of a task permits storing knowledge.
+// MayStore reports whether the contract of a task permits storing knowledge. As
+// for MaySpend, it is false for a version that this server does not know.
 func MayStore(t *taskv1.Task) bool { return permits(t, contractv1.Effect_EFFECT_WRITE_KNOWLEDGE) }
 
 func permits(t *taskv1.Task, effect contractv1.Effect) bool {
 	d, err := contract.Find(t.Contract)
-	return err == nil && slices.Contains(d.Effects, effect)
+	return err == nil && d.Version == t.ContractVersion && slices.Contains(d.Effects, effect)
 }
 
 // Dollars writes an amount of money, exactly.

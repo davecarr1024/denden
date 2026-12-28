@@ -430,8 +430,9 @@ Whatever glows or moves on them stands for something recorded.
   record, and for a question what it holds up. No shape moves while the page is open;
   *Fit* and reloading arrange the map anew.
   A task stored a version if its contract permits storing knowledge and its value
-  names the version, although it may have found it stored already. A task was given a
-  version if its complete input names it.
+  names the version, although it may have found it stored already. A server that does
+  not know the task's version of the contract cannot tell, and shows nothing as stored
+  by it. A task was given a version if its complete input names it.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
