@@ -24,7 +24,7 @@ done
 case "$path" in
   "repos/{owner}/{repo}/pulls") answer=pulls ;;
   "repos/{owner}/{repo}/pulls/7") answer=pull ;;
-  "repos/{owner}/{repo}/actions/runs?head_sha="*) answer=runs ;;
+  "repos/{owner}/{repo}/actions/workflows/presubmit.yml/runs?head_sha="*) answer=runs ;;
   *) echo "unexpected path: $path" >&2; exit 2 ;;
 esac
 if [ ! -f "$GITHUB/$answer.json" ]; then

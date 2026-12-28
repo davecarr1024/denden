@@ -267,6 +267,29 @@ func TestSubmitLands(t *testing.T) {
 		r.expectRefs(map[string]string{"main": r.commit, checked: r.commit})
 	})
 
+	t.Run("only on the check that Denden's branch passed", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		checked := "presubmit/denden-" + r.commit
+		r.git("push", "-q", "origin", r.commit+":refs/heads/"+checked)
+		r.github("runs", runs(r.commit, "success"))
+		// For a while, GitHub lists only the run of another branch.
+		r.github("other", runs(r.commit, "none", "success"))
+		r.github("both", runs(r.commit, "success", "success"))
+		r.writeGitHub("during-check", `git ls-remote origin refs/heads/main >>"$GITHUB/main-during-check"
+[ "$(wc -l <"$GITHUB/main-during-check")" -lt 3 ] && now=other || now=both
+cp "$GITHUB/$now.json" "$GITHUB/runs.json"`)
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		want := strings.Repeat(r.base+"\trefs/heads/main\n", 4)
+		if got := r.read("main-during-check"); got != want {
+			t.Errorf("main during each look at the runs is:\n%swant:\n%s", got, want)
+		}
+		r.expectRefs(map[string]string{"main": r.commit, checked: r.commit})
+	})
+
 	t.Run("and warns about a temporary branch that has moved on", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
@@ -669,7 +692,7 @@ func runs(commit string, conclusions ...string) any {
 		if conclusion == "none" {
 			continue
 		}
-		run := map[string]any{"id": i + 1, "name": "presubmit", "head_sha": commit}
+		run := map[string]any{"id": i + 1, "head_sha": commit}
 		if conclusion != "" {
 			run["conclusion"] = conclusion
 		}
@@ -886,7 +909,7 @@ func (r *repo) expectRefused(out string, ok bool, want string) {
 
 func (r *repo) expectNotChecked() {
 	r.t.Helper()
-	if calls := r.read("calls"); strings.Contains(calls, "actions/runs") {
+	if calls := r.read("calls"); strings.Contains(calls, "actions/workflows") {
 		r.t.Errorf("GitHub was asked to check the commit:\n%s", calls)
 	}
 }
