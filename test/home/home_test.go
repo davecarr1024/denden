@@ -326,7 +326,7 @@ func TestDenKeepsEverything(t *testing.T) {
 	h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
 	// Without it, Den would send no alerts.
 	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
-		t.Errorf("the server does not know its public name: %s", env)
+		t.Error("the server does not know its public name") // Its other settings are secret.
 	}
 	h.ask("asked")
 	// Restart the server while the database and worker keep running.

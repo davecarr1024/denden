@@ -4,7 +4,6 @@ package app_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -157,12 +156,7 @@ func TestOnlyAServerWithAPublicNameAlerts(t *testing.T) {
 	unnamed.WaitReady()
 	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example"})
 	const looked = "alerts: a round failed"
-	eventually.Within(t, 30*time.Second, "the named server to look for alerts", func() error {
-		if len(named.Logs.Find(looked, nil)) == 0 {
-			return errors.New("it has not looked yet")
-		}
-		return nil
-	})
+	named.Logs.Wait(t, looked, nil)
 	if len(unnamed.Logs.Find(looked, nil)) != 0 {
 		t.Error("the server without a public name looks for alerts to send")
 	}
