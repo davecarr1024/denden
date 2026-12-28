@@ -3,10 +3,14 @@
 package browser_test
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 )
@@ -28,5 +32,90 @@ func TestATabShowsAPageAndItsUsersWishes(t *testing.T) {
 	tab.ReduceMotion()
 	if after := browser.Eval[bool](tab, reduced); before || !after {
 		t.Errorf("less motion was wanted %v before and %v after", before, after)
+	}
+}
+
+// failing records how a wait failed instead of failing its test.
+type failing struct {
+	testing.TB
+	waiting bool // Otherwise a failure is the test's own.
+	message string
+}
+
+func (f *failing) Fatalf(format string, args ...any) {
+	if !f.waiting {
+		f.Helper()
+		f.TB.Fatalf(format, args...)
+	}
+	f.message = fmt.Sprintf(format, args...)
+	runtime.Goexit()
+}
+
+// failure returns what a wait says when it fails.
+func (f *failing) failure(tab *browser.Tab, expression string) string {
+	f.waiting = true
+	defer func() { f.waiting = false }()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tab.Wait(expression)
+	}()
+	<-done
+	return f.message
+}
+
+func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<title>A lamp</title><body class="old"><p>facts</p><p hidden>unseen</p>`)
+	}))
+	t.Cleanup(server.Close)
+	const shown = "title: \"A lamp\"\nbody class: \"old\"\ndocument.hidden: false\nvisible text:\nfacts"
+	for name, c := range map[string]struct {
+		prepare    func(*browser.Tab)
+		expression string
+		want       []string
+	}{
+		"the expression throws": {
+			expression: "nothing.here",
+			want:       []string{"nothing is not defined", "waiting for: nothing.here", "true now: unknown: ", shown},
+		},
+		// Without frames a wait never looks again, and only the test's limit ends it.
+		"the time for the browser ran out": {
+			prepare: func(tab *browser.Tab) {
+				browser.Eval[any](tab, `(() => {
+					// The first check has seen false. Make the answer true, but
+					// never give the wait another frame in which to look.
+					window.requestAnimationFrame = () => { window.later = true };
+				})()`)
+				tab.EndsIn(2 * time.Second)
+			},
+			expression: "window.later",
+			want:       []string{"context deadline exceeded", "true now: yes", shown},
+		},
+		"the page cannot be read": {
+			prepare:    (*browser.Tab).Close,
+			expression: "false",
+			want:       []string{"use the browser: ", "waiting for: false", "the page could not be read: "},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			f := &failing{TB: t}
+			tab := browser.Open(f, server.URL)
+			if c.prepare != nil {
+				c.prepare(tab)
+			}
+			got := f.failure(tab, c.expression)
+			if strings.Contains(got, "unseen") {
+				t.Errorf("the failure includes hidden text:\n%s", got)
+			}
+			for _, want := range c.want {
+				if !strings.Contains(got, want) {
+					t.Errorf("the failure lacks %q:\n%s", want, got)
+				}
+			}
+		})
 	}
 }
