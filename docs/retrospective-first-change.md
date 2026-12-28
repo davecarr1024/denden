@@ -81,7 +81,7 @@ with the reason.
 
 In this order, because each step makes the later ones cheaper or possible:
 
-1. **A reviewer's answer is no longer lost to one bad finding,** and the
+1. **A reviewer's answer is no longer lost to a file name that it got wrong,** and the
    [agent guide](../AGENTS.md#delivery), which reviewers are shown, says that whoever lands
    a change by Denden updates the roadmap.
 2. **Work is requested, and its result read, through GitHub,** so that nobody has to be at
@@ -96,9 +96,9 @@ In this order, because each step makes the later ones cheaper or possible:
 6. **The README may be changed if a request names it.** Generated code waits until a
    request needs it.
 
-**Counting to five:** a change counts if nobody but Denden edited it. #35 is the first. At
-least one of the five has to be a change that Denden repaired itself, after a failed check
-or a finding, because otherwise five easy changes would prove little.
+**Counting to five:** #35 is the first change that nobody but Denden edited. It does not
+count toward the five changes of [the goal](roadmap.md#the-goal), because sessions reviewed
+and landed it.
 
 **Still open, and mine to decide:** whether Denden may then land ordinary changes without
 my passkey, when a review by Claude, one by Codex, and GitHub's check have all passed. Until

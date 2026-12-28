@@ -565,13 +565,18 @@ that failed. The patch is the whole difference from the base, judged by the writ
 of `internal/workspace`. A refused or empty patch fails the task at once, because asking
 the same again would most likely cost the same for the same answer.
 
+**A limitation:** the contract's rule also looks at what Denden may write, so a stricter
+policy changes the rule without a new version, against
+the [contract rule](#the-contract-rule). Two servers of different age can then judge one patch
+differently. Nothing forbidden gets out, because the publisher applies its own current
+policy to every patch.
+
 **Asking for a change:** `denden change -cap DOLLARS REPOSITORY TEXT`, which pins the
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** the first change that a real model wrote passed its check at once, so no
-real failure has been repaired yet. A round that what is left of the cap does not cover
-is still started, and waits, *held by budget*, instead of ending with that reason.
+**Not yet:** a round that what is left of the cap does not cover is still started, and
+waits, *held by budget*, instead of ending with that reason.
 
 ## Reviews
 
@@ -644,8 +649,9 @@ three dashes ends the text, so that a signature can follow.
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
 that an App makes under its own account. One that an App makes for the owner counts as the
-owner's, which is how a session asks. Nothing else on GitHub gives Denden work. A cap can be at most 15 dollars, and the
-[monthly budget](#tasks-execution-rules) and the ceiling of a plan hold as for every request.
+owner's, which is how a session asks. Nothing else on GitHub gives Denden work. A cap can
+be at most 15 dollars, and the [monthly budget](#tasks-execution-rules) and the ceiling of a
+plan hold as for every request.
 
 **Answers** come as comments of the App: one with what the command printed, and for a
 change or a review that started, another with the task once it has ended. The middle of a
