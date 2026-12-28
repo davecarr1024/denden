@@ -580,17 +580,19 @@ repository once; the base must be an ancestor of the head. It submits four tasks
 and hands off to the last:
 
 1. `PrepareReview` gathers what the reviewers see: every commit since the base,
-   with its message and patch; the difference between the two trees; the changed
-   files in full; and `AGENTS.md`, `CLAUDE.md`, and this design as they are at the
-   base, so that a change cannot relax the rules of its own review. Deleted,
-   generated, and binary files are named but not shown in full. A change that
-   does not fit in a stored value, about 768 KiB, fails before anything is paid
-   for.
+   with its message and patch; the difference between the two trees; in full, as
+   they are at the head, the files that differ or that some commit touched, also
+   if the change as a whole does not keep that; and `AGENTS.md`, `CLAUDE.md`, and
+   this design as they are at the base, so that a change cannot relax the rules
+   of its own review. Files that the head does not have, and generated and binary
+   files, are named but not shown in full. A change that does not fit in a stored
+   value, about 768 KiB, fails before anything is paid for.
 2. `FindDefects` and `FindSimplifications` ask a model about that material, and
-   may run in parallel. The answer's schema lists the material's files, up to 250
-   of them, so a model cannot name another one and lose the answer to it. Each
-   finding has a rank (blocking, should fix, or minor), a file of the material,
-   and the problem.
+   may run in parallel. No model is asked about a change of no commits. The
+   answer's schema lists the material's files, if there are 1 to 250 of them, so
+   a model cannot name another one and lose the answer to it. Each finding has a
+   rank (blocking, should fix, or minor), a file of the material, and the
+   problem.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing

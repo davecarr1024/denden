@@ -62,9 +62,63 @@ func TestEveryCommitSinceTheBaseIsShown(t *testing.T) {
 		t.Errorf("difference = %s, %v", difference, err)
 	}
 	paths, err := w.ChangedPaths(t.Context())
-	if err != nil || !slices.Equal(paths, []string{"c"}) {
+	if err != nil || !slices.Equal(paths, []string{"b", "c"}) {
 		t.Errorf("paths = %q, %v", paths, err)
 	}
+}
+
+func TestARootCommitThatIsMergedInIsShown(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.after("base", map[string]string{"a": "1\n"})
+	unrelated := o.after("unrelated", map[string]string{"dir/b": "from elsewhere\n"})
+	merge := o.after("merge", map[string]string{"a": "1\n", "dir/b": "from elsewhere\n"}, base, unrelated)
+	head := o.after("remove", map[string]string{"a": "1\n"}, merge)
+	w := o.history(base, head)
+
+	commits, err := w.Commits(t.Context(), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	i := slices.IndexFunc(commits, func(c Commit) bool { return c.ID == unrelated })
+	if i < 0 || !strings.Contains(commits[i].Patch, "+from elsewhere") {
+		t.Errorf("commits = %+v", commits)
+	}
+	paths, err := w.ChangedPaths(t.Context())
+	if err != nil || !slices.Equal(paths, []string{"dir/b"}) {
+		t.Errorf("paths = %q, %v", paths, err)
+	}
+}
+
+func TestTheLimitCountsForAllCommitsTogether(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	lines := strings.Repeat("x\n", 100)
+	base := o.after("base", map[string]string{"a": "1\n"})
+	one := o.after("one", map[string]string{"a": "1\n", "b": lines}, base)
+	two := o.after("two", map[string]string{"a": "1\n", "b": lines, "c": lines}, one)
+
+	// Each message and patch fits alone.
+	if _, err := o.history(base, one).Commits(t.Context(), 600); err != nil {
+		t.Fatal(err)
+	}
+	_, err := o.history(base, two).Commits(t.Context(), 600)
+	refused(t, err, "", "more than 600 bytes to show")
+}
+
+func TestTooManyTouchedFilesAreRefused(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.after("base", map[string]string{"a": "1\n"})
+	added := o.after("add", map[string]string{"a": "1\n", "b": "2\n", "c": "3\n"}, base)
+	head := o.after("remove", map[string]string{"a": "1\n"}, added)
+	w := o.history(base, head)
+	w.limits.changes = 1
+
+	_, err := w.ChangedPaths(t.Context())
+
+	refused(t, err, "", "more than 1 files changed")
 }
 
 func TestAFileIsReadOnlyAsText(t *testing.T) {
@@ -111,7 +165,10 @@ func TestWhatCannotBeShownWholeIsRefused(t *testing.T) {
 	for range maxCommits + 1 {
 		long = o.after("again", map[string]string{"a": "1\n"}, long)
 	}
-	_, err = o.history(base, long).Commits(t.Context(), 1<<20)
+	w = o.history(base, long)
+	_, err = w.Commits(t.Context(), 1<<20)
+	refused(t, err, "", "more than 200 commits")
+	_, err = w.ChangedPaths(t.Context())
 	refused(t, err, "", "more than 200 commits")
 }
 

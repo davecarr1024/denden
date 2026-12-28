@@ -95,7 +95,8 @@ const enumLimit = 250
 func answerSchema(names []string) string {
 	file := `{"type": "string"}`
 	slices.Sort(names)
-	if names = slices.Compact(names); len(names) <= enumLimit {
+	// A list of no names would be no valid schema.
+	if names = slices.Compact(names); len(names) > 0 && len(names) <= enumLimit {
 		list, _ := json.Marshal(names) // A list of strings can always be written.
 		file = `{"type": "string", "enum": ` + string(list) + `}`
 	}
@@ -139,7 +140,8 @@ var ranks = map[string]reviewv1.Rank{
 
 func ask(ctx context.Context, t *work.Task, m model.Model, k kind, material *reviewv1.Material) (work.Result[*reviewv1.Findings], error) {
 	none := work.Result[*reviewv1.Findings]{}
-	if len(files(material)) == len(material.GetRules()) {
+	// Commits that cancel out leave no difference, and still have to be read.
+	if len(material.GetCommits()) == 0 && len(files(material)) == len(material.GetRules()) {
 		// Nothing changed, so there is nothing to pay for.
 		if err := t.ReportUsage(ctx, &taskv1.Usage{}); err != nil {
 			return none, fmt.Errorf("report usage: %w", err)
