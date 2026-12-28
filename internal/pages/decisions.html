@@ -1,0 +1,35 @@
+{{define "for-you"}}
+<section id="open"><h1>Waits for you</h1>
+{{range .Open}}<article class="card"><h2><a href="{{decisionlink .Task.Id}}">{{text .Brief.GetTitle}}</a></h2><p>{{text .Brief.GetSummary}}</p>{{template "facts" .Brief}}<p><a class="button" href="{{decisionlink .Task.Id}}">Open</a></p></article>
+{{end}}{{range .Others}}<article class="card"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
+{{end}}{{if not (or .Open .Others)}}<p class="none">Nothing.</p>{{end}}</section>
+{{with .Pending}}<section id="pending"><h1>Being prepared for you</h1>
+{{range .}}<p><a href="{{link .Id}}">{{text .Id}}</a></p>
+{{end}}</section>{{end}}
+<section id="decided"><h1>Decided</h1>
+{{range .Decided}}<article class="card"><h2><a href="{{link .Request}}">{{text .Proposal.GetTitle}}</a></h2><p>{{if .Approved}}Approved.{{else}}Not approved.{{end}} <span class="why">{{text .Note}}</span></p>
+{{if .Approved}}<ol class="steps">{{range .Steps}}<li>{{text .Title}}{{if .Task}}<br><span class="node {{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Task}}">{{template "sign" .Sign}}</a></span>{{end}}</li>{{end}}</ol>{{end}}</article>
+{{else}}<p class="none">Nothing yet.</p>{{end}}</section>
+{{end}}
+
+{{define "facts"}}{{with .GetFacts}}<dl class="facts">{{range .}}<div class="{{gauge .Level}}"><dt>{{text .Label}}</dt><dd>{{text .Value}}{{if .Level}} <i class="gauge" aria-hidden="true"><b></b><b></b><b></b></i>{{end}}</dd></div>{{end}}</dl>{{end}}{{end}}
+
+{{define "decision"}}
+<article class="brief">
+<h1>{{text .Brief.GetTitle}}</h1>
+{{with .Brief.GetReply}}<blockquote>{{text .}}</blockquote>{{end}}
+<p class="summary">{{text .Brief.GetSummary}}</p>
+{{template "facts" .Brief}}
+{{with .Brief.GetStages}}<ol class="stages" aria-label="How it works">{{range .}}<li{{if .New}} class="new"{{end}}>{{text .Label}}{{if .New}} <small>new</small>{{end}}</li>{{end}}</ol>{{end}}
+{{range .Brief.GetSections}}<details><summary>{{text .Heading}}</summary><p>{{text .Text}}</p>{{range .Details}}<details><summary>{{text .Title}}</summary><p>{{text .Text}}</p></details>{{end}}</details>
+{{end}}
+<ul class="links">{{range .Brief.GetLinks}}<li><a href="{{target .}}">{{text .Label}}</a></li>{{end}}<li><a href="/world?id={{.Request}}">On the map</a></li><li><a href="{{link .Request}}">The whole request</a></li></ul>
+{{if .Said}}<p class="said">{{text .Said}}</p><p><a href="/for-you">Back to what waits for you</a></p>
+{{else if and .Task.Human (not .Task.Outcome)}}<form method="post" action="/decide">
+<input type="hidden" name="id" value="{{.Task.Id}}">
+<div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}<button name="say" value="more">Tell me more</button><button name="say" value="defer">Not now</button></div>
+<div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="Or say it in your own words"></textarea><button name="say" value="text">Send</button></div>
+<p class="why">What you write can become public on GitHub.</p>
+</form>{{end}}
+</article>
+{{end}}

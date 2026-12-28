@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"unicode"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -14,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/build"
@@ -169,6 +171,8 @@ func Value(value *anypb.Any) string {
 	switch m := message.(type) {
 	case *driftv1.Report:
 		return m.Text
+	case *decisionv1.DecideRequest:
+		return briefText(m.Brief)
 	case *driftv1.ChooseRequest:
 		var b strings.Builder
 		for i, f := range m.Findings.GetFindings() {
@@ -181,4 +185,44 @@ func Value(value *anypb.Any) string {
 		return b.String() + "Accept the findings that are right by their numbers."
 	}
 	return protojson.MarshalOptions{Multiline: true}.Format(message)
+}
+
+// briefText writes a brief for a terminal, without what could move its cursor.
+func briefText(brief *decisionv1.Brief) string {
+	parts := []string{brief.GetTitle(), brief.GetSummary()}
+	if brief.GetReply() != "" {
+		parts = append(parts, brief.Reply)
+	}
+	for _, fact := range brief.GetFacts() {
+		parts = append(parts, fact.Label+": "+fact.Value)
+	}
+	for i, stage := range brief.GetStages() {
+		line := fmt.Sprintf("stage %d: %s", i+1, stage.Label)
+		if stage.New {
+			line += " (new)"
+		}
+		parts = append(parts, line)
+	}
+	for _, section := range brief.GetSections() {
+		parts = append(parts, section.Heading+": "+section.Text)
+		for _, detail := range section.Details {
+			parts = append(parts, "- "+detail.Title+"\n"+detail.Text)
+		}
+	}
+	for _, link := range brief.GetLinks() {
+		at := link.GetUrl() + link.GetTask()
+		if item := link.GetItem(); item != nil {
+			at = fmt.Sprintf("%s, version %d", item.Item, item.Version)
+		}
+		parts = append(parts, link.Label+": "+at)
+	}
+	for _, option := range brief.GetOptions() {
+		parts = append(parts, fmt.Sprintf("choice %q: %s", option.Key, option.Label))
+	}
+	return strings.Map(func(r rune) rune {
+		if r != '\n' && (unicode.IsControl(r) || unicode.Is(unicode.Cf, r)) {
+			return unicode.ReplacementChar
+		}
+		return r
+	}, strings.Join(parts, "\n\n"))
 }

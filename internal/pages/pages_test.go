@@ -119,7 +119,7 @@ func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
 	for path, calls := range map[string]int{
 		"/": 7, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
-		"/world": 4, "/world?id=other": 5, "/changes": 1,
+		"/world": 4, "/world?id=other": 5, "/changes": 1, "/for-you": 2,
 	} {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
@@ -149,18 +149,26 @@ func TestAPageThatCannotBeWrittenIsLogged(t *testing.T) {
 func TestPagesStayAmongThemselves(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{
-		"/", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
+		"/", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
 		"/static/live.js", "/static/world.js", "/static/world.css", "/static/denden.css",
 	} {
 		answer, _ := open(&flaky{}, path)
 		policy := answer.Header().Get("Content-Security-Policy")
-		for _, rule := range []string{"default-src 'none'", "frame-ancestors 'none'", "form-action 'none'", "script-src 'self'"} {
+		for _, rule := range []string{"default-src 'none'", "frame-ancestors 'none'", "script-src 'self'"} {
 			if !strings.Contains(policy, rule) {
 				t.Errorf("%s has the policy %q, want %s", path, policy, rule)
 			}
 		}
 		if answer.Code != http.StatusOK || answer.Header().Get("X-Content-Type-Options") != "nosniff" {
 			t.Errorf("%s = %d %v, want 200 and nosniff", path, answer.Code, answer.Header())
+		}
+	}
+	// Only a decision may send a form. Its policy does not depend on the method.
+	for path, want := range map[string]string{"/": "form-action 'none'", "/decision?id=open": "form-action 'self'"} {
+		answer := httptest.NewRecorder()
+		pages.Handler(around(&flaky{}), "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, path, nil))
+		if !strings.Contains(answer.Header().Get("Content-Security-Policy"), want) {
+			t.Errorf("%s does not have the policy %s", path, want)
 		}
 	}
 	answer := httptest.NewRecorder()

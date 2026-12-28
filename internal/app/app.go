@@ -35,6 +35,7 @@ import (
 	"github.com/davecarr1024/denden/internal/codex"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/github"
@@ -44,6 +45,7 @@ import (
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
@@ -195,6 +197,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
+	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
@@ -411,7 +414,8 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return review.Implementations(reviewer, plan, review.Repositories{}), watch, nil
+	return append(review.Implementations(reviewer, plan, review.Repositories{}),
+		propose.Implementations(reviewer, plan, propose.Repositories{})...), watch, nil
 }
 
 func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) error {

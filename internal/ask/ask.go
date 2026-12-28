@@ -31,6 +31,8 @@ const (
 	window = 7 * 24 * time.Hour
 	// maxCap is the highest cap that a comment may name, in dollars.
 	maxCap = 15
+	// mainBranch is what every change starts from.
+	mainBranch = "main"
 	// maxSaid bounds an answer. GitHub refuses a comment of more than 65536 characters.
 	maxSaid = 48 << 10 // bytes
 )
@@ -41,6 +43,9 @@ const usage = `A comment that asks for something starts with one of these lines:
   have the change written that the lines below it describe
 /denden review -cap DOLLARS [BASE HEAD]
   review this pull request, or the commits between two full commit IDs
+/denden propose -cap DOLLARS
+  have a new feature proposed, about what the lines below it say, if there are any;
+  what is approved in Den is then carried out
 /denden task ID
   show a task
 /denden cancel ID
@@ -143,9 +148,14 @@ func (d Desk) look(ctx context.Context) error {
 		})
 	}
 	var failed []error
+	var seen []string
 	for _, c := range comments {
 		r, asks := read(c)
-		if !asks || said(outcome, r) {
+		if !asks {
+			continue
+		}
+		seen = append(seen, r.key())
+		if said(outcome, r) {
 			continue
 		}
 		next := d.report
@@ -155,10 +165,10 @@ func (d Desk) look(ctx context.Context) error {
 		err := next(ctx, me, r)
 		failed = append(failed, err)
 		if errors.Is(err, errStranger) {
-			break
+			return errors.Join(failed...)
 		}
 	}
-	return errors.Join(failed...)
+	return errors.Join(append(failed, d.goOn(ctx, seen))...)
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
@@ -168,7 +178,7 @@ func by(c github.Comment, me string) bool { return c.User.Type == "Bot" && c.Use
 // answer does what a request asks and says so, or why not. An error means that
 // nobody knows yet, so the request is looked at again.
 func (d Desk) answer(ctx context.Context, me string, r request) error {
-	found, err := d.find(ctx, r)
+	found, err := d.find(ctx, r.key())
 	if err != nil {
 		return err
 	}
@@ -180,16 +190,15 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 		return err
 	}
 	out, err := d.run(ctx, args)
-	// Only a change or a review that did not fail has started a task.
+	// Only what did not fail has started a task.
 	kind := outcome
-	if err == nil && (args[0] == "change" || args[0] == "review") {
+	if err == nil && slices.Contains([]string{"change", "review", "propose"}, args[0]) {
 		kind = answer
 	}
-	var refused *connect.Error
 	switch {
 	case errors.Is(err, cli.ErrUsage):
 		out = usage
-	case errors.As(err, &refused) && !final(refused.Code()):
+	case err != nil && !hopeless(err):
 		return err
 	case err != nil:
 		out = err.Error() + "\n"
@@ -197,9 +206,12 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 	return d.say(ctx, me, kind, r, out)
 }
 
-// final reports whether asking the server again would give the same answer.
-func final(code connect.Code) bool {
-	return code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition || code == connect.CodeNotFound
+// hopeless reports whether a command failed in a way that it would again: the server
+// refused it, or it was never sent.
+func hopeless(err error) bool {
+	code := connect.CodeOf(err)
+	return err != nil && (!errors.As(err, new(*connect.Error)) ||
+		code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition || code == connect.CodeNotFound)
 }
 
 // args turns a request into a command and its arguments, or into nothing.
@@ -212,8 +224,8 @@ func (d Desk) args(ctx context.Context, r request) ([]string, error) {
 	// This key is the last one given, so it is the one that counts.
 	flags := func(words []string) []string { return append(append([]string{name}, words...), "-key", r.key()) }
 	switch {
-	case name == "change" && r.text != "":
-		base, _, err := d.Hub.Branch(ctx, "main")
+	case name == "change" && r.text != "", name == "propose":
+		base, _, err := d.Hub.Branch(ctx, mainBranch)
 		return append(flags(words), repository+"@"+base, r.text), err
 	case name == "review":
 		if last := len(words) - 2; last >= 0 && commit.MatchString(words[last]) {
@@ -244,9 +256,9 @@ func (d Desk) run(ctx context.Context, args []string) (string, error) {
 	return out.String(), err
 }
 
-// find returns the task that a request started, or nil.
-func (d Desk) find(ctx context.Context, r request) (*taskv1.Task, error) {
-	found, err := d.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: r.key()}))
+// find returns a task, or nil if there is none.
+func (d Desk) find(ctx context.Context, id string) (*taskv1.Task, error) {
+	found, err := d.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return nil, nil
 	}
@@ -258,12 +270,17 @@ func (d Desk) find(ctx context.Context, r request) (*taskv1.Task, error) {
 
 // report says how the task of a request ended, once it has.
 func (d Desk) report(ctx context.Context, me string, r request) error {
-	found, err := d.find(ctx, r)
+	found, err := d.find(ctx, r.key())
 	if err != nil || found == nil || !task.Final(found.State) {
 		return err
 	}
-	out, err := d.run(ctx, []string{"task", found.Id})
-	if err != nil {
+	var out string
+	if d.proposed(found) {
+		out, err = d.carryOut(ctx, found)
+	} else {
+		out, err = d.run(ctx, []string{"task", found.Id})
+	}
+	if err != nil || out == "" {
 		return err
 	}
 	return d.say(ctx, me, outcome, r, out)

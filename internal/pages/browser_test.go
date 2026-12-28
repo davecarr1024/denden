@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/plans"
@@ -64,6 +65,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(name string) bool { return name == review || name == s.person.Load() }})
 	s.tasks = tasks
 	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: plans.NewService(pool, log)}, "scripts/denden", "", log)
+	decide := decision.Handler(tasks, log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -83,6 +85,10 @@ func newSite(t *testing.T, lease time.Duration) *site {
 			case <-r.Context().Done():
 			case <-t.Context().Done():
 			}
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == decision.Path {
+			decide.ServeHTTP(w, r)
 			return
 		}
 		handler.ServeHTTP(w, r)

@@ -3,6 +3,10 @@ package show_test
 import (
 	"testing"
 
+	"google.golang.org/protobuf/types/known/anypb"
+
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/show"
 )
@@ -66,5 +70,29 @@ func TestAnAmountIsExact(t *testing.T) {
 		if got := show.Dollars(micro); got != want {
 			t.Errorf("%d is %s, want %s", micro, got, want)
 		}
+	}
+}
+
+// A terminal shows all that a person needs to decide, and the keys to answer with.
+func TestABriefCanBeReadAtATerminal(t *testing.T) {
+	t.Parallel()
+	brief := &decisionv1.Brief{
+		Title: "Ringing", Summary: "Your phone rings.", Reply: "It is quiet at night.",
+		Facts:    []*decisionv1.Fact{{Label: "Risk", Value: "Low"}},
+		Sections: []*decisionv1.Section{{Heading: "Why", Text: "You wait.", Details: []*decisionv1.Detail{{Title: "One", Text: "First."}}}},
+		Stages:   []*decisionv1.Stage{{Label: "It waits"}, {Label: "It\x1b[2Krings", New: true}},
+		Links: []*decisionv1.Link{
+			{Label: "Plan", Target: &decisionv1.Link_Url{Url: "https://a.example"}}, {Label: "Work", Target: &decisionv1.Link_Task{Task: "a"}},
+			{Label: "Known", Target: &decisionv1.Link_Item{Item: &knowledgev1.Ref{Item: "facts/rail", Version: 2}}},
+		},
+		Options: []*decisionv1.Option{{Key: "yes", Label: "Build it"}},
+	}
+	want := "Ringing\n\nYour phone rings.\n\nIt is quiet at night.\n\nRisk: Low\n\nstage 1: It waits\n\nstage 2: It�[2Krings (new)\n\nWhy: You wait.\n\n- One\nFirst.\n\nPlan: https://a.example\n\nWork: a\n\nKnown: facts/rail, version 2\n\nchoice \"yes\": Build it"
+	value, err := anypb.New(&decisionv1.DecideRequest{Brief: brief})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := show.Value(value); got != want {
+		t.Errorf("got %q", got)
 	}
 }

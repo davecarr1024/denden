@@ -346,6 +346,29 @@ view, if there was one.
   worker still has to confine the editor to its directory and end every process
   it leaves.
 
+## Preparing Material
+
+A task that thinks needs the right material, in a form that suits whoever does it. That is
+the same work whether a model, a program, or a person comes next, and Denden does it in
+two tasks, each with a contract:
+
+1. **Gathering** fetches knowledge. Its input says what to fetch, and how much that is
+   related to it.
+2. **Preparing** turns what was gathered into the complete input of one kind of consumer:
+   material and instructions for a model, typed data for a program, or a brief for a
+   person.
+
+They are apart because they change for different reasons. One gathering can serve several
+consumers, and either can be done anew, reused, or inspected alone. Whoever consumes the
+result fetches nothing more, so its input shows all that it was given, at pinned versions.
+That holds for a page as well: it draws a brief, and does not collect one.
+
+**So far,** only [proposals](#proposals) are built like this. `GatherProject` takes a
+repository at a commit and names of documents, and returns those with the list of all
+files. `BriefProposal` prepares a proposal for a person. What a model is told is still put
+together inside the task that asks it, as in reviews and developing. Gathering from
+knowledge by its links, to a depth that the input gives, is not built.
+
 ## Services
 
 Docker Compose runs the following parts locally.
@@ -442,7 +465,7 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing.
+- Reading a page changes nothing. Only the form of a [decision](#decisions) does.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -558,8 +581,8 @@ and hands off to the last:
    problem.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
-A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing
-else, one task at a time, so both reviews then come from one provider. Its attempts
+A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
+[proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts
 are recorded as drawing on that provider's plan, so they do not count against the
 monthly budget. If a person asked for the review, that person decides what to do about
 it.
@@ -678,6 +701,8 @@ Say here, in as many lines as it takes, what to change.
   written that the lines below it describe, on the newest `main`.
 - `/denden review -cap DOLLARS [BASE HEAD]` reviews the pull request, or the commits
   between two full commit IDs.
+- `/denden propose -cap DOLLARS` has Denden [propose](#proposals) what to build next, or how
+  to build what the lines below it wish for.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
 These are the commands of the [command line](#services), and it runs them. A line of
@@ -691,7 +716,7 @@ be at most 15 dollars, and the [monthly budget](#tasks-execution-rules) and the 
 plan hold as for every request.
 
 **Answers** come as comments of the App: one with what the command printed, and for a
-change or a review that started, another with the task once it has ended. The middle of a
+request that started, another with the task once it has ended. The middle of a
 very long answer is left out, and `denden task` at a terminal shows all of a task. A task
 that ends more than a week after its request is not reported any more, and
 `/denden task ask-NUMBER` still shows it. Answers are public, so what looks like a key is
@@ -703,6 +728,68 @@ says which request an answer is for, and counts only in a comment by the App's o
 account. If an answer comes back under another account, the publisher takes no more
 requests, because it would repeat itself. When GitHub or the server does not answer, it
 looks again. An answer can appear twice if GitHub shows the first one late.
+
+## Proposals
+
+[The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
+takes a repository at a commit, and a wish or none. Its steps are tasks:
+
+1. **Gather** the documents that say what the project is for and what is decided, and the
+   names of all files.
+2. **Draft.** A model writes what a person would gain, why now, what speaks against it, the
+   risk, what is left for a person, and one to five changes in order, each worded so that
+   the writer can start from it. A program sets what each change may count, at most 12
+   dollars. The model reads what an earlier proposal was answered.
+3. **Brief.** A program lays that out for a person, as above.
+4. **Decide,** which a person does.
+5. **Follow up.** Yes or no ends it. A wish to be told more, or a text, goes back to the
+   model with all that was said. Putting it off asks the same again as a new question, which
+   comes last in the list. After twelve questions without a decision it ends as not approved.
+
+**A yes starts the changes,** however long ago the proposal was asked for, and wherever.
+The publisher starts each as a request of its own once the last is on `main`, and stops at
+the first that does not get there. The key of each follows from the proposal's, so none
+starts twice, and a task of that name that asks for something else stops it too. A proposal
+for another repository is left to whoever serves that one. What the
+person wrote beside the yes goes into each request, and so into its pull request, which is
+public. Before that the publisher checks the proposal itself, because a worker says what was
+decided: at most five changes, at most 12 dollars for each. A yes opens nothing else: each
+change is checked and reviewed, and lands or waits for a person,
+[like any other](#landing-ordinary-changes). The publisher looks at the 200 requests that
+changed last. An approval that waits behind that many for a person to land something would
+be forgotten.
+
+### Decisions
+
+`Decide` takes a brief and returns the response: one of its options, putting it off, a wish
+to be told more, or a text of the person's own, which can also go with the others. A
+brief has a title, a summary, facts, a few stages to draw, sections with details to open, and
+links to tasks, knowledge, and web pages. It does not know what is decided, so alerts and
+reports can use it too.
+
+[The page](watching.md) shows the brief, and its form goes to `internal/decision`. Denden
+may not change either by itself, nor what proposes and what starts the changes. The rest of
+the pages it may change, and a script or a template there could still show a brief wrongly
+or answer in a person's name. Only the two reviews and the check would see that.
+
+- **What was seen is what is decided.** The form names a task, whose question never
+  changes. Another version of a proposal is another task.
+- **Once.** A task takes one answer. A second click, or a repeated form after a lost
+  reply, is refused and starts nothing.
+- **Not from another website.** The server takes the form only if the browser says that
+  a page of the same origin sent it. Browsers say so only over https, as on Den, and on
+  the machine itself, so the form does not work elsewhere.
+
+**Who may answer: whoever reaches the server.** No sign-in tells a person from a program.
+For Den that is every device in its Tailscale network, whoever has a shell on its
+machine, and each of its workers, because answering needs no secret. The programs of the
+models are given no way to do it: Claude Code gets only tools for files, and Codex only
+answers. But nothing would stop a worker that is taken over, or a program that breaks out
+of its limits, from saying yes, and the record would not show it. It only says that the
+answer came from a page. Until [passkeys](roadmap.md#milestone-5-my-approval-and-landing) prove
+who approved, a yes therefore must not open more than whoever reaches the server has
+already. It does not: they can ask for the same changes, with a higher cap, without any
+proposal.
 
 ## First Model Provider
 

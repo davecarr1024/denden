@@ -28,6 +28,7 @@ type tab struct{ Name, Path, Title string }
 
 var tabs = []tab{
 	{"overview", "/", "Overview"},
+	{"for-you", "/for-you", "For you"},
 	{"world", "/world", "World"},
 	{"changes", "/changes", "Changes"},
 	{"tasks", "/tasks", "Tasks"},
@@ -57,7 +58,7 @@ func (s *stats) add(r request) {
 // Rows returns the numbers in the order in which they are shown.
 func (s stats) Rows() []stat {
 	return []stat{
-		{"Waiting for you", strconv.Itoa(s.Asking), "/#asks"},
+		{"Waiting for you", strconv.Itoa(s.Asking), "/for-you"},
 		{"Running", strconv.Itoa(s.Running), "/execution"},
 		{"Waiting", strconv.Itoa(s.Waiting), "/tasks"},
 		{"Open requests", strconv.Itoa(s.Requests), "/#unfinished"},

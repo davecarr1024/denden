@@ -1,0 +1,100 @@
+syntax = "proto3";
+
+package denden.decision.v1;
+
+import "denden/contract/v1/contract.proto";
+import "denden/knowledge/v1/knowledge.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1";
+
+// DecisionService holds the contract of whatever a person decides.
+service DecisionService {
+  // Decide asks a person. Everything that the person is shown is in the brief,
+  // which some earlier task has made for this question.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Decide(DecideRequest) returns (Response) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+}
+
+message DecideRequest {
+  Brief brief = 1;
+}
+
+// Brief is the context of a decision, made for a person to take in at a glance.
+// Only the title, the summary, and an option have to be there.
+message Brief {
+  string title = 1;
+  // One or two sentences.
+  string summary = 2;
+  // What is said to the person's last message, if there was one.
+  string reply = 3;
+  repeated Fact facts = 4;
+  // How something works, as a line of stages that is drawn from first to last.
+  repeated Stage stages = 5;
+  // What a person opens to read more.
+  repeated Section sections = 6;
+  repeated Link links = 7;
+  // The likely answers.
+  repeated Option options = 8;
+}
+
+// Fact is a few words under a label.
+message Fact {
+  string label = 1;
+  string value = 2;
+  // It is shown as a gauge if it is given.
+  Level level = 3;
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_LOW = 1;
+  LEVEL_MEDIUM = 2;
+  LEVEL_HIGH = 3;
+}
+
+message Stage {
+  string label = 1;
+  // It is not there yet.
+  bool new = 2;
+}
+
+message Section {
+  string heading = 1;
+  string text = 2;
+  repeated Detail details = 3;
+}
+
+message Detail {
+  string title = 1;
+  string text = 2;
+}
+
+// Link leads to deeper or neighboring context.
+message Link {
+  string label = 1;
+  oneof target {
+    // An https address.
+    string url = 2;
+    // The ID of a task.
+    string task = 3;
+    denden.knowledge.v1.Ref item = 4;
+  }
+}
+
+message Option {
+  string key = 1;
+  string label = 2;
+}
+
+// Response is what a person says to a brief. It is one of these: an option, a wish
+// to be asked after everything else that waits, a wish to be told more, or a text alone. A text can
+// come with each of them.
+message Response {
+  // The key of an option.
+  string choice = 1;
+  bool defer = 2;
+  bool tell_more = 3;
+  string text = 4;
+}

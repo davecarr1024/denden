@@ -42,7 +42,7 @@ var source embed.FS
 var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
-	"text": visible, "link": link, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
+	"text": visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "owner": task.Owner, "key": key,
 }).ParseFS(source, "*.html"))
 
@@ -54,13 +54,15 @@ type API struct {
 	Plans     planv1connect.PlanServiceClient
 }
 
-// Handler serves the overview at /, a table for each part of Denden, and a page
+// Handler serves the overview at /, what waits for a person, a table for each part of Denden, and a page
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	p := pages{API: api, command: command, instance: instance, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
+	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
+	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /changes", p.show("page", p.changes))
 	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
@@ -79,8 +81,12 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 // sending anything elsewhere, whatever text they show.
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		form := "'none'"
+		if r.URL.Path == "/decision" {
+			form = "'self'"
+		}
 		for name, value := range map[string]string{
-			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action " + form + "; frame-ancestors 'none'",
 			"X-Content-Type-Options":  "nosniff",
 			"Referrer-Policy":         "no-referrer",
 			"Cache-Control":           "no-store",
