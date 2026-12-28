@@ -31,6 +31,9 @@ var (
 	// OpenChange opens the pull request of a head that passed.
 	OpenChange = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange").
 			Promising(forTheCheckedHead)
+	// UpdateChange gives a change that fits onto the newest main.
+	UpdateChange = contract.Must[*changev1.UpdateChangeRequest, *changev1.Patch]("denden.change.v1.ChangeService.UpdateChange").
+			Promising(sameChange)
 	// LandChange moves main to a change that needs no person for that.
 	LandChange = contract.Must[*changev1.LandChangeRequest, *changev1.Landing]("denden.change.v1.ChangeService.LandChange").
 			Promising(landedOrNot)
@@ -45,6 +48,18 @@ func madeFromItsPatch(in *changev1.PublishChangeRequest, out *changev1.Head) err
 	}
 	if out.Repository.Name != asked.GetName() || out.Base != asked.GetCommit() {
 		return errors.New("the head is not on the patch's repository and base")
+	}
+	return nil
+}
+
+func sameChange(in *changev1.UpdateChangeRequest, out *changev1.Patch) error {
+	asked := proto.CloneOf(in.GetPatch())
+	if !commitID.MatchString(out.GetRequest().GetRepository().GetCommit()) || out.Diff == "" {
+		return errors.New("the patch is empty, or not against a full commit ID")
+	}
+	asked.Request.Repository.Commit, asked.Diff = out.Request.Repository.Commit, out.Diff
+	if !proto.Equal(asked, out) {
+		return errors.New("more than the base and the diff of the patch has changed")
 	}
 	return nil
 }
@@ -88,9 +103,10 @@ type Publisher struct {
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the four contracts.
+// Implementations returns a way to fulfil the five contracts.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
+		work.Implement(UpdateChange, "github", version, p.update),
 		work.Implement(PublishChange, "github", version, p.publish),
 		work.Implement(CheckChange, "github", version, p.check),
 		work.Implement(OpenChange, "github", version, p.open),
@@ -161,11 +177,46 @@ func (p Publisher) make(ctx context.Context, patch *changev1.Patch) (commit, err
 	if err == nil {
 		return made, nil
 	}
+	return commit{}, errors.Join(refused(err), files.Close())
+}
+
+// update brings a patch up to main. Every refusal is final: main may move on, but
+// whoever asks again has another reason to.
+func (p Publisher) update(ctx context.Context, _ *work.Task, in *changev1.UpdateChangeRequest) (result work.Result[*changev1.Patch], err error) {
+	from := in.GetPatch().GetRequest().GetRepository()
+	if err := p.serves(from.GetName()); err != nil {
+		return result, err
+	}
+	main, _, err := p.Hub.Branch(ctx, mainBranch)
+	if err != nil {
+		return result, err
+	}
+	if main == from.Commit {
+		return work.Return(in.Patch)
+	}
+	files, err := workspace.Open(ctx, workspace.Source{
+		Repository: from.Name, Base: from.Commit, Head: main, LocalRepositories: p.LocalRepositories,
+	})
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, files.Close()) }()
+	diff, err := files.Rebase(ctx, []byte(in.Patch.Diff), workspace.Rules{Allow: workspace.Allowed(in.Patch.Request.MayChange)})
+	if err != nil {
+		return result, refused(err)
+	}
+	moved := proto.CloneOf(in.Patch)
+	moved.Request.Repository.Commit, moved.Diff = main, string(diff)
+	return work.Return(moved)
+}
+
+// refused makes what a workspace refuses the end of a task.
+func refused(err error) error {
 	var refusal *workspace.Refusal
 	if errors.As(err, &refusal) {
-		err = failure(taskv1.Reason_REASON_NOT_POSSIBLE, "%v", refusal)
+		return failure(taskv1.Reason_REASON_NOT_POSSIBLE, "%v", refusal)
 	}
-	return commit{}, errors.Join(err, files.Close())
+	return err
 }
 
 func (p Publisher) push(ctx context.Context, made commit, branch string) error {

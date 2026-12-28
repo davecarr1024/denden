@@ -595,7 +595,14 @@ head passed the check: the latest one that did is opened, whatever became of the
 after it, because the `NextStep` that saw it pass waits for them. If a repair failed
 outright, the value says why in `repair_failed`. Its `rounds` then go up to the first one
 after the opened head, although later ones may have been tried. There are three rounds
-unless I ask for up to seven, which is what a tree has room for.
+unless I ask for up to six, which is what a tree has room for.
+
+**It keeps up with `main`.** If `main` has moved, `NextStep` has the patch brought up to it
+before a head is reviewed, and again before a head without a blocking finding is opened.
+The new head is another commit, so it is checked and reviewed like any other, in the same
+round. That happens twice at most. After that, or if both changed the same lines, the head
+is opened as it is, on its old base, and a person decides. So several changes can be under
+way at once, and usually all of them land.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
@@ -673,8 +680,11 @@ No known cases yet show what such reviews find or miss.
 A publisher is a worker of its own, started with `denden publisher`. It alone holds
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
-workflow runs. It offers four contracts:
+workflow runs. It offers five contracts:
 
+- `UpdateChange` returns a patch against the newest `main`, in the form that git writes
+  there. If that has not moved, the patch stays as it is. The task fails if `main` has all
+  of the change already, or changed the same lines.
 - `PublishChange` applies a patch in an isolated workspace
   under the rules for what Denden may write, makes one commit of it, and pushes it
   to `presubmit/denden-<commit>`. The commit depends only on the base, the patch,
@@ -716,8 +726,9 @@ all of this holds for exactly the opened head:
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
   open, and is no draft.
-- **`main` is still at its base.** Then `main` moves to that very commit, never by force.
-  GitHub refuses if `main` moved at the last moment, or if a rule keeps the App out.
+- **`main` is still at its base,** because the check and the reviews are about that. Then
+  `main` moves to that very commit, never by force. GitHub refuses if `main` moved at the
+  last moment, or if a rule keeps the App out.
 
 If something does not hold, the value lists every reason, and the pull request stays open
 for a person. A failure of `LandChange` does the same. If the file says `person`, that is

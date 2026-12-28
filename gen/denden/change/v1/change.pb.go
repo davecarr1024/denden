@@ -69,7 +69,7 @@ func (x Checked_Result) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Checked_Result.Descriptor instead.
 func (Checked_Result) EnumDescriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{6, 0}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{7, 0}
 }
 
 type Developed_Stopped int32
@@ -120,7 +120,7 @@ func (x Developed_Stopped) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Developed_Stopped.Descriptor instead.
 func (Developed_Stopped) EnumDescriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{16, 0}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{17, 0}
 }
 
 // ChangeRequest is what a person asks for.
@@ -312,6 +312,50 @@ func (x *Patch) GetExplanation() string {
 	return ""
 }
 
+type UpdateChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Patch         *Patch                 `protobuf:"bytes,1,opt,name=patch,proto3" json:"patch,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateChangeRequest) Reset() {
+	*x = UpdateChangeRequest{}
+	mi := &file_denden_change_v1_change_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateChangeRequest) ProtoMessage() {}
+
+func (x *UpdateChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_change_v1_change_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateChangeRequest.ProtoReflect.Descriptor instead.
+func (*UpdateChangeRequest) Descriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UpdateChangeRequest) GetPatch() *Patch {
+	if x != nil {
+		return x.Patch
+	}
+	return nil
+}
+
 // Each input wraps the value that it takes, because a task can bind the value of
 // an earlier one only to a field of its input.
 type PublishChangeRequest struct {
@@ -323,7 +367,7 @@ type PublishChangeRequest struct {
 
 func (x *PublishChangeRequest) Reset() {
 	*x = PublishChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[3]
+	mi := &file_denden_change_v1_change_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -335,7 +379,7 @@ func (x *PublishChangeRequest) String() string {
 func (*PublishChangeRequest) ProtoMessage() {}
 
 func (x *PublishChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[3]
+	mi := &file_denden_change_v1_change_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -348,7 +392,7 @@ func (x *PublishChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishChangeRequest.ProtoReflect.Descriptor instead.
 func (*PublishChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{3}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *PublishChangeRequest) GetPatch() *Patch {
@@ -373,7 +417,7 @@ type Head struct {
 
 func (x *Head) Reset() {
 	*x = Head{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[4]
+	mi := &file_denden_change_v1_change_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -385,7 +429,7 @@ func (x *Head) String() string {
 func (*Head) ProtoMessage() {}
 
 func (x *Head) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[4]
+	mi := &file_denden_change_v1_change_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -398,7 +442,7 @@ func (x *Head) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Head.ProtoReflect.Descriptor instead.
 func (*Head) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{4}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Head) GetRepository() *Repository {
@@ -431,7 +475,7 @@ type CheckChangeRequest struct {
 
 func (x *CheckChangeRequest) Reset() {
 	*x = CheckChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[5]
+	mi := &file_denden_change_v1_change_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -443,7 +487,7 @@ func (x *CheckChangeRequest) String() string {
 func (*CheckChangeRequest) ProtoMessage() {}
 
 func (x *CheckChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[5]
+	mi := &file_denden_change_v1_change_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -456,7 +500,7 @@ func (x *CheckChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckChangeRequest.ProtoReflect.Descriptor instead.
 func (*CheckChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{5}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CheckChangeRequest) GetHead() *Head {
@@ -481,7 +525,7 @@ type Checked struct {
 
 func (x *Checked) Reset() {
 	*x = Checked{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[6]
+	mi := &file_denden_change_v1_change_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +537,7 @@ func (x *Checked) String() string {
 func (*Checked) ProtoMessage() {}
 
 func (x *Checked) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[6]
+	mi := &file_denden_change_v1_change_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +550,7 @@ func (x *Checked) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Checked.ProtoReflect.Descriptor instead.
 func (*Checked) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{6}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Checked) GetHead() *Head {
@@ -552,7 +596,7 @@ type Reviewed struct {
 
 func (x *Reviewed) Reset() {
 	*x = Reviewed{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[7]
+	mi := &file_denden_change_v1_change_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -564,7 +608,7 @@ func (x *Reviewed) String() string {
 func (*Reviewed) ProtoMessage() {}
 
 func (x *Reviewed) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[7]
+	mi := &file_denden_change_v1_change_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -577,7 +621,7 @@ func (x *Reviewed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reviewed.ProtoReflect.Descriptor instead.
 func (*Reviewed) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{7}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Reviewed) GetFindings() []*v1.Finding {
@@ -623,7 +667,7 @@ type OpenChangeRequest struct {
 
 func (x *OpenChangeRequest) Reset() {
 	*x = OpenChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[8]
+	mi := &file_denden_change_v1_change_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -635,7 +679,7 @@ func (x *OpenChangeRequest) String() string {
 func (*OpenChangeRequest) ProtoMessage() {}
 
 func (x *OpenChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[8]
+	mi := &file_denden_change_v1_change_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -648,7 +692,7 @@ func (x *OpenChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenChangeRequest.ProtoReflect.Descriptor instead.
 func (*OpenChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{8}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *OpenChangeRequest) GetPatch() *Patch {
@@ -691,7 +735,7 @@ type PullRequest struct {
 
 func (x *PullRequest) Reset() {
 	*x = PullRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[9]
+	mi := &file_denden_change_v1_change_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -703,7 +747,7 @@ func (x *PullRequest) String() string {
 func (*PullRequest) ProtoMessage() {}
 
 func (x *PullRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[9]
+	mi := &file_denden_change_v1_change_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -716,7 +760,7 @@ func (x *PullRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequest.ProtoReflect.Descriptor instead.
 func (*PullRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{9}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PullRequest) GetNumber() int32 {
@@ -754,7 +798,7 @@ type LandChangeRequest struct {
 
 func (x *LandChangeRequest) Reset() {
 	*x = LandChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[10]
+	mi := &file_denden_change_v1_change_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -766,7 +810,7 @@ func (x *LandChangeRequest) String() string {
 func (*LandChangeRequest) ProtoMessage() {}
 
 func (x *LandChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[10]
+	mi := &file_denden_change_v1_change_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -779,7 +823,7 @@ func (x *LandChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LandChangeRequest.ProtoReflect.Descriptor instead.
 func (*LandChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{10}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *LandChangeRequest) GetPatch() *Patch {
@@ -823,7 +867,7 @@ type Landing struct {
 
 func (x *Landing) Reset() {
 	*x = Landing{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[11]
+	mi := &file_denden_change_v1_change_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -835,7 +879,7 @@ func (x *Landing) String() string {
 func (*Landing) ProtoMessage() {}
 
 func (x *Landing) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[11]
+	mi := &file_denden_change_v1_change_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -848,7 +892,7 @@ func (x *Landing) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Landing.ProtoReflect.Descriptor instead.
 func (*Landing) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{11}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Landing) GetCommit() string {
@@ -880,13 +924,15 @@ type DevelopChangeRequest struct {
 	LastReviewed *Reviewed `protobuf:"bytes,6,opt,name=last_reviewed,json=lastReviewed,proto3" json:"last_reviewed,omitempty"`
 	// The change is not reviewed.
 	WithoutReview bool `protobuf:"varint,7,opt,name=without_review,json=withoutReview,proto3" json:"without_review,omitempty"`
+	// How often the change was brought up to a newer main.
+	Updates       int32 `protobuf:"varint,8,opt,name=updates,proto3" json:"updates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DevelopChangeRequest) Reset() {
 	*x = DevelopChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[12]
+	mi := &file_denden_change_v1_change_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -898,7 +944,7 @@ func (x *DevelopChangeRequest) String() string {
 func (*DevelopChangeRequest) ProtoMessage() {}
 
 func (x *DevelopChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[12]
+	mi := &file_denden_change_v1_change_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -911,7 +957,7 @@ func (x *DevelopChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DevelopChangeRequest.ProtoReflect.Descriptor instead.
 func (*DevelopChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{12}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *DevelopChangeRequest) GetRequest() *ChangeRequest {
@@ -963,6 +1009,13 @@ func (x *DevelopChangeRequest) GetWithoutReview() bool {
 	return false
 }
 
+func (x *DevelopChangeRequest) GetUpdates() int32 {
+	if x != nil {
+		return x.Updates
+	}
+	return 0
+}
+
 type WriteChangeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Request       *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
@@ -972,7 +1025,7 @@ type WriteChangeRequest struct {
 
 func (x *WriteChangeRequest) Reset() {
 	*x = WriteChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[13]
+	mi := &file_denden_change_v1_change_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -984,7 +1037,7 @@ func (x *WriteChangeRequest) String() string {
 func (*WriteChangeRequest) ProtoMessage() {}
 
 func (x *WriteChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[13]
+	mi := &file_denden_change_v1_change_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -997,7 +1050,7 @@ func (x *WriteChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteChangeRequest.ProtoReflect.Descriptor instead.
 func (*WriteChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{13}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *WriteChangeRequest) GetRequest() *ChangeRequest {
@@ -1022,7 +1075,7 @@ type FixChangeRequest struct {
 
 func (x *FixChangeRequest) Reset() {
 	*x = FixChangeRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[14]
+	mi := &file_denden_change_v1_change_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1034,7 +1087,7 @@ func (x *FixChangeRequest) String() string {
 func (*FixChangeRequest) ProtoMessage() {}
 
 func (x *FixChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[14]
+	mi := &file_denden_change_v1_change_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1047,7 +1100,7 @@ func (x *FixChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FixChangeRequest.ProtoReflect.Descriptor instead.
 func (*FixChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{14}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *FixChangeRequest) GetPatch() *Patch {
@@ -1084,7 +1137,7 @@ type NextStepRequest struct {
 
 func (x *NextStepRequest) Reset() {
 	*x = NextStepRequest{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[15]
+	mi := &file_denden_change_v1_change_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1096,7 +1149,7 @@ func (x *NextStepRequest) String() string {
 func (*NextStepRequest) ProtoMessage() {}
 
 func (x *NextStepRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[15]
+	mi := &file_denden_change_v1_change_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1109,7 +1162,7 @@ func (x *NextStepRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NextStepRequest.ProtoReflect.Descriptor instead.
 func (*NextStepRequest) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{15}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *NextStepRequest) GetDevelop() *DevelopChangeRequest {
@@ -1157,7 +1210,7 @@ type Developed struct {
 
 func (x *Developed) Reset() {
 	*x = Developed{}
-	mi := &file_denden_change_v1_change_proto_msgTypes[16]
+	mi := &file_denden_change_v1_change_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1169,7 +1222,7 @@ func (x *Developed) String() string {
 func (*Developed) ProtoMessage() {}
 
 func (x *Developed) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_change_v1_change_proto_msgTypes[16]
+	mi := &file_denden_change_v1_change_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1182,7 +1235,7 @@ func (x *Developed) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Developed.ProtoReflect.Descriptor instead.
 func (*Developed) Descriptor() ([]byte, []int) {
-	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{16}
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Developed) GetChecked() *Checked {
@@ -1281,7 +1334,9 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x12\n" +
 	"\x04diff\x18\x02 \x01(\tR\x04diff\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
-	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"E\n" +
+	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"D\n" +
+	"\x13UpdateChangeRequest\x12-\n" +
+	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\"E\n" +
 	"\x14PublishChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\"p\n" +
 	"\x04Head\x12<\n" +
@@ -1322,7 +1377,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x0esecond_opinion\x18\x04 \x01(\tR\rsecondOpinion\";\n" +
 	"\aLanding\x12\x16\n" +
 	"\x06commit\x18\x01 \x01(\tR\x06commit\x12\x18\n" +
-	"\areasons\x18\x02 \x03(\tR\areasons\"\xf7\x02\n" +
+	"\areasons\x18\x02 \x03(\tR\areasons\"\x91\x03\n" +
 	"\x14DevelopChangeRequest\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x1d\n" +
 	"\n" +
@@ -1332,7 +1387,8 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"last_patch\x18\x04 \x01(\v2\x17.denden.change.v1.PatchR\tlastPatch\x12<\n" +
 	"\flast_checked\x18\x05 \x01(\v2\x19.denden.change.v1.CheckedR\vlastChecked\x12?\n" +
 	"\rlast_reviewed\x18\x06 \x01(\v2\x1a.denden.change.v1.ReviewedR\flastReviewed\x12%\n" +
-	"\x0ewithout_review\x18\a \x01(\bR\rwithoutReview\"O\n" +
+	"\x0ewithout_review\x18\a \x01(\bR\rwithoutReview\x12\x18\n" +
+	"\aupdates\x18\b \x01(\x05R\aupdates\"O\n" +
 	"\x12WriteChangeRequest\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\"\xad\x01\n" +
 	"\x10FixChangeRequest\x12-\n" +
@@ -1355,14 +1411,15 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x13STOPPED_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13STOPPED_ROUND_LIMIT\x10\x01\x12\x1b\n" +
 	"\x17STOPPED_NOTHING_CHANGED\x10\x02B\x05\n" +
-	"\x03end2\xee\x05\n" +
+	"\x03end2\xc9\x06\n" +
 	"\rChangeService\x12b\n" +
-	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x03\x1a\x04\x01\x02\x04\x05\x12X\n" +
+	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x04\x1a\x04\x01\x02\x04\x05\x12X\n" +
 	"\vWriteChange\x12$.denden.change.v1.WriteChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12T\n" +
 	"\tFixChange\x12\".denden.change.v1.FixChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12X\n" +
-	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x03\x1a\x04\x01\x02\x04\x05\x12[\n" +
+	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x04\x1a\x04\x01\x02\x04\x05\x12Y\n" +
+	"\fUpdateChange\x12%.denden.change.v1.UpdateChangeRequest\x1a\x17.denden.change.v1.Patch\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12[\n" +
 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
 	"\vCheckChange\x12$.denden.change.v1.CheckChangeRequest\x1a\x19.denden.change.v1.Checked\"\n" +
@@ -1387,80 +1444,84 @@ func file_denden_change_v1_change_proto_rawDescGZIP() []byte {
 }
 
 var file_denden_change_v1_change_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_denden_change_v1_change_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_denden_change_v1_change_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_denden_change_v1_change_proto_goTypes = []any{
 	(Checked_Result)(0),          // 0: denden.change.v1.Checked.Result
 	(Developed_Stopped)(0),       // 1: denden.change.v1.Developed.Stopped
 	(*ChangeRequest)(nil),        // 2: denden.change.v1.ChangeRequest
 	(*Repository)(nil),           // 3: denden.change.v1.Repository
 	(*Patch)(nil),                // 4: denden.change.v1.Patch
-	(*PublishChangeRequest)(nil), // 5: denden.change.v1.PublishChangeRequest
-	(*Head)(nil),                 // 6: denden.change.v1.Head
-	(*CheckChangeRequest)(nil),   // 7: denden.change.v1.CheckChangeRequest
-	(*Checked)(nil),              // 8: denden.change.v1.Checked
-	(*Reviewed)(nil),             // 9: denden.change.v1.Reviewed
-	(*OpenChangeRequest)(nil),    // 10: denden.change.v1.OpenChangeRequest
-	(*PullRequest)(nil),          // 11: denden.change.v1.PullRequest
-	(*LandChangeRequest)(nil),    // 12: denden.change.v1.LandChangeRequest
-	(*Landing)(nil),              // 13: denden.change.v1.Landing
-	(*DevelopChangeRequest)(nil), // 14: denden.change.v1.DevelopChangeRequest
-	(*WriteChangeRequest)(nil),   // 15: denden.change.v1.WriteChangeRequest
-	(*FixChangeRequest)(nil),     // 16: denden.change.v1.FixChangeRequest
-	(*NextStepRequest)(nil),      // 17: denden.change.v1.NextStepRequest
-	(*Developed)(nil),            // 18: denden.change.v1.Developed
-	(*v1.Finding)(nil),           // 19: denden.review.v1.Finding
+	(*UpdateChangeRequest)(nil),  // 5: denden.change.v1.UpdateChangeRequest
+	(*PublishChangeRequest)(nil), // 6: denden.change.v1.PublishChangeRequest
+	(*Head)(nil),                 // 7: denden.change.v1.Head
+	(*CheckChangeRequest)(nil),   // 8: denden.change.v1.CheckChangeRequest
+	(*Checked)(nil),              // 9: denden.change.v1.Checked
+	(*Reviewed)(nil),             // 10: denden.change.v1.Reviewed
+	(*OpenChangeRequest)(nil),    // 11: denden.change.v1.OpenChangeRequest
+	(*PullRequest)(nil),          // 12: denden.change.v1.PullRequest
+	(*LandChangeRequest)(nil),    // 13: denden.change.v1.LandChangeRequest
+	(*Landing)(nil),              // 14: denden.change.v1.Landing
+	(*DevelopChangeRequest)(nil), // 15: denden.change.v1.DevelopChangeRequest
+	(*WriteChangeRequest)(nil),   // 16: denden.change.v1.WriteChangeRequest
+	(*FixChangeRequest)(nil),     // 17: denden.change.v1.FixChangeRequest
+	(*NextStepRequest)(nil),      // 18: denden.change.v1.NextStepRequest
+	(*Developed)(nil),            // 19: denden.change.v1.Developed
+	(*v1.Finding)(nil),           // 20: denden.review.v1.Finding
 }
 var file_denden_change_v1_change_proto_depIdxs = []int32{
 	3,  // 0: denden.change.v1.ChangeRequest.repository:type_name -> denden.change.v1.Repository
 	2,  // 1: denden.change.v1.Patch.request:type_name -> denden.change.v1.ChangeRequest
-	4,  // 2: denden.change.v1.PublishChangeRequest.patch:type_name -> denden.change.v1.Patch
-	3,  // 3: denden.change.v1.Head.repository:type_name -> denden.change.v1.Repository
-	6,  // 4: denden.change.v1.CheckChangeRequest.head:type_name -> denden.change.v1.Head
-	6,  // 5: denden.change.v1.Checked.head:type_name -> denden.change.v1.Head
-	0,  // 6: denden.change.v1.Checked.result:type_name -> denden.change.v1.Checked.Result
-	19, // 7: denden.change.v1.Reviewed.findings:type_name -> denden.review.v1.Finding
-	4,  // 8: denden.change.v1.OpenChangeRequest.patch:type_name -> denden.change.v1.Patch
-	8,  // 9: denden.change.v1.OpenChangeRequest.checked:type_name -> denden.change.v1.Checked
-	6,  // 10: denden.change.v1.PullRequest.head:type_name -> denden.change.v1.Head
-	4,  // 11: denden.change.v1.LandChangeRequest.patch:type_name -> denden.change.v1.Patch
-	11, // 12: denden.change.v1.LandChangeRequest.pull_request:type_name -> denden.change.v1.PullRequest
-	2,  // 13: denden.change.v1.DevelopChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
-	4,  // 14: denden.change.v1.DevelopChangeRequest.last_patch:type_name -> denden.change.v1.Patch
-	8,  // 15: denden.change.v1.DevelopChangeRequest.last_checked:type_name -> denden.change.v1.Checked
-	9,  // 16: denden.change.v1.DevelopChangeRequest.last_reviewed:type_name -> denden.change.v1.Reviewed
-	2,  // 17: denden.change.v1.WriteChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
-	4,  // 18: denden.change.v1.FixChangeRequest.patch:type_name -> denden.change.v1.Patch
-	8,  // 19: denden.change.v1.FixChangeRequest.checked:type_name -> denden.change.v1.Checked
-	19, // 20: denden.change.v1.FixChangeRequest.findings:type_name -> denden.review.v1.Finding
-	14, // 21: denden.change.v1.NextStepRequest.develop:type_name -> denden.change.v1.DevelopChangeRequest
-	4,  // 22: denden.change.v1.NextStepRequest.patch:type_name -> denden.change.v1.Patch
-	8,  // 23: denden.change.v1.NextStepRequest.checked:type_name -> denden.change.v1.Checked
-	8,  // 24: denden.change.v1.Developed.checked:type_name -> denden.change.v1.Checked
-	11, // 25: denden.change.v1.Developed.pull_request:type_name -> denden.change.v1.PullRequest
-	1,  // 26: denden.change.v1.Developed.stopped:type_name -> denden.change.v1.Developed.Stopped
-	9,  // 27: denden.change.v1.Developed.reviewed:type_name -> denden.change.v1.Reviewed
-	13, // 28: denden.change.v1.Developed.landing:type_name -> denden.change.v1.Landing
-	14, // 29: denden.change.v1.ChangeService.DevelopChange:input_type -> denden.change.v1.DevelopChangeRequest
-	15, // 30: denden.change.v1.ChangeService.WriteChange:input_type -> denden.change.v1.WriteChangeRequest
-	16, // 31: denden.change.v1.ChangeService.FixChange:input_type -> denden.change.v1.FixChangeRequest
-	17, // 32: denden.change.v1.ChangeService.NextStep:input_type -> denden.change.v1.NextStepRequest
-	5,  // 33: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
-	7,  // 34: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
-	10, // 35: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
-	12, // 36: denden.change.v1.ChangeService.LandChange:input_type -> denden.change.v1.LandChangeRequest
-	18, // 37: denden.change.v1.ChangeService.DevelopChange:output_type -> denden.change.v1.Developed
-	4,  // 38: denden.change.v1.ChangeService.WriteChange:output_type -> denden.change.v1.Patch
-	4,  // 39: denden.change.v1.ChangeService.FixChange:output_type -> denden.change.v1.Patch
-	18, // 40: denden.change.v1.ChangeService.NextStep:output_type -> denden.change.v1.Developed
-	6,  // 41: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
-	8,  // 42: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
-	11, // 43: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
-	13, // 44: denden.change.v1.ChangeService.LandChange:output_type -> denden.change.v1.Landing
-	37, // [37:45] is the sub-list for method output_type
-	29, // [29:37] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	4,  // 2: denden.change.v1.UpdateChangeRequest.patch:type_name -> denden.change.v1.Patch
+	4,  // 3: denden.change.v1.PublishChangeRequest.patch:type_name -> denden.change.v1.Patch
+	3,  // 4: denden.change.v1.Head.repository:type_name -> denden.change.v1.Repository
+	7,  // 5: denden.change.v1.CheckChangeRequest.head:type_name -> denden.change.v1.Head
+	7,  // 6: denden.change.v1.Checked.head:type_name -> denden.change.v1.Head
+	0,  // 7: denden.change.v1.Checked.result:type_name -> denden.change.v1.Checked.Result
+	20, // 8: denden.change.v1.Reviewed.findings:type_name -> denden.review.v1.Finding
+	4,  // 9: denden.change.v1.OpenChangeRequest.patch:type_name -> denden.change.v1.Patch
+	9,  // 10: denden.change.v1.OpenChangeRequest.checked:type_name -> denden.change.v1.Checked
+	7,  // 11: denden.change.v1.PullRequest.head:type_name -> denden.change.v1.Head
+	4,  // 12: denden.change.v1.LandChangeRequest.patch:type_name -> denden.change.v1.Patch
+	12, // 13: denden.change.v1.LandChangeRequest.pull_request:type_name -> denden.change.v1.PullRequest
+	2,  // 14: denden.change.v1.DevelopChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 15: denden.change.v1.DevelopChangeRequest.last_patch:type_name -> denden.change.v1.Patch
+	9,  // 16: denden.change.v1.DevelopChangeRequest.last_checked:type_name -> denden.change.v1.Checked
+	10, // 17: denden.change.v1.DevelopChangeRequest.last_reviewed:type_name -> denden.change.v1.Reviewed
+	2,  // 18: denden.change.v1.WriteChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 19: denden.change.v1.FixChangeRequest.patch:type_name -> denden.change.v1.Patch
+	9,  // 20: denden.change.v1.FixChangeRequest.checked:type_name -> denden.change.v1.Checked
+	20, // 21: denden.change.v1.FixChangeRequest.findings:type_name -> denden.review.v1.Finding
+	15, // 22: denden.change.v1.NextStepRequest.develop:type_name -> denden.change.v1.DevelopChangeRequest
+	4,  // 23: denden.change.v1.NextStepRequest.patch:type_name -> denden.change.v1.Patch
+	9,  // 24: denden.change.v1.NextStepRequest.checked:type_name -> denden.change.v1.Checked
+	9,  // 25: denden.change.v1.Developed.checked:type_name -> denden.change.v1.Checked
+	12, // 26: denden.change.v1.Developed.pull_request:type_name -> denden.change.v1.PullRequest
+	1,  // 27: denden.change.v1.Developed.stopped:type_name -> denden.change.v1.Developed.Stopped
+	10, // 28: denden.change.v1.Developed.reviewed:type_name -> denden.change.v1.Reviewed
+	14, // 29: denden.change.v1.Developed.landing:type_name -> denden.change.v1.Landing
+	15, // 30: denden.change.v1.ChangeService.DevelopChange:input_type -> denden.change.v1.DevelopChangeRequest
+	16, // 31: denden.change.v1.ChangeService.WriteChange:input_type -> denden.change.v1.WriteChangeRequest
+	17, // 32: denden.change.v1.ChangeService.FixChange:input_type -> denden.change.v1.FixChangeRequest
+	18, // 33: denden.change.v1.ChangeService.NextStep:input_type -> denden.change.v1.NextStepRequest
+	5,  // 34: denden.change.v1.ChangeService.UpdateChange:input_type -> denden.change.v1.UpdateChangeRequest
+	6,  // 35: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
+	8,  // 36: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
+	11, // 37: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
+	13, // 38: denden.change.v1.ChangeService.LandChange:input_type -> denden.change.v1.LandChangeRequest
+	19, // 39: denden.change.v1.ChangeService.DevelopChange:output_type -> denden.change.v1.Developed
+	4,  // 40: denden.change.v1.ChangeService.WriteChange:output_type -> denden.change.v1.Patch
+	4,  // 41: denden.change.v1.ChangeService.FixChange:output_type -> denden.change.v1.Patch
+	19, // 42: denden.change.v1.ChangeService.NextStep:output_type -> denden.change.v1.Developed
+	4,  // 43: denden.change.v1.ChangeService.UpdateChange:output_type -> denden.change.v1.Patch
+	7,  // 44: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
+	9,  // 45: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
+	12, // 46: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
+	14, // 47: denden.change.v1.ChangeService.LandChange:output_type -> denden.change.v1.Landing
+	39, // [39:48] is the sub-list for method output_type
+	30, // [30:39] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_denden_change_v1_change_proto_init() }
@@ -1468,7 +1529,7 @@ func file_denden_change_v1_change_proto_init() {
 	if File_denden_change_v1_change_proto != nil {
 		return
 	}
-	file_denden_change_v1_change_proto_msgTypes[16].OneofWrappers = []any{
+	file_denden_change_v1_change_proto_msgTypes[17].OneofWrappers = []any{
 		(*Developed_PullRequest)(nil),
 		(*Developed_Stopped_)(nil),
 	}
@@ -1478,7 +1539,7 @@ func file_denden_change_v1_change_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_change_v1_change_proto_rawDesc), len(file_denden_change_v1_change_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

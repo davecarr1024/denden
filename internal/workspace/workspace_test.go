@@ -420,6 +420,55 @@ func added(name, mode, line string) string {
 
 const changeOfA = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two\n"
 
+func TestRebase(t *testing.T) {
+	const lines = "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": lines, "b": "b\n"})
+	edited := strings.Replace(lines, "8", "eight", 1)
+	patch, err := o.open(base, o.commit(map[string]string{"a": edited, "b": "b\n", "new": "new\n"})).Edit(
+		t.Context(), func(string) *exec.Cmd { return exec.Command("true") }, Rules{Allow: anything})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, test := range map[string]struct {
+		main map[string]string
+		// want are the files after the patch, and refusal is why there is none.
+		want    map[string]string
+		refusal string
+	}{
+		"other files changed": {map[string]string{"a": lines, "b": "c\n"}, map[string]string{"a": edited, "b": "c\n", "new": "new\n"}, ""},
+		"other lines changed": {map[string]string{"a": "0\n" + lines}, map[string]string{"a": "0\n" + edited, "new": "new\n"}, ""},
+		"the same line":       {map[string]string{"a": strings.Replace(lines, "8", "acht", 1)}, nil, "change the same lines"},
+		"the file is gone":    {map[string]string{"b": "b\n"}, nil, "change the same lines"},
+		"all of it is there":  {map[string]string{"a": edited, "new": "new\n"}, nil, "already has the change"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			main := o.commit(test.main)
+			moved, err := o.open(base, main).Rebase(t.Context(), patch, Rules{Allow: anything})
+			if test.refusal != "" {
+				refused(t, err, "", test.refusal)
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir, err := o.open(main, main).Apply(t.Context(), moved, Rules{Allow: anything})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for file, content := range test.want {
+				if got := read(t, filepath.Join(dir, file)); got != content {
+					t.Errorf("%s holds %q, want %q", file, got, content)
+				}
+			}
+		})
+	}
+	if _, err := o.open(base, base).Rebase(t.Context(), []byte("no patch"), Rules{Allow: anything}); err == nil {
+		t.Error("something that is no patch was accepted")
+	}
+}
+
 func TestApplyRefusals(t *testing.T) {
 	const secret = "s3cret-token"
 	o := newOrigin(t)
@@ -661,6 +710,24 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 			if strings.Contains(err.Error(), "broken") {
 				t.Fatal("the error repeats what git said:", err)
 			}
+		})
+	}
+	written, err := o.open(base, o.commit(map[string]string{"a": "one\n", "b": "b\n", "new": "new\n"})).Edit(
+		ctx, func(string) *exec.Cmd { return exec.Command("true") }, Rules{Allow: anything})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rebase := func() error {
+		_, err := o.open(base, head).Rebase(ctx, written, Rules{Allow: anything})
+		return err
+	}
+	// The second time that each of these runs is for the head.
+	for command, script := range map[string]string{
+		"read-tree": `read-tree ` + head, "apply": "--3way", "diff-tree": "diff-tree -r -p --no-renames --full-index --no-ext-diff --no-textconv --no-color --text " + head,
+	} {
+		t.Run("rebase needs "+command, func(t *testing.T) {
+			fakeGit(t, failing(script))
+			failed(t, rebase(), "git "+command+": exit status 2")
 		})
 	}
 	t.Run("patch needs the list of the base", func(t *testing.T) {

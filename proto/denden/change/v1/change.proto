@@ -12,12 +12,13 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev
 service ChangeService {
   // DevelopChange goes from a request to an open pull request whose head passed
   // the check, or says why it stopped. It works in rounds: write or fix, publish,
-  // check, and review. At the end it asks for that head to be landed.
+  // check, and review. At the end it asks for that head to be landed. If main moves
+  // meanwhile, the head can be on a newer commit than the request.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 3
+      version: 4
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -59,12 +60,24 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 3
+      version: 4
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
         EFFECT_PUBLISH_CHANGE,
         EFFECT_LAND_CHANGE
+      ]
+    };
+  }
+  // UpdateChange gives the same change against the newest commit on main, which is
+  // the same patch if main has not moved. It fails if the two do not fit together.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc UpdateChange(UpdateChangeRequest) returns (Patch) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK
       ]
     };
   }
@@ -144,6 +157,10 @@ message Patch {
   // The first line of the commit and the pull request.
   string title = 3;
   string explanation = 4;
+}
+
+message UpdateChangeRequest {
+  Patch patch = 1;
 }
 
 // Each input wraps the value that it takes, because a task can bind the value of
@@ -239,6 +256,8 @@ message DevelopChangeRequest {
   Reviewed last_reviewed = 6;
   // The change is not reviewed.
   bool without_review = 7;
+  // How often the change was brought up to a newer main.
+  int32 updates = 8;
 }
 
 message WriteChangeRequest {

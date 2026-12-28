@@ -566,7 +566,35 @@ func (w *Workspace) apply(ctx context.Context, patch []byte, rules Rules) (strin
 	return w.write(ctx, tree)
 }
 
+// Rebase returns the patch that makes the same change to the head commit. It takes
+// what Apply takes, in a workspace of its own. If the lines around a change differ
+// between the two commits, that is a *Refusal.
+func (w *Workspace) Rebase(ctx context.Context, patch []byte, rules Rules) ([]byte, error) {
+	if _, err := w.Apply(ctx, patch, rules); err != nil {
+		return nil, err
+	}
+	if _, err := w.git(ctx, nil, 256, "read-tree", w.head); err != nil {
+		return nil, err
+	}
+	// The patch applied to the base, so what is wrong now is that both changed.
+	_, err := w.git(ctx, bytes.NewReader(patch), 256, applying("--cached", "--3way")...)
+	if exitedWith(err, 1) {
+		return nil, errConflict
+	}
+	if err != nil {
+		return nil, err
+	}
+	w.base = w.head
+	_, moved, err := w.judge(ctx, rules)
+	if err == nil && len(moved) == 0 {
+		err = errAlreadyThere
+	}
+	return moved, rules.hide(err)
+}
+
 var (
+	errConflict      = &Refusal{Reason: "the patch and the newer commit change the same lines"}
+	errAlreadyThere  = &Refusal{Reason: "the newer commit already has the change"}
 	errPatchTooLarge = &Refusal{Reason: "the patch is too large"}
 	errPatchLeaks    = &Refusal{Reason: "the patch contains the secret"}
 	errDoesNotApply  = &Refusal{Reason: "the patch does not apply"}

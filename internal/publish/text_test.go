@@ -1,14 +1,19 @@
 package publish
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/work"
+	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 func TestTextFromOutsideIsMadeSafe(t *testing.T) {
@@ -115,5 +120,40 @@ func TestAHeadAndAPullRequestMatchTheirInputs(t *testing.T) {
 	}
 	if forTheCheckedHead(checked, &changev1.PullRequest{}) == nil {
 		t.Error("accepted no head")
+	}
+}
+
+func TestAnUpdateChangesOnlyTheBaseAndTheDiff(t *testing.T) {
+	old := &changev1.Patch{
+		Request: &changev1.ChangeRequest{Repository: &changev1.Repository{Name: "o/r", Commit: "a"}, Text: "do it"},
+		Diff:    "+a\n", Title: "Do it",
+	}
+	for name, test := range map[string]struct {
+		change func(*changev1.Patch)
+		fine   bool
+	}{
+		"both":           {func(*changev1.Patch) {}, true},
+		"no diff":        {func(p *changev1.Patch) { p.Diff = "" }, false},
+		"no commit":      {func(p *changev1.Patch) { p.Request.Repository.Commit = "b" }, false},
+		"another title":  {func(p *changev1.Patch) { p.Title = "Do that" }, false},
+		"another wish":   {func(p *changev1.Patch) { p.Request.Text = "do that" }, false},
+		"more to change": {func(p *changev1.Patch) { p.Request.MayChange = []string{"a_test.go"} }, false},
+	} {
+		moved := proto.CloneOf(old)
+		moved.Request.Repository.Commit, moved.Diff = strings.Repeat("b", 40), "+b\n"
+		test.change(moved)
+		if err := sameChange(&changev1.UpdateChangeRequest{Patch: old}, moved); (err == nil) != test.fine {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestOnlyWhatAWorkspaceRefusesIsFinal(t *testing.T) {
+	broken, final := errors.New("no space"), new(*work.Failure)
+	if err := refused(broken); !errors.Is(err, broken) || errors.As(err, final) {
+		t.Errorf("a broken git became %v", err)
+	}
+	if err := refused(&workspace.Refusal{Path: "a", Reason: "is protected"}); !errors.As(err, final) {
+		t.Errorf("a refusal became %v", err)
 	}
 }

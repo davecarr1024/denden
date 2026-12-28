@@ -11,6 +11,8 @@ import (
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"google.golang.org/protobuf/proto"
+
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
@@ -283,6 +285,54 @@ func TestABranchThatIsInTheWayIsNotMoved(t *testing.T) {
 	other.Request.Repository.Commit = strings.Repeat("0", 40)
 	if _, err := o.publish("nobase", other); err == nil {
 		t.Fatal("a missing base was published on")
+	}
+}
+
+func TestAPatchIsBroughtUpToMain(t *testing.T) {
+	t.Parallel()
+	o := publishingTo(t, map[string]string{"docs/a.md": "a\n", "docs/b.md": "b\n"})
+	patch := o.patch("echo b >> docs/a.md")
+	update := func(key string, patch *changev1.Patch) (*changev1.Patch, error) {
+		return worktest.Await(o.Office, worktest.Ask(o.Office, key, publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: patch}))
+	}
+	if got, err := update("still", patch); err != nil || !proto.Equal(got, patch) {
+		t.Errorf("main has not moved, and the patch became %v, %v", got, err)
+	}
+	o.hub.Commit("docs/b.md", "c\n")
+	main := o.hub.Branches()["main"]
+	moved, err := update("moved", patch)
+	if err != nil || moved.Request.Repository.Commit != main || moved.Title != patch.Title {
+		t.Fatalf("got %v, %v, want the patch on %s", moved, err, main)
+	}
+	if head, err := o.publish("publish", moved); err != nil || head.Base != main {
+		t.Errorf("got %v, %v, want a head on %s", head, err, main)
+	}
+	o.hub.Commit("docs/a.md", "other\n")
+	missing, elsewhere := proto.CloneOf(patch), proto.CloneOf(patch)
+	missing.Request.Repository.Commit, elsewhere.Request.Repository.Name = strings.Repeat("a", 40), "o/other"
+	for key, test := range map[string]struct {
+		patch *changev1.Patch
+		want  string
+	}{
+		"conflict":   {patch, "change the same lines"},
+		"no-base":    {missing, "fetch"},
+		"other-repo": {elsewhere, "serves"},
+	} {
+		if got, err := update(key, test.patch); err == nil || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s gave %v, %v, want %q", key, got, err, test.want)
+		}
+	}
+}
+
+func TestAnUpdateFailsIfItCannotSeeMain(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	client := o.hub.Client()
+	client.HTTP = &http.Client{Transport: failing{method: "GET", path: "/git/ref/heads/main", under: http.DefaultTransport}}
+	o.replace(client, o.Tasks)
+	in := &changev1.UpdateChangeRequest{Patch: o.patch("echo b >> docs/a.md")}
+	if got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "update", publish.UpdateChange, in)); err == nil {
+		t.Errorf("got %v", got)
 	}
 }
 

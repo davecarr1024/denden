@@ -276,7 +276,7 @@ func TestMistakesAreExplained(t *testing.T) {
 		// A wrong flag is refused before anything is looked up.
 		{"drift -cap 2000 dave/record dave/missing", "the cap must be from 0 to 1000 dollars"},
 		{"change -cap 2000 dave/missing fold", "the cap must be from 0 to 1000 dollars"},
-		{"change -cap 5 -rounds 8 dave/missing fold", "a change can have at most 7 rounds"},
+		{"change -cap 5 -rounds 8 dave/missing fold", "a change can have at most 6 rounds"},
 		{"tasks please", cli.ErrUsage.Error()},
 		{"nonsense", cli.ErrUsage.Error()},
 	} {

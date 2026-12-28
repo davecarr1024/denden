@@ -43,6 +43,9 @@ const (
 	ChangeServiceFixChangeProcedure = "/denden.change.v1.ChangeService/FixChange"
 	// ChangeServiceNextStepProcedure is the fully-qualified name of the ChangeService's NextStep RPC.
 	ChangeServiceNextStepProcedure = "/denden.change.v1.ChangeService/NextStep"
+	// ChangeServiceUpdateChangeProcedure is the fully-qualified name of the ChangeService's
+	// UpdateChange RPC.
+	ChangeServiceUpdateChangeProcedure = "/denden.change.v1.ChangeService/UpdateChange"
 	// ChangeServicePublishChangeProcedure is the fully-qualified name of the ChangeService's
 	// PublishChange RPC.
 	ChangeServicePublishChangeProcedure = "/denden.change.v1.ChangeService/PublishChange"
@@ -61,7 +64,8 @@ const (
 type ChangeServiceClient interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// check, and review. At the end it asks for that head to be landed.
+	// check, and review. At the end it asks for that head to be landed. If main moves
+	// meanwhile, the head can be on a newer commit than the request.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -81,6 +85,11 @@ type ChangeServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
+	// UpdateChange gives the same change against the newest commit on main, which is
+	// the same patch if main has not moved. It fails if the two do not fit together.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	UpdateChange(context.Context, *connect.Request[v1.UpdateChangeRequest]) (*connect.Response[v1.Patch], error)
 	// PublishChange makes one commit of a patch on its base, and has GitHub check
 	// it. The commit depends on the patch alone, so asking again gives the same
 	// head. A patch that does not apply, or changes what it may not, fails.
@@ -135,6 +144,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("NextStep")),
 			connect.WithClientOptions(opts...),
 		),
+		updateChange: connect.NewClient[v1.UpdateChangeRequest, v1.Patch](
+			httpClient,
+			baseURL+ChangeServiceUpdateChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("UpdateChange")),
+			connect.WithClientOptions(opts...),
+		),
 		publishChange: connect.NewClient[v1.PublishChangeRequest, v1.Head](
 			httpClient,
 			baseURL+ChangeServicePublishChangeProcedure,
@@ -168,6 +183,7 @@ type changeServiceClient struct {
 	writeChange   *connect.Client[v1.WriteChangeRequest, v1.Patch]
 	fixChange     *connect.Client[v1.FixChangeRequest, v1.Patch]
 	nextStep      *connect.Client[v1.NextStepRequest, v1.Developed]
+	updateChange  *connect.Client[v1.UpdateChangeRequest, v1.Patch]
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
@@ -194,6 +210,11 @@ func (c *changeServiceClient) NextStep(ctx context.Context, req *connect.Request
 	return c.nextStep.CallUnary(ctx, req)
 }
 
+// UpdateChange calls denden.change.v1.ChangeService.UpdateChange.
+func (c *changeServiceClient) UpdateChange(ctx context.Context, req *connect.Request[v1.UpdateChangeRequest]) (*connect.Response[v1.Patch], error) {
+	return c.updateChange.CallUnary(ctx, req)
+}
+
 // PublishChange calls denden.change.v1.ChangeService.PublishChange.
 func (c *changeServiceClient) PublishChange(ctx context.Context, req *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error) {
 	return c.publishChange.CallUnary(ctx, req)
@@ -218,7 +239,8 @@ func (c *changeServiceClient) LandChange(ctx context.Context, req *connect.Reque
 type ChangeServiceHandler interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// check, and review. At the end it asks for that head to be landed.
+	// check, and review. At the end it asks for that head to be landed. If main moves
+	// meanwhile, the head can be on a newer commit than the request.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -238,6 +260,11 @@ type ChangeServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
+	// UpdateChange gives the same change against the newest commit on main, which is
+	// the same patch if main has not moved. It fails if the two do not fit together.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	UpdateChange(context.Context, *connect.Request[v1.UpdateChangeRequest]) (*connect.Response[v1.Patch], error)
 	// PublishChange makes one commit of a patch on its base, and has GitHub check
 	// it. The commit depends on the patch alone, so asking again gives the same
 	// head. A patch that does not apply, or changes what it may not, fails.
@@ -288,6 +315,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("NextStep")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceUpdateChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceUpdateChangeProcedure,
+		svc.UpdateChange,
+		connect.WithSchema(changeServiceMethods.ByName("UpdateChange")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServicePublishChangeHandler := connect.NewUnaryHandler(
 		ChangeServicePublishChangeProcedure,
 		svc.PublishChange,
@@ -322,6 +355,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceFixChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceNextStepProcedure:
 			changeServiceNextStepHandler.ServeHTTP(w, r)
+		case ChangeServiceUpdateChangeProcedure:
+			changeServiceUpdateChangeHandler.ServeHTTP(w, r)
 		case ChangeServicePublishChangeProcedure:
 			changeServicePublishChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceCheckChangeProcedure:
@@ -353,6 +388,10 @@ func (UnimplementedChangeServiceHandler) FixChange(context.Context, *connect.Req
 
 func (UnimplementedChangeServiceHandler) NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.NextStep is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) UpdateChange(context.Context, *connect.Request[v1.UpdateChangeRequest]) (*connect.Response[v1.Patch], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.UpdateChange is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error) {

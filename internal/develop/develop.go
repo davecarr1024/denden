@@ -22,12 +22,16 @@ import (
 )
 
 const (
-	version = "v3"
+	version = "v4"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
-	// makes two levels deeper, and the review of the last one adds two more.
-	MaxRounds = 7
+	// makes two levels deeper, and each update one. The review of the last head adds
+	// two more.
+	MaxRounds = 6
+	// maxUpdates is how often a change is brought up to a main that moved. After
+	// that, it is opened as it is.
+	maxUpdates = 2
 	// maxDiff is the most bytes of a patch, because the last step of a round
 	// holds two of them.
 	maxDiff = 256 << 10
@@ -76,11 +80,11 @@ func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 // repair_failed is set, more was tried than what ended with a verdict, and there
 // may have been more rounds than are counted.
 func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
-	head, base := out.Checked.GetHead(), in.GetRequest().GetRepository()
+	head := out.Checked.GetHead()
 	passed := out.Checked.GetResult() == changev1.Checked_RESULT_PASSED
 	switch {
-	case head.GetRepository().GetName() != base.GetName() || head.GetBase() != base.GetCommit():
-		return errors.New("the head is not for this repository and base")
+	case head.GetRepository().GetName() != in.GetRequest().GetRepository().GetName():
+		return errors.New("the head is not for this repository")
 	case out.Rounds <= in.GetFinishedRounds() || out.Rounds > rounds(in):
 		return fmt.Errorf("it cannot have taken %d rounds", out.Rounds)
 	case passed != (out.GetPullRequest() != nil):
@@ -157,6 +161,8 @@ func valid(in *changev1.DevelopChangeRequest) error {
 		return errors.New("no round is left")
 	case (in.FinishedRounds > 0) != (in.LastPatch != nil && in.LastChecked != nil):
 		return errors.New("only a finished round has a patch and a verdict")
+	case in.Updates < 0 || in.Updates > maxUpdates:
+		return fmt.Errorf("a change can be brought up to main at most %d times", maxUpdates)
 	}
 	return nil
 }
@@ -172,6 +178,13 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	last := in.Develop.GetLastChecked()
 	unchanged := last.GetResult() == in.Checked.GetResult() && proto.Equal(last.GetHead(), in.Checked.GetHead())
 	reviewed := in.Develop.GetLastReviewed()
+	p := work.NewPlan(ctx, t)
+	if passed && !unchanged {
+		// A review of a head that main has left behind would be wasted.
+		if newer, err := update(p, "update", in); newer != nil || err != nil {
+			return again(p, in, newer, err)
+		}
+	}
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		var err error
 		if reviewed, err = reviewHead(ctx, t, in.Checked.Head); err != nil {
@@ -180,11 +193,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
 
-	p := work.NewPlan(ctx, t)
 	if !good && !unchanged && end.Rounds < rounds(in.Develop) {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
-			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed,
+			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),
 		})
 		if !passed {
 			return work.HandOff(round, p.Err)
@@ -208,6 +220,13 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 
 	switch {
 	case passed:
+		// What is still blocked waits for a person. A new head would only have it
+		// reviewed until nobody finds the fault.
+		if good {
+			if newer, err := update(p, "update-reviewed", in); newer != nil || err != nil {
+				return again(p, in, newer, err)
+			}
+		}
 		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
 			Patch: in.Patch, Checked: in.Checked, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
 		})
@@ -233,6 +252,33 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
 	}
 	return work.Return(end)
+}
+
+// update returns the patch against the newest main, or nothing if main has not moved
+// or the patch does not fit onto it. Then the head is opened as it is, for a person.
+func update(p *work.Plan, key string, in *changev1.NextStepRequest) (*changev1.Patch, error) {
+	if in.Develop.GetUpdates() >= maxUpdates {
+		return nil, nil
+	}
+	newer, err := work.Outcome(p, work.Step(p, key, publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: in.Patch}))
+	if failed(err) || err == nil && proto.Equal(newer, in.Patch) {
+		return nil, nil
+	}
+	return newer, err
+}
+
+// again has a patch published and checked that was brought up to main, in the same
+// round, and hands off to the next step.
+func again(p *work.Plan, in *changev1.NextStepRequest, newer *changev1.Patch, err error) (work.Result[*changev1.Developed], error) {
+	if err != nil {
+		return work.Result[*changev1.Developed]{}, err
+	}
+	develop := proto.CloneOf(in.Develop)
+	develop.Request, develop.Updates = newer.Request, develop.Updates+1
+	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: newer})
+	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
+	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer}, work.Bind("checked", checked))
+	return work.HandOff(next, p.Err)
 }
 
 // failed reports whether a child ended without a value.

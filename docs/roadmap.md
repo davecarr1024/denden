@@ -317,7 +317,8 @@ that is [ready](v2.md#ready) for my decision.
 
 **Result:** the [loop](v2.md#the-loop) reviews each checked head and fixes what
 matters. A second provider reviews. Denden describes the pull request
-from recorded facts, and brings it up to a moved `main`. The rounds show on the
+from recorded facts, and brings it up to a moved `main`, which is
+[*built*](design.md#developing-a-change). The rounds show on the
 task page and in the world. The known cases grow from real findings.
 
 A stricter write policy no longer changes what an existing contract version accepts, which
@@ -405,8 +406,8 @@ one repository.
 *Proof of landing and upkeep:*
 
 - `LandChange` lands two approved changes in order, and recovers after a lost
-  answer without landing twice. When `main` has moved, the loop starts another
-  round by itself, and at the round limit it asks me.
+  answer without landing twice. When `main` has moved, the loop brings the
+  change up to it by itself, and it asks me if it cannot.
 - A downloaded copy of the backup restores, and an approval in it verifies.
 - After a landing, Den runs the new commit with no one acting. A failed upgrade
   shows as needing me. After a refusal for lack of space, a later upgrade succeeds

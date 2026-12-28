@@ -36,7 +36,7 @@ const (
 
 func request() *changev1.ChangeRequest {
 	return &changev1.ChangeRequest{
-		Repository: &changev1.Repository{Name: "o/r", Commit: "base"}, Text: "do it", MayChange: []string{"a_test.go"},
+		Repository: &changev1.Repository{Name: "o/r", Commit: full("b0")}, Text: "do it", MayChange: []string{"a_test.go"},
 	}
 }
 
@@ -58,6 +58,8 @@ type team struct {
 	check func(ctx context.Context) error
 	// calls count the attempts that did each step.
 	writes, fixes, opens, reviews, lands atomic.Int32
+	// newer brings a patch up to main. By default main has not moved.
+	newer func(*changev1.Patch) (*changev1.Patch, error)
 	// land answers for the publisher. By default a person has to land every change.
 	land func(*changev1.LandChangeRequest) (*changev1.Landing, error)
 	// shown is what the fixer was last told that reviewers found.
@@ -68,6 +70,21 @@ type team struct {
 func patch(text string) *changev1.Patch {
 	diff := "diff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+" + text + "\n"
 	return &changev1.Patch{Request: request(), Diff: diff, Title: "Do it", Explanation: "Because."}
+}
+
+// moving returns a main that moves each time that it is looked at, for each of the
+// names that the patch then gets. After that it stands still.
+func moving(names ...string) func(*changev1.Patch) (*changev1.Patch, error) {
+	var looks atomic.Int32
+	return func(old *changev1.Patch) (*changev1.Patch, error) {
+		n := int(looks.Add(1))
+		if n > len(names) || names[n-1] == "" {
+			return old, nil
+		}
+		moved := patch(names[n-1])
+		moved.Request.Repository.Commit = full(fmt.Sprintf("b%d", n))
+		return moved, nil
+	}
 }
 
 // full makes a commit ID of a name of two digits.
@@ -95,9 +112,23 @@ func (s *team) implementations() []work.Implementation {
 				if diff == "" {
 					return work.Result[*changev1.Patch]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "refused"}
 				}
-				return work.Return(patch(diff))
+				next := patch(diff)
+				next.Request = in.Patch.Request
+				return work.Return(next)
 			}
-			return work.Return(patch(fmt.Sprintf("d%c", text(in.Patch)[1]+1)))
+			next := patch(fmt.Sprintf("d%c", text(in.Patch)[1]+1))
+			next.Request = in.Patch.Request
+			return work.Return(next)
+		}),
+		work.Implement(publish.UpdateChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.UpdateChangeRequest) (work.Result[*changev1.Patch], error) {
+			if s.newer == nil {
+				return work.Return(in.Patch)
+			}
+			moved, err := s.newer(in.Patch)
+			if err != nil {
+				return work.Result[*changev1.Patch]{}, err
+			}
+			return work.Return(moved)
 		}),
 		work.Implement(publish.PublishChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.PublishChangeRequest) (work.Result[*changev1.Head], error) {
 			base := in.Patch.Request.Repository
@@ -119,7 +150,7 @@ func (s *team) implementations() []work.Implementation {
 		}),
 		work.Implement(review.ReviewChange, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
 			s.reviews.Add(1)
-			if in.Change.Repository != "o/r" || in.Change.Base != "base" {
+			if in.Change.Repository != "o/r" || strings.HasPrefix(in.Change.Head, "d") != (in.Change.Base == full("b0")) {
 				return work.Result[*reviewv1.Findings]{}, fmt.Errorf("a review of %v was asked for", in.Change)
 			}
 			return found(s.review, in.Change)
@@ -190,7 +221,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
 		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
-		"the most rounds fit in a tree": {team: &team{good: "d7"}, maxRounds: 7, rounds: 7, head: "d7"},
+		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
 			team: &team{fix: func(diff string) string { return diff }}, rounds: 2, head: "d1", stopped: nothingChanged,
 		},
@@ -354,9 +385,55 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 	}
 }
 
+func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
+	base, first, second := full("b0"), full("b1"), full("b2")
+	conflict := func(*changev1.Patch) (*changev1.Patch, error) {
+		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "the same lines"}
+	}
+	blocked := func(diff string) ([]*reviewv1.Finding, error) {
+		if diff == "c1" {
+			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
+		}
+		return nil, nil
+	}
+	for name, test := range map[string]struct {
+		team                   *team
+		head, base             string
+		rounds, fixes, reviews int32
+	}{
+		"before the review":           {&team{good: "d1 c1", newer: moving("c1")}, "c1", first, 1, 0, 1},
+		"after the review":            {&team{good: "d1 c2", newer: moving("", "c2")}, "c2", second, 1, 0, 2},
+		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 1},
+		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
+		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
+		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
+		"and repaired after a review": {&team{good: "d1 c1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }, review: blocked}, "c3", first, 2, 1, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				s := test.team
+				o.Worker("w", s.implementations()...).Start()
+				got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				head := got.GetPullRequest().GetHead()
+				if head.GetRepository().GetCommit() != full(test.head) || head.GetBase() != test.base || got.Rounds != test.rounds {
+					t.Errorf("it ended with %v, want %s on %s after %d rounds", got, test.head, test.base, test.rounds)
+				}
+				if s.writes.Load() != 1 || s.fixes.Load() != test.fixes || s.reviews.Load() != test.reviews || s.opens.Load() != 1 {
+					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, %d, %d, and 1",
+						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load(), test.fixes, test.reviews)
+				}
+			})
+		})
+	}
+}
+
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
-	// Two rounds with a review of each submit seventeen tasks after the first.
-	for n := range 17 {
+	// Two rounds, with a review of each and three looks at main submit
+	// twenty tasks after the first.
+	for n := range 20 {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
 				s := &team{good: "d1 d2", review: func(diff string) ([]*reviewv1.Finding, error) {
@@ -377,7 +454,7 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < 18 {
+				if calls := o.Tasks.Calls("Submit"); calls < 21 {
 					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
 				}
 			})
@@ -471,14 +548,15 @@ func TestARequestThatCannotBeWorkedOnIsRefused(t *testing.T) {
 		in   *changev1.DevelopChangeRequest
 		want string
 	}{
-		"nothing":         {&changev1.DevelopChangeRequest{}, "needs a repository"},
-		"no repository":   {without(func(r *changev1.ChangeRequest) { r.Repository.Name = "" }), "needs a repository"},
-		"no commit":       {without(func(r *changev1.ChangeRequest) { r.Repository.Commit = "" }), "needs a repository"},
-		"no text":         {without(func(r *changev1.ChangeRequest) { r.Text = "" }), "needs a repository"},
-		"too many rounds": {&changev1.DevelopChangeRequest{Request: request(), MaxRounds: 8}, "at most 7 rounds"},
-		"negative rounds": {&changev1.DevelopChangeRequest{Request: request(), MaxRounds: -1}, "at most 7 rounds"},
-		"no round left":   {&changev1.DevelopChangeRequest{Request: request(), FinishedRounds: 3}, "no round is left"},
-		"a negative past": {&changev1.DevelopChangeRequest{Request: request(), FinishedRounds: -1}, "no round is left"},
+		"nothing":          {&changev1.DevelopChangeRequest{}, "needs a repository"},
+		"no repository":    {without(func(r *changev1.ChangeRequest) { r.Repository.Name = "" }), "needs a repository"},
+		"no commit":        {without(func(r *changev1.ChangeRequest) { r.Repository.Commit = "" }), "needs a repository"},
+		"no text":          {without(func(r *changev1.ChangeRequest) { r.Text = "" }), "needs a repository"},
+		"too many rounds":  {&changev1.DevelopChangeRequest{Request: request(), MaxRounds: 8}, "at most 6 rounds"},
+		"negative rounds":  {&changev1.DevelopChangeRequest{Request: request(), MaxRounds: -1}, "at most 6 rounds"},
+		"too many updates": {&changev1.DevelopChangeRequest{Request: request(), Updates: 3}, "at most 2 times"},
+		"no round left":    {&changev1.DevelopChangeRequest{Request: request(), FinishedRounds: 3}, "no round is left"},
+		"a negative past":  {&changev1.DevelopChangeRequest{Request: request(), FinishedRounds: -1}, "no round is left"},
 		"a past without a patch": {
 			&changev1.DevelopChangeRequest{Request: request(), FinishedRounds: 1, LastChecked: &changev1.Checked{}}, "only a finished round",
 		},
@@ -533,7 +611,7 @@ func TestAPatchMustAnswerItsRequest(t *testing.T) {
 
 func TestAnEndMustFitItsRequest(t *testing.T) {
 	pull := &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: 7, Head: &changev1.Head{
-		Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: "base",
+		Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: full("b0"),
 	}}}
 	stop := &changev1.Developed_Stopped_{Stopped: roundLimit}
 	for name, test := range map[string]struct {
@@ -543,7 +621,6 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		"passed":                     {func(*changev1.Developed) {}, ""},
 		"stopped":                    {func(d *changev1.Developed) { d.Checked.Result, d.End, d.Landing = failed, stop, nil }, ""},
 		"another repository":         {func(d *changev1.Developed) { d.Checked.Head.Repository.Name = "o/other" }, "not for this repository"},
-		"another base":               {func(d *changev1.Developed) { d.Checked.Head.Base = "other" }, "not for this repository"},
 		"no more rounds than before": {func(d *changev1.Developed) { d.Rounds = 1 }, "cannot have taken 1 rounds"},
 		"more rounds than allowed":   {func(d *changev1.Developed) { d.Rounds = 4 }, "cannot have taken 4 rounds"},
 		"opened for another head":    {func(d *changev1.Developed) { d.Checked.Head.Repository.Commit = "d3" }, "for another head"},
@@ -562,7 +639,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 			in := &changev1.DevelopChangeRequest{Request: request(), FinishedRounds: 1}
 			out := &changev1.Developed{
 				Checked: &changev1.Checked{
-					Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: "base"}, Result: passed,
+					Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: full("b0")}, Result: passed,
 				},
 				Rounds: 2, End: pull, Reviewed: &changev1.Reviewed{}, Landing: &changev1.Landing{Reasons: []string{"a person lands"}},
 			}
