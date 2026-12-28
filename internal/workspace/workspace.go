@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -187,18 +188,22 @@ func watch(ctx context.Context, dir string, limit int64, every time.Duration, ex
 	}
 }
 
-// size adds up the files in a directory. Files that vanish meanwhile count as
-// nothing.
+// size adds up the files in a directory. A pack may be renamed while
+// walking the directory. Ignore a missing entry, but any other failure
+// must stop the fetch as if it were too big.
 func size(dir string) int64 {
 	var total int64
-	_ = filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
+	err := filepath.Walk(dir, func(_ string, info fs.FileInfo, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
 			return nil
 		}
-		if info, err := entry.Info(); err == nil {
+		if err == nil && !info.IsDir() {
 			total += info.Size()
 		}
-		return nil
+		return err
 	})
+	if err != nil {
+		return math.MaxInt64
+	}
 	return total
 }

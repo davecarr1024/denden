@@ -36,17 +36,18 @@ var settings = []string{
 	"maintenance.auto=false",
 }
 
-// limited keeps the first bytes that are written to it, up to a limit.
+// limited keeps only the first bytes up to the limit. Do not embed the
+// buffer: its ReadFrom would let io.Copy skip Write.
 type limited struct {
-	bytes.Buffer
+	data  bytes.Buffer
 	limit int
 	over  bool
 }
 
 func (l *limited) Write(p []byte) (int, error) {
-	kept := p[:min(len(p), l.limit-l.Len())]
+	kept := p[:min(len(p), l.limit-l.data.Len())]
 	l.over = l.over || len(kept) < len(p)
-	l.Buffer.Write(kept)
+	l.data.Write(kept)
 	return len(p), nil
 }
 
@@ -87,11 +88,11 @@ func (w *Workspace) git(ctx context.Context, input io.Reader, limit int, args ..
 		return nil, fmt.Errorf("run git: %w", context.Cause(ctx))
 	case err != nil:
 		// The message is quoted, because it can hold names from the repository.
-		return nil, fmt.Errorf("git %s: %w: %q", args[0], err, strings.TrimSpace(stderr.String()))
+		return nil, fmt.Errorf("git %s: %w: %q", args[0], err, strings.TrimSpace(stderr.data.String()))
 	case stdout.over:
-		return stdout.Bytes(), fmt.Errorf("git %s: %w", args[0], errTooMuch)
+		return stdout.data.Bytes(), fmt.Errorf("git %s: %w", args[0], errTooMuch)
 	}
-	return stdout.Bytes(), nil
+	return stdout.data.Bytes(), nil
 }
 
 // line runs a git command whose output is one short line.

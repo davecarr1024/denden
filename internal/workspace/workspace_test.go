@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -661,12 +662,12 @@ func TestCloseRemovesWhatCannotBeWrittenTo(t *testing.T) {
 // fakeGit puts a script before git that runs the shell code first.
 func fakeGit(t *testing.T, script string) {
 	t.Helper()
-	real, err := exec.LookPath("git")
+	gitPath, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	body := "#!/bin/sh\n" + script + "\nexec " + real + " \"$@\"\n"
+	body := "#!/bin/sh\n" + script + "\nexec " + gitPath + " \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(body), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -714,7 +715,7 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 		{"init", open}, {"cat-file -t", open},
 		{"diff-tree", changes}, {"hash-object", changes}, {"cat-file -s", changes},
 		{"cat-file blob", changes}, {"diff --no-ext-diff", changes},
-		{"ls-tree", readFile},
+		{"ls-tree -z -l", readFile},
 		{"ls-tree", checkOut}, {"cat-file --batch", checkOut},
 		{"hash-object", makePatch}, {"read-tree", makePatch}, {"update-index", makePatch},
 		{"write-tree", makePatch}, {"diff-tree -r -z", makePatch}, {"cat-file -s", makePatch},
@@ -734,8 +735,8 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 	})
 	t.Run("apply cannot run", func(t *testing.T) {
 		w := o.open(base, head)
-		// The program is gone when it is time to apply.
-		fakeGit(t, `case "$*" in *" read-tree"*) rm "$0";; esac`)
+		// The program is gone when it is time to apply. Only the stub directory is on PATH.
+		fakeGit(t, `case "$*" in *" read-tree"*) /bin/rm "$0";; esac`)
 		t.Setenv("PATH", strings.Split(os.Getenv("PATH"), string(os.PathListSeparator))[0])
 		_, err := w.Apply(ctx, patch, Rules{})
 		if err == nil {
@@ -778,6 +779,37 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 		_, err = w.Checkout(ctx)
 		failed(t, err, "prepare the files")
 	})
+}
+
+func TestCheckoutOfAnEmptyCommit(t *testing.T) {
+	t.Parallel()
+	_, dir := checkout(t, map[string]string{})
+	mustBeEmpty(t, dir)
+}
+
+func TestTheWatchStopsALargeFetch(t *testing.T) {
+	temporary := emptyTemporary(t)
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "one\n"})
+	s := o.source(base, base)
+	small := defaults
+	small.repository = 4096
+	small.fetch = 5 * time.Second
+	s.limits = &small
+	// Make a large temporary file during the fetch and wait for the watcher to stop it.
+	fakeGit(t, `case "$*" in *" fetch --quiet"*) dd if=/dev/zero of=pack.tmp bs=8192 count=1 2>/dev/null; exec sleep 30;; esac`)
+	_, err := Open(t.Context(), s)
+	failed(t, err, "larger than 4096 bytes")
+	mustBeEmpty(t, temporary)
+}
+
+func TestDiagnosticsAreLimited(t *testing.T) {
+	w, _ := checkout(t, map[string]string{"a": "one\n"})
+	fakeGit(t, `case "$*" in *" cat-file"*) dd if=/dev/zero bs=4096 count=1 2>/dev/null | tr '\000' 'x' >&2; echo tail >&2; exit 1;; esac`)
+	_, err := w.git(t.Context(), nil, 1, "cat-file", "-t", w.base)
+	if err == nil || strings.Contains(err.Error(), "tail") || !strings.Contains(err.Error(), strings.Repeat("x", 2048)) {
+		t.Errorf("got %v; want the first 2048 bytes of stderr", err)
+	}
 }
 
 func TestOutputIsLimited(t *testing.T) {
@@ -853,6 +885,10 @@ func TestWatch(t *testing.T) {
 	}
 	if got := size(filepath.Join(dir, "absent")); got != 0 {
 		t.Fatal(got)
+	}
+	// A failure that is not a missing file must err on the side of stopping.
+	if got := size(filepath.Join(dir, "sub/file/child")); got != math.MaxInt64 {
+		t.Fatalf("an unreadable tree counted as %d bytes", got)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	exceeded := false
