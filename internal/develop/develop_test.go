@@ -328,6 +328,15 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			}},
 			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
 		},
+		"what breaks on a newer main is repaired with the findings in view": {
+			team: &team{good: "d1 c3", newer: moving("", "c2"), review: in("d1", all[1]), fix: func(diff string) string {
+				if diff == "c2" {
+					return "c3"
+				}
+				return "d1"
+			}},
+			rounds: 2, reviews: 2, head: "c3", shown: "long",
+		},
 		"a head that passes late is reviewed": {
 			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[1])}, rounds: 2, reviews: 1, head: "d1", open: "long",
 		},

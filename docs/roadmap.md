@@ -24,6 +24,13 @@ everything else here.
   again.
 - At least one of the five was repaired by Denden itself, after a failed check or a
   finding.
+- At least one was asked for in a sentence or two, without naming files or tests, because
+  otherwise somebody else has done the planning.
+
+**So far:** five of Denden's changes have landed with no step by hand, but they do
+[not show all of this](retrospective-first-landings.md#is-denden-bootstrapped). None improved
+how Denden develops, or was used for a later one. Any five of its changes in a row that show
+the whole list reach the goal, also if a session lands a change of its own between them.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -33,7 +40,7 @@ everything else here.
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| **Bootstrapped** | 5 | |
+| **Bootstrapped** | 4 | Five landed, [more to show](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 One loop comes first: write, check, fix. Review joins it, then my approval, then
@@ -71,10 +78,11 @@ three stages:
    everything.
 2. **Denden first.** Each new piece of work goes to Denden if it can do it. What
    still needs a session is written down here with the reason, and that list of missing
-   features decides what is built next. Requests to Denden go on the same list, with
-   the task, the pull request, and whether anyone had to step in; their tasks record
-   the cost. What a session uses is not measured, so it is written as unknown. Each
-   retrospective goes through the list.
+   features decides what is built next. Each retrospective goes through the list. What a
+   session uses is not measured, so it is written as unknown.
+   The requests to Denden are on Den's page of changes and in their pull requests, and
+   their tasks record the cost. The table below holds those up to #74. From then on, one is
+   added only if it failed or somebody had to step in, with the reason.
    Requests are made [on GitHub](design.md#asking-on-github), so nobody has to be at
    Den's terminal to start one or to see how it ended.
 
@@ -98,10 +106,12 @@ three stages:
    | A failed repair round is counted | `ask-8152857463` | #66 | 2, for a finding that the writer disputed | Landing, merged with others |
    | A page that lists Denden's changes, the trial for landing | `ask-8153364175` | #68 | 1 | Landing |
    | That page shows failed repairs and skipped reviews | `ask-8156397816` | #70 | 1 | None. The first that landed by itself |
+   | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
+   | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
 
-   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
-   README comes next, for a request that names it, and generated code when a request
-   needs it.
+   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. Contracts
+   and generated code [come next](#milestone-2-write-check-fix), and then the README, for a
+   request that names it.
 
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
@@ -113,10 +123,8 @@ A milestone or a version is finished when its proof passes, its shipped behavior
 has moved from the proposal into the design, and these two are on `main`, reviewed
 like any change:
 
-1. **A retrospective** in `docs/`, like those for [v1](retrospective-v1.md), the
-   [live world](retrospective-live-world.md), and the
-   [first change](retrospective-first-change.md): what was still done by hand,
-   repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
+1. **A retrospective** in `docs/`, like those that the [README](../README.md) lists:
+   what was still done by hand, repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
    is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
 2. **An update of the design and this plan:** would Denden, as designed, be usable
@@ -240,16 +248,20 @@ fixes its own failures.
 7. **Protect the authority:** the [workers' secret](design.md#the-workers-secret), which a
    model's program cannot read, and one dedicated writing worker with one slot. Both
    are built.
-8. **A faster check:** every round waits for it. The tests of Den already ran beside the
-   other container tests, but all of them waited about a minute for the images of the model
-   workers to be built and tried. Those now run beside them too. Next are the tests of Den
-   themselves, which take about three minutes, and the unit and database tests, which take
-   about as long.
+8. **A faster check:** every round waits for it: it took 44 of the 58 minutes of the first
+   five landings. The tests of Den already ran beside the other container tests, but all of
+   them waited about a minute for the images of the model workers to be built and tried.
+   Those now run beside them too. Next are the tests of Den themselves, which take about
+   three minutes, and the unit and database tests, which take about as long.
+9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
+   to it before it is published. Today it is checked on the old base first, and then again.
 
-**The order from here:** the publisher, my logins and keys, and the first real change,
-with nothing else before it. Then the stop in step 5 and
-[milestone 3](#milestone-3-first-review), then step 8. Step 7 is built, because Denden may
-not land anything while everyone who reaches its API can act as a worker.
+**The order from here:** first contracts, which most features need. Denden may change
+`proto/` if the request names it, and the code from it is generated, not written by the
+model. Then step 9, with the round for a finding ranked *should fix*, and the rest of what
+[landing](#milestone-4-a-ready-pull-request) lacks. The next request that suits it is worded
+in a sentence or two, which needs nothing built. Step 8 is done beside all this, because
+every request waits for the check. The stop in step 5 comes when a cap is first reached.
 
 The coordinator gets the pull request reviewed, and lands it.
 
@@ -260,7 +272,7 @@ The coordinator gets the pull request reviewed, and lands it.
 - A lost answer to the push, before the run is visible, starts no second run. A
   check that fails outside the change is run again, a bounded number of times.
 - Scripted hostile answers try to read the worker secret, write outside their
-  folder, edit a workflow, a generated file, or an unnamed test, add `TestMain` or
+  folder, edit a workflow, a generated file by hand, or an unnamed test, add `TestMain` or
   `init` to a test, put the model's own login in the patch, add `CLAUDE.local.md`,
   and rewrite the publishing rules. Each is refused.
 - A good and a bad commit are checked, and `main` moves for neither.
@@ -346,6 +358,20 @@ project, and a person, and only the project's is built now:
 7. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
    *Done* with #70, which took eight minutes from the request. The design says [how to
    stop it](design.md#landing-ordinary-changes).
+8. More becomes ordinary. Every folder that decides how Denden develops is closed by a list
+   in the code, so [the goal](#the-goal) cannot be reached before one of them is open.
+   `internal/drift/` opens now. `internal/develop/` opens, without `write.go`, once
+   `LandChange` checks two things that it takes from there on trust today: that a commit was
+   reviewed only once, and that nobody widened what the request may change. By then a change
+   also waits for a person if it deletes a file, drops a test, or is over about 400 lines.
+   The rest of the list stays closed until my approval in milestone 5, `internal/cli/` too,
+   because it reads the cap and the permitted files of a request on GitHub.
+9. A finding ranked *should fix* gets a round before the change is opened, if one is left and
+   the finding names a file of the change. Today only a blocking one does, and in #70 that
+   cost a request of its own.
+
+A finding that is only minor is no reason for a request of its own. It waits for the next
+change to the same place.
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
@@ -431,8 +457,8 @@ They go on, beside Denden's, until two things are true:
 
 The proof holds for the tested reviewer contracts, prompts, models, and threshold,
 and a change to any of them starts it again. Whether the reviews by hand then
-really end is my decision, and they must have ended before the five changes of
-[the goal](#the-goal) count.
+really end is my decision. An ordinary change lands without one already, so it counts for
+[the goal](#the-goal). Any other counts only once they have ended.
 
 ### Milestone 6: Reports, Backups, And Rules
 
