@@ -62,7 +62,8 @@ scripts/den.sh restore BACKUP   # make Den what it was, or a new Den
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless
 `DENDEN_SERVER_URL` names another server, and says which one it used.
 Backups stay in `~/.local/share/denden/home`, so they do not survive the loss of
-the machine yet.
+the machine by themselves. [Den on a server](docs/hosting.md) adds daily backups and
+disk snapshots.
 
 An upgrade or a restore stops Den, backs it up, and makes a copy ready in a new
 Docker volume. If that fails, Den starts again with the old one, which was never
@@ -123,6 +124,7 @@ scripts/denden retire VIEW 'ask Claude instead'
 | Document | Purpose |
 | --- | --- |
 | [Design](docs/design.md) | What runs today: names, rules, and why. |
+| [Hosting](docs/hosting.md) | How to run Den on a server that only you reach. |
 | [Roadmap](docs/roadmap.md) | The one plan: what comes next, in which order, and its proof. |
 | [Proposal](docs/v2.md) | How the planned parts should work and look. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
