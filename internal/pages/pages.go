@@ -42,7 +42,7 @@ var source embed.FS
 var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
-	"text": visible, "link": link, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName,
+	"text": visible, "link": link, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "owner": task.Owner, "key": key,
 }).ParseFS(source, "*.html"))
 
@@ -437,6 +437,22 @@ func input(t *taskv1.Task) string {
 func link(id string) string { return "/task?id=" + url.QueryEscape(id) }
 
 func clock(t *timestamppb.Timestamp) string { return t.AsTime().Format(time.RFC3339) }
+
+// took says how long an attempt ran, to the second. It says nothing without
+// both a start and an end, or if the clocks that gave them put the end first.
+func took(a *taskv1.Attempt) string {
+	if a.StartedAt == nil || a.EndedAt == nil {
+		return ""
+	}
+	d := a.EndedAt.AsTime().Sub(a.StartedAt.AsTime())
+	if d < 0 {
+		return ""
+	}
+	if d = d.Round(time.Second); d == 0 {
+		return "under 1s"
+	}
+	return d.String()
+}
 
 // visible shows the control and formatting characters in text, some of which
 // comes from strangers' repositories. They could otherwise hide or reorder it.

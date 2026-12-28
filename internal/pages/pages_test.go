@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -267,6 +268,31 @@ func TestATaskPageSaysSinceWhenNoWorkerTookIt(t *testing.T) {
 		}
 		if strings.Contains(body, "12:01:00") || !strings.Contains(body, "11:50:00") {
 			t.Errorf("%s: want only the history from before the task was read:\n%s", name, body)
+		}
+	}
+}
+
+func TestATaskPageSaysHowLongEachAttemptTook(t *testing.T) {
+	t.Parallel()
+	start := timestamppb.New(noon)
+	after := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(noon.Add(d)) }
+	attempts := []*taskv1.Attempt{
+		{Number: 1, StartedAt: start, EndedAt: after(5*time.Minute + 12*time.Second)},
+		{Number: 2, StartedAt: start, EndedAt: after(200 * time.Millisecond)},
+		{Number: 3, StartedAt: start}, // It still runs.
+		{Number: 4, StartedAt: start, EndedAt: after(-time.Minute)},
+		{Number: 5, EndedAt: start}, // It has no start.
+	}
+	answer, _ := open(changing{tree: []*taskv1.Task{{Id: "job", State: taskv1.State_STATE_RUNNING, Attempts: attempts}}}, "/task?id=job")
+	body := answer.Body.String()
+	if want := "<th>Ended</th><th>Took</th>"; !strings.Contains(body, want) {
+		t.Errorf("the page does not say %q:\n%s", want, body)
+	}
+	for i, want := range []string{"5m12s", "under 1s", "", "", ""} {
+		_, row, _ := strings.Cut(body, fmt.Sprintf(`<tr data-attempt="%d">`, i+1))
+		row, _, _ = strings.Cut(row, "</tr>")
+		if !strings.HasSuffix(row, "<td>"+want+"</td>") {
+			t.Errorf("attempt %d took %q, want %q", i+1, row, want)
 		}
 	}
 }
