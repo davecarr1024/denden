@@ -18,7 +18,9 @@ import (
 func Become(name string) error {
 	u, err := user.Lookup(name)
 	if err != nil {
-		return fmt.Errorf("find the user to run as: %w", err)
+		// Neither the name nor the cause, which has it, because anything may have been
+		// set by mistake.
+		return errors.New("there is no such user to run as")
 	}
 	// Linux has only numbers here. If one were none, it would be 0 and refused.
 	uid, _ := strconv.Atoi(u.Uid)
@@ -28,7 +30,7 @@ func Become(name string) error {
 	}
 	// The user last, because nobody else may change the groups.
 	if err := errors.Join(syscall.Setgroups([]int{gid}), syscall.Setgid(gid), syscall.Setuid(uid)); err != nil {
-		return fmt.Errorf("run as %s, which only root can: %w", name, err)
+		return fmt.Errorf("run as another user, which only root can: %w", err)
 	}
 	return nil
 }

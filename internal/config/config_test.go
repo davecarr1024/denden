@@ -222,6 +222,7 @@ func TestLoadWorkerSecret(t *testing.T) {
 		{"the one for development", config.DevelopmentSecret, "", ""},
 		{"none", "", "", "set DENDEN_WORKER_SECRET"},
 		{"too short", long[1:], "", "at least 16"},
+		{"two lines", long + "\n" + long, "", "one line"},
 		{"the one for development in Den", config.DevelopmentSecret, "Den", "with the scripts/den.sh of this version"},
 	} {
 		got, err := config.LoadWorkerSecret(env(map[string]string{config.WorkerSecret: test.secret, config.Instance: test.instance}))

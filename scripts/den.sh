@@ -629,16 +629,17 @@ ask_claude() {
 }
 
 # ask_codex signs in to a ChatGPT plan: Codex shows a page and a code to type
-# there. The login stays in the volume, so this prints only that there is one.
+# there. The login stays in the volume, so this prints only that there is one. Codex
+# runs as the reviewer's own user here, and does not get the workers' secret.
 ask_codex() {
   local status
   docker volume create "$codex_volume" >/dev/null 8>&- || return 1
-  home --profile reviewer run --rm --no-deps --user node --entrypoint codex reviewer login --device-auth >&2 || return 1
+  home --profile reviewer run --rm --no-deps --user node --env DENDEN_WORKER_SECRET= --entrypoint codex reviewer login --device-auth >&2 || return 1
   # A key for the API would bill money, and the plan could not be read.
-  status="$(home --profile reviewer run --rm --no-deps --user node --entrypoint codex reviewer login status 2>&1)" || return 1
+  status="$(home --profile reviewer run --rm --no-deps --user node --env DENDEN_WORKER_SECRET= --entrypoint codex reviewer login status 2>&1)" || return 1
   if ! grep -q "using ChatGPT" <<<"$status"; then
     # A reviewer that runs already would use whatever the volume holds.
-    quietly home --profile reviewer run --rm --no-deps --user node --entrypoint codex reviewer logout ||
+    quietly home --profile reviewer run --rm --no-deps --user node --env DENDEN_WORKER_SECRET= --entrypoint codex reviewer logout ||
       say "that login is still in the volume $codex_volume: scripts/den.sh logout codex"
     say "this is not a login of a ChatGPT plan"
     return 1

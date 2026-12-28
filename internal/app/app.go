@@ -222,6 +222,8 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		if err := runas.Become(name); err != nil {
 			return err
 		}
+	} else if cfg.Write != "none" || cfg.Review != "none" || strings.HasPrefix(cfg.Compare, "claude") {
+		log.WarnContext(ctx, "a model's program could read this worker's secret, because "+config.RunAs+" is not set")
 	}
 	client, asWorker := &http.Client{Timeout: requestTimeout}, authority.Show(secret)
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, asWorker)

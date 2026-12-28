@@ -334,6 +334,7 @@ func TestDenKeepsEverything(t *testing.T) {
 	h.expectVersion(first)
 	h.startsAWriter(first)
 	h.expectSecret()
+	h.hidesItsSecret()
 	h.replacesItsSecret()
 	// A backup scheduled under the old name must find the same installation.
 	out, err := h.try("scripts/home.sh", "backup")
@@ -420,7 +421,7 @@ func (h *home) signsInToCodex() {
 	h.t.Helper()
 	signsInWith := func(account string) {
 		h.stub("docker", `case "$*" in
-*" --entrypoint codex "*"login status") echo "Logged in using `+account+`" >&2 ;;
+*" --entrypoint codex "*"login status") echo "$*" >>"$DENDEN_HOME_DIR/codex-calls"; echo "Logged in using `+account+`" >&2 ;;
 *" --entrypoint codex "*) echo "$*" >>"$DENDEN_HOME_DIR/codex-calls" ;;
 *) PATH="${PATH#*:}" exec docker "$@" ;;
 esac
@@ -431,6 +432,11 @@ esac
 	calls, err := os.ReadFile(filepath.Join(h.dir, "home", "codex-calls"))
 	if err != nil || !strings.Contains(string(calls), "reviewer logout\n") {
 		h.t.Errorf("a refused login is left where it is: %v\n%s", err, calls)
+	}
+	for call := range strings.Lines(string(calls)) {
+		if !strings.Contains(call, " --env DENDEN_WORKER_SECRET= ") {
+			h.t.Errorf("Codex gets the workers' secret in %s", call)
+		}
 	}
 	signsInWith("ChatGPT")
 	h.script("login", "codex")
@@ -494,7 +500,7 @@ func (h *home) expectWriter(commit string) {
 		}
 	}
 	if env := inspect("server", settings); !strings.Contains(env, `"DENDEN_MONTHLY_BUDGET=12.50"`) {
-		h.t.Errorf("the server lost its budget: %s", env)
+		h.t.Error("the server lost its budget")
 	}
 }
 
@@ -516,9 +522,8 @@ func (h *home) secret() string {
 	return strings.TrimSpace(string(secret))
 }
 
-// expectSecret expects that Den's server and workers share a secret, that only
-// those who know it do a worker's job, and that what the writer starts, such as a
-// model's program, cannot find it out.
+// expectSecret expects that Den's server and workers share a secret, and that only
+// those who know it do a worker's job.
 func (h *home) expectSecret() {
 	h.t.Helper()
 	secret := h.secret()
@@ -542,7 +547,12 @@ func (h *home) expectSecret() {
 	if err := claim(authority.Show(secret)); err != nil {
 		h.t.Errorf("a claim with the secret = %v, want it let through", err)
 	}
+}
 
+// hidesItsSecret expects that what the writer starts, such as a model's program,
+// cannot find out the secret.
+func (h *home) hidesItsSecret() {
+	h.t.Helper()
 	writer := h.project + "-writer-1"
 	// The first is Docker's init, and the other one the worker.
 	seen := h.docker("exec", "--user", "node", "--env", "DENDEN_WORKER_SECRET=", writer, "sh", "-c", `

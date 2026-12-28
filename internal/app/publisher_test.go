@@ -23,13 +23,19 @@ func publisherSettings(key []byte) env {
 	}
 }
 
-func TestPublisherRunsUntilItIsStopped(t *testing.T) {
-	t.Parallel()
+// usableSettings are publisherSettings with a key made for the test.
+func usableSettings(t *testing.T) env {
+	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)
 	}
-	settings := publisherSettings(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	return publisherSettings(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+}
+
+func TestPublisherRunsUntilItIsStopped(t *testing.T) {
+	t.Parallel()
+	settings := usableSettings(t)
 	ctx, stop := context.WithCancel(t.Context())
 	logs, done := &servertest.Logs{}, make(chan int, 1)
 	go func() {
@@ -44,11 +50,7 @@ func TestPublisherRunsUntilItIsStopped(t *testing.T) {
 
 func TestPublisherNeedsAUsableKeyAndASecret(t *testing.T) {
 	t.Parallel()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	withoutSecret := publisherSettings(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	withoutSecret := usableSettings(t)
 	withoutSecret[config.WorkerSecret] = ""
 	for name, settings := range map[string]env{"no settings": {}, "no key": publisherSettings([]byte("nonsense")), "no secret": withoutSecret} {
 		t.Run(name, func(t *testing.T) {
@@ -61,13 +63,8 @@ func TestPublisherNeedsAUsableKeyAndASecret(t *testing.T) {
 
 func TestPublisherCheckTriesTheKeyAndLooksAtMain(t *testing.T) {
 	t.Parallel()
-	key, err := rsa.GenerateKey(rand.Reader, 2048)
-	if err != nil {
-		t.Fatal(err)
-	}
-	good := pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)})
 	hub := githubtest.New(t, nil)
-	settings := publisherSettings(good)
+	settings := usableSettings(t)
 	settings[config.GitHubAPI], settings[config.GitHubRepository] = hub.URL(), githubtest.Name
 	settings[config.GitHubInstallation] = "2"
 	code, logs := run(t, settings, "publisher-check")

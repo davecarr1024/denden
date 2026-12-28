@@ -199,6 +199,8 @@ func LoadPublisher(getenv func(string) string) (Publisher, error) {
 func LoadWorkerSecret(getenv func(string) string) (string, error) {
 	secret := getenv(WorkerSecret)
 	switch {
+	case strings.ContainsFunc(secret, func(r rune) bool { return r < ' ' || r > '~' }):
+		return "", fmt.Errorf("%s must be one line of plain ASCII, because it is sent in a header", WorkerSecret)
 	case len(secret) < minSecret:
 		return "", fmt.Errorf("set %s to at least %d characters, the same for the server and its workers", WorkerSecret, minSecret)
 	case secret == DevelopmentSecret && getenv(Instance) == den:

@@ -30,7 +30,8 @@ const (
 	stopLimit = 15 * time.Second
 )
 
-// Secret is what the server's workers share, and its clients here show.
+// Secret is what the server's workers share, unless a test sets another. The clients
+// here show it.
 const Secret = "known to every test"
 
 // client gives up on a server that accepts a request and never answers.
@@ -87,7 +88,7 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 	}()
 
 	s.URL = "http://" + s.waitForAddress()
-	asWorker := authority.Show(Secret)
+	asWorker := authority.Show(environment[config.WorkerSecret])
 	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL, asWorker)
 	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL, asWorker)
 	s.Tasks = taskv1connect.NewTaskServiceClient(http.DefaultClient, s.URL, asWorker)

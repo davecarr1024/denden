@@ -13,10 +13,10 @@ import (
 func TestBecomeRefuses(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]string{
-		"no-such-user": "find the user to run as",
+		"no-such-user": "there is no such user",
 		"root":         "must not be root",
 	} {
-		if err := runas.Become(name); err == nil || !strings.Contains(err.Error(), want) {
+		if err := runas.Become(name); err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "no-such-user") {
 			t.Errorf("Become(%q) = %v, want %q", name, err, want)
 		}
 	}

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/dynamicpb"
 
@@ -45,8 +44,8 @@ func start(t *testing.T) string {
 	return server.URL
 }
 
-// call sends a request that may hold anything to a method, as any client could.
-func call(t *testing.T, url string, method protoreflect.MethodDescriptor, request proto.Message, options ...connect.ClientOption) error {
+// call sends an empty request to a method, as any client could.
+func call(t *testing.T, url string, method protoreflect.MethodDescriptor, options ...connect.ClientOption) error {
 	t.Helper()
 	path := url + "/" + string(method.Parent().FullName()) + "/" + string(method.Name())
 	options = append(options, connect.WithSchema(method), connect.WithResponseInitializer(func(_ connect.Spec, message any) error {
@@ -54,23 +53,8 @@ func call(t *testing.T, url string, method protoreflect.MethodDescriptor, reques
 		return nil
 	}))
 	_, err := connect.NewClient[dynamicpb.Message, dynamicpb.Message](http.DefaultClient, path, options...).
-		CallUnary(t.Context(), connect.NewRequest(dynamic(t, method, request)))
+		CallUnary(t.Context(), connect.NewRequest(dynamicpb.NewMessage(method.Input())))
 	return err
-}
-
-func dynamic(t *testing.T, method protoreflect.MethodDescriptor, request proto.Message) *dynamicpb.Message {
-	t.Helper()
-	message := dynamicpb.NewMessage(method.Input())
-	if request != nil {
-		packed, err := proto.Marshal(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := proto.Unmarshal(packed, message); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return message
 }
 
 func TestOnlyWorkersDoAWorkersJob(t *testing.T) {
@@ -92,19 +76,10 @@ func TestOnlyWorkersDoAWorkersJob(t *testing.T) {
 			if workersOnly[name] {
 				want = connect.CodeUnauthenticated
 			}
-			for as, options := range map[string][]connect.ClientOption{
-				"nobody":                nil,
-				"one who guesses":       {authority.Show("a guess")},
-				"one who shows none":    {authority.Show("")},
-				"nobody, over gRPC-Web": {connect.WithGRPCWeb()},
-			} {
-				if err := call(t, url, method, nil, options...); connect.CodeOf(err) != want {
-					t.Errorf("%s as %s = %v, want %v", name, as, err, want)
-				} else if strings.Contains(err.Error(), secret) {
-					t.Errorf("%s tells the secret: %v", name, err)
-				}
+			if err := call(t, url, method); connect.CodeOf(err) != want {
+				t.Errorf("%s without the secret = %v, want %v", name, err, want)
 			}
-			if err := call(t, url, method, nil, authority.Show(secret)); connect.CodeOf(err) != connect.CodeUnimplemented {
+			if err := call(t, url, method, authority.Show(secret)); connect.CodeOf(err) != connect.CodeUnimplemented {
 				t.Errorf("%s as a worker = %v, want it let through", name, err)
 			}
 		}
@@ -112,6 +87,23 @@ func TestOnlyWorkersDoAWorkersJob(t *testing.T) {
 	for name := range workersOnly {
 		if !seen[name] {
 			t.Errorf("there is no call %s", name)
+		}
+	}
+}
+
+func TestNothingButTheSecretWillDo(t *testing.T) {
+	t.Parallel()
+	url := start(t)
+	for as, options := range map[string][]connect.ClientOption{
+		"a guess":          {authority.Show("a guess")},
+		"nothing":          {authority.Show("")},
+		"a prefix":         {authority.Show(secret[:len(secret)-1])},
+		"none by gRPC-Web": {connect.WithGRPCWeb()},
+	} {
+		_, err := taskv1connect.NewTaskServiceClient(http.DefaultClient, url, options...).
+			Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{}))
+		if connect.CodeOf(err) != connect.CodeUnauthenticated || strings.Contains(err.Error(), secret) {
+			t.Errorf("a claim that shows %s = %v, want a refusal that does not tell the secret", as, err)
 		}
 	}
 }

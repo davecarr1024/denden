@@ -411,6 +411,9 @@ secret. It runs as the same user as its worker, whose own environment Linux woul
 read. So Compose starts these workers as root, with only the rights that this takes,
 and each becomes the ordinary user `node` for good before it does anything else. Linux keeps
 a process that has done so closed to its new user.
+Only Compose's setup, with `DENDEN_RUN_AS`, protects the secret like this. A worker with a
+model that is started without it says so in its log and works all the same, as is useful
+for development.
 
 Old and new workers do not mix here: a server that knows the secret refuses a worker that
 does not, which then does nothing. `den.sh` never runs two versions at once.

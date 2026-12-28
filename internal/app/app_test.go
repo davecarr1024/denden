@@ -82,7 +82,7 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 		{"no secret for workers", "serve", env{config.DatabaseURL: unreachable, config.WorkerSecret: ""}, "set DENDEN_WORKER_SECRET"},
 		{"no settings", "work", nil, "set DENDEN_SERVER_URL"},
 		{"no secret", "work", env{config.ServerURL: "http://127.0.0.1:1", config.WorkerSecret: ""}, "set DENDEN_WORKER_SECRET"},
-		{"a user to run as that is not there", "work", env{config.ServerURL: "http://127.0.0.1:1", config.RunAs: "nobody-at-all"}, "find the user to run as"},
+		{"a user to run as that is not there", "work", env{config.ServerURL: "http://127.0.0.1:1", config.RunAs: "nobody-at-all"}, "there is no such user"},
 		{"an unknown way to compare", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Compare: "magic"}, "not \"magic\""},
 		{"an unknown writer", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Write: "magic"}, "not \"magic\""},
 		{"address without a port", "healthcheck", env{config.ListenAddr: "localhost"}, "read listen address"},

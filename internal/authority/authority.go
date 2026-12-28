@@ -46,9 +46,12 @@ func Require(secret string) connect.HandlerOption {
 	want := sha256.Sum256([]byte(value(secret)))
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
+			if !needsSecret(request) {
+				return next(ctx, request)
+			}
 			// Of equal length, so that the time it takes tells nothing.
 			got := sha256.Sum256([]byte(request.Header().Get(header)))
-			if needsSecret(request) && subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+			if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
 				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("only a worker that knows the server's secret may do this"))
 			}
 			return next(ctx, request)

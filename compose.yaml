@@ -148,6 +148,9 @@ services:
       # count as money against DENDEN_MONTHLY_BUDGET.
       DENDEN_CLAUDE_QUOTA: ${DENDEN_CLAUDE_QUOTA:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       server:
         condition: service_healthy
@@ -195,7 +198,7 @@ services:
   # and only it gets this login. scripts/den.sh login codex starts it in Den. By
   # hand, make the volume and sign in first:
   #   docker volume create denden-codex-login
-  #   docker compose --profile reviewer run --rm --build --no-deps --user node --entrypoint codex reviewer login --device-auth
+  #   docker compose --profile reviewer run --rm --build --no-deps --user node --env DENDEN_WORKER_SECRET= --entrypoint codex reviewer login --device-auth
   # One login serves one worker, so never run more than one of these.
   reviewer:
     profiles: [reviewer]
