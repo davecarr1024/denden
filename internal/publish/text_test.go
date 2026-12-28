@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	"github.com/davecarr1024/denden/internal/github"
 )
 
 func TestTextFromOutsideIsMadeSafe(t *testing.T) {
@@ -22,6 +23,27 @@ func TestTextFromOutsideIsMadeSafe(t *testing.T) {
 	}
 	if got := end(strings.Repeat("é", 10), 5); got != "éé" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestAKeyThatIsWholeOnlyOncePublishedIsRefused(t *testing.T) {
+	// The control character hides the key until quiet removes it.
+	const key = "ghp_abcdefgh\x00ijklmnopqrstuvwx"
+	p := Publisher{Hub: github.Client{Repository: "o/r"}, LocalRepositories: t.TempDir()}
+	for where, c := range map[string]struct{ title, explanation, request string }{
+		"title":       {title: key},
+		"explanation": {explanation: key},
+		"request":     {request: key},
+		// quiet keeps the end of a long text, and the title is cut from its start.
+		"long title": {title: key + " " + strings.Repeat("a", maxText)},
+	} {
+		_, err := p.make(t.Context(), &changev1.Patch{
+			Request: &changev1.ChangeRequest{Repository: &changev1.Repository{Name: "o/r"}, Text: c.request},
+			Diff:    "+a\n", Title: c.title, Explanation: c.explanation,
+		})
+		if err == nil || !strings.Contains(err.Error(), "key or token") {
+			t.Errorf("%s: got %v", where, err)
+		}
 	}
 }
 

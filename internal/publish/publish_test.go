@@ -278,6 +278,53 @@ func TestABranchThatIsInTheWayIsNotMoved(t *testing.T) {
 	}
 }
 
+// before does something ahead of each request that is sent.
+type before func(*http.Request)
+
+func (b before) RoundTrip(r *http.Request) (*http.Response, error) {
+	b(r)
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestAPullRequestAtAnotherCommitFailsTheTask(t *testing.T) {
+	t.Parallel()
+	for name, found := range map[string]bool{"one that was found": true, "one that was just made": false} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := publishing(t)
+			patch := o.patch("echo b >> docs/a.md")
+			head, err := o.publish("publish", patch)
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.hub.Finish(head.Branch, "success")
+			branch := "denden/" + head.Repository.Commit[:12]
+			client := o.hub.Client()
+			if found {
+				// Someone moved the branch of a pull request that is open.
+				o.hub.Block(branch)
+				if _, err := client.CreatePull(t.Context(), branch, "main", "t", "b"); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				// Someone moves the branch between the push and the pull request.
+				client.HTTP = &http.Client{Transport: before(func(r *http.Request) {
+					if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/pulls") {
+						o.hub.Block(branch)
+					}
+				})}
+			}
+			o.Office = worktest.Real(t, time.Minute)
+			o.Worker("opener", publish.Publisher{Hub: client, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
+			_, err = worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange,
+				&changev1.OpenChangeRequest{Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}}))
+			if err == nil || !strings.Contains(err.Error(), head.Repository.Commit) || !strings.Contains(err.Error(), o.hub.Base) {
+				t.Fatalf("got %v", err)
+			}
+		})
+	}
+}
+
 func TestAPublishedBranchThatMovedIsNotTakenBack(t *testing.T) {
 	t.Parallel()
 	o := publishing(t)

@@ -122,7 +122,15 @@ func (p Publisher) make(ctx context.Context, patch *changev1.Patch) (commit, err
 		return commit{}, failure(taskv1.Reason_REASON_INVALID_INPUT, "the patch changes nothing")
 	}
 	// The repository is public, so what is published cannot be taken back.
-	for _, text := range []string{added(patch.Diff), patch.Title, patch.Explanation, request.Text} {
+	// What quiet removes can hide a key that is whole once published. The mark that
+	// it puts after each @ must not stand in the way of a match.
+	unmarked := func(text string) string { return strings.ReplaceAll(text, "@\u200b", "@") }
+	// The published title is cut before quiet, so it has its own look.
+	texts := []string{added(patch.Diff), unmarked(title(patch))}
+	for _, text := range []string{patch.Title, patch.Explanation, request.Text} {
+		texts = append(texts, text, unmarked(quiet(text)))
+	}
+	for _, text := range texts {
 		if secrets.MatchString(text) {
 			return commit{}, failure(taskv1.Reason_REASON_NOT_PERMITTED, "the change holds what looks like a key or token")
 		}
@@ -243,6 +251,11 @@ func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChan
 	}
 	if err != nil {
 		return result, err
+	}
+	// Someone may have moved the branch, and then the pull request shows another
+	// commit than the checked one.
+	if pull.Head.SHA != made.id {
+		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the pull request %s is at %s, not at the checked commit %s", pull.URL, pull.Head.SHA, made.id)
 	}
 	return work.Return(&changev1.PullRequest{Number: int32(pull.Number), Url: pull.URL, Head: head})
 }

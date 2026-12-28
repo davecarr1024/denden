@@ -615,9 +615,11 @@ workflow runs. It offers three contracts:
   started again on another check branch, three times at most. A failed check is a
   value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
-  whether the head passed, and does not believe its input.
+  whether the head passed, and does not believe its input. It fails if the pull
+  request, found or just made, is at another commit.
 
-It refuses a patch whose added lines or words look like a key or token. It pushes
+It refuses a patch whose added lines or words, as they came or as they would be
+published, look like a key or token. It pushes
 and opens nothing until a ruleset restricts updates of `main`, but it cannot see
 who may bypass that rule. Check branches are kept.
 
