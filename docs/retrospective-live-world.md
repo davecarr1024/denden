@@ -97,8 +97,8 @@ Nothing is added before the first real change. The [roadmap](roadmap.md) now say
 5. **Several approved changes are checked and landed together,** in V3. Until then a
    pull request made only of merges does it.
 
-The [agent guide](../AGENTS.md) has a new known trap, about stand-ins, and says what
-happens when a reviewer cannot run. `docs/status.md`, the note that handed the work over,
+The [agent guide](../AGENTS.md) has a new known trap, about stand-ins, and says that
+reviewed changes may land together. `docs/status.md`, the note that handed the work over,
 is gone, because the roadmap says the rest.
 
 **Looked at, and left alone:** a check whether a request is already done, because a writer

@@ -247,7 +247,8 @@ by hand, and then joins the loop. It is built beside milestone 2.
 
 1. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered first by Codex,
    because Claude writes, on a pinned repository, base, and head, with `review start`
-   and `task wait`. Try the size limit first, with a real large change.
+   and `task wait`. Try the size limit first, with a real large change. An unfinished
+   `PrepareReview` is on the branch `wip/prepare-review`.
 2. **The first real job:** the code that landed since #11 with one review by Claude and
    none by Codex, in pieces that fit the size limit. What matters in it is fixed, and
    what was right is counted.

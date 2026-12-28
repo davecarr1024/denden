@@ -93,8 +93,7 @@ then whoever coordinates development for the owner lands each change.
    difference from the merge base to the staged tree. A change to the design, the
    plan, or the documents also gets a review by `agy --mode plan --sandbox` while its
    quota allows. A reviewer whose quota is used up is recorded as *skipped*, never
-   as completed, and is not asked again to get around the limit. So is one that cannot
-   run where the work is done, and it reviews the change later, once it can.
+   as completed, and is not asked again to get around the limit.
 
    From the second round on, `make review NOTES=file` tells Codex what was found
    before, and what was fixed or turned down and why. Fix what is right, and repeat
