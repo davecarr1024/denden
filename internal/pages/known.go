@@ -14,6 +14,10 @@ import (
 	"github.com/davecarr1024/denden/internal/task"
 )
 
+// mostKnown is how many versions of knowledge the map draws in each request, so
+// that a task that names very many does not make the map unreadable.
+const mostKnown = 20
+
 // known is a version of a knowledge item that tasks of a request name.
 type known struct {
 	*knowledgev1.Ref
@@ -39,24 +43,32 @@ func (k *known) Kind() string {
 // findKnown finds the knowledge that a request names, from what is recorded of
 // its tasks alone. A task was given each version that its complete input names.
 // It stored each other version that its value names, if its contract permits
-// that. A value of a type that this program lacks names nothing.
+// that. A value of a type that this program lacks names nothing. Only the first
+// versions, in the order of the tasks that name them, are kept. The others are
+// counted, and no task is said to have been given or to have stored them.
 func (r *request) findKnown() {
 	seen := map[string]*known{}
 	order := 0
 	next := func() int { order++; return order - 1 }
 	add := func(ref *knowledgev1.Ref, beside string) *known {
 		id := fmt.Sprintf("known:%s:%s@%d", r.ID, ref.Item, ref.Version)
-		if seen[id] == nil {
-			seen[id] = &known{Ref: ref, ID: id, Beside: beside, Order: next()}
-			r.Known = append(r.Known, seen[id])
+		k, named := seen[id]
+		if !named {
+			if len(r.Known) < mostKnown {
+				k = &known{Ref: ref, ID: id, Beside: beside, Order: next()}
+				r.Known = append(r.Known, k)
+			} else {
+				r.LeftOut++
+			}
+			seen[id] = k // Nil for one that is left out.
 		}
-		return seen[id]
+		return k
 	}
 	for _, n := range r.All {
 		given := map[*known]bool{}
 		for _, ref := range refs(n.CompleteInput) {
 			k := add(ref, task.Owner(n.Id))
-			if !given[k] {
+			if k != nil && !given[k] {
 				n.Given = append(n.Given, k)
 			}
 			given[k] = true
@@ -67,7 +79,7 @@ func (r *request) findKnown() {
 		}
 		for _, ref := range refs(n.Outcome.GetValue()) {
 			k := add(ref, n.Id)
-			if !given[k] {
+			if k != nil && !given[k] {
 				n.Stored = append(n.Stored, k)
 			}
 			given[k] = true
