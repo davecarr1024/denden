@@ -83,7 +83,12 @@ three stages:
    | Plan use is not shown as money | `ask-8149176004` | #41 | 1 | Review and landing |
    | Fixes that Codex's review of #38 asked for | `ask-8149238366` | #42 | 1 | Review and landing, merged with #40 |
    | Reviewers see every file that a commit touched | `ask-8149426731` | none | | Asked again: the patch touched a guarded file that the request did not name |
+   | The same, with that file named | `ask-8149621957` | #45 | 1 | Review and landing, merged with others |
    | Two gaps in publishing | `ask-8149427071` | none | | Asked again, for the same reason |
+   | The same, with that file named | `ask-8149622247` | #46 | 1 | Review and landing, merged with others |
+   | The writer knows the guarded folders | `ask-8149621655` | #47 | 2, for formatting | Review and landing, merged with others |
+   | Stricter reading of plans and of Codex's events | `ask-8149678341` | #49 | 2, for formatting | Review and landing, merged with others |
+   | Five faults of the live map | `ask-8149703614` | #50 | 2, for a wrong test | Review and landing, merged with others |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
@@ -218,8 +223,9 @@ fixes its own failures.
 5. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
    `NextStep`: a failed check returns its bounded, cleaned log to `FixFindings` as
    a blocking item, without paying for a review, and counts against the same cap
-   and round limit. Before a second real change is asked for, the loop ends and says so
-   when the cap does not cover another round; today that round waits.
+   and round limit. Still missing: the loop ends and says so when the cap does not cover
+   another round; today that round waits. This was to come before the second change, but
+   rounds have cost far less than their cap, so it has not mattered yet.
 6. **A cap for each month** over all requests, which the server enforces before a
    paid attempt starts. It comes before the first paid run.
 7. **Protect the authority:** the [worker secret](v2.md#one-secret-for-workers), the
@@ -273,7 +279,7 @@ limit on a real large change:
    exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
    its number here, and its review by Codex takes it off:
    - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, #39, and #40.
+   - *One review by Claude:* #12, #14 to #16, #19, #22, #25, #28 to #30, #32, #34, and #39.
 
    #23, #26, #31, and #43 only merged others, apart from one resolved conflict in #26.
 3. **Review joins the loop.** `DevelopChange` has its checked head reviewed by Codex and
@@ -306,8 +312,8 @@ matters. A second provider reviews. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`. The rounds show on the
 task page and in the world. The known cases grow from real findings.
 
-The next version of the writing contracts leaves the write policy to the publisher, which
-ends [the exception](design.md#developing-a-change) to immutable contracts.
+A stricter write policy no longer changes what an existing contract version accepts, which
+is [a limitation](design.md#developing-a-change) today.
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.

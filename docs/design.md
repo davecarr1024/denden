@@ -565,18 +565,18 @@ that failed. The patch is the whole difference from the base, judged by the writ
 of `internal/workspace`. A refused or empty patch fails the task at once, because asking
 the same again would most likely cost the same for the same answer.
 
-What Denden may write is a policy of today and not part of what a patch means. The
-contract's rule looks at it too, so tightening the policy changes that rule without a new
-version, which is an exception. It is safe, because the publisher applies the current
-policy to every patch, so an older one can only fail in plain sight.
+**A limitation:** the contract's rule also looks at what Denden may write, so a stricter
+policy changes the rule without a new version, against
+the [contract rule](#the-contract-rule). Two servers of different age can then judge one patch
+differently. Nothing forbidden gets out, because the publisher applies its own current
+policy to every patch.
 
 **Asking for a change:** `denden change -cap DOLLARS REPOSITORY TEXT`, which pins the
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** the first change that a real model wrote passed its check at once, so no
-real failure has been repaired yet. A round that what is left of the cap does not cover
-is still started, and waits, *held by budget*, instead of ending with that reason.
+**Not yet:** a round that what is left of the cap does not cover is still started, and
+waits, *held by budget*, instead of ending with that reason.
 
 ## Reviews
 
