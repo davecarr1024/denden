@@ -340,7 +340,8 @@ project, and a person, and only the project's is built now:
 6. I let Denden's App past the ruleset `main-owner`. *Done.* The other ruleset, which asks
    for the check and forbids deleting `main` or moving it back, lets nobody past.
 7. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
-   *Done* with #70, which took eight minutes from the request. The design says [how to stop it](design.md#landing-ordinary-changes).
+   *Done* with #70, which took eight minutes from the request. The design says [how to
+   stop it](design.md#landing-ordinary-changes).
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
