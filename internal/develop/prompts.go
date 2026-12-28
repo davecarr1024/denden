@@ -32,7 +32,8 @@ const compileRule = `- Before you finish, check the Go and proto files that the 
   mistakes. For each package-level name that the change adds or renames, search its
   package, tests too, so that it is not declared twice. A method can only clash with the
   methods and fields of its own type, and local names need no search. And see that each
-  of these files imports every package that it uses.
+  Go file imports every package that it uses, and each proto file every other file that
+  defines a type or a custom option that it uses. Built-in options need no import.
 `
 
 var writePrompt = `Make the change to this repository that the request below asks for.
