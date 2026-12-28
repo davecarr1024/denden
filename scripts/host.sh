@@ -1,21 +1,34 @@
 #!/usr/bin/env bash
-# Makes an Ubuntu server into Den's host, which only Tailscale can reach:
+# Makes an Ubuntu server into Den's host, which only Tailscale reaches and which
+# follows main by itself:
 #
 #   scripts/host.sh setup     install what Den needs, join Tailscale, and start Den
-#   scripts/host.sh lock      close every way in but Tailscale
-#   scripts/host.sh upgrade   bring Den to the newest main
-#   scripts/host.sh nightly   back up Den and keep the newest 14 (a timer runs this)
+#   scripts/host.sh deploy    bring Den to main, if main is new (a timer runs this)
+#   scripts/host.sh nightly   back up Den, and keep the newest 14 (a timer runs this)
 #
 # docs/hosting.md says how to get the server.
+#
+# Beside what den.sh keeps in Den's directory, this keeps:
+#   deployed       the commit that the last successful deployment brought
+#   failed         the commit that the last deployment failed to bring, and "final"
+#                  if it must not be tried again
+#   github-token   if present, deployments are reported on GitHub with it
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 port=7373 # den.sh publishes it, on this machine only.
 dir="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}"
+# As den.sh does, so that both name a backup alike.
+dir="$(realpath --canonicalize-missing "$dir")"
+token="$dir/github-token"
+api="${DENDEN_GITHUB_API:-https://api.github.com}"
 kept=14
 USER="${USER:-$(id -un)}"
 
 fail() { echo "host: $*" >&2; exit 1; }
+
+# content FILE prints what a file in Den's directory holds, or nothing.
+content() { [ ! -e "$dir/$1" ] || cat "$dir/$1"; }
 
 install_docker() {
   sudo apt-get update
@@ -48,74 +61,157 @@ install_tailscale() {
 # Puts Den on the tailnet over HTTPS, and tells den.sh the name it has there.
 publish() {
   local name
-  sudo tailscale up --hostname=den
+  # With --ssh, Tailscale signs you in from your devices, so none needs a key here.
+  sudo tailscale up --hostname=den --ssh
   sudo tailscale serve --bg "$port"
   name="$(tailscale status --json --peers=false |
     python3 -I -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
   [ -n "$name" ] || fail "Tailscale did not say what this machine is called"
-  (umask 077 && mkdir -p "$dir" && echo "$name" >"$dir/public-name")
+  echo "$name" >"$dir/public-name"
 }
 
-schedule_backups() {
-  sudo tee /etc/systemd/system/denden-backup.service >/dev/null <<END
+ask_for_token() {
+  [ ! -s "$token" ] || return 0
+  local given=""
+  echo "To see deployments on GitHub, paste a token that may write them (docs/hosting.md)."
+  read -r -s -p "Token, or nothing to skip: " given || true
+  echo
+  [ -z "$given" ] || echo "$given" >"$token"
+}
+
+# unit NAME COMMAND TIMING... runs scripts/host.sh COMMAND from a timer.
+unit() {
+  local name="$1" command="$2"
+  shift 2
+  sudo tee "/etc/systemd/system/$name.service" >/dev/null <<END
 [Unit]
-Description=Back up Den
 Requires=docker.service
-After=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
 User=$USER
-ExecStart="$PWD/scripts/host.sh" nightly
+Environment="DENDEN_HOME_DIR=$dir"
+ExecStart="$PWD/scripts/host.sh" $command
 END
-  sudo tee /etc/systemd/system/denden-backup.timer >/dev/null <<END
-[Unit]
-Description=Back up Den every day
-
-[Timer]
-OnCalendar=daily
-Persistent=true
-
-[Install]
-WantedBy=timers.target
-END
+  { printf '[Timer]\n' && printf '%s\n' "$@" && printf '\n[Install]\nWantedBy=timers.target\n'; } |
+    sudo tee "/etc/systemd/system/$name.timer" >/dev/null
   sudo systemctl daemon-reload
-  sudo systemctl enable --now denden-backup.timer
+  sudo systemctl enable --now "$name.timer"
 }
 
 setup() {
   [ "$(id -u)" != 0 ] || fail "run this as your own user, who may use sudo"
+  (umask 077 && mkdir -p "$dir")
   install_docker
   add_swap
   install_tailscale
+  umask 077
   publish
-  schedule_backups
+  ask_for_token
+  umask 022
   # This shell does not have the new group yet.
-  sg docker -c scripts/den.sh\ up
-  echo "Den is at https://$(cat "$dir/public-name")"
+  sg docker -c "scripts/host.sh deploy" || echo "host: the first deployment failed; the timer will try again" >&2
+  unit denden-deploy deploy OnBootSec=2min OnUnitActiveSec=5min
+  unit denden-backup nightly OnCalendar=daily Persistent=true
+  echo "Den is at https://$(content public-name)"
 }
 
-# Refuses unless this session itself came through Tailscale, which shows that there
-# will still be a way in.
-lock() {
-  local session="${SSH_CONNECTION:-}"
-  local from="${session%% *}"
-  [[ ("$from" =~ ^100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\. || "$from" == fd7a:115c:a1e0:*) ]] ||
-    fail "first connect through Tailscale: ssh $USER@den, then run this again"
-  sudo ufw default deny incoming
-  sudo ufw allow in on tailscale0
-  sudo ufw --force enable
+# repository prints OWNER/NAME of origin on GitHub.
+repository() { git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##'; }
+
+# checked COMMIT tells whether GitHub's presubmit check of it passed.
+checked() {
+  curl -fsS --max-time 30 "$api/repos/$(repository)/commits/$1/check-runs?check_name=presubmit" |
+    python3 -I -c 'import json, sys
+runs = json.load(sys.stdin)["check_runs"]
+sys.exit(not (runs and all(run["conclusion"] == "success" for run in runs)))'
 }
 
-upgrade() {
-  git pull --ff-only origin main
-  scripts/den.sh up
+# send PATH JSON writes to GitHub. The token stays out of the arguments, which every
+# user of the machine can read.
+send() {
+  printf 'header = "Authorization: Bearer %s"\n' "$(cat "$token")" |
+    curl --config - -fsS --max-time 30 --data "$2" "$api/repos/$(repository)/$1"
+}
+
+# announce COMMIT records a deployment on GitHub and prints its number.
+announce() {
+  [ -s "$token" ] || return 0
+  send deployments "{\"ref\":\"$1\",\"environment\":\"den\",\"auto_merge\":false,\"required_contexts\":[]}" |
+    python3 -I -c 'import json, sys; print(json.load(sys.stdin)["id"])' ||
+    echo "host: GitHub did not record the deployment" >&2
+}
+
+# report NUMBER STATE DESCRIPTION says how a deployment goes. Den does not depend
+# on it, so a failure is only mentioned.
+report() {
+  [ -n "$1" ] || return 0
+  send "deployments/$1/statuses" "$(python3 -I -c 'import json, sys
+print(json.dumps({"state": sys.argv[1], "description": sys.argv[2][:140]}))' "$2" "$3")" >/dev/null ||
+    echo "host: GitHub did not record the deployment's state" >&2
+}
+
+# why OUTPUT prints, in short, why den.sh failed.
+why() {
+  local said
+  said="$(sed -n 's/^den: //p' <<<"$1" |
+    grep -vE '^(building|stopping|trying|backed up|Den stays|to try again|to finish|its data|nothing was added)' |
+    paste -sd ';' || true)"
+  [ -n "$said" ] || said="$(tail -n 1 <<<"$1")"
+  echo "${said//"$HOME"/\~}"
+}
+
+# tried COMMIT tells whether it failed so recently, or so badly, that it waits.
+tried() {
+  local commit="" final=""
+  read -r commit final <<<"$(content failed)" || true
+  [ "$commit" = "$1" ] || return 1
+  [ -n "$final" ] || [ -z "$(find "$dir/failed" -mmin +60)" ]
+}
+
+# deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
+# the old one if that fails.
+deploy() {
+  local commit out number back reason
+  git fetch --quiet origin main || fail "cannot fetch main"
+  commit="$(git rev-parse FETCH_HEAD)"
+  [ "$commit" != "$(content deployed)" ] || return 0
+  ! tried "$commit" || return 0
+  checked "$commit" || { echo "host: ${commit:0:12} has not passed presubmit, so it waits"; return 0; }
+  git merge --quiet --ff-only "$commit"
+  number="$(announce "$commit")"
+  report "$number" in_progress "upgrading"
+  if out="$(scripts/den.sh up "$commit" 2>&1)"; then
+    echo "$out"
+    echo "$commit" >"$dir/deployed"
+    rm -f "$dir/failed"
+    report "$number" success "running ${commit:0:12}"
+    return 0
+  fi
+  echo "$out"
+  if grep -qx "another den.sh is at work" <<<"$out"; then
+    report "$number" inactive "another den.sh was at work"
+    return 0
+  fi
+  reason="$(why "$out")"
+  # den.sh offers this only if going back loses nothing.
+  back="$(sed -n 's/^den: nothing was added since the upgrade\. To go back: scripts\/den\.sh restore //p' <<<"$out" | tail -n 1)"
+  if [ -n "$back" ] && scripts/den.sh restore "$back"; then
+    echo "$commit final" >"$dir/failed"
+    reason="went back: $reason"
+  else
+    echo "$commit" >"$dir/failed"
+  fi
+  report "$number" failure "$reason"
+  return 1
 }
 
 nightly() {
   scripts/den.sh backup
-  local back="" old
-  [ ! -e "$dir/back" ] || back="$(cat "$dir/back")"
+  local back old
+  back="$(content back)"
   find "$dir/backups" -mindepth 1 -maxdepth 1 | sort | head --lines="-$kept" | while IFS= read -r old; do
     # den.sh may still need the one to go back to.
     [ "$old" = "$back" ] || rm -rf -- "$old"
@@ -123,6 +219,6 @@ nightly() {
 }
 
 case "${1:-}" in
-  setup | lock | upgrade | nightly) "$1" ;;
-  *) sed -n '3,6s/^# *//p' "$0"; exit 2 ;;
+  setup | deploy | nightly) "$1" ;;
+  *) sed -n '4,8s/^# *//p' "$0"; exit 2 ;;
 esac
