@@ -273,6 +273,10 @@ func TestMistakesAreExplained(t *testing.T) {
 		{"change dave/planes fold", "say with -cap how many dollars"},
 		{"change -cap -1 dave/planes fold", "the cap must be from 0 to 1000 dollars"},
 		{"change -cap 5 dave/missing fold", "find the newest commit of dave/missing: GitHub answered 404"},
+		// A wrong flag is refused before anything is looked up.
+		{"drift -cap 2000 dave/record dave/missing", "the cap must be from 0 to 1000 dollars"},
+		{"change -cap 2000 dave/missing fold", "the cap must be from 0 to 1000 dollars"},
+		{"change -cap 5 -rounds 8 dave/missing fold", "a change can have at most 7 rounds"},
 		{"tasks please", cli.ErrUsage.Error()},
 		{"nonsense", cli.ErrUsage.Error()},
 	} {
@@ -301,11 +305,13 @@ func TestAPersonAsksForAChange(t *testing.T) {
 	c := open(t)
 	c.work(develop.Implementations()...)
 	c.cli.Tasks = &forgetful{TaskServiceClient: c.server.Tasks}
-	ask := []string{"-cap", "5", "-rounds", "2", "-no-review", "-may-change", "a_test.go", "-may-change", "b_test.go", "-key", "fold"}
+	ask := []string{"-cap", "5", "-rounds", "2", "-no-review", "-may-change", "a_test.go", "-may-change", "bob's test.go", "-key", "fold"}
 
 	_, err := c.try("change", append(ask, "dave/planes", "fold it better")...)
-	if want := "the same command with -key fold and dave/planes@" + newest; err == nil || !strings.Contains(err.Error(), want) {
-		t.Errorf("the error is %v, want %q", err, want)
+	advice := "\nscripts/denden change -key 'fold' -cap '5' -rounds '2' -may-change 'a_test.go' -may-change 'bob'\\''s test.go'" +
+		" -no-review 'dave/planes@" + newest + "' <the same text>"
+	if err == nil || !strings.HasSuffix(err.Error(), advice) {
+		t.Errorf("the error is %v, want it to end with %q", err, advice)
 	}
 	if out := c.run("change", append(ask, "dave/planes@"+newest, "fold it better")...); out != "started fold\n" {
 		t.Errorf("change said %q", out)
@@ -320,7 +326,7 @@ func TestAPersonAsksForAChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := &changev1.DevelopChangeRequest{MaxRounds: 2, WithoutReview: true, Request: &changev1.ChangeRequest{
-		Repository: &changev1.Repository{Name: "dave/planes", Commit: newest}, Text: "fold it better", MayChange: []string{"a_test.go", "b_test.go"},
+		Repository: &changev1.Repository{Name: "dave/planes", Commit: newest}, Text: "fold it better", MayChange: []string{"a_test.go", "bob's test.go"},
 	}}
 	if !proto.Equal(got, want) {
 		t.Errorf("the request is %v, want %v", got, want)
