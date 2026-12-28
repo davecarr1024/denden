@@ -98,13 +98,13 @@ func applyRules(in *driftv1.JudgeRequest) *driftv1.Findings {
 }
 
 func comparePerProject(ctx context.Context, t *work.Task, in *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
-	p := &plan{ctx: ctx, task: t}
+	p := work.NewPlan(ctx, t)
 	var judgements []work.Handle[*driftv1.Findings]
 	for i, one := range split(in) {
-		judgements = append(judgements, step(p, fmt.Sprintf("project-%d", i+1), Judge, one))
+		judgements = append(judgements, work.Step(p, fmt.Sprintf("project-%d", i+1), Judge, one))
 	}
-	if p.err != nil {
-		return work.Result[*driftv1.Findings]{}, p.err
+	if p.Err != nil {
+		return work.Result[*driftv1.Findings]{}, p.Err
 	}
 	all := &driftv1.Findings{}
 	for _, judgement := range judgements {

@@ -71,6 +71,57 @@ func (Checked_Result) EnumDescriptor() ([]byte, []int) {
 	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{6, 0}
 }
 
+type Developed_Stopped int32
+
+const (
+	Developed_STOPPED_UNSPECIFIED Developed_Stopped = 0
+	// The last round that was allowed still failed the check.
+	Developed_STOPPED_ROUND_LIMIT Developed_Stopped = 1
+	// The fix of a failed check changed nothing.
+	Developed_STOPPED_NOTHING_CHANGED Developed_Stopped = 2
+)
+
+// Enum value maps for Developed_Stopped.
+var (
+	Developed_Stopped_name = map[int32]string{
+		0: "STOPPED_UNSPECIFIED",
+		1: "STOPPED_ROUND_LIMIT",
+		2: "STOPPED_NOTHING_CHANGED",
+	}
+	Developed_Stopped_value = map[string]int32{
+		"STOPPED_UNSPECIFIED":     0,
+		"STOPPED_ROUND_LIMIT":     1,
+		"STOPPED_NOTHING_CHANGED": 2,
+	}
+)
+
+func (x Developed_Stopped) Enum() *Developed_Stopped {
+	p := new(Developed_Stopped)
+	*p = x
+	return p
+}
+
+func (x Developed_Stopped) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Developed_Stopped) Descriptor() protoreflect.EnumDescriptor {
+	return file_denden_change_v1_change_proto_enumTypes[1].Descriptor()
+}
+
+func (Developed_Stopped) Type() protoreflect.EnumType {
+	return &file_denden_change_v1_change_proto_enumTypes[1]
+}
+
+func (x Developed_Stopped) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Developed_Stopped.Descriptor instead.
+func (Developed_Stopped) EnumDescriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{13, 0}
+}
+
 // ChangeRequest is what a person asks for.
 type ChangeRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -599,6 +650,344 @@ func (x *PullRequest) GetHead() *Head {
 	return nil
 }
 
+type DevelopChangeRequest struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Request *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	// The most rounds there may be. Zero means three.
+	MaxRounds int32 `protobuf:"varint,2,opt,name=max_rounds,json=maxRounds,proto3" json:"max_rounds,omitempty"`
+	// How many rounds have ended, and what the last of them came to. Whoever asks
+	// for a change leaves these out.
+	FinishedRounds int32    `protobuf:"varint,3,opt,name=finished_rounds,json=finishedRounds,proto3" json:"finished_rounds,omitempty"`
+	LastPatch      *Patch   `protobuf:"bytes,4,opt,name=last_patch,json=lastPatch,proto3" json:"last_patch,omitempty"`
+	LastChecked    *Checked `protobuf:"bytes,5,opt,name=last_checked,json=lastChecked,proto3" json:"last_checked,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *DevelopChangeRequest) Reset() {
+	*x = DevelopChangeRequest{}
+	mi := &file_denden_change_v1_change_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DevelopChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DevelopChangeRequest) ProtoMessage() {}
+
+func (x *DevelopChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_change_v1_change_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DevelopChangeRequest.ProtoReflect.Descriptor instead.
+func (*DevelopChangeRequest) Descriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *DevelopChangeRequest) GetRequest() *ChangeRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+func (x *DevelopChangeRequest) GetMaxRounds() int32 {
+	if x != nil {
+		return x.MaxRounds
+	}
+	return 0
+}
+
+func (x *DevelopChangeRequest) GetFinishedRounds() int32 {
+	if x != nil {
+		return x.FinishedRounds
+	}
+	return 0
+}
+
+func (x *DevelopChangeRequest) GetLastPatch() *Patch {
+	if x != nil {
+		return x.LastPatch
+	}
+	return nil
+}
+
+func (x *DevelopChangeRequest) GetLastChecked() *Checked {
+	if x != nil {
+		return x.LastChecked
+	}
+	return nil
+}
+
+type WriteChangeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Request       *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WriteChangeRequest) Reset() {
+	*x = WriteChangeRequest{}
+	mi := &file_denden_change_v1_change_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WriteChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WriteChangeRequest) ProtoMessage() {}
+
+func (x *WriteChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_change_v1_change_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WriteChangeRequest.ProtoReflect.Descriptor instead.
+func (*WriteChangeRequest) Descriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *WriteChangeRequest) GetRequest() *ChangeRequest {
+	if x != nil {
+		return x.Request
+	}
+	return nil
+}
+
+type FixChangeRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Patch *Patch                 `protobuf:"bytes,1,opt,name=patch,proto3" json:"patch,omitempty"`
+	// The verdict on the head that was published for the patch.
+	Checked       *Checked `protobuf:"bytes,2,opt,name=checked,proto3" json:"checked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FixChangeRequest) Reset() {
+	*x = FixChangeRequest{}
+	mi := &file_denden_change_v1_change_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FixChangeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FixChangeRequest) ProtoMessage() {}
+
+func (x *FixChangeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_change_v1_change_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FixChangeRequest.ProtoReflect.Descriptor instead.
+func (*FixChangeRequest) Descriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *FixChangeRequest) GetPatch() *Patch {
+	if x != nil {
+		return x.Patch
+	}
+	return nil
+}
+
+func (x *FixChangeRequest) GetChecked() *Checked {
+	if x != nil {
+		return x.Checked
+	}
+	return nil
+}
+
+type NextStepRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What this round began with.
+	Develop *DevelopChangeRequest `protobuf:"bytes,1,opt,name=develop,proto3" json:"develop,omitempty"`
+	// What it came to.
+	Patch         *Patch   `protobuf:"bytes,2,opt,name=patch,proto3" json:"patch,omitempty"`
+	Checked       *Checked `protobuf:"bytes,3,opt,name=checked,proto3" json:"checked,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *NextStepRequest) Reset() {
+	*x = NextStepRequest{}
+	mi := &file_denden_change_v1_change_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *NextStepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*NextStepRequest) ProtoMessage() {}
+
+func (x *NextStepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_change_v1_change_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use NextStepRequest.ProtoReflect.Descriptor instead.
+func (*NextStepRequest) Descriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *NextStepRequest) GetDevelop() *DevelopChangeRequest {
+	if x != nil {
+		return x.Develop
+	}
+	return nil
+}
+
+func (x *NextStepRequest) GetPatch() *Patch {
+	if x != nil {
+		return x.Patch
+	}
+	return nil
+}
+
+func (x *NextStepRequest) GetChecked() *Checked {
+	if x != nil {
+		return x.Checked
+	}
+	return nil
+}
+
+// Developed is where the work on a change ended.
+type Developed struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The verdict on the last head.
+	Checked *Checked `protobuf:"bytes,1,opt,name=checked,proto3" json:"checked,omitempty"`
+	Rounds  int32    `protobuf:"varint,2,opt,name=rounds,proto3" json:"rounds,omitempty"`
+	// Types that are valid to be assigned to End:
+	//
+	//	*Developed_PullRequest
+	//	*Developed_Stopped_
+	End           isDeveloped_End `protobuf_oneof:"end"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Developed) Reset() {
+	*x = Developed{}
+	mi := &file_denden_change_v1_change_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Developed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Developed) ProtoMessage() {}
+
+func (x *Developed) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_change_v1_change_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Developed.ProtoReflect.Descriptor instead.
+func (*Developed) Descriptor() ([]byte, []int) {
+	return file_denden_change_v1_change_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *Developed) GetChecked() *Checked {
+	if x != nil {
+		return x.Checked
+	}
+	return nil
+}
+
+func (x *Developed) GetRounds() int32 {
+	if x != nil {
+		return x.Rounds
+	}
+	return 0
+}
+
+func (x *Developed) GetEnd() isDeveloped_End {
+	if x != nil {
+		return x.End
+	}
+	return nil
+}
+
+func (x *Developed) GetPullRequest() *PullRequest {
+	if x != nil {
+		if x, ok := x.End.(*Developed_PullRequest); ok {
+			return x.PullRequest
+		}
+	}
+	return nil
+}
+
+func (x *Developed) GetStopped() Developed_Stopped {
+	if x != nil {
+		if x, ok := x.End.(*Developed_Stopped_); ok {
+			return x.Stopped
+		}
+	}
+	return Developed_STOPPED_UNSPECIFIED
+}
+
+type isDeveloped_End interface {
+	isDeveloped_End()
+}
+
+type Developed_PullRequest struct {
+	PullRequest *PullRequest `protobuf:"bytes,3,opt,name=pull_request,json=pullRequest,proto3,oneof"`
+}
+
+type Developed_Stopped_ struct {
+	Stopped Developed_Stopped `protobuf:"varint,4,opt,name=stopped,proto3,enum=denden.change.v1.Developed_Stopped,oneof"`
+}
+
+func (*Developed_PullRequest) isDeveloped_End() {}
+
+func (*Developed_Stopped_) isDeveloped_End() {}
+
 var File_denden_change_v1_change_proto protoreflect.FileDescriptor
 
 const file_denden_change_v1_change_proto_rawDesc = "" +
@@ -645,8 +1034,41 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12*\n" +
-	"\x04head\x18\x03 \x01(\v2\x16.denden.change.v1.HeadR\x04head2\xa6\x02\n" +
-	"\rChangeService\x12[\n" +
+	"\x04head\x18\x03 \x01(\v2\x16.denden.change.v1.HeadR\x04head\"\x8f\x02\n" +
+	"\x14DevelopChangeRequest\x129\n" +
+	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x1d\n" +
+	"\n" +
+	"max_rounds\x18\x02 \x01(\x05R\tmaxRounds\x12'\n" +
+	"\x0ffinished_rounds\x18\x03 \x01(\x05R\x0efinishedRounds\x126\n" +
+	"\n" +
+	"last_patch\x18\x04 \x01(\v2\x17.denden.change.v1.PatchR\tlastPatch\x12<\n" +
+	"\flast_checked\x18\x05 \x01(\v2\x19.denden.change.v1.CheckedR\vlastChecked\"O\n" +
+	"\x12WriteChangeRequest\x129\n" +
+	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\"v\n" +
+	"\x10FixChangeRequest\x12-\n" +
+	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
+	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"\xb7\x01\n" +
+	"\x0fNextStepRequest\x12@\n" +
+	"\adevelop\x18\x01 \x01(\v2&.denden.change.v1.DevelopChangeRequestR\adevelop\x12-\n" +
+	"\x05patch\x18\x02 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
+	"\achecked\x18\x03 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"\xbe\x02\n" +
+	"\tDeveloped\x123\n" +
+	"\achecked\x18\x01 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12\x16\n" +
+	"\x06rounds\x18\x02 \x01(\x05R\x06rounds\x12B\n" +
+	"\fpull_request\x18\x03 \x01(\v2\x1d.denden.change.v1.PullRequestH\x00R\vpullRequest\x12?\n" +
+	"\astopped\x18\x04 \x01(\x0e2#.denden.change.v1.Developed.StoppedH\x00R\astopped\"X\n" +
+	"\aStopped\x12\x17\n" +
+	"\x13STOPPED_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13STOPPED_ROUND_LIMIT\x10\x01\x12\x1b\n" +
+	"\x17STOPPED_NOTHING_CHANGED\x10\x02B\x05\n" +
+	"\x03end2\x92\x05\n" +
+	"\rChangeService\x12a\n" +
+	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\v\xa2\xbb\x18\a\b\x01\x1a\x03\x01\x02\x04\x12X\n" +
+	"\vWriteChange\x12$.denden.change.v1.WriteChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
+	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12T\n" +
+	"\tFixChange\x12\".denden.change.v1.FixChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
+	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12W\n" +
+	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\v\xa2\xbb\x18\a\b\x01\x1a\x03\x01\x02\x04\x12[\n" +
 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
 	"\vCheckChange\x12$.denden.change.v1.CheckChangeRequest\x1a\x19.denden.change.v1.Checked\"\n" +
@@ -667,42 +1089,68 @@ func file_denden_change_v1_change_proto_rawDescGZIP() []byte {
 	return file_denden_change_v1_change_proto_rawDescData
 }
 
-var file_denden_change_v1_change_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_denden_change_v1_change_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_denden_change_v1_change_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_denden_change_v1_change_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_denden_change_v1_change_proto_goTypes = []any{
 	(Checked_Result)(0),          // 0: denden.change.v1.Checked.Result
-	(*ChangeRequest)(nil),        // 1: denden.change.v1.ChangeRequest
-	(*Repository)(nil),           // 2: denden.change.v1.Repository
-	(*Patch)(nil),                // 3: denden.change.v1.Patch
-	(*PublishChangeRequest)(nil), // 4: denden.change.v1.PublishChangeRequest
-	(*Head)(nil),                 // 5: denden.change.v1.Head
-	(*CheckChangeRequest)(nil),   // 6: denden.change.v1.CheckChangeRequest
-	(*Checked)(nil),              // 7: denden.change.v1.Checked
-	(*OpenChangeRequest)(nil),    // 8: denden.change.v1.OpenChangeRequest
-	(*PullRequest)(nil),          // 9: denden.change.v1.PullRequest
+	(Developed_Stopped)(0),       // 1: denden.change.v1.Developed.Stopped
+	(*ChangeRequest)(nil),        // 2: denden.change.v1.ChangeRequest
+	(*Repository)(nil),           // 3: denden.change.v1.Repository
+	(*Patch)(nil),                // 4: denden.change.v1.Patch
+	(*PublishChangeRequest)(nil), // 5: denden.change.v1.PublishChangeRequest
+	(*Head)(nil),                 // 6: denden.change.v1.Head
+	(*CheckChangeRequest)(nil),   // 7: denden.change.v1.CheckChangeRequest
+	(*Checked)(nil),              // 8: denden.change.v1.Checked
+	(*OpenChangeRequest)(nil),    // 9: denden.change.v1.OpenChangeRequest
+	(*PullRequest)(nil),          // 10: denden.change.v1.PullRequest
+	(*DevelopChangeRequest)(nil), // 11: denden.change.v1.DevelopChangeRequest
+	(*WriteChangeRequest)(nil),   // 12: denden.change.v1.WriteChangeRequest
+	(*FixChangeRequest)(nil),     // 13: denden.change.v1.FixChangeRequest
+	(*NextStepRequest)(nil),      // 14: denden.change.v1.NextStepRequest
+	(*Developed)(nil),            // 15: denden.change.v1.Developed
 }
 var file_denden_change_v1_change_proto_depIdxs = []int32{
-	2,  // 0: denden.change.v1.ChangeRequest.repository:type_name -> denden.change.v1.Repository
-	1,  // 1: denden.change.v1.Patch.request:type_name -> denden.change.v1.ChangeRequest
-	3,  // 2: denden.change.v1.PublishChangeRequest.patch:type_name -> denden.change.v1.Patch
-	2,  // 3: denden.change.v1.Head.repository:type_name -> denden.change.v1.Repository
-	5,  // 4: denden.change.v1.CheckChangeRequest.head:type_name -> denden.change.v1.Head
-	5,  // 5: denden.change.v1.Checked.head:type_name -> denden.change.v1.Head
+	3,  // 0: denden.change.v1.ChangeRequest.repository:type_name -> denden.change.v1.Repository
+	2,  // 1: denden.change.v1.Patch.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 2: denden.change.v1.PublishChangeRequest.patch:type_name -> denden.change.v1.Patch
+	3,  // 3: denden.change.v1.Head.repository:type_name -> denden.change.v1.Repository
+	6,  // 4: denden.change.v1.CheckChangeRequest.head:type_name -> denden.change.v1.Head
+	6,  // 5: denden.change.v1.Checked.head:type_name -> denden.change.v1.Head
 	0,  // 6: denden.change.v1.Checked.result:type_name -> denden.change.v1.Checked.Result
-	3,  // 7: denden.change.v1.OpenChangeRequest.patch:type_name -> denden.change.v1.Patch
-	7,  // 8: denden.change.v1.OpenChangeRequest.checked:type_name -> denden.change.v1.Checked
-	5,  // 9: denden.change.v1.PullRequest.head:type_name -> denden.change.v1.Head
-	4,  // 10: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
-	6,  // 11: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
-	8,  // 12: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
-	5,  // 13: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
-	7,  // 14: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
-	9,  // 15: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	4,  // 7: denden.change.v1.OpenChangeRequest.patch:type_name -> denden.change.v1.Patch
+	8,  // 8: denden.change.v1.OpenChangeRequest.checked:type_name -> denden.change.v1.Checked
+	6,  // 9: denden.change.v1.PullRequest.head:type_name -> denden.change.v1.Head
+	2,  // 10: denden.change.v1.DevelopChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 11: denden.change.v1.DevelopChangeRequest.last_patch:type_name -> denden.change.v1.Patch
+	8,  // 12: denden.change.v1.DevelopChangeRequest.last_checked:type_name -> denden.change.v1.Checked
+	2,  // 13: denden.change.v1.WriteChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 14: denden.change.v1.FixChangeRequest.patch:type_name -> denden.change.v1.Patch
+	8,  // 15: denden.change.v1.FixChangeRequest.checked:type_name -> denden.change.v1.Checked
+	11, // 16: denden.change.v1.NextStepRequest.develop:type_name -> denden.change.v1.DevelopChangeRequest
+	4,  // 17: denden.change.v1.NextStepRequest.patch:type_name -> denden.change.v1.Patch
+	8,  // 18: denden.change.v1.NextStepRequest.checked:type_name -> denden.change.v1.Checked
+	8,  // 19: denden.change.v1.Developed.checked:type_name -> denden.change.v1.Checked
+	10, // 20: denden.change.v1.Developed.pull_request:type_name -> denden.change.v1.PullRequest
+	1,  // 21: denden.change.v1.Developed.stopped:type_name -> denden.change.v1.Developed.Stopped
+	11, // 22: denden.change.v1.ChangeService.DevelopChange:input_type -> denden.change.v1.DevelopChangeRequest
+	12, // 23: denden.change.v1.ChangeService.WriteChange:input_type -> denden.change.v1.WriteChangeRequest
+	13, // 24: denden.change.v1.ChangeService.FixChange:input_type -> denden.change.v1.FixChangeRequest
+	14, // 25: denden.change.v1.ChangeService.NextStep:input_type -> denden.change.v1.NextStepRequest
+	5,  // 26: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
+	7,  // 27: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
+	9,  // 28: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
+	15, // 29: denden.change.v1.ChangeService.DevelopChange:output_type -> denden.change.v1.Developed
+	4,  // 30: denden.change.v1.ChangeService.WriteChange:output_type -> denden.change.v1.Patch
+	4,  // 31: denden.change.v1.ChangeService.FixChange:output_type -> denden.change.v1.Patch
+	15, // 32: denden.change.v1.ChangeService.NextStep:output_type -> denden.change.v1.Developed
+	6,  // 33: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
+	8,  // 34: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
+	10, // 35: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
+	29, // [29:36] is the sub-list for method output_type
+	22, // [22:29] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_denden_change_v1_change_proto_init() }
@@ -710,13 +1158,17 @@ func file_denden_change_v1_change_proto_init() {
 	if File_denden_change_v1_change_proto != nil {
 		return
 	}
+	file_denden_change_v1_change_proto_msgTypes[13].OneofWrappers = []any{
+		(*Developed_PullRequest)(nil),
+		(*Developed_Stopped_)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_change_v1_change_proto_rawDesc), len(file_denden_change_v1_change_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   9,
+			NumEnums:      2,
+			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

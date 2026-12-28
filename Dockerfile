@@ -19,6 +19,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 
 # A worker that can also ask Claude, through an unmodified Claude Code.
 FROM node:22-slim AS claude
+# The writer keeps the files that it changes in a workspace of git.
+RUN apt-get update && apt-get install --yes --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 RUN npm install --global @anthropic-ai/claude-code@2.1.358 && npm cache clean --force
 ENV DISABLE_AUTOUPDATER=1
 # Without these, the worker could not download repositories.

@@ -88,10 +88,40 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 					others++
 				}
 			}
-			if slices.Sort(compares); !slices.Equal(compares, want) || others != 5 {
-				t.Errorf("the worker offers %q and %d others, want %q and 5", compares, others, want)
+			if slices.Sort(compares); !slices.Equal(compares, want) || others != 7 {
+				t.Errorf("the worker offers %q and %d others, want %q and 7", compares, others, want)
 			}
 		})
+	}
+}
+
+func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	offers := make(chan []*taskv1.Offer, 1)
+	url := scheduler{offered: func(o []*taskv1.Offer) {
+		select {
+		case offers <- o:
+		default:
+		}
+		stop()
+	}}.start(t)
+
+	code := app.Run(ctx, []string{"work"}, environment(map[string]string{
+		config.ServerURL: url, config.Write: "claude", config.ClaudeModel: "haiku",
+	}), &bytes.Buffer{}, &bytes.Buffer{})
+
+	if code != 0 {
+		t.Errorf("exit code is %d, want 0", code)
+	}
+	var got []string
+	for _, o := range <-offers {
+		got = append(got, o.Contract[strings.LastIndex(o.Contract, ".")+1:]+" by "+o.Implementation)
+	}
+	slices.Sort(got)
+	if want := []string{"FixChange by claude-code/haiku", "WriteChange by claude-code/haiku"}; !slices.Equal(got, want) {
+		t.Errorf("the worker offers %q, want %q", got, want)
 	}
 }
 

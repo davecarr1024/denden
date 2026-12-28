@@ -113,7 +113,7 @@ func TestExecutionTellsWhoWorksFromWhoWentSilent(t *testing.T) {
 
 func TestManyViewsAreCutShort(t *testing.T) {
 	t.Parallel()
-	for views, want := range map[int]string{200: "<dd>200</dd>", 201: "<dd>200&#43;</dd>"} {
+	for views, want := range map[int]string{200: "<dd>200</dd>", 201: "<dd>201</dd>"} {
 		api := around(&flaky{})
 		api.Views = stored{call: func() error { return nil }, views: views}
 		get := func(path string) string {
@@ -125,7 +125,7 @@ func TestManyViewsAreCutShort(t *testing.T) {
 			t.Errorf("with %d views, the overview does not show %s:\n%s", views, want, body)
 		}
 		body := get("/views")
-		if rows := strings.Count(body, "data-view="); rows != 200 || strings.Contains(body, "Only the latest") != (views > 200) {
+		if rows := strings.Count(body, "data-view="); rows != 200 || strings.Contains(body, "Only the latest 200 of 201 are shown.") != (views > 200) {
 			t.Errorf("with %d views, the table has %d rows, want 200 and the rest mentioned", views, rows)
 		}
 	}

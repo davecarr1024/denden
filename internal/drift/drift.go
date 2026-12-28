@@ -73,46 +73,30 @@ func PublicGitHub() GitHub {
 	}
 }
 
-// plan submits the steps of a larger piece of work. After a step that could not
-// be submitted, it submits nothing more and keeps the error.
-type plan struct {
-	ctx  context.Context //nolint:containedctx // A plan lives only as long as the call that makes it.
-	task *work.Task
-	err  error
-}
-
-func step[In, Out proto.Message](p *plan, key string, c contract.Contract[In, Out], in In, bindings ...work.Binding) work.Handle[Out] {
-	var h work.Handle[Out]
-	if p.err == nil {
-		h, p.err = work.Submit(p.ctx, p.task, key, c, in, bindings...)
-	}
-	return h
-}
-
 // checkDrift plans the work and hands off to its last step, so nothing has to
 // stay alive while a person decides.
 func checkDrift(ctx context.Context, t *work.Task, in *driftv1.CheckDriftRequest) (work.Result[*driftv1.Report], error) {
-	p := &plan{ctx: ctx, task: t}
+	p := work.NewPlan(ctx, t)
 	if len(in.Projects) == 0 {
-		p.err = &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "there are no projects to check"}
+		p.Err = &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "there are no projects to check"}
 	}
 	var names []string
 	var evidence []work.Binding
 	for i, project := range in.Projects {
 		names = append(names, project.Name)
-		facts := step(p, fmt.Sprintf("facts-%d", i+1), ExtractFacts, &driftv1.ExtractFactsRequest{Repository: project})
+		facts := work.Step(p, fmt.Sprintf("facts-%d", i+1), ExtractFacts, &driftv1.ExtractFactsRequest{Repository: project})
 		evidence = append(evidence, work.Bind("facts", facts))
 	}
-	claims := step(p, "claims", ExtractClaims, &driftv1.ExtractClaimsRequest{Record: in.Record, Projects: names})
+	claims := work.Step(p, "claims", ExtractClaims, &driftv1.ExtractClaimsRequest{Record: in.Record, Projects: names})
 	evidence = append(evidence, work.Bind("claims", claims))
 
-	remembered := step(p, "remember", Remember, &driftv1.RememberRequest{}, evidence...)
-	findings := step(p, "compare", Compare, &driftv1.CompareRequest{}, evidence...)
-	choice := step(p, "choose", Choose, &driftv1.ChooseRequest{}, work.Bind("findings", findings))
-	report := step(p, "report", WriteReport, &driftv1.WriteReportRequest{},
+	remembered := work.Step(p, "remember", Remember, &driftv1.RememberRequest{}, evidence...)
+	findings := work.Step(p, "compare", Compare, &driftv1.CompareRequest{}, evidence...)
+	choice := work.Step(p, "choose", Choose, &driftv1.ChooseRequest{}, work.Bind("findings", findings))
+	report := work.Step(p, "report", WriteReport, &driftv1.WriteReportRequest{},
 		work.Bind("findings", findings), work.Bind("choice", choice), work.Bind("evidence", remembered),
 		work.Bind("claims", claims))
-	return work.HandOff(report, p.err)
+	return work.HandOff(report, p.Err)
 }
 
 // statusDocuments are the files in which a project describes its own status.

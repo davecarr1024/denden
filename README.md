@@ -58,6 +58,9 @@ scripts/den.sh up               # start it, or upgrade it to the newest main
 scripts/den.sh backup           # store everything in it, and print where
 scripts/den.sh check            # prove that the newest backup can be restored
 scripts/den.sh restore BACKUP   # make Den what it was, or a new Den
+scripts/den.sh login claude     # let Den write changes with your Claude plan
+scripts/den.sh logout claude    # stop that, and forget the login
+scripts/den.sh budget DOLLARS   # what Den may spend in a month, plans aside
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless

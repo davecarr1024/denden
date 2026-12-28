@@ -4,7 +4,9 @@ package postgres
 import (
 	"context"
 	"errors"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -27,4 +29,19 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	config.ConnConfig.RuntimeParams["default_transaction_isolation"] = "read committed"
 	config.ConnConfig.RuntimeParams["idle_in_transaction_session_timeout"] = idleLimit
 	return pgxpool.NewWithConfig(ctx, config)
+}
+
+// Read runs a function on the database as it was at one moment, and gives it the
+// database's time then. The clocks of servers may differ.
+func Read(ctx context.Context, pool *pgxpool.Pool, read func(pgx.Tx, time.Time) error) error {
+	// At this level, everything is read as it was at the first statement.
+	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	return pgx.BeginTxFunc(ctx, pool, snapshot, func(tx pgx.Tx) error {
+		var at time.Time
+		err := tx.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&at)
+		if err == nil {
+			err = read(tx, at)
+		}
+		return err
+	})
 }

@@ -29,6 +29,7 @@ import (
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/httpserver"
@@ -172,14 +173,25 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	if err != nil {
 		return err
 	}
-	compare, err := comparing(cfg)
-	if err != nil {
-		return err
-	}
 	client := &http.Client{Timeout: requestTimeout}
-	implementations = slices.Concat(implementations, compare,
-		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
-	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
+	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL)
+	var worker *work.Worker
+	switch cfg.Write {
+	case "claude":
+		// Apart from everything else, because its model reads hostile text.
+		model := claudeCode(cfg)
+		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}.Implementations()...)
+		worker.Slots = 1
+	case "none":
+		compare, err := comparing(cfg)
+		if err != nil {
+			return err
+		}
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
+			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))...)
+	default:
+		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
+	}
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
@@ -212,6 +224,10 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	return nil
 }
 
+func claudeCode(cfg config.Worker) claude.CLI {
+	return claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget}
+}
+
 // comparing returns how a worker compares claims with facts.
 func comparing(cfg config.Worker) ([]work.Implementation, error) {
 	method, perProject := strings.CutSuffix(cfg.Compare, "-per-project")
@@ -220,7 +236,7 @@ func comparing(cfg config.Worker) ([]work.Implementation, error) {
 	case "rules":
 		by = drift.ByRules()
 	case "claude":
-		by = drift.ByModel(claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget}).OnQuota(cfg.ClaudeQuota)
+		by = drift.ByModel(claudeCode(cfg)).OnQuota(cfg.ClaudeQuota)
 	default:
 		if cfg.Compare == "none" {
 			return nil, nil

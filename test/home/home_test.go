@@ -331,6 +331,7 @@ func TestDenKeepsEverything(t *testing.T) {
 		return nil
 	})
 	h.expectVersion(first)
+	h.startsAWriter(first)
 	// A backup scheduled under the old name must find the same installation.
 	out, err := h.try("scripts/home.sh", "backup")
 	if err != nil {
@@ -362,10 +363,65 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.sql("SELECT * FROM more")
 		h.script("up", next) // Starting the same version again changes nothing.
 		h.expectVersion(next)
+		h.expectWriter(next)
 		h.buildsAgain(next)
 		h.failAtHome(next, backup)
 		h.expectVersion(first)
+		h.expectWriter(first)
+		h.script("logout", "claude")
+		h.script("up")
+		if left := h.docker("ps", "--all", "--quiet", "--filter", "name=^"+h.project+"-writer-"); left != "" {
+			t.Errorf("a writer is left without a login: %s", left)
+		}
 	})
+}
+
+const login = "sk-ant-oat01-test-only"
+
+// startsAWriter gives Den a login, which no server ever sees because there is
+// nothing to write, and a budget for each month.
+func (h *home) startsAWriter(commit string) {
+	h.t.Helper()
+	h.refused("say whose login", "login")
+	h.refused("say whose login", "login", "nobody")
+	h.refused("say how many dollars", "budget", "lots")
+	give := func(token string) (string, error) {
+		return h.try("bash", "-c", `printf '%s\n' "$0" | scripts/den.sh login claude`, token)
+	}
+	if out, err := give("sk-ant-api03-" + strings.Repeat("x", 90)); err == nil || !strings.Contains(out, "not a whole token of a Claude plan") {
+		h.t.Fatalf("a key that bills money gave %v:\n%s", err, out)
+	}
+	out, err := give(login + strings.Repeat("x", 90))
+	if err != nil || strings.Contains(out, login) {
+		h.t.Fatalf("login = %v, and must not show the token:\n%s", err, out)
+	}
+	h.script("budget", "12.50")
+	h.expectWriter(commit)
+}
+
+// expectWriter expects that Den still has its writer, the login of that alone, and
+// its budget.
+func (h *home) expectWriter(commit string) {
+	h.t.Helper()
+	inspect := func(service, format string) string {
+		return h.docker("inspect", "--format", format, h.project+"-"+service+"-1")
+	}
+	const settings = "{{json .Config.Env}}"
+	got := strings.TrimSpace(inspect("writer", "{{.Config.Image}} {{.State.Running}} {{.HostConfig.RestartPolicy.Name}}"))
+	if want := "denden:home-" + commit + "-claude true always"; got != want {
+		h.t.Errorf("the writer is %q, want %q", got, want)
+	}
+	if env := inspect("writer", settings); !strings.Contains(env, login) || !strings.Contains(env, "DENDEN_WRITE=claude") {
+		h.t.Error("the writer does not have its login and its job")
+	}
+	for _, service := range []string{"server", "worker"} {
+		if strings.Contains(inspect(service, settings), login) {
+			h.t.Errorf("the %s has the writer's login", service)
+		}
+	}
+	if env := inspect("server", settings); !strings.Contains(env, `"DENDEN_MONTHLY_BUDGET=12.50"`) {
+		h.t.Errorf("the server lost its budget: %s", env)
+	}
 }
 
 // buildsAgain replaces the image of Den's version by one as an older script built

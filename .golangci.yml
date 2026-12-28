@@ -1,6 +1,6 @@
 version: "2"
 run:
-  build-tags: [integration, cluster]
+  build-tags: [integration, cluster, claudecode]
 linters:
   default: standard
   enable:

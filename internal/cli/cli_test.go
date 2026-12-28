@@ -17,11 +17,13 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/config"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/drifttest"
@@ -262,6 +264,11 @@ func TestMistakesAreExplained(t *testing.T) {
 		{"drift -cap 2000 dave/record dave/planes", "the cap must be from 0 to 1000 dollars"},
 		{"drift dave/record dave/.github", "is not a repository"},
 		{"drift dave/record", cli.ErrUsage.Error()},
+		{"change dave/planes", cli.ErrUsage.Error()},
+		{"change -cap 5 -rounds -1 dave/planes fold", cli.ErrUsage.Error()},
+		{"change dave/planes fold", "say with -cap how many dollars"},
+		{"change -cap -1 dave/planes fold", "the cap must be from 0 to 1000 dollars"},
+		{"change -cap 5 dave/missing fold", "find the newest commit of dave/missing: GitHub answered 404"},
 		{"tasks please", cli.ErrUsage.Error()},
 		{"nonsense", cli.ErrUsage.Error()},
 	} {
@@ -282,6 +289,37 @@ func TestDriftReportsThatGitHubDoesNotAnswer(t *testing.T) {
 	c.cli.GitHub.API = "http://127.0.0.1:1"
 	if _, err := c.try("drift", "dave/record", "dave/planes"); err == nil || !strings.Contains(err.Error(), "find the newest commit of dave/record") {
 		t.Errorf("error = %v, want it to name what was asked", err)
+	}
+}
+
+func TestAPersonAsksForAChange(t *testing.T) {
+	t.Parallel()
+	c := open(t)
+	c.work(develop.Implementations()...)
+	c.cli.Tasks = &forgetful{TaskServiceClient: c.server.Tasks}
+	ask := []string{"-cap", "5", "-rounds", "2", "-may-change", "a_test.go", "-may-change", "b_test.go", "-key", "fold"}
+
+	_, err := c.try("change", append(ask, "dave/planes", "fold it better")...)
+	if want := "the same command with -key fold and dave/planes@" + newest; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("the error is %v, want %q", err, want)
+	}
+	if out := c.run("change", append(ask, "dave/planes@"+newest, "fold it better")...); out != "started fold\n" {
+		t.Errorf("change said %q", out)
+	}
+	c.until("fold/write", "task", "fold")
+	response, err := c.server.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "fold"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := &changev1.DevelopChangeRequest{}
+	if err := response.Msg.Task.CompleteInput.UnmarshalTo(got); err != nil {
+		t.Fatal(err)
+	}
+	want := &changev1.DevelopChangeRequest{MaxRounds: 2, Request: &changev1.ChangeRequest{
+		Repository: &changev1.Repository{Name: "dave/planes", Commit: newest}, Text: "fold it better", MayChange: []string{"a_test.go", "b_test.go"},
+	}}
+	if !proto.Equal(got, want) {
+		t.Errorf("the request is %v, want %v", got, want)
 	}
 }
 

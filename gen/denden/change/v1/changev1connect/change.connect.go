@@ -33,6 +33,16 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
+	// ChangeServiceDevelopChangeProcedure is the fully-qualified name of the ChangeService's
+	// DevelopChange RPC.
+	ChangeServiceDevelopChangeProcedure = "/denden.change.v1.ChangeService/DevelopChange"
+	// ChangeServiceWriteChangeProcedure is the fully-qualified name of the ChangeService's WriteChange
+	// RPC.
+	ChangeServiceWriteChangeProcedure = "/denden.change.v1.ChangeService/WriteChange"
+	// ChangeServiceFixChangeProcedure is the fully-qualified name of the ChangeService's FixChange RPC.
+	ChangeServiceFixChangeProcedure = "/denden.change.v1.ChangeService/FixChange"
+	// ChangeServiceNextStepProcedure is the fully-qualified name of the ChangeService's NextStep RPC.
+	ChangeServiceNextStepProcedure = "/denden.change.v1.ChangeService/NextStep"
 	// ChangeServicePublishChangeProcedure is the fully-qualified name of the ChangeService's
 	// PublishChange RPC.
 	ChangeServicePublishChangeProcedure = "/denden.change.v1.ChangeService/PublishChange"
@@ -46,6 +56,27 @@ const (
 
 // ChangeServiceClient is a client for the denden.change.v1.ChangeService service.
 type ChangeServiceClient interface {
+	// DevelopChange goes from a request to an open pull request whose head passed
+	// the check, or says why it stopped. It works in rounds: write or fix, publish,
+	// and check.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
+	// WriteChange makes a patch that does what a request asks for.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
+	// FixChange goes on from a patch whose head failed the check. It returns the
+	// whole change against the same base, and the same patch again if it found
+	// nothing to do.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
+	// NextStep ends a round: it opens the pull request, starts another round, or
+	// stops.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
 	// PublishChange makes one commit of a patch on its base, and has GitHub check
 	// it. The commit depends on the patch alone, so asking again gives the same
 	// head. A patch that does not apply, or changes what it may not, fails.
@@ -71,6 +102,30 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	changeServiceMethods := v1.File_denden_change_v1_change_proto.Services().ByName("ChangeService").Methods()
 	return &changeServiceClient{
+		developChange: connect.NewClient[v1.DevelopChangeRequest, v1.Developed](
+			httpClient,
+			baseURL+ChangeServiceDevelopChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("DevelopChange")),
+			connect.WithClientOptions(opts...),
+		),
+		writeChange: connect.NewClient[v1.WriteChangeRequest, v1.Patch](
+			httpClient,
+			baseURL+ChangeServiceWriteChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("WriteChange")),
+			connect.WithClientOptions(opts...),
+		),
+		fixChange: connect.NewClient[v1.FixChangeRequest, v1.Patch](
+			httpClient,
+			baseURL+ChangeServiceFixChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("FixChange")),
+			connect.WithClientOptions(opts...),
+		),
+		nextStep: connect.NewClient[v1.NextStepRequest, v1.Developed](
+			httpClient,
+			baseURL+ChangeServiceNextStepProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("NextStep")),
+			connect.WithClientOptions(opts...),
+		),
 		publishChange: connect.NewClient[v1.PublishChangeRequest, v1.Head](
 			httpClient,
 			baseURL+ChangeServicePublishChangeProcedure,
@@ -94,9 +149,33 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // changeServiceClient implements ChangeServiceClient.
 type changeServiceClient struct {
+	developChange *connect.Client[v1.DevelopChangeRequest, v1.Developed]
+	writeChange   *connect.Client[v1.WriteChangeRequest, v1.Patch]
+	fixChange     *connect.Client[v1.FixChangeRequest, v1.Patch]
+	nextStep      *connect.Client[v1.NextStepRequest, v1.Developed]
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
+}
+
+// DevelopChange calls denden.change.v1.ChangeService.DevelopChange.
+func (c *changeServiceClient) DevelopChange(ctx context.Context, req *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error) {
+	return c.developChange.CallUnary(ctx, req)
+}
+
+// WriteChange calls denden.change.v1.ChangeService.WriteChange.
+func (c *changeServiceClient) WriteChange(ctx context.Context, req *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error) {
+	return c.writeChange.CallUnary(ctx, req)
+}
+
+// FixChange calls denden.change.v1.ChangeService.FixChange.
+func (c *changeServiceClient) FixChange(ctx context.Context, req *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error) {
+	return c.fixChange.CallUnary(ctx, req)
+}
+
+// NextStep calls denden.change.v1.ChangeService.NextStep.
+func (c *changeServiceClient) NextStep(ctx context.Context, req *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error) {
+	return c.nextStep.CallUnary(ctx, req)
 }
 
 // PublishChange calls denden.change.v1.ChangeService.PublishChange.
@@ -116,6 +195,27 @@ func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Reque
 
 // ChangeServiceHandler is an implementation of the denden.change.v1.ChangeService service.
 type ChangeServiceHandler interface {
+	// DevelopChange goes from a request to an open pull request whose head passed
+	// the check, or says why it stopped. It works in rounds: write or fix, publish,
+	// and check.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
+	// WriteChange makes a patch that does what a request asks for.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
+	// FixChange goes on from a patch whose head failed the check. It returns the
+	// whole change against the same base, and the same patch again if it found
+	// nothing to do.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
+	// NextStep ends a round: it opens the pull request, starts another round, or
+	// stops.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
 	// PublishChange makes one commit of a patch on its base, and has GitHub check
 	// it. The commit depends on the patch alone, so asking again gives the same
 	// head. A patch that does not apply, or changes what it may not, fails.
@@ -137,6 +237,30 @@ type ChangeServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	changeServiceMethods := v1.File_denden_change_v1_change_proto.Services().ByName("ChangeService").Methods()
+	changeServiceDevelopChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceDevelopChangeProcedure,
+		svc.DevelopChange,
+		connect.WithSchema(changeServiceMethods.ByName("DevelopChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	changeServiceWriteChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceWriteChangeProcedure,
+		svc.WriteChange,
+		connect.WithSchema(changeServiceMethods.ByName("WriteChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	changeServiceFixChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceFixChangeProcedure,
+		svc.FixChange,
+		connect.WithSchema(changeServiceMethods.ByName("FixChange")),
+		connect.WithHandlerOptions(opts...),
+	)
+	changeServiceNextStepHandler := connect.NewUnaryHandler(
+		ChangeServiceNextStepProcedure,
+		svc.NextStep,
+		connect.WithSchema(changeServiceMethods.ByName("NextStep")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServicePublishChangeHandler := connect.NewUnaryHandler(
 		ChangeServicePublishChangeProcedure,
 		svc.PublishChange,
@@ -157,6 +281,14 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/denden.change.v1.ChangeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
+		case ChangeServiceDevelopChangeProcedure:
+			changeServiceDevelopChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceWriteChangeProcedure:
+			changeServiceWriteChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceFixChangeProcedure:
+			changeServiceFixChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceNextStepProcedure:
+			changeServiceNextStepHandler.ServeHTTP(w, r)
 		case ChangeServicePublishChangeProcedure:
 			changeServicePublishChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceCheckChangeProcedure:
@@ -171,6 +303,22 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 
 // UnimplementedChangeServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedChangeServiceHandler struct{}
+
+func (UnimplementedChangeServiceHandler) DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.DevelopChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.WriteChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.FixChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.NextStep is not implemented"))
+}
 
 func (UnimplementedChangeServiceHandler) PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.PublishChange is not implemented"))
