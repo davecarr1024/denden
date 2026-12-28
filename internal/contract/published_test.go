@@ -1,4 +1,4 @@
-// The list in published-contracts.txt holds a hash of every published version of every
+// The list in published-contracts.txt, at listPath, holds a hash of every published version of every
 // contract. A published version never changes: one test compares the list with
 // the code, and another with the list on main. Rules written in Go, such as
 // those added by Promising, are not covered, nor is what an Any field holds.
@@ -38,9 +38,9 @@ import (
 )
 
 const (
-	listFile = "published-contracts.txt"
-	// The list has this one path, on main and in every proposed tree.
-	listPath = "internal/contract/" + listFile
+	// The list has this one path in the repository, on main and in every proposed
+	// tree. Changing it switches the comparison with main off for one landing.
+	listPath = "internal/contract/published-contracts.txt"
 	mainRef  = "refs/remotes/origin/main"
 	// Contracts in these packages are for tests, and are never published.
 	testingPrefix = "denden.testing."
@@ -271,15 +271,20 @@ func listOn(dir, ref string) (string, error) {
 	return git(dir, "show", ref+":"+listPath)
 }
 
-// readList reads the list of the proposed tree. A symlink would read the same,
-// but then main would hold no list at listPath.
-func readList(path string) (string, error) {
+// readList reads the list of the proposed tree that holds dir. A symlink would
+// read the same, but then main would hold no list at listPath.
+func readList(dir string) (string, error) {
+	root, err := git(dir, "rev-parse", "--show-toplevel")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(strings.TrimSuffix(root, "\n"), listPath)
 	info, err := os.Lstat(path)
 	if err != nil {
 		return "", err
 	}
 	if !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%s must be a regular file, at %s", path, listPath)
+		return "", fmt.Errorf("%s must be a regular file", listPath)
 	}
 	text, err := os.ReadFile(path)
 	return string(text), err
@@ -287,9 +292,9 @@ func readList(path string) (string, error) {
 
 func listInTree(t *testing.T) map[string]string {
 	t.Helper()
-	text, err := readList(listFile)
+	text, err := readList(".")
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("cannot read the list at %s: %v", listPath, err)
 	}
 	entries, err := parseList(text)
 	if err != nil {
@@ -376,7 +381,7 @@ func TestPublishedVersionsAreAsOnMain(t *testing.T) {
 	}
 	published, err := parseList(text)
 	if err != nil {
-		t.Fatalf("%s on main: %v", listFile, err)
+		t.Fatalf("%s on main: %v", listPath, err)
 	}
 	for _, broken := range brokenPromises(published, listInTree(t), contractsInCode(t)) {
 		t.Error(broken)
@@ -440,25 +445,38 @@ func TestListOnMain(t *testing.T) {
 	run("init", "--quiet")
 	run("commit", "--quiet", "--allow-empty", "--message", "before the list")
 	expectList("")
+	// A list beside the test, as after moving the package, is not the list.
+	beside := filepath.Join(dir, "internal", "moved")
 	full := filepath.Join(dir, listPath)
-	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
+	for _, path := range []string{beside, filepath.Dir(full)} {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	moved := filepath.Join(beside, filepath.Base(listPath))
+	if err := os.WriteFile(moved, []byte("a.B 1 x\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(full, []byte("a.B 1 x\n"), 0o600); err != nil {
+	_, err := readList(beside)
+	expectError(t, err, listPath)
+
+	if err := os.Symlink(moved, full); err != nil {
 		t.Fatal(err)
+	}
+	_, err = readList(beside)
+	expectError(t, err, listPath+" must be a regular file")
+
+	if err := os.Rename(moved, full); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readList(beside); err != nil || got != "a.B 1 x\n" {
+		t.Errorf("got %q, %v", got, err)
 	}
 	run("add", "--all")
 	run("commit", "--quiet", "--message", "the list")
 	expectList("a.B 1 x\n")
-	_, err := listOn(dir, mainRef)
+	_, err = listOn(dir, mainRef)
 	expectError(t, err, mainRef)
-
-	link := filepath.Join(dir, "link")
-	if err := os.Symlink(full, link); err != nil {
-		t.Fatal(err)
-	}
-	_, err = readList(link)
-	expectError(t, err, "must be a regular file")
 }
 
 func TestGitIgnoresGitVariables(t *testing.T) {
