@@ -29,6 +29,9 @@ const (
 	Effect_EFFECT_READ_NETWORK    Effect = 1
 	Effect_EFFECT_SPEND_MONEY     Effect = 2
 	Effect_EFFECT_WRITE_KNOWLEDGE Effect = 3
+	// The implementation may make branches and pull requests on GitHub. It may
+	// never write to main.
+	Effect_EFFECT_PUBLISH_CHANGE Effect = 4
 )
 
 // Enum value maps for Effect.
@@ -38,12 +41,14 @@ var (
 		1: "EFFECT_READ_NETWORK",
 		2: "EFFECT_SPEND_MONEY",
 		3: "EFFECT_WRITE_KNOWLEDGE",
+		4: "EFFECT_PUBLISH_CHANGE",
 	}
 	Effect_value = map[string]int32{
 		"EFFECT_UNSPECIFIED":     0,
 		"EFFECT_READ_NETWORK":    1,
 		"EFFECT_SPEND_MONEY":     2,
 		"EFFECT_WRITE_KNOWLEDGE": 3,
+		"EFFECT_PUBLISH_CHANGE":  4,
 	}
 )
 
@@ -167,12 +172,13 @@ const file_denden_contract_v1_contract_proto_rawDesc = "" +
 	"\bContract\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x1a\n" +
 	"\breusable\x18\x02 \x01(\bR\breusable\x124\n" +
-	"\aeffects\x18\x03 \x03(\x0e2\x1a.denden.contract.v1.EffectR\aeffects*m\n" +
+	"\aeffects\x18\x03 \x03(\x0e2\x1a.denden.contract.v1.EffectR\aeffects*\x88\x01\n" +
 	"\x06Effect\x12\x16\n" +
 	"\x12EFFECT_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13EFFECT_READ_NETWORK\x10\x01\x12\x16\n" +
 	"\x12EFFECT_SPEND_MONEY\x10\x02\x12\x1a\n" +
-	"\x16EFFECT_WRITE_KNOWLEDGE\x10\x03:Z\n" +
+	"\x16EFFECT_WRITE_KNOWLEDGE\x10\x03\x12\x19\n" +
+	"\x15EFFECT_PUBLISH_CHANGE\x10\x04:Z\n" +
 	"\bcontract\x12\x1e.google.protobuf.MethodOptions\x18\xb4\x87\x03 \x01(\v2\x1c.denden.contract.v1.ContractR\bcontractBBZ@github.com/davecarr1024/denden/gen/denden/contract/v1;contractv1b\x06proto3"
 
 var (
