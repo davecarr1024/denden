@@ -22,7 +22,7 @@
 {{template "more" .More}}
 {{end}}
 
-{{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
+{{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request{{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
 
 {{define "execution"}}
 <h1>Workers</h1>
