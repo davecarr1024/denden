@@ -12,8 +12,15 @@ import (
 
 	"connectrpc.com/connect"
 
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -79,6 +86,35 @@ func TestServeFreesTheTasksOfSilentWorkers(t *testing.T) {
 	}
 }
 
+func TestServeKeepsAWorkersJobForWorkers(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+	server.WaitReady()
+	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, server.URL)
+	items := knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, server.URL)
+	views := viewv1connect.NewViewServiceClient(http.DefaultClient, server.URL)
+	readings := planv1connect.NewPlanServiceClient(http.DefaultClient, server.URL)
+
+	_, submitErr := tasks.Submit(t.Context(), connect.NewRequest(tt.Look("rail").Request("job", nil)))
+	_, listErr := tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{}))
+	_, claimErr := tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{}))
+	_, putErr := items.PutVersion(t.Context(), connect.NewRequest(&knowledgev1.PutVersionRequest{}))
+	_, viewErr := views.PutView(t.Context(), connect.NewRequest(&viewv1.PutViewRequest{}))
+	_, readingErr := readings.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{}))
+
+	if submitErr != nil || listErr != nil {
+		t.Errorf("submit = %v and list = %v, want both open to everyone", submitErr, listErr)
+	}
+	for name, err := range map[string]error{"claim": claimErr, "put version": putErr, "put view": viewErr, "report reading": readingErr} {
+		if connect.CodeOf(err) != connect.CodeUnauthenticated {
+			t.Errorf("%s without the secret = %v, want a refusal", name, err)
+		}
+	}
+	if strings.Contains(server.Logs.String(), servertest.Secret) {
+		t.Error("the server logs its secret")
+	}
+}
+
 func TestServeShowsItsTasksAndRefusesOtherNames(t *testing.T) {
 	t.Parallel()
 	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), env{config.HumanContracts: review, config.ServerNames: "home"})
@@ -126,7 +162,7 @@ func TestWorkFulfilsTasksUntilItIsStopped(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	logs, exited := &servertest.Logs{}, make(chan int, 1)
 	go func() {
-		exited <- app.Run(ctx, []string{"work"}, func(key string) string { return settings[key] }, logs, logs, answer)
+		exited <- app.Run(ctx, []string{"work"}, environment(settings), logs, logs, answer)
 	}()
 	submit(t, server, "job", tt.Look("rail"))
 

@@ -28,6 +28,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/ask"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/claude"
 	"github.com/davecarr1024/denden/internal/cli"
@@ -45,6 +46,7 @@ import (
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
+	"github.com/davecarr1024/denden/internal/runas"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/strictjson"
 	"github.com/davecarr1024/denden/internal/view"
@@ -161,6 +163,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	if err != nil {
 		return err
 	}
+	secret, err := config.LoadWorkerSecret(getenv)
+	if err != nil {
+		return err
+	}
 	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return err
@@ -180,7 +186,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), strictjson.Handler())
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), strictjson.Handler(), authority.Require(secret))
 	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
@@ -207,12 +213,24 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	if err != nil {
 		return err
 	}
-	client := &http.Client{Timeout: requestTimeout}
-	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL)
+	secret, err := config.LoadWorkerSecret(getenv)
+	if err != nil {
+		return err
+	}
+	// Before anything else is started, such as a model's program.
+	if name := getenv(config.RunAs); name != "" {
+		if err := runas.Become(name); err != nil {
+			return err
+		}
+	} else if cfg.Write != "none" || cfg.Review != "none" || strings.HasPrefix(cfg.Compare, "claude") {
+		log.WarnContext(ctx, "a model's program could read this worker's secret, because "+config.RunAs+" is not set")
+	}
+	client, asWorker := &http.Client{Timeout: requestTimeout}, authority.Show(secret)
+	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, asWorker)
 	var worker *work.Worker
 	// watch keeps a reading fresh while the worker runs.
 	watch := func(context.Context) {}
-	readings := reporting{planv1connect.NewPlanServiceClient(client, cfg.ServerURL), log}
+	readings := reporting{planv1connect.NewPlanServiceClient(client, cfg.ServerURL, asWorker), log}
 	switch cfg.Write {
 	case "claude":
 		if cfg.Review != "none" {
@@ -242,7 +260,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			return err
 		}
 		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
-			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))...)
+			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
 	}
@@ -262,8 +280,12 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	if err != nil {
 		return err
 	}
+	secret, err := config.LoadWorkerSecret(getenv)
+	if err != nil {
+		return err
+	}
 	client := &http.Client{Timeout: requestTimeout}
-	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL)
+	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	worker := work.NewWorker(cfg.Name, tasks, log,
 		publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())

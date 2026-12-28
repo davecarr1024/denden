@@ -14,6 +14,8 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 )
@@ -21,6 +23,9 @@ import (
 // client's timeout is longer than the 2s a server may take to decide that its
 // database is gone.
 var client = &http.Client{Timeout: 5 * time.Second}
+
+// asWorker shows the secret that compose.yaml gives to every copy for development.
+var asWorker = authority.Show(config.DevelopmentSecret)
 
 // Container is one container that a test can kill, stop, and start.
 type Container struct {
@@ -131,21 +136,21 @@ type Server struct{ Container }
 // after a restart, because the address changes.
 func (s *Server) Knowledge() knowledgev1connect.KnowledgeServiceClient {
 	s.t.Helper()
-	return knowledgev1connect.NewKnowledgeServiceClient(client, s.mustURL())
+	return knowledgev1connect.NewKnowledgeServiceClient(client, s.mustURL(), asWorker)
 }
 
 // Views returns a client for the server's ViewService. Get a new one after a
 // restart, because the address changes.
 func (s *Server) Views() viewv1connect.ViewServiceClient {
 	s.t.Helper()
-	return viewv1connect.NewViewServiceClient(client, s.mustURL())
+	return viewv1connect.NewViewServiceClient(client, s.mustURL(), asWorker)
 }
 
 // Tasks returns a client for the server's TaskService. Get a new one after a
 // restart, because the address changes.
 func (s *Server) Tasks() taskv1connect.TaskServiceClient {
 	s.t.Helper()
-	return taskv1connect.NewTaskServiceClient(client, s.mustURL())
+	return taskv1connect.NewTaskServiceClient(client, s.mustURL(), asWorker)
 }
 
 // WaitReady waits until the server says it is ready.

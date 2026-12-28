@@ -11,6 +11,10 @@ x-database-url: &database-url
   # outside this project's network.
   DENDEN_DATABASE_URL: postgres://denden:development-only@postgres:5432/denden?sslmode=disable
 
+# What the server's workers show it. Only they may claim and finish tasks, for example.
+# This one is for development only. scripts/den.sh gives Den one of its own.
+x-worker-secret: &worker-secret ${DENDEN_WORKER_SECRET:-development-only}
+
 x-restart: &restart ${DENDEN_RESTART:-no}
 
 services:
@@ -49,6 +53,7 @@ services:
     build: .
     environment:
       <<: *database-url
+      DENDEN_WORKER_SECRET: *worker-secret
       # Every address of the container. Only this machine reaches its port.
       DENDEN_LISTEN_ADDR: ":8080"
       # How the workers below call it, and the name of the proxy in front of it,
@@ -89,6 +94,7 @@ services:
     command: ["work"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
+      DENDEN_WORKER_SECRET: *worker-secret
       # rules, rules-per-project, or none to leave comparing to other workers.
       DENDEN_COMPARE: ${DENDEN_COMPARE:-rules}
     depends_on:
@@ -108,6 +114,7 @@ services:
     command: ["publisher"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
+      DENDEN_WORKER_SECRET: *worker-secret
       DENDEN_GITHUB_REPOSITORY: ${DENDEN_GITHUB_REPOSITORY:-davecarr1024/denden}
       DENDEN_GITHUB_APP_ID: ${DENDEN_GITHUB_APP_ID:-}
       DENDEN_GITHUB_INSTALLATION_ID: ${DENDEN_GITHUB_INSTALLATION_ID:-}
@@ -127,8 +134,13 @@ services:
       context: .
       target: claude
     command: ["work"]
+    # As for the writer below.
+    user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
+      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_RUN_AS: node
+      HOME: /home/node
       DENDEN_COMPARE: ${DENDEN_CLAUDE_COMPARE:-claude}
       DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
       DENDEN_CLAUDE_BUDGET: ${DENDEN_CLAUDE_BUDGET:-0.50}
@@ -136,6 +148,9 @@ services:
       # count as money against DENDEN_MONTHLY_BUDGET.
       DENDEN_CLAUDE_QUOTA: ${DENDEN_CLAUDE_QUOTA:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    cap_drop: [ALL]
+    cap_add: [SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       server:
         condition: service_healthy
@@ -151,8 +166,14 @@ services:
       context: .
       target: claude
     command: ["work"]
+    # It becomes the user node itself, once it has read the secret. Started as node, any
+    # program of that user could read the secret, such as the model's.
+    user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
+      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_RUN_AS: node
+      HOME: /home/node
       DENDEN_WRITE: claude
       DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
       # What one patch may cost at list prices. It draws on the plan all the same.
@@ -164,6 +185,8 @@ services:
     mem_limit: 1500m
     pids_limit: 512
     cap_drop: [ALL]
+    # To become node, and for init to pass a stop signal on to it. It keeps none of them.
+    cap_add: [SETUID, SETGID, KILL]
     security_opt: ["no-new-privileges:true"]
     depends_on:
       server:
@@ -175,7 +198,7 @@ services:
   # and only it gets this login. scripts/den.sh login codex starts it in Den. By
   # hand, make the volume and sign in first:
   #   docker volume create denden-codex-login
-  #   docker compose --profile reviewer run --rm --build --no-deps --entrypoint codex reviewer login --device-auth
+  #   docker compose --profile reviewer run --rm --build --no-deps --user node --env DENDEN_WORKER_SECRET= --entrypoint codex reviewer login --device-auth
   # One login serves one worker, so never run more than one of these.
   reviewer:
     profiles: [reviewer]
@@ -185,8 +208,13 @@ services:
       context: .
       target: codex
     command: ["work"]
+    # As for the writer above.
+    user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
+      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_RUN_AS: node
+      HOME: /home/node
       DENDEN_REVIEW: codex
       DENDEN_CODEX_MODEL: ${DENDEN_CODEX_MODEL:-}
       DENDEN_CODEX_CHARGE: ${DENDEN_CODEX_CHARGE:-}
@@ -198,6 +226,7 @@ services:
     mem_limit: 1500m
     pids_limit: 512
     cap_drop: [ALL]
+    cap_add: [SETUID, SETGID, KILL]
     security_opt: ["no-new-privileges:true"]
     depends_on:
       server:

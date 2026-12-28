@@ -108,6 +108,7 @@ func TestTheModelsThatAnsweredAreNamedAsReported(t *testing.T) {
 
 func TestTheProgramGetsTheQuestionAndNothingElse(t *testing.T) {
 	t.Setenv("DENDEN_DATABASE_URL", "postgres://secret")
+	t.Setenv("DENDEN_WORKER_SECRET", "secret")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "login")
 	cli, out := program(t, `cat >$OUT/question; env >$OUT/env; pwd >$OUT/folder; ls -A | wc -l >$OUT/files
 for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{}}'`)

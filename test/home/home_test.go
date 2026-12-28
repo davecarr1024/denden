@@ -27,6 +27,8 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 
+	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
@@ -331,6 +333,9 @@ func TestDenKeepsEverything(t *testing.T) {
 	})
 	h.expectVersion(first)
 	h.startsAWriter(first)
+	h.expectSecret()
+	h.hidesItsSecret()
+	h.replacesItsSecret()
 	// A backup scheduled under the old name must find the same installation.
 	out, err := h.try("scripts/home.sh", "backup")
 	if err != nil {
@@ -383,6 +388,7 @@ PATH="${PATH#*:}" exec docker "$@"
 		h.script("up", next) // Starting the same version again changes nothing.
 		h.expectVersion(next)
 		h.expectWriter(next)
+		h.expectSecret()
 		h.buildsAgain(next)
 		h.failAtHome(next, backup)
 		h.expectVersion(first)
@@ -415,7 +421,7 @@ func (h *home) signsInToCodex() {
 	h.t.Helper()
 	signsInWith := func(account string) {
 		h.stub("docker", `case "$*" in
-*" --entrypoint codex "*"login status") echo "Logged in using `+account+`" >&2 ;;
+*" --entrypoint codex "*"login status") echo "$*" >>"$DENDEN_HOME_DIR/codex-calls"; echo "Logged in using `+account+`" >&2 ;;
 *" --entrypoint codex "*) echo "$*" >>"$DENDEN_HOME_DIR/codex-calls" ;;
 *) PATH="${PATH#*:}" exec docker "$@" ;;
 esac
@@ -426,6 +432,11 @@ esac
 	calls, err := os.ReadFile(filepath.Join(h.dir, "home", "codex-calls"))
 	if err != nil || !strings.Contains(string(calls), "reviewer logout\n") {
 		h.t.Errorf("a refused login is left where it is: %v\n%s", err, calls)
+	}
+	for call := range strings.Lines(string(calls)) {
+		if !strings.Contains(call, " --env DENDEN_WORKER_SECRET= ") {
+			h.t.Errorf("Codex gets the workers' secret in %s", call)
+		}
 	}
 	signsInWith("ChatGPT")
 	h.script("login", "codex")
@@ -489,8 +500,92 @@ func (h *home) expectWriter(commit string) {
 		}
 	}
 	if env := inspect("server", settings); !strings.Contains(env, `"DENDEN_MONTHLY_BUDGET=12.50"`) {
-		h.t.Errorf("the server lost its budget: %s", env)
+		h.t.Error("the server lost its budget")
 	}
+}
+
+// secret returns what Den's workers show its server.
+func (h *home) secret() string {
+	h.t.Helper()
+	file := filepath.Join(h.dir, "home", "worker-secret")
+	info, err := os.Stat(file)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		h.t.Errorf("others can use the secret's file: %v", info.Mode())
+	}
+	secret, err := os.ReadFile(file)
+	if err != nil || len(secret) != 65 {
+		h.t.Fatalf("the secret has %d bytes with its newline, want 65: %v", len(secret), err)
+	}
+	return strings.TrimSpace(string(secret))
+}
+
+// expectSecret expects that Den's server and workers share a secret, and that only
+// those who know it do a worker's job.
+func (h *home) expectSecret() {
+	h.t.Helper()
+	secret := h.secret()
+	for _, service := range []string{"server", "worker", "writer"} {
+		env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-"+service+"-1")
+		if !strings.Contains(env, `"DENDEN_WORKER_SECRET=`+secret+`"`) {
+			h.t.Errorf("the %s does not have Den's secret", service)
+		}
+	}
+	claim := func(options ...connect.ClientOption) error {
+		_, err := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port, options...).
+			Claim(h.t.Context(), connect.NewRequest(&taskv1.ClaimRequest{}))
+		return err
+	}
+	for name, options := range map[string][]connect.ClientOption{"nobody": nil, "a developer": {authority.Show(config.DevelopmentSecret)}} {
+		if err := claim(options...); connect.CodeOf(err) != connect.CodeUnauthenticated {
+			h.t.Errorf("a claim as %s = %v, want a refusal", name, err)
+		}
+	}
+	// It offers nothing, so it gets nothing to do.
+	if err := claim(authority.Show(secret)); err != nil {
+		h.t.Errorf("a claim with the secret = %v, want it let through", err)
+	}
+}
+
+// hidesItsSecret expects that what the writer starts, such as a model's program,
+// cannot find out the secret.
+func (h *home) hidesItsSecret() {
+	h.t.Helper()
+	writer := h.project + "-writer-1"
+	// The first is Docker's init, and the other one the worker.
+	seen := h.docker("exec", "--user", "node", "--env", "DENDEN_WORKER_SECRET=", writer, "sh", "-c", `
+for process in /proc/[0-9]*; do
+	if [ "$process" = "/proc/$$" ]; then continue; fi
+	if ! name="$(tr '\0' ' ' <"$process/cmdline")"; then continue; fi
+	case "$name" in "/denden work "* | *" -- /denden work "*) ;; *) continue ;; esac
+	owner="$(sed -n 's/^Uid:\t\([0-9]*\).*/\1/p' "$process/status")"
+	if cat "$process/environ" >/dev/null 2>&1; then can=open; else can=closed; fi
+	echo "$owner $can"
+done`)
+	if lines := strings.Fields(seen); !slices.Equal(lines, []string{"0", "closed", "1000", "closed"}) {
+		h.t.Errorf("a program of the writer's user finds the processes and their settings %q, want both closed", lines)
+	}
+}
+
+// replacesItsSecret expects a new secret after somebody removed it, and that the
+// writer still hears a stop and ends well.
+func (h *home) replacesItsSecret() {
+	h.t.Helper()
+	old, writer := h.secret(), h.project+"-writer-1"
+	h.docker("stop", "--time", "30", writer)
+	if code := strings.TrimSpace(h.docker("inspect", "--format", "{{.State.ExitCode}}", writer)); code != "0" {
+		h.t.Errorf("a writer that is told to stop exits with %s, want 0", code)
+	}
+	if err := os.Remove(filepath.Join(h.dir, "home", "worker-secret")); err != nil {
+		h.t.Fatal(err)
+	}
+	out := h.script("up")
+	if h.secret() == old || strings.Contains(out, h.secret()) {
+		h.t.Error("the secret is the old one, or den.sh shows it")
+	}
+	h.expectSecret()
 }
 
 // buildsAgain replaces the image of Den's version by one as an older script built

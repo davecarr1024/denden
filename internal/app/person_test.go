@@ -14,6 +14,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
 
 // scheduler is a server without tasks. It passes on what a worker offers.
@@ -39,8 +40,14 @@ func (s scheduler) start(t *testing.T) string {
 	return server.URL
 }
 
+// environment returns settings, with the secret of servertest unless they have one.
 func environment(values map[string]string) func(string) string {
-	return func(key string) string { return values[key] }
+	return func(key string) string {
+		if value, set := values[key]; set || key != config.WorkerSecret {
+			return value
+		}
+		return servertest.Secret
+	}
 }
 
 func TestSettingsChooseHowAWorkerCompares(t *testing.T) {

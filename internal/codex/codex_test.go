@@ -105,6 +105,7 @@ func TestARefusedToolDoesNotSpoilTheAnswer(t *testing.T) {
 
 func TestTheProgramGetsTheQuestionAndCanDoNothingElse(t *testing.T) {
 	t.Setenv("DENDEN_DATABASE_URL", "postgres://secret")
+	t.Setenv("DENDEN_WORKER_SECRET", "secret")
 	t.Setenv("OPENAI_API_KEY", "secret")
 	t.Setenv("CODEX_API_KEY", "secret")
 	t.Setenv("CODEX_HOME", "/the/login")

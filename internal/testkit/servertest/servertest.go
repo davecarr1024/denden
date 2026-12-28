@@ -16,6 +16,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/app"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
@@ -28,6 +29,10 @@ const (
 	// stopLimit is longer than the server's own grace period.
 	stopLimit = 15 * time.Second
 )
+
+// Secret is what the server's workers share, unless a test sets another. The clients
+// here show it.
+const Secret = "known to every test"
 
 // client gives up on a server that accepts a request and never answers.
 var client = &http.Client{Timeout: 5 * time.Second}
@@ -70,8 +75,9 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 	t.Cleanup(func() { s.Stop() })
 
 	environment := map[string]string{
-		config.DatabaseURL: databaseURL,
-		config.ListenAddr:  "127.0.0.1:0",
+		config.WorkerSecret: Secret,
+		config.DatabaseURL:  databaseURL,
+		config.ListenAddr:   "127.0.0.1:0",
 	}
 	for _, more := range settings {
 		maps.Copy(environment, more)
@@ -82,10 +88,11 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 	}()
 
 	s.URL = "http://" + s.waitForAddress()
-	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL)
-	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL)
-	s.Tasks = taskv1connect.NewTaskServiceClient(http.DefaultClient, s.URL)
-	s.Plans = planv1connect.NewPlanServiceClient(http.DefaultClient, s.URL)
+	asWorker := authority.Show(environment[config.WorkerSecret])
+	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL, asWorker)
+	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL, asWorker)
+	s.Tasks = taskv1connect.NewTaskServiceClient(http.DefaultClient, s.URL, asWorker)
+	s.Plans = planv1connect.NewPlanServiceClient(http.DefaultClient, s.URL, asWorker)
 	return s
 }
 

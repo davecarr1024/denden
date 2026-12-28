@@ -231,18 +231,16 @@ fixes its own failures.
    rounds have cost far less than their cap, so it has not mattered yet.
 6. **A cap for each month** over all requests, which the server enforces before a
    paid attempt starts. It comes before the first paid run.
-7. **Protect the authority:** the [worker secret](v2.md#one-secret-for-workers), the
-   model process as another user than its worker, and one dedicated writing worker
-   with one slot. The slot comes with step 4. The rest follows the first real
-   change, because until then only a person lands anything.
+7. **Protect the authority:** the [workers' secret](design.md#the-workers-secret), which a
+   model's program cannot read, and one dedicated writing worker with one slot. Both
+   are built.
 8. **A faster check:** the tests of Den run beside the other container tests and not after
    them. They take three of the check's five minutes, and every round waits for it.
 
 **The order from here:** the publisher, my logins and keys, and the first real change,
 with nothing else before it. Then the stop in step 5 and
-[milestone 3](#milestone-3-first-review), then steps 7 and 8. The worker secret can wait only while nobody but my own
-devices can reach Den and a person lands each change, because until then anyone who
-reaches its API can act as a worker. It is required before Denden may land anything.
+[milestone 3](#milestone-3-first-review), then step 8. Step 7 is built, because Denden may
+not land anything while everyone who reaches its API can act as a worker.
 
 The coordinator gets the pull request reviewed, and lands it.
 

@@ -21,6 +21,8 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
+	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -567,7 +569,7 @@ func TestAServerThatStopsAnsweringIsAskedAgain(t *testing.T) {
 	}))
 	defer proxy.Close()
 	impatient := &http.Client{Timeout: 2 * time.Second}
-	o.Tasks.TaskServiceClient = taskv1connect.NewTaskServiceClient(impatient, proxy.URL)
+	o.Tasks.TaskServiceClient = taskv1connect.NewTaskServiceClient(impatient, proxy.URL, authority.Show(servertest.Secret))
 	asked := askLook(o, "asked")
 	w := o.Worker("w", echo()).Start()
 

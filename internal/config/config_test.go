@@ -213,3 +213,29 @@ func TestWhatAWorkerReviewsWith(t *testing.T) {
 		t.Error("a charge that is no number was taken")
 	}
 }
+
+func TestLoadWorkerSecret(t *testing.T) {
+	t.Parallel()
+	const long = "0123456789abcdef"
+	for _, test := range []struct{ name, secret, instance, refused string }{
+		{"long enough", long, "Den", ""},
+		{"the one for development", config.DevelopmentSecret, "", ""},
+		{"none", "", "", "set DENDEN_WORKER_SECRET"},
+		{"too short", long[1:], "", "at least 16"},
+		{"two lines", long + "\n" + long, "", "one line"},
+		{"the one for development in Den", config.DevelopmentSecret, "Den", "with the scripts/den.sh of this version"},
+	} {
+		got, err := config.LoadWorkerSecret(env(map[string]string{config.WorkerSecret: test.secret, config.Instance: test.instance}))
+		if test.refused == "" {
+			if got != test.secret || err != nil {
+				t.Errorf("%s = %q, %v; want it as it is", test.name, got, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), test.refused) {
+			t.Errorf("%s = %v, want %q", test.name, err, test.refused)
+		} else if test.secret != "" && strings.Contains(err.Error(), test.secret) {
+			t.Errorf("%s: the error shows the secret: %v", test.name, err)
+		}
+	}
+}
