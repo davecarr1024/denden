@@ -326,16 +326,19 @@ project, and a person, and only the project's is built now:
 
 1. Both providers review the head that is opened. *Built.*
 2. [`LandChange`](design.md#landing-ordinary-changes) looks at everything, and with the
-   setting at `person` says what it would do. *Built.* Only code that shows things is
+   setting at `person` only says what is in the way. *Built.* Only code that shows things is
    ordinary at first.
 3. The [worker secret](v2.md#one-secret-for-workers) runs on Den, because without it anyone
-   who reaches the server could make up a review.
+   who reaches the server could make up a review. *Done.*
 4. The pull request itself says who reviewed the change and what they found, as
    [AGENTS.md](../AGENTS.md) asks of every change. *Built.*
 5. One real change of Denden's gives "the project has a person land every change" as the
-   only reason why it did not land.
-6. I let Denden's App past the ruleset `main-owner`.
-7. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
+   only reason why it did not land. *Done with #68.*
+6. I let Denden's App past the ruleset `main-owner`. *Done.* The other ruleset, which asks
+   for the check and forbids deleting `main` or moving it back, lets nobody past.
+7. Whoever coordinates sets `denden`, *which is done,* and watches the first landing until
+   Den runs it. If anything looks wrong, the setting goes back to `person`, and the App
+   comes off the list if it has to stop at once.
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
