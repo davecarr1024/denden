@@ -34,9 +34,9 @@ Whatever glows or moves on them stands for something recorded.
   rounds, how many findings the reviewers had, and a repair or review that failed. An
   unfinished one also says what it is doing, such as writing, waiting for the check, or
   being reviewed, since when that step no longer waited for another, and why nobody works
-  on it if nobody does. An ended one says how long it took from its submission to its end,
-  and what the attempts of all its tasks cost, in the words of a task's page: the money, and
-  for each plan what counts against the cap.
+  on it if nobody does. Each of the ten that ended last says how long it took from its
+  submission to its end, and what the attempts of all its tasks cost, in the words of a task's
+  page: the money, and for each plan what counts against the cap. Older ones leave both empty.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,

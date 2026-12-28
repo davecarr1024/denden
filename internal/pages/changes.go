@@ -23,6 +23,10 @@ import (
 // askedRunes is how much of the text of a request the table of changes shows.
 const askedRunes = 100
 
+// measuredRows is how many ended requests the table of changes measures. Each
+// takes reading its history and its whole tree, at every reading of the page.
+const measuredRows = 10
+
 var stoppedWords = map[changev1.Developed_Stopped]string{
 	changev1.Developed_STOPPED_ROUND_LIMIT:     "the last round that was allowed still failed the check",
 	changev1.Developed_STOPPED_NOTHING_CHANGED: "the fix of a failed check changed nothing",
@@ -47,7 +51,8 @@ type changeRow struct {
 	Findings     string
 	// Now is what an unfinished request is doing.
 	Now []activity
-	// Took is how long an ended request took, and Cost what it used.
+	// Took is how long an ended request took, and Cost what it used. Only the
+	// requests that ended last have them.
 	Took, Cost string
 }
 
@@ -64,15 +69,19 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		return page{}, err
 	}
 	content := changeTable{More: len(listed.Tasks) > tableRows}
+	// The latest changed come first, so the first ended ones are those that
+	// ended last.
+	ended := 0
 	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
 		if t.Contract != develop.DevelopChange.Name {
 			continue
 		}
 		row := changeOf(t, listed.ReadAt.AsTime())
-		if task.Final(t.State) {
-			row.Took, row.Cost, err = p.measure(ctx, t)
-		} else {
+		if !task.Final(t.State) {
 			row.Now, err = p.doing(ctx, t.Id)
+		} else if ended < measuredRows {
+			ended++
+			row.Took, row.Cost, err = p.measure(ctx, t)
 		}
 		if err != nil {
 			return page{}, err
