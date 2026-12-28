@@ -4,7 +4,7 @@ all: ## Run every check, as GitHub does
 	@scripts/check.sh
 
 unit: ## Run only the tests that need neither Docker nor a database
-	go test ./...
+	go test -count=1 ./...
 
 test: ## Run the unit, database, and browser tests
 	@scripts/test.sh
@@ -28,8 +28,8 @@ up: ## Start Denden locally and show its address
 down: ## Stop the local Denden, keeping its data
 	docker compose --profile claude down
 
-review: ## Ask Codex, using Astra, to review the staged changes; NOTES=file tells it what was settled
-	@NOTES="$$NOTES" scripts/review.sh
+review: ## Ask Codex to review all changes since main; NOTES=file says what was settled, POST=report publishes a report
+	@NOTES="$$NOTES" scripts/review.sh $(if $(filter command,$(origin POST)),--post "$$POST")
 
-submit: ## Send the current commit to main through GitHub's required check
+submit: ## Send the current commit of an open pull request to main through GitHub's required check
 	@scripts/submit.sh

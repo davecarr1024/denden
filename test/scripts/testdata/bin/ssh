@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Stands in for ssh to GitHub. It runs what Git asks of the other end in the
+# repository of that name beside the clone.
+set -euo pipefail
+[ "$1" = git@github.com ] || { echo "ssh to another host" >&2; exit 2; }
+cd "$GITHUB/../github.com"
+eval "$2"

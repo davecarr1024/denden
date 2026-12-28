@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Stands in for Codex. It keeps the prompt, and runs the commands in it that show
+# the changes, so that a test can see what a reviewer would.
+set -euo pipefail
+[[ "${*: -1}" == - ]] || { echo "Codex was not told to read its input"; exit 1; }
+[ "$(stat -Lc %a /dev/stdin)" = 600 ] || { echo "others can read the input"; exit 1; }
+cat >"$GITHUB/prompt"
+if [ -f "$GITHUB/hang" ]; then
+  echo $$ >"$GITHUB/reviewer"
+  exec tail -f /dev/null
+fi
+while [ "$1" != --output-last-message ]; do shift; done
+if [ -e "$GITHUB/stage" ]; then
+  cp "$GITHUB/stage" late.txt
+  git add late.txt
+fi
+grep '^git ' "$GITHUB/prompt" | bash -e >"$GITHUB/reviewed"
+printf 'One finding.\n\n%s\n' "$(cat "$GITHUB/verdict")" >"$2"

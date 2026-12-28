@@ -1,0 +1,10 @@
+# A hash of each published version of each contract: its types and options.
+# Lines are only added, never changed or removed. A test prints the line to add.
+denden.drift.v1.DriftService.CheckDrift 1 8720a08996697baa7712f395aeb4b7560775382ab3f1acfe11cd3d6b4ee53028
+denden.drift.v1.DriftService.Choose 1 6ef3f894f70489359ea1d6ad744ecaa3743fc6db5f869cd72944c0c30862488c
+denden.drift.v1.DriftService.Compare 1 a245490174cb93d986a3ecec347318071f067fd05108af0095b751e098f7fb00
+denden.drift.v1.DriftService.ExtractClaims 1 e394775800a4ab7732d7c416840f032f1dfeac7949f8330a9763f704bca31d4c
+denden.drift.v1.DriftService.ExtractFacts 1 dc0f66bfdb61a3f8771251b204d1021c84b4ed37284af507631b44af1166804d
+denden.drift.v1.DriftService.Judge 1 7eec9c017ae34b9e632bc8c8fde3ac6299fc1794d26f2aba96d906e288b9a3b9
+denden.drift.v1.DriftService.Remember 1 2db149b9ebda78194dfadf98a5a236585bc044496bcbfb03bc5a6147cc7c1816
+denden.drift.v1.DriftService.WriteReport 1 f88391464f2b9781aa0bc1920f7db29e941577657543158f340ced2cbbf774af

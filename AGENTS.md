@@ -1,14 +1,13 @@
 # Denden Agent Guide
 
 Read the [README](README.md), [design](docs/design.md),
-[v2 design](docs/v2.md), and [roadmap](docs/roadmap.md) before changing anything.
-Work only on the milestone the roadmap marks as current.
+[roadmap](docs/roadmap.md), and the parts of the [proposal](docs/v2.md) that you need
+before changing anything. Work only on the milestones that the roadmap marks as open.
 
-The [philosophy](docs/philosophy.md) says what Denden is for. It changes no rule
-here and adds nothing to the current milestone. Where the rules, the design, and
-the milestone still leave a choice open, take the one that makes something
-useful and visible sooner with fewer new concepts, and check it against [what
-Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
+The [philosophy](docs/philosophy.md) says what Denden is for and changes no rule. Where
+the rules, design, and milestone leave a choice open, take the one that makes something
+useful and visible sooner with fewer new concepts, and check it against [what Denden
+must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
 
 `~/projects/davecarr1024` holds the cross-project guide and coding standards.
 Use them where this repository is silent, and promote reusable lessons there.
@@ -25,7 +24,7 @@ Use them where this repository is silent, and promote reusable lessons there.
   disk, or a fixed address.
 - **Use the names in the design.** In particular, do not call knowledge
   "context", because Go already uses that word.
-- **Build only what the current milestone needs.**
+- **Build only what an open milestone needs.**
 
 ## Known Traps
 
@@ -58,6 +57,12 @@ Combined unit and integration coverage of hand-written production code must be
 shared harnesses under `internal/testkit` so each test reads as set up, act,
 expect. Ordinary checks never spend money or call a model.
 
+## Documents
+
+Each subject has one home, and other places link to it. The design says only what runs.
+What is planned is in the roadmap and the proposal, and moves to the design when it ships.
+Check the claims about today against the code, and check the links.
+
 ## Safety
 
 This repository is public. Never commit credentials, private repository
@@ -65,29 +70,55 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
+**Nothing in Denden may move `main` before the owner can approve with a passkey,** and the
+rest of [milestone 5](docs/roadmap.md#milestone-5-my-approval-and-landing) holds. Until
+then whoever coordinates development for the owner lands each change.
+
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:
 
 1. Work on a branch, with one purpose for each pull request.
 2. Update the design and roadmap in the same change as the behavior.
-3. Run `make all`.
-4. Stage the change and get two independent reviews of it: a fresh subagent that
-   did not write it, and `make review`, which asks Codex with the Astra model.
-   From the second round on, `make review NOTES=file` tells it what was found
-   before, and what was fixed or turned down and why. Fix what is right, and
-   repeat after material changes. Stop after five rounds, or when the number of
-   blocking findings has not fallen in two rounds running. Whoever coordinates
-   development for the owner then decides whether to land, defer, or change the
-   approach. Nothing lands with a known blocking problem, and a fix for one is
-   checked by a fresh reviewer, for that fix alone. The pull request names
-   smaller fixes that were not reviewed again.
+3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
+   `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
+   takes the place of this, and reviewers read the patch and do not run it.
+4. Stage the change and get two independent reviews of it: a fresh Claude that did
+   not write it, and `make review`, which asks Codex with the Astra model. Both cover
+   the whole pull request: every commit since `main` with its message, and the full
+   difference from the merge base to the staged tree. A change to the design, the
+   plan, or the documents also gets a review by `agy --mode plan --sandbox` while its
+   quota allows. A reviewer whose quota is used up is recorded as *skipped*, never
+   as completed, and is not asked again to get around the limit.
+
+   From the second round on, `make review NOTES=file` tells Codex what was found
+   before, and what was fixed or turned down and why. Fix what is right, and repeat
+   after material changes. Stop after five rounds, or when the number of blocking
+   findings has not fallen in two rounds running. The coordinator then decides
+   whether to land, defer, or change the approach. Nothing lands with a known
+   blocking problem, and a fix for one is checked by a fresh reviewer, for that fix
+   alone. The pull request names smaller fixes that were not reviewed again.
 5. Commit, push the branch, and open the pull request to `main`. Say why, how it
    was checked, and for each finding that matters whether it was right and
-   what was done. Leave out anything private.
-6. Check that the pull request is open, is for `main`, and shows exactly your
-   local commit, because `make submit` does not check it yet. After a rebase or
-   a late fix, push the branch again. Then run `make submit` from the branch. It
-   lands exactly the pull request's commit, after its `presubmit` check has
-   passed, and GitHub then marks the pull request as merged.
-7. When GitHub shows the pull request as merged, delete the branch, here and on
-   GitHub.
+   what was done. Leave out anything private. The coordinator reads each kept
+   report of `make review` for private content, and decides whether it may be
+   posted. `make review POST=file` then puts it there.
+6. Run `make submit` from the branch, which has the same name on GitHub.
+   `origin` must fetch from and push to one address on github.com. The script
+   refuses a commit that is not the head of the branch's open pull request to
+   `main`, and a draft, so push the branch again after a rebase or a late fix. It
+   lands exactly that commit, after its own `presubmit` run and every other one
+   for that commit, such as one an interrupted submission left, has passed. If one
+   failed by chance, run it again on GitHub.
+   GitHub checks only then, so a pull request shows no checks before. The pull request
+   can still change between the script's last look and its push, which only
+   GitHub could prevent.
+7. `make submit` deletes the branch on GitHub once the pull request shows as
+   merged, unless the branch has moved on. If it was interrupted or could not,
+   run it again from the same commit. Do not delete the branch there by hand,
+   because it may hold newer work. Delete your local branch yourself.
+
+## Finishing A Milestone
+
+Each milestone and major version ends with a retrospective and an update of the design
+and plan, both on `main`. The [roadmap](docs/roadmap.md#finishing-a-milestone) says what
+they contain.

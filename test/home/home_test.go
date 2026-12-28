@@ -164,8 +164,8 @@ func (h *home) program() string { return filepath.Join(h.dir, "bin", "denden") }
 func (h *home) try(script string, args ...string) (string, error) {
 	return try(h.source, []string{
 		"PATH=" + h.path + os.Getenv("PATH"),
-		// A script from before the name change sets the volume alone.
-		"DENDEN_INSTANCE=", "DENDEN_HOME_PROJECT=" + h.project, "DENDEN_HOME_PORT=" + h.port,
+		// A value in the owner's shell must not relabel Den.
+		"DENDEN_INSTANCE=Other", "DENDEN_HOME_PROJECT=" + h.project, "DENDEN_HOME_PORT=" + h.port,
 		"DENDEN_HOME_DIR=" + filepath.Join(h.dir, "home"), "DENDEN_HOME_PROGRAM=" + h.program(),
 	}, script, args...)
 }
@@ -233,6 +233,7 @@ func (h *home) expectVersion(commit string) {
 	if got, want := strings.TrimSpace(image), "denden:home-"+commit; got != want {
 		h.t.Fatalf("the server runs %q, want %q", got, want)
 	}
+	h.expectCommit(commit)
 	status, body := servertest.Get(h.t, "http://localhost:"+h.port+"/")
 	if status != http.StatusOK || !strings.Contains(body, " · Den</title>") {
 		h.t.Errorf("expected the Den overview, got %d:\n%s", status, body)
@@ -242,6 +243,40 @@ func (h *home) expectVersion(commit string) {
 	}
 	if left := h.docker("ps", "--all", "--quiet", "--filter", "label=com.docker.compose.project="+h.project+"-copy"); left != "" {
 		h.t.Errorf("the copy is still there: %s", left)
+	}
+}
+
+// expectCommit gives Den's worker a small task, and expects the stored attempt to
+// name the commit that was archived for the worker's image.
+func (h *home) expectCommit(commit string) {
+	h.t.Helper()
+	// A text of its own, so that no earlier result is reused.
+	key := "commit-" + strings.ToLower(rand.Text()[:8])
+	input, err := anypb.New(&driftv1.CompareRequest{Claims: &driftv1.Claims{
+		Claims: []*driftv1.Claim{{Project: "nobody/project", Heading: "Commit", Text: key}},
+	}})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
+		Key: key, Contract: "denden.drift.v1.DriftService.Compare", ContractVersion: 1, Input: input,
+	})); err != nil {
+		h.t.Fatalf("submit: %v", err)
+	}
+	var task *taskv1.Task
+	eventually.Within(h.t, time.Minute, "the worker to complete a task", func() error {
+		response, err := tasks.Get(h.t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: key}))
+		if err != nil {
+			return err
+		}
+		if task = response.Msg.Task; task.State != taskv1.State_STATE_SUCCEEDED {
+			return fmt.Errorf("the task is %s", task.State)
+		}
+		return nil
+	})
+	if len(task.Attempts) != 1 || task.Attempts[0].Build != commit {
+		h.t.Fatalf("the attempts are %v, want one by a worker built from %s", task.Attempts, commit)
 	}
 }
 
@@ -298,9 +333,28 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.sql("SELECT * FROM more")
 		h.script("up", next) // Starting the same version again changes nothing.
 		h.expectVersion(next)
+		h.buildsAgain(next)
 		h.failAtHome(next, backup)
 		h.expectVersion(first)
 	})
+}
+
+// buildsAgain replaces the image of Den's version by one as an older script built
+// it, without its label and commit. It serves while it cannot be built again, and
+// is built again as soon as it can.
+func (h *home) buildsAgain(commit string) {
+	h.t.Helper()
+	run(h.t, h.source, nil, "bash", "-c", `git archive "$0" | docker build --quiet --tag "denden:home-$0" -`, commit)
+	h.stub("docker", `case "$1" in build) exit 1 ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	if out := h.script("up"); !strings.Contains(out, "commit is unknown") {
+		h.t.Errorf("up does not say that the image lacks its commit:\n%s", out)
+	}
+	h.script("backup")
+	h.path = ""
+	h.script("up")
+	h.expectVersion(commit)
 }
 
 // failOnTheCopy tries upgrades that must not touch Den.

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -356,15 +357,17 @@ type model struct {
 	reply string
 	err   error
 	asked *atomic.Value
+	// names are those of the models that answered.
+	names []string
 }
 
 func (model) Name() string           { return "fake-model" }
 func (model) MaxMicrodollars() int64 { return 1000 }
-func (m model) Ask(_ context.Context, question, _ string) (json.RawMessage, *taskv1.Usage, error) {
+func (m model) Ask(_ context.Context, question, _ string) (json.RawMessage, *taskv1.Usage, []string, error) {
 	if m.asked != nil {
 		m.asked.Store(question)
 	}
-	return json.RawMessage(m.reply), &taskv1.Usage{Microdollars: 10}, m.err
+	return json.RawMessage(m.reply), &taskv1.Usage{Microdollars: 10}, m.names, m.err
 }
 
 const springsExist = `{"contradictions":[{"claim":1,"facts_show":"It has code and tests."}]}`
@@ -378,6 +381,23 @@ func comparison() *driftv1.CompareRequest {
 			Repository: softAt, Files: 5, TestFiles: 1, Kinds: []*driftv1.FileKind{{Extension: ".ts", Files: 3}},
 			Documents: []*driftv1.Excerpt{{Path: "README.md", Text: "Works."}},
 		}},
+	}
+}
+
+// The models are named although their answer is of no use.
+func TestAnUnreadableAnswerStillNamesItsModels(t *testing.T) {
+	t.Parallel()
+	names := []string{"claude-test-20990101"}
+	s := start(t, drift.ByModel(model{reply: "not an answer", names: names}).Directly()...)
+
+	if _, err := run(s, "compared", drift.Compare, comparison()); err == nil {
+		t.Fatal("expected the answer to be refused")
+	}
+
+	for _, attempt := range s.task("compared").Attempts {
+		if !slices.Equal(attempt.Models, names) {
+			t.Errorf("the attempt names %q, want %q", attempt.Models, names)
+		}
 	}
 }
 

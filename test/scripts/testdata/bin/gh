@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Stands in for GitHub. It answers from the files in $GITHUB about the repository
+# dave/denden, and applies the caller's query and --jq filter, as gh does.
+set -euo pipefail
+echo "$*" >>"$GITHUB/calls"
+[ "$GH_HOST/$GH_REPO" = github.com/dave/denden ] || { echo "wrong repository: $GH_HOST/$GH_REPO" >&2; exit 2; }
+if [ "$1 $2" = "pr comment" ]; then
+  cp "$5" "$GITHUB/comment-$3"
+  exit
+fi
+[ "$1 $2" != "run view" ] || exit 0
+
+state="" base="" head="" path="" filter=""
+shift
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --method) shift ;;
+    --jq) filter="$2"; shift ;;
+    -f) declare "$2"; shift ;;
+    *) path="$1" ;;
+  esac
+  shift
+done
+case "$path" in
+  "repos/{owner}/{repo}/pulls") answer=pulls ;;
+  "repos/{owner}/{repo}/pulls/7") answer=pull ;;
+  "repos/{owner}/{repo}/actions/runs?head_sha="*) answer=runs ;;
+  *) echo "unexpected path: $path" >&2; exit 2 ;;
+esac
+if [ ! -f "$GITHUB/$answer.json" ]; then
+  echo '{"message":"Server Error"}'
+  exit 1
+fi
+if [ "$answer" = runs ]; then
+  sha="${path#*head_sha=}"
+  # A run with no branch of its own is the one for the temporary branch.
+  ref="$(git ls-remote origin 'refs/heads/presubmit/*' | sed -n '1s|.*refs/heads/||p')"
+  jq --arg sha "${sha%%&*}" --arg ref "$ref" '.workflow_runs |= map(select(.head_sha == $sha) | .head_branch //= $ref)' \
+    "$GITHUB/runs.json" | jq -r "$filter"
+elif [ "$answer" = pulls ]; then
+  jq --arg state "${state:-open}" --arg base "$base" --arg head "$head" '[.[]
+    | select($state == "all" or .state == $state)
+    | select($base == "" or .base.ref == $base)
+    | select($head == "" or (.head.repo.full_name | split("/")[0]) + ":" + .head.ref == $head)]' \
+    "$GITHUB/pulls.json" | jq -r "$filter"
+else
+  jq -r "$filter" "$GITHUB/$answer.json"
+fi
+# Other things may happen while GitHub checks the commit.
+if [ "$answer" = runs ] && [ -f "$GITHUB/during-check" ]; then
+  REF="$ref" bash -e "$GITHUB/during-check"
+fi

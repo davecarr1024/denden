@@ -624,6 +624,11 @@ func TestWatchExpiresLeasesAgainAndAgain(t *testing.T) {
 			}
 			return nil
 		})
+		// Once its retry delay ends, this older task would be claimed ahead
+		// of the next one. The test must also work on a busy machine.
+		if err := left.tryCancel(key); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	stop()

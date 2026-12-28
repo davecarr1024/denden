@@ -120,6 +120,16 @@ message Attempt {
   // already had children, what the attempt before it recorded. Zero means it
   // saw none, also for attempts recorded before this field existed.
   int64 retired_view = 13;
+  // The commit that the worker's program was built from, as it said when it
+  // claimed the task, or "unknown" if the program was not told. Empty for a
+  // person, and for a worker or a record from before this field.
+  string build = 14;
+  // When usage first arrived. A report that repeats it does not change this.
+  google.protobuf.Timestamp usage_reported_at = 15;
+  // The names of the models that answered, exactly as their provider reported
+  // them, whatever the outcome and the cost. A name that ends in a date
+  // identifies a snapshot of a model. Any other may be an alias.
+  repeated string models = 16;
 }
 
 enum AttemptState {
@@ -161,6 +171,8 @@ message Offer {
   string implementation = 3;
   string implementation_version = 4;
   int64 max_microdollars = 5;
+  // What Attempt.build records.
+  string build = 6;
 }
 
 message SubmitRequest {
@@ -195,6 +207,8 @@ message FinishRequest {
     // Nothing broke, but the work must wait. This uses up no attempt.
     Postponement postpone = 6;
   }
+  // What Attempt.models records.
+  repeated string models = 7;
 }
 
 message Postponement {

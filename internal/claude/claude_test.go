@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -58,7 +59,7 @@ func read(t *testing.T, parts ...string) string {
 func TestAnAnswerComesWithItsCost(t *testing.T) {
 	cli := replaying(t, "answer.json", "0")
 
-	answer, usage, err := cli.Ask(t.Context(), "anything?", "{}")
+	answer, usage, _, err := cli.Ask(t.Context(), "anything?", "{}")
 
 	if err != nil {
 		t.Fatal(err)
@@ -73,13 +74,43 @@ func TestAnAnswerComesWithItsCost(t *testing.T) {
 	}
 }
 
+// UNCONFIRMED: the recordings have no modelUsage, so these answers and the model
+// names in them are written here. No live answer that has it was recorded.
+func TestTheModelsThatAnsweredAreNamedAsReported(t *testing.T) {
+	t.Parallel()
+	named := `,"modelUsage":{"sonnet":{"canonicalModel":"claude-sonnet-9"},"claude-haiku-9-20990101":{}}`
+	both := []string{"claude-haiku-9-20990101", "sonnet"}
+	for name, test := range map[string]struct {
+		answer string
+		want   []string
+		fails  bool
+	}{
+		"success":        {`"structured_output":{},"total_cost_usd":0` + named, both, false},
+		"without a cost": {`"structured_output":{}` + named, both, false},
+		"failure":        {`"is_error":true,"total_cost_usd":0` + named, both, true},
+		"missing":        {`"structured_output":{},"total_cost_usd":0`, nil, false},
+		"not an object":  {`"structured_output":{},"total_cost_usd":0,"modelUsage":["x"]`, nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			cli, _ := program(t, `cat >/dev/null; echo '{`+test.answer+`}'`)
+
+			_, _, models, err := cli.Ask(t.Context(), "?", "{}")
+
+			if (err != nil) != test.fails || !slices.Equal(models, test.want) {
+				t.Errorf("models = %q, %v; want %q", models, err, test.want)
+			}
+		})
+	}
+}
+
 func TestTheProgramGetsTheQuestionAndNothingElse(t *testing.T) {
 	t.Setenv("DENDEN_DATABASE_URL", "postgres://secret")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "login")
 	cli, out := program(t, `cat >$OUT/question; env >$OUT/env; pwd >$OUT/folder; ls -A | wc -l >$OUT/files
 for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{}}'`)
 
-	if _, _, err := cli.Ask(t.Context(), "is it?", `{"type":"object"}`); err != nil {
+	if _, _, _, err := cli.Ask(t.Context(), "is it?", `{"type":"object"}`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -135,7 +166,7 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, usage, err := test.cli.Ask(t.Context(), "?", "{}")
+			_, usage, _, err := test.cli.Ask(t.Context(), "?", "{}")
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("error = %v, want %q", err, test.want)
 			}
@@ -155,7 +186,7 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 
 func TestMoneySpentOnAFailureIsReported(t *testing.T) {
 	t.Parallel()
-	_, usage, _ := replaying(t, "over-budget.json", "1").Ask(t.Context(), "?", "{}")
+	_, usage, _, _ := replaying(t, "over-budget.json", "1").Ask(t.Context(), "?", "{}")
 	if usage.GetMicrodollars() != 904 {
 		t.Errorf("usage = %v, want 904 microdollars", usage)
 	}
@@ -168,7 +199,7 @@ func TestAnUnwantedQuestionStopsTheProgram(t *testing.T) {
 	unwanted := errors.New("nobody needs this")
 	result := make(chan error, 1)
 	go func() {
-		_, _, err := cli.Ask(ctx, "?", "{}")
+		_, _, _, err := cli.Ask(ctx, "?", "{}")
 		result <- err
 	}()
 	eventually.Within(t, 10*time.Second, "the program to start", func() error {
@@ -194,7 +225,7 @@ func TestAnswersAreRecordedUnderTheModelsName(t *testing.T) {
 func TestNothingRunsWithoutAFolderOfItsOwn(t *testing.T) {
 	cli, out := program(t, "touch $OUT/started")
 	t.Setenv("TMPDIR", filepath.Join(out, "absent"))
-	_, _, err := cli.Ask(t.Context(), "?", "{}")
+	_, _, _, err := cli.Ask(t.Context(), "?", "{}")
 	if _, started := os.Stat(filepath.Join(out, "started")); err == nil || started == nil {
 		t.Errorf("error = %v, started = %t; want an error before the program starts", err, started == nil)
 	}
@@ -202,12 +233,12 @@ func TestNothingRunsWithoutAFolderOfItsOwn(t *testing.T) {
 
 func TestTheCostIsZeroOnlyIfNothingRan(t *testing.T) {
 	t.Parallel()
-	_, usage, err := claude.CLI{Program: "/no/such/program"}.Ask(t.Context(), "?", "{}")
+	_, usage, _, err := claude.CLI{Program: "/no/such/program"}.Ask(t.Context(), "?", "{}")
 	if err == nil || usage == nil || usage.Microdollars != 0 {
 		t.Errorf("usage of a program that never started = %v, %v; want zero", usage, err)
 	}
 	silent, _ := program(t, `cat >/dev/null; echo '{"structured_output":{"a":1}}'`)
-	answer, usage, err := silent.Ask(t.Context(), "?", "{}")
+	answer, usage, _, err := silent.Ask(t.Context(), "?", "{}")
 	if err != nil || usage != nil || string(answer) != `{"a":1}` {
 		t.Errorf("answer %s, usage %v, %v; want an answer whose cost is unknown", answer, usage, err)
 	}
@@ -217,7 +248,7 @@ func TestTheCostIsZeroOnlyIfNothingRan(t *testing.T) {
 func TestALimitWithoutACostIsNotFree(t *testing.T) {
 	t.Parallel()
 	limited, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"api_error_status":429,"result":"Slow down"}'; exit 1`)
-	_, usage, err := limited.Ask(t.Context(), "?", "{}")
+	_, usage, _, err := limited.Ask(t.Context(), "?", "{}")
 	var postponement *work.Postponement
 	if !errors.As(err, &postponement) || usage != nil {
 		t.Errorf("usage %v, %v; want a postponement whose cost is unknown", usage, err)
