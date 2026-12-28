@@ -699,8 +699,10 @@ func (x *GetViewRequest) GetId() int64 {
 }
 
 type GetViewResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	View          *View                  `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	View  *View                  `protobuf:"bytes,1,opt,name=view,proto3" json:"view,omitempty"`
+	// The database's time when the view was read.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -738,6 +740,13 @@ func (*GetViewResponse) Descriptor() ([]byte, []int) {
 func (x *GetViewResponse) GetView() *View {
 	if x != nil {
 		return x.View
+	}
+	return nil
+}
+
+func (x *GetViewResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
 	}
 	return nil
 }
@@ -797,8 +806,12 @@ func (x *ListViewsRequest) GetLimit() int32 {
 }
 
 type ListViewsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Views         []*ViewSummary         `protobuf:"bytes,1,rep,name=views,proto3" json:"views,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Views []*ViewSummary         `protobuf:"bytes,1,rep,name=views,proto3" json:"views,omitempty"`
+	// How many views match, also beyond the limit.
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// The database's time when the views were read.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -836,6 +849,20 @@ func (*ListViewsResponse) Descriptor() ([]byte, []int) {
 func (x *ListViewsResponse) GetViews() []*ViewSummary {
 	if x != nil {
 		return x.Views
+	}
+	return nil
+}
+
+func (x *ListViewsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListViewsResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
 	}
 	return nil
 }
@@ -977,14 +1004,17 @@ const file_denden_view_v1_view_proto_rawDesc = "" +
 	"\x12RetireViewResponse\x12(\n" +
 	"\x04view\x18\x01 \x01(\v2\x14.denden.view.v1.ViewR\x04view\" \n" +
 	"\x0eGetViewRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x03R\x02id\";\n" +
+	"\x02id\x18\x01 \x01(\x03R\x02id\"p\n" +
 	"\x0fGetViewResponse\x12(\n" +
-	"\x04view\x18\x01 \x01(\v2\x14.denden.view.v1.ViewR\x04view\"D\n" +
+	"\x04view\x18\x01 \x01(\v2\x14.denden.view.v1.ViewR\x04view\x123\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"D\n" +
 	"\x10ListViewsRequest\x12\x1a\n" +
 	"\bcontract\x18\x01 \x01(\tR\bcontract\x12\x14\n" +
-	"\x05limit\x18\x02 \x01(\x05R\x05limit\"F\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"\x91\x01\n" +
 	"\x11ListViewsResponse\x121\n" +
-	"\x05views\x18\x01 \x03(\v2\x1b.denden.view.v1.ViewSummaryR\x05views\"\x8f\x02\n" +
+	"\x05views\x18\x01 \x03(\v2\x1b.denden.view.v1.ViewSummaryR\x05views\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x123\n" +
+	"\aread_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\x8f\x02\n" +
 	"\vViewSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12)\n" +
 	"\x10contract_version\x18\x02 \x01(\x05R\x0fcontractVersion\x124\n" +
@@ -1058,25 +1088,27 @@ var file_denden_view_v1_view_proto_depIdxs = []int32{
 	1,  // 13: denden.view.v1.PutViewResponse.view:type_name -> denden.view.v1.View
 	1,  // 14: denden.view.v1.RetireViewResponse.view:type_name -> denden.view.v1.View
 	1,  // 15: denden.view.v1.GetViewResponse.view:type_name -> denden.view.v1.View
-	14, // 16: denden.view.v1.ListViewsResponse.views:type_name -> denden.view.v1.ViewSummary
-	2,  // 17: denden.view.v1.ViewSummary.producer:type_name -> denden.view.v1.Producer
-	16, // 18: denden.view.v1.ViewSummary.stored_at:type_name -> google.protobuf.Timestamp
-	3,  // 19: denden.view.v1.ViewSummary.retirement:type_name -> denden.view.v1.Retirement
-	4,  // 20: denden.view.v1.ViewService.FindView:input_type -> denden.view.v1.FindViewRequest
-	6,  // 21: denden.view.v1.ViewService.PutView:input_type -> denden.view.v1.PutViewRequest
-	8,  // 22: denden.view.v1.ViewService.RetireView:input_type -> denden.view.v1.RetireViewRequest
-	10, // 23: denden.view.v1.ViewService.GetView:input_type -> denden.view.v1.GetViewRequest
-	12, // 24: denden.view.v1.ViewService.ListViews:input_type -> denden.view.v1.ListViewsRequest
-	5,  // 25: denden.view.v1.ViewService.FindView:output_type -> denden.view.v1.FindViewResponse
-	7,  // 26: denden.view.v1.ViewService.PutView:output_type -> denden.view.v1.PutViewResponse
-	9,  // 27: denden.view.v1.ViewService.RetireView:output_type -> denden.view.v1.RetireViewResponse
-	11, // 28: denden.view.v1.ViewService.GetView:output_type -> denden.view.v1.GetViewResponse
-	13, // 29: denden.view.v1.ViewService.ListViews:output_type -> denden.view.v1.ListViewsResponse
-	25, // [25:30] is the sub-list for method output_type
-	20, // [20:25] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	16, // 16: denden.view.v1.GetViewResponse.read_at:type_name -> google.protobuf.Timestamp
+	14, // 17: denden.view.v1.ListViewsResponse.views:type_name -> denden.view.v1.ViewSummary
+	16, // 18: denden.view.v1.ListViewsResponse.read_at:type_name -> google.protobuf.Timestamp
+	2,  // 19: denden.view.v1.ViewSummary.producer:type_name -> denden.view.v1.Producer
+	16, // 20: denden.view.v1.ViewSummary.stored_at:type_name -> google.protobuf.Timestamp
+	3,  // 21: denden.view.v1.ViewSummary.retirement:type_name -> denden.view.v1.Retirement
+	4,  // 22: denden.view.v1.ViewService.FindView:input_type -> denden.view.v1.FindViewRequest
+	6,  // 23: denden.view.v1.ViewService.PutView:input_type -> denden.view.v1.PutViewRequest
+	8,  // 24: denden.view.v1.ViewService.RetireView:input_type -> denden.view.v1.RetireViewRequest
+	10, // 25: denden.view.v1.ViewService.GetView:input_type -> denden.view.v1.GetViewRequest
+	12, // 26: denden.view.v1.ViewService.ListViews:input_type -> denden.view.v1.ListViewsRequest
+	5,  // 27: denden.view.v1.ViewService.FindView:output_type -> denden.view.v1.FindViewResponse
+	7,  // 28: denden.view.v1.ViewService.PutView:output_type -> denden.view.v1.PutViewResponse
+	9,  // 29: denden.view.v1.ViewService.RetireView:output_type -> denden.view.v1.RetireViewResponse
+	11, // 30: denden.view.v1.ViewService.GetView:output_type -> denden.view.v1.GetViewResponse
+	13, // 31: denden.view.v1.ViewService.ListViews:output_type -> denden.view.v1.ListViewsResponse
+	27, // [27:32] is the sub-list for method output_type
+	22, // [22:27] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_denden_view_v1_view_proto_init() }

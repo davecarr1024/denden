@@ -104,6 +104,12 @@ func TestFiltersCannotContainZeroBytes(t *testing.T) {
 	}
 }
 
+func TestANegativeLimitIsRefused(t *testing.T) {
+	t.Parallel()
+	_, err := servertest.Start(t, unreachable).Knowledge.ListItems(t.Context(), connect.NewRequest(&knowledgev1.ListItemsRequest{Limit: -1}))
+	expectError(t, err, connect.CodeInvalidArgument, "the limit must not be negative")
+}
+
 func TestStorageFailuresHideTheirCause(t *testing.T) {
 	t.Parallel()
 	server := servertest.Start(t, unreachable)

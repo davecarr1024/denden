@@ -437,6 +437,19 @@ func expectItems(t *testing.T, client knowledgev1connect.KnowledgeServiceClient,
 	}
 }
 
+func TestALimitKeepsTheFirstItemsAndCountsAll(t *testing.T) {
+	t.Parallel()
+	store, client := start(t)
+	for _, item := range []string{"b", "c", "a"} {
+		store.Put(request(item, 0, "text"))
+	}
+	expectItems(t, client, &knowledgev1.ListItemsRequest{Limit: 2}, "a@1 b@1")
+	response, err := client.ListItems(t.Context(), connect.NewRequest(&knowledgev1.ListItemsRequest{Limit: 2}))
+	if err != nil || response.Msg.Total != 3 || response.Msg.ReadAt.AsTime().Before(store.Get("a", latest).RecordedAt.AsTime()) {
+		t.Errorf("listed {%v}, %v; want a total of 3, read after they were recorded", response, err)
+	}
+}
+
 func TestItemsAreListedInByteOrder(t *testing.T) {
 	t.Parallel()
 	store, client := start(t)

@@ -412,7 +412,8 @@ Whatever glows or moves on them stands for something recorded.
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
   and *Views* the stored values, also retired ones. An item and a view have pages with
-  their contents. Tasks and views stop at about 200 rows, the latest first, and say so.
+  their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
+  first items by name.
   Which knowledge a task read is not recorded, so no page shows it.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.

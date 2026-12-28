@@ -597,8 +597,10 @@ func (x *ListVersionsRequest) GetItem() string {
 }
 
 type ListVersionsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Versions      []*VersionSummary      `protobuf:"bytes,1,rep,name=versions,proto3" json:"versions,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Versions []*VersionSummary      `protobuf:"bytes,1,rep,name=versions,proto3" json:"versions,omitempty"`
+	// The database's time when the versions were read.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -640,12 +642,21 @@ func (x *ListVersionsResponse) GetVersions() []*VersionSummary {
 	return nil
 }
 
+func (x *ListVersionsResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
+	}
+	return nil
+}
+
 type ListItemsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Each filter that is set must match.
-	Prefix        string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
-	Type          string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
-	Link          *Link  `protobuf:"bytes,3,opt,name=link,proto3" json:"link,omitempty"`
+	Prefix string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
+	Type   string `protobuf:"bytes,2,opt,name=type,proto3" json:"type,omitempty"`
+	Link   *Link  `protobuf:"bytes,3,opt,name=link,proto3" json:"link,omitempty"`
+	// At most this many items. Zero means all of them.
+	Limit         int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -701,9 +712,20 @@ func (x *ListItemsRequest) GetLink() *Link {
 	return nil
 }
 
+func (x *ListItemsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
 type ListItemsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Items         []*VersionSummary      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*VersionSummary      `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// How many items match, also beyond the limit.
+	Total int64 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// The database's time when the items were read.
+	ReadAt        *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -741,6 +763,20 @@ func (*ListItemsResponse) Descriptor() ([]byte, []int) {
 func (x *ListItemsResponse) GetItems() []*VersionSummary {
 	if x != nil {
 		return x.Items
+	}
+	return nil
+}
+
+func (x *ListItemsResponse) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ListItemsResponse) GetReadAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReadAt
 	}
 	return nil
 }
@@ -786,15 +822,19 @@ const file_denden_knowledge_v1_knowledge_proto_rawDesc = "" +
 	"\x12GetVersionResponse\x126\n" +
 	"\aversion\x18\x01 \x01(\v2\x1c.denden.knowledge.v1.VersionR\aversion\")\n" +
 	"\x13ListVersionsRequest\x12\x12\n" +
-	"\x04item\x18\x01 \x01(\tR\x04item\"W\n" +
+	"\x04item\x18\x01 \x01(\tR\x04item\"\x8c\x01\n" +
 	"\x14ListVersionsResponse\x12?\n" +
-	"\bversions\x18\x01 \x03(\v2#.denden.knowledge.v1.VersionSummaryR\bversions\"m\n" +
+	"\bversions\x18\x01 \x03(\v2#.denden.knowledge.v1.VersionSummaryR\bversions\x123\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\x83\x01\n" +
 	"\x10ListItemsRequest\x12\x16\n" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12-\n" +
-	"\x04link\x18\x03 \x01(\v2\x19.denden.knowledge.v1.LinkR\x04link\"N\n" +
+	"\x04link\x18\x03 \x01(\v2\x19.denden.knowledge.v1.LinkR\x04link\x12\x14\n" +
+	"\x05limit\x18\x04 \x01(\x05R\x05limit\"\x99\x01\n" +
 	"\x11ListItemsResponse\x129\n" +
-	"\x05items\x18\x01 \x03(\v2#.denden.knowledge.v1.VersionSummaryR\x05items2\x91\x03\n" +
+	"\x05items\x18\x01 \x03(\v2#.denden.knowledge.v1.VersionSummaryR\x05items\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x03R\x05total\x123\n" +
+	"\aread_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt2\x91\x03\n" +
 	"\x10KnowledgeService\x12]\n" +
 	"\n" +
 	"PutVersion\x12&.denden.knowledge.v1.PutVersionRequest\x1a'.denden.knowledge.v1.PutVersionResponse\x12]\n" +
@@ -848,21 +888,23 @@ var file_denden_knowledge_v1_knowledge_proto_depIdxs = []int32{
 	0,  // 11: denden.knowledge.v1.PutVersionResponse.ref:type_name -> denden.knowledge.v1.Ref
 	3,  // 12: denden.knowledge.v1.GetVersionResponse.version:type_name -> denden.knowledge.v1.Version
 	4,  // 13: denden.knowledge.v1.ListVersionsResponse.versions:type_name -> denden.knowledge.v1.VersionSummary
-	2,  // 14: denden.knowledge.v1.ListItemsRequest.link:type_name -> denden.knowledge.v1.Link
-	4,  // 15: denden.knowledge.v1.ListItemsResponse.items:type_name -> denden.knowledge.v1.VersionSummary
-	5,  // 16: denden.knowledge.v1.KnowledgeService.PutVersion:input_type -> denden.knowledge.v1.PutVersionRequest
-	7,  // 17: denden.knowledge.v1.KnowledgeService.GetVersion:input_type -> denden.knowledge.v1.GetVersionRequest
-	9,  // 18: denden.knowledge.v1.KnowledgeService.ListVersions:input_type -> denden.knowledge.v1.ListVersionsRequest
-	11, // 19: denden.knowledge.v1.KnowledgeService.ListItems:input_type -> denden.knowledge.v1.ListItemsRequest
-	6,  // 20: denden.knowledge.v1.KnowledgeService.PutVersion:output_type -> denden.knowledge.v1.PutVersionResponse
-	8,  // 21: denden.knowledge.v1.KnowledgeService.GetVersion:output_type -> denden.knowledge.v1.GetVersionResponse
-	10, // 22: denden.knowledge.v1.KnowledgeService.ListVersions:output_type -> denden.knowledge.v1.ListVersionsResponse
-	12, // 23: denden.knowledge.v1.KnowledgeService.ListItems:output_type -> denden.knowledge.v1.ListItemsResponse
-	20, // [20:24] is the sub-list for method output_type
-	16, // [16:20] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	14, // 14: denden.knowledge.v1.ListVersionsResponse.read_at:type_name -> google.protobuf.Timestamp
+	2,  // 15: denden.knowledge.v1.ListItemsRequest.link:type_name -> denden.knowledge.v1.Link
+	4,  // 16: denden.knowledge.v1.ListItemsResponse.items:type_name -> denden.knowledge.v1.VersionSummary
+	14, // 17: denden.knowledge.v1.ListItemsResponse.read_at:type_name -> google.protobuf.Timestamp
+	5,  // 18: denden.knowledge.v1.KnowledgeService.PutVersion:input_type -> denden.knowledge.v1.PutVersionRequest
+	7,  // 19: denden.knowledge.v1.KnowledgeService.GetVersion:input_type -> denden.knowledge.v1.GetVersionRequest
+	9,  // 20: denden.knowledge.v1.KnowledgeService.ListVersions:input_type -> denden.knowledge.v1.ListVersionsRequest
+	11, // 21: denden.knowledge.v1.KnowledgeService.ListItems:input_type -> denden.knowledge.v1.ListItemsRequest
+	6,  // 22: denden.knowledge.v1.KnowledgeService.PutVersion:output_type -> denden.knowledge.v1.PutVersionResponse
+	8,  // 23: denden.knowledge.v1.KnowledgeService.GetVersion:output_type -> denden.knowledge.v1.GetVersionResponse
+	10, // 24: denden.knowledge.v1.KnowledgeService.ListVersions:output_type -> denden.knowledge.v1.ListVersionsResponse
+	12, // 25: denden.knowledge.v1.KnowledgeService.ListItems:output_type -> denden.knowledge.v1.ListItemsResponse
+	22, // [22:26] is the sub-list for method output_type
+	18, // [18:22] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_denden_knowledge_v1_knowledge_proto_init() }

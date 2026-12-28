@@ -254,8 +254,8 @@ func TestTheViewsOfAllContractsAreListedTogetherUpToALimit(t *testing.T) {
 	views.expectViews(sum.Name, first)
 
 	latest, err := views.client.ListViews(t.Context(), connect.NewRequest(&viewv1.ListViewsRequest{Limit: 1}))
-	if err != nil || len(latest.Msg.Views) != 1 || latest.Msg.Views[0].Id != second.Id {
-		t.Errorf("the latest view is {%v}, %v; want view %d", latest, err, second.Id)
+	if err != nil || len(latest.Msg.Views) != 1 || latest.Msg.Views[0].Id != second.Id || latest.Msg.Total != 2 || latest.Msg.ReadAt.AsTime().Before(second.StoredAt.AsTime()) {
+		t.Errorf("the latest view is {%v}, %v; want view %d of 2, read after it was stored", latest, err, second.Id)
 	}
 }
 
