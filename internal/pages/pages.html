@@ -29,7 +29,7 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 <p id="old" role="status">Not live: this page is not being refreshed.</p>
 </header>
 <main>
-{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
+{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>
 </body>
 </html>

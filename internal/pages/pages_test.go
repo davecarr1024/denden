@@ -118,7 +118,7 @@ func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
 	for path, calls := range map[string]int{
 		"/": 7, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
-		"/world": 4, "/world?id=other": 5,
+		"/world": 4, "/world?id=other": 5, "/changes": 1,
 	} {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
@@ -148,7 +148,7 @@ func TestAPageThatCannotBeWrittenIsLogged(t *testing.T) {
 func TestPagesStayAmongThemselves(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{
-		"/", "/world", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
+		"/", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
 		"/static/live.js", "/static/world.js", "/static/world.css", "/static/denden.css",
 	} {
 		answer, _ := open(&flaky{}, path)

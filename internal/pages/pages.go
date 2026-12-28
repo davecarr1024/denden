@@ -61,6 +61,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	p := pages{API: api, command: command, instance: instance, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
+	mux.HandleFunc("GET /changes", p.show("page", p.changes))
 	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
 	mux.HandleFunc("GET /knowledge", p.show("page", p.knowledge))

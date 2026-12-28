@@ -12,6 +12,16 @@
 {{template "more" .More}}
 {{end}}
 
+{{define "changes"}}
+<h1>Changes</h1>
+{{if .Rows}}<table><thead><tr><th>Asked for</th><th>State</th><th>What came of it</th><th>Rounds</th><th>Reviewers' findings</th><th>Submitted</th></tr></thead><tbody>
+{{range .Rows}}<tr data-task="{{text .Task.Id}}"><td><a href="{{link .Task.Id}}">{{text .Asked}}</a></td><td class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}} {{template "why" .Sign}}</td><td>{{template "came" .}}</td><td>{{with .Rounds}}{{.}}{{end}}</td><td>{{.Findings}}</td><td>{{with .Task.SubmittedAt}}{{template "time" .}}{{end}}</td></tr>
+{{end}}</tbody></table>{{else}}<p class="none">None yet.</p>{{end}}
+{{template "more" .More}}
+{{end}}
+
+{{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
+
 {{define "execution"}}
 <h1>Workers</h1>
 {{if .Workers}}<p class="none">Everyone who made one of the attempts below. Denden keeps no other list of workers.</p>

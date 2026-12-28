@@ -10,10 +10,15 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pages"
 )
 
@@ -108,6 +113,139 @@ func TestExecutionTellsWhoWorksFromWhoWentSilent(t *testing.T) {
 			t.Fatalf("the attempts do not show %s in its place:\n%s", want, runs)
 		}
 		rest = after
+	}
+}
+
+// packed is a stored message.
+func packed(t *testing.T, message proto.Message) *anypb.Any {
+	t.Helper()
+	value, err := anypb.New(message)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+// asking is a stored request for a change.
+func asking(t *testing.T, id, text string, state taskv1.State) *taskv1.Task {
+	t.Helper()
+	return &taskv1.Task{
+		Id: id, Contract: develop.DevelopChange.Name, ContractVersion: develop.DevelopChange.Version, State: state,
+		Input:       packed(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text}}),
+		SubmittedAt: timestamppb.New(noon),
+	}
+}
+
+// developed is a request for a change that succeeded with this value.
+func developed(t *testing.T, id, text string, value *changev1.Developed) *taskv1.Task {
+	t.Helper()
+	done := asking(t, id, text, taskv1.State_STATE_SUCCEEDED)
+	done.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packed(t, value)}}
+	return done
+}
+
+func pulled(number int32, url string) *changev1.Developed_PullRequest {
+	return &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: number, Url: url}}
+}
+
+func stopped(why changev1.Developed_Stopped) *changev1.Developed_Stopped_ {
+	return &changev1.Developed_Stopped_{Stopped: why}
+}
+
+func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
+	t.Parallel()
+	findings := func(ranks ...reviewv1.Rank) (found []*reviewv1.Finding) {
+		for _, rank := range ranks {
+			found = append(found, &reviewv1.Finding{Rank: rank})
+		}
+		return found
+	}
+	should, minor := reviewv1.Rank_RANK_SHOULD_FIX, reviewv1.Rank_RANK_MINOR
+	failed := asking(t, "broke", "Break", taskv1.State_STATE_FAILED)
+	failed.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{Explanation: "no <luck>\x1b"}}}
+	gone := &anypb.Any{TypeUrl: "type.googleapis.com/denden.change.v0.Gone", Value: []byte{1}}
+	unread := &taskv1.Task{
+		Id: "unread", Contract: develop.DevelopChange.Name, State: taskv1.State_STATE_SUCCEEDED, Input: gone,
+		Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: gone}},
+	}
+	running := asking(t, "runs", "\n  \n", taskv1.State_STATE_RUNNING)
+	running.Attempts = []*taskv1.Attempt{{Worker: "ann", Deadline: timestamppb.New(noon.Add(time.Minute))}}
+	long101 := strings.Repeat("é", 101)
+
+	answer, _ := open(long{tasks: []*taskv1.Task{
+		developed(t, "landed", "\n  Land this  \nand not this line", &changev1.Developed{
+			Rounds: 2, End: pulled(7, "https://github.com/a/b/pull/7"),
+			Landing:  &changev1.Landing{Commit: "0123456789abcdef"},
+			Reviewed: &changev1.Reviewed{},
+		}),
+		developed(t, "open", long101, &changev1.Developed{
+			Rounds: 3, End: pulled(8, "https://github.com/a/b/pull/8"),
+			Landing: &changev1.Landing{Reasons: []string{"a guarded file", "main moved"}},
+			Reviewed: &changev1.Reviewed{
+				Findings: findings(minor, should, minor, minor, reviewv1.Rank_RANK_BLOCKING, reviewv1.Rank_RANK_UNSPECIFIED),
+				Skipped:  "no quota",
+			},
+		}),
+		developed(t, "limit", "Stop", &changev1.Developed{Rounds: 4, End: stopped(changev1.Developed_STOPPED_ROUND_LIMIT)}),
+		developed(t, "same", "Stay", &changev1.Developed{End: stopped(changev1.Developed_STOPPED_NOTHING_CHANGED)}),
+		developed(t, "newer", "New", &changev1.Developed{End: stopped(99)}),
+		developed(t, "hostile", "<script>\x1b\u202e", &changev1.Developed{End: pulled(9, "javascript:alert(1)")}),
+		failed, unread, running,
+		{Id: "other", Contract: "denden.drift.v1.DriftService.CheckDrift", State: taskv1.State_STATE_READY},
+	}}, "/changes")
+
+	body := answer.Body.String()
+	if answer.Code != http.StatusOK {
+		t.Fatalf("status = %d:\n%s", answer.Code, body)
+	}
+	rows := map[string]string{}
+	for _, row := range strings.Split(body, `<tr data-task="`)[1:] {
+		id, rest, _ := strings.Cut(row, `"`)
+		rows[id], _, _ = strings.Cut(rest, "</tr>")
+	}
+	if len(rows) != 9 || rows["other"] != "" {
+		t.Fatalf("%d rows, want the 9 requests for a change:\n%s", len(rows), body)
+	}
+	cell := func(text string) string { return "<td>" + text + "</td>" }
+	for id, wants := range map[string][]string{
+		"landed": {
+			`<a href="/task?id=landed">Land this</a>`, `<span class="sign succeeded">succeeded</span>`,
+			cell("landed as 0123456789ab"), cell("2"), cell("none"), `datetime="2026-12-27T12:00:00Z"`,
+		},
+		"open": {
+			">" + strings.Repeat("é", 100) + "…</a>",
+			cell(`pull request <a href="https://github.com/a/b/pull/8">#8</a><br>a guarded file<br>main moved`), cell("3"),
+			cell("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; a review was skipped"),
+		},
+		"limit":   {cell("stopped: the last round that was allowed still failed the check"), cell("4"), cell("not reviewed")},
+		"same":    {cell("stopped: the fix of a failed check changed nothing")},
+		"newer":   {cell("stopped: for a reason that this program does not know")},
+		"hostile": {"&lt;script&gt;[U&#43;001B][U&#43;202E]</a>", cell("pull request #9")},
+		"broke":   {`<span class="sign failed">failed</span>`, cell("no &lt;luck&gt;[U&#43;001B]")},
+		"unread":  {">unread</a>", `<span class="sign succeeded">succeeded</span>`, cell("") + cell("") + cell("") + cell("")},
+		"runs":    {">runs</a>", `<span class="sign lit">running</span>`, cell("") + cell("") + cell("")},
+	} {
+		for _, want := range wants {
+			if !strings.Contains(rows[id], want) {
+				t.Errorf("%s does not show %s:\n%s", id, want, rows[id])
+			}
+		}
+	}
+	for _, unwanted := range []string{"<script>\x1b", "javascript:", "and not this line", "Only the latest"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("the page shows %q:\n%s", unwanted, body)
+		}
+	}
+}
+
+func TestTheChangesSayWhatTheyLeaveOut(t *testing.T) {
+	t.Parallel()
+	for size, more := range map[int]bool{200: false, 201: true} {
+		answer, _ := open(long{tasks: tree("other", size)}, "/changes")
+		body := answer.Body.String()
+		if !strings.Contains(body, "None yet.") || strings.Contains(body, "Only the latest") != more {
+			t.Errorf("with %d requests, want none shown and older ones left out: %t:\n%s", size, more, body)
+		}
 	}
 }
 

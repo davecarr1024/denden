@@ -29,6 +29,7 @@ type tab struct{ Name, Path, Title string }
 var tabs = []tab{
 	{"overview", "/", "Overview"},
 	{"world", "/world", "World"},
+	{"changes", "/changes", "Changes"},
 	{"tasks", "/tasks", "Tasks"},
 	{"execution", "/execution", "Execution"},
 	{"knowledge", "/knowledge", "Knowledge"},

@@ -1,0 +1,147 @@
+package pages
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/task"
+)
+
+// askedRunes is how much of the text of a request the table of changes shows.
+const askedRunes = 100
+
+var stoppedWords = map[changev1.Developed_Stopped]string{
+	changev1.Developed_STOPPED_ROUND_LIMIT:     "the last round that was allowed still failed the check",
+	changev1.Developed_STOPPED_NOTHING_CHANGED: "the fix of a failed check changed nothing",
+}
+
+// changeRow is a request for a change, as the table of changes shows it. What
+// cannot be read of it stays empty.
+type changeRow struct {
+	Task  *taskv1.Task
+	Sign  sign
+	Asked string
+	// Landed is the commit on main, shortened.
+	Landed string
+	Pull   *changev1.PullRequest
+	// URL is that of the pull request, if it may be a link.
+	URL                  string
+	Reasons              []string
+	Stopped, Explanation string
+	Rounds               int32
+	Findings             string
+}
+
+type changeTable struct {
+	Rows []changeRow
+	More bool
+}
+
+// changes lists the requests for a change that are among the requests that
+// changed last.
+func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
+	listed, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows + 1})
+	if err != nil {
+		return page{}, err
+	}
+	content := changeTable{More: len(listed.Tasks) > tableRows}
+	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
+		if t.Contract == develop.DevelopChange.Name {
+			content.Rows = append(content.Rows, changeOf(t, listed.ReadAt.AsTime()))
+		}
+	}
+	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
+}
+
+func changeOf(t *taskv1.Task, readAt time.Time) changeRow {
+	// The page reads no task below the request, so its sign is made from it alone.
+	c := changeRow{Task: t, Sign: signOf(task.NewTree(t), t, readAt), Asked: asked(t)}
+	switch t.State {
+	case taskv1.State_STATE_SUCCEEDED:
+		developed := &changev1.Developed{}
+		if t.Outcome.GetValue().UnmarshalTo(developed) == nil {
+			c.read(developed)
+		}
+	case taskv1.State_STATE_FAILED:
+		c.Explanation = t.Outcome.GetFailure().GetExplanation()
+	}
+	return c
+}
+
+// read takes from the value of a request what the table shows of it.
+func (c *changeRow) read(developed *changev1.Developed) {
+	c.Rounds, c.Findings = developed.Rounds, findingsOf(developed.Reviewed)
+	switch end := developed.End.(type) {
+	case *changev1.Developed_PullRequest:
+		if commit := developed.Landing.GetCommit(); commit != "" {
+			c.Landed = fmt.Sprintf("%.12s", commit)
+			return
+		}
+		c.Pull, c.Reasons = end.PullRequest, developed.Landing.GetReasons()
+		if url := end.PullRequest.GetUrl(); strings.HasPrefix(url, "https://github.com/") {
+			c.URL = url
+		}
+	case *changev1.Developed_Stopped_:
+		c.Stopped = cmp.Or(stoppedWords[end.Stopped], "for a reason that this program does not know")
+	}
+}
+
+// asked is the first line of the text of a request that says something, or the
+// ID of the task if there is none to read.
+func asked(t *taskv1.Task) string {
+	in := &changev1.DevelopChangeRequest{}
+	if cmp.Or(t.CompleteInput, t.Input).UnmarshalTo(in) == nil {
+		for line := range strings.SplitSeq(in.Request.GetText(), "\n") {
+			if line = strings.TrimSpace(line); line == "" {
+				continue
+			}
+			if runes := []rune(line); len(runes) > askedRunes {
+				return string(runes[:askedRunes]) + "…"
+			}
+			return line
+		}
+	}
+	return t.Id
+}
+
+// findingsOf counts the findings of a review by their rank.
+func findingsOf(reviewed *changev1.Reviewed) string {
+	if reviewed == nil {
+		return "not reviewed"
+	}
+	count := map[reviewv1.Rank]int{}
+	for _, f := range reviewed.Findings {
+		count[f.Rank]++
+	}
+	var said []string
+	others := len(reviewed.Findings)
+	for _, rank := range []struct {
+		rank  reviewv1.Rank
+		words string
+	}{
+		{reviewv1.Rank_RANK_BLOCKING, "blocking"},
+		{reviewv1.Rank_RANK_SHOULD_FIX, "should fix"},
+		{reviewv1.Rank_RANK_MINOR, "minor"},
+	} {
+		if n := count[rank.rank]; n > 0 {
+			said = append(said, fmt.Sprintf("%d %s", n, rank.words))
+			others -= n
+		}
+	}
+	if others > 0 {
+		said = append(said, fmt.Sprintf("%d of an unknown rank", others))
+	}
+	all := cmp.Or(strings.Join(said, ", "), "none")
+	if reviewed.Skipped != "" {
+		all += "; a review was skipped"
+	}
+	return all
+}
