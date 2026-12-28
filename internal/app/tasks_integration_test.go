@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -138,6 +139,48 @@ func TestServeShowsItsTasksAndRefusesOtherNames(t *testing.T) {
 	}
 	if status, body := servertest.Get(t, server.URL); status != http.StatusOK || !strings.Contains(body, "waits for you") {
 		t.Errorf("the overview = %d %s, want the question", status, body)
+	}
+}
+
+// An upgrade is tried on a copy that has Den's data and secret.
+func TestOnlyAServerWithAPublicNameAlerts(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	// This key cannot be opened, so a round fails at once, and nothing is sent.
+	if _, err := pool.Exec(t.Context(), "INSERT INTO push_subscriptions (id, sealed) VALUES ('x', 'x')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(t.Context(), "INSERT INTO push_key (sealed) VALUES ('x')"); err != nil {
+		t.Fatal(err)
+	}
+	unnamed := servertest.Start(t, dbtest.URL(pool))
+	unnamed.WaitReady()
+	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example"})
+	const looked = "alerts: a round failed"
+	eventually.Within(t, 30*time.Second, "the named server to look for alerts", func() error {
+		if len(named.Logs.Find(looked, nil)) == 0 {
+			return errors.New("it has not looked yet")
+		}
+		return nil
+	})
+	if len(unnamed.Logs.Find(looked, nil)) != 0 {
+		t.Error("the server without a public name looks for alerts to send")
+	}
+
+	for server, want := range map[*servertest.Server]int{unnamed: http.StatusNotFound, named: http.StatusOK} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/push/key", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Origin", server.URL)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != want {
+			t.Errorf("asking for the key gave %s, want %d", response.Status, want)
+		}
 	}
 }
 

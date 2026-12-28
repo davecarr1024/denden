@@ -47,6 +47,7 @@ import (
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/push"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
 	"github.com/davecarr1024/denden/internal/scheduler"
@@ -91,6 +92,8 @@ const (
 	readingPause = 15 * time.Minute
 	// expiryInterval is how often a server looks for workers that went silent.
 	expiryInterval = time.Second
+	// alertInterval is how often a server looks for alerts to send.
+	alertInterval = 10 * time.Second
 	// checkWait is how long a publisher leaves a running check.
 	checkWait = 30 * time.Second
 	// askWait is how often a publisher looks for requests on GitHub.
@@ -198,6 +201,12 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
+	alerts := push.New(pool, tasks, secret, log)
+	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
+	// no public name. It must not alert anyone.
+	if cfg.PublicName != "" {
+		server.Handle(push.Path, alerts.Handler())
+	}
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
@@ -208,6 +217,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	watching, stopWatching := context.WithCancel(ctx)
 	var watch sync.WaitGroup
 	watch.Go(func() { tasks.Watch(watching, expiryInterval) })
+	if cfg.PublicName != "" {
+		// Apart, so that a slow push service holds up nothing else.
+		watch.Go(func() { alerts.Watch(watching, alertInterval) })
+	}
 	defer watch.Wait()
 	defer stopWatching()
 	return server.Serve(ctx, listener)

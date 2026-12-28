@@ -28,6 +28,10 @@ const (
 	// the service, separated by commas. If ListenAddr has a name, it belongs here
 	// too, for the health check.
 	ServerNames = "DENDEN_SERVER_NAMES"
+	// PublicName names the host under which people's own devices reach this copy, over
+	// https. Only a copy that has one sends alerts, so that the copy on which an
+	// upgrade is tried, with the same data and secret, sends none.
+	PublicName = "DENDEN_PUBLIC_NAME"
 	// HumanContracts names the contracts that a person fulfils, separated by
 	// commas.
 	HumanContracts = "DENDEN_HUMAN_CONTRACTS"
@@ -130,6 +134,7 @@ type Config struct {
 	DatabaseURL    string
 	ListenAddr     string
 	ServerNames    []string
+	PublicName     string
 	Command        string
 	HumanContracts []string
 	Lease          time.Duration
@@ -341,7 +346,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MonthlyBudget: monthly,
 		Instance:      getenv(Instance),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
-		ServerNames: list(getenv(ServerNames)), HumanContracts: list(getenv(HumanContracts)),
+		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
 	}, nil
 }
 

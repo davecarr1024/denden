@@ -59,6 +59,8 @@ services:
       # How the workers below call it, and the name of the proxy in front of it,
       # if there is one.
       DENDEN_SERVER_NAMES: server,${DENDEN_PUBLIC_NAME:-}
+      # Only with this name does it send alerts to phones.
+      DENDEN_PUBLIC_NAME: ${DENDEN_PUBLIC_NAME:-}
       DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide
       # For the commands that people run inside this container.
       DENDEN_SERVER_URL: http://localhost:8080
