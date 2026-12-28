@@ -32,9 +32,10 @@ type Window struct {
 // Room returns nil if every window of a plan is under the ceiling, in percent.
 // Otherwise it returns a *work.Postponement until the full windows reset, but
 // for no longer than an hour, after which the plan is read again. With no
-// window, how full the plan is is not known, and that is not room.
+// window, or one that is used below 0 percent, how full the plan is is not
+// known, and that is not room.
 func Room(plan string, windows []Window, ceiling int, now time.Time) error {
-	if len(windows) == 0 {
+	if len(windows) == 0 || slices.ContainsFunc(windows, func(w Window) bool { return w.UsedPercent < 0 }) {
 		return &work.Postponement{Delay: windowDelay, WaitingFor: "the " + plan + " to say how full it is"}
 	}
 	full := slices.DeleteFunc(slices.Clone(windows), func(w Window) bool { return w.UsedPercent < ceiling })

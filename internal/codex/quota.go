@@ -44,6 +44,11 @@ type limit struct {
 	SpendControlReached *bool   `json:"spendControlReached"`
 }
 
+// usedUp reports whether the limit says that the plan is used up.
+func (l limit) usedUp() bool {
+	return l.Reached != nil || l.SpendControlReached != nil && *l.SpendControlReached
+}
+
 type reply struct {
 	ID    int `json:"id"`
 	Error *struct {
@@ -136,11 +141,12 @@ func (r reply) windows() []model.Window {
 		limits = map[string]limit{"": *r.Result.Limit}
 	}
 	var windows []model.Window
-	usedUp := r.Result.Allowed != nil && !*r.Result.Allowed
+	// What rateLimits says counts even if its windows are not taken.
+	usedUp := r.Result.Allowed != nil && !*r.Result.Allowed || r.Result.Limit != nil && r.Result.Limit.usedUp()
 	unknown := false
 	for _, id := range slices.Sorted(maps.Keys(limits)) {
 		l := limits[id]
-		usedUp = usedUp || l.Reached != nil || l.SpendControlReached != nil && *l.SpendControlReached
+		usedUp = usedUp || l.usedUp()
 		for _, w := range []*window{l.Primary, l.Secondary} {
 			if w == nil {
 				continue
