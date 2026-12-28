@@ -321,6 +321,15 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
+- **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
+  exact commits without a credential and treats what they hold as hostile. An
+  editor starts from the files of a head commit and only ever yields a patch
+  against the base, which holds all that the head and the editor changed. The
+  caller's rules say which files it may change. That patch counts once it was checked again and
+  applied in a fresh workspace that no editor has reached, and only if it is byte
+  for byte what git writes for its result, so that a reader sees all it does. The
+  worker still has to confine the editor to its directory and end every process
+  it leaves.
 
 ## Services
 
