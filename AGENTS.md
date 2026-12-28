@@ -85,7 +85,8 @@ that file is such a change.
 
 1. Work on a branch, with one purpose for each pull request. Reviewed changes may land
    together, through a pull request that only merges them and is checked as one.
-2. Update the design and roadmap in the same change as the behavior. Denden may change
+2. Update the design in the same change as the behavior, and the roadmap if the change
+   finishes or alters something planned there. Denden may change
    the roadmap only if its request names it, and an ordinary change cannot touch the design
    either. What it leaves out for that reason is updated by whoever coordinates, soon after
    it lands, and is no finding.
@@ -96,9 +97,7 @@ that file is such a change.
    write it, and `make review`, which asks Codex with the Astra model. Both cover the
    whole pull request: every commit since `main` with its message, and the full
    difference from the merge base to the staged tree. **Reviewers of a change that
-   Denden wrote only read it,** and the request for the review says so. A change to the
-   design, the plan, or the documents also gets a review by `agy --mode plan --sandbox`
-   while its quota allows. A reviewer whose quota is used up is recorded as *skipped*,
+   Denden wrote only read it,** and the request for the review says so. A reviewer whose quota is used up is recorded as *skipped*,
    never as completed, and is not asked again to get around the limit.
 
    From the second round on, `make review NOTES=file` tells Codex what was found

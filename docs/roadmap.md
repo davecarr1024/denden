@@ -42,7 +42,7 @@ wish of mine. Any five in a row that show the whole list above reach the goal.
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| **Bootstrapped** | 4, and 5 for what is not ordinary by then | Five landed, [more to show](#the-goal) |
+| **Bootstrapped** | 4 | Five landed, [more to show](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 One loop comes first: write, check, fix. Review joins it, then my approval, then
@@ -80,10 +80,11 @@ three stages:
    everything.
 2. **Denden first.** Each new piece of work goes to Denden if it can do it. What
    still needs a session is written down here with the reason, and that list of missing
-   features decides what is built next. Requests to Denden go on the same list, with
-   the task, the pull request, and whether anyone had to step in; their tasks record
-   the cost. What a session uses is not measured, so it is written as unknown. Each
-   retrospective goes through the list.
+   features decides what is built next. Each retrospective goes through the list. What a
+   session uses is not measured, so it is written as unknown.
+   The requests to Denden are on Den's page of changes and in their pull requests, and
+   their tasks record the cost. The table below holds those up to #74. From then on, one is
+   added only if it failed or somebody had to step in, with the reason.
    Requests are made [on GitHub](design.md#asking-on-github), so nobody has to be at
    Den's terminal to start one or to see how it ended.
 
@@ -359,9 +360,13 @@ project, and a person, and only the project's is built now:
    *Done* with #70, which took eight minutes from the request. The design says [how to
    stop it](design.md#landing-ordinary-changes).
 8. More becomes ordinary. Every folder that decides how Denden develops is closed by a list
-   in the code, so the setting alone cannot open one, and [the goal](#the-goal) cannot be
-   reached before one is open or my approval in milestone 5 exists. Whoever lands changes for
-   me goes through that list and gives the reason for each folder that opens.
+   in the code, so [the goal](#the-goal) cannot be reached before one of them is open.
+   `internal/drift/` opens now. `internal/develop/` opens, without `write.go`, once
+   `LandChange` checks two things that it takes from there on trust today: that a commit was
+   reviewed only once, and that nobody widened what the request may change. By then a change
+   also waits for a person if it deletes a file, drops a test, or is over about 400 lines.
+   The rest of the list stays closed until my approval in milestone 5, `internal/cli/` too,
+   because it reads the cap and the permitted files of a request on GitHub.
 9. A finding ranked *should fix* gets a round before the change is opened, if one is left and
    the finding names a file of the change. Today only a blocking one does, and in #70 that
    cost a request of its own.

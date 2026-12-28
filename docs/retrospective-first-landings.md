@@ -23,6 +23,9 @@ goal asks for more than a number:
 | Denden uses what one of them shipped to make a later one | **no** |
 | one was asked for in a sentence or two, without naming files or tests | **no**; this retrospective adds it to the goal |
 
+They were also not the only changes: after #70 a session landed two of its own, and one of
+them, #72, is what brings a change up to a moved `main`.
+
 All five are about Den's pages, one of the two folders where Denden may land alone. The
 folders that decide how Denden develops are closed to it by a list in the code. So more
 changes of this kind would not reach the goal, however many there are.
@@ -72,7 +75,10 @@ changes of this kind would not reach the goal, however many there are.
 4. **The planning is still done by a session.** It chose all five, and its requests name the
    files, the rules, and the tests. For the two smallest changes the request is about as long
    as the new code. So the five do not show that Denden can start from a wish in my own words.
-5. **The documents lag behind.** An ordinary change may not touch the design or the roadmap,
+5. **Landing by hand races with Denden.** Each such landing needs a check of five to seven
+   minutes, and fails if Denden lands meanwhile. #75 failed like that, waited twenty minutes,
+   and needed #78 to land.
+6. **The documents lag behind.** An ordinary change may not touch the design or the roadmap,
    so a session writes what is missing afterwards.
 
 ## What Is Still Done By Hand
@@ -92,7 +98,9 @@ changes of this kind would not reach the goal, however many there are.
 - **Whether two reviewers are worth it for changes this small.** Claude found one minor thing
   in five reviews, and Codex had found it too. On larger changes that day each of them found
   faults that the other missed, so nothing changes until the known cases can tell.
-- **How it does on a hard change.** The largest of the five has 45 new lines.
+- **How it does on a hard change.** The largest of the five has 45 new lines. The session that
+  read them afterwards found nothing that both reviews had missed, which says little about
+  changes this small.
 
 ## Is It Becoming Something Unwanted?
 
@@ -111,7 +119,10 @@ because of something above:
 - **The check gets faster, and none is run on an old base,** because nearly all the time goes
   there, and #77 paid for one check too many.
 - **The list of closed folders is gone through,** because the goal cannot be reached while
-  whatever improves Denden needs a session to land it.
+  whatever improves Denden needs a session to land it. `internal/drift/` opens now, and
+  `internal/develop/` once landing no longer trusts it.
 - **A finding ranked *should fix* gets a round,** because of the four changes to one cell.
 - **A finding that is only minor gets no request of its own,** so that no work is invented.
+- **Two rules go that nobody followed or needed:** a third review of documents by `agy`, and a
+  row in the roadmap for every request, which Den's page of changes shows by itself.
 - **One request in my own words belongs to the goal,** because a session planned all five.
