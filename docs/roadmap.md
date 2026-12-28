@@ -117,6 +117,17 @@ three stages:
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.
 
+### Who Decides What Is Built
+
+- **What this plan has already decided** goes ahead without asking me again.
+- **A new feature** starts as a [proposal](design.md#proposals) that I approve in Den. It
+  is one page, with what I gain, what speaks against it, and what may be used for it.
+- **Pull requests are not for me to read.** If a change is not ordinary, a session lands it
+  until my approval can be [proven](#milestone-5-my-approval-and-landing).
+
+Only I answer a proposal, never a session. The first one is to be about being told on my
+phone that a decision waits.
+
 ### Finishing A Milestone
 
 A milestone or a version is finished when its proof passes, its shipped behavior

@@ -262,7 +262,9 @@ func TestOnlyWhatTheWriterMadeLands(t *testing.T) {
 		return patch
 	}
 	one, two := earlier("one"), earlier("two")
-	headOf := func(patch *changev1.Patch) *changev1.Head { return &changev1.Head{Branch: patch.Title} }
+	headOf := func(patch *changev1.Patch) *changev1.Head {
+		return &changev1.Head{Branch: "one branch", Repository: &changev1.Repository{Commit: patch.Title}}
+	}
 	done := func(contract string, from proto.Message, to proto.Message) *taskv1.Task {
 		input, inputErr := anypb.New(from)
 		value, valueErr := anypb.New(to)

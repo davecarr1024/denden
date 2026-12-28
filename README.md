@@ -144,8 +144,8 @@ many answers are asked for, at a fixed charge each, and is not money.
 
 ## Ask From GitHub
 
-Where a publisher runs, the owner of the repository can ask for changes and reviews
-in a comment on a pull request, such as `/denden review -cap 2`, and Denden answers
+Where a publisher runs, the owner of the repository can ask for changes, reviews,
+and proposals in a comment on a pull request, such as `/denden review -cap 2`, and Denden answers
 there. The [design](docs/design.md#asking-on-github) lists the commands.
 
 ## Develop

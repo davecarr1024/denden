@@ -169,6 +169,12 @@ func (g *GitHub) Block(branch string) {
 	g.git(g.dir(), "update-ref", "refs/heads/"+branch, g.Base)
 }
 
+// Aside makes a commit that is not on main, and returns it.
+func (g *GitHub) Aside() string {
+	g.t.Helper()
+	return g.git(g.dir(), "-c", "user.name=t", "-c", "user.email=t@example.com", "commit-tree", "-p", g.Base, "-m", "aside", g.Base+"^{tree}")
+}
+
 // Pulls returns the pull requests, and their bodies by number.
 func (g *GitHub) Pulls() ([]github.Pull, map[int]string) {
 	g.mu.Lock()

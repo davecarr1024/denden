@@ -3,6 +3,9 @@ package show_test
 import (
 	"testing"
 
+	"google.golang.org/protobuf/types/known/anypb"
+
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/show"
 )
@@ -66,5 +69,24 @@ func TestAnAmountIsExact(t *testing.T) {
 		if got := show.Dollars(micro); got != want {
 			t.Errorf("%d is %s, want %s", micro, got, want)
 		}
+	}
+}
+
+// A terminal shows all that a person needs to decide, and the keys to answer with.
+func TestABriefCanBeReadAtATerminal(t *testing.T) {
+	t.Parallel()
+	brief := &decisionv1.Brief{
+		Title: "Ringing", Summary: "Your phone rings.", Reply: "It is quiet at night.",
+		Facts:    []*decisionv1.Fact{{Label: "Risk", Value: "Low"}},
+		Sections: []*decisionv1.Section{{Heading: "Why", Text: "You wait.", Details: []*decisionv1.Detail{{Title: "One", Text: "First."}}}},
+		Options:  []*decisionv1.Option{{Key: "yes", Label: "Build it"}},
+	}
+	want := "Ringing\n\nYour phone rings.\n\nIt is quiet at night.\n\nRisk: Low\n\nWhy: You wait.\n\n- One\nFirst.\n\nchoice \"yes\": Build it"
+	value, err := anypb.New(&decisionv1.DecideRequest{Brief: brief})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := show.Value(value); got != want {
+		t.Errorf("got %q", got)
 	}
 }

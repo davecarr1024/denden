@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/build"
@@ -169,6 +170,8 @@ func Value(value *anypb.Any) string {
 	switch m := message.(type) {
 	case *driftv1.Report:
 		return m.Text
+	case *decisionv1.DecideRequest:
+		return briefText(m.Brief)
 	case *driftv1.ChooseRequest:
 		var b strings.Builder
 		for i, f := range m.Findings.GetFindings() {
@@ -181,4 +184,25 @@ func Value(value *anypb.Any) string {
 		return b.String() + "Accept the findings that are right by their numbers."
 	}
 	return protojson.MarshalOptions{Multiline: true}.Format(message)
+}
+
+// briefText writes a brief for a terminal. Its links are left to the pages.
+func briefText(brief *decisionv1.Brief) string {
+	parts := []string{brief.GetTitle(), brief.GetSummary()}
+	if brief.GetReply() != "" {
+		parts = append(parts, brief.Reply)
+	}
+	for _, fact := range brief.GetFacts() {
+		parts = append(parts, fact.Label+": "+fact.Value)
+	}
+	for _, section := range brief.GetSections() {
+		parts = append(parts, section.Heading+": "+section.Text)
+		for _, detail := range section.Details {
+			parts = append(parts, "- "+detail.Title+"\n"+detail.Text)
+		}
+	}
+	for _, option := range brief.GetOptions() {
+		parts = append(parts, fmt.Sprintf("choice %q: %s", option.Key, option.Label))
+	}
+	return strings.Join(parts, "\n\n")
 }
