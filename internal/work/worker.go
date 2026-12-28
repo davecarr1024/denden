@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"time"
 
@@ -187,7 +188,7 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 		}
 	}
 	leased, cancel := context.WithCancelCause(ctx)
-	task := &Task{ID: claimed.Task.Id, worker: w, lease: claimed.Lease, leased: leased, holdsSlot: true}
+	task := &Task{ID: claimed.Task.Id, attempts: claimed.Task.Attempts, worker: w, lease: claimed.Lease, leased: leased, holdsSlot: true}
 	var renewing sync.WaitGroup
 	renewing.Go(func() { w.renew(leased, cancel, claimed, asked) })
 	defer func() {
@@ -309,6 +310,9 @@ func retry(ctx context.Context, call func() error) error {
 type Task struct {
 	ID string
 
+	// attempts are those of the task when this one was claimed, which is the last.
+	attempts []*taskv1.Attempt
+
 	worker *Worker
 	lease  *taskv1.Lease
 	leased context.Context // Ends with the attempt.
@@ -333,6 +337,23 @@ func (t *Task) answeredBy() []string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return t.models
+}
+
+// WaitedFor returns how long the task had been waiting for this when the attempt
+// started: since the start of the first of the attempts right before it that
+// were all postponed for it, or zero if the one before was not. The scheduler's
+// clock measures it, so the worker's own clock does not matter.
+func (t *Task) WaitedFor(waitingFor string) time.Duration {
+	last := len(t.attempts) - 1
+	started := t.attempts[last].StartedAt.AsTime()
+	since := started
+	for _, a := range slices.Backward(t.attempts[:last]) {
+		if a.State != taskv1.AttemptState_ATTEMPT_STATE_POSTPONED || a.Explanation != waitingFor {
+			break
+		}
+		since = a.StartedAt.AsTime()
+	}
+	return started.Sub(since)
 }
 
 // Worker returns the name of the worker that runs this attempt.

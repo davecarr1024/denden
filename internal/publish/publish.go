@@ -269,12 +269,12 @@ func (p Publisher) publish(ctx context.Context, _ *work.Task, in *changev1.Publi
 	}
 	// The check of the head fails for good if it does not find the branch.
 	if !found || at != made.id {
-		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "GitHub to show the pushed branch"}
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: unseenBranch}
 	}
 	return work.Return(p.head(made))
 }
 
-func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (result work.Result[*changev1.Checked], err error) {
+func (p Publisher) check(ctx context.Context, t *work.Task, in *changev1.CheckChangeRequest) (result work.Result[*changev1.Checked], err error) {
 	head := in.GetHead()
 	if err := p.serves(head.GetRepository().GetName()); err != nil {
 		return result, err
@@ -283,6 +283,11 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	at, found, err := p.Hub.Branch(ctx, checkRef(id, 1))
 	if err != nil {
 		return result, err
+	}
+	// The task can be much older than its head, so its age says nothing about how
+	// long the branch has been missing.
+	if !found && t.WaitedFor(unseenBranch) < branchShows {
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: unseenBranch}
 	}
 	// Without its branch no run can start, and waiting would never end.
 	if !found || at != id {

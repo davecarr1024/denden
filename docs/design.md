@@ -613,7 +613,11 @@ workflow runs. It offers five contracts:
   GitHub may show a pushed branch late, so the task ends only once GitHub shows it at
   that commit, and is postponed until then.
 - `CheckChange` reads GitHub's `presubmit` check of that head. While it runs, the
-  task is postponed and holds no worker. A run that could not judge the change is
+  task is postponed and holds no worker. It is also postponed while GitHub does not show
+  the head's first check branch, and fails once attempts in a row have found it missing
+  for ten minutes. Time before the first of them does not count, because the task can be
+  much older than its head. It fails at once if the branch is at
+  another commit. A run that could not judge the change is
   started again on another check branch, three times at most. A failed check is a
   value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
