@@ -9,6 +9,61 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev
 // ChangeService holds the contracts of a change to a repository's code: from a
 // patch to a checked pull request.
 service ChangeService {
+  // DevelopChange goes from a request to an open pull request whose head passed
+  // the check, or says why it stopped. It works in rounds: write or fix, publish,
+  // and check.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY,
+        EFFECT_PUBLISH_CHANGE
+      ]
+    };
+  }
+  // WriteChange makes a patch that does what a request asks for.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc WriteChange(WriteChangeRequest) returns (Patch) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // FixChange goes on from a patch whose head failed the check. It returns the
+  // whole change against the same base, and the same patch again if it found
+  // nothing to do.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc FixChange(FixChangeRequest) returns (Patch) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // NextStep ends a round: it opens the pull request, starts another round, or
+  // stops.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc NextStep(NextStepRequest) returns (Developed) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY,
+        EFFECT_PUBLISH_CHANGE
+      ]
+    };
+  }
   // PublishChange makes one commit of a patch on its base, and has GitHub check
   // it. The commit depends on the patch alone, so asking again gives the same
   // head. A patch that does not apply, or changes what it may not, fails.
@@ -120,4 +175,51 @@ message PullRequest {
   string url = 2;
   // The head that it was opened for.
   Head head = 3;
+}
+
+message DevelopChangeRequest {
+  ChangeRequest request = 1;
+  // The most rounds there may be. Zero means three.
+  int32 max_rounds = 2;
+  // How many rounds have ended, and what the last of them came to. Whoever asks
+  // for a change leaves these out.
+  int32 finished_rounds = 3;
+  Patch last_patch = 4;
+  Checked last_checked = 5;
+}
+
+message WriteChangeRequest {
+  ChangeRequest request = 1;
+}
+
+message FixChangeRequest {
+  Patch patch = 1;
+  // The verdict on the head that was published for the patch.
+  Checked checked = 2;
+}
+
+message NextStepRequest {
+  // What this round began with.
+  DevelopChangeRequest develop = 1;
+  // What it came to.
+  Patch patch = 2;
+  Checked checked = 3;
+}
+
+// Developed is where the work on a change ended.
+message Developed {
+  enum Stopped {
+    STOPPED_UNSPECIFIED = 0;
+    // The last round that was allowed still failed the check.
+    STOPPED_ROUND_LIMIT = 1;
+    // The fix of a failed check changed nothing.
+    STOPPED_NOTHING_CHANGED = 2;
+  }
+  // The verdict on the last head.
+  Checked checked = 1;
+  int32 rounds = 2;
+  oneof end {
+    PullRequest pull_request = 3;
+    Stopped stopped = 4;
+  }
 }

@@ -135,12 +135,12 @@ func TestLoadWorker(t *testing.T) {
 		{
 			"named after its host",
 			map[string]string{config.ServerURL: "http://server:8080"},
-			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80},
+			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", Write: "none", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80},
 		},
 		{
 			"chosen name",
 			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann", config.ClaudeQuota: "claude-plan"},
-			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan", CodexPlanCeiling: 80},
+			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", Write: "none", ClaudeModel: "sonnet", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan", CodexPlanCeiling: 80},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

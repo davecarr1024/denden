@@ -219,7 +219,7 @@ tidy() {
   local image
   docker image ls --format '{{.Tag}}' denden | while IFS= read -r image; do
     case "$image" in
-      "home-$1" | "home-${2:-$1}") ;;
+      "home-$1" | "home-$1-"* | "home-${2:-$1}" | "home-${2:-$1}-"*) ;; # Also of private workers.
       home-*) docker image rm "denden:$image" >/dev/null ;;
     esac
   done

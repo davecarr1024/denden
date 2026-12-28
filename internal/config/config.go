@@ -41,6 +41,9 @@ const (
 	// Compare names how a worker compares claims with facts: rules or claude,
 	// either of them with -per-project, or none to leave it to other workers.
 	Compare = "DENDEN_COMPARE"
+	// Write names who writes changes in a worker: claude, or none, which is the
+	// default. A worker that writes does nothing else, one task at a time.
+	Write = "DENDEN_WRITE"
 	// ClaudeModel names the model that Claude Code uses.
 	ClaudeModel = "DENDEN_CLAUDE_MODEL"
 	// ClaudeBudget names what is set aside for one answer, in dollars.
@@ -77,6 +80,7 @@ const (
 	minLease          = 100 * time.Millisecond
 
 	defaultCompare      = "rules"
+	defaultWrite        = "none"
 	defaultClaudeModel  = "sonnet"
 	defaultClaudeBudget = "0.50"
 	minClaudeBudget     = 0.01 // dollars; less than this does not buy one reply
@@ -102,6 +106,7 @@ type Worker struct {
 	ServerURL   string
 	Name        string
 	Compare     string
+	Write       string
 	ClaudeModel string
 	// ClaudeBudget is in millionths of a dollar.
 	ClaudeBudget int64
@@ -179,7 +184,7 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	}
 	w := Worker{
 		ServerURL: server, Name: getenv(WorkerName),
-		Compare:     cmp.Or(getenv(Compare), defaultCompare),
+		Compare: cmp.Or(getenv(Compare), defaultCompare), Write: cmp.Or(getenv(Write), defaultWrite),
 		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: int64(math.Round(dollars * 1e6)),
 		ClaudeQuota:      getenv(ClaudeQuota),
 		CodexPlanCeiling: ceiling,

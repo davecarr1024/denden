@@ -81,6 +81,7 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 		},
 		{"no settings", "work", nil, "set DENDEN_SERVER_URL"},
 		{"an unknown way to compare", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Compare: "magic"}, "not \"magic\""},
+		{"an unknown writer", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Write: "magic"}, "not \"magic\""},
 		{"address without a port", "healthcheck", env{config.ListenAddr: "localhost"}, "read listen address"},
 		{"nothing listening", "healthcheck", env{config.ListenAddr: ":1"}, "ask for readiness"},
 	} {
