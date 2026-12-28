@@ -90,8 +90,7 @@ type output struct {
 }
 
 // models returns the names under which the program reports the models that
-// answered, sorted. What the installed program really puts in modelUsage is
-// unconfirmed: no live answer that has it was recorded.
+// answered, sorted.
 func (o output) models() []string {
 	var used map[string]json.RawMessage
 	if json.Unmarshal(o.ModelUsage, &used) != nil {

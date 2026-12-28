@@ -493,9 +493,7 @@ newest commit. `-may-change` names an existing test or another protected file th
 request allows to change.
 
 **Not yet:** nothing publishes or checks a change, so a request waits after the first
-patch. Den does not run a writer. No real model has written anything yet: before the
-first paid run, a trial has to show that Claude Code takes these options together, and
-that it cannot read outside its directory, where its own login lies. A round that what is
+patch. Den does not run a writer, and no real model has written anything yet. A round that what is
 left of the cap does not cover is still started, and waits, *held by budget*, instead of
 ending with that reason.
 
@@ -521,7 +519,9 @@ any other failure.
 **Changing files.** The program can also be asked to change the files of one
 directory. It then has tools to read, search, and write there, in its restricted
 mode, and none that runs a program or reaches the network. [Writing](#developing-a-change)
-uses this. What the program prints is limited, and what it says went wrong is cut short and
+uses this. The container tests have the real program, in the version that the image pins,
+obey a scripted model that tries to read, search, and write outside its directory, also
+through a link, and to run a command. Each is refused. What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
