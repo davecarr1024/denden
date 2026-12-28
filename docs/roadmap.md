@@ -28,9 +28,12 @@ everything else here.
   otherwise somebody else has done the planning.
 
 **So far:** five of Denden's changes have landed with no step by hand, but they do
-[not show all of this](retrospective-first-landings.md#is-denden-bootstrapped). None improved
-how Denden develops, or was used for a later one. Any five of its changes in a row that show
-the whole list reach the goal, also if a session lands a change of its own between them.
+[not show all of this](retrospective-first-landings.md#is-denden-bootstrapped). Since
+then #96, asked for in two sentences, improved how Denden develops, and Denden repaired it
+after a finding: its writer now looks for clashing names and missing imports. #99 was then
+written with it, and landed by itself too. A session landed #95 between them, so what is left
+is five in a row that show the whole list at once. Any five of its changes in a row that do
+reach the goal, also if a session lands a change of its own between them.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -108,6 +111,12 @@ three stages:
    | That page shows failed repairs and skipped reviews | `ask-8156397816` | #70 | 1 | None. The first that landed by itself |
    | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
    | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
+   | The writer looks for clashing names and missing imports | `ask-8163445760` | none | | Asked again: GitHub showed a pushed branch late, and the request failed for good |
+   | The same | `ask-8163560705` | #96 | 2, for a finding | None. The first that changed how Denden develops |
+   | Publishing waits until GitHub shows the branch | `ask-8163560965` | none | | Asked again: the request named a file of the test harness, which nothing opens |
+   | The same, without that file | `ask-8164403491` | #95 | 2 | Landing, merged with #92 |
+   | A finished step of a proposal costs no more calls to GitHub | `ask-8164887634` | #100 | 2 | Landing |
+   | A check waits for a branch that is missing | `ask-8164887928` | #101, closed | 3 | Dropped: the request measured the wait from when the task was made, and a check is made long before its head. #95 had mended the cause, so another try was not worth it |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
