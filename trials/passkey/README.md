@@ -7,15 +7,39 @@ It is not a part of Denden, and is deleted once the question is answered:
 > signature shows that I was verified, and anybody can check it later from public
 > data alone?
 
-`serve` shows a page with two buttons, and writes the public key and the approval to
-a file. `verify` checks that file without a network. Both use only Go's standard
+`serve` shows a page and writes the public key and the approval to a file. `verify` checks that file without a network. Both use only Go's standard
 library. The end of v2 should use an established library, as the
 [design](../../docs/v2.md#approvals-only-i-can-make) says.
 
+## With An Existing Passkey
+
+Reopen the trial with its saved file. Chrome keeps the passkey. The page uses
+the public key already in the file and hides the enrolment button. The trial
+refuses to replace that key. Each attempt replaces the last approval in the file,
+so use a copy if you want to keep it.
+
+In Chrome, press *Approve this text* three times. Approve the first, cancel the
+second and approve the third. Watch for a fresh fingerprint or PIN prompt on
+each click. The result alone cannot say which prompt you saw. Enter a PIN only
+in Chrome's own prompt.
+
+If the page says no new attempt started, an older file says nothing about that
+click. If the outcome is unknown, leave the page open. Check the saved file as
+in step 5 and compare the attempt before trying again. A reply can be lost even
+after the server has saved the approval.
+
+## At Den's Exact Address
+
+The trial uses a separate port to keep Den running. The site name stays
+`localhost`, but the signed origin includes the port. For a later test when
+Den's port is free, give `serve` the option `-addr localhost:7373`, open
+<http://localhost:7373> and give both offline checkers
+`-origin http://localhost:7373`. Keep the original record separate.
+
 ## Steps, About Ten Minutes
 
-Home can keep running: the trial has its own port, 7391. The real approvals will use
-Home's address, <http://localhost:7373>. The passkey belongs to `localhost` on every
+Den can keep running: the trial has its own port, 7391. The real approvals will use
+Den's address, <http://localhost:7373>. The passkey belongs to `localhost` on every
 port, so the only difference is the origin that is signed and that the checker
 expects.
 
@@ -31,7 +55,7 @@ this checkout.
    ```
 
 2. **Enrol.** Press *Enrol a passkey*. Note where Chrome offers to save it, what it
-   asks for (fingerprint, PIN, or password), and if the page calls it a real passkey.
+   asks for (fingerprint, PIN, or password), and whether Chrome can find the key by itself.
    Write the start of the fingerprint of the public key on paper, and keep all of it
    for step 5.
 3. **Approve.** Press *Approve this text*. The text gets a new `attempt` line, and
@@ -59,8 +83,11 @@ this checkout.
    ./passkey verify -key FINGERPRINT passkey-trial.json             # there
    ```
 
-7. **Tidy up.** Look for the passkey "Denden trial" in Chrome's password manager, note
-   if it is listed, and delete it. The real one is made later, with no agent running.
+7. **Record what Chrome knows.** Note whether “Denden trial” appears in the
+   password manager. Count the key as discoverable if Chrome reported **yes**
+   to “Can Chrome find this key by itself?” at enrolment. **No** means it
+   needs its ID. **Unknown** leaves this open, even if you see it listed.
+   Keep the key for any further attempts. Delete only the trial key when done.
 
 Do not commit the file. It holds no secret, but it is yours.
 
@@ -69,8 +96,8 @@ Do not commit the file. It holds no secret, but it is yours.
 | Result | For the design |
 | --- | --- |
 | Steps 3, 5, and 6 say `VALID` with the right `attempt`, the changed text is refused, and Chrome asked for you at every approval | **Yes.** The end of v2 can be built as designed. |
-| The same, but `copies of key` says *allowed* | **Yes, with a decision:** the key can be synced to other devices, which could then sign too. It does not say that it was synced, or where to. |
-| The same, but the passkey is not listed in the password manager, or the page says that it is not a real passkey | **Yes, with a decision:** the approval counts, because the page names the key itself. But Chrome made a simpler key, which you may not be able to see or delete there. |
+| The same, but `copies of key` says *allowed* | Synced keys are allowed for now. Another device with a synced copy could sign too. Eligibility says nothing about whether the key was synced or where. |
+| The page says Chrome cannot find the key by itself | **Yes, with a decision:** the page can supply its ID at approval, but the key needs its own handling. Record visibility in the password manager separately. |
 | `VALID`, but the page says `NOT THIS LAPTOP` | No answer about this laptop. Approve again here. |
 | `REFUSED: the person was not verified` | **No** for this kind of passkey: it proves a touch, not you. |
 | `VALID`, but Chrome did not ask for you | **No.** The mark cannot be trusted here. |

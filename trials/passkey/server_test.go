@@ -93,6 +93,46 @@ func TestAnOldApprovalCannotPassForANewOne(t *testing.T) {
 	wantRefusal(t, err, "no approval")
 }
 
+func TestRepeatingUsesTheOriginalPasskey(t *testing.T) {
+	t.Parallel()
+	p := newPasskey(t)
+	file := filepath.Join(t.TempDir(), "trial.json")
+	original := record{Key: p.public()}
+	if err := original.write(file); err != nil {
+		t.Fatal(err)
+	}
+	h := (&trial{origin: origin, path: file, record: original, out: io.Discard}).handler()
+	page := request(t, h, "GET", "/", nil, nil).Body.String()
+	if strings.Contains(page, `id="enrol"`) || !strings.Contains(page, "Cancel") || !strings.Contains(page, "existing passkey") {
+		t.Errorf("want instructions and no enrolment button:\n%s", page)
+	}
+	if got := request(t, h, "POST", "/key", newPasskey(t).public(), nil); got.Code != http.StatusConflict {
+		t.Fatalf("a replacement key gave %d, want a conflict", got.Code)
+	}
+	saved, err := readRecord(file)
+	if err != nil || saved.Key.fingerprint() != p.public().fingerprint() {
+		t.Fatalf("the trial lost its original key: %v", err)
+	}
+}
+
+func TestTrailingDataStopsTheTrial(t *testing.T) {
+	t.Parallel()
+	text, err := json.Marshal(record{Key: newPasskey(t).public()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tail := range []string{"{}", "null", "garbage", "{"} {
+		path := filepath.Join(t.TempDir(), "trial.json")
+		if err := os.WriteFile(path, append(text, tail...), 0o600); err != nil {
+			t.Fatal(err)
+		}
+
+		_, err := readRecord(path)
+
+		wantRefusal(t, err, "data after the record")
+	}
+}
+
 func TestOtherFilesAreNotOverwritten(t *testing.T) {
 	t.Parallel()
 	for _, text := range []string{"", "notes", "{}", `{"name": "denden"}`, `{"key": {}, "more": 1}`} {

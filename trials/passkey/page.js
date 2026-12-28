@@ -25,7 +25,8 @@ let step;
 // a result of the trial.
 function onClick(button, work) {
   button.addEventListener('click', async () => {
-    enrol.disabled = approve.disabled = true;
+    if (enrol) enrol.disabled = true;
+    approve.disabled = true;
     result.textContent = 'Waiting for you...';
     try {
       result.textContent = await work();
@@ -34,12 +35,12 @@ function onClick(button, work) {
       const cancelled = error.name === 'NotAllowedError' ? ' (cancelled, too late, or not possible)' : '';
       result.textContent = `FAILED while ${step}${cancelled}: ${error.name}: ${error.message}`;
     }
-    enrol.disabled = false;
+    if (enrol) enrol.disabled = !!approve.dataset.credential;
     approve.disabled = !approve.dataset.credential;
   });
 }
 
-onClick(enrol, async () => {
+if (enrol) onClick(enrol, async () => {
   step = 'Chrome made the passkey';
   const credential = await navigator.credentials.create({publicKey: {
     rp: {id: 'localhost', name: 'Denden trial'},
@@ -64,17 +65,18 @@ onClick(enrol, async () => {
   const text = await send('/key', {credentialId: id, spki: key});
   approve.dataset.credential = id;
   const discoverable = credential.getClientExtensionResults().credProps?.rk;
-  const answer = {true: 'yes', false: 'no, only a key for this page'}[discoverable] ?? 'Chrome does not say, so probably not';
-  return `${text}\nA real passkey, which Chrome can find by itself: ${answer}`;
+  const answer = {true: 'yes', false: 'no, only a key for this page'}[discoverable] ?? 'unknown';
+  return `${text}\nCan Chrome find this key by itself? ${answer}`;
 });
 
 onClick(approve, async () => {
   step = 'the trial began a new attempt';
-  document.getElementById('statement').textContent = await send('/attempt', {});
+  const shown = document.getElementById('statement');
+  shown.textContent = 'No new attempt started.';
+  const statement = await send('/attempt', {});
+  shown.textContent = statement;
   step = 'Chrome asked for your approval';
-  // The challenge comes from the text on the page, and never from the server, so
-  // what is read and what is signed cannot differ.
-  const statement = document.getElementById('statement').textContent;
+  // Only Chrome sees the PIN or fingerprint. The text shown is what is signed.
   const challenge = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(statement));
   const {response, authenticatorAttachment} = await navigator.credentials.get({publicKey: {
     challenge,
@@ -82,13 +84,18 @@ onClick(approve, async () => {
     allowCredentials: [{type: 'public-key', id: fromBase64(approve.dataset.credential)}],
     userVerification: 'required',
   }});
-  step = 'the trial checked the approval';
-  const text = await send('/approval', {
-    statement,
-    clientDataJSON: toBase64(response.clientDataJSON),
-    authenticatorData: toBase64(response.authenticatorData),
-    signature: toBase64(response.signature),
-  });
+  let text;
+  try {
+    text = await send('/approval', {
+      statement,
+      clientDataJSON: toBase64(response.clientDataJSON),
+      authenticatorData: toBase64(response.authenticatorData),
+      signature: toBase64(response.signature),
+    });
+  } catch {
+    return 'Outcome unknown. The trial may have saved your approval. ' +
+      'Check the saved file offline against the attempt above before trying again.';
+  }
   // The browser says this, and it is not signed: a hint for the owner, no proof.
   const where = authenticatorAttachment === 'platform'
     ? 'this laptop'

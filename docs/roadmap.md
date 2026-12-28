@@ -64,8 +64,13 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    still accept the exact commit, and `review.sh` covers the whole pull request
    and puts its findings there. GitHub then checks the exact commit once, and
    not a merge of it as well.
-5. Try a passkey with me, at Home's address and port. If the passkey fails, the end
-   of v2 has to change, but the pages do not wait for it.
+5. Try a passkey with me at Den's address and port. At its own port the
+   [trial](../trials/passkey/README.md) showed user verification on each
+   approval. I had to enter my PIN each time. Cancelling gave `FAILED` with
+   `NotAllowedError` and left no approval to verify. The saved approval
+   passed offline. Changing the answer or the expected port failed the check.
+   I allow synced passkeys for now. The trial at Den's address and port
+   and the check on another computer are still open.
 
 *Proof:*
 

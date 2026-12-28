@@ -86,6 +86,10 @@ func readRecord(path string) (record, error) {
 	if err := decoder.Decode(&r); err != nil {
 		return r, fmt.Errorf("%s is not a file of this trial: %w", path, err)
 	}
+	// A second record or a damaged tail would be lost at the next write.
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		return r, fmt.Errorf("%s is not a file of this trial: data after the record", path)
+	}
 	if _, err := r.Key.ecdsa(); err != nil {
 		return r, fmt.Errorf("%s is not a file of this trial: %w", path, err)
 	}

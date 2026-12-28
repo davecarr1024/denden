@@ -15,7 +15,7 @@ import (
 	"time"
 )
 
-//go:embed page.html page.js
+//go:embed page.html page.js page.css
 var files embed.FS
 
 var page = template.Must(template.ParseFS(files, "page.html"))
@@ -71,6 +71,7 @@ func (t *trial) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", t.show)
 	mux.Handle("GET /page.js", http.FileServerFS(files))
+	mux.Handle("GET /page.css", http.FileServerFS(files))
 	mux.HandleFunc("POST /key", t.enrol)
 	mux.HandleFunc("POST /attempt", t.begin)
 	mux.HandleFunc("POST /approval", t.approve)
@@ -81,7 +82,7 @@ func (t *trial) handler() http.Handler {
 			return
 		}
 		w.Header().Set("Content-Security-Policy",
-			"default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+			"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'")
 		w.Header().Set("Cache-Control", "no-store")
 		mux.ServeHTTP(w, r)
 	})
@@ -90,7 +91,7 @@ func (t *trial) handler() http.Handler {
 func (t *trial) show(w http.ResponseWriter, _ *http.Request) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	data := struct{ Statement, CredentialID, Fingerprint string }{Statement: t.text("(new each time you press the button)")}
+	data := struct{ Statement, CredentialID, Fingerprint string }{Statement: t.text("(different for every approval)")}
 	if len(t.record.Key.SPKI) > 0 {
 		id, _ := json.Marshal(t.record.Key.CredentialID) // Bytes always have a form.
 		data.CredentialID = string(id[1 : len(id)-1])
@@ -112,7 +113,10 @@ func (t *trial) enrol(w http.ResponseWriter, r *http.Request) {
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	// An approval by an older key would not belong to this one.
+	if len(t.record.Key.SPKI) != 0 {
+		http.Error(w, "this trial already has a passkey", http.StatusConflict)
+		return
+	}
 	if !t.keep(w, record{Key: key}) {
 		return
 	}
