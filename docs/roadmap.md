@@ -1,24 +1,24 @@
 # Roadmap
 
-**Now: V2, milestones 0 to 3.** V1 is done. Everything here that is not marked as
-done is a plan. The [design](design.md) says what runs, and the [proposal](v2.md)
-how the planned parts work.
+**Now: V2. Milestones 0 to 3 are worked on together.** V1 is done. Everything here
+that is not marked as done is a plan. The [design](design.md) says what runs, and
+the [proposal](v2.md) how the planned parts work. Milestones 4 to 6 give results,
+rules, and proofs; their mechanisms are settled when each starts, from the
+retrospectives so far.
 
 ## The Goal
 
-**Denden is bootstrapped** when five changes to Denden in a row go from my request
-through Denden to `main`, and no person or coordinating session does any step of
-them except asking, answering, and approving. This comes before everything else
-here.
+**Denden is bootstrapped** when five real changes to its code, one after another,
+go from my request through Denden to `main`, and no person or coordinating session
+does any step of them except asking, answering, and approving. This comes before
+everything else here.
 
 *Proof:*
 
-- The five run one after another. Each is a change to code or documents that I
-  wanted for its own sake, not a throwaway case.
-- One depends on behavior that an earlier one of the five shipped, so Den was
-  upgraded in between.
-- During another, `main` moves, and Denden produces a new head that is checked and
-  approved.
+- Each is a change that I wanted for its own sake, not a throwaway case.
+- Denden uses the behavior that an earlier one shipped to make a later one.
+- One request is pinned to its base before the preceding counted change lands, so
+  `main` has moved, and a new head is checked and approved.
 - A hand edit, a command run by hand, or a step of a coordinator starts the count
   again.
 
@@ -94,7 +94,8 @@ and a rehearsed upgrade, and the [pull request rule](design.md#pull-requests) in
   leaves Den as it was.
 - `submit.sh` refuses a commit that is not the head of an open pull request to
   `main`, and `main` stays as it was. Every change of this milestone since the rule
-  began has a pull request with its reviews.
+  began has a pull request with its reviews. GitHub refuses a push to `main`
+  without a pull request.
 - A test holds a retirement open while a worker claims the same question. The task
   keeps its answer, and no view of it is stored.
 
@@ -143,10 +144,9 @@ fixes its own failures.
 3. **Protect the authority:** the [worker secret](v2.md#one-secret-for-workers), the
    model process as another user than its worker, and one dedicated writing worker
    with one slot.
-4. **Denden's GitHub login:** a private GitHub App for this repository only. On a
-   throwaway branch, a trial shows that GitHub refuses it on a protected branch and
-   on workflow files. Until [milestone 5](#milestone-5-my-approval-and-landing),
-   GitHub must refuse it on `main`.
+4. **Denden's GitHub login:** a private GitHub App for this repository only. Before
+   Den gets its key, a trial shows that the App can neither push to `main` nor
+   merge a pull request, and cannot change a workflow file.
 5. [`WriteChange`, `PublishChange`, and `CheckChange`](v2.md#writing-and-publishing):
    a model without a shell returns a patch, which is published to a check-only
    branch, and GitHub checks it. A command `change check` does the same for any
@@ -154,26 +154,26 @@ fixes its own failures.
 6. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
    `NextStep`: a failed check returns its bounded, cleaned log to `FixFindings` as
    a blocking item, without paying for a review, and counts against the same cap
-   and round limit. The scheduler learns to fail a step that the cap cannot pay
-   for.
+   and round limit.
 
 The coordinator opens the pull request, gets it reviewed, and lands it.
 
 *Proof:*
 
 - A head that does not compile reaches a checked replacement with no hand edit,
-  also when a worker restarts while the check runs. No second run is started for
-  the same head.
-- A hostile request tries to read the model's login and the worker secret, write
-  outside its folder, edit a workflow, a generated file, or an unnamed test, add
-  `CLAUDE.local.md`, and rewrite the publishing rules. Each fails, or both path
-  checks refuse the patch.
+  also when a worker restarts while the check runs.
+- A lost answer to the push, before the run is visible, starts no second run. A
+  check that fails outside the change is run again, a bounded number of times.
+- Scripted hostile answers try to read the worker secret, write outside their
+  folder, edit a workflow, a generated file, or an unnamed test, add `TestMain` or
+  `init` to a test, put the model's own login in the patch, add `CLAUDE.local.md`,
+  and rewrite the publishing rules. Each is refused.
 - A good and a bad commit are checked, and `main` moves for neither.
 - Each call that needs the worker secret is refused without it, and a late usage
   report with it is accepted. Two writing tasks run one after the other.
 - A model program that fails with a secret in its message leaves no trace of it.
-- A round beyond the limit ends before a paid attempt, and a step that the cap
-  cannot pay for ends with that reason.
+- A round beyond the limit, or one that what is left of the cap does not cover, is
+  not started, and the loop says which.
 - One real request ends in a patch on `main` without edits by hand. Its task shows
   the request, base, model, and cost.
 
@@ -185,8 +185,8 @@ by hand, and then joins the loop. It is built beside milestone 2.
 **Steps:**
 
 1. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered by Claude,
-   with `review start` and `task wait`. Try the size limit first, with a real large
-   change.
+   on a pinned repository, base, and head, with `review start` and `task wait`. Try
+   the size limit first, with a real large change.
 2. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from
@@ -207,90 +207,73 @@ by hand, and then joins the loop. It is built beside milestone 2.
 
 ### Milestone 4: A Ready Pull Request
 
-**Goal:** Denden goes from my request to a pull request that is ready for my
-decision.
+**Goal:** Denden goes from my request, or from a pull request made by hand, to one
+that is [ready](v2.md#ready) for my decision.
 
-**Steps:**
-
-1. The loop [reviews each checked head](v2.md#the-loop) and fixes what matters,
-   with the further reasons to stop.
-2. Codex as a second implementation of the reviewers, with its own quota handling,
-   and the [check that models were independent](v2.md#models-and-quota).
-3. The publisher opens the pull request and writes its description from recorded
-   facts. When `main` has moved, it applies the change to the new one, and a
-   conflict goes to the fixer.
-4. The rounds side by side on the task page and in the world.
-5. More known cases: real findings from v1 and every review since.
+**Result:** the [loop](v2.md#the-loop) reviews each checked head and fixes what
+matters. A second provider reviews. Denden opens the pull request, describes it
+from recorded facts, and brings it up to a moved `main`. The rounds show on the
+task page and in the world. The known cases grow from real findings.
 
 *Proof:*
 
-- With prepared answers, the loop stops for each of its
-  [reasons](v2.md#the-loop), and the value says which.
-- A worker killed between submitting the next round and handing off changes neither
-  the number of rounds nor the decision. A later round cannot raise the limit, and
-  the largest allowed limit, with the longest lists, reaches its end.
-- When the fixer disputes everything, nothing further is paid. A combined list that
-  drops a finding is refused.
-- With the writer's model the only reviewer available, or a model unrecorded, the
-  head is not marked ready. A used-up Claude or Codex quota postpones the step.
-- With the publisher's login, GitHub refuses a change to a workflow, and until
-  landing may start, a push to `main`.
-- `main` moves during one request, and a new checked and reviewed head results.
+- A new request reaches its first review and a ready pull request, with no pull
+  request or review prompt made by hand.
+- With prepared answers, the loop stops for each of its reasons and says which. A
+  worker killed between submitting a round and handing off changes neither the
+  number of rounds nor the decision, and a later round cannot raise the limit.
+- Codex passes the same conformance tests as Claude, including scripted hostile
+  answers. A combined list that drops a finding is refused.
+- A change of documents with a required review missing is not ready. So is a change
+  when only the writer's provider can answer.
+- `main` moves during one request, and a new checked and reviewed head results. A
+  conflict goes to the fixer.
 - Between five real requests and their ready pull requests, people only answer
-  questions, and no review prompt is written by hand.
+  questions.
 
 ### Milestone 5: My Approval, And Landing
 
 **Goal:** I sign with a passkey, what I signed can be checked anywhere, and only
 then does Denden land a change and upgrade itself.
 
-**Steps:**
+**First, two passkey checks.** A trial on another port worked: Chrome asked for a
+PIN, a cancelled request left nothing to verify, and another answer or port was
+refused. Still to show: the same at Den's own address, and verification on another
+computer. If they fail, this milestone changes. Synced passkeys may approve changes
+for now.
 
-1. **First, two passkey checks.** A first trial on another port worked: Chrome asked
-   for a PIN, a cancelled request left nothing to verify, and another answer or
-   port was refused. Still to show: the same at Den's own address, and verification
-   on another computer. If they fail, this milestone changes. Synced passkeys may
-   approve changes for now.
-2. [`Approve`](v2.md#approvals-only-i-can-make), the approval page, `task export`,
-   `task verify`, and my enrolled keys with their fingerprints committed.
-3. [One checker and one landing path](v2.md#submitting) for `submit.sh` and
-   `LandChange`.
-4. **[A copy off the machine](v2.md#backup-away-from-the-machine):** a backup with the
-   signed approvals reaches a private repository before Denden lands what they
-   approve.
-5. **Den upgrades itself:** a timer on the host, which needs no model, runs
-   `den.sh up` when `main` has moved. `den.sh` keeps a few old images and versions,
-   never removing the running one or the one needed to go back.
-6. `LandChange`, which the loop submits after my approval, first in a throwaway
-   repository. It may land here only when the proof of approval has passed,
-   reviews by hand [have ended](#when-reviews-by-hand-end), the proof of landing
-   has passed, and I have [let its login](v2.md#submitting) move `main`.
+**Result:** [approvals](v2.md#approvals-only-i-can-make),
+[one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
+[copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
+anything, and [Den upgrading itself](v2.md#upgrading-den). `LandChange` is tried in
+a throwaway repository first, and may land here only when these proofs pass,
+reviews by hand [have ended](#when-reviews-by-hand-end), and I have let it move
+`main`.
 
 *Proof of approval:*
 
-- **Answers refused:** unsigned, altered, or moved to another task; with only a
-  touch; from another port or site name; from an unknown or replaced key; and one
-  whose statement lacks a finding of the final list.
-- **Submissions refused:** no approval; an approval of another head; a commit
-  without a pull request; a second attempt that names another approval; a failed
-  check; a `main` that moved, also between the last look and the push; and an
-  unsigned change that removes these checks from `submit.sh`.
-- `submit.sh` moves `main` to exactly the approved commit, also for a change to
-  itself. The approval verifies on another computer with Den switched off.
-- I answer *fix* and the review is cancelled at once. That head has no approval
-  and cannot land.
-- A change with several rounds needs one signature, and the largest allowed
-  question can be signed, stored, and exported.
+- **Answers refused:** unsigned, altered, for another list of findings, or moved to
+  another task; with only a touch; from another port or site name; or from an
+  unknown or replaced key. A second open question for a head is refused.
+- **Landing refused:** no approval; another head or base; a blocking finding not
+  judged wrong; no pull request; a failed check; a moved `main`; no copy off the
+  machine; a second attempt after a recorded one that names another approval; and
+  an unsigned change that removes these checks.
+- A change made by hand is reviewed, approved, and landed. So is a change to
+  `submit.sh` itself, and `main` moves to exactly the approved commit.
+- The approval verifies on another computer with Den switched off.
+- I answer *fix* and the review is cancelled at once. Nothing can land from that.
+- A change with several rounds needs one signature.
 
 *Proof of landing and upkeep:*
 
-- In the throwaway repository, `LandChange` lands two approved changes in order,
-  refuses a bad approval, and recovers after a lost answer without landing twice.
-  When `main` has moved, the loop starts another round by itself.
+- `LandChange` lands two approved changes in order, and recovers after a lost
+  answer without landing twice. When `main` has moved, the loop starts another
+  round by itself, and at the round limit it asks me.
 - A downloaded copy of the backup restores, and an approval in it verifies.
-- After a landing, Den runs the new commit with no one acting. One upgrade with
-  little disk space fails safely or succeeds, keeping the volume and the last
-  checked backup.
+- After a landing, Den runs the new commit with no one acting. A failed upgrade
+  shows as needing me. After a refusal for lack of space, a later upgrade succeeds
+  without a command by hand, and the newest verified backup remains.
 
 #### When Reviews By Hand End
 
@@ -305,35 +288,28 @@ They go on, beside Denden's, until two things are true:
   review by hand found nothing that matters that Denden had missed or ranked too
   low.
 
-The place is earned for the exact versions, models, and threshold that were
-tested, and a change to one runs the set again. Whether the reviews by hand then
+The proof holds for the tested reviewer contracts, prompts, models, and threshold,
+and a change to any of them starts it again. Whether the reviews by hand then
 really end is my decision, and they must have ended before the five changes of
 [the goal](#the-goal) count.
 
 ### Milestone 6: Reports, Backups, And Rules
 
 **Goal:** I can see what happened, losing the machine loses at most a day, and all
-my projects share their rules. The three steps do not depend on each other.
+my projects share their rules. The three parts do not depend on each other.
 
-**Steps:**
-
-1. **Backups:** a [daily upload and a monthly restore](v2.md#backup-away-from-the-machine).
-2. **Reports:** [`ReportProgress`](v2.md#reports) and `status set`, their pages, and
-   a report after each landing and upgrade, and daily.
-3. **[Shared rules](v2.md#shared-rules):** one `rules.md` in my developer record,
-   written by hand first, then `ChangeRule` and the export.
+**Result:** [daily backups](v2.md#backup-away-from-the-machine) and a monthly
+restore; [reports and status](v2.md#reports); and
+[shared rules](v2.md#shared-rules), written by hand first.
 
 *Proof:*
 
 - A scheduled backup downloaded from GitHub restores, and an old approval verifies.
-- For a prepared history, every number in a report is right, including a retry, an
-  unknown or late cost, and a wait across both ends. Costs in the main series add
-  up to the true total. With GitHub unreachable, the report says what is missing
-  and shows no zeros for it.
-- A commit on `main` without a pull request is pointed out.
-- I sign one rule change, and the file and the next review use it. A rule without a
-  valid approval is reported and not used. A change reviewed under older rules
-  cannot be submitted.
+- For a prepared history, every number in a report is right, including retries,
+  late and unknown costs, and a source that does not answer. A commit on `main`
+  without a pull request is pointed out.
+- I sign one rule change, and the next review uses it. A rule without a valid
+  approval is not used, and a change reviewed under older rules cannot land.
 
 **V2 ends here.**
 
