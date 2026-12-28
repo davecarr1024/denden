@@ -11,7 +11,7 @@ learned.
 
 ## Numbers
 
-These are what V3 will be compared with.
+The bootstrapped state will be compared with these.
 
 | What | V1 |
 | --- | --- |
@@ -65,7 +65,7 @@ stored under the old rule yet. Codex was not told, so it raised it each time.
 - **Each review by Codex began again.** It read everything anew, and did not
   know what had been found, fixed, or turned down. The Claude reviewer was
   continued and did know, and it reached *ready*. That is evidence for telling
-  reviewers what is closed, as Denden's [record](v2.md#the-record) does.
+  reviewers what is closed, as Denden's [loop](v2.md#the-loop) does.
 - **By hand:** starting reviews, sorting their findings, carrying them between
   models, and deciding when to go on.
 
@@ -86,9 +86,9 @@ Measured against [the list](philosophy.md#what-i-do-not-want-denden-to-become):
 
 - These kinds of problem are now [known traps](../AGENTS.md#known-traps) in the
   agent guide. They are checked while writing, and not only found in review.
-- They are also the first [known cases](roadmap.md#milestone-2-first-review) for
+- They are also the first [known cases](roadmap.md#milestone-3-first-review) for
   testing Denden's reviewers, built on a base from before this page.
-- Reviews by hand get limits like [Denden's](v2.md#reviews): five rounds at
+- Reviews by hand get [limits](../AGENTS.md#delivery): five rounds at
   most, and fewer if the number of blocking findings does not fall in two rounds
   running. A fix for something blocking is still checked before it lands.
 - `make review` can now tell Codex what was found, fixed, and turned down
@@ -96,5 +96,6 @@ Measured against [the list](philosophy.md#what-i-do-not-want-denden-to-become):
   `~/.local/share/denden/reviews`.
 - Each pull request says, for every finding that matters, whether it was right and
   what was done. So that share will be known for v2.
-- The order of the v2 milestones stays. The rounds, the record, and small reviews of
-  single files in milestone 3 answer just what was slow here.
+- The order of the v2 milestones stays. *Changed later:* the
+  [roadmap](roadmap.md) now has one loop of writing, checking, and reviewing first,
+  and reports after landing.
