@@ -126,6 +126,18 @@ func (b *Tab) describe(expression string) string {
 		holds, page.Title, page.Class, page.Hidden, page.Text)
 }
 
+// Resize gives the tab the window of a screen of this size, such as a phone's.
+func (b *Tab) Resize(width, height int64) {
+	b.t.Helper()
+	run(b, chromedp.EmulateViewport(width, height))
+}
+
+// Press types a key on whatever has the keyboard.
+func (b *Tab) Press(key string) {
+	b.t.Helper()
+	run(b, chromedp.KeyEvent(key))
+}
+
 // ReduceMotion makes the browser say that its user wants less motion.
 func (b *Tab) ReduceMotion() {
 	b.t.Helper()

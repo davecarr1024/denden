@@ -49,6 +49,8 @@ type site struct {
 	hanging atomic.Bool
 
 	scriptless atomic.Bool // Whether scripts cannot be had.
+
+	person atomic.Value // A contract that a person fulfils too, besides Review.
 }
 
 func newSite(t *testing.T, lease time.Duration) *site {
@@ -56,8 +58,9 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	log := (&servertest.Logs{}).Logger()
 	pool := dbtest.New(t)
 	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
-	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, Human: func(name string) bool { return name == review }})
-	s := &site{t: t, tasks: tasks, items: items, views: views}
+	s := &site{t: t, items: items, views: views}
+	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, Human: func(name string) bool { return name == review || name == s.person.Load() }})
+	s.tasks = tasks
 	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views}, "scripts/denden", "", log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {

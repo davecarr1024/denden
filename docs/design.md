@@ -386,12 +386,19 @@ Tests are part of the product, not a check on it.
 ## Watching
 
 The server also serves web pages, in light colors, which are a client of the public API.
-Whatever glows or moves on them stands for something recorded. The
-[world view](v2.md#the-world-view) will follow the same rule.
+Whatever glows or moves on them stands for something recorded.
 
 - **The overview** starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, and the ten requests that ended last.
+- **The world** draws the requests of the overview as a map, with as many list calls.
+  Each request is a region, and each task in it a shape that differs for each sign.
+  Lines differ for a submitted child, an input from a sibling, a handoff, and a reused
+  view. A pulse runs along a line once, only for a change seen between two fresh
+  readings: a new child, a handoff, an input that became complete, or a reused view.
+  With less motion, what changed is marked instead. Selecting a shape or line shows its
+  record, and for a question what it holds up. No shape moves while the page is open;
+  *Fit* and reloading arrange the map anew. It does not show knowledge yet.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
