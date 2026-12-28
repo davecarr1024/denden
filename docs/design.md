@@ -590,11 +590,10 @@ elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 **It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
 head passed the check: the latest one that did is opened, whatever became of the repairs
 after it, because the `NextStep` that saw it pass waits for them. If a repair failed
-outright, the value says why in `repair_failed`. Its `rounds` are those that are known to
-have been begun, the failed one included. `repair_failed` also tells that more may have been
-tried than is counted, because a round after the failed one leaves no trace but the
-explanation. There are three rounds unless I ask for up to seven, which is what a tree has
-room for.
+outright, the value says why in `repair_failed`. Its `rounds` then count the head that is
+opened and the one round after it. Rounds after that one are not counted, so
+`repair_failed` also tells that more may have been tried. There are three rounds unless I
+ask for up to seven, which is what a tree has room for.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
