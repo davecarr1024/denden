@@ -7,6 +7,9 @@ import (
 	"crypto/sha1"
 	"errors"
 	"fmt"
+	"go/format"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
 	"maps"
@@ -210,6 +213,10 @@ func (w *Workspace) unused(rules Rules) error {
 // base, this is what the editor changed. The patch is empty if the result equals
 // the base. A change that is not accepted is a *Refusal. Symbolic links and
 // submodules are not written, and stay as they are.
+//
+// A .go file outside gen/ that the editor changed or added is formatted as gofmt
+// does, if it parses, and the patch and the rules see the result. The files in
+// the directory stay as the editor left them.
 //
 // The editor makes the command for the directory, which is also where it runs. It
 // gets only the environment that the command names. If it fails, or a process
@@ -444,18 +451,47 @@ func (w *Workspace) edited(ctx context.Context, base map[string]blob) (map[strin
 	return modes, err
 }
 
-// store returns the ID of an edited file's contents, and adds them to the
-// repository if they are not the ones that the head has.
+// store returns the ID of an edited file's contents, formatted if the editor
+// changed them, and adds them to the repository if they are not the ones that
+// the head has.
 func (w *Workspace) store(ctx context.Context, name, headID string) (string, error) {
 	content, err := readEdited(w.files(), name, w.limits.tree)
 	if err != nil {
 		return "", fmt.Errorf("read the files: %w", withoutPath(err))
 	}
-	id := fmt.Sprintf("%x", sha1.Sum(append(fmt.Appendf(nil, "blob %d\x00", len(content)), content...)))
+	id := blobID(content)
+	if id != headID {
+		content = w.formatted(name, content)
+		id = blobID(content)
+	}
 	if id == headID {
 		return id, nil
 	}
 	return w.line(ctx, bytes.NewReader(content), "hash-object", "-w", "--no-filters", "--stdin")
+}
+
+// blobID returns the ID that git gives a file with these contents.
+func blobID(content []byte) string {
+	return fmt.Sprintf("%x", sha1.Sum(append(fmt.Appendf(nil, "blob %d\x00", len(content)), content...)))
+}
+
+// formatted returns the contents of a Go file as gofmt writes them. The code is
+// only read. Other files, those under gen/, and those that do not parse come out
+// as they are. So does a file far over the limit, which would take much memory
+// to parse and is refused for its size.
+func (w *Workspace) formatted(name string, content []byte) []byte {
+	if !strings.HasSuffix(name, ".go") || strings.HasPrefix(name, "gen/") || int64(len(content)) > 2*w.limits.file {
+		return content
+	}
+	// go/format also takes a part of a file, which gofmt does not.
+	if _, err := parser.ParseFile(token.NewFileSet(), "", content, parser.PackageClauseOnly); err != nil {
+		return content
+	}
+	result, err := format.Source(content)
+	if err != nil {
+		return content
+	}
+	return result
 }
 
 // readEdited reads a file below a directory. The file was looked at before, but
