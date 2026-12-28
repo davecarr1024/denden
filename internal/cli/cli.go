@@ -19,10 +19,12 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoregistry"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
@@ -31,6 +33,7 @@ import (
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
@@ -43,6 +46,11 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                a public GitHub repository such as owner/name;
                no paid work starts beyond the cap, which is 0 by default;
                the same request with the same key does not start a second check
+  change -cap DOLLARS [-rounds N] [-may-change PATH]... [-key ID] REPOSITORY TEXT
+               have a change written, checked, and opened as a pull request to a
+               public GitHub repository such as owner/name; no paid work starts
+               beyond the cap; an existing test, the roadmap, and the proposal
+               change only if -may-change names them
   tasks        list root tasks
   task ID      show a task: its children, attempts, cost, history, and outcome
   questions    list the tasks that wait for a person
@@ -88,6 +96,7 @@ type command struct {
 
 var commands = map[string]command{
 	"drift":     {2, math.MaxInt, CLI.drift},
+	"change":    {2, math.MaxInt, CLI.change},
 	"tasks":     {0, 0, CLI.tasks},
 	"task":      {1, 1, CLI.task},
 	"questions": {0, 0, CLI.questions},
@@ -142,38 +151,79 @@ func (c CLI) table(rows [][]string) {
 }
 
 func (c CLI) drift(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("drift", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	dollars := flags.Float64("cap", 0, "")
-	// The random end keeps apart two checks that start in the same second.
-	key := flags.String("key", "drift-"+c.Now().UTC().Format("20060102-150405")+"-"+strings.ToLower(rand.Text()[:4]), "")
+	flags, dollars, key := c.starting("drift")
 	if err := flags.Parse(args); err != nil || flags.NArg() < 2 {
 		return ErrUsage
 	}
-	if !(*dollars >= 0 && *dollars <= maxCap) {
-		return fmt.Errorf("the cap must be from 0 to %d dollars", maxCap)
-	}
 	var repositories []*driftv1.Repository
+	again := ""
 	for _, name := range flags.Args() {
 		r, err := c.GitHub.Resolve(ctx, name)
 		if err != nil {
 			return err
 		}
 		repositories = append(repositories, r)
+		again += " " + r.Name + "@" + r.Commit
 	}
-	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(*dollars * 1e6))}
-	h, err := work.Submit(ctx, client, *key, drift.CheckDrift,
-		&driftv1.CheckDriftRequest{Record: repositories[0], Projects: repositories[1:]})
+	return start(ctx, c, *dollars, *key, drift.CheckDrift,
+		&driftv1.CheckDriftRequest{Record: repositories[0], Projects: repositories[1:]},
+		fmt.Sprintf("%s drift -key %s -cap %v%s", c.Command, *key, *dollars, again))
+}
+
+func (c CLI) change(ctx context.Context, args []string) error {
+	flags, dollars, key := c.starting("change")
+	rounds := flags.Int("rounds", 0, "")
+	var mayChange []string
+	flags.Func("may-change", "", func(path string) error {
+		mayChange = append(mayChange, path)
+		return nil
+	})
+	if err := flags.Parse(args); err != nil || flags.NArg() != 2 || *rounds < 0 || *rounds > math.MaxInt32 {
+		return ErrUsage
+	}
+	if *dollars == 0 {
+		return errors.New("writing costs money, so say with -cap how many dollars it may take")
+	}
+	base, err := c.GitHub.Resolve(ctx, flags.Arg(0))
+	if err != nil {
+		return err
+	}
+	return start(ctx, c, *dollars, *key, develop.DevelopChange,
+		&changev1.DevelopChangeRequest{
+			Request: &changev1.ChangeRequest{
+				Repository: &changev1.Repository{Name: base.Name, Commit: base.Commit}, Text: flags.Arg(1), MayChange: mayChange,
+			},
+			MaxRounds: int32(*rounds),
+		},
+		fmt.Sprintf("the same command with -key %s and %s@%s", *key, base.Name, base.Commit))
+}
+
+// starting returns the flags of a command that starts work.
+func (c CLI) starting(name string) (flags *flag.FlagSet, dollars *float64, key *string) {
+	flags = flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	dollars = flags.Float64("cap", 0, "")
+	// The random end keeps apart two requests that start in the same second.
+	key = flags.String("key", name+"-"+c.Now().UTC().Format("20060102-150405")+"-"+strings.ToLower(rand.Text()[:4]), "")
+	return flags, dollars, key
+}
+
+// start submits a root task. again is what to run if it is not known whether that
+// worked.
+func start[In, Out proto.Message](ctx context.Context, c CLI, dollars float64, key string,
+	contract contract.Contract[In, Out], input In, again string,
+) error {
+	if !(dollars >= 0 && dollars <= maxCap) {
+		return fmt.Errorf("the cap must be from 0 to %d dollars", maxCap)
+	}
+	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6))}
+	h, err := work.Submit(ctx, client, key, contract, input)
 	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
 		return err // The server refused it.
 	}
 	if err != nil {
-		// The check may have started although the answer was lost. The same
+		// The work may have started although the answer was lost. The same
 		// request under the same key finds it instead of starting another.
-		again := fmt.Sprintf("%s drift -key %s -cap %v", c.Command, *key, *dollars)
-		for _, r := range repositories {
-			again += " " + r.Name + "@" + r.Commit
-		}
 		return fmt.Errorf("%w\nit may have started all the same, so try again with:\n%s", err, again)
 	}
 	c.printf("started %s\n", h.ID)

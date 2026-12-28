@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os/exec"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/work"
@@ -26,6 +27,17 @@ type Model interface {
 	Ask(ctx context.Context, question, schema string) (Answer, error)
 }
 
+// Editor is a model that can also change files.
+type Editor interface {
+	Model
+	// Edit has the files of a directory changed as asked, and returns an answer
+	// about it. The caller runs the program that does it: run gets a function that
+	// makes the command for a directory. Errors are as for Ask, and an error of the
+	// caller comes back unless the model says itself why it failed.
+	Edit(ctx context.Context, question, schema string,
+		run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error) (Answer, error)
+}
+
 // Answer is what came of asking a model.
 type Answer struct {
 	// Output is what the model said, as JSON with the schema of the question.
@@ -40,8 +52,20 @@ type Answer struct {
 // which models answered and what that cost, also if there is an error, so call it
 // at most once in an attempt.
 func Ask[T any](ctx context.Context, t *work.Task, m Model, question, schema string) (T, error) {
-	var value, none T
 	answer, err := m.Ask(ctx, question, schema)
+	return read[T](ctx, t, m, answer, err)
+}
+
+// Edit has files changed for a running task, and otherwise does what Ask does.
+func Edit[T any](ctx context.Context, t *work.Task, e Editor, question, schema string,
+	run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error,
+) (T, error) {
+	answer, err := e.Edit(ctx, question, schema, run)
+	return read[T](ctx, t, e, answer, err)
+}
+
+func read[T any](ctx context.Context, t *work.Task, m Model, answer Answer, err error) (T, error) {
+	var value, none T
 	t.AnsweredBy(answer.Models...)
 	if answer.Usage != nil {
 		if reportErr := t.ReportUsage(ctx, answer.Usage); reportErr != nil {

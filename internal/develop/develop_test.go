@@ -1,6 +1,7 @@
 package develop_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -53,8 +54,15 @@ type team struct {
 	writes, fixes, opens atomic.Int32
 }
 
-func patch(diff string) *changev1.Patch {
+// patch is a change that adds a file which holds the given text.
+func patch(text string) *changev1.Patch {
+	diff := "diff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+" + text + "\n"
 	return &changev1.Patch{Request: request(), Diff: []byte(diff), Title: "Do it", Explanation: "Because."}
+}
+
+// text returns what the file of a patch holds.
+func text(p *changev1.Patch) string {
+	return strings.TrimSpace(string(p.Diff[bytes.LastIndexByte(p.Diff, '+')+1:]))
 }
 
 func (s *team) implementations() []work.Implementation {
@@ -65,18 +73,18 @@ func (s *team) implementations() []work.Implementation {
 		}),
 		work.Implement(develop.FixChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.FixChangeRequest) (work.Result[*changev1.Patch], error) {
 			s.fixes.Add(1)
-			if in.Checked.Log != "broken "+string(in.Patch.Diff) {
-				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, in.Patch.Diff)
+			if in.Checked.Log != "broken "+text(in.Patch) {
+				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, text(in.Patch))
 			}
 			if s.fix != nil {
-				return work.Return(patch(s.fix(string(in.Patch.Diff))))
+				return work.Return(patch(s.fix(text(in.Patch))))
 			}
-			return work.Return(patch(fmt.Sprintf("d%c", in.Patch.Diff[1]+1)))
+			return work.Return(patch(fmt.Sprintf("d%c", text(in.Patch)[1]+1)))
 		}),
 		work.Implement(publishChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.PublishChangeRequest) (work.Result[*changev1.Head], error) {
 			base := in.Patch.Request.Repository
 			return work.Return(&changev1.Head{
-				Repository: &changev1.Repository{Name: base.Name, Commit: string(in.Patch.Diff)}, Base: base.Commit,
+				Repository: &changev1.Repository{Name: base.Name, Commit: text(in.Patch)}, Base: base.Commit,
 			})
 		}),
 		work.Implement(checkChange, "fake", "1", func(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (work.Result[*changev1.Checked], error) {
@@ -92,7 +100,7 @@ func (s *team) implementations() []work.Implementation {
 		}),
 		work.Implement(openChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			s.opens.Add(1)
-			if string(in.Patch.Diff) != in.Checked.Head.Repository.Commit {
+			if text(in.Patch) != in.Checked.Head.Repository.Commit {
 				return work.Result[*changev1.PullRequest]{}, errors.New("the verdict is about another patch")
 			}
 			return work.Return(&changev1.PullRequest{Number: 7})
@@ -247,14 +255,18 @@ func TestAPatchMustAnswerItsRequest(t *testing.T) {
 		change func(*changev1.Patch)
 		want   string
 	}{
-		"good":                {func(*changev1.Patch) {}, ""},
-		"a wider permission":  {func(p *changev1.Patch) { p.Request.MayChange = append(p.Request.MayChange, "b_test.go") }, "another request"},
-		"no request":          {func(p *changev1.Patch) { p.Request = nil }, "another request"},
-		"no change":           {func(p *changev1.Patch) { p.Diff = nil }, "changes nothing"},
-		"too large":           {func(p *changev1.Patch) { p.Diff = make([]byte, 256<<10+1) }, "takes more than"},
-		"as large as allowed": {func(p *changev1.Patch) { p.Diff = make([]byte, 256<<10) }, ""},
-		"no title":            {func(p *changev1.Patch) { p.Title = "" }, "a title and an explanation"},
-		"no explanation":      {func(p *changev1.Patch) { p.Explanation = "" }, "a title and an explanation"},
+		"good":                 {func(*changev1.Patch) {}, ""},
+		"a wider permission":   {func(p *changev1.Patch) { p.Request.MayChange = append(p.Request.MayChange, "b_test.go") }, "another request"},
+		"no request":           {func(p *changev1.Patch) { p.Request = nil }, "another request"},
+		"no change":            {func(p *changev1.Patch) { p.Diff = nil }, "changes nothing"},
+		"too large":            {func(p *changev1.Patch) { p.Diff = make([]byte, 256<<10+1) }, "takes more than"},
+		"as large as allowed":  {func(p *changev1.Patch) { p.Diff = append(p.Diff, make([]byte, 256<<10-len(p.Diff))...) }, ""},
+		"no title":             {func(p *changev1.Patch) { p.Title = "" }, "a title and an explanation"},
+		"a title of two lines": {func(p *changev1.Patch) { p.Title = "a\nb" }, "longer than a line"},
+		"a file it may not change": {
+			func(p *changev1.Patch) { p.Diff = bytes.ReplaceAll(p.Diff, []byte("docs/a.md"), []byte("Makefile")) }, "is not under cmd/",
+		},
+		"no explanation": {func(p *changev1.Patch) { p.Explanation = "" }, "a title and an explanation"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

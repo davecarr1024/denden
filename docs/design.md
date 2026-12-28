@@ -321,7 +321,7 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
-- **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
+- **Files of a repository.** `internal/workspace`, fetches
   exact commits without a credential and treats what they hold as hostile. An
   editor starts from the files of a head commit and only ever yields a patch
   against the base, which holds all that the head and the editor changed. The
@@ -481,9 +481,23 @@ for up to seven, which is what a tree has room for.
 **A patch repeats its request,** and the contract refuses one that does not, so a
 writer cannot widen what it may change.
 
-**Not yet:** nothing here writes, publishes, or checks a change, so such a request
-waits for a worker that can. A round that what is left of the cap does not cover is
-still started, and waits, *held by budget*, instead of ending with that reason.
+**Writing.** A worker with `DENDEN_WRITE=claude` offers `WriteChange` and `FixChange` and
+nothing else, one task at a time. For each it opens a workspace of its own and has
+Claude Code [change the files](#first-model-provider), from the base or from the head
+that failed. The patch is the whole difference from the base, judged by the write rules
+of `internal/workspace`. A refused or empty patch fails the task at once, because asking
+the same again would most likely cost the same for the same answer.
+
+**Asking for a change:** `denden change -cap DOLLARS REPOSITORY TEXT`, which pins the
+newest commit. `-may-change` names an existing test or another protected file that the
+request allows to change.
+
+**Not yet:** nothing publishes or checks a change, so a request waits after the first
+patch. Den does not run a writer. No real model has written anything yet: before the
+first paid run, a trial has to show that Claude Code takes these options together, and
+that it cannot read outside its directory, where its own login lies. A round that what is
+left of the cap does not cover is still started, and waits, *held by budget*, instead of
+ending with that reason.
 
 ## First Model Provider
 
@@ -506,8 +520,8 @@ any other failure.
 
 **Changing files.** The program can also be asked to change the files of one
 directory. It then has tools to read, search, and write there, in its restricted
-mode, and none that runs a program or reaches the network. Nothing uses this yet.
-What the program prints is limited, and what it says went wrong is cut short and
+mode, and none that runs a program or reaches the network. [Writing](#developing-a-change)
+uses this. What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and

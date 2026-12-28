@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"google.golang.org/protobuf/proto"
 
@@ -15,6 +16,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/work"
+	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 const (
@@ -52,7 +54,7 @@ var (
 )
 
 // answering checks that a patch is for the request that was made, so that a
-// writer cannot widen what it may change.
+// writer cannot widen what it may change, and names only files that it may.
 func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 	switch {
 	case !proto.Equal(request, patch.Request):
@@ -63,8 +65,10 @@ func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 		return fmt.Errorf("the patch takes more than %d bytes", maxDiff)
 	case patch.Title == "" || patch.Explanation == "":
 		return errors.New("the patch needs a title and an explanation")
+	case strings.ContainsAny(patch.Title, "\r\n"):
+		return errors.New("the title of the patch is longer than a line")
 	}
-	return nil
+	return workspace.CheckPatch(patch.Diff, request.GetMayChange())
 }
 
 // ending checks that the end is about the request, and that only a head that
