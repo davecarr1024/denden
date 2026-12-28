@@ -461,7 +461,8 @@ page's address. It stays on this machine.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the
-[writer](#developing-a-change). A backup does not hold it. Each upgrade and restore builds
+[writer](#developing-a-change). A backup does not hold it. An upgrade first lets
+the worker finish its patch while Den goes on, for up to 36 minutes. Each upgrade and restore builds
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
 
@@ -531,8 +532,7 @@ newest commit. `-may-change` names an existing test or another protected file th
 request allows to change.
 
 **Not yet:** nothing publishes or checks a change, so a request waits after the first
-patch. No real model has written anything yet. An upgrade stops a writer in the middle of
-a patch, which is then paid for twice. A round that what is
+patch. No real model has written anything yet. A round that what is
 left of the cap does not cover is still started, and waits, *held by budget*, instead of
 ending with that reason.
 

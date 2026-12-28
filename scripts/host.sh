@@ -159,7 +159,7 @@ print(json.dumps({"state": sys.argv[1], "description": sys.argv[2][:140]}))' "$2
 why() {
   local said
   said="$(sed -n 's/^den: //p' <<<"$1" |
-    grep -vE '^(building|stopping|trying|backed up|Den stays|to try again|to finish|its data|nothing was added)' |
+    grep -vE '^(building|letting|stopping|trying|backed up|Den stays|to try again|to finish|its data|nothing was added)' |
     paste -sd ';' || true)"
   [ -n "$said" ] || said="$(tail -n 1 <<<"$1")"
   echo "${said//"$HOME"/\~}"

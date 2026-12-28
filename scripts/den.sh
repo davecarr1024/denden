@@ -321,6 +321,16 @@ open_private() {
   done
 }
 
+# finish_private stops the private workers and lets them finish, while Den goes on. What
+# they do was paid for.
+finish_private() {
+  local name services=()
+  for name in "${!private[@]}"; do
+    ! has_private "$name" || services+=("${private[$name]}")
+  done
+  [ "${#services[@]}" = 0 ] || quietly home --profile '*' stop "${services[@]}"
+}
+
 # all_but_database prints the services of Den's version that use the database.
 all_but_database() {
   local services
@@ -373,8 +383,11 @@ replace() {
   trap recover EXIT
   trap 'exit 130' INT TERM HUP
   if [ "$found" = 0 ]; then
+    say "letting private workers finish"
+    finish_private || say "a private worker did not finish"
     say "stopping Den at ${home_commit:0:12}"
-    users="$(all_but_database)"
+    # Without names, this would stop the database too.
+    users="$(all_but_database)" && [ -n "$users" ] || exit 1
     # shellcheck disable=SC2086 # One argument for each service.
     quietly home --profile '*' stop $users
     if start_database home && stored="$(store)"; then
@@ -575,7 +588,9 @@ login() {
 
 logout() {
   need_private "${1:-}"
-  quietly home --profile "${private[$1]}" rm --stop --force "${private[$1]}"
+  # At once, also in the middle of something.
+  quietly home --profile "${private[$1]}" stop --timeout 15 "${private[$1]}"
+  quietly home --profile "${private[$1]}" rm --force "${private[$1]}"
   rm -f "$dir/logins/$1"
   say "the login for $1 is gone from here. To end it for good, revoke it where you made it"
 }
