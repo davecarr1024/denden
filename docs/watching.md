@@ -40,7 +40,8 @@ Whatever glows or moves on them stands for something recorded.
   Which knowledge a task read is not recorded, so no page shows it: the map shows
   only what a task was given.
 - **A task's page** shows its place among the others of its request, its reasons, input,
-  outcome, attempts, cost, and transitions. A question shows the command that answers it.
+  outcome, attempts, cost, and transitions. A question shows the command that answers it, and
+  one with a brief also links to its own page.
   Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.
