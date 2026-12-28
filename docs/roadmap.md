@@ -57,6 +57,22 @@ It must not slow the first loop. It is built in this order:
 by hand, through the public API and command line like anyone else. The
 [delivery rules](../AGENTS.md#delivery) hold for every change.
 
+### Moving Development Onto Denden
+
+Bootstrapping ends when all development of Denden happens on Denden. The sessions
+that build it today are a bridge. It uses the same Claude and ChatGPT plans that they do,
+but Denden decides what to spend them on, which should cost less. The handover has
+three stages:
+
+1. **The first change.** Until Denden has made one change to itself, sessions build
+   everything.
+2. **Denden first.** Each new piece of work goes to Denden if it can do it. What
+   still needs a session is written down with the reason, and that list of missing
+   features decides what is built next. Each retrospective goes through it.
+3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
+   starts as a request to Denden. A session is an exception, for repairing Denden
+   when it cannot repair itself.
+
 ### Finishing A Milestone
 
 A milestone or a version is finished when its proof passes, its shipped behavior

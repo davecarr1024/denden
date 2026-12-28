@@ -448,6 +448,34 @@ scripts do for them:
   [not yet](roadmap.md#milestone-0-watch-it-run) refuse one without a pull request, and
   the pull request can still change between the last look and the push.
 
+## Developing A Change
+
+`DevelopChange` goes from my request to an open pull request whose head passed the
+check. It works in rounds, and each step is a task:
+
+1. `WriteChange` in the first round, and `FixChange` afterwards, returns a patch: the
+   whole change against the base of the request.
+2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
+   exactly that head. A failed check is a value, because a failed task would stop
+   everything that depends on it.
+3. `NextStep` opens the pull request if the head passed. Otherwise it submits the
+   next round, with the patch and the cleaned log of the check, and hands off.
+
+**Everything a round knows is in its input,** the finished rounds included, so an
+attempt that starts over decides the same. No worker is held while a check runs
+elsewhere in the tree, and a worker that stops loses no patch that was paid for.
+
+**It stops** without a pull request when the last round failed the check, or when a
+fix changed nothing, and its value says which. There are three rounds unless I ask
+for up to seven, which is what a tree has room for.
+
+**A patch repeats its request,** and the contract refuses one that does not, so a
+writer cannot widen what it may change.
+
+**Not yet:** nothing here writes, publishes, or checks a change, so such a request
+waits for a worker that can. A round that what is left of the cap does not cover is
+still started, and waits, *held by budget*, instead of ending with that reason.
+
 ## First Model Provider
 
 The first model implementation runs the unmodified Claude Code program under

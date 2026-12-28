@@ -29,6 +29,7 @@ import (
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
@@ -169,7 +170,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		return err
 	}
 	client := &http.Client{Timeout: requestTimeout}
-	implementations = slices.Concat(implementations, compare,
+	implementations = slices.Concat(implementations, compare, develop.Implementations(),
 		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
 	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
