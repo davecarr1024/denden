@@ -37,7 +37,7 @@ Use what happened to choose the next small step. If I am stuck, find what
 blocks progress, bring back earlier work, try a different approach, or ask me
 to settle a tradeoff. Let independent work go on. Often the best result is a
 smaller change or a reason to stop. A proposed improvement needs a comparison
-with what it replaces and a way back. The owner decides whether to keep it.
+with what it replaces and a way back. I decide whether to keep it.
 
 ## Den
 
@@ -72,10 +72,9 @@ why it changed. The [pages](design.md#watching) start with a few such signs, and
 
 ## Sources
 
-This condenses the owner's longer texts on origins, philosophy, visual identity,
-and development after v1. The history of this directory keeps them. Other people may
-find Denden useful too. [Sharing it](ideas.md#sharing-it) starts from what one person
-can operate.
+This condenses my longer texts on origins, philosophy, visual identity, and
+development after v1, which the history of this directory keeps. Other people may
+find Denden useful too: see [sharing it](ideas.md#sharing-it).
 
 - [Original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md) — the original architectural exploration.
 - [Developer record philosophy](https://github.com/davecarr1024/davecarr1024/blob/main/developer-record/project-philosophy.md) — the broader intellectual tradition from which Denden emerged.

@@ -4,11 +4,10 @@ Read the [README](README.md), [design](docs/design.md),
 [roadmap](docs/roadmap.md), and the parts of the [proposal](docs/v2.md) that you need
 before changing anything. Work only on the milestones that the roadmap marks as open.
 
-The [philosophy](docs/philosophy.md) says what Denden is for. It changes no rule
-here and adds nothing to an open milestone. Where the rules, the design, and
-the milestone still leave a choice open, take the one that makes something
-useful and visible sooner with fewer new concepts, and check it against [what
-Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
+The [philosophy](docs/philosophy.md) says what Denden is for and changes no rule. Where
+the rules, design, and milestone leave a choice open, take the one that makes something
+useful and visible sooner with fewer new concepts, and check it against [what Denden
+must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
 
 `~/projects/davecarr1024` holds the cross-project guide and coding standards.
 Use them where this repository is silent, and promote reusable lessons there.
@@ -81,31 +80,28 @@ then whoever coordinates development for the owner lands each change.
 1. Work on a branch, with one purpose for each pull request.
 2. Update the design and roadmap in the same change as the behavior.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
-   `main`: [another check](docs/roadmap.md#milestone-3-first-patch) takes the place of this.
-4. Stage the change and get two independent reviews of it: a fresh subagent that
-   did not write it, and `make review`, which asks Codex with the Astra model.
-   Both cover the whole pull request: every commit since `main` with its
-   message, and the full difference from the merge base to the staged tree.
-   From the second round on,
-   `make review NOTES=file` tells it what was found
-   before, and what was fixed or turned down and why. Fix what is right, and
-   repeat after material changes. Stop after five rounds, or when the number of
-   blocking findings has not fallen in two rounds running. Whoever coordinates
-   development for the owner then decides whether to land, defer, or change the
-   approach. Nothing lands with a known blocking problem, and a fix for one is
-   checked by a fresh reviewer, for that fix alone. The pull request names
-   smaller fixes that were not reviewed again.
+   `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
+   takes the place of this, and reviewers read the patch and do not run it.
+4. Stage the change and get two independent reviews of it: a fresh Claude that did
+   not write it, and `make review`, which asks Codex with the Astra model. Both cover
+   the whole pull request: every commit since `main` with its message, and the full
+   difference from the merge base to the staged tree. A change to the design, the
+   plan, or the documents also gets a review by `agy --mode plan --sandbox` while its
+   quota allows. A reviewer whose quota is used up is recorded as *skipped*, never
+   as completed, and is not asked again to get around the limit.
 
-   A change to the design, the plan, or the documents also gets a third independent
-   review, by the `agy` command line in its read-only plan mode with its sandbox
-   (`agy --mode plan --sandbox`). There is no make target for it. It reviews code
-   only when its quota allows. A reviewer whose quota is used up is recorded as
-   *skipped*, never as completed, and is not asked again to get around the limit.
+   From the second round on, `make review NOTES=file` tells Codex what was found
+   before, and what was fixed or turned down and why. Fix what is right, and repeat
+   after material changes. Stop after five rounds, or when the number of blocking
+   findings has not fallen in two rounds running. The coordinator then decides
+   whether to land, defer, or change the approach. Nothing lands with a known
+   blocking problem, and a fix for one is checked by a fresh reviewer, for that fix
+   alone. The pull request names smaller fixes that were not reviewed again.
 5. Commit, push the branch, and open the pull request to `main`. Say why, how it
    was checked, and for each finding that matters whether it was right and
-   what was done. Leave out anything private. Whoever coordinates development
-   reads each kept report of `make review` for private content, and decides
-   whether it may be posted. `make review POST=file` then puts it there.
+   what was done. Leave out anything private. The coordinator reads each kept
+   report of `make review` for private content, and decides whether it may be
+   posted. `make review POST=file` then puts it there.
 6. Run `make submit` from the branch, which has the same name on GitHub.
    `origin` must fetch from and push to one address on github.com. The script
    refuses a commit that is not the head of the branch's open pull request to
@@ -123,8 +119,6 @@ then whoever coordinates development for the owner lands each change.
 
 ## Finishing A Milestone
 
-After each milestone and each major version, write a retrospective, and then update the
-design and the plan from what it shows. Ask whether Denden would be usable for a project
-like developing Denden, and what gets it bootstrapped sooner. The milestone is finished
-only when both are on `main`. The [roadmap](docs/roadmap.md#finishing-a-milestone) says what
+Each milestone and major version ends with a retrospective and an update of the design
+and plan, both on `main`. The [roadmap](docs/roadmap.md#finishing-a-milestone) says what
 they contain.

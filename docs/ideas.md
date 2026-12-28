@@ -1,456 +1,256 @@
 # Ideas Beyond The Plan
 
-Everything that might come one day, and what was decided about it for now. Nothing here is
-planned: an idea needs evidence from use, and a proof in the [roadmap](roadmap.md), before
-it becomes work. A rejected idea stays, with the reason.
+Everything that might come one day, and what was decided about it. Nothing here is
+planned: an idea needs evidence from use, and a proof in the [roadmap](roadmap.md),
+before it becomes work. A rejected idea stays, with the reason.
 
-One question runs through many of them: what does a result that I trust cost? If work is
-divided, informed, or staffed differently, what happens to the time and money until then?
+One question runs through many of them: what does a result that I trust cost?
 
-These are condensed from the owner's concept texts. Tags name the source: § is a section of
-the [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md),
-LT a section of *Long-term Directions*, and *post-V1* the *Post-V1 Concept*. The history of
-this directory keeps the last two.
+These are condensed from the
+[original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
+and two later concept texts, which the history of this directory keeps.
 
 ## Tasks And Composition
 
-- **Plans as data.** A task submits a whole typed plan, with chains, branches,
-  conditions, repetition, and alternatives, and says what would cancel a branch and what
-  it may cost. A plan whose types do not fit is refused before anything runs. The
-  scheduler sees the shape of the work and need not understand its subject. What a
-  result means for a branch stays in the code of the task that made the plan, or the
-  scheduler becomes a rule engine. (§5.2, §6.4) *Not now: tasks that
-  submit others, and drop them by handing off or ending, are enough*
-- **Forecasts.** Work that is expected but not yet known in detail is recorded as
-  *forecast* or *planned*, so that the scheduler can prepare for it. Its estimates are
-  revised as work runs. They name who made them, because that is often whoever wants
-  the work to run. Before they are trusted, they are compared with what really
-  happened. They may influence order, but never a cap or an effect. (§6.4)
-- **Several attempts on purpose.** Speculative attempts, where the first good one
-  wins; several candidates and a task that chooses; agreement between several; and
-  work split into parts. (§7.4)
-- **Working on an assumption.** While one branch tests whether something is true,
-  another already prepares for the case that it is. The assumption is named in the
-  input, and the result has a type of its own that repeats it, so that it is never taken
-  for a fact. It gives no right to act. A model can still copy conditional text into an
-  ordinary value, and no type prevents that. Work that is useful only under the
-  assumption can be cancelled if that falls. *Open: a first use could be
-  [testing a finding while it is fixed](#developing-with-denden)*
-- **Sharing unfinished work.** Two tasks that ask the same question at the same time
-  wait for one answer, with a fair way to share its cost and to cancel. (§13.1)
-- **Using results across branches.** Two unrelated requests use the same piece of
-  work, although their requests were worded differently. Today a task may depend
-  only on its siblings. (§6.2)
-- **A processor written in another language.** The API allows it. Only Go has an
-  SDK. (§5.2)
-- **Short-lived workers.** Workers that start for one task, also as serverless jobs.
-  (§7.1)
-- **Large values.** Blobs in object storage: images, logs, snapshots. (§7.5)
-- **Contracts that change.** Conversions between contract versions as ordinary work.
-  (§25)
-- **Independence as part of a contract.** A task asks that the work behind its value
-  was done by separate minds, and the scheduler can show that it was. This has to
-  fit the contract rule, which hides who did the work. It would serve reviews,
-  research, choosing among candidates, and checking.
-- **Values that carry their evidence.** What a program checked, what was observed, what
-  an implementation only says, and what a person decided are told apart, so that the
-  next task relies on the evidence and not on who did the work. *Not
-  now: rules of contracts, refs, and the planned signed approvals will cover what is
-  needed*
+- **Plans as data:** a task submits a typed plan with branches, repetition, and
+  cost, checked before it runs. The meaning of a result stays in code, or the
+  scheduler becomes a rule engine. *Not now: tasks that submit, hand off, and end are
+  enough.*
+- **Forecasts** of work not yet known in detail. They name who estimated, are
+  compared with what happened, and never change a cap or an effect.
+- **Several attempts on purpose:** speculation, candidates with a chooser,
+  agreement, and splitting into parts.
+- **Working on an assumption** that another branch is testing. The assumption is
+  named in input and result, so it is not taken for fact, and gives no right to act.
+  *Open: a first use could be [testing a finding while it is fixed](#developing-with-denden).*
+- **Sharing work** that is unfinished, or used across unrelated requests, with fair
+  cost and cancellation.
+- **More processors:** SDKs in other languages, short-lived and serverless workers,
+  and large values in object storage.
+- **Contract conversions** as ordinary work.
+- **Independence as part of a contract,** shown by the scheduler, for reviews and
+  research. It must fit the contract rule.
+- **Values that carry their evidence:** checked, observed, claimed, or decided.
+  *Not now: contract rules, refs, and approvals cover it.*
 
 ## Failure And Escalation
 
-- **Resolving a failure by its reason.** Each reason has a policy: get more
-  knowledge, use a better model, repair, ask for a clearer request, ask for more
-  budget, or ask a person. The policy is itself a visible graph of tasks.
-  (§8, §8.1)
-- **Escalation between implementations.** A cheap one tries first, and a better one
-  takes over when it reports that it cannot. (§8.1, §10.3)
-- **Bounded recovery.** Limits on depth, added knowledge, added cost, and time.
-  (§8.2)
-- **Continuing any loop,** not only reviews: drafts, searches, and repairs that run
-  again until they are good enough. The scheduler would know a next round from other work,
-  count rounds, and refuse one too many. *Not now: [reviews](v2.md#going-on-and-stopping)
-  count their own rounds with ordinary handoffs*
+- **A policy for each failure reason:** more knowledge, a better model, repair, a
+  clearer request, more budget, or a person. The policy is a visible graph of tasks.
+- **Escalation** from a cheap implementation to a better one, with limits on depth,
+  cost, and time.
+- **Continuing any loop** in the scheduler, which would count rounds itself. *Not now:
+  the [review loop](v2.md#the-loop) counts its own with ordinary handoffs.*
 
 ## Scheduling
 
-- **Priorities** for projects, requests, and tasks. Changing a project's priority
-  changes the order of all of its waiting work. (§9.1)
-- **Giving way.** Stop starting work, let it finish, cancel it, or save its progress
-  and go on later. (§9.1)
-- **Policies that can be chosen and read:** cheap, balanced, or fast, against goals
-  such as deadlines, quality, few interruptions, and fairness. (§9.2)
-- **Using the graph.** Longest remaining path, also where it depends on a condition,
-  bottlenecks, what can wait, when it will be done, and what resources will be
-  needed. The aim is a verified result soon, not the end of every task. (§9.3)
-- **What an answer is worth.** A cheap look that rules out much costly work can go
-  first, and so can a question to me that settles something for several projects. The
-  estimate is kept apart from what the answer turned out to be worth.
-- **Preparing ahead.** Idle capacity gets inputs ready that later tasks will probably
-  need, and work goes where its inputs or its model are already loaded. Work
-  that needs the same inputs can be grouped. What is prepared may never be used, so
-  its cost is weighed too. *Not now: one machine gains little,
-  and it can use up a subscription's limit that real work needs*
-- **A chart of time** that shows what ran, what runs, and what is expected, for
-  every project. (LT 5)
-- **The price of speed.** I ask for the same work cheaply over days, or fast for
-  more, and see what each would cost. (LT 5)
-- **Rounds.** Weighing another round of an improving loop against other work.
-- **Optimization as a task.** A task proposes a schedule, or a better plan with the
-  same meaning, guarantees, and rights, and the scheduler checks and applies it. The
-  plan that was asked for stays readable beside the one that ran. It may change order,
-  delay, sharing, and the choice of implementation, and nothing else. A simple policy
-  always works without it. (§9.4)
-- **Explaining the schedule:** why this ran now, and that did not. Once the scheduler
-  chooses by anything else than age and the order of offers, the transition that starts
-  an attempt should record the rule and its numbers. (§9.3, §18)
+- **Priorities** for projects, requests, and tasks, and ways of giving way: stop
+  starting, finish, cancel, or save and resume.
+- **Readable policies:** cheap, balanced, or fast, against deadlines, quality,
+  interruptions, and fairness.
+- **Using the graph:** longest remaining path, bottlenecks, finish dates, and needed
+  resources. The aim is a verified result soon.
+- **What an answer is worth:** a cheap look, or a question to me, that settles much
+  goes first.
+- **Preparing ahead** with idle capacity. *Not now: one machine gains little, and it
+  can use up a limit that real work needs.*
+- **A chart of time** and the price of speed: what the same work costs slow or fast.
+- **Optimization as a task** that proposes a schedule or plan with the same meaning
+  and rights, beside the requested one. A simple policy always works without it.
+- **Explaining the schedule:** why this ran and that did not.
 
 ## Money And Quality
 
-A worker could use the least expensive model that satisfies a narrow contract,
-escalating only on evidence. The [model rule](v2.md#reviews), conformance tests,
-provenance, caps and permissions still apply. Count the person's time too.
-
-- **Budgets in levels,** for a month, a project, a request, a kind of resource, or a
-  provider, with soft limits that ask me. (§10.1, §10.2)
-- **Cost of an accepted result,** with failed attempts, escalation, and repeated
-  work counted. (§10.3)
-- **A monthly budget for machines,** shared out among projects, which one large
-  project may use for a while as the others go on in the background. (LT 7)
-- **Other resources than money:** processor time, storage, network, and my
-  attention. Scarce attention can justify a costlier model, and a small budget more
-  work for me. (§10)
+- **Cheapest sufficient model,** escalating on evidence, under the
+  [model rule](v2.md#models-and-quota), with my time counted.
+- **Budgets in levels:** month, project, request, resource, or provider, with soft
+  limits that ask me.
+- **Cost of an accepted result,** counting failed and repeated work.
+- **A monthly budget for machines,** shared among projects.
+- **Other resources:** processor time, storage, network, and my attention.
 
 ## Models And Machines
 
-- **Choosing an implementation by what it can do,** its price, its quality so far, and
-  what it may see. Its record also shows how long it takes, how often it fails, how well
-  it knows its own doubts, and how much of my time it costs. Prefer fixed
-  comparisons for now. One person's history gives too little data for a market. (§5.3, §11)
-- **More kinds of model:** small open ones for sorting and extracting, and special
-  ones for images, sound, and embeddings. (§11)
-- **Self-hosted models** shared by projects, with batching, warm capacity, and
-  scaling to zero. (§11.1)
-- **Scaling** workers and models separately, and starting costly machines before the
-  work that needs them is ready. (§6.4, §11.2)
-- **Kubernetes,** or another way to run on several machines. (§21.3)
+- **Choosing implementations** by ability, price, quality, speed, what they may see,
+  and my time. Fixed comparisons for now: one person's history is too little for a
+  market.
+- **More kinds of model,** small open ones and ones for images, sound, and
+  embeddings; self-hosted and shared, with batching and scaling to zero.
+- **Scaling** workers and models separately, and Kubernetes or another way to use
+  several machines.
 
 ## Knowledge
 
-- **A directory of useful work.** Index contracts, compatible versions, workers,
-  recorded results, budgets and examples as knowledge. Before splitting a request,
-  check whether a task already does it. Keep the scheduler responsible for
-  admission. (LT 10)
-- **Knowledge of every kind:** projects, designs, decisions, preferences,
-  documents, issues, constraints, research, people, and results, with links
-  between them. (§12.1)
-- **Settings in levels:** organization, person, project, path, and task.
-  Defaults can be replaced. Requirements cannot be weakened. (*post-V1*)
-- **Expressions that select knowledge:** join, filter, follow links, leave out,
-  override, pin a version, weigh by relevance, and require freshness or access.
-  (§12.3)
-- **Preparing knowledge as a task.** The same knowledge becomes a prompt, a file
-  tree, or a page for a person, and keeps its sources. (§12.4)
-- **Getting more when it is not enough,** by following links outward, within limits.
-  (§12.5)
-- **Knowing itself.** Contracts, implementations, results, and costs as
-  knowledge that other tasks can read, to plan or to look for trouble. The
-  scheduler stays the authority. (§13.5)
-- **What rested on this.** A rule for new contracts: a value names the refs it rests on,
-  and what its task read beyond the input, by ref or commit, or by the time of reading
-  if the source has no fixed state. When one of these changes or is contradicted,
-  whatever used it is offered for another look, by importance: conclusions, stored
-  views, which can be retired together after a preview, and open questions, which are
-  asked again or withdrawn. Nothing is reversed by itself, and old conclusions stay in
-  the history. Whether other evidence still holds one up is for whoever looks: Denden
-  should not compute belief. (§13.4, §14.4)
-- **Possible worlds.** To try another design or scenario, a backup is restored into a
-  separate copy that starts without workers and credentials. A first use must prove that
-  the copy stays apart, and that its unfinished tasks go on only when I want it. A
-  finding returns to Den as an ordinary request that names its origin and its
-  assumptions. A small world is only an assumption named in the input. The source of an
-  observation is named there too, so that a hypothetical value is never taken for a real
-  one. *Decided for now: a separate copy and not worlds that share one
-  database, because restoring a backup is planned anyway*
-- **Private knowledge,** with encrypted backups.
-- **Kinds of sensitivity.** Each item says who may read it and where a copy may
-  go, so that a backup or an export can choose.
+- **A directory of useful work:** contracts, workers, results, budgets, and
+  examples, searched before a request is split.
+- **Knowledge of every kind:** projects, designs, decisions, preferences, documents,
+  research, people, and results, linked.
+- **Settings in levels,** from organization to task. Defaults can be replaced, and
+  requirements cannot be weakened.
+- **Selecting knowledge** by expressions over links, versions, relevance, freshness,
+  and access, and preparing it for a model or a person with its sources.
+- **Getting more when it is not enough,** within limits.
+- **Knowing itself:** contracts, results, and costs as knowledge that tasks can read.
+  The scheduler stays the authority.
+- **What rested on this:** a value names what it rests on, and a change offers its
+  users for another look. Nothing is reversed by itself, and Denden does not compute
+  belief.
+- **Possible worlds:** a backup restored into a separate copy without workers or
+  credentials, proved to stay apart. *Decided: not worlds in one database, because
+  restoring is planned anyway.*
+- **Private knowledge,** with encrypted backups and kinds of sensitivity that say
+  where a copy may go.
 
 ## Views
 
-- **Approximate reuse.** Each contract says what is close enough: age, a number of
-  revisions, the same interfaces, a small difference, or a judgment that two inputs
-  mean the same. (§13.2, §13.3)
-- **No slow drift.** A chain of near matches must not carry a value far from the
-  inputs it was made for. (§13.3)
-- **Learning what is close enough** from use, with exact matches kept where they
-  matter, and thinking again when a contract changes. (§13.2, §25)
-- **Small pieces.** Tasks small enough that most of a repeated job is reused.
-- **Retiring in groups.** all that came from one contract, with a preview of what depends
-  on it. What came from one item is part of [what rested on this](#knowledge). (§13.4)
-- **Asking for a fresh result** although a matching view exists. (§13.4, LT 9)
-- **Checking again** whether an old view still holds, instead of making it anew.
-  (§13.4)
-- **What reuse saved,** in cost. (§18)
+- **Approximate reuse,** where each contract says what is close enough, without slow
+  drift along a chain of near matches.
+- **Small pieces,** so that most of a repeated job is reused.
+- **Retiring in groups,** by contract, with a preview of what depends on it.
+- **Asking for a fresh result,** or checking whether an old one still holds.
+- **What reuse saved.**
 
 ## People
 
-- **Requests in plain words.** A task interprets what I ask and proposes work.
-  (§14.1)
-- **What I am looking at is part of the request.** "Make this simpler" works,
-  using [the recorded references](roadmap.md#v4-attention). (§14.2)
-- **One question in several places:** web, phone, command line, Discord. It is
-  answered once. (§14.4)
-- **Reports of any request:** what was asked, done, checked, and decided, and
-  what is left. (§14.5)
-- **Scheduling my attention.** Questions come in an order that keeps me on one
-  subject, weighed against what they hold up and what they would settle. Related
-  ones come as a batch. (§15.1, §15.2)
-- **Respect for my time:** quiet hours, working sessions, and a limit on what may
-  interrupt. (§15.3)
-- **Fitting its person.** One person wants a single report a day and almost no
-  interruption, and another wants every detail. Denden infers such preferences from
-  use and proposes them as settings, which I approve and can change. What it inferred
-  is kept apart from what was required, never applies itself, and gives no new
-  authority. *Decided for now: it proposes and does not adapt by
-  itself, because a wrong guess would change how it works without my knowing*
-- **Finding the right person** by duty, knowledge, authority, and availability, and
-  also by independence from those who did the work. (LT 12)
-- **Several people** with different authority, who ask and answer in one graph.
-  Needs identity, permissions, and audit. (§16)
-- **Several Dendens together.** Each belongs to one person and offers chosen contracts to
-  the others. The one that is asked decides when and how it answers, and keeps its own
-  knowledge, budget, authority, and attention. *Not now: callers need
-  permissions first*
+- **Requests in plain words,** which a task turns into proposed work, using what I
+  am [looking at](roadmap.md#v4-attention).
+- **One question in several places,** answered once.
+- **Reports of any request:** asked, done, checked, decided, and left.
+- **Scheduling my attention:** batches by subject, quiet hours, working sessions.
+- **Fitting its person:** inferred preferences are proposed as settings. *Decided: it
+  never adapts by itself, because a wrong guess would change how it works unseen.*
+- **Finding the right person** by duty, knowledge, authority, availability, and
+  independence.
+- **Several people** with identity, permissions, and audit.
+- **Several Dendens,** each with its own owner, offering contracts to the others.
+  *Not now: callers need permissions first.*
 
 ## The World Outside
 
-- **Events.** GitHub, timers, feeds, mail, messages, calendars, builds,
-  monitoring, and other installations of Denden start small tasks that decide
-  whether anything needs doing. (§17, LT 4)
-- **Chains that keep projects alive.** A change in a repository updates what is
-  known, which shows that a document is out of date, which ends in a proposed
-  change. Each step can be seen and has a limit. (LT 4)
-- **Handling events safely:** who sent it, whether it came twice, how many are
-  allowed, and how far each source is trusted. (§17) *With each kind of event*
-- **Text from outside is data,** never an instruction, and gives no right to
-  spend or to act. (§17, §19) *Holds from V1*
-- **Effects outside** that survive a lost answer without happening twice. (§7.3,
-  *post-V1*)
+- **Events** from GitHub, timers, feeds, mail, calendars, builds, and monitoring,
+  checked for sender, duplicates, rate, and trust.
+- **Chains that keep projects alive:** a repository change updates knowledge, finds
+  an outdated document, and proposes a change, each step visible and limited.
+- **Text from outside is data,** never an instruction. *Holds from V1.*
+- **Effects outside** that survive a lost answer without happening twice.
 
 ## Seeing It
 
-The [world view](v2.md#the-world-view) has the look, the rules, and what comes later on that
-page. One banner over all views is in [V4](roadmap.md#v4-attention). Beyond those:
+Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 
-- **Project, graph, knowledge, view, and resource pages.** The graph with its
-  longest path; knowledge with its versions and sources; views with their use;
-  machines with their load. (§18)
-- **Clusters** that form from shared knowledge and time, and not only from ownership.
-- **What supports a conclusion,** competing hypotheses, and where resources go, as pictures.
-  An estimate is shown only if it is recorded.
-- **What one more unit changes.** I give a project more, and watch what really happens.
-- **Telemetry** in stores made for it, with summaries kept as knowledge.
-  Bound retention and redact raw details. Put request, revision, task and
-  attempt IDs in traces. Keep metric labels bounded and store summaries and
-  evidence links in Knowledge. Compare accepted cost, waits, abandoned work,
-  recurring findings and startup failures before changing a setting. (*post-V1*)
+- **Pages** for projects, graphs, knowledge, views, and machine load.
+- **Clusters** from shared knowledge and time.
+- **Pictures** of what supports a conclusion and where resources go, with estimates
+  only if recorded, and of what one more unit of them really changes.
+- **Telemetry** with bounded retention, redacted details, and task IDs in traces.
+  Summaries and evidence links are knowledge.
 
 ## Safety
 
-- **Recovery drills.** Track how long restoration really takes, the last
-  verified snapshot, its scope, age and integrity, missing links and the time
-  and data that could be lost. Rehearse with artifacts, attempts, accounting
-  and rules from independent copies. Check versions, schema and references.
-  Export readable configuration separately when useful. Keep keys outside
-  exports. (*post-V1*)
-- **Permissions for each task:** its own credentials, repositories, network, and
-  effects, which can be withdrawn. Making a change and merging it are different
-  rights. (§19)
-- **Stopping and recovering without the scheduler.** A way to halt Denden,
-  inspect it, and restore it that works when Denden does not. (*post-V1*)
-- **Backup as ordinary work:** scheduled and budgeted, with a list of what it
-  holds, the last one that was tested, and a stated limit on what may be lost
-  and for how long. It covers large values too, once they exist. (*post-V1*)
-- **Knowledge as readable files in Git,** beyond the shared rules. (*post-V1*)
-- **Less trusted models for narrow work,** without the authority of the whole
-  system. (§19)
+- **Recovery drills:** how long restoring takes, what a snapshot holds, and what
+  could be lost, with keys kept outside exports.
+- **Permissions for each task,** which can be withdrawn. Changing and merging are
+  different rights.
+- **Halting and recovering** without the scheduler.
+- **Backup as ordinary work,** budgeted, with a stated limit on loss.
+- **Knowledge as readable files in Git,** beyond the shared rules.
+- **Less trusted models** for narrow work, without the system's authority.
 
 ## Developing With Denden
 
-- **One policy for the actual files.** Resolve versioned organization, personal,
-  project, path and request settings as typed work. Explain which default
-  won and why, refuse any weakening of a requirement or extension of rights,
-  and stop on unresolved conflicts. Pin the result and its sources for reuse.
-  Recheck current authority at the instant of action. Keep repository rules
-  local and export only what Knowledge owns. (*post-V1*)
-- **Administration.** Pages and scripts should use the same permissions and
-  identifiers. Add stable structured operations to the CLI when a person or
-  the coordinator needs one, including inspection, tasks, configuration and
-  recovery. The outside coordinator needs no access to database tables.
-  (*post-V1*)
-- **Other projects of mine** developed the same way, each with its own process.
-  (*post-V1*)
-- **Review rules as settings for other projects.** The extra reviewer may be
-  absent, a model, a person, the owner, or several. Keep required checks, with
-  the evidence and the way of merging, chosen by the files that changed. (*post-V1*)
-- **Helping me not to be stuck.** When a project stops moving, a task finds what
-  blocks it, looks for earlier work, tries several ways, suggests a smaller step, or
-  asks me, while other work goes on. It aims at satisfying progress, not at the most
-  activity. (Philosophy)
-- **Finding work that already exists.** Before planning something new, a task
-  looks up whether a contract for it is there. (LT 10)
-- **Old projects stay usable.** A project that rests keeps its knowledge, decisions, open
-  questions, and results, and something learned elsewhere can bring it back.
-- **Turning the [retrospective](roadmap.md#finishing-a-milestone) into an ordinary task.**
-  (*post-V1*)
-- **Testing a finding while it is fixed.** While one task prepares a fix, another tries
-  to refute the review finding. If it succeeds, unfinished work on the fix is cancelled
-  and a finished fix is thrown away. What the fix reserves stays within a cap of its
-  own. A refuted finding stays listed, and only I can close it. *Open. The
-  evidence to start: V2 has ended, and of the last thirty findings that mattered and
-  were judged, about one in five was wrong, which is a first guess*
-- **Improving itself** by small experiments that can be undone, in the background,
-  with a budget of its own. Repeated findings are merged, experiments about
-  experiments are limited, and it never widens its own authority. (*post-V1*)
-- **Reviewing one file at a time,** by a contract that knows nothing of earlier rounds, so
-  that a file that did not change is not read again. *Not now: it needs evidence that
-  reading the whole change each round costs too much or misses too much*
-- **Judging models** by known cases and accepted results. (§22)
-- **The known cases as knowledge,** with every result and the versions that made it,
-  so that a change to a prompt or a model can be measured.
+- **One policy for the actual files:** settings resolved as typed work, explaining
+  each choice, refusing any weakening, and rechecked when acting.
+- **Administration** through pages and the command line with the same permissions.
+- **Other projects of mine,** each with its own process, and review rules as their
+  settings.
+- **Helping me not to be stuck:** find what blocks, bring back earlier work, try
+  other ways, suggest a smaller step, or ask.
+- **Old projects stay usable,** and something learned elsewhere can bring one back.
+- **The [retrospective](roadmap.md#finishing-a-milestone) as an ordinary task.**
+- **Testing a finding while it is fixed,** cancelling the fix if the finding is
+  refuted. Only I can close it. *Open: start after V2, if about one in five of the
+  last thirty judged findings was wrong.*
+- **Improving itself** by small reversible experiments with their own budget, never
+  widening its authority.
+- **Reviewing one file at a time,** so unchanged files are not read again. *Not now:
+  no evidence that reading everything costs or misses too much.*
+- **Judging models** by known cases, kept as knowledge with results and versions.
 
 ## Sharing It
 
-- **Free and open-source software that professionals can use.** This is a goal
-  and not only a possibility. Reliability engineering is where it starts, with
-  [incidents](#incidents-and-reliability) as the first use. People install it
-  themselves and choose their own models, budgets, rules, machines, and
-  connections. It stays independent of anyone's proprietary systems. (§24, LT
-  15) *Open: my own use proves it first*
-- **What that needs:** a license, extension points, API keys instead of
-  subscriptions, an easy installation on one machine, and permissions for
-  several people. (§24)
+- **Free and open-source software that professionals can use,** starting with
+  reliability work, independent of anyone's proprietary systems. *Open: my own use
+  proves it first.*
+- **What that needs:** a license, extension points, API keys, easy installation, and
+  permissions.
 
 ## Incidents And Reliability
 
-A real service is needed to try this on live work. (LT 1 to 3, *post-V1*)
+A real service is needed to try this.
 
-- **An incident is a project** with its own graph, budget, rights, and history. It
-  starts from an alert, a person, a report, or a failed release, and everything less
-  urgent gives way at once.
-- **Many looks at the same time:** metrics, logs, traces, releases, dependencies,
-  runbooks, earlier incidents, who is affected, and whether the alarm itself is
-  wrong. Each returns observations with evidence, not opinions about a pile of logs.
-- **Debugging with hypotheses.** Observations, hypotheses, what each predicts, evidence
-  for and against, open questions, and how sure we are become typed things. A
-  hypothesis starts the tasks that would disprove it. One that was disproved is kept,
-  so that nobody tests it again.
-- **A page for whoever leads:** state, evidence, hypotheses, decisions, and
-  timeline, with requests such as *stop this and look at the database*.
-- **Repair is separate from diagnosis:** plan, risks, permission, action, and
-  proof of recovery are different tasks. What must be true before, and how to
-  undo it, are written down first. Being sure of a cause is no permission to
-  act.
-- **The report comes from what was recorded.** A model only makes it readable.
-- **Skills that learn from use.** Afterwards, with a budget of its own, a task
-  asks what helped, what was missing, and what took too long, and proposes
-  ordinary changes. An old incident suggests a cause and never proves one. A
-  skill is versioned as a whole, with its contracts, programs, knowledge links,
-  test cases, and priorities, so that an earlier one can be compared or
-  restored. A new one is tried on [known incidents](#replay-and-practice) first.
-- **From reasoning to programs.** What a model works out again and again becomes a
-  fixed procedure and then a program, which is compared with the old way before it is
-  used. The costly model is left for what is new. This holds for every kind of work,
-  not only incidents.
-- **Looking after systems in quiet times:** slow regressions, drift in settings,
-  upgrades, old alerts, documents, costs, and gaps in tests. It runs in the
-  background and gives way to incidents without knowing about them.
+- **An incident is a project** with its own graph, budget, rights, and history, and
+  everything less urgent gives way.
+- **Many looks at once,** each returning observations with evidence.
+- **Debugging with hypotheses:** predictions, evidence, and open questions are typed,
+  and disproved ones are kept.
+- **A page for whoever leads,** with state, decisions, timeline, and requests.
+- **Repair is apart from diagnosis,** with its own permission, preconditions, undo,
+  and proof. Being sure of a cause is no permission to act.
+- **The report comes from the record;** a model only makes it readable.
+- **Skills that learn from use,** versioned with their tests and tried on known
+  incidents first.
+- **From reasoning to programs:** what a model works out repeatedly becomes a
+  procedure, then a program, compared before use.
+- **Upkeep in quiet times:** regressions, drift, upgrades, old alerts, and test gaps.
 
 ## Replay And Practice
 
-Learning from work that is over, for Denden, its models, and people. The [known
-cases](roadmap.md#milestone-2-first-review) of V2 will be its first form. See the [conditions](roadmap.md#v6-reach) for practice incidents.
-They can precede a live service.
+The [known cases](roadmap.md#milestone-3-first-review) are its first form, and
+practice incidents have their [evidence](roadmap.md#v6-reach).
 
-- **Replay.** What was known at that time, and why was this decided? Four things are
-  kept apart: showing what happened, running a program again on its old inputs,
-  giving the old information to a new implementation, and simulating another course.
-  A replay says what it cannot recreate. The source of an observation is named in the
-  input, or the replay runs in a separate copy, so that a replayed value is never taken
-  for a real one.
-- **Wheel of Misfortune.** A past incident becomes an exercise. Whoever investigates, a
-  person or Denden, uses the same contracts as in a real one, and only the source
-  of the observations is different. *Decided for now: a set of known cases and
-  not a module of its own, because these will do most of it*
-- **No hindsight.** The investigator never sees the cause, the report, or anything that
-  was not yet known. Only the task that judges does. Reading stays open until callers
-  have their own permissions (V3), so until then answers are kept out of whatever an
-  investigator's worker can read. Stored views must not answer either. When a fact was
-  stored does not say when it could be observed. If a case is public, a later model may
-  have learned its answer, and nothing prevents that.
-- **Other paths and invented incidents.** What if I had looked elsewhere first? What a
-  simulation or a model supposes is never mixed with what was observed. An invented
-  incident comes, where possible, from a real system with a fault put in on purpose.
-  *Not now: supposed outcomes, or incidents written by a model, as the truth
-  to judge by*
-- **Measuring a diagnosis** by more than the right cause: evidence, honest doubt, time,
-  cost, safety, and my effort. Methods are compared with equal information and budgets,
-  on incidents that none was tuned on, and one model alone may win.
-- **Learning how to investigate:** what to look at, which implementation to use, and when
-  to stop or ask. Simple rules come before any training of models. *Not now:
-  comparisons on known cases come first, before anything that learns by itself*
-- **People and models teach each other.** Comparing their investigations gives new
-  cases, tools, and training material.
+- **Replay** tells apart showing what happened, rerunning old inputs, asking a new
+  implementation, and simulating. It says what it cannot recreate.
+- **Wheel of Misfortune:** a past incident as an exercise, with the same contracts
+  and other sources. *Decided: known cases will do most of it, so no module.*
+- **No hindsight:** only the judge sees the cause, and neither workers nor views may
+  leak it. A later model may have learned a public case.
+- **Invented incidents,** best made by faults put into a real system. *Not now:
+  supposed outcomes as the truth to judge by.*
+- **Measuring a diagnosis** by evidence, honest doubt, time, cost, safety, and my
+  effort, on cases nobody tuned on.
+- **Learning how to investigate,** by simple rules before any training. *Not now:
+  known cases come first.*
+- **People and models teach each other** by comparing investigations.
 
 ## Other Uses
 
-Each new use is a test of the ideas underneath. Denden becomes more general by
-solving different real problems, not by imagining them. (LT 14)
-
-- **Research:** many searches at once, judging sources, and knowledge that stays
-  up to date.
-- **Creative work:** candidates, variations, choosing, and keeping one
-  direction. (§1)
-- **Simulation:** running experiments and comparing results over many settings.
-- **Distributed systems** as a subject: trying out scheduling, consistency, and
-  scaling on a real one.
-- **My projects as a whole:** what is active, and which decisions wait for me.
-- **Knowledge itself:** finding relationships, gaps, and what is out of date.
-- **Intellectual work** as a subject: changing one part, such as how work is divided or
-  which model does it, and measuring the effect.
+Denden becomes more general by solving real problems, not imagined ones:
+**research** that stays up to date; **creative work** with candidates and choices;
+**simulation** over many settings; **distributed systems** as a subject; **my
+projects as a whole**; **knowledge** gaps and staleness; and **intellectual work**,
+by changing one part and measuring.
 
 ## Open Questions
 
-From the original concept (§25), where evidence is still missing:
-
-- How expressive should composition become, and what belongs in a contract rather
-  than in a scheduling policy?
-- How much forecasting is practical, and how is its uncertainty shown?
-- When is a speculative attempt, or waiting for something cheaper, worth it?
-- What is the smallest useful way to combine knowledge, and does it stay
-  explainable?
-- How is *close enough* measured, and where does reuse end and partial recomputation
-  begin?
+- What belongs in a contract, and what in a scheduling policy?
+- How much forecasting is practical, and how is doubt shown?
+- When is speculation, or waiting for something cheaper, worth it?
+- How is knowledge combined so that it stays explainable?
+- How is *close enough* measured, and where does recomputation begin?
 - How do stored views respect permissions that changed later?
-- How is a large graph best shown, and how much of the schedule belongs on the page?
+- How much of a large graph and its schedule belongs on a page?
 - When should the system interrupt me rather than go on alone?
 - What should not become a distributed system?
 
 ## Not Wanted
 
-The [philosophy](philosophy.md#what-i-do-not-want-denden-to-become) lists what
-Denden as a whole must not become. Beyond that:
+Besides what the [philosophy](philosophy.md#what-i-do-not-want-denden-to-become)
+lists:
 
-- **A custom distributed database,** in Denden. It could be a project of its own.
-  PostgreSQL is the authority here. (§7.5)
-- **An agent that changes the control plane by itself,** its own rights, or the
-  checks that apply to it. A change to that code that was reviewed and that I
-  approved is ordinary work. (§21.4, *post-V1*)
-- **A privileged coordinating agent.** There are only tasks, and what fulfils them.
-  (§2)
-- **A separate engine for each use,** such as speculation, incidents, training, or
-  improvement, where tasks can express it.
-- **Hypotheses, beliefs, or confidence as part of Knowledge or the scheduler.** They are
-  types that one use defines for itself.
+- **A custom distributed database** in Denden. PostgreSQL is the authority.
+- **An agent that changes its own control plane,** rights, or checks. A reviewed and
+  approved change to that code is ordinary work.
+- **A privileged coordinating agent.** There are only tasks.
+- **A separate engine for each use,** where tasks can express it.
+- **Hypotheses, beliefs, or confidence in Knowledge or the scheduler.** They are
+  types of one use.
