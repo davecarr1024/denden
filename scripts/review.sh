@@ -40,8 +40,9 @@ prompt() {
 Review everything in this pull request. First its commits, with their messages,
 because each of them is published:
 git log --reverse --patch --cc $base..$head
-Then what is staged on top of them:
-git diff $head $tree
+Then the whole change as it would land, including staged work. Compare it with
+the base as well, because a merge can silently drop something from main:
+git diff $base $tree
 PROMPT
   cat <<'PROMPT'
 
@@ -69,12 +70,16 @@ PROMPT
   cat "$notes"
 }
 
-# Give Codex no input. With the reviewer and its children in the
-# same process group, the time limit also stops any helpers it started.
+# Give Codex no input. Timeout puts the reviewer and its children into a
+# process group of their own. Forward an interruption to that group too.
 limit="${DENDEN_REVIEW_LIMIT:-20m}"
 code=0
 timeout --kill-after=10s "$limit" codex exec --sandbox read-only --model gpt-6.2-astra \
-  --output-last-message "$report" "$(prompt)" </dev/null >"$log" 2>&1 || code=$?
+  --output-last-message "$report" "$(prompt)" </dev/null >"$log" 2>&1 &
+reviewer=$!
+trap 'kill -TERM "$reviewer" 2>/dev/null || true; exit 130' INT TERM
+wait "$reviewer" || code=$?
+trap - INT TERM
 case "$code" in
   0) ;;
   124 | 137) tail -40 "$log"; echo "Codex did not finish in $limit, so there is no review"; exit 1 ;;

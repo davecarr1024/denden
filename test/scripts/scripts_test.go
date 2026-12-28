@@ -253,6 +253,25 @@ func TestReview(t *testing.T) {
 		r.expectNotPosted()
 	})
 
+	t.Run("covers a change on main that a merge took out", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("switch", "-q", "-c", "other", r.base)
+		r.write("fixed.txt", "fixed on main\n")
+		r.git("add", "fixed.txt")
+		r.git("commit", "-q", "-m", "fix")
+		r.git("push", "-q", "origin", "HEAD:refs/heads/main")
+		r.git("switch", "-q", branch)
+		r.git("merge", "-q", "-s", "ours", "-m", "merge", "other")
+
+		out, ok := r.review()
+
+		expectSuccess(t, out, ok)
+		if got := r.read("reviewed"); !strings.Contains(got, "-fixed on main") {
+			t.Errorf("the missing fix should be reviewed:\n%s", got)
+		}
+	})
+
 	t.Run("covers commits that cancel out", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
@@ -303,9 +322,16 @@ func TestReview(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
 		r.writeGitHub("verdict", "NOT READY")
+		r.writeGitHub("stage", "later\n")
 		out, ok := r.review()
 		expectFailure(t, out, ok, "did not end with READY")
 		report := r.report()
+		if got := r.read("reviewed"); strings.Contains(got, "+later") {
+			t.Errorf("the review includes work staged after it started:\n%s", got)
+		}
+		if now := r.git("write-tree"); now == r.git("rev-parse", "HEAD^{tree}") {
+			t.Fatal("the reviewer did not move the index")
+		}
 
 		out, ok = r.make([]string{"POST=" + report}, "review")
 		expectFailure(t, out, ok, "did not end with READY")

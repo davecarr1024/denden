@@ -74,7 +74,8 @@ content, or model transcripts that contain either.
 4. Stage the change and get two independent reviews of it: a fresh subagent that
    did not write it, and `make review`, which asks Codex with the Astra model.
    Both cover the whole pull request: every commit since `main` with its
-   message, and what is staged. From the second round on,
+   message, and the full difference from the merge base to the staged tree.
+   From the second round on,
    `make review NOTES=file` tells it what was found
    before, and what was fixed or turned down and why. Fix what is right, and
    repeat after material changes. Stop after five rounds, or when the number of
