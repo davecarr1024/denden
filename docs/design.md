@@ -321,6 +321,11 @@ retired view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   V1 allows only repositories that are already public.
+- **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
+  exact commits without a credential and treats what they hold as hostile. An
+  editor only ever yields a patch. That patch counts once it was checked again and
+  applied in a fresh workspace that no editor has reached. The worker still has to
+  confine the editor to its directory and end every process it leaves.
 
 ## V1 Shape
 
