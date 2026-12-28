@@ -4,6 +4,7 @@ package model
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os/exec"
 
@@ -69,7 +70,8 @@ func read[T any](ctx context.Context, t *work.Task, m Model, answer Answer, err 
 	t.AnsweredBy(answer.Models...)
 	if answer.Usage != nil {
 		if reportErr := t.ReportUsage(ctx, answer.Usage); reportErr != nil {
-			return none, fmt.Errorf("report usage: %w", reportErr)
+			// The model's error says what the task should do, so it comes first.
+			return none, errors.Join(err, fmt.Errorf("report usage: %w", reportErr))
 		}
 	}
 	if err != nil {
