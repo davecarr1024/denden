@@ -4,11 +4,15 @@ package scripts_test
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 const branch = "a-change"
@@ -69,9 +73,8 @@ func TestSubmitRefuses(t *testing.T) {
 	t.Run("when origin has two push addresses", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
-		first := r.git("remote", "get-url", "origin")
-		second := filepath.Join(r.dir, "other", "github.com", "dave", "denden.git")
-		r.git("clone", "--quiet", "--bare", first, second)
+		const first, second = address, "git@github.com:dave/other.git"
+		r.git("clone", "--quiet", "--bare", r.bare("denden"), r.bare("other"))
 		for _, address := range []string{first, second} {
 			r.git("remote", "set-url", "--add", "--push", "origin", address)
 		}
@@ -88,6 +91,29 @@ func TestSubmitRefuses(t *testing.T) {
 		if r.git("ls-remote", "--heads", second) != r.git("ls-remote", "--heads", first) {
 			t.Error("the second repository has different branches")
 		}
+	})
+
+	t.Run("when origin fetches from another address than it pushes to", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		const mirror = "git@github.com:mirror/denden.git"
+		r.git("init", "-q", "--bare", "-b", "main", filepath.Join(r.dir, "github.com", "mirror", "denden.git"))
+		// The mirror lags behind: it has main, but not yet the branch.
+		r.git("push", "-q", mirror, r.base+":refs/heads/main")
+		r.git("remote", "set-url", "origin", mirror)
+		r.git("remote", "set-url", "--push", "origin", address)
+
+		out, ok := r.submit()
+
+		expectFailure(t, out, ok, "origin must fetch from the address it pushes to")
+		if strings.Contains(out, "git@") {
+			t.Error("the refusal printed an address")
+		}
+		if calls := r.read("calls"); calls != "" {
+			t.Errorf("called GitHub before checking the addresses:\n%s", calls)
+		}
+		r.git("remote", "set-url", "origin", address)
+		r.expectRefs(map[string]string{"main": r.base, branch: r.commit})
 	})
 
 	t.Run("when GitHub does not answer", func(t *testing.T) {
@@ -248,6 +274,60 @@ func TestSubmitLands(t *testing.T) {
 	})
 }
 
+// TestOriginAddress posts a report, which needs the repository's name but none
+// of its contents.
+func TestOriginAddress(t *testing.T) {
+	t.Parallel()
+
+	for _, url := range []string{
+		address,
+		"https://github.com/dave/denden.git",
+		"https://user:secret@github.com/dave/denden",
+		"ssh://git@github.com/dave/denden.git",
+	} {
+		t.Run("accepts "+url, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			r.git("remote", "set-url", "origin", url)
+
+			out, ok := r.review("POST=/dev/null")
+
+			expectSuccess(t, out, ok)
+		})
+	}
+
+	for name, url := range map[string]string{
+		"a local path":               "/srv/secret/github.com/dave/denden.git",
+		"a relative path":            "secret/github.com/dave/denden.git",
+		"a file":                     "file:///secret/github.com/dave/denden.git",
+		"a path on another host":     "https://user:secret@example.com/github.com/dave/denden.git",
+		"github.com as a user":       "https://github.com@secret.example.com/dave/denden.git",
+		"github.com after the host":  "https://secret.example.com?@github.com/dave/denden.git",
+		"a longer host":              "https://github.com.secret.example.com/dave/denden.git",
+		"another host over SSH":      "git@secret.example.com:github.com/dave/denden.git",
+		"an address Git rewrites to": "https://github.com/secret/denden.git",
+	} {
+		t.Run("refuses "+name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			r.git("remote", "set-url", "origin", url)
+			if name == "an address Git rewrites to" {
+				r.git("config", "url./srv/github.com/.insteadOf", "https://github.com/")
+			}
+
+			out, ok := r.review("POST=/dev/null")
+
+			expectFailure(t, out, ok, "origin is not a repository on GitHub")
+			if strings.Contains(out, "secret") {
+				t.Errorf("the refusal printed the address:\n%s", out)
+			}
+			if calls := r.read("calls"); calls != "" {
+				t.Errorf("called GitHub:\n%s", calls)
+			}
+		})
+	}
+}
+
 func TestReview(t *testing.T) {
 	t.Parallel()
 
@@ -342,10 +422,78 @@ func TestReview(t *testing.T) {
 		expectFailure(t, out, ok, "Codex did not finish in 1s")
 	})
 
+	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
+		t.Run("stops the reviewer on "+signal.String(), func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			r.writeGitHub("hang", "")
+			// A shell cannot trap a signal that was ignored when it started.
+			cmd := r.command("env", "--default-signal=INT,TERM", "scripts/review.sh")
+			if err := cmd.Start(); err != nil {
+				t.Fatal(err)
+			}
+			var reviewer int
+			eventually(t, "the reviewer to start", func() bool {
+				data, _ := os.ReadFile(filepath.Join(r.dir, "github", "reviewer"))
+				reviewer, _ = strconv.Atoi(strings.TrimSpace(string(data)))
+				return reviewer > 0
+			})
+			t.Cleanup(func() { _ = syscall.Kill(reviewer, syscall.SIGKILL) })
+
+			if err := cmd.Process.Signal(signal); err != nil {
+				t.Fatal(err)
+			}
+
+			_ = cmd.Wait()
+			if code := cmd.ProcessState.ExitCode(); code != 130 {
+				t.Errorf("exit code %d, want 130", code)
+			}
+			eventually(t, "the reviewer to stop", func() bool {
+				return errors.Is(syscall.Kill(reviewer, 0), syscall.ESRCH)
+			})
+		})
+	}
+
+	t.Run("does not ask for a review without the notes", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		notes := filepath.Join(r.dir, "notes")
+		r.writeFile("notes", "A finding.\n", 0o600)
+		// The notes go after the script has looked for them.
+		mktemp, err := exec.LookPath("mktemp")
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.stub("mktemp", `rm -f "$NOTES"; exec `+mktemp+` "$@"`)
+
+		out, ok := r.make([]string{"NOTES=" + notes}, "review")
+
+		expectFailure(t, out, ok, notes)
+		if _, err := os.Stat(filepath.Join(r.dir, "github", "reviewed")); err == nil {
+			t.Errorf("Codex was asked to review:\n%s", out)
+		}
+	})
+
+	t.Run("gives the reviewer the notes", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.writeFile("notes", "A finding.\n", 0o600)
+
+		out, ok := r.make([]string{"NOTES=" + filepath.Join(r.dir, "notes")}, "review")
+
+		expectSuccess(t, out, ok)
+		if prompt := r.read("prompt"); !strings.Contains(prompt, "A finding.") || strings.Contains(prompt, "not for Codex") {
+			t.Errorf("the prompt should hold the notes and nothing given to make:\n%s", prompt)
+		}
+	})
+
 	t.Run("puts a kept report on the pull request only when make is told to", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
 		r.writeGitHub("verdict", "NOT READY")
+		r.write("first.txt", "first\n")
+		r.git("add", "first.txt")
+		tree := r.git("write-tree")
 		r.writeGitHub("stage", "later\n")
 		out, ok := r.review()
 		expectFailure(t, out, ok, "did not end with READY")
@@ -353,7 +501,7 @@ func TestReview(t *testing.T) {
 		if got := r.read("reviewed"); strings.Contains(got, "+later") {
 			t.Errorf("the review includes work staged after it started:\n%s", got)
 		}
-		if now := r.git("write-tree"); now == r.git("rev-parse", "HEAD^{tree}") {
+		if now := r.git("write-tree"); now == tree {
 			t.Fatal("the reviewer did not move the index")
 		}
 
@@ -364,7 +512,6 @@ func TestReview(t *testing.T) {
 		out, ok = r.review("POST=" + report)
 
 		expectSuccess(t, out, ok)
-		tree := r.git("rev-parse", "HEAD^{tree}")
 		want := "Review by Codex of the tree " + tree + ", against " + r.base + ".\n\nOne finding.\n\nNOT READY\n"
 		if got := r.read("comment-7"); got != want {
 			t.Errorf("the comment is %q, want %q", got, want)
@@ -380,6 +527,25 @@ func TestReview(t *testing.T) {
 
 		expectFailure(t, out, ok, "has no open pull request to main")
 	})
+}
+
+// eventually waits for something that another process does.
+func eventually(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(30 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("gave up waiting for %s", what)
+		}
+	}
+}
+
+// address is where origin is, as far as the scripts know. A stand-in for ssh
+// takes Git there, to a repository beside the clone.
+const address = "git@github.com:dave/denden.git"
+
+// bare is the path of one of dave's repositories.
+func (r *repo) bare(name string) string {
+	return filepath.Join(r.dir, "github.com", "dave", name+".git")
 }
 
 // pull is a pull request, as GitHub's API describes it.
@@ -429,11 +595,9 @@ func newRepo(t *testing.T) *repo {
 		}
 		r.writeFile(filepath.Join("work", name), string(contents), 0o755)
 	}
-	// The scripts learn from its address which repository it is on GitHub.
-	origin := filepath.Join(r.dir, "github.com", "dave", "denden.git")
-	r.git("init", "-q", "--bare", "-b", "main", origin)
+	r.git("init", "-q", "--bare", "-b", "main", r.bare("denden"))
 	r.git("init", "-q", "-b", "main")
-	r.git("remote", "add", "origin", origin)
+	r.git("remote", "add", "origin", address)
 	r.git("add", ".")
 	r.git("commit", "-q", "-m", "base")
 	r.git("push", "-q", "origin", "main")
@@ -475,6 +639,7 @@ func (r *repo) command(name string, args ...string) *exec.Cmd {
 		"XDG_DATA_HOME="+filepath.Join(r.dir, "home"),
 		"NOTES=", "GH_REPO=fork/denden", "GH_HOST=example.com",
 		"GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_SYSTEM=/dev/null",
+		"GIT_SSH_COMMAND=ssh", "GIT_SSH_VARIANT=simple",
 		"GIT_AUTHOR_NAME=test", "GIT_AUTHOR_EMAIL=test@example.com",
 		"GIT_COMMITTER_NAME=test", "GIT_COMMITTER_EMAIL=test@example.com",
 	)

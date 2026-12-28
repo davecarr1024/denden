@@ -31,9 +31,11 @@ base="$(git merge-base origin/main "$head")"
 kept="${XDG_DATA_HOME:-$HOME/.local/share}/denden/reviews"
 mkdir -p "$kept"
 chmod 700 "$kept"
+# mktemp lets nobody else read these.
+request="$(mktemp)"
 report="$(mktemp)"
 log="$(mktemp)"
-trap 'rm -f "$report" "$log"' EXIT
+trap 'rm -f "$request" "$report" "$log"' EXIT
 
 prompt() {
   cat <<PROMPT
@@ -70,15 +72,18 @@ PROMPT
   cat "$notes"
 }
 
-# Give Codex no input. Timeout puts the reviewer and its children into a
-# process group of their own. Forward an interruption to that group too.
+# Codex reads the prompt as its input, because other users can see arguments.
+# A failure while writing it stops the script here.
+prompt >"$request"
+
+# Timeout puts the reviewer and its children into a process group of their own.
+# Forward an interruption to that group too.
 limit="${DENDEN_REVIEW_LIMIT:-20m}"
 code=0
+trap 'kill -TERM $(jobs -p) 2>/dev/null || true; exit 130' INT TERM
 timeout --kill-after=10s "$limit" codex exec --sandbox read-only --model gpt-6.2-astra \
-  --output-last-message "$report" "$(prompt)" </dev/null >"$log" 2>&1 &
-reviewer=$!
-trap 'kill -TERM "$reviewer" 2>/dev/null || true; exit 130' INT TERM
-wait "$reviewer" || code=$?
+  --output-last-message "$report" - <"$request" >"$log" 2>&1 &
+wait "$!" || code=$?
 trap - INT TERM
 case "$code" in
   0) ;;

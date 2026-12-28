@@ -24,7 +24,7 @@ fresh_cover_dir() {
 # Finds the commit, its branch, and the repository on GitHub that origin pushes
 # to. Every later call of gh is about that repository, whatever GH_REPO said.
 use_github() {
-  local url
+  local url github
   commit="$(git rev-parse HEAD)"
   branch="$(git symbolic-ref --quiet HEAD)" || { echo "check out the pull request's branch first"; exit 1; }
   branch="${branch#refs/heads/}"
@@ -32,8 +32,13 @@ use_github() {
   # The address is not shown, because it may hold a password.
   # A single git push would update every destination, even one with no review.
   [[ "$url" != *$'\n'* ]] || { echo "origin must have one push URL"; exit 1; }
-  [[ "$url" =~ (^|[/@])github\.com[:/]([^/]+/[^/]+)$ ]] || { echo "origin is not a repository on GitHub"; exit 1; }
-  export GH_HOST=github.com GH_REPO="${BASH_REMATCH[2]%.git}"
+  # The host must be github.com itself: a path or another host that only ends like
+  # an address there says nothing about which repository this is.
+  github='^((https|ssh)://([^/@?#\]*@)?github\.com/|git@github\.com:)([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)$'
+  [[ "$url" =~ $github ]] || { echo "origin is not a repository on GitHub"; exit 1; }
+  export GH_HOST=github.com GH_REPO="${BASH_REMATCH[4]%.git}"
+  # The scripts read main and the branch from the fetch address.
+  [ "$url" = "$(git remote get-url origin)" ] || { echo "origin must fetch from the address it pushes to"; exit 1; }
 }
 
 # Applies a jq filter to the pull requests from this branch to main, which are

@@ -89,7 +89,8 @@ content, or model transcripts that contain either.
    what was done. Leave out anything private. Whoever coordinates development
    reads each kept report of `make review` for private content, and decides
    whether it may be posted. `make review POST=file` then puts it there.
-6. Run `make submit` from the branch, which has the same name on GitHub. It
+6. Run `make submit` from the branch, which has the same name on GitHub.
+   `origin` must fetch from and push to one address on github.com. The script
    refuses a commit that is not the head of the branch's open pull request to
    `main`, and a draft, so push the branch again after a rebase or a late fix. It
    lands exactly that commit, after its `presubmit` check has passed. GitHub
