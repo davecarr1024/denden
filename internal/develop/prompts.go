@@ -26,6 +26,12 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
   check fails and its log says which lines to add, and only then add exactly those.
 `
 
+// finishRule has the model look for what no compiler tells it, and loses a round.
+const finishRule = `- Before you finish, check each Go file that the change adds or edits for two things.
+  Search its whole package, tests too, for every name that the change declares at the top
+  level, so that none is declared twice. See that the file imports every package it uses.
+`
+
 var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
@@ -33,7 +39,7 @@ var writePrompt = `Make the change to this repository that the request below ask
 - Change the tests and documents that belong to it as well.
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
-` + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
+` + finishRule + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
 
 The request, as JSON:
 `
@@ -48,7 +54,7 @@ reviewers found something. Repair it.
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
 - You cannot build or test. The check runs again afterwards.
-` + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
+` + finishRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.
 
