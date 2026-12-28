@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Sends the current commit to main, if it is the head of an open pull request.
 # GitHub accepts a commit on main only after its presubmit check has passed, so
-# this first sends the commit to a temporary ref, waits for the check, and then
-# moves main to that same commit. GitHub also refuses it while another run of the
+# this first sends the commit to a temporary ref, unless it has passed already, waits
+# for the check, and then moves main to that same commit. GitHub also refuses it while another run of the
 # check on that commit is unfinished, as after an interrupted submission, so this
 # waits for every one. It deletes the pull request's branch once
 # GitHub shows it as merged. After an interruption, run it again.
@@ -54,14 +54,6 @@ base="$(git rev-parse origin/main)"
 git merge-base --is-ancestor "$base" "$commit" || { echo "main has moved: rebase first"; exit 1; }
 ready_pull_request >/dev/null
 
-# A new ref each time, because only a new ref starts a new run. It must not exist yet. The empty lease says so, but Git ignores that if the ref
-# is already at this commit, so its answer must also say that the ref is new.
-ref="presubmit/${commit:0:12}-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')"
-pushed="$(git push --porcelain --force-with-lease="refs/heads/$ref:" origin "$commit:refs/heads/$ref")" ||
-  { echo "could not create the temporary branch $ref"; exit 1; }
-grep -q '^\*' <<<"$pushed" || { echo "the temporary branch $ref already exists"; exit 1; }
-trap 'delete_branch "$ref" || echo "warning: the temporary branch $ref was not deleted"' EXIT
-
 # Prints the ID, ref, and result of each run of the check on this commit, or
 # nothing if GitHub did not answer. A failed request must print nothing, because
 # gh prints GitHub's error as if it were an answer.
@@ -73,7 +65,22 @@ run_states() {
   fi
 }
 
-echo "waiting for GitHub to check $ref"
+# A change that Denden wrote has already been checked, as exactly this commit, before
+# its pull request was opened. Any other needs a check now.
+# Each time it needs a new ref, because only a new ref starts a new run. It must not
+# exist yet. The empty lease says so, but Git ignores that if the ref is already at this
+# commit, so its answer must also say that the ref is new.
+ref=""
+if grep -q " presubmit/denden-$commit.* success$" <<<"$(run_states)"; then
+  echo "GitHub has already checked this commit"
+else
+  ref="presubmit/${commit:0:12}-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')"
+  pushed="$(git push --porcelain --force-with-lease="refs/heads/$ref:" origin "$commit:refs/heads/$ref")" ||
+    { echo "could not create the temporary branch $ref"; exit 1; }
+  grep -q '^\*' <<<"$pushed" || { echo "the temporary branch $ref already exists"; exit 1; }
+  trap 'delete_branch "$ref" || echo "warning: the temporary branch $ref was not deleted"' EXIT
+  echo "waiting for GitHub to check $ref"
+fi
 for _ in $(seq 240); do
   states="$(run_states)"
   checked="" running=""
@@ -82,7 +89,7 @@ for _ in $(seq 240); do
       "") ;;
       running) running=1 ;;
       # Only the run for this ref is sure to start, so it must be among them.
-      success) [ "$on" != "$ref" ] || checked=1 ;;
+      success) [ -n "$ref" ] && [ "$on" != "$ref" ] || checked=1 ;;
       *)
         echo "GitHub's check ended with: $result"
         gh run view "$run" --log-failed | tail -100 || true

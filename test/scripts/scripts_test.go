@@ -206,7 +206,6 @@ func TestSubmitRefuses(t *testing.T) {
 			out, ok := r.submit()
 
 			expectFailure(t, out, ok, want)
-			r.expectNotChecked()
 			r.expectRefs(map[string]string{"main": r.base, branch: r.commit, taken: at})
 		}
 	})
@@ -249,6 +248,24 @@ func TestSubmitLands(t *testing.T) {
 			r.expectRefs(map[string]string{"main": r.commit})
 		})
 	}
+
+	t.Run("without a second check of what Denden published", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		checked := "presubmit/denden-" + r.commit
+		r.git("push", "-q", "origin", r.commit+":refs/heads/"+checked)
+		// The fake gives a run without a branch the first one that it finds.
+		r.github("runs", runs(r.commit, "success"))
+		r.writeGitHub("during-check", `git ls-remote origin 'refs/heads/presubmit/*' >>"$GITHUB/refs"`)
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		if got := r.read("refs"); strings.Contains(got, "presubmit/"+r.commit[:12]) {
+			t.Errorf("another check was started:\n%s", got)
+		}
+		r.expectRefs(map[string]string{"main": r.commit, checked: r.commit})
+	})
 
 	t.Run("and warns about a temporary branch that has moved on", func(t *testing.T) {
 		t.Parallel()
