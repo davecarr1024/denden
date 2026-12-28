@@ -149,6 +149,10 @@ func checkLightMode(t *testing.T, tab *browser.Tab) {
 	if got := browser.Eval[string](tab, "getComputedStyle(document.documentElement).colorScheme"); got != "light" {
 		t.Errorf("color scheme is %q, want light", got)
 	}
+	// Checking the scheme alone misses a dark background set on the body.
+	if got := browser.Eval[string](tab, "getComputedStyle(document.body).backgroundColor"); got != "rgb(251, 248, 241)" {
+		t.Errorf("background is %q, want light paper", got)
+	}
 }
 
 func TestAQuestionPulsesUntilItIsAnswered(t *testing.T) {

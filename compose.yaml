@@ -57,7 +57,8 @@ services:
       # For the commands that people run inside this container.
       DENDEN_SERVER_URL: http://localhost:8080
       DENDEN_PERSON: ${USER:-person}
-      DENDEN_INSTANCE: ${DENDEN_INSTANCE:-}
+      # Existing upgrade scripts already name Den's private volume.
+      DENDEN_INSTANCE: ${DENDEN_INSTANCE:-${DENDEN_HOME_VOLUME:+Den}}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
     ports:

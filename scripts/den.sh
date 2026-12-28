@@ -88,11 +88,11 @@ compose() {
 # home ARGS... and copy ARGS... run Compose on Den, and on the copy in which a new
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 home() {
-  DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden DENDEN_INSTANCE=Den \
+  DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always compose "$project" "$home_commit" "$@"
 }
 copy() {
-  DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden DENDEN_INSTANCE=Den \
+  DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="" DENDEN_RESTART=no compose "$project-copy" "$copy_commit" "$@"
 }
 
