@@ -601,8 +601,9 @@ unless I ask for up to six, which is what a tree has room for.
 before a head is reviewed, and again before a head without a blocking finding is opened.
 The new head is another commit, so it is checked and reviewed like any other, in the same
 round. That happens twice at most. After that, or if both changed the same lines, the head
-is opened as it is, on its old base, and a person decides. So several changes can be under
-way at once, and usually all of them land.
+is opened as it is, on its old base, and a person decides. The same happens if the new head
+comes to nothing, so what passed is not lost. So several changes can be under way at once,
+and usually all of them land.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
@@ -748,8 +749,8 @@ wrong together. Whoever reaches Den can ask for a change, which then lands after
 reviews and check. The App also could move `main` to any commit that passed the check, if
 its key were stolen.
 
-**Not yet:** a setting of an organization or of a person. And a change whose base is no
-longer `main` is left to a person, instead of being brought up to it.
+**Not yet:** a setting of an organization or of a person. And a change that does not fit
+onto a moved `main` is left to a person, instead of being given to the fixer.
 
 ### Asking On GitHub
 

@@ -133,6 +133,7 @@ func TestAnUpdateChangesOnlyTheBaseAndTheDiff(t *testing.T) {
 		fine   bool
 	}{
 		"both":           {func(*changev1.Patch) {}, true},
+		"the same base":  {func(p *changev1.Patch) { p.Request.Repository.Commit = "a" }, false},
 		"no diff":        {func(p *changev1.Patch) { p.Diff = "" }, false},
 		"no commit":      {func(p *changev1.Patch) { p.Request.Repository.Commit = "b" }, false},
 		"another title":  {func(p *changev1.Patch) { p.Title = "Do that" }, false},
@@ -145,6 +146,12 @@ func TestAnUpdateChangesOnlyTheBaseAndTheDiff(t *testing.T) {
 		if err := sameChange(&changev1.UpdateChangeRequest{Patch: old}, moved); (err == nil) != test.fine {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+	if err := sameChange(&changev1.UpdateChangeRequest{Patch: old}, old); err != nil {
+		t.Errorf("a patch that stays as it is: %v", err)
+	}
+	if err := sameChange(&changev1.UpdateChangeRequest{}, old); err == nil {
+		t.Error("a patch came from nothing")
 	}
 }
 

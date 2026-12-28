@@ -535,11 +535,16 @@ func (w *Workspace) Apply(ctx context.Context, patch []byte, rules Rules) (strin
 	if err := w.unused(rules); err != nil {
 		return "", err
 	}
-	dir, err := w.apply(ctx, patch, rules)
+	tree, err := w.stage(ctx, patch, rules)
+	if err != nil {
+		return "", rules.hide(err)
+	}
+	dir, err := w.write(ctx, tree)
 	return dir, rules.hide(err)
 }
 
-func (w *Workspace) apply(ctx context.Context, patch []byte, rules Rules) (string, error) {
+// stage applies a patch to the base in git's index, and returns the tree.
+func (w *Workspace) stage(ctx context.Context, patch []byte, rules Rules) (string, error) {
 	switch {
 	case len(patch) > w.limits.patch:
 		return "", errPatchTooLarge
@@ -563,15 +568,19 @@ func (w *Workspace) apply(ctx context.Context, patch []byte, rules Rules) (strin
 	if !bytes.Equal(canonical, patch) {
 		return "", errNotCanonical
 	}
-	return w.write(ctx, tree)
+	return tree, nil
 }
 
 // Rebase returns the patch that makes the same change to the head commit. It takes
 // what Apply takes, in a workspace of its own. If the lines around a change differ
 // between the two commits, that is a *Refusal.
 func (w *Workspace) Rebase(ctx context.Context, patch []byte, rules Rules) ([]byte, error) {
-	if _, err := w.Apply(ctx, patch, rules); err != nil {
+	if err := w.unused(rules); err != nil {
 		return nil, err
+	}
+	w.written = true
+	if _, err := w.stage(ctx, patch, rules); err != nil {
+		return nil, rules.hide(err)
 	}
 	if _, err := w.git(ctx, nil, 256, "read-tree", w.head); err != nil {
 		return nil, err

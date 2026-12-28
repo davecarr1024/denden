@@ -1199,8 +1199,8 @@ type Developed struct {
 	End isDeveloped_End `protobuf_oneof:"end"`
 	// What was said about that head, if it passed. Its findings are still open.
 	Reviewed *Reviewed `protobuf:"bytes,5,opt,name=reviewed,proto3" json:"reviewed,omitempty"`
-	// Why the round after that head failed, if it did. It is empty if that round
-	// ended with a verdict.
+	// Why what was tried after that head failed, if it did: another round, or the
+	// same change on a newer main. It is empty if that ended with a verdict.
 	RepairFailed string `protobuf:"bytes,6,opt,name=repair_failed,json=repairFailed,proto3" json:"repair_failed,omitempty"`
 	// Whether the opened head was landed, or what kept it from that.
 	Landing       *Landing `protobuf:"bytes,7,opt,name=landing,proto3" json:"landing,omitempty"`

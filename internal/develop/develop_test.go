@@ -407,6 +407,10 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
 		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
 		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
+		"and back if that fails":      {&team{good: "d1", newer: moving("c1"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
+		"or fails after the review":   {&team{good: "d1", newer: moving("", "c2"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
+		"and back if nobody fixes it": {&team{good: "d1", newer: moving("c1"), fix: func(string) string { return "" }}, "d1", base, 1, 1, 1},
+		"nor after the review":        {&team{good: "d1", newer: moving("", "c2"), fix: func(string) string { return "" }}, "d1", base, 1, 1, 1},
 		"and repaired after a review": {&team{good: "d1 c1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }, review: blocked}, "c3", first, 2, 1, 2},
 	} {
 		t.Run(name, func(t *testing.T) {

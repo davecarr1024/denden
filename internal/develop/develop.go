@@ -83,8 +83,8 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 	head := out.Checked.GetHead()
 	passed := out.Checked.GetResult() == changev1.Checked_RESULT_PASSED
 	switch {
-	case head.GetRepository().GetName() != in.GetRequest().GetRepository().GetName():
-		return errors.New("the head is not for this repository")
+	case head.GetRepository().GetName() != in.GetRequest().GetRepository().GetName() || head.GetBase() == "":
+		return errors.New("the head is not for this repository, or has no base")
 	case out.Rounds <= in.GetFinishedRounds() || out.Rounds > rounds(in):
 		return fmt.Errorf("it cannot have taken %d rounds", out.Rounds)
 	case passed != (out.GetPullRequest() != nil):
@@ -179,21 +179,24 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	unchanged := last.GetResult() == in.Checked.GetResult() && proto.Equal(last.GetHead(), in.Checked.GetHead())
 	reviewed := in.Develop.GetLastReviewed()
 	p := work.NewPlan(ctx, t)
-	if passed && !unchanged {
-		// A review of a head that main has left behind would be wasted.
-		if newer, err := update(p, "update", in); newer != nil || err != nil {
-			return again(p, in, newer, err)
-		}
-	}
+	// behind is how the head did after it was brought up to main, if it was.
+	var behind *changev1.Developed
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
+		// A review of a head that main has left behind would be wasted.
 		var err error
+		if behind, err = keepUp(p, "update", in, reviewed); err != nil {
+			return none, err
+		}
+		if behind.GetPullRequest() != nil {
+			return work.Return(behind)
+		}
 		if reviewed, err = reviewHead(ctx, t, in.Checked.Head); err != nil {
 			return none, err
 		}
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
 
-	if !good && !unchanged && end.Rounds < rounds(in.Develop) {
+	if !good && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
 			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),
@@ -222,10 +225,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	case passed:
 		// What is still blocked waits for a person. A new head would only have it
 		// reviewed until nobody finds the fault.
-		if good {
-			if newer, err := update(p, "update-reviewed", in); newer != nil || err != nil {
-				return again(p, in, newer, err)
+		if good && behind == nil {
+			var err error
+			if behind, err = keepUp(p, "update-reviewed", in, reviewed); err != nil {
+				return none, err
 			}
+			if behind.GetPullRequest() != nil {
+				return work.Return(behind)
+			}
+		}
+		if behind != nil {
+			end.RepairFailed, end.Rounds = behind.RepairFailed, max(end.Rounds, behind.Rounds)
 		}
 		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
 			Patch: in.Patch, Checked: in.Checked, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
@@ -254,31 +264,33 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	return work.Return(end)
 }
 
-// update returns the patch against the newest main, or nothing if main has not moved
-// or the patch does not fit onto it. Then the head is opened as it is, for a person.
-func update(p *work.Plan, key string, in *changev1.NextStepRequest) (*changev1.Patch, error) {
+// keepUp brings a head that passed up to main, if that has moved. The new head is
+// checked and reviewed like any other, in the same round. It returns how that
+// ended, or nil if the head is not behind or does not fit onto main.
+//
+// The head that passed is not lost if the new one comes to nothing: then what is
+// returned has no pull request.
+func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed) (*changev1.Developed, error) {
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return nil, nil
 	}
 	newer, err := work.Outcome(p, work.Step(p, key, publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: in.Patch}))
-	if failed(err) || err == nil && proto.Equal(newer, in.Patch) {
+	switch {
+	case failed(err), err == nil && proto.Equal(newer, in.Patch):
 		return nil, nil
-	}
-	return newer, err
-}
-
-// again has a patch published and checked that was brought up to main, in the same
-// round, and hands off to the next step.
-func again(p *work.Plan, in *changev1.NextStepRequest, newer *changev1.Patch, err error) (work.Result[*changev1.Developed], error) {
-	if err != nil {
-		return work.Result[*changev1.Developed]{}, err
+	case err != nil:
+		return nil, err
 	}
 	develop := proto.CloneOf(in.Develop)
-	develop.Request, develop.Updates = newer.Request, develop.Updates+1
+	develop.Request, develop.Updates, develop.LastReviewed = newer.Request, develop.Updates+1, reviewed
 	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: newer})
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer}, work.Bind("checked", checked))
-	return work.HandOff(next, p.Err)
+	later, err := work.Outcome(p, next)
+	if failed(err) {
+		return &changev1.Developed{RepairFailed: err.Error()}, nil
+	}
+	return later, err
 }
 
 // failed reports whether a child ended without a value.

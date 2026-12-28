@@ -53,7 +53,16 @@ func madeFromItsPatch(in *changev1.PublishChangeRequest, out *changev1.Head) err
 }
 
 func sameChange(in *changev1.UpdateChangeRequest, out *changev1.Patch) error {
-	asked := proto.CloneOf(in.GetPatch())
+	if in.GetPatch().GetRequest().GetRepository() == nil {
+		return errors.New("there was no patch to bring up to main")
+	}
+	if proto.Equal(in.Patch, out) {
+		return nil
+	}
+	asked := proto.CloneOf(in.Patch)
+	if out.GetRequest().GetRepository().GetCommit() == asked.Request.Repository.Commit {
+		return errors.New("main has not moved, and yet the patch has changed")
+	}
 	if !commitID.MatchString(out.GetRequest().GetRepository().GetCommit()) || out.Diff == "" {
 		return errors.New("the patch is empty, or not against a full commit ID")
 	}

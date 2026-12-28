@@ -464,8 +464,12 @@ func TestRebase(t *testing.T) {
 			}
 		})
 	}
-	if _, err := o.open(base, base).Rebase(t.Context(), []byte("no patch"), Rules{Allow: anything}); err == nil {
+	w := o.open(base, base)
+	if _, err := w.Rebase(t.Context(), []byte("no patch"), Rules{Allow: anything}); err == nil {
 		t.Error("something that is no patch was accepted")
+	}
+	if _, err := w.Rebase(t.Context(), patch, Rules{Allow: anything}); err == nil {
+		t.Error("a workspace was used twice")
 	}
 }
 
@@ -712,11 +716,7 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 			}
 		})
 	}
-	written, err := o.open(base, o.commit(map[string]string{"a": "one\n", "b": "b\n", "new": "new\n"})).Edit(
-		ctx, func(string) *exec.Cmd { return exec.Command("true") }, Rules{Allow: anything})
-	if err != nil {
-		t.Fatal(err)
-	}
+	written := []byte(writtenByGit(o, "new", "new\n"))
 	rebase := func() error {
 		_, err := o.open(base, head).Rebase(ctx, written, Rules{Allow: anything})
 		return err
