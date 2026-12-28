@@ -16,7 +16,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath ${GO_BUILD_FLAGS} \
     -ldflags "-X github.com/davecarr1024/denden/internal/build.commit=${DENDEN_COMMIT}" -o /denden ./cmd/denden
-# What makes code from contract files, in the versions that go.mod names.
+
+# What makes code from contract files, in the versions that go.mod names. Only the
+# writer needs it.
+FROM build AS generators
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -o /generators/ \
@@ -31,7 +34,7 @@ RUN npm install --global @anthropic-ai/claude-code@2.1.358 @bufbuild/buf@1.76.0 
 ENV DISABLE_AUTOUPDATER=1
 # Without these, the worker could not download repositories.
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
-COPY --from=build /generators/ /usr/local/bin/
+COPY --from=generators /generators/ /usr/local/bin/
 COPY --from=build /denden /denden
 USER node
 ENTRYPOINT ["/denden"]

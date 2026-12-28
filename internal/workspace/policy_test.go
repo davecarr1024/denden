@@ -6,7 +6,7 @@ import (
 )
 
 func TestAllowedPaths(t *testing.T) {
-	named := []string{"internal/a/a_test.go", "docs/v2.md", "internal/workspace/git.go", "proto/denden/a/v1/a.proto", "proto/buf.lock"}
+	named := []string{"internal/a/a_test.go", "docs/v2.md", "internal/workspace/git.go", "proto/denden/a/v1/a.proto", "proto/buf.lock", "proto/top.proto"}
 	for name, test := range map[string]struct {
 		existed bool
 		reason  string
@@ -30,32 +30,39 @@ func TestAllowedPaths(t *testing.T) {
 		"internal/a/go.mod":                         {false, "build"},
 		"internal/contract/published-contracts.txt": {true, "names it"},
 		// The first of these is named, and so is the last.
-		"proto/denden/a/v1/a.proto":       {false, ""},
-		"proto/denden/a/v1/b.proto":       {true, "names it"},
-		"proto/buf.yaml":                  {false, "no contract file"},
-		"proto/buf.lock":                  {false, "no contract file"},
-		"gen/denden/a/v1/a.pb.go":         {true, ""},
-		"gen/denden/a/v1/av1connect/a.go": {false, ""},
-		"gen/denden/a/v10/a.pb.go":        {true, "generated"},
-		"gen/denden/b/v1/b.pb.go":         {false, "generated"},
-		"gen/a.go":                        {true, "generated"},
-		"proto":                           {false, "no contract file"},
-		"internal/publish/a.go":           {false, "names it"},
-		"internal/ask/a.go":               {false, "names it"},
-		"internal/github/a.go":            {true, "names it"},
-		"internal/a/GO.MOD":               {false, "build"},
-		"internal/a/old_test.go":          {true, "names it"},
-		"internal/a/testdata/x":           {true, "names it"},
-		"internal/a/TestData/x":           {true, "names it"},
-		"docs/roadmap.md":                 {true, "names it"},
-		"docs/Roadmap.md":                 {false, "names it"},
-		"internal/workspace/a.go":         {false, "names it"},
-		"internal/Workspace/a.go":         {false, "names it"},
-		"internal/a/a_test.go/x":          {true, ""},
-		"docs/testdata":                   {true, ""},
-		"internal/a/claude_x.go":          {false, ""},
-		"internal/a/a_Test.go":            {true, "names it"},
-		"internal/a/x/claude/y.md":        {false, ""},
+		"proto/denden/a/v1/a.proto":                 {false, ""},
+		"proto/denden/a/v1/b.proto":                 {true, "names it"},
+		"proto/buf.yaml":                            {false, "no contract file"},
+		"proto/buf.lock":                            {false, "no contract file"},
+		"gen/denden/a/v1/a.pb.go":                   {true, ""},
+		"gen/denden/a/v1/av1connect/a.connect.go":   {false, ""},
+		"gen/denden/a/v1/av1connect/b.connect.go":   {false, "generated"},
+		"gen/denden/a/v1/av1connect/x/a.connect.go": {false, "generated"},
+		"gen/denden/a/v1/other/a.connect.go":        {false, "generated"},
+		"gen/denden/a/v1/a.connect.go":              {false, "generated"},
+		"gen/denden/a/v1/b.pb.go":                   {true, "generated"},
+		"gen/denden/a/v1/notes.txt":                 {false, "generated"},
+		"gen/top.pb.go":                             {false, ""},
+		"gen/denden/a/v10/a.pb.go":                  {true, "generated"},
+		"gen/denden/b/v1/b.pb.go":                   {false, "generated"},
+		"gen/a.go":                                  {true, "generated"},
+		"proto":                                     {false, "no contract file"},
+		"internal/publish/a.go":                     {false, "names it"},
+		"internal/ask/a.go":                         {false, "names it"},
+		"internal/github/a.go":                      {true, "names it"},
+		"internal/a/GO.MOD":                         {false, "build"},
+		"internal/a/old_test.go":                    {true, "names it"},
+		"internal/a/testdata/x":                     {true, "names it"},
+		"internal/a/TestData/x":                     {true, "names it"},
+		"docs/roadmap.md":                           {true, "names it"},
+		"docs/Roadmap.md":                           {false, "names it"},
+		"internal/workspace/a.go":                   {false, "names it"},
+		"internal/Workspace/a.go":                   {false, "names it"},
+		"internal/a/a_test.go/x":                    {true, ""},
+		"docs/testdata":                             {true, ""},
+		"internal/a/claude_x.go":                    {false, ""},
+		"internal/a/a_Test.go":                      {true, "names it"},
+		"internal/a/x/claude/y.md":                  {false, ""},
 	} {
 		err := checkWritable(name, test.existed, named)
 		if test.reason == "" {
@@ -96,6 +103,10 @@ func TestWhatNeedsAGenerator(t *testing.T) {
 	}
 	if !Generates([]string{"internal/a.go", "proto/denden/a/v1/a.proto"}) {
 		t.Error("a contract file is named")
+	}
+	makes := Generated([]string{"proto/denden/a/v1/a.proto"})
+	if !makes("gen/denden/a/v1/a.pb.go") || makes("gen/denden/a/v1/b.pb.go") {
+		t.Error("only the code of the named file is made")
 	}
 }
 

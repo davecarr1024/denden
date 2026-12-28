@@ -423,22 +423,61 @@ const changeOfA = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two
 func TestAGeneratorRunsAfterTheEditor(t *testing.T) {
 	t.Parallel()
 	o := newOrigin(t)
-	base := o.commit(map[string]string{"a": "one\n", "made": "of one\n"})
-	edit := func(command string) ([]byte, error) {
-		return o.open(base, base).Edit(t.Context(), shell("echo two >a"), Rules{Allow: anything, Generate: func(string) *exec.Cmd {
-			return exec.Command("sh", "-c", command)
-		}})
+	base := o.commit(map[string]string{"a": "one\n", "made/a": "of one\n", "made/old": "of what is gone\n", "other": "other\n"})
+	edit := func(script, command string) (string, error) {
+		patch, err := o.open(base, base).EditAndGenerate(t.Context(), shell(script), &Generator{
+			Makes:   func(name string) bool { return strings.HasPrefix(name, "made/") },
+			Command: func(to string) *exec.Cmd { return exec.Command("sh", "-c", command, "sh", to) },
+		}, Rules{Allow: anything})
+		return string(patch), err
 	}
-	if patch, err := edit("echo of $(cat a) >made"); err != nil || !strings.Contains(string(patch), "\n+of two\n") {
-		t.Errorf("got %s, %v, want what was made of the edited file", patch, err)
+	const two, all = "echo two >a", `mkdir -p "$1/made/new"; echo of $(cat a) | tee "$1/made/a" "$1/made/new/a" >"$1/other"`
+
+	patch, err := edit(two, all)
+	for _, want := range []string{"+++ b/made/a\n@@ -1 +1 @@\n-of one\n+of two\n", "+++ b/made/new/a\n", "-of what is gone\n"} {
+		if err != nil || !strings.Contains(patch, want) {
+			t.Errorf("got %s, %v, want %q", patch, err, want)
+		}
 	}
-	if patch, err := edit("exit 1"); err != nil || !strings.Contains(string(patch), "\n+two\n") {
-		t.Errorf("got %s, %v, want the edit, although nothing could be made of it", patch, err)
+	if strings.Contains(patch, "other") {
+		t.Errorf("got %s, with a file that the generator is not to make", patch)
 	}
-	_, err := o.open(base, base).Edit(t.Context(), shell("echo two >a"), Rules{Allow: anything, Generate: func(string) *exec.Cmd {
-		return exec.Command(filepath.Join(t.TempDir(), "missing"))
-	}})
+
+	if patch, err := edit(two, all+"; exit 1"); err != nil || !strings.Contains(patch, "\n+two\n") || strings.Contains(patch, "made") {
+		t.Errorf("got %s, %v, want the edit alone, because it was not understood", patch, err)
+	}
+	_, err = edit(two, all+"; kill -9 $$")
 	failed(t, err, "run the generator: ")
+	_, err = edit(two, all+"; rm -r made; touch made")
+	failed(t, err, "take what the generator made: ")
+}
+
+func TestAGeneratorNeverSeesWhatIsRefused(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "one\n", "settings": "good\n"})
+	generator := &Generator{Command: func(string) *exec.Cmd {
+		t.Error("the generator was started")
+		return exec.Command("true")
+	}}
+	for script, path := range map[string]string{"echo bad >settings": "settings", "ln -s /etc/passwd link": "link"} {
+		_, err := o.open(base, base).EditAndGenerate(t.Context(), shell(script), generator, Rules{Allow: func(c Changed) error {
+			return &Refusal{c.Path, "is refused"}
+		}})
+		refused(t, err, path, "is ")
+	}
+}
+
+func TestAGeneratorNeedsAPlace(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "one\n"})
+	w := o.open(base, base)
+	if err := os.Mkdir(filepath.Join(w.root, "made"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	_, err := w.EditAndGenerate(t.Context(), shell("exit"), &Generator{}, Rules{Allow: anything})
+	failed(t, err, "prepare the generator: ")
 }
 
 func TestRebase(t *testing.T) {

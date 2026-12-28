@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -72,7 +74,6 @@ func repository(t *testing.T) (root, base, head string) {
 		t.Fatal(err)
 	}
 	git("init", "--quiet")
-	commit("buf.yaml", "version: v2\nmodules:\n  - path: proto\n")
 	base = commit("docs/old.md", "old\n")
 	return root, base, commit("docs/new.md", "broken\n")
 }
@@ -242,7 +243,7 @@ func TestCodeIsGeneratedForAContractFileThatTheRequestNames(t *testing.T) {
 	root, base, _ := repository(t)
 	// It stands in for buf, and shows what it was asked and told.
 	program := filepath.Join(t.TempDir(), "buf")
-	script := "#!/bin/sh\nmkdir -p gen/denden/a/v1\n{ echo \"$1 $2\"; cat proto/denden/a/v1/a.proto; env; } >gen/denden/a/v1/a.pb.go\n"
+	script := "#!/bin/sh\nmkdir -p \"$5/gen/denden/a/v1\"\n{ echo \"$1 $2 $4\"; echo \"$3\"; cat proto/denden/a/v1/a.proto; env; } >\"$5/gen/denden/a/v1/a.pb.go\"\n"
 	if err := os.WriteFile(program, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -256,8 +257,19 @@ func TestCodeIsGeneratedForAContractFileThatTheRequestNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, generated, _ := strings.Cut(got.Diff, "gen/denden/a/v1/a.pb.go")
-	if !strings.Contains(generated, "\n+generate --template\n+a contract\n") || strings.Contains(generated, "DENDEN_") {
+	if !strings.Contains(generated, "\n+generate --template --output\n") || !strings.Contains(generated, "\n+a contract\n") ||
+		strings.Contains(generated, "DENDEN_") {
 		t.Errorf("the patch is %s", got.Diff)
+	}
+	// The worker has a list of plugins of its own, which has to be the one for people.
+	people, err := os.ReadFile("../../buf.gen.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, template, _ := strings.Cut(generated, "--output\n")
+	settings := regexp.MustCompile(`protoc-gen-[a-z-]+|paths=\w+|gen\b`)
+	if want, got := settings.FindAllString(string(people), -1), settings.FindAllString(template, -1); !slices.Equal(got, want) {
+		t.Errorf("the worker's template has %q, and buf.gen.yaml %q", got, want)
 	}
 
 	e.question = ""

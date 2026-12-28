@@ -38,11 +38,15 @@ type Rules struct {
 	// Secret, if not empty, may not appear in the patch, in the name of a changed
 	// file, or in its contents before or after. Only the plain string is found.
 	Secret string
-	// Generate, if not nil, makes the command that Edit runs after the editor, in the
-	// same directory, to make files from those that the editor wrote. If it does not
-	// understand them it ends with an error, and what it left stays in the patch, for
-	// a check to find.
-	Generate func(dir string) *exec.Cmd
+}
+
+// Generator makes some files of a repository from others.
+type Generator struct {
+	// Command makes the command that reads the files, in the directory where it runs,
+	// and writes what it makes from them below another, which is empty.
+	Command func(to string) *exec.Cmd
+	// Makes reports whether a file is one of those to make, by its path.
+	Makes func(name string) bool
 }
 
 // Changed is one file that differs between the base and the result.
@@ -229,6 +233,14 @@ func (w *Workspace) unused(rules Rules) error {
 // the command are kept, but it always gets a process group of its own. What it prints goes where
 // the command says, so the caller has to limit it and must not trust it.
 func (w *Workspace) Edit(ctx context.Context, editor func(dir string) *exec.Cmd, rules Rules) ([]byte, error) {
+	return w.EditAndGenerate(ctx, editor, nil, rules)
+}
+
+// EditAndGenerate is Edit with a generator, if that is not nil, which makes its
+// files again from what the editor left. It never sees an edit that the rules refuse.
+func (w *Workspace) EditAndGenerate(
+	ctx context.Context, editor func(dir string) *exec.Cmd, generator *Generator, rules Rules,
+) ([]byte, error) {
 	if err := w.unused(rules); err != nil {
 		return nil, err
 	}
@@ -241,16 +253,52 @@ func (w *Workspace) Edit(ctx context.Context, editor func(dir string) *exec.Cmd,
 	if err := runEditor(ctx, command, exitDelay); err != nil {
 		return nil, fmt.Errorf("run the editor: %w", err)
 	}
-	if rules.Generate != nil {
-		command := rules.Generate(dir)
-		command.Dir = dir
-		var ended *exec.ExitError
-		if err := runEditor(ctx, command, exitDelay); err != nil && !errors.As(err, &ended) {
-			return nil, fmt.Errorf("run the generator: %w", err)
+	patch, err := w.patch(ctx, rules)
+	if err == nil && generator != nil {
+		if err = w.generate(ctx, *generator); err == nil {
+			patch, err = w.patch(ctx, rules)
 		}
 	}
-	patch, err := w.patch(ctx, rules)
 	return patch, rules.hide(err)
+}
+
+// generate replaces the files that a generator makes. If it ends with an error it
+// did not understand what the editor wrote. Then the files stay as they are, for a
+// check to say what is wrong.
+func (w *Workspace) generate(ctx context.Context, generator Generator) error {
+	dir, made := w.files(), filepath.Join(w.root, "made")
+	if err := os.Mkdir(made, 0o700); err != nil {
+		return fmt.Errorf("prepare the generator: %w", withoutPath(err))
+	}
+	command := generator.Command(made)
+	command.Dir = dir
+	err := runEditor(ctx, command, exitDelay)
+	if ended := (*exec.ExitError)(nil); errors.As(err, &ended) && ended.Exited() {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("run the generator: %w", err)
+	}
+	// each does something with the files below a directory that the generator makes.
+	each := func(root string, do func(full, name string) error) error {
+		return filepath.WalkDir(root, func(full string, entry fs.DirEntry, err error) error {
+			name, _ := filepath.Rel(root, full)
+			if err != nil || entry.IsDir() || !generator.Makes(name) {
+				return err
+			}
+			return do(full, name)
+		})
+	}
+	err = errors.Join(
+		each(dir, func(old, _ string) error { return os.Remove(old) }),
+		each(made, func(full, name string) error {
+			target := filepath.Join(dir, name)
+			return errors.Join(os.MkdirAll(filepath.Dir(target), 0o700), os.Rename(full, target))
+		}))
+	if err != nil {
+		return fmt.Errorf("take what the generator made: %w", withoutPath(err))
+	}
+	return nil
 }
 
 // runEditor runs the command and returns once it and what it started have ended.

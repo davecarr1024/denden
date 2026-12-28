@@ -47,15 +47,29 @@ const publishedContracts = "internal/contract/published-contracts.txt"
 // Generates reports whether a request names a file that code in gen/ is made from.
 func Generates(named []string) bool { return slices.ContainsFunc(named, contractFile) }
 
+// Generated returns which files of gen/ are made from the contract files that a
+// request names, for Generator.Makes.
+func Generated(named []string) func(string) bool {
+	return func(name string) bool { return generatedFrom(name, named) }
+}
+
 func contractFile(name string) bool {
 	return strings.HasPrefix(name, "proto/") && strings.HasSuffix(name, ".proto")
 }
 
-// generatedFrom reports whether a file in gen/ belongs to a contract file that the
-// request names. Whether it says what the generator writes is for the check to find.
+// generatedFrom reports whether a file in gen/ has the name of one that is made from
+// a contract file that the request names: a.pb.go beside it, or a.connect.go in the
+// folder of its services. Whether it says what the generator writes is for the check
+// to find.
 func generatedFrom(name string, named []string) bool {
 	return slices.ContainsFunc(named, func(from string) bool {
-		return contractFile(from) && strings.HasPrefix(name, "gen/"+strings.TrimPrefix(path.Dir(from), "proto/")+"/")
+		if !contractFile(from) {
+			return false
+		}
+		stem := "gen/" + strings.TrimSuffix(strings.TrimPrefix(from, "proto/"), ".proto")
+		services := path.Dir(name)
+		return name == stem+".pb.go" ||
+			strings.HasSuffix(services, "connect") && path.Join(path.Dir(services), path.Base(name)) == stem+".connect.go"
 	})
 }
 
