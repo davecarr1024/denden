@@ -65,11 +65,14 @@ function read(node) {
   }
   const given = new Set([...node.querySelectorAll("[data-given]")].map(({dataset}) => dataset.given));
   const stored = new Set([...node.querySelectorAll("[data-stored]")].map(({dataset}) => dataset.stored));
+  // What it was given or stored that the map does not draw. It has no line, but a
+  // later reading may draw it, and then knows that it is not new.
+  const undrawn = new Set([...node.querySelectorAll("[data-undrawn]")].map(({dataset}) => dataset.undrawn));
   const words = node.querySelector(".sign").textContent;
   // Knowledge stands on the map like a task. Its name is not its identifier.
   const name = item ? item + " v" + version : task;
   return {task, name, item, order: Number(order), parent, handoff, complete, reused, submitted, look, inputs, given,
-    stored, words, node};
+    stored, undrawn, words, node};
 }
 
 const at = (column, row) => column + " " + row;
@@ -577,11 +580,12 @@ function draw(live) {
       wire("input:" + source + ":" + point.task, points.get(source), point, "input",
         filled && point.complete, {fields, description: relations.input + " (" + fields.join(", ") + ")"});
     }
+    const unrecorded = (kind, item) => known && !before?.[kind].has(item) && !before?.undrawn.has(item);
     for (const item of point.stored) {
-      wire("stored:" + point.task + ":" + item, point, points.get(item), "stored", known && !before?.stored.has(item));
+      wire("stored:" + point.task + ":" + item, point, points.get(item), "stored", unrecorded("stored", item));
     }
     for (const item of point.given) {
-      wire("given:" + item + ":" + point.task, points.get(item), point, "given", known && !before?.given.has(item));
+      wire("given:" + item + ":" + point.task, points.get(item), point, "given", unrecorded("given", item));
     }
     if (point.reused) {
       const small = point.radius < 25;

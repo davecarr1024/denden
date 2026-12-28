@@ -156,6 +156,8 @@ type node struct {
 	// Given and Stored are the knowledge that its input names, and that it
 	// returned. Only the map asks for them.
 	Given, Stored []*known
+	// Undrawn are the versions, of either sort, that the map has no shape for.
+	Undrawn []string
 }
 
 // request is a root task with everything below it.
@@ -171,6 +173,8 @@ type request struct {
 	All []*node
 	// Known is the knowledge that they name. Only the map asks for it.
 	Known []*known
+	// LeftOut counts the versions that they name beyond those in Known.
+	LeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
 	counts

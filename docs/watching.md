@@ -14,6 +14,10 @@ Whatever glows or moves on them stands for something recorded.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   Each knowledge version that these tasks name has a shape too, once in each request.
+  A request draws at most 20 of them, the first in the order in which its tasks were submitted,
+  and its name says how many are left out. Those have no shape and no lines. While the page is
+  open, an earlier task may come to name a new version, which then takes the place of another.
+  Lines that were recorded before appear with it without a pulse.
   Lines differ for a submitted child, an input from a sibling, a handoff, a reused
   view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
   readings: a new child, a handoff, an input that became complete, a reused view, or knowledge

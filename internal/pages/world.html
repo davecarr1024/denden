@@ -13,7 +13,7 @@
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}
 <section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}>
-<h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span></h2>
+<h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
 </section>
@@ -89,6 +89,7 @@
   </template>
   {{range .Given}}<span hidden data-given="{{.ID}}"></span>{{end}}
   {{range .Stored}}<span hidden data-stored="{{.ID}}"></span>{{end}}
+  {{range .Undrawn}}<span hidden data-undrawn="{{.}}"></span>{{end}}
   {{range .Bindings}}<span hidden data-source="{{owner $.Id}}/{{.From}}" data-field="{{text .Field}}"></span>{{end}}
 </div>
 {{range .Children}}{{template "point" .}}{{end}}
