@@ -57,6 +57,7 @@ commands:
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
+  version      print the commit this program was built from
 
 commands for people:
 ` + cli.Usage
@@ -96,6 +97,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"migrate":         migrate,
 		"healthcheck":     healthcheck,
 		"preflight":       preflight,
+	}
+	// It reads no settings, so it works where nothing is set up.
+	if len(args) == 1 && args[0] == "version" {
+		_, _ = fmt.Fprintln(out, build.Commit())
+		return 0
 	}
 	if len(args) > 0 && cli.Has(args[0]) {
 		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
