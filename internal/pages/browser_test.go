@@ -20,6 +20,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -62,7 +63,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	s := &site{t: t, items: items, views: views}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(name string) bool { return name == review || name == s.person.Load() }})
 	s.tasks = tasks
-	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views}, "scripts/denden", "", log)
+	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: plans.NewService(pool, log)}, "scripts/denden", "", log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)

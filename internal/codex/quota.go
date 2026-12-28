@@ -7,6 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/davecarr1024/denden/internal/model"
@@ -27,6 +30,7 @@ const readQuota = `{"id":1,"method":"initialize","params":{"clientInfo":{"name":
 `
 
 type window struct {
+	Minutes     *int   `json:"windowDurationMins"`
 	UsedPercent *int   `json:"usedPercent"`
 	ResetsAt    *int64 `json:"resetsAt"`
 }
@@ -66,7 +70,11 @@ func (c CLI) Quota(ctx context.Context) ([]model.Window, error) {
 	case ctx.Err() != nil:
 		return nil, context.Cause(ctx)
 	case err == nil && answer.Error == nil:
-		return answer.windows(), nil
+		windows := answer.windows()
+		if c.Report != nil && len(windows) > 0 {
+			c.Report(context.WithoutCancel(ctx), windows)
+		}
+		return windows, nil
 	case err == nil:
 		if refusal := refused(answer.Error.Message); refusal != nil {
 			return nil, refusal
@@ -104,6 +112,20 @@ func (c CLI) askAppServer(ctx context.Context) (reply, error) {
 	return reply{}, errors.New("the program ended without an answer")
 }
 
+// name says how long a window is.
+func (w window) name() string {
+	switch {
+	case w.Minutes == nil:
+		return "window"
+	case *w.Minutes == 5*60:
+		return "5-hour"
+	case *w.Minutes == 7*24*60:
+		return "weekly"
+	default:
+		return strconv.Itoa(*w.Minutes) + "-minute"
+	}
+}
+
 // windows returns every window of every limit. A plan that says it is used up
 // has one that is full. Otherwise, if a window that is there has no number, how
 // full the plan is is not known, and no window is returned. A limit need not
@@ -116,7 +138,8 @@ func (r reply) windows() []model.Window {
 	var windows []model.Window
 	usedUp := r.Result.Allowed != nil && !*r.Result.Allowed
 	unknown := false
-	for _, l := range limits {
+	for _, id := range slices.Sorted(maps.Keys(limits)) {
+		l := limits[id]
 		usedUp = usedUp || l.Reached != nil || l.SpendControlReached != nil && *l.SpendControlReached
 		for _, w := range []*window{l.Primary, l.Secondary} {
 			if w == nil {
@@ -126,7 +149,10 @@ func (r reply) windows() []model.Window {
 				unknown = true
 				continue
 			}
-			known := model.Window{UsedPercent: *w.UsedPercent}
+			known := model.Window{Name: w.name(), UsedPercent: *w.UsedPercent}
+			if len(limits) > 1 && id != "codex" {
+				known.Name = id + " " + known.Name
+			}
 			if w.ResetsAt != nil {
 				known.Resets = time.Unix(*w.ResetsAt, 0)
 			}
@@ -135,7 +161,7 @@ func (r reply) windows() []model.Window {
 	}
 	switch {
 	case usedUp:
-		windows = append(windows, model.Window{UsedPercent: 100})
+		windows = append(windows, model.Window{Name: "limit reached", UsedPercent: 100})
 	case unknown:
 		return nil
 	}

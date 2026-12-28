@@ -417,7 +417,8 @@ Whatever glows or moves on them stands for something recorded.
 
 - **The overview** starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
-  and may spend, and the ten requests that ended last.
+  and may spend, [how much of each plan is used](#plan-readings), and the ten requests
+  that ended last.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   Each knowledge version that these tasks name has a shape too, once in each request.
@@ -454,6 +455,26 @@ Whatever glows or moves on them stands for something recorded.
   for the API that name another host than localhost, a numeric address, or one in
   `DENDEN_SERVER_NAMES`. Pages escape text from outside, show its control characters,
   cannot be framed, and load nothing from elsewhere.
+
+## Plan Readings
+
+Denden keeps the latest reading of each subscription plan: for each of its
+windows, the percent used and when it resets, when it was read, and the percent at
+which Denden stops asking. It counts everything that uses the plan. Workers that
+hold a login report it to the server, which never lets an older reading replace a
+newer one. A report that fails stops no work. The overview and `denden plans` show
+it. Nothing acts on it yet, and no model is ever asked only to read it.
+
+- **ChatGPT:** the reviewer reads it from Codex's program before each question, and
+  every 15 minutes, which uses none of the plan.
+- **Claude:** Claude Code says it beside an answer, so it is only as fresh as the
+  last one. Denden does not ask for it in any other way, because no documented way
+  without asking a model was found. Version 2.1.358 said it against a made-up
+  server; that Anthropic says it to a token from `claude setup-token` is unproven.
+
+A plan that was never read is *not known*, and so is a window that has reset since
+it was read. Denden stops asking Claude only when the plan refuses, at 100%,
+because that plan is for Denden alone.
 
 ## Den And Backup
 

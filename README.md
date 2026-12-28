@@ -93,7 +93,8 @@ scripts/denden task ID                 # its steps, cost, history, and report
 The first repository holds the record; the others are the projects to compare it
 with. All must be public. The question can wait for days, and nothing but the
 server and its database needs to run meanwhile. Run `scripts/denden` alone to see
-every command.
+every command, such as `scripts/denden plans`, which says how much of each
+subscription plan is used.
 
 ### With Claude
 

@@ -21,6 +21,8 @@ const (
 // Window is one period of a subscription plan, and how much of it is used, by
 // Denden and by everything else that uses the plan.
 type Window struct {
+	// Name is such as "5-hour" or "weekly".
+	Name string
 	// UsedPercent is how much of the window is used, from 0 to 100.
 	UsedPercent int
 	// Resets is when the window starts again, or zero if that is not known.

@@ -55,6 +55,9 @@ type CLI struct {
 	Model string
 	// Budget is the most that one answer may cost, in millionths of a dollar.
 	Budget int64
+	// Report, if set, gets what the program says about how full the plan is,
+	// after an answer that says it. It asks no model for that.
+	Report func(context.Context, []model.Window)
 }
 
 // Login returns the login that the program gets from this worker's environment,
@@ -142,7 +145,8 @@ type request struct{ system, tools, question, schema string }
 func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir string) *exec.Cmd) error) (answer model.Answer, runErr, err error) {
 	dollars := strconv.FormatFloat(float64(c.Budget)/overrun/1e6, 'f', 6, 64)
 	arguments := []string{
-		"--print", "--output-format", "json",
+		// Every event, one on each line: one of them says how full the plan is.
+		"--print", "--output-format", "stream-json", "--verbose",
 		"--model", c.Model, "--max-budget-usd", dollars, "--json-schema", r.schema, "--system-prompt", r.system,
 		"--tools", r.tools, "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
 	}
@@ -151,7 +155,8 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 		arguments = append(arguments, "--restricted", "--permission-mode", "acceptEdits")
 	}
 	var command *exec.Cmd
-	var stdout, stderr program.Output
+	var stdout events
+	var stderr program.Output
 	runErr = start(func(dir string) *exec.Cmd {
 		command = exec.CommandContext(ctx, c.Program, arguments...)
 		command.Dir, command.Env, command.WaitDelay = dir, environment(), exitDelay
@@ -163,8 +168,12 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 		return model.Answer{Usage: &taskv1.Usage{}}, runErr, fmt.Errorf("start Claude Code: %w", runErr)
 	}
 
+	stdout.end()
+	if c.Report != nil && len(stdout.windows) > 0 {
+		c.Report(context.WithoutCancel(ctx), stdout.windows)
+	}
 	var out output
-	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
+	if err := json.Unmarshal(stdout.result, &out); err != nil {
 		if ctx.Err() != nil {
 			return model.Answer{}, runErr, context.Cause(ctx)
 		}

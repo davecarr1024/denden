@@ -16,6 +16,8 @@ import (
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
@@ -65,6 +67,7 @@ func (f *flaky) History(context.Context, *connect.Request[taskv1.HistoryRequest]
 type stored struct {
 	knowledgev1connect.KnowledgeServiceClient
 	viewv1connect.ViewServiceClient
+	planv1connect.PlanServiceClient
 	call  func() error
 	views int
 }
@@ -74,11 +77,15 @@ func around(tasks taskv1connect.TaskServiceClient) pages.API {
 	if f, ok := tasks.(*flaky); ok {
 		s.call = f.call
 	}
-	return pages.API{Tasks: tasks, Knowledge: s, Views: s}
+	return pages.API{Tasks: tasks, Knowledge: s, Views: s, Plans: s}
 }
 
 func (s stored) ListItems(context.Context, *connect.Request[knowledgev1.ListItemsRequest]) (*connect.Response[knowledgev1.ListItemsResponse], error) {
 	return connect.NewResponse(&knowledgev1.ListItemsResponse{Total: 1, Items: []*knowledgev1.VersionSummary{{Ref: &knowledgev1.Ref{Item: "x", Version: 1}}}}), s.call()
+}
+
+func (s stored) ListReadings(context.Context, *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	return connect.NewResponse(&planv1.ListReadingsResponse{}), s.call()
 }
 
 func (s stored) GetVersion(context.Context, *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
@@ -110,7 +117,7 @@ func open(tasks taskv1connect.TaskServiceClient, path string) (*httptest.Respons
 func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
 	for path, calls := range map[string]int{
-		"/": 6, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
+		"/": 7, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
 		"/world": 4, "/world?id=other": 5,
 	} {
 		for failAt := range calls + 1 {

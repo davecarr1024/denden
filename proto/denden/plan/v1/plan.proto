@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package denden.plan.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/plan/v1;planv1";
+
+// PlanService keeps how much of each subscription plan is used, as the workers
+// that hold a plan's login last read it.
+service PlanService {
+  // ReportReading stores a reading of one plan. One that was read before the
+  // stored one changes nothing.
+  rpc ReportReading(ReportReadingRequest) returns (ReportReadingResponse);
+  // ListReadings returns the latest reading of each plan that has one, by name.
+  rpc ListReadings(ListReadingsRequest) returns (ListReadingsResponse);
+}
+
+// Reading is how full a plan was at one moment. It counts everything that uses
+// the plan, not only Denden.
+message Reading {
+  // Such as "claude-plan".
+  string plan = 1;
+  google.protobuf.Timestamp read_at = 2;
+  // Denden asks the plan's model no more once a window is this full, in percent.
+  int32 stop_percent = 3;
+  repeated Window windows = 4;
+}
+
+// Window is one period of a plan.
+message Window {
+  // Such as "5-hour" or "weekly".
+  string name = 1;
+  // From 0 to 100.
+  int32 used_percent = 2;
+  // Not set if it is not known.
+  google.protobuf.Timestamp resets_at = 3;
+}
+
+message ReportReadingRequest {
+  Reading reading = 1;
+}
+
+message ReportReadingResponse {}
+
+message ListReadingsRequest {}
+
+message ListReadingsResponse {
+  repeated Reading readings = 1;
+  // The time by which to judge how old a reading is.
+  google.protobuf.Timestamp read_at = 2;
+}

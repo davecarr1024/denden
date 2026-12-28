@@ -23,6 +23,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
@@ -49,6 +51,7 @@ type API struct {
 	Tasks     taskv1connect.TaskServiceClient
 	Knowledge knowledgev1connect.KnowledgeServiceClient
 	Views     viewv1connect.ViewServiceClient
+	Plans     planv1connect.PlanServiceClient
 }
 
 // Handler serves the overview at /, a table for each part of Denden, and a page
@@ -181,6 +184,7 @@ type overview struct {
 	Stats            stats
 	Asks             []*node
 	Unfinished, Done []request
+	Plans            []show.PlanRow
 }
 
 func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
@@ -188,8 +192,19 @@ func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 	if err == nil {
 		err = p.count(ctx, &content.Stats)
 	}
+	if err == nil {
+		content.Plans, err = p.plans(ctx)
+	}
 	made.Name, made.Content = "overview", content
 	return made, err
+}
+
+func (p pages) plans(ctx context.Context) ([]show.PlanRow, error) {
+	response, err := p.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return show.Plans(response.Msg), nil
 }
 
 // requests reads the open requests and those that ended last, and starts the
