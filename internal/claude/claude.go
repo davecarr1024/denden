@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -64,6 +65,47 @@ type output struct {
 		CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
 		OutputTokens             int64 `json:"output_tokens"`
 	} `json:"usage"`
+	// ModelUsage has one entry for each model that answered. It is read apart,
+	// so that an unexpected shape loses the names and not the answer.
+	ModelUsage json.RawMessage `json:"modelUsage"`
+}
+
+// models returns the names of the exact models that answered, and apart from
+// them the names that could not be resolved to one, both sorted. The shape of
+// modelUsage and the form of its names are unconfirmed: no real answer that
+// has it was recorded.
+func (o output) models() (exact, unresolved []string) {
+	var used map[string]json.RawMessage
+	if json.Unmarshal(o.ModelUsage, &used) != nil {
+		return nil, nil
+	}
+	for name, entry := range used {
+		var model struct {
+			CanonicalModel string `json:"canonicalModel"`
+		}
+		// An entry may be keyed by an alias, which can move to another model.
+		// Then only the canonical name says which it was.
+		if !exactModel(name) && json.Unmarshal(entry, &model) == nil && exactModel(model.CanonicalModel) {
+			name = model.CanonicalModel
+		}
+		switch {
+		case exactModel(name):
+			exact = append(exact, name)
+		case name != "":
+			unresolved = append(unresolved, name)
+		}
+	}
+	slices.Sort(exact)
+	slices.Sort(unresolved)
+	return slices.Compact(exact), unresolved
+}
+
+// exactModel reports whether a name is a model's own, judged by its form: it
+// begins with claude-, which an alias such as sonnet does not, and does not end
+// in -latest, which names whichever model is newest. A claude- name without a
+// date is taken as the provider reports it.
+func exactModel(name string) bool {
+	return strings.HasPrefix(name, "claude-") && !strings.HasSuffix(name, "-latest")
 }
 
 // Ask sends a question and returns an answer that has the given JSON schema.
@@ -109,6 +151,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage,
 		InputTokens:  out.Usage.InputTokens + out.Usage.CacheCreationInputTokens + out.Usage.CacheReadInputTokens,
 		OutputTokens: out.Usage.OutputTokens,
 	}
+	usage.Models, usage.UnresolvedModels = out.models()
 	return out.StructuredOutput, usage, out.failure()
 }
 

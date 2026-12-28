@@ -39,6 +39,7 @@ var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"text": visible, "link": link, "clock": clock, "state": show.StateName, "attempt": attemptName,
+	"commit": show.Commit, "models": show.Models,
 }).Parse(source))
 
 // Handler serves the overview at / and a task at /task?id=ID. The command is how

@@ -342,6 +342,7 @@ func (c Claim) apply(s *step) error {
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
 		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
+		Build: c.Offer.Build,
 	}
 	task.Attempts = append(task.Attempts, attempt)
 	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
@@ -587,10 +588,15 @@ func (c ReportUsage) apply(s *step) error {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]
-	if attempt.Usage != nil && !proto.Equal(attempt.Usage, c.Usage) {
-		return refuse(Conflict, "attempt %d of %s has already reported a different cost", c.Lease.Attempt, task.Id)
+	if attempt.Usage != nil {
+		// A repeat changes nothing. Usage that was stored without a time stays
+		// without one, because this is not when it first arrived.
+		if !proto.Equal(attempt.Usage, c.Usage) {
+			return refuse(Conflict, "attempt %d of %s has already reported a different cost", c.Lease.Attempt, task.Id)
+		}
+		return nil
 	}
-	attempt.Usage = proto.CloneOf(c.Usage)
+	attempt.Usage, attempt.UsageReportedAt = proto.CloneOf(c.Usage), s.now()
 	return nil
 }
 

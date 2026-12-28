@@ -14,6 +14,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -318,6 +319,20 @@ func TestAStoppedAttemptIsGivenBackWithoutASlot(t *testing.T) {
 
 		o.Until(parent.ID, "given back", func(t *taskv1.Task) bool { return t.State != taskv1.State_STATE_RUNNING })
 		o.ExpectAttempts(parent.ID, postponed)
+	})
+}
+
+// A program that was not told its commit says so, and does not guess.
+func TestAnAttemptNamesTheCommitOfItsWorker(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		asked := worktest.Ask(o, "asked", worktest.Look, &testingv1.LookRequest{})
+		o.Worker("w", echo()).Start()
+
+		o.Ended(asked.ID)
+
+		if got := o.ExpectAttempts(asked.ID, succeeded)[0].Build; got != build.Unknown {
+			t.Errorf("the attempt names the commit %q, want %q", got, build.Unknown)
+		}
 	})
 }
 

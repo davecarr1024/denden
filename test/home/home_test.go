@@ -233,6 +233,7 @@ func (h *home) expectVersion(commit string) {
 	if got, want := strings.TrimSpace(image), "denden:home-"+commit; got != want {
 		h.t.Fatalf("the server runs %q, want %q", got, want)
 	}
+	h.expectCommit(commit)
 	status, body := servertest.Get(h.t, "http://localhost:"+h.port+"/")
 	if status != http.StatusOK || !strings.Contains(body, " · Den</title>") {
 		h.t.Errorf("expected the Den overview, got %d:\n%s", status, body)
@@ -243,6 +244,21 @@ func (h *home) expectVersion(commit string) {
 	if left := h.docker("ps", "--all", "--quiet", "--filter", "label=com.docker.compose.project="+h.project+"-copy"); left != "" {
 		h.t.Errorf("the copy is still there: %s", left)
 	}
+}
+
+// expectCommit waits for the worker to say that it was built from the commit
+// that was archived for its image. Every attempt records the same value.
+func (h *home) expectCommit(commit string) {
+	h.t.Helper()
+	eventually.Within(h.t, time.Minute, "the worker to say its commit", func() error {
+		logs := h.docker("logs", h.project+"-worker-1")
+		for line := range strings.Lines(logs) {
+			if strings.Contains(line, `"msg":"working"`) && strings.Contains(line, `"commit":"`+commit+`"`) {
+				return nil
+			}
+		}
+		return fmt.Errorf("the worker does not say that it was built from %s:\n%s", commit, logs)
+	})
 }
 
 // Starting a Den takes long, so two of them go through everything: one that is

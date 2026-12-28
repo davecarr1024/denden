@@ -104,9 +104,14 @@ func (c *checker) checkKept(old *taskv1.Task) {
 		is := t.Attempts[i]
 		c.require(proto.Equal(start(was), start(is)), "the start of attempt %d of %s changed", was.Number, t.Id)
 		c.require(was.Usage == nil || proto.Equal(was.Usage, is.Usage), "the usage of attempt %d of %s changed", was.Number, t.Id)
+		if was.Usage != nil {
+			c.require(proto.Equal(was.UsageReportedAt, is.UsageReportedAt), "when the usage of attempt %d of %s arrived changed", was.Number, t.Id)
+		} else {
+			c.require((is.Usage == nil) == (is.UsageReportedAt == nil), "attempt %d of %s has usage or the time it arrived, but not both", was.Number, t.Id)
+		}
 		if was.State != AttemptActive {
 			ended := proto.CloneOf(was)
-			ended.Usage = is.Usage // It may arrive late.
+			ended.Usage, ended.UsageReportedAt = is.Usage, is.UsageReportedAt // It may arrive late.
 			c.require(proto.Equal(ended, is), "attempt %d of %s had ended, but changed", was.Number, t.Id)
 		}
 	}
@@ -124,7 +129,7 @@ func request(t *taskv1.Task) *taskv1.Task {
 func start(a *taskv1.Attempt) *taskv1.Attempt {
 	return &taskv1.Attempt{
 		Number: a.Number, Worker: a.Worker, Implementation: a.Implementation, ImplementationVersion: a.ImplementationVersion,
-		StartedAt: a.StartedAt, ReservedMicrodollars: a.ReservedMicrodollars,
+		StartedAt: a.StartedAt, ReservedMicrodollars: a.ReservedMicrodollars, Build: a.Build,
 	}
 }
 

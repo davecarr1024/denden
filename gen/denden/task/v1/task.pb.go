@@ -639,9 +639,15 @@ type Attempt struct {
 	Usage *Usage `protobuf:"bytes,11,opt,name=usage,proto3" json:"usage,omitempty"`
 	// Identifies the FinishRequest that ended the attempt, so that a worker whose
 	// answer was lost can repeat it.
-	FinishedBy    []byte `protobuf:"bytes,12,opt,name=finished_by,json=finishedBy,proto3" json:"finished_by,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	FinishedBy []byte `protobuf:"bytes,12,opt,name=finished_by,json=finishedBy,proto3" json:"finished_by,omitempty"`
+	// The commit that the worker's program was built from, as it said when it
+	// claimed the task, or "unknown" if the program was not told. Empty for a
+	// person, and for a worker or a record from before this field.
+	Build string `protobuf:"bytes,13,opt,name=build,proto3" json:"build,omitempty"`
+	// When usage first arrived. A report that repeats it does not change this.
+	UsageReportedAt *timestamppb.Timestamp `protobuf:"bytes,14,opt,name=usage_reported_at,json=usageReportedAt,proto3" json:"usage_reported_at,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Attempt) Reset() {
@@ -758,13 +764,33 @@ func (x *Attempt) GetFinishedBy() []byte {
 	return nil
 }
 
+func (x *Attempt) GetBuild() string {
+	if x != nil {
+		return x.Build
+	}
+	return ""
+}
+
+func (x *Attempt) GetUsageReportedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UsageReportedAt
+	}
+	return nil
+}
+
 type Usage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Microdollars  int64                  `protobuf:"varint,1,opt,name=microdollars,proto3" json:"microdollars,omitempty"`
-	InputTokens   int64                  `protobuf:"varint,2,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
-	OutputTokens  int64                  `protobuf:"varint,3,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Microdollars int64                  `protobuf:"varint,1,opt,name=microdollars,proto3" json:"microdollars,omitempty"`
+	InputTokens  int64                  `protobuf:"varint,2,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	OutputTokens int64                  `protobuf:"varint,3,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	// The exact models that answered, as their provider names them, sorted. Empty
+	// if no model was asked or the program did not say.
+	Models []string `protobuf:"bytes,4,rep,name=models,proto3" json:"models,omitempty"`
+	// Names that answered but could not be resolved to an exact model, such as an
+	// alias from the settings, which can move to another model. Sorted.
+	UnresolvedModels []string `protobuf:"bytes,5,rep,name=unresolved_models,json=unresolvedModels,proto3" json:"unresolved_models,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Usage) Reset() {
@@ -816,6 +842,20 @@ func (x *Usage) GetOutputTokens() int64 {
 		return x.OutputTokens
 	}
 	return 0
+}
+
+func (x *Usage) GetModels() []string {
+	if x != nil {
+		return x.Models
+	}
+	return nil
+}
+
+func (x *Usage) GetUnresolvedModels() []string {
+	if x != nil {
+		return x.UnresolvedModels
+	}
+	return nil
 }
 
 // Transition is a recorded change of a task's state.
@@ -956,8 +996,10 @@ type Offer struct {
 	Implementation        string                 `protobuf:"bytes,3,opt,name=implementation,proto3" json:"implementation,omitempty"`
 	ImplementationVersion string                 `protobuf:"bytes,4,opt,name=implementation_version,json=implementationVersion,proto3" json:"implementation_version,omitempty"`
 	MaxMicrodollars       int64                  `protobuf:"varint,5,opt,name=max_microdollars,json=maxMicrodollars,proto3" json:"max_microdollars,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// What Attempt.build records.
+	Build         string `protobuf:"bytes,6,opt,name=build,proto3" json:"build,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Offer) Reset() {
@@ -1023,6 +1065,13 @@ func (x *Offer) GetMaxMicrodollars() int64 {
 		return x.MaxMicrodollars
 	}
 	return 0
+}
+
+func (x *Offer) GetBuild() string {
+	if x != nil {
+		return x.Build
+	}
+	return ""
 }
 
 type SubmitRequest struct {
@@ -1398,7 +1447,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\x9b\x04\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xf9\x04\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1414,11 +1463,15 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	" \x01(\x03R\x14reservedMicrodollars\x12+\n" +
 	"\x05usage\x18\v \x01(\v2\x15.denden.task.v1.UsageR\x05usage\x12\x1f\n" +
 	"\vfinished_by\x18\f \x01(\fR\n" +
-	"finishedBy\"s\n" +
+	"finishedBy\x12\x14\n" +
+	"\x05build\x18\r \x01(\tR\x05build\x12F\n" +
+	"\x11usage_reported_at\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0fusageReportedAt\"\xb8\x01\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
-	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\"\xb0\x01\n" +
+	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\x12\x16\n" +
+	"\x06models\x18\x04 \x03(\tR\x06models\x12+\n" +
+	"\x11unresolved_models\x18\x05 \x03(\tR\x10unresolvedModels\"\xb0\x01\n" +
 	"\n" +
 	"Transition\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x12)\n" +
@@ -1428,13 +1481,14 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x03why\x18\x05 \x01(\tR\x03why\"5\n" +
 	"\x05Lease\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x12\x18\n" +
-	"\aattempt\x18\x02 \x01(\x05R\aattempt\"\xd8\x01\n" +
+	"\aattempt\x18\x02 \x01(\x05R\aattempt\"\xee\x01\n" +
 	"\x05Offer\x12\x1a\n" +
 	"\bcontract\x18\x01 \x01(\tR\bcontract\x12)\n" +
 	"\x10contract_version\x18\x02 \x01(\x05R\x0fcontractVersion\x12&\n" +
 	"\x0eimplementation\x18\x03 \x01(\tR\x0eimplementation\x125\n" +
 	"\x16implementation_version\x18\x04 \x01(\tR\x15implementationVersion\x12)\n" +
-	"\x10max_microdollars\x18\x05 \x01(\x03R\x0fmaxMicrodollars\"\xa1\x02\n" +
+	"\x10max_microdollars\x18\x05 \x01(\x03R\x0fmaxMicrodollars\x12\x14\n" +
+	"\x05build\x18\x06 \x01(\tR\x05build\"\xa1\x02\n" +
 	"\rSubmitRequest\x12+\n" +
 	"\x05owner\x18\x01 \x01(\v2\x15.denden.task.v1.LeaseR\x05owner\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1a\n" +
@@ -1538,23 +1592,24 @@ var file_denden_task_v1_task_proto_depIdxs = []int32{
 	17, // 13: denden.task.v1.Attempt.deadline:type_name -> google.protobuf.Timestamp
 	17, // 14: denden.task.v1.Attempt.ended_at:type_name -> google.protobuf.Timestamp
 	8,  // 15: denden.task.v1.Attempt.usage:type_name -> denden.task.v1.Usage
-	0,  // 16: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
-	0,  // 17: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
-	17, // 18: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
-	10, // 19: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
-	16, // 20: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
-	4,  // 21: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
-	3,  // 22: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
-	10, // 23: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
-	16, // 24: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
-	6,  // 25: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
-	15, // 26: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
-	18, // 27: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
-	28, // [28:28] is the sub-list for method output_type
-	28, // [28:28] is the sub-list for method input_type
-	28, // [28:28] is the sub-list for extension type_name
-	28, // [28:28] is the sub-list for extension extendee
-	0,  // [0:28] is the sub-list for field type_name
+	17, // 16: denden.task.v1.Attempt.usage_reported_at:type_name -> google.protobuf.Timestamp
+	0,  // 17: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
+	0,  // 18: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
+	17, // 19: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
+	10, // 20: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
+	16, // 21: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
+	4,  // 22: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
+	3,  // 23: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
+	10, // 24: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
+	16, // 25: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
+	6,  // 26: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
+	15, // 27: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
+	18, // 28: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
+	29, // [29:29] is the sub-list for method output_type
+	29, // [29:29] is the sub-list for method input_type
+	29, // [29:29] is the sub-list for extension type_name
+	29, // [29:29] is the sub-list for extension extendee
+	0,  // [0:29] is the sub-list for field type_name
 }
 
 func init() { file_denden_task_v1_task_proto_init() }

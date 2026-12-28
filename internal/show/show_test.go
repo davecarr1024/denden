@@ -25,6 +25,31 @@ func TestAStateSaysWhatATaskWaitsFor(t *testing.T) {
 	}
 }
 
+// Workers say what is shown here, so it is kept short and on one line.
+func TestAnAttemptSaysWhatDidTheWork(t *testing.T) {
+	t.Parallel()
+	for want, build := range map[string]string{
+		"-":                     "",
+		"not known":             "unknown",
+		"0123456789ab":          "0123456789abcdef0123456789abcdef01234567",
+		"0123456789ab-modified": "0123456789abcdef0123456789abcdef01234567-modified",
+		"a b":                   "a\nb",
+	} {
+		if got := show.Commit(&taskv1.Attempt{Build: build}); got != want {
+			t.Errorf("the commit %q is shown as %q, want %q", build, got, want)
+		}
+	}
+	for want, usage := range map[string]*taskv1.Usage{
+		"-":                                   nil,
+		"a, b":                                {Models: []string{"a", "b"}},
+		"a, c (alias; exact model not known)": {Models: []string{"a"}, UnresolvedModels: []string{"c"}},
+	} {
+		if got := show.Models(&taskv1.Attempt{Usage: usage}); got != want {
+			t.Errorf("{%v} is shown as %q, want %q", usage, got, want)
+		}
+	}
+}
+
 func TestAnAmountIsExact(t *testing.T) {
 	t.Parallel()
 	for micro, want := range map[int64]string{0: "$0.0000", 1_250_000: "$1.2500", 101: "$0.000101", 9_007_199_254_740_993: "$9007199254.740993"} {

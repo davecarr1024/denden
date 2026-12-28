@@ -14,6 +14,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/contract"
 )
 
@@ -102,7 +103,9 @@ func NewWorker(name string, tasks taskv1connect.TaskServiceClient, log *slog.Log
 		if _, twice := w.runs[i.offer.Contract]; twice {
 			panic("two implementations of " + i.offer.Contract)
 		}
-		w.offers, w.runs[i.offer.Contract] = append(w.offers, i.offer), i
+		offer := proto.CloneOf(i.offer) // Workers may share an implementation.
+		offer.Build = build.Commit()
+		w.offers, w.runs[i.offer.Contract] = append(w.offers, offer), i
 	}
 	return w
 }

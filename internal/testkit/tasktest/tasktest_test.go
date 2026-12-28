@@ -237,6 +237,16 @@ func TestEveryPromiseIsChecked(t *testing.T) {
 			before: []*taskv1.Task{change(sample("job", Running), func(t *taskv1.Task) { t.Attempts[0].Usage = &taskv1.Usage{Microdollars: 1} })},
 			after:  []*taskv1.Task{sample("job", Running)},
 		},
+		"when the usage of attempt 1 of job arrived changed": {
+			before: []*taskv1.Task{change(sample("job", Running), func(t *taskv1.Task) { t.Attempts[0].Usage = &taskv1.Usage{Microdollars: 1} })},
+			after: []*taskv1.Task{change(sample("job", Running), func(t *taskv1.Task) {
+				t.Attempts[0].Usage, t.Attempts[0].UsageReportedAt = &taskv1.Usage{Microdollars: 1}, timestamppb.New(noon)
+			})},
+		},
+		"attempt 1 of job has usage or the time it arrived, but not both": {
+			before: []*taskv1.Task{sample("job", Running)},
+			after:  []*taskv1.Task{change(sample("job", Running), func(t *taskv1.Task) { t.Attempts[0].Usage = &taskv1.Usage{Microdollars: 1} })},
+		},
 		"attempt 1 of job does not say who": still(change(sample("job", Running), func(t *taskv1.Task) { t.Attempts[0].Worker = "" })),
 		"and explains \"\"":                 still(change(sample("job", Failed), func(t *taskv1.Task) { t.Attempts[0].Explanation = "" })),
 		"job/a goes on, although job handed off without it": still(

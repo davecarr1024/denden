@@ -15,6 +15,7 @@ import (
 	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
 )
@@ -70,6 +71,36 @@ func FulfilledBy(t *taskv1.Task) string {
 	default:
 		return t.Attempts[len(t.Attempts)-1].Implementation
 	}
+}
+
+// Commit names the commit that an attempt ran from, shortened.
+func Commit(a *taskv1.Attempt) string {
+	switch a.Build {
+	case "": // A person, or a worker from before commits were recorded.
+		return "-"
+	case build.Unknown:
+		return "not known"
+	}
+	// What follows a hyphen says how the copy differed from its commit.
+	hash, changed, found := strings.Cut(a.Build, "-")
+	short := fmt.Sprintf("%.12s", hash)
+	if found {
+		short += "-" + changed
+	}
+	return drift.OneLine(short)
+}
+
+// Models names the models that answered in an attempt, and says which names are
+// only aliases.
+func Models(a *taskv1.Attempt) string {
+	names := slices.Clone(a.Usage.GetModels())
+	for _, name := range a.Usage.GetUnresolvedModels() {
+		names = append(names, name+" (alias; exact model not known)")
+	}
+	if len(names) == 0 {
+		return "-"
+	}
+	return drift.OneLine(strings.Join(names, ", "))
 }
 
 // MaySpend reports whether the contract of a task permits spending.

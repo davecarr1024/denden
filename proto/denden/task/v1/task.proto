@@ -116,6 +116,12 @@ message Attempt {
   // Identifies the FinishRequest that ended the attempt, so that a worker whose
   // answer was lost can repeat it.
   bytes finished_by = 12;
+  // The commit that the worker's program was built from, as it said when it
+  // claimed the task, or "unknown" if the program was not told. Empty for a
+  // person, and for a worker or a record from before this field.
+  string build = 13;
+  // When usage first arrived. A report that repeats it does not change this.
+  google.protobuf.Timestamp usage_reported_at = 14;
 }
 
 enum AttemptState {
@@ -133,6 +139,12 @@ message Usage {
   int64 microdollars = 1;
   int64 input_tokens = 2;
   int64 output_tokens = 3;
+  // The exact models that answered, as their provider names them, sorted. Empty
+  // if no model was asked or the program did not say.
+  repeated string models = 4;
+  // Names that answered but could not be resolved to an exact model, such as an
+  // alias from the settings, which can move to another model. Sorted.
+  repeated string unresolved_models = 5;
 }
 
 // Transition is a recorded change of a task's state.
@@ -157,6 +169,8 @@ message Offer {
   string implementation = 3;
   string implementation_version = 4;
   int64 max_microdollars = 5;
+  // What Attempt.build records.
+  string build = 6;
 }
 
 message SubmitRequest {

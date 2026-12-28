@@ -146,6 +146,8 @@ func TestAPersonChecksDriftFromStartToEnd(t *testing.T) {
 	expect(t, done,
 		root+` +succeeded +plan +1 `, root+`/choose +succeeded +person +1 `, `History:\n +`+clock+` +`+root,
 		`Value:\n# Status Drift\n\n## dave/planes`)
+	// A task below the root lists only its own attempts. A person has no commit.
+	expect(t, c.run("task", root+"/choose"), `Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS\n`+root+`/choose +1 +person 1 +- +-\n\n`)
 
 	expect(t, c.run("items"), `ITEM +VERSION +TYPE\nclaims/dave/record +1 +Claims\nfacts/dave/planes +1 +Facts\n`)
 	if got := c.run("items", "facts/"); strings.Contains(got, "claims/") {
@@ -401,7 +403,7 @@ func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
 	c.work(work.Implement(drift.Compare, "wasteful", "v1",
 		func(ctx context.Context, t *work.Task, _ *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
 			if attempts.Add(1) == 1 {
-				return work.Result[*driftv1.Findings]{}, errors.Join(t.ReportUsage(ctx, &taskv1.Usage{Microdollars: 10_000}), errors.New("try again"))
+				return work.Result[*driftv1.Findings]{}, errors.Join(t.ReportUsage(ctx, &taskv1.Usage{Microdollars: 10_000, Models: []string{"claude-test-1"}, UnresolvedModels: []string{"haiku"}}), errors.New("try again"))
 			}
 			return work.Return(&driftv1.Findings{})
 		}).Costing(20_000))
@@ -409,5 +411,6 @@ func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
 	if _, err := work.Submit(t.Context(), client, "costly", drift.Compare, &driftv1.CompareRequest{}); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, c.until("Value:", "task", "costly"), `costly +succeeded +wasteful +2 +\$0\.0100 and \$0\.0200 set aside, real cost unknown`)
+	expect(t, c.until("Value:", "task", "costly"), `costly +succeeded +wasteful +2 +\$0\.0100 and \$0\.0200 set aside, real cost unknown`,
+		`Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS\ncostly +1 +wasteful v1 +not known +claude-test-1, haiku \(alias; exact model not known\)\ncostly +2 +wasteful v1 +not known +-\n`)
 }

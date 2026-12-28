@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -70,6 +71,46 @@ func TestAnAnswerComesWithItsCost(t *testing.T) {
 	want := &taskv1.Usage{Microdollars: 361, InputTokens: 1253, OutputTokens: 220}
 	if !proto.Equal(usage, want) {
 		t.Errorf("usage = %v, want %v", usage, want)
+	}
+}
+
+// UNCONFIRMED: the recordings have no modelUsage, so these answers and every
+// model name in them are made up, in the shape that the program's SDK documents.
+func TestUsageNamesTheModelsThatAnswered(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		modelUsage        string
+		exact, unresolved []string
+	}{
+		"several, sorted":      {`{"claude-sonnet-9-2":{"costUSD":1},"claude-haiku-9-1":{}}`, []string{"claude-haiku-9-1", "claude-sonnet-9-2"}, nil},
+		"keyed by an alias":    {`{"haiku":{"canonicalModel":"claude-haiku-9-1"}}`, []string{"claude-haiku-9-1"}, nil},
+		"aliases and nothing":  {`{"sonnet":{},"haiku":{}}`, nil, []string{"haiku", "sonnet"}},
+		"an alias twice over":  {`{"haiku":{"canonicalModel":"haiku"}}`, nil, []string{"haiku"}},
+		"one of each":          {`{"claude-haiku-9":{},"opus":{}}`, []string{"claude-haiku-9"}, []string{"opus"}},
+		"the same model twice": {`{"haiku":{"canonicalModel":"claude-haiku-9"},"claude-haiku-9":{}}`, []string{"claude-haiku-9"}, nil},
+		"latest, resolved":     {`{"claude-haiku-latest":{"canonicalModel":"claude-haiku-9"}}`, []string{"claude-haiku-9"}, nil},
+		"latest and nothing":   {`{"claude-haiku-latest":{}}`, nil, []string{"claude-haiku-latest"}},
+		"an odd entry":         {`{"claude-haiku-9":7,"haiku":"x","":{}}`, []string{"claude-haiku-9"}, []string{"haiku"}},
+		"the key is kept":      {`{"claude-haiku-9-20990101":{"canonicalModel":"claude-haiku-9"}}`, []string{"claude-haiku-9-20990101"}, nil},
+		"missing":              {``, nil, nil},
+		"null":                 {`null`, nil, nil},
+		"not an object":        {`["claude-haiku-9"]`, nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			field := ""
+			if test.modelUsage != "" {
+				field = `,"modelUsage":` + test.modelUsage
+			}
+			cli, _ := program(t, `cat >/dev/null; echo '{"structured_output":{},"total_cost_usd":0`+field+`}'`)
+
+			_, usage, err := cli.Ask(t.Context(), "?", "{}")
+
+			if err != nil || !slices.Equal(usage.GetModels(), test.exact) || !slices.Equal(usage.GetUnresolvedModels(), test.unresolved) {
+				t.Errorf("models = %q and %q, %v; want %q and %q",
+					usage.GetModels(), usage.GetUnresolvedModels(), err, test.exact, test.unresolved)
+			}
+		})
 	}
 }
 

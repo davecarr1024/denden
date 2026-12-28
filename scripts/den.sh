@@ -147,7 +147,7 @@ build() {
   source="$(mktemp -d)" || return 1
   { git archive "$1" | tar -x -C "$source"; } &&
     { grep -q 'DENDEN_PORT' "$source/compose.yaml" || { say "${1:0:12} is too old to be Den"; false; }; } &&
-    quietly docker build --quiet --tag "denden:home-$1" "$source" 8>&- &&
+    quietly docker build --quiet --build-arg "DENDEN_COMMIT=$1" --tag "denden:home-$1" "$source" 8>&- &&
     write "versions/$1.yaml" "$(cat "$source/compose.yaml")" || built=1
   rm -rf "$source"
   return "$built"
