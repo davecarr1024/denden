@@ -25,9 +25,9 @@ everything else here.
 | Milestone | Needs | Status |
 | --- | --- | --- |
 | [0. Watch it run](#milestone-0-watch-it-run) | V1 | Nearly done |
-| [1. The live world](#milestone-1-the-live-world) | the pages of 0 | Open |
+| [1. The live world](#milestone-1-the-live-world) | the pages of 0 | Built |
 | [2. Write, check, fix](#milestone-2-write-check-fix) | V1 | Open |
-| [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
+| [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open, and next after the first change |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
 | **Bootstrapped** | 5 | |
@@ -67,8 +67,11 @@ three stages:
 1. **The first change.** Until Denden has made one change to itself, sessions build
    everything.
 2. **Denden first.** Each new piece of work goes to Denden if it can do it. What
-   still needs a session is written down with the reason, and that list of missing
-   features decides what is built next. Each retrospective goes through it.
+   still needs a session is written down here with the reason, and that list of missing
+   features decides what is built next. Requests to Denden go on the same list, with
+   the task, the pull request, and whether anyone had to step in; their tasks record
+   the cost. What a session uses is not measured, so it is written as unknown. Each
+   retrospective goes through the list.
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.
@@ -79,9 +82,10 @@ A milestone or a version is finished when its proof passes, its shipped behavior
 has moved from the proposal into the design, and these two are on `main`, reviewed
 like any change:
 
-1. **A retrospective** in `docs/`, like the [one for v1](retrospective-v1.md): what
-   was still done by hand, repeated, wrong, or slow; what it cost in money, review
-   rounds, and waiting; what is unknown; and whether Denden is turning into
+1. **A retrospective** in `docs/`, like those for [v1](retrospective-v1.md) and the
+   [live world](retrospective-live-world.md): what was still done by hand,
+   repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
+   is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
 2. **An update of the design and this plan:** would Denden, as designed, be usable
    for a project like developing Denden, and what gets it bootstrapped sooner? It
@@ -148,7 +152,10 @@ It needs only the pages and the public API, so it is built beside everything els
 
 5. **Done:** knowledge on the map: the versions that tasks stored, and the tasks whose
    input names them. What a task reads for itself is not recorded yet.
-6. The retrospective and update.
+6. **Done:** the [retrospective](retrospective-live-world.md) and update.
+
+*Still open:* the part of the proof that needs me, following a drift check and then a
+real change on the map at Den. It comes with the first change and holds nothing up.
 
 The overview makes one list call for each root request today, and the map as many.
 It must not get worse.
@@ -193,13 +200,22 @@ fixes its own failures.
 5. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
    `NextStep`: a failed check returns its bounded, cleaned log to `FixFindings` as
    a blocking item, without paying for a review, and counts against the same cap
-   and round limit.
+   and round limit. Before a second real change is asked for, the loop ends and says so
+   when the cap does not cover another round; today that round waits.
 6. **A cap for each month** over all requests, which the server enforces before a
    paid attempt starts. It comes before the first paid run.
 7. **Protect the authority:** the [worker secret](v2.md#one-secret-for-workers), the
    model process as another user than its worker, and one dedicated writing worker
    with one slot. The slot comes with step 4. The rest follows the first real
    change, because until then only a person lands anything.
+8. **A faster check:** the tests of Den run beside the other container tests and not after
+   them. They take three of the check's five minutes, and every round waits for it.
+
+**The order from here:** the publisher, my logins and keys, and the first real change,
+with nothing else before it. Then the stop in step 5 and
+[milestone 3](#milestone-3-first-review), then steps 7 and 8. The worker secret can wait only while nobody but my own
+devices can reach Den and a person lands each change, because until then anyone who
+reaches its API can act as a worker. It is required before Denden may land anything.
 
 The coordinator gets the pull request reviewed, and lands it.
 
@@ -229,10 +245,19 @@ by hand, and then joins the loop. It is built beside milestone 2.
 
 **Steps:**
 
-1. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered by Claude,
-   on a pinned repository, base, and head, with `review start` and `task wait`. Try
-   the size limit first, with a real large change.
-2. **First known cases:** small changes with a known fault, and good ones that
+1. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered first by Codex,
+   because Claude writes, on a pinned repository, base, and head, with `review start`
+   and `task wait`. Try the size limit first, with a real large change. An unfinished
+   `PrepareReview` is on the branch `wip/prepare-review`.
+2. **The first real job:** the changes that landed without Codex, in pieces that fit the
+   size limit. What matters in them is fixed, and what was right is counted. They are
+   exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
+   its number here, and its review by Codex takes it off:
+   - *No review before landing, and one by Claude afterwards:* #11.
+   - *One review by Claude:* #12 to #22, #24, #25, #28, #29, #30, and #32.
+
+   #23, #26, and #31 only merged others, apart from one resolved conflict in #26.
+3. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from
    before the fault was described, and each run records versions and exact models.
@@ -285,9 +310,9 @@ worker asks it yet.
 **Goal:** I sign with a passkey, what I signed can be checked anywhere, and only
 then does Denden land a change and upgrade itself.
 
-**First, two passkey checks.** A trial on another port worked: Chrome asked for a
-PIN, a cancelled request left nothing to verify, and another answer or port was
-refused. Still to show: the same at Den's own address, and verification on another
+**First, two passkey checks.** A trial on another port, on the branch
+`passkey-trial`, worked: Chrome asked for a PIN, a cancelled
+request left nothing to verify, and another answer or port was refused. Still to show: the same at Den's own address, and verification on another
 computer. If they fail, this milestone changes. Synced passkeys may approve changes
 for now.
 
@@ -371,7 +396,9 @@ duty over to Denden. Everything further away is in [ideas](ideas.md).
 ### V3: Several Changes At Once
 
 - **Needs:** V2. Named callers with separate permissions, timers and notifications,
-  budgets across requests, caps on children, limits per contract, and priorities.
+  budgets across requests, caps on children, limits per contract, and priorities. A
+  landing queue, which checks several approved changes together and says which one broke
+  the check.
 - **Ends when** two requests for Denden go to `main` side by side, the second
   survives that the first moved `main`, both stay inside one budget, and a caller
   without the right to land is refused.
