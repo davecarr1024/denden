@@ -112,6 +112,7 @@ Denden is built from the bottom up:
 
 - [Philosophy](docs/philosophy.md): why Denden exists, and what it should stay.
 - [Visual identity](docs/visual-identity.md): the name, and how Denden should look and feel.
+- [World view](docs/world-view.md): three exploratory mockups of the living map.
 - [Design](docs/design.md): the ideas, names, rules, and scope.
 - [V2 design](docs/v2.md): what comes next, and why.
 - [Roadmap](docs/roadmap.md): build order and progress, from v1 to v6.
