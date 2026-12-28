@@ -1,12 +1,13 @@
 # Roadmap
 
-Current: **V2, milestone 0**, started. Work only on the current milestone.
+Current: the **[path to bootstrapping](#path-to-bootstrapping)**. It takes parts of
+V2 and V3 in the order given there. Work only on its open steps.
 
 | Version | Question | Status |
 | --- | --- | --- |
 | [V1: Tasks](#v1-tasks) | Can a program, a model, a person, or a group of tasks stand in for each other? | Done |
-| [V2: Seeing and reviewing](#v2-seeing-and-reviewing) | Can I watch Denden work, and can it review its own changes with decisions that are provably mine? | In progress |
-| [V3: Hands](#v3-hands) | Can Denden make a change, not only judge one? | Later |
+| [V2: Seeing and reviewing](#v2-seeing-and-reviewing) | Can I watch Denden work, and can it review its own changes with decisions that are provably mine? | In progress, in the order of the path |
+| [V3: Hands](#v3-hands) | Can Denden make a change, not only judge one? | Next, with writing only |
 | [V4: Attention](#v4-attention) | Can I run several projects from one place without watching any of them? | Later |
 | [V5: Improvement](#v5-improvement) | Can Denden use its own history to get better at its work? | Later |
 | [V6: Reach](#v6-reach) | Can it use more machines, models, people, and kinds of data? | Not planned |
@@ -22,6 +23,41 @@ make it more useful before the next one begins. The [philosophy](philosophy.md)
 says why, and a retrospective also asks whether Denden is turning into something
 listed there as unwanted.
 
+## Path To Bootstrapping
+
+On 2026-12-27 the coordinator set this order and test because I asked for Denden
+to take over its own development sooner. **Denden is bootstrapped** when five
+changes to it in a row go from my request through Denden to `main`, and people
+only answer questions and approve. Milestones keep their numbers and proofs.
+
+1. Finish milestone 0. Only step 5 depends on the passkey trial.
+2. Start with the [first review](#milestone-2-first-review), then add Codex.
+   Five changes in a row need no reviewer prompt written by hand. A reviewer
+   killed midway is replaced unaided. Pass earlier findings to `review start`
+   without the record. Two rounds pass without anyone copying a finding.
+3. Alongside 2, prove [every guardrail](#before-denden-writes-a-change) before
+   `WriteChange` produces any patch. The coordinator opens the pull request.
+   A patch lands without hand edits and its task names the request, base, model
+   and cost.
+4. Add the worker secret and the loop of writing, checking, reviewing and fixing,
+   up to three rounds. The task page shows open work. The coordinator opens pull
+   requests until I allow a separate publisher and a trial proves that GitHub
+   itself refuses that publisher permission to move `main` or edit workflows.
+   Until then we cannot prove that people only answer questions between the
+   request and the ready pull request.
+5. Add the shared rules, the record, `CloseRound`, *continue*, and milestone 4.
+   Before reviews by hand can end, [milestone 3](#milestone-3-both-models-in-rounds)
+   needs the full set, three runs asking anew (item 4), and five comparisons by
+   hand. Land two approved changes in order. Refuse a bad approval, stop if
+   `main` moves and recover after a lost answer.
+6. Reports, the rest of milestones 2 and 3, and milestone 5.
+
+**`LandChange` is forbidden until approval exists. Nothing in Denden may move
+`main` until step 5 is complete.** The coordinator lands each change until then.
+
+Steps 1 to 3 are open. Step 4 needs 2 and 3, step 5 needs 1 and 4, and step 6
+follows 5. Each step ends with a [retrospective](#v2-seeing-and-reviewing).
+
 ## V2: Seeing And Reviewing
 
 The [v2 design](v2.md) explains the parts. A milestone is done when its proof
@@ -32,11 +68,19 @@ passes.
 directly. This has held since 2026-12-27. A milestone whose changes did not is
 not done.
 
+**Every milestone, and every step of the path, ends with a retrospective** in
+`docs/`, and with the changes to the design and this roadmap that follow from it. It
+may also conclude that nothing in the plan changes. All of it is reviewed twice,
+like any change, and is on `main` before anything that needs it counts as started;
+the [path](#path-to-bootstrapping) says what needs what. Its main question: which
+additional feature or change of order would let Denden take over its own development
+sooner? It names what was done by hand that Denden could do.
+
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | In progress: the retrospective, the pages, and Home are done |
+| 0. Watch it run | In progress: the v1 retrospective, the pages, and Den are done |
 | 1. Reports | |
-| 2. First review | |
+| 2. First review | Open, in part |
 | 3. Both models, in rounds | |
 | 4. My approval | |
 | 5. Rules | |
@@ -47,29 +91,36 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 ### Milestone 0: Watch It Run
 
 1. Save what is left of the v1 review logs, which `review.sh` deleted at that
-   time. Then write a short `docs/retrospective-v1.md` from the commits, checks,
-   and logs, which also says what could not be recovered: what was repeated,
-   found, done by hand, and slow. It may change the next steps. It also records
-   the numbers that V3 will be compared with: manual steps, cost, waiting, and
-   correct findings, or says which are unknown.
+   time. Then write the v1 retrospective, a short `docs/retrospective-v1.md`,
+   from the commits, checks, and logs, which also says what could not be
+   recovered: what was repeated, found, done by hand, and slow. It may change
+   the next steps. It also records the numbers that V3 will be compared with:
+   manual steps, cost, waiting, and correct findings, or says which are unknown.
 2. The overview page and the task page, with the [few signs](v2.md#watching) that
    show what each task is doing, with two reasons for waiting that v1 did not
    show: a price above what is left of the cap, and a contract version that only
    another server has.
-3. Home on a fixed port, with the command line outside the container, a local
-   backup and restore, and the rehearsed upgrade.
+3. Den starts with Docker on a fixed port. The command line runs outside the
+   container. I can back up and restore Den locally and rehearse an upgrade.
 4. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once
    GitHub shows it as merged, GitHub refuses direct pushes if it can do so and
    still accept the exact commit, and `review.sh` covers the whole pull request
    and puts its findings there. GitHub then checks the exact commit once, and
    not a merge of it as well.
-5. Try a passkey with me, at Home's address and port. If the passkey fails, the end
-   of v2 has to change, but the pages do not wait for it.
+5. Try a passkey with me, at `http://localhost:7391`, so that Den keeps running. The
+   port changes only the signed origin. If the passkey fails, the end of v2 has to
+   change, but the pages do not wait for it.
+6. The [retrospective of this milestone](#v2-seeing-and-reviewing), and what it changes,
+   if anything, in the design and this roadmap.
+
+On 2026-12-27 the trial reported user verification. The approval passed its
+offline check. Changing the text or the port made it fail. The key can
+sync. Whether to accept a synced key for real approvals is still open.
 
 *Proof:*
 
-- I start a drift check at Home and follow it in the browser from start to
+- I start a drift check at Den and follow it in the browser from start to
   question to result.
 - Automated tests stop a worker in the middle of a task, and see the lost attempt
   and its replacement appear on an open page. They stop the server while one
@@ -86,20 +137,21 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
   is not used up but too small for the next attempt.
 - The server refuses a request for a page, and one to the API, that names another
   host.
-- Everything at Home is backed up, restored into an empty copy, and looks the same
-  there. An upgrade whose migration fails leaves Home as it was.
+- Everything at Den is backed up, restored into an empty copy, and looks the same
+  there. An upgrade whose migration fails leaves Den as it was.
 - Every change of this milestone reached `main` through a pull request that
   holds its reviews. A commit without one is refused, and so is one whose pull
   request is closed, has another head, or is for another branch. `main` stays as
   it was.
-- The retrospective is on `main`, and says what it changed in this plan.
+- The v1 retrospective is on `main`, and says what it changed in this plan. So are
+  this milestone's own and any update of the design that follows from it.
 - The trial approval shows that a fingerprint or PIN was used, and verifies on
   another computer.
 
 ### Milestone 1: Reports
 
 `ReportProgress`, `status set`, their pages, and a report after each landing and
-each upgrade of Home. `AGENTS.md` then asks whoever develops to set the status
+each upgrade of Den. `AGENTS.md` then asks whoever develops to set the status
 when work starts, stops, or is blocked.
 
 *Proof:*
@@ -116,15 +168,20 @@ when work starts, stops, or is blocked.
 - With GitHub unreachable, the report says what is missing and shows no zeros for
   it.
 - A status that names another milestone than the roadmap is pointed out.
-- After Home is upgraded to this milestone, a report on its development appears by
+- After Den is upgraded to this milestone, a report on its development appears by
   itself, and I check it against Git. A landing that was interrupted before its
-  report is in the next one.
+  report is in the next complete one. It names the approval from the pull
+  request, even after an incomplete report.
 - Two reports while `main` stands still cover two periods. Asking again for
   either returns the same one, and a report that failed or was incomplete leaves
   no gap: the next one still includes a landing that
   was interrupted in between.
 
 ### Milestone 2: First Review
+
+Step 2 of the [path](#path-to-bootstrapping) takes this without the worker secret,
+the shared rules and `RankFindings`. Reviewers read `AGENTS.md` at the base
+commit and rank their findings. The [merge rule](v2.md#reviews) keeps every one.
 
 1. The shared rules, written by hand as one `rules.md` in my developer record. The
    global instruction files of Claude and Codex, and each project's own guide,
@@ -142,7 +199,11 @@ when work starts, stops, or is blocked.
    added. Real findings follow, from v1 and from every review by hand since.
    They are built on a base from before the fault was described, and nothing
    that a reviewer sees names it. Each run is stored with the versions that made
-   it, which is also the evidence that V5 will need.
+   it, and the exact model, which is also the evidence that V5 will need. A case
+   holds the commits and the fault, not the input of one contract version, so that it
+   outlives a new version. It also says when its answer became public, because a later
+   model may have learned it. Each run starts with an empty store, so that none
+   reuses another's views, until milestone 3 brings a better way.
 
 *Proof:*
 
@@ -161,6 +222,10 @@ when work starts, stops, or is blocked.
 
 ### Milestone 3: Both Models, In Rounds
 
+Step 2 of the [path](#path-to-bootstrapping) takes only Codex as a reviewer and
+rounds started by hand with the earlier findings. Step 5 takes the record,
+`CloseRound`, *continue*, item 4 and the proof that reviews have earned their place.
+
 1. Codex is a second implementation of the reviewers and the ranking, chosen by a
    setting. Reading more files is added only if milestone 2 showed the need.
 2. *Continue* in the scheduler, with its limit, and the rounds on the task page.
@@ -168,7 +233,9 @@ when work starts, stops, or is blocked.
    `ReviewChange` returns the last round's list and why it stopped, until
    `Settle` arrives.
 4. The set of known cases covers at least a race, a broken invariant, a weak test,
-   code that differs from its design, needless complexity, and good changes.
+   code that differs from its design, needless complexity, and good changes. Its
+   runs [ask anew](v2.md#reviews), which the scheduler learns here: no stored view is
+   reused, and none is stored.
 
 *Proof of the loop:*
 
@@ -252,15 +319,14 @@ same bad approvals.
 
 - My own approval moves `main` to exactly the approved commit, also for a change to
   `submit.sh` itself.
-- It also verifies on another computer with Home switched off.
+- It also verifies on another computer with Den switched off.
 - My decisions are in the record when the review ends, also if the worker is
   stopped between my signature and the writing.
 - An item that I signed as *fix* and then as *close* is not asked about again. An
   undecided item from a cancelled review is, and does not stop the submission once
   it is closed.
 - A review that starts after the last look does not stop the push. If the script is
-  stopped just after it, the next report names the approval that was used,
-  also after an incomplete report.
+  interrupted just after the push, the pull request still names the approval used.
 - The largest question that is allowed can be signed, stored, and exported.
 - A review of several rounds needs one signature, and its approval shows what was
   found in each.
@@ -289,18 +355,49 @@ submitted, Denden's report of it, and a retrospective.
 ## V3: Hands
 
 Denden plans a change, writes it in an isolated workspace, runs the checks, opens
-the pull request, answers the review, and merges what I approved.
+the pull request, answers the review, and merges what I approved. The
+[path](#path-to-bootstrapping) takes `WriteChange` and the loop first. Named
+callers, timers, budgets across tasks, and the rest of what V3 needs come later.
 
 - **Needs:** a worker that fulfils `FixFindings`, which people and agents' sessions
   do in v2. Named callers with separate permissions, because Denden now runs code
-  that agents wrote. External effects that can be repeated or reconciled after a
-  lost answer. Timers, notifications, and budgets that span several
-  tasks. Priorities between rounds and other work, once tasks compete for workers.
-- **Starts when** Denden's reviews have proved useful on about ten real changes of
-  different kinds, in any project, compared with the v1 retrospective on manual
-  steps, cost, waiting, and correct findings.
+  that agents wrote. Submitting, cancelling, answering, and retiring record the
+  caller, and permissions can also limit what a caller reads. External effects that
+  can be repeated or reconciled after a lost answer. Timers, notifications, and
+  budgets that span several tasks. Priorities between rounds and other work, once
+  tasks compete for workers. A cap on a child task, inside the cap of its root. An
+  attempt's own permission, so that a write to Knowledge is refused if its contract
+  does not permit one or the attempt is over.
+- **Starts** beside V2 with `WriteChange` only. On 2026-12-27 the coordinator
+  brought writing forward because [pull request #7][den], which added Den, took
+  nine rounds of review carried by hand.
 - **Ends when** Denden takes a real change to itself from my request to `main`,
   and my only part was to answer its questions and approve the result.
+
+[den]: https://github.com/davecarr1024/denden/pull/7
+
+### Before Denden Writes A Change
+
+Each rule must be proved before step 3 produces a patch.
+
+- The model sees only its task's files. It runs in a container without the Docker
+  socket. Prove it has no shell, code or web tools before relying on it.
+- Until both reviews pass, only GitHub's disposable machine may build, test or
+  package a patch. It has no secrets, no access to Den and no right to publish.
+- Only regular files under `cmd/`, `internal/`, `proto/`, `gen/` and `docs/` may
+  change. Exclude `internal/testkit/`, dot names at any depth, `go.mod`,
+  `AGENTS.md` and `CLAUDE.md`. New tests are welcome. Changing or deleting an
+  existing test needs its path in the request.
+- The contract and the publishing command must each check the resulting tree
+  against the named base and refuse a leaked worker token or a forbidden change.
+  Until workers have a secret, any local program can finish a task.
+- The writer gets no GitHub login. Only the publisher may get one,
+  under the conditions of step 4. Each request has a cap, each contract a budget,
+  and only one writer runs at once.
+
+*Proof:* a hostile request tries to read the token, write outside its folder, edit
+a workflow, weaken an unnamed test and add an `AGENTS.md` file. Each attempt fails
+or both checks refuse the patch.
 
 ## V4: Attention
 
@@ -321,11 +418,14 @@ One place that shows every project, and where I can act and not only look.
 Denden reviews its own work as a background project with a small budget of its
 own, and proposes changes as experiments that can be undone.
 
-- **Needs:** telemetry in more detail than tasks and reports hold, comparisons
-  before and after a change, and work that gives way to anything more urgent. It
-  never gains authority by proposing something: rules, limits, and approvals stay
-  mine.
-- **Starts when** Home holds enough history to judge one proposed improvement. For a
+- **Needs:** comparisons before and after a change, and work that gives way to
+  anything more urgent. It never gains authority by proposing something: rules,
+  limits, and approvals stay mine.
+- **First,** the experiments compare implementations and settings on the known cases.
+  More detailed telemetry is added only when such a comparison lacks something. V5
+  does not depend on V4 beyond priorities, so the one whose condition is met first
+  may come first.
+- **Starts when** Den holds enough history to judge one proposed improvement. For a
   frequent task that may be two weeks, and for a rare one half a year.
 - **Ends when** one change that Denden proposed is measured, and kept or undone on
   that evidence.
@@ -344,7 +444,8 @@ full list.
 | Approximate reuse of views | Reports show the same work repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
 | Several people | Someone else needs to decide something. |
-| [Incidents and reliability](ideas.md#incidents-and-reliability) | There is a real service to look after. |
+| [Practice incidents](ideas.md#replay-and-practice) | V3 has ended, and three failures of Denden itself have a known cause and recorded evidence. |
+| [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |
 
 ## Gaps In V1
 
@@ -367,7 +468,7 @@ What v1 lacks for running my development, and where it arrives.
 | Changing repositories, timers, and notifications | V3 |
 | Acting in the browser, and views across projects | V4 |
 | Settings by organization, person, project, and path | V4, as far as projects need it |
-| Detailed telemetry | V5 |
+| Detailed telemetry | V5, if a comparison needs it |
 | Private text | V6 |
 
 ## V1: Tasks

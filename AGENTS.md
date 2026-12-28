@@ -2,11 +2,12 @@
 
 Read the [README](README.md), [design](docs/design.md),
 [v2 design](docs/v2.md), and [roadmap](docs/roadmap.md) before changing anything.
-Work only on the milestone the roadmap marks as current.
+Work only on the open steps of the
+[path](docs/roadmap.md#path-to-bootstrapping) in the roadmap.
 
 The [philosophy](docs/philosophy.md) says what Denden is for. It changes no rule
-here and adds nothing to the current milestone. Where the rules, the design, and
-the milestone still leave a choice open, take the one that makes something
+here and adds nothing to the open steps. Where the rules, the design, and
+those steps still leave a choice open, take the one that makes something
 useful and visible sooner with fewer new concepts, and check it against [what
 Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
 
@@ -25,7 +26,7 @@ Use them where this repository is silent, and promote reusable lessons there.
   disk, or a fixed address.
 - **Use the names in the design.** In particular, do not call knowledge
   "context", because Go already uses that word.
-- **Build only what the current milestone needs.**
+- **Build only what the open steps of the path need.**
 
 ## Known Traps
 
@@ -65,12 +66,17 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
+Nothing in Denden may move `main` until [step 5](docs/roadmap.md#path-to-bootstrapping) is complete.
+
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:
 
 1. Work on a branch, with one purpose for each pull request.
 2. Update the design and roadmap in the same change as the behavior.
-3. Run `make all`.
+3. Run `make all`. For a patch written by Denden, GitHub's
+   [isolated check](docs/roadmap.md#before-denden-writes-a-change) takes its place
+   until both independent reviews pass. Until then, never build or test the patch
+   or put it in an image on this machine.
 4. Stage the change and get two independent reviews of it: a fresh subagent that
    did not write it, and `make review`, which asks Codex with the Astra model.
    From the second round on, `make review NOTES=file` tells it what was found
@@ -91,3 +97,6 @@ content, or model transcripts that contain either.
    passed, and GitHub then marks the pull request as merged.
 7. When GitHub shows the pull request as merged, delete the branch, here and on
    GitHub.
+
+Every milestone, and every step of the path, ends with a retrospective, by the
+rule in the [roadmap](docs/roadmap.md#v2-seeing-and-reviewing).
