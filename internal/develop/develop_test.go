@@ -328,6 +328,15 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			}},
 			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
 		},
+		"what breaks on a newer main is repaired with the findings in view": {
+			team: &team{good: "d1 c3", newer: moving("", "c2"), review: in("d1", all[1]), fix: func(diff string) string {
+				if diff == "c2" {
+					return "c3"
+				}
+				return "d1"
+			}},
+			rounds: 2, reviews: 2, head: "c3", shown: "long",
+		},
 		"a head that passes late is reviewed": {
 			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[1])}, rounds: 2, reviews: 1, head: "d1", open: "long",
 		},
@@ -432,25 +441,6 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 			})
 		})
 	}
-}
-
-func TestTheFixerSeesWhatWasFoundBeforeAnUpdate(t *testing.T) {
-	simulate(t, func(t *testing.T, o *worktest.Office) {
-		s := &team{good: "d1 c3", newer: moving("", "c2"), fix: func(string) string { return "c3" }}
-		s.review = func(diff string) ([]*reviewv1.Finding, error) {
-			if diff == "d1" {
-				return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_SHOULD_FIX, "unclear")}, nil
-			}
-			return nil, nil
-		}
-		o.Worker("w", s.implementations()...).Start()
-		if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err != nil {
-			t.Fatal(err)
-		}
-		if shown := s.shown.Load(); shown == nil || len(*shown) != 1 || (*shown)[0].Problem != "unclear" {
-			t.Errorf("the fixer saw %v", shown)
-		}
-	})
 }
 
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
