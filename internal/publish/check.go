@@ -5,9 +5,11 @@ package publish
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/davecarr1024/denden/internal/github"
 )
@@ -17,7 +19,13 @@ const (
 	workflow = ".github/workflows/presubmit.yml"
 	// checks is how often one head is checked, if runs end without a verdict.
 	checks = 3
+	// runStarts is how long GitHub may take to start the run of a new branch.
+	runStarts = 10 * time.Minute
 )
+
+// ErrNoRun says that GitHub started no run for a head, however often it was
+// given the chance. Waiting longer would never end.
+var ErrNoRun = errors.New("GitHub started no run of the check")
 
 // checkRef names the branch that starts one run of the check on a head. Only a
 // new branch starts a new run.
@@ -40,8 +48,9 @@ type Verdict struct {
 // Check looks once at the check of a head that is on its first check branch. It
 // returns nothing while there is no verdict yet. A run that ended without
 // judging the change, such as a cancelled one, is started again a bounded number
-// of times. Looking again is always safe.
-func Check(ctx context.Context, hub github.Client, commit string) (*Verdict, error) {
+// of times, as is one that GitHub did not start in a while. Looking again is
+// always safe.
+func Check(ctx context.Context, hub github.Client, commit string, now time.Time) (*Verdict, error) {
 	runs, err := hub.Runs(ctx, commit)
 	if err != nil {
 		return nil, err
@@ -69,7 +78,17 @@ func Check(ctx context.Context, hub github.Client, commit string) (*Verdict, err
 	}
 	ref := checkRef(commit, try)
 	at := slices.IndexFunc(runs, func(run github.Run) bool { return run.Branch == ref })
-	if at < 0 || runs[at].Status != "completed" {
+	if at < 0 {
+		made, known, err := hub.BranchMade(ctx, ref)
+		switch {
+		case err != nil || !known || now.Sub(made) < runStarts:
+			return nil, err
+		case try < checks:
+			return nil, hub.CreateBranch(ctx, checkRef(commit, try+1), commit)
+		}
+		return nil, ErrNoRun
+	}
+	if runs[at].Status != "completed" {
 		return nil, nil
 	}
 	run := runs[at]

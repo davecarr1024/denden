@@ -28,7 +28,7 @@ import (
 // A refused command returns a *task.Refusal. What happened before the refusal,
 // such as an expired lease, is saved all the same. If nothing did, nothing is
 // saved, not even a row for a tree that a refused request would have started.
-func (s *Service) change(ctx context.Context, root string, command task.Command) (*task.Tree, error) {
+func (s *Service) change(ctx context.Context, root string, command task.Command, seen *monthSeen) (*task.Tree, error) {
 	var tree *task.Tree
 	var refusal error
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -55,8 +55,16 @@ func (s *Service) change(ctx context.Context, root string, command task.Command)
 		transitions, refusal = task.Apply(tree, command, task.Env{
 			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget,
 			SpentElsewhere: func(since time.Time) int64 {
+				own := task.CommittedSince(tree.Tasks(), since)
+				if claim, ok := command.(task.Claim); ok && seen != nil && seen.since.Equal(since) &&
+					claim.Offer.GetMaxMicrodollars() > s.monthlyBudget-seen.total {
+					return seen.total - own
+				}
 				spent, err := lockSpending(ctx, tx, root, since)
 				spendErr = err
+				if err == nil && seen != nil {
+					*seen = monthSeen{since: since, total: spent + own}
+				}
 				return spent
 			},
 			FindView: func(contract string, input *anypb.Any) *task.View {
@@ -104,6 +112,16 @@ func lock(ctx context.Context, tx pgx.Tx, root string) error {
 		return fmt.Errorf("lock tree: %w", err)
 	}
 	return nil
+}
+
+// monthSeen is what a request for work last saw committed in the month that
+// began at since, in all trees. An attempt that would not have fitted then is
+// refused without adding it all up again, which costs much while many tasks
+// are held. Money freed meanwhile is found by the next request. Only a refusal
+// may rest on this, never a start.
+type monthSeen struct {
+	since time.Time
+	total int64
 }
 
 // spendingLock is an arbitrary number that every server agrees on.

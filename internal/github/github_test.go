@@ -62,7 +62,8 @@ func every(ctx context.Context, c github.Client) []error {
 	_, _, open := c.OpenPull(ctx, "a", "main")
 	_, pull := c.CreatePull(ctx, "a", "main", "t", "b")
 	_, rules := c.Rules(ctx, "main")
-	return []error{branch, create, runs, jobs, log, open, pull, rules}
+	_, _, made := c.BranchMade(ctx, "a")
+	return []error{branch, create, runs, jobs, log, open, pull, rules, made}
 }
 
 func TestErrorsSayWhatFailedAndNeverTheToken(t *testing.T) {

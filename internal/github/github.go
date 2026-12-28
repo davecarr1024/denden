@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // maxAnswer is the most that is read of an answer in JSON.
@@ -124,6 +125,19 @@ func (c Client) Rules(ctx context.Context, branch string) ([]string, error) {
 		kinds = append(kinds, rule.Type)
 	}
 	return kinds, err
+}
+
+// BranchMade returns when a branch was last made or pushed to, and whether
+// GitHub says.
+func (c Client) BranchMade(ctx context.Context, name string) (time.Time, bool, error) {
+	var activity []struct {
+		Time time.Time `json:"timestamp"`
+	}
+	query := url.Values{"ref": {"refs/heads/" + name}, "per_page": {"1"}}
+	if err := c.call(ctx, http.MethodGet, "/activity?"+query.Encode(), nil, &activity); err != nil || len(activity) == 0 {
+		return time.Time{}, false, err
+	}
+	return activity[0].Time, true, nil
 }
 
 // Runs lists the runs of workflows for a commit.

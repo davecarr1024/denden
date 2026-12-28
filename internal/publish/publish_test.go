@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os/exec"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,14 +21,18 @@ type office struct {
 	*worktest.Office
 	t   *testing.T
 	hub *githubtest.GitHub
+	// skip is how far ahead the publisher's clock is.
+	skip *atomic.Int64
 }
+
+func (o office) later() time.Duration { return time.Duration(o.skip.Load()) }
 
 func publishing(t *testing.T) office {
 	t.Helper()
 	hub := githubtest.New(t, map[string]string{"docs/a.md": "a\n"})
-	o := office{Office: worktest.Real(t, time.Minute), t: t, hub: hub}
+	o := office{Office: worktest.Real(t, time.Minute), t: t, hub: hub, skip: &atomic.Int64{}}
 	o.Worker("publisher", publish.Publisher{
-		Hub: hub.Client(), Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories,
+		Hub: hub.Client(), Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: func() time.Time { return time.Now().Add(o.later()) },
 	}.Implementations()...).Start()
 	return o
 }
@@ -236,7 +241,7 @@ func TestWhatFailsOnGitHubFailsTheTask(t *testing.T) {
 			client := o.hub.Client()
 			client.HTTP = &http.Client{Transport: broken}
 			o.Office = worktest.Real(t, time.Minute)
-			o.Worker("broken", publish.Publisher{Hub: client, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
+			o.Worker("broken", publish.Publisher{Hub: client, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
 			_, published := o.publish("publish", patch)
 			_, checked := worktest.Await(o.Office, worktest.Ask(o.Office, "check", publish.CheckChange,
 				&changev1.CheckChangeRequest{Head: head}))
@@ -283,6 +288,24 @@ func TestAPublishedBranchThatMovedIsNotTakenBack(t *testing.T) {
 	}
 	o.hub.Block(head.Branch)
 	if _, err := o.publish("again", patch); err == nil || o.hub.Branches()[head.Branch] != o.hub.Base {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestACheckThatGitHubNeverStartsFailsTheTask(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	o.hub.Silence()
+	head, err := o.publish("publish", o.patch("echo b >> docs/a.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	checking := worktest.Ask(o.Office, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head})
+	for _, branches := range []int{2, 3, 4} {
+		o.Until(checking.ID, "waiting", func(*taskv1.Task) bool { return len(o.hub.Branches()) >= branches })
+		o.skip.Add(int64(time.Hour))
+	}
+	if _, err := worktest.Await(o.Office, checking); err == nil || !strings.Contains(err.Error(), "started no run") {
 		t.Fatalf("got %v", err)
 	}
 }

@@ -41,7 +41,7 @@ var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"text": visible, "link": link, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName,
-	"commit": show.Commit, "models": show.Models, "owner": task.Owner,
+	"commit": show.Commit, "models": show.Models, "owner": task.Owner, "key": key,
 }).ParseFS(source, "*.html"))
 
 // API is what the pages read.
@@ -143,6 +143,9 @@ type node struct {
 	Order int
 	// Cost says what the task cost, if it may cost money.
 	Cost string
+	// Given and Stored are the knowledge that its input names, and that it
+	// returned. Only the map asks for them.
+	Given, Stored []*known
 }
 
 // request is a root task with everything below it.
@@ -156,6 +159,8 @@ type request struct {
 	Committed int64
 	// All are its tasks, in the order of submission.
 	All []*node
+	// Known is the knowledge that they name. Only the map asks for it.
+	Known []*known
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
 	counts
@@ -265,7 +270,9 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		}
 		selected.Selected = true
 	}
-	for _, region := range content.Regions {
+	for i := range content.Regions {
+		region := &content.Regions[i]
+		region.findKnown()
 		content.add(region.counts)
 	}
 	made.Name, made.Content = "world", content

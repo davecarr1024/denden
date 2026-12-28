@@ -15,6 +15,7 @@
 <section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}>
 <h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span></h2>
 {{template "point" .Root}}
+{{range .Known}}{{template "known" .}}{{end}}
 </section>
 {{end}}
 </div>
@@ -29,19 +30,22 @@
 <li><i class="shape" data-look="failed" aria-hidden="true"><b>×</b></i>failed</li>
 <li><i class="shape" data-look="cancelled" aria-hidden="true"><b>−</b></i>cancelled</li>
 <li><i class="shape" data-look="view" aria-hidden="true"></i>reused view</li>
+<li><i class="shape" data-look="known" aria-hidden="true"><b>≡</b></i>knowledge</li>
 <li><i class="line child" aria-hidden="true"></i>submitted a child</li>
 <li><i class="line input" aria-hidden="true"></i>needs the value of</li>
 <li><i class="line handoff" aria-hidden="true"></i>handed off to</li>
 <li><i class="line reuse" aria-hidden="true"></i>reused</li>
+<li><i class="line stored" aria-hidden="true"></i>stored knowledge</li>
+<li><i class="line given" aria-hidden="true"></i>was given knowledge</li>
 </ul>
 </details>
 </section>
 <aside aria-label="Inspector">
 <h2>Inspector <a href="#close" role="button" data-panel="close" aria-label="Close the inspector">×</a></h2>
-<div id="inspect" aria-live="polite">Open a task for its attempts and history.</div>
+<div id="inspect" aria-live="polite">Open a task for its attempts and history, or knowledge for its contents.</div>
 </aside>
 </div>
-<p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled or a view reused.</p>
+<p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
 {{with .Asks}}<section id="questions"><h2>Questions for you</h2>
 {{range .}}<p class="node asks"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}#answer">{{text .Id}}</a> <span class="why">{{.Sign.Why}}</span></p>{{end}}</section>{{end}}
 {{else}}<p class="none">No requests yet. The first request will appear here.</p>{{end}}
@@ -49,6 +53,21 @@
 {{end}}
 
 {{define "counts"}}{{.Running}} running · {{.Waiting}} waiting · {{.Asking}} for you{{end}}
+
+{{define "known"}}
+<div class="point known" data-look="known" data-task="{{.ID}}" data-order="{{.Order}}" data-parent="{{.Beside}}" data-item="{{text .Item}}" data-version="{{.Version}}">
+  <a href="{{itemlink .Ref}}" class="select" title="Knowledge: {{text .Item}}">
+    <span class="halo"><i class="shape" data-look="known" aria-hidden="true"><b></b></i></span>
+    <strong>{{text (key .Item)}}</strong>
+    <span class="sign">{{with .Kind}}{{text .}} · {{end}}v{{.Version}}</span>
+  </a>
+  <template>
+    <h3>{{text .Item}}</h3>
+    <p>Version {{.Version}} of a knowledge item.</p>
+    <a class="details" href="{{itemlink .Ref}}">Contents and versions →</a>
+  </template>
+</div>
+{{end}}
 
 {{define "point"}}
 <div class="point {{.Sign.Look}}" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}" {{if .Selected}}data-selected{{end}}>
@@ -68,6 +87,8 @@
     {{range .Attempts}}<p>#{{.Number}} · {{text .Worker}} · {{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
     <a class="details" href="{{link .Id}}">Task history and result →</a>
   </template>
+  {{range .Given}}<span hidden data-given="{{.ID}}"></span>{{end}}
+  {{range .Stored}}<span hidden data-stored="{{.ID}}"></span>{{end}}
   {{range .Bindings}}<span hidden data-source="{{owner $.Id}}/{{.From}}" data-field="{{text .Field}}"></span>{{end}}
 </div>
 {{range .Children}}{{template "point" .}}{{end}}

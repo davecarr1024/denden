@@ -45,6 +45,9 @@ type GitHub struct {
 	pulls  []github.Pull
 	heads  map[int]string
 	bodies map[int]string
+	// made says when each branch was first seen. silent stops runs from starting.
+	made   map[string]time.Time
+	silent bool
 	// unguarded says that main has no rule that restricts updates.
 	unguarded bool
 	// lose says how many answers to requests that change something are lost
@@ -68,7 +71,8 @@ type Job struct {
 // New makes a repository whose main has one commit with the given files.
 func New(t testing.TB, files map[string]string) *GitHub {
 	t.Helper()
-	g := &GitHub{t: t, Repositories: t.TempDir(), heads: map[int]string{}, bodies: map[int]string{}}
+	g := &GitHub{t: t, Repositories: t.TempDir(), heads: map[int]string{}, bodies: map[int]string{},
+		made: map[string]time.Time{}}
 	work := t.TempDir()
 	g.git(work, "init", "--quiet", "--initial-branch=main")
 	for name, content := range files {
@@ -117,6 +121,9 @@ func (g *GitHub) Commit(name, content string) {
 	g.git(work, "push", "--quiet", "origin", "main")
 	g.Base = g.git(work, "rev-parse", "HEAD")
 }
+
+// URL is the address of the fake's API.
+func (g *GitHub) URL() string { return g.server.URL }
 
 // App returns the credentials of an App that the fake accepts.
 func (g *GitHub) App() *github.App {
@@ -194,6 +201,13 @@ func (g *GitHub) Unguard(unguarded bool) {
 	g.unguarded = unguarded
 }
 
+// Silence stops branches from starting runs.
+func (g *GitHub) Silence() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.silent = true
+}
+
 // LoseAnswers makes the next changes happen, and their answers fail.
 func (g *GitHub) LoseAnswers(count int) {
 	g.mu.Lock()
@@ -205,7 +219,10 @@ func (g *GitHub) LoseAnswers(count int) {
 func (g *GitHub) start() {
 	branches := g.Branches()
 	for branch, commit := range branches {
-		if strings.HasPrefix(branch, "presubmit/") &&
+		if _, seen := g.made[branch]; !seen {
+			g.made[branch] = time.Now()
+		}
+		if !g.silent && strings.HasPrefix(branch, "presubmit/") &&
 			!slices.ContainsFunc(g.runs, func(r *run) bool { return r.Branch == branch }) {
 			id := int64(len(g.runs) + 1)
 			g.runs = append(g.runs, &run{commit: commit, Run: github.Run{
@@ -272,6 +289,12 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		g.git(g.dir(), "update-ref", made.Ref, made.SHA)
 		answer(http.StatusCreated, struct{}{})
+	case path == "/activity":
+		activity := []map[string]time.Time{}
+		if at, found := g.made[strings.TrimPrefix(r.URL.Query().Get("ref"), "refs/heads/")]; found {
+			activity = append(activity, map[string]time.Time{"timestamp": at})
+		}
+		answer(http.StatusOK, activity)
 	case path == "/rules/branches/main":
 		rules := []map[string]string{{"type": "deletion"}}
 		if !g.unguarded {

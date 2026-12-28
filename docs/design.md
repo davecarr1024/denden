@@ -417,19 +417,25 @@ Whatever glows or moves on them stands for something recorded.
   and may spend, and the ten requests that ended last.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
-  Lines differ for a submitted child, an input from a sibling, a handoff, and a reused
-  view. A pulse runs along a line once, only for a change seen between two fresh
-  readings: a new child, a handoff, an input that became complete, or a reused view.
+  Each knowledge version that these tasks name has a shape too, once in each request.
+  Lines differ for a submitted child, an input from a sibling, a handoff, a reused
+  view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
+  readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
+  stored or given.
   With less motion, what changed is marked instead. Selecting a shape or line shows its
   record, and for a question what it holds up. No shape moves while the page is open;
-  *Fit* and reloading arrange the map anew. It does not show knowledge yet.
+  *Fit* and reloading arrange the map anew.
+  A task stored a version if its contract permits storing knowledge and its value
+  names the version, although it may have found it stored already. A task was given a
+  version if its complete input names it.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
   and *Views* the stored values, also retired ones. An item and a view have pages with
   their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
   first items by name.
-  Which knowledge a task read is not recorded, so no page shows it.
+  Which knowledge a task read is not recorded, so no page shows it: the map shows
+  only what a task was given.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
@@ -463,7 +469,8 @@ page's address. It stays on this machine.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the
-[writer](#developing-a-change). A backup does not hold it. Each upgrade and restore builds
+[writer](#developing-a-change). A backup does not hold it. An upgrade first lets
+the worker finish its patch while Den goes on, for up to 36 minutes. Each upgrade and restore builds
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
 
@@ -532,9 +539,8 @@ the same again would most likely cost the same for the same answer.
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** Den does not start a [publisher](#publishing), so a request waits after
-the first patch. No real model has written anything yet. An upgrade stops a writer in the middle of
-a patch, which is then paid for twice. A round that what is
+**Not yet:** a request waits after the first patch until the publisher has a GitHub
+App's key. No real model has written anything yet. A round that what is
 left of the cap does not cover is still started, and waits, *held by budget*, instead of
 ending with that reason.
 

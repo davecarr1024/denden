@@ -100,6 +100,7 @@ services:
   # the GitHub App. Start it with: docker compose --profile publish up
   publisher:
     profiles: [publish]
+    image: ${DENDEN_PUBLISHER_IMAGE:-denden-publisher:dev}
     build:
       context: .
       target: publisher
@@ -110,9 +111,8 @@ services:
       DENDEN_GITHUB_REPOSITORY: ${DENDEN_GITHUB_REPOSITORY:-davecarr1024/denden}
       DENDEN_GITHUB_APP_ID: ${DENDEN_GITHUB_APP_ID:-}
       DENDEN_GITHUB_INSTALLATION_ID: ${DENDEN_GITHUB_INSTALLATION_ID:-}
-      DENDEN_GITHUB_KEY_FILE: /run/secrets/github-app-key
-    volumes:
-      - ${DENDEN_GITHUB_KEY:-/dev/null}:/run/secrets/github-app-key:ro
+      # The key itself, so that no file must be readable by the container's user.
+      DENDEN_GITHUB_KEY: ${DENDEN_GITHUB_KEY:-}
     depends_on:
       server:
         condition: service_healthy
@@ -168,7 +168,8 @@ services:
     depends_on:
       server:
         condition: service_healthy
-    stop_grace_period: 15s
+    # It finishes the patch that it is writing. Its server has to run until then.
+    stop_grace_period: 36m
 
 volumes:
   postgres-data:

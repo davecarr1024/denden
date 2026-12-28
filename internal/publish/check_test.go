@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
@@ -21,7 +22,7 @@ func checked(t *testing.T) (*githubtest.GitHub, func() *publish.Verdict) {
 	}
 	return hub, func() *publish.Verdict {
 		t.Helper()
-		verdict, err := publish.Check(t.Context(), client, hub.Base)
+		verdict, err := publish.Check(t.Context(), client, hub.Base, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -137,9 +138,44 @@ func TestAFailingGitHubFailsTheLook(t *testing.T) {
 				githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
 			client := hub.Client()
 			client.HTTP = &http.Client{Transport: failing{http.MethodGet, path, http.DefaultTransport}}
-			if verdict, err := publish.Check(t.Context(), client, hub.Base); err == nil {
+			if verdict, err := publish.Check(t.Context(), client, hub.Base, time.Now()); err == nil {
 				t.Fatalf("got %+v", verdict)
 			}
 		})
+	}
+}
+
+func TestARunThatNeverStartsDoesNotKeepTheCheckWaiting(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, nil)
+	hub.Silence()
+	client := hub.Client()
+	first := "presubmit/denden-" + hub.Base
+	if err := client.CreateBranch(t.Context(), first, hub.Base); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	look := func() error {
+		verdict, err := publish.Check(t.Context(), client, hub.Base, now)
+		if verdict != nil {
+			t.Fatalf("got %+v", verdict)
+		}
+		return err
+	}
+	if err := look(); err != nil || len(hub.Branches()) != 2 {
+		t.Fatalf("a new branch was given no time: %v, %v", hub.Branches(), err)
+	}
+	now = now.Add(11 * time.Minute)
+	for _, branches := range []int{3, 4} {
+		if err := look(); err != nil || len(hub.Branches()) != branches {
+			t.Fatalf("got %v, %v", hub.Branches(), err)
+		}
+	}
+	if err := look(); !errors.Is(err, publish.ErrNoRun) {
+		t.Fatalf("got %v", err)
+	}
+	client.HTTP = &http.Client{Transport: failing{http.MethodGet, "/activity", http.DefaultTransport}}
+	if _, err := publish.Check(t.Context(), client, hub.Base, now); err == nil {
+		t.Fatal("GitHub failed, and the look did not")
 	}
 }

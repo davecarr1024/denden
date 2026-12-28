@@ -76,6 +76,8 @@ type Publisher struct {
 	Hub github.Client
 	// Wait is how long to leave a running check before looking again.
 	Wait time.Duration
+	// Now is the time, which says how long a run has not started.
+	Now func() time.Time
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string
 }
@@ -197,7 +199,7 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	if !found || at != id {
 		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the head %q is not published for its check", id)
 	}
-	verdict, err := Check(ctx, p.Hub, id)
+	verdict, err := p.verdict(ctx, id)
 	if err != nil {
 		return result, err
 	}
@@ -225,7 +227,7 @@ func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChan
 		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
 	}
 	// The input could say anything, so GitHub is asked.
-	verdict, err := Check(ctx, p.Hub, made.id)
+	verdict, err := p.verdict(ctx, made.id)
 	if err != nil {
 		return result, err
 	}
@@ -268,6 +270,16 @@ func (p Publisher) guarded(ctx context.Context) error {
 		return &work.Postponement{Delay: p.Wait, WaitingFor: "the ruleset that restricts updates of main (docs/v2.md)"}
 	}
 	return nil
+}
+
+// verdict looks once at the check of a head. A check that GitHub never starts
+// ends the task.
+func (p Publisher) verdict(ctx context.Context, commit string) (*Verdict, error) {
+	verdict, err := Check(ctx, p.Hub, commit, p.Now())
+	if errors.Is(err, ErrNoRun) {
+		err = failure(taskv1.Reason_REASON_NOT_POSSIBLE, "%v of %s", err, commit)
+	}
+	return verdict, err
 }
 
 // quiet makes text from a model or a request safe to publish: without control

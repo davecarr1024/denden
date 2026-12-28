@@ -2,8 +2,6 @@ package config_test
 
 import (
 	"maps"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -12,13 +10,9 @@ import (
 
 func TestLoadPublisher(t *testing.T) {
 	t.Parallel()
-	file := filepath.Join(t.TempDir(), "key")
-	if err := os.WriteFile(file, []byte("key"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	good := map[string]string{
 		config.ServerURL: "http://server:8080", config.WorkerName: "p", config.GitHubRepository: "owner/name",
-		config.GitHubAppID: "1", config.GitHubInstallation: "2", config.GitHubKeyFile: file,
+		config.GitHubAppID: "1", config.GitHubInstallation: "2", config.GitHubKey: "key",
 	}
 	got, err := config.LoadPublisher(env(good))
 	if err != nil || got.AppID != 1 || got.Installation != 2 || string(got.Key) != "key" || got.Repository != "owner/name" {
@@ -29,8 +23,7 @@ func TestLoadPublisher(t *testing.T) {
 		"no owner":      {config.GitHubRepository, "name"},
 		"no app":        {config.GitHubAppID, ""},
 		"no such place": {config.GitHubInstallation, "-1"},
-		"no key file":   {config.GitHubKeyFile, ""},
-		"a lost key":    {config.GitHubKeyFile, file + "x"},
+		"no key":        {config.GitHubKey, ""},
 	} {
 		wrong := maps.Clone(good)
 		wrong[change[0]] = change[1]

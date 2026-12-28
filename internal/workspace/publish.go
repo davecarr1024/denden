@@ -12,7 +12,7 @@ import (
 )
 
 // author is who makes every commit that is published.
-const author = "Denden <denden@users.noreply.github.com>"
+const author = "Denden <denden@example.invalid>"
 
 // Commit makes one commit of the patch that Apply accepted, on top of the base,
 // and returns its ID. It depends only on the base, the patch, and the message:

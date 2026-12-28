@@ -55,8 +55,10 @@ const (
 	GitHubAppID = "DENDEN_GITHUB_APP_ID"
 	// GitHubInstallation names where that App is installed.
 	GitHubInstallation = "DENDEN_GITHUB_INSTALLATION_ID"
-	// GitHubKeyFile names the file that holds the App's private key.
-	GitHubKeyFile = "DENDEN_GITHUB_KEY_FILE"
+	// GitHubAPI names the address of GitHub's API, if not the public one.
+	GitHubAPI = "DENDEN_GITHUB_API"
+	// GitHubKey holds the App's private key itself, as GitHub gives it.
+	GitHubKey = "DENDEN_GITHUB_KEY"
 
 	// ClaudeQuota names the plan that Claude Code's login draws on, such as
 	// claude-plan, if it bills no money. Without it, answers count as billed.
@@ -128,7 +130,9 @@ type Worker struct {
 // Publisher holds the settings of the worker that writes to GitHub.
 type Publisher struct {
 	ServerURL, Name, Repository string
-	AppID, Installation         int64
+	// API is the address of GitHub's API.
+	API                 string
+	AppID, Installation int64
 	// Key is the private key of the App. It is secret.
 	Key []byte
 }
@@ -140,7 +144,8 @@ func LoadPublisher(getenv func(string) string) (Publisher, error) {
 	if err != nil {
 		return Publisher{}, err
 	}
-	p := Publisher{ServerURL: worker.ServerURL, Name: worker.Name, Repository: getenv(GitHubRepository)}
+	p := Publisher{ServerURL: worker.ServerURL, Name: worker.Name, Repository: getenv(GitHubRepository),
+		API: cmp.Or(getenv(GitHubAPI), "https://api.github.com")}
 	if owner, name, found := strings.Cut(p.Repository, "/"); !found || owner == "" || name == "" {
 		return Publisher{}, fmt.Errorf("%s must be given as owner/name", GitHubRepository)
 	}
@@ -153,13 +158,11 @@ func LoadPublisher(getenv func(string) string) (Publisher, error) {
 			return Publisher{}, fmt.Errorf("%s must be a number that GitHub gave", setting.name)
 		}
 	}
-	file := getenv(GitHubKeyFile)
-	if file == "" {
-		return Publisher{}, fmt.Errorf("set %s", GitHubKeyFile)
+	key := getenv(GitHubKey)
+	if key == "" {
+		return Publisher{}, fmt.Errorf("set %s", GitHubKey)
 	}
-	if p.Key, err = os.ReadFile(file); err != nil {
-		return Publisher{}, fmt.Errorf("read %s: %w", GitHubKeyFile, err)
-	}
+	p.Key = []byte(key)
 	return p, nil
 }
 
