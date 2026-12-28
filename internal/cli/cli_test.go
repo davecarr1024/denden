@@ -55,8 +55,8 @@ func open(t *testing.T) *terminal {
 	github.Newest = map[string]string{"dave/record": newest, "dave/planes": newest, "dave/broken": "not a commit"}
 	out := &bytes.Buffer{}
 	return &terminal{t: t, out: out, server: server, cli: cli.CLI{
-		Command: "scripts/denden",
-		Tasks:   server.Tasks, Knowledge: server.Knowledge, Views: server.Views, GitHub: github.GitHub, Person: "dave", Out: out,
+		Command: "scripts/denden", MaxCap: cli.MaxCap,
+		Tasks: server.Tasks, Knowledge: server.Knowledge, Views: server.Views, GitHub: github.GitHub, Person: "dave", Out: out,
 		Now: func() time.Time { return time.Date(2026, 12, 27, 15, 4, 5, 0, time.UTC) },
 	}}
 }

@@ -72,6 +72,13 @@ three stages:
    the task, the pull request, and whether anyone had to step in; their tasks record
    the cost. What a session uses is not measured, so it is written as unknown. Each
    retrospective goes through the list.
+   Requests are made [on GitHub](design.md#asking-on-github), so nobody has to be at
+   Den's terminal to start one or to see how it ended.
+
+   | Asked for | Pull request | Rounds | Steps by hand after the request |
+   | --- | --- | --- | --- |
+   | `denden version` | #35 | 1 | Review and landing |
+
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.

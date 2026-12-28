@@ -24,6 +24,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/claude"
 	"github.com/davecarr1024/denden/internal/cli"
@@ -79,6 +80,8 @@ const (
 	expiryInterval = time.Second
 	// checkWait is how long a publisher leaves a running check.
 	checkWait = 30 * time.Second
+	// askWait is how often a publisher looks for requests on GitHub.
+	askWait = 30 * time.Second
 )
 
 // Run executes one command and returns its exit code: 0 for success, 1 for
@@ -129,7 +132,7 @@ func runForPerson(ctx context.Context, name string, args []string, getenv func(s
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
 			Knowledge: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL),
 			Views:     viewv1connect.NewViewServiceClient(client, cfg.ServerURL),
-			GitHub:    drift.PublicGitHub(), Person: cfg.Person, Command: cfg.Command, Out: out, Now: time.Now,
+			GitHub:    drift.PublicGitHub(), Person: cfg.Person, Command: cfg.Command, MaxCap: cli.MaxCap, Out: out, Now: time.Now,
 		}.Run(ctx, name, args)
 	}
 	switch {
@@ -231,17 +234,22 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 }
 
 // publisher is a worker of its own, so that only it holds the key that can
-// write to GitHub.
+// write to GitHub. It also takes requests from there.
 func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
 	cfg, hub, err := gitHub(getenv)
 	if err != nil {
 		return err
 	}
 	client := &http.Client{Timeout: requestTimeout}
-	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log,
+	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL)
+	worker := work.NewWorker(cfg.Name, tasks, log,
 		publish.Publisher{Hub: hub, Wait: checkWait, Now: time.Now}.Implementations()...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
+	desk := ask.Desk{Hub: hub, App: cfg.AppID, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
+	var asked sync.WaitGroup
+	asked.Go(func() { desk.Run(ctx) })
 	worker.Run(ctx)
+	asked.Wait()
 	log.InfoContext(ctx, "stopped")
 	return nil
 }

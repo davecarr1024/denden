@@ -1,5 +1,5 @@
 // Package github is the part of GitHub's REST API that publishing a change
-// needs: branches, pull requests, and the runs of the check. Its errors never
+// needs: branches, pull requests with their comments, and the runs of the check. Its errors never
 // hold a token.
 package github
 
@@ -12,13 +12,19 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 )
 
-// maxAnswer is the most that is read of an answer in JSON.
-const maxAnswer = 4 << 20 // bytes
+const (
+	// maxAnswer is the most that is read of an answer in JSON. A page of the
+	// longest comments must fit.
+	maxAnswer = 16 << 20 // bytes
+	// commentPage and commentPages bound how many comments are read.
+	commentPage, commentPages = 50, 6
+)
 
 // Client talks about one repository.
 type Client struct {
@@ -68,6 +74,28 @@ type Pull struct {
 	Head   struct {
 		SHA string `json:"sha"`
 	} `json:"head"`
+	// Base is where main was when the pull request was last open.
+	Base struct {
+		SHA string `json:"sha"`
+	} `json:"base"`
+}
+
+// Comment is a comment on a pull request or an issue.
+type Comment struct {
+	ID      int64     `json:"id"`
+	Body    string    `json:"body"`
+	URL     string    `json:"html_url"`
+	Created time.Time `json:"created_at"`
+	Updated time.Time `json:"updated_at"`
+	// Association is what GitHub says its author is to the repository.
+	Association string `json:"author_association"`
+	User        struct {
+		Type string `json:"type"`
+	} `json:"user"`
+	// App made the comment, for itself or for a person.
+	App struct {
+		ID int64 `json:"id"`
+	} `json:"performed_via_github_app"`
 }
 
 // StatusError is an answer that is not a success.
@@ -207,6 +235,51 @@ func (c Client) CreatePull(ctx context.Context, branch, base, title, body string
 		"head": branch, "base": base, "title": title, "body": body,
 	}, &pull)
 	return pull, err
+}
+
+// Pull returns a pull request.
+func (c Client) Pull(ctx context.Context, number int) (Pull, error) {
+	var pull Pull
+	err := c.call(ctx, http.MethodGet, "/pulls/"+strconv.Itoa(number), nil, &pull)
+	return pull, err
+}
+
+// MergeBase returns the newest commit that two commits have in common.
+func (c Client) MergeBase(ctx context.Context, one, other string) (string, error) {
+	var answer struct {
+		Base struct {
+			SHA string `json:"sha"`
+		} `json:"merge_base_commit"`
+	}
+	err := c.call(ctx, http.MethodGet, "/compare/"+one+"..."+other+"?per_page=1", nil, &answer)
+	return answer.Base.SHA, err
+}
+
+// Comments returns the newest comments of all pull requests and issues that were
+// made or changed since a time, oldest first.
+func (c Client) Comments(ctx context.Context, since time.Time) ([]Comment, error) {
+	query := url.Values{"sort": {"created"}, "direction": {"desc"}, "since": {since.UTC().Format(time.RFC3339)},
+		"per_page": {strconv.Itoa(commentPage)}}
+	var all []Comment
+	for page := range commentPages {
+		query.Set("page", strconv.Itoa(page+1))
+		var some []Comment
+		if err := c.call(ctx, http.MethodGet, "/issues/comments?"+query.Encode(), nil, &some); err != nil {
+			return nil, err
+		}
+		all = append(all, some...)
+		if len(some) < commentPage {
+			break
+		}
+	}
+	slices.Reverse(all)
+	return all, nil
+}
+
+// Say comments on a pull request.
+func (c Client) Say(ctx context.Context, pull int, body string) error {
+	var made struct{}
+	return c.call(ctx, http.MethodPost, "/issues/"+strconv.Itoa(pull)+"/comments", map[string]string{"body": body}, &made)
 }
 
 // call sends a request about the repository and decodes the answer.

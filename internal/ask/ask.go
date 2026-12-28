@@ -1,0 +1,257 @@
+// Package ask lets the owner of the repository use Denden from GitHub: a comment
+// on a pull request is a command, and Denden answers there.
+package ask
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/cli"
+	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/show"
+	"github.com/davecarr1024/denden/internal/task"
+)
+
+const (
+	// call is how a comment starts that asks for something.
+	call = "/denden"
+	// window is how long a request is remembered, which is longer than any takes.
+	window = 7 * 24 * time.Hour
+	// maxCap is the highest cap that a comment may name, in dollars.
+	maxCap = 15
+	// maxSaid bounds an answer. GitHub refuses a comment of more than 65536 characters.
+	maxSaid = 48 << 10 // bytes
+)
+
+const usage = `A comment that asks for something starts with one of these lines:
+
+/denden change -cap DOLLARS [-rounds N] [-may-change PATH]...
+  have the change written that the lines below it describe
+/denden review -cap DOLLARS [BASE HEAD]
+  review this pull request, or the commits between two full commit IDs
+/denden task ID
+  show a task
+/denden cancel ID
+  stop a task and everything below it, for the reason in the lines below it
+`
+
+var (
+	onPull = regexp.MustCompile(`/pull/(\d+)#`)
+	commit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	fences = regexp.MustCompile("`{3,}")
+)
+
+// Desk takes requests from comments, and answers them. It keeps nothing: what was
+// asked and answered is on GitHub, and what became of it is in the tasks.
+type Desk struct {
+	Hub github.Client
+	// App is the App that Hub acts as, by which the desk knows its own answers.
+	App   int64
+	Tasks taskv1connect.TaskServiceClient
+	Log   *slog.Logger
+	// Every is how long to wait between two looks.
+	Every time.Duration
+	Now   func() time.Time
+}
+
+// Run looks for requests until the context ends.
+func (d Desk) Run(ctx context.Context) {
+	for {
+		if err := d.look(ctx); err != nil && ctx.Err() == nil {
+			d.Log.WarnContext(ctx, "could not serve every request on GitHub, and will try again", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(d.Every):
+		}
+	}
+}
+
+// request is a comment that asks for something.
+type request struct {
+	id   string // The comment's number.
+	pull int
+	// words are what follows the call on the first line, and text the lines below.
+	words []string
+	text  string
+}
+
+// key names the task that a request starts, so that it starts only one.
+func (r request) key() string { return "ask-" + r.id }
+
+// read returns the request that a comment makes, if it makes one. Only the owner
+// may ask. Someone else with rights could edit the owner's comment, so one that was
+// edited does not count.
+func read(c github.Comment) (request, bool) {
+	line, text, _ := strings.Cut(strings.ReplaceAll(c.Body, "\r\n", "\n"), "\n")
+	words, pull := strings.Fields(line), onPull.FindStringSubmatch(c.URL)
+	if c.Association != "OWNER" || c.User.Type != "User" || !c.Created.Equal(c.Updated) ||
+		pull == nil || len(words) == 0 || words[0] != call {
+		return request{}, false
+	}
+	// A signature may follow a line of dashes.
+	text, _, _ = strings.Cut("\n"+text, "\n---\n")
+	number, err := strconv.Atoi(pull[1])
+	return request{id: strconv.FormatInt(c.ID, 10), pull: number, words: words[1:], text: strings.TrimSpace(text)}, err == nil
+}
+
+// The two things that the desk says about a request.
+const (
+	answer  = "answer"
+	outcome = "outcome"
+)
+
+// mark starts a comment of the desk, unseen, and says what it is.
+func mark(kind string, r request) string { return fmt.Sprintf("<!-- denden %s %s -->\n", kind, r.id) }
+
+// look answers every request once, and says once how each task ended.
+func (d Desk) look(ctx context.Context) error {
+	comments, err := d.Hub.Comments(ctx, d.Now().Add(-window))
+	if err != nil {
+		return err
+	}
+	said := func(kind string, r request) bool {
+		return slices.ContainsFunc(comments, func(c github.Comment) bool {
+			// Anyone can write the mark, but not as this App.
+			return c.App.ID == d.App && c.User.Type == "Bot" && strings.HasPrefix(c.Body, mark(kind, r))
+		})
+	}
+	var failed []error
+	for _, c := range comments {
+		r, asks := read(c)
+		if !asks || said(outcome, r) {
+			continue
+		}
+		if !said(answer, r) {
+			failed = append(failed, d.answer(ctx, r))
+		} else {
+			failed = append(failed, d.report(ctx, r))
+		}
+	}
+	return errors.Join(failed...)
+}
+
+// answer does what a request asks and says so, or why not. An error means that
+// nobody knows yet, so the request is looked at again.
+func (d Desk) answer(ctx context.Context, r request) error {
+	found, err := d.find(ctx, r)
+	if err != nil {
+		return err
+	}
+	if found != nil { // The answer was lost.
+		return d.say(ctx, answer, r, "started "+found.Id+"\n")
+	}
+	args, err := d.args(ctx, r)
+	if err != nil {
+		return err
+	}
+	out, err := d.run(ctx, args)
+	var refused *connect.Error
+	switch {
+	case errors.Is(err, cli.ErrUsage):
+		out = usage
+	case errors.As(err, &refused) && !final(refused.Code()):
+		return err
+	case err != nil:
+		out = err.Error() + "\n"
+	}
+	return d.say(ctx, answer, r, out)
+}
+
+// final reports whether asking the server again would give the same answer.
+func final(code connect.Code) bool {
+	return code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition || code == connect.CodeNotFound
+}
+
+// args turns a request into a command and its arguments, or into nothing.
+func (d Desk) args(ctx context.Context, r request) ([]string, error) {
+	if len(r.words) == 0 {
+		return nil, nil
+	}
+	name, words := r.words[0], r.words[1:]
+	repository := d.Hub.Repository
+	// This key is the last one given, so it is the one that counts.
+	flags := func(words []string) []string { return append(append([]string{name}, words...), "-key", r.key()) }
+	switch {
+	case name == "change" && r.text != "":
+		base, _, err := d.Hub.Branch(ctx, "main")
+		return append(flags(words), repository+"@"+base, r.text), err
+	case name == "review":
+		if last := len(words) - 2; last >= 0 && commit.MatchString(words[last]) {
+			return append(flags(words[:last]), repository, words[last], words[last+1]), nil
+		}
+		pull, err := d.Hub.Pull(ctx, r.pull)
+		if err != nil {
+			return nil, err
+		}
+		base, err := d.Hub.MergeBase(ctx, pull.Base.SHA, pull.Head.SHA)
+		return append(flags(words), repository, base, pull.Head.SHA), err
+	case name == "task":
+		return r.words, nil
+	case name == "cancel":
+		return append(r.words, "asked on GitHub: "+r.text), nil
+	default:
+		return nil, nil
+	}
+}
+
+// run runs a command as a person at a terminal would, and returns what it prints.
+func (d Desk) run(ctx context.Context, args []string) (string, error) {
+	if len(args) == 0 {
+		return "", cli.ErrUsage
+	}
+	var out bytes.Buffer
+	err := cli.CLI{Tasks: d.Tasks, Command: "denden", MaxCap: maxCap, Out: &out, Now: d.Now}.Run(ctx, args[0], args[1:])
+	return out.String(), err
+}
+
+// find returns the task that a request started, or nil.
+func (d Desk) find(ctx context.Context, r request) (*taskv1.Task, error) {
+	found, err := d.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: r.key()}))
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return found.Msg.Task, nil
+}
+
+// report says how the task of a request ended, once it has.
+func (d Desk) report(ctx context.Context, r request) error {
+	found, err := d.find(ctx, r)
+	if err != nil || found == nil || !task.Final(found.State) {
+		return err
+	}
+	out, err := d.run(ctx, []string{"task", found.Id})
+	if err != nil {
+		return err
+	}
+	return d.say(ctx, outcome, r, found.Id+" "+show.State(found)+"\n\n"+out)
+}
+
+// say comments with what a command printed, as it is.
+func (d Desk) say(ctx context.Context, kind string, r request, text string) error {
+	text = publish.Public(text)
+	if len(text) > maxSaid {
+		half := maxSaid / 2
+		text = strings.ToValidUTF8(text[:half], "") + "\n[...]\n" + strings.ToValidUTF8(text[len(text)-half:], "")
+	}
+	// Nothing in the text may end the block that shows it.
+	text = fences.ReplaceAllString(text, "``")
+	return d.Hub.Say(ctx, r.pull, mark(kind, r)+"```text\n"+strings.TrimSpace(text)+"\n```\n")
+}

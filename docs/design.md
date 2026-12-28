@@ -544,10 +544,8 @@ the same again would most likely cost the same for the same answer.
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** a request waits after the first patch until the publisher has a GitHub
-App's key. No real model has written anything yet. A round that what is
-left of the cap does not cover is still started, and waits, *held by budget*, instead of
-ending with that reason.
+**Not yet:** a round that what is left of the cap does not cover is still started, and
+waits, *held by budget*, instead of ending with that reason.
 
 ## Reviews
 
@@ -593,8 +591,43 @@ workflow runs. It offers three contracts:
 
 It refuses a patch whose added lines or words look like a key or token. It pushes
 and opens nothing until a ruleset restricts updates of `main`, but it cannot see
-who may bypass that rule. It has run only against a fake GitHub. Check branches are
-kept.
+who may bypass that rule. Check branches are kept.
+
+### Asking On GitHub
+
+The publisher also takes requests from comments on pull requests, so that work can
+start and be followed without a terminal at Den. Every half minute it reads the
+comments of the last week. One whose first line starts with `/denden` is a command:
+
+```text
+/denden change -cap 12
+Say here, in as many lines as it takes, what to change.
+```
+
+- `/denden change -cap DOLLARS [-rounds N] [-may-change PATH]...` has the change
+  written that the lines below it describe, on the newest `main`.
+- `/denden review -cap DOLLARS [BASE HEAD]` reviews the pull request, or the commits
+  between two full commit IDs.
+- `/denden task ID` shows any task, and `/denden cancel ID` stops one.
+
+These are the commands of the [command line](#services), and it runs them. A line of
+three dashes ends the text, so that a signature can follow.
+
+**Who may ask:** only the owner of the repository, as GitHub says. A comment that was
+edited does not count, because others with rights here may edit it, and neither does one
+of an App. The owner's account is what counts: a session that comments with it asks as the
+owner. Nothing else on GitHub gives Denden work. A cap can be at most 15 dollars, and the
+[monthly budget](#tasks-execution-rules) and the ceiling of a plan hold as for every request.
+
+**Answers** come as comments of the App: one with what the command printed, and for a
+change or a review another with the whole task once it has ended. They are public, so
+what looks like a key is removed, and nobody is notified by a name in them.
+
+**Nothing is kept beside GitHub and the tasks.** The task is named after the comment, as
+`ask-NUMBER`, so a request starts one task however often it is read. A hidden first line
+says which request an answer is for, and counts only in a comment of the App. When
+GitHub or the server does not answer, the publisher looks again. An answer can
+appear twice if GitHub shows the first one late.
 
 ## First Model Provider
 

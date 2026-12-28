@@ -139,8 +139,13 @@ denden task ID                                       # the findings
 ```
 
 The [design](docs/design.md#reviews) says what a reviewer sees. The cap limits how
-many answers are asked for, at a fixed charge each, and is not money. This has not
-yet been run against OpenAI.
+many answers are asked for, at a fixed charge each, and is not money.
+
+## Ask From GitHub
+
+Where a publisher runs, the owner of the repository can ask for changes and reviews
+in a comment on a pull request, such as `/denden review -cap 2`, and Denden answers
+there. The [design](docs/design.md#asking-on-github) lists the commands.
 
 ## Develop
 

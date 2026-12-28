@@ -15,9 +15,9 @@ import (
 // "Writing And Publishing" in docs/v2.md says. The writer and the publisher get
 // it from Allowed, and a contract rule that has no git from CheckPatch.
 
-// guardedCode are the directories that hold these rules and publishing. A request
-// has to name a file there to change it.
-var guardedCode = []string{"internal/workspace/", "internal/publish/", "internal/github/"}
+// guardedCode are the directories that hold these rules, publishing, and who may ask.
+// A request has to name a file there to change it.
+var guardedCode = []string{"internal/workspace/", "internal/publish/", "internal/github/", "internal/ask/"}
 
 // Allowed returns Denden's rules as Rules.Allow. named are the files that the
 // request names, by their full paths.

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,9 @@ const Name = "owner/project"
 // token is what the fake gives to an App, and then asks for.
 const token = "fake-installation-token"
 
+// appID is the App that the fake knows.
+const appID = 1
+
 // GitHub is a fake with one repository.
 type GitHub struct {
 	// Base is the commit that main starts at.
@@ -45,6 +49,8 @@ type GitHub struct {
 	pulls  []github.Pull
 	heads  map[int]string
 	bodies map[int]string
+	// comments are all comments, oldest first.
+	comments []github.Comment
 	// made says when each branch was first seen. silent stops runs from starting.
 	made   map[string]time.Time
 	silent bool
@@ -132,7 +138,7 @@ func (g *GitHub) App() *github.App {
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	return &github.App{HTTP: g.server.Client(), API: g.server.URL, ID: 1, Installation: 2,
+	return &github.App{HTTP: g.server.Client(), API: g.server.URL, ID: appID, Installation: 2,
 		Repository: "project", Key: key, Now: time.Now}
 }
 
@@ -164,6 +170,33 @@ func (g *GitHub) Pulls() ([]github.Pull, map[int]string) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return slices.Clone(g.pulls), g.bodies
+}
+
+// Comment adds a comment, after which the test may still change it.
+func (g *GitHub) Comment(pull int, body string, change ...func(*github.Comment)) github.Comment {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	made := github.Comment{ID: int64(len(g.comments) + 1), Body: body, Association: "OWNER", Created: time.Now()}
+	made.URL = fmt.Sprintf("https://github.test/pull/%d#issuecomment-%d", pull, made.ID)
+	made.Updated, made.User.Type = made.Created, "User"
+	for _, c := range change {
+		c(&made)
+	}
+	g.comments = append(g.comments, made)
+	return made
+}
+
+// Said returns what the App commented, oldest first.
+func (g *GitHub) Said() []string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var said []string
+	for _, c := range g.comments {
+		if c.App.ID == appID && c.User.Type == "Bot" {
+			said = append(said, c.Body)
+		}
+	}
+	return said
 }
 
 // Runs returns the check branches that have started a run.
@@ -344,9 +377,37 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		g.pulls = append(g.pulls, pull)
 		g.heads[pull.Number], g.bodies[pull.Number] = asked.Head, asked.Body
 		answer(http.StatusCreated, pull)
+	case scan(path, "/pulls/%d", &id) && id <= len(g.pulls):
+		pull := g.pulls[id-1]
+		pull.Base.SHA = g.Branches()["main"]
+		answer(http.StatusOK, pull)
+	case strings.HasPrefix(path, "/compare/"):
+		one, other, _ := strings.Cut(strings.TrimPrefix(path, "/compare/"), "...")
+		answer(http.StatusOK, map[string]any{"merge_base_commit": map[string]string{"sha": g.git(g.dir(), "merge-base", one, other)}})
+	case path == "/issues/comments":
+		answer(http.StatusOK, page(g.comments, r.URL.Query()))
+	case scan(path, "/issues/%d/comments", &id):
+		var asked struct{ Body string }
+		_ = json.NewDecoder(r.Body).Decode(&asked)
+		made := github.Comment{ID: int64(len(g.comments) + 1), Body: asked.Body, Association: "NONE", Created: time.Now()}
+		made.Updated = made.Created
+		made.User.Type, made.App.ID = "Bot", appID
+		g.comments = append(g.comments, made)
+		answer(http.StatusCreated, made)
 	default:
 		refuse(http.StatusNotFound, "Not Found")
 	}
+}
+
+// page returns one page of the comments since a time, newest first.
+func page(comments []github.Comment, query url.Values) []github.Comment {
+	since, _ := time.Parse(time.RFC3339, query.Get("since"))
+	size, _ := strconv.Atoi(query.Get("per_page"))
+	number, _ := strconv.Atoi(query.Get("page"))
+	found := slices.DeleteFunc(slices.Clone(comments), func(c github.Comment) bool { return c.Updated.Before(since) })
+	slices.Reverse(found)
+	from := min((number-1)*size, len(found))
+	return found[from:min(from+size, len(found))]
 }
 
 // scan reports whether a path is of the given form, with one number.

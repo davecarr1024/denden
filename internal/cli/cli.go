@@ -74,8 +74,8 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                stop a view from being reused
 `
 
-// maxCap is more than any check should cost, in dollars.
-const maxCap = 1000
+// MaxCap is more than anyone at a terminal should let one request cost, in dollars.
+const MaxCap = 1000
 
 // ErrUsage reports arguments that a command cannot use.
 var ErrUsage = errors.New("wrong arguments")
@@ -90,8 +90,10 @@ type CLI struct {
 	Person string
 	// Command is how this program is called, for advice on what to run next.
 	Command string
-	Out     io.Writer
-	Now     func() time.Time
+	// MaxCap is the highest cap that a request may name, in dollars.
+	MaxCap float64
+	Out    io.Writer
+	Now    func() time.Time
 }
 
 // command is something a person can ask for, with how many arguments it takes.
@@ -233,8 +235,8 @@ func (c CLI) starting(name string) (flags *flag.FlagSet, dollars *float64, key *
 func start[In, Out proto.Message](ctx context.Context, c CLI, dollars float64, key string,
 	contract contract.Contract[In, Out], input In, again string,
 ) error {
-	if !(dollars >= 0 && dollars <= maxCap) {
-		return fmt.Errorf("the cap must be from 0 to %d dollars", maxCap)
+	if !(dollars >= 0 && dollars <= c.MaxCap) {
+		return fmt.Errorf("the cap must be from 0 to %v dollars", c.MaxCap)
 	}
 	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6))}
 	h, err := work.Submit(ctx, client, key, contract, input)

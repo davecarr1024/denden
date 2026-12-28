@@ -30,6 +30,7 @@ func TestAllowedPaths(t *testing.T) {
 		"internal/a/go.mod":                         {false, "build"},
 		"internal/contract/published-contracts.txt": {true, "checks"},
 		"internal/publish/a.go":                     {false, "names it"},
+		"internal/ask/a.go":                         {false, "names it"},
 		"internal/github/a.go":                      {true, "names it"},
 		"internal/a/GO.MOD":                         {false, "build"},
 		"internal/a/old_test.go":                    {true, "names it"},

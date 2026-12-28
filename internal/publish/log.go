@@ -44,6 +44,12 @@ func clean(log []byte) string {
 	return secrets.ReplaceAllString(text, "${3}[removed]")
 }
 
+// Public makes text from a task safe to publish: plain, without known secrets, and
+// without notifying anyone whom it names.
+func Public(text string) string {
+	return strings.ReplaceAll(clean([]byte(text)), "@", "@\u200b")
+}
+
 // end returns the last bytes of a text, from the start of a line if it can.
 func end(text string, keep int) string {
 	if len(text) <= keep {
