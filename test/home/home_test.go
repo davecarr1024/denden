@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,6 +39,9 @@ type home struct {
 	port    string
 	path    string // Where to look for programs first.
 }
+
+// privateStop is the call that stops the private workers.
+var privateStop = regexp.MustCompile(` stop (writer reviewer|reviewer writer)\n`)
 
 // in returns the same Den for a subtest.
 func (h *home) in(t *testing.T) *home {
@@ -358,7 +362,21 @@ func TestDenKeepsEverything(t *testing.T) {
 		h := h.in(t)
 		addMigration(t, h.source, "CREATE TABLE more (a integer)")
 		next := commit(t, h.source)
+		h.stub("docker", `echo "$*" >>"$DENDEN_HOME_DIR/calls"
+PATH="${PATH#*:}" exec docker "$@"
+`)
 		h.script("up", next)
+		h.path = ""
+		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		// What the private workers do was paid for, and they need the server to
+		// finish. Docker Compose is told to stop them together, in any order.
+		stopped := privateStop.FindIndex(calls)
+		if stopped == nil || strings.Contains(string(calls[:stopped[0]]), " stop ") || !strings.Contains(string(calls[stopped[1]:]), " stop ") {
+			t.Errorf("the private workers are not stopped first:\n%s", calls)
+		}
 		h.expectVersion(next)
 		h.sql("SELECT * FROM more")
 		h.script("up", next) // Starting the same version again changes nothing.
@@ -368,6 +386,7 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.failAtHome(next, backup)
 		h.expectVersion(first)
 		h.expectWriter(first)
+		h.signsInToCodex()
 		h.script("logout", "claude")
 		h.script("up")
 		if left := h.docker("ps", "--all", "--quiet", "--filter", "name=^"+h.project+"-writer-"); left != "" {
@@ -377,6 +396,40 @@ func TestDenKeepsEverything(t *testing.T) {
 }
 
 const login = "sk-ant-oat01-test-only"
+
+// signsInToCodex starts the reviewer and takes it away again. A stand-in answers
+// for Codex, which would ask OpenAI, so no account is needed.
+func (h *home) signsInToCodex() {
+	h.t.Helper()
+	signsInWith := func(account string) {
+		h.stub("docker", `case "$*" in
+*" --entrypoint codex "*"login status") echo "Logged in using `+account+`" >&2 ;;
+*" --entrypoint codex "*) ;;
+*) PATH="${PATH#*:}" exec docker "$@" ;;
+esac
+`)
+	}
+	signsInWith("an API key")
+	h.refused("not a login of a ChatGPT plan", "login", "codex")
+	signsInWith("ChatGPT")
+	h.script("login", "codex")
+	h.path = ""
+	reviewers := func() string {
+		return h.docker("ps", "--quiet", "--filter", "name=^"+h.project+"-reviewer-")
+	}
+	if reviewers() == "" {
+		h.t.Error("no reviewer runs after a login")
+	}
+
+	h.script("logout", "codex")
+
+	if left := reviewers(); left != "" {
+		h.t.Errorf("a reviewer is left without a login: %s", left)
+	}
+	if left := h.docker("volume", "ls", "--quiet", "--filter", "name=^"+h.project+"-codex-login"); left != "" {
+		h.t.Errorf("the login is left in %s", left)
+	}
+}
 
 // startsAWriter gives Den a login, which no server ever sees because there is
 // nothing to write, and a budget for each month.

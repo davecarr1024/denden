@@ -146,8 +146,8 @@ It needs only the pages and the public API, so it is built beside everything els
 4. **Done:** an inspector: what the selected thing is, what changed when and why, what can
    end its wait, and links to its page and to the command that answers a question.
 
-5. Knowledge on the map: the items that tasks wrote, and the tasks that take them in.
-   Writes are recorded in what `Remember` returns. Reads are not recorded yet.
+5. **Done:** knowledge on the map: the versions that tasks stored, and the tasks whose
+   input names them. What a task reads for itself is not recorded yet.
 6. The retrospective and update.
 
 The overview makes one list call for each root request today, and the map as many.

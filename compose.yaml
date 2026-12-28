@@ -146,7 +146,8 @@ services:
     depends_on:
       server:
         condition: service_healthy
-    stop_grace_period: 15s
+    # It finishes the patch that it is writing. Its server has to run until then.
+    stop_grace_period: 36m
 
   # Reviews changes by asking Codex, using a ChatGPT plan. It does nothing else,
   # and only it gets this login. scripts/den.sh login codex starts it in Den. By
@@ -179,7 +180,8 @@ services:
     depends_on:
       server:
         condition: service_healthy
-    stop_grace_period: 15s
+    # It finishes the question that it asked. Its server has to run until then.
+    stop_grace_period: 12m
 
 volumes:
   postgres-data:

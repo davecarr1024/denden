@@ -14,8 +14,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/pages"
@@ -91,14 +94,16 @@ func (w watched) inspects(parts ...string) {
 }
 
 // take claims a task under the draft contract.
-func (s *site) take(worker string) *taskv1.Lease {
+func (s *site) take(worker string) *taskv1.Lease { return s.takeUnder(worker, draft) }
+
+func (s *site) takeUnder(worker, contract string) *taskv1.Lease {
 	s.t.Helper()
 	claimed, err := s.tasks.Claim(s.t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
-		Worker: worker, Offers: []*taskv1.Offer{{Contract: draft, ContractVersion: 1, Implementation: "pen", ImplementationVersion: "v2"}},
+		Worker: worker, Offers: []*taskv1.Offer{{Contract: contract, ContractVersion: 1, Implementation: "pen", ImplementationVersion: "v2"}},
 	}))
 	s.must(err)
 	if claimed.Msg.Lease == nil {
-		s.t.Fatalf("%s found no task", worker)
+		s.t.Fatalf("%s found no task under %s", worker, contract)
 	}
 	return claimed.Msg.Lease
 }
@@ -109,9 +114,11 @@ func (s *site) finish(request *taskv1.FinishRequest) {
 	s.must(err)
 }
 
-func (s *site) returns(lease *taskv1.Lease, text string) {
+func (s *site) returns(lease *taskv1.Lease, text string) { s.gives(lease, tt.Note(text)) }
+
+func (s *site) gives(lease *taskv1.Lease, message proto.Message) {
 	s.t.Helper()
-	value, err := anypb.New(tt.Note(text))
+	value, err := anypb.New(message)
 	s.must(err)
 	s.finish(&taskv1.FinishRequest{Lease: lease, Result: &taskv1.FinishRequest_Value{Value: value}})
 }
@@ -250,6 +257,72 @@ func TestTheWorldCanBeInspected(t *testing.T) {
 	w.Wait(zoom + ` <= 1.25 && (() => { const v = document.querySelector(".viewport"); return v.scrollHeight <= v.clientHeight + 1 && v.scrollWidth <= v.clientWidth + 1 })()`)
 }
 
+func TestTheWorldShowsKnowledgeStoredAndGiven(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	const (
+		check    = "denden.drift.v1.DriftService.CheckDrift"
+		remember = "denden.drift.v1.DriftService.Remember"
+		report   = "denden.drift.v1.DriftService.WriteReport"
+	)
+	facts, claims := &knowledgev1.Ref{Item: "facts/dave/denden", Version: 2}, &knowledgev1.Ref{Item: "claims/dave", Version: 1}
+	fact, claim := `[data-task="known:plan:facts/dave/denden@2"]`, `[data-task="known:plan:claims/dave@1"]`
+
+	// Old knowledge, given to a request at its start, stands before it.
+	s.submit(nil, "older", tt.Any(report, &driftv1.WriteReportRequest{Evidence: &driftv1.Remembered{Refs: []*knowledgev1.Ref{
+		{Item: facts.Item, Version: 1}, {Item: facts.Item, Version: 1}, {Item: "plain", Version: 3},
+	}}}))
+	s.submit(nil, "plan", tt.Any(check, &driftv1.CheckDriftRequest{}))
+	plan := s.takeUnder("ann", check)
+	s.submit(plan, "remember", tt.Any(remember, &driftv1.RememberRequest{}))
+	s.submit(plan, "report", tt.Any(report, &driftv1.WriteReportRequest{}).Fill("evidence", "remember"))
+	s.finish(&taskv1.FinishRequest{Lease: plan, Result: &taskv1.FinishRequest_HandOffTo{HandOffTo: "report"}})
+	w := watch(t, s.URL+"/world")
+	w.Wait(shape("plan/report", "dim", "held up"))
+	w.Wait(`document.querySelectorAll(".point.known.placed").length === 2 && document.querySelectorAll(".wires a.given").length === 2`)
+	w.Wait(`document.querySelector('[data-task="known:older:facts/dave/denden@1"]').offsetLeft < document.querySelector('[data-task="older"]').offsetLeft`)
+	w.expectPulses()
+	before := browser.Eval[map[string]string](w.Tab, places)
+
+	// What is stored appears, and flows into the task that was waiting for it.
+	s.gives(s.takeUnder("bob", remember), &driftv1.Remembered{Refs: []*knowledgev1.Ref{facts, claims, claims}})
+	w.Wait(`!!document.querySelector('` + fact + `.placed') && !!document.querySelector('` + claim + `.placed')`)
+	w.expectPulses(
+		"plan/remember stored facts/dave/denden v2", "plan/remember stored claims/dave v1",
+		"plan/remember supplies an input to plan/report",
+		"facts/dave/denden v2 was given to plan/report", "claims/dave v1 was given to plan/report")
+	w.stayed(before)
+
+	w.Wait(`document.querySelector('` + claim + ` .select').innerText.includes("claims · v1")`)
+	w.click(fact + " .select")
+	w.inspects("facts/dave/denden", "Version 2", "Stored by · remember", "Given to · report", "Also on this map", "v1 in older")
+	w.Wait(`document.querySelector("#inspect .details").getAttribute("href") === "/item?name=facts%2Fdave%2Fdenden&version=2"`)
+	w.Wait(`location.search === "?id=plan%2Fremember" && location.hash === "#known:plan:facts/dave/denden@2"`)
+
+	// The address opens the map with the same thing chosen.
+	again := watch(t, browser.Eval[string](w.Tab, "location.href"))
+	again.inspects("facts/dave/denden", "Version 2")
+
+	w.click(".wires a.stored")
+	w.inspects("plan/remember returned facts/dave/denden v2, which it stored or found stored already", "Contents and versions")
+	w.click(`.wires a.given[href*="plan/report"]`)
+	w.inspects("The input of plan/report names facts/dave/denden v2", "Whether it read it is not recorded")
+	w.click(`[data-task="plan/report"] .select`)
+	w.inspects("Was given · facts/dave/denden v2", "Was given · claims/dave v1")
+
+	// Arranged anew, knowledge stands between who stored it and who was given it.
+	w.click(`[data-zoom="fit"]`)
+	w.Wait(`(() => {
+		const left = (id) => document.querySelector('[data-task="' + id + '"]').offsetLeft;
+		return left("plan/remember") < left("known:plan:claims/dave@1") && left("known:plan:claims/dave@1") < left("plan/report");
+	})()`)
+	w.click(`[data-zoom="in"]`)
+	w.click(`[data-zoom="in"]`)
+	if got := browser.Eval[[]string](w.Tab, crossings); len(got) != 0 {
+		t.Errorf("lines cross shapes or words: %v", got)
+	}
+}
+
 func TestTheWorldStopsWhenItsFactsAreOld(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
@@ -374,17 +447,20 @@ func TestTheWorldFitsAPhone(t *testing.T) {
 // crossings is JavaScript for the lines that run over a shape or its words.
 const crossings = `(() => {
 	const boxes = [...document.querySelectorAll(".point .shape, .point strong, .point .select .sign")]
-		.map((n) => ({ task: n.closest(".point").dataset.task, box: n.getBoundingClientRect() }))
+		.map((n) => {
+			const { task, item, version } = n.closest(".point").dataset;
+			return { name: item ? item + " v" + version : task, box: n.getBoundingClientRect() };
+		})
 		.filter(({ box }) => box.width);
 	const found = [];
 	for (const line of document.querySelectorAll(".wires a:not(.reuse)")) {
 		const path = line.querySelector("path"), length = path.getTotalLength(), matrix = path.getScreenCTM();
-		const ends = line.getAttribute("aria-label").split(" ");
+		const label = line.getAttribute("aria-label");
 		for (let at = 0; at <= length; at += 4) {
 			const { x, y } = path.getPointAtLength(at).matrixTransform(matrix);
-			const hit = boxes.find(({ task, box }) => task !== ends[0] && task !== ends.at(-1) &&
+			const hit = boxes.find(({ name, box }) => !label.startsWith(name + " ") && !label.endsWith(" " + name) &&
 				x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2);
-			if (hit) { found.push(line.getAttribute("aria-label") + " over " + hit.task); break; }
+			if (hit) { found.push(label + " over " + hit.name); break; }
 		}
 	}
 	return found;

@@ -55,13 +55,18 @@ func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service 
 
 // do applies a command and turns failures into errors for the caller.
 func (s *Service) do(ctx context.Context, action, id string, command task.Command) (*task.Tree, error) {
+	return s.doSeeing(ctx, action, id, command, nil)
+}
+
+// doSeeing is do, with what one request for work has seen of the month so far.
+func (s *Service) doSeeing(ctx context.Context, action, id string, command task.Command, seen *monthSeen) (*task.Tree, error) {
 	if err := value.CheckText("the task ID", id); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
 	if len(id) > maxIDLength {
 		return nil, rpcerr.Invalid("a task ID has at most %d bytes", maxIDLength)
 	}
-	tree, err := s.change(ctx, task.Root(id), command)
+	tree, err := s.change(ctx, task.Root(id), command, seen)
 	var refusal *task.Refusal
 	if errors.As(err, &refusal) {
 		return nil, connect.NewError(codes[refusal.Kind], refusal)
@@ -247,8 +252,9 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		return nil, rpcerr.Storage(ctx, s.log, "look for work", err)
 	}
 	var failure error // One tree that cannot be read must not hold up the others.
+	var seen monthSeen
 	for _, c := range candidates {
-		tree, err := s.do(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: req.Msg.Offers[c.Offer-1]})
+		tree, err := s.doSeeing(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: req.Msg.Offers[c.Offer-1]}, &seen)
 		switch connect.CodeOf(err) {
 		case connect.CodeUnavailable:
 			failure = err
@@ -325,7 +331,7 @@ func (s *Service) ExpireLeases(ctx context.Context) error {
 	}
 	var failures []error // One tree that cannot be read must not hold up the others.
 	for root := range roots {
-		if _, err := s.change(ctx, root, task.Expire{}); err != nil {
+		if _, err := s.change(ctx, root, task.Expire{}, nil); err != nil {
 			failures = append(failures, fmt.Errorf("expire leases of %s: %w", root, err))
 		}
 	}
