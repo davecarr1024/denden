@@ -39,7 +39,8 @@ type activity struct {
 }
 
 // doing reads what an unfinished request for a change does now, from the tasks
-// below it that wait for nothing else of the request.
+// below it that wait for nothing else of the request. Until there is a task below
+// it, that is the request itself.
 func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	listed, err := p.list(ctx, &taskv1.ListRequest{Root: root})
 	if err != nil {
@@ -58,12 +59,19 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	found := map[string]int{}
 	for _, t := range listed.Tasks {
 		waits := t.State == taskv1.State_STATE_BLOCKED || t.State == taskv1.State_STATE_HANDED_OFF
-		if task.Owner(t.Id) == "" || task.Final(t.State) || busy[t.Id] || (waits && !t.Stalled) {
+		above := task.Owner(t.Id) == "" && len(listed.Tasks) > 1
+		if above || task.Final(t.State) || busy[t.Id] || (waits && !t.Stalled) {
 			continue
 		}
+		// A task without words, or with those of its owner, such as what
+		// prepares the material of a review, is a part of its owner's step.
 		step := t
-		for doingWords[step.Contract] == "" && task.Owner(step.Id) != "" {
-			step = tree.Task(task.Owner(step.Id))
+		for task.Owner(step.Id) != "" {
+			owner := tree.Task(task.Owner(step.Id))
+			if words := doingWords[step.Contract]; words != "" && words != doingWords[owner.Contract] {
+				break
+			}
+			step = owner
 		}
 		s := signOf(tree, t, listed.ReadAt.AsTime())
 		i, ok := found[same(step)]
@@ -82,14 +90,24 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	if err != nil {
 		return nil, err
 	}
-	// An activity began when the first of its tasks no longer had to wait for
-	// another. Retries and pauses do not start it again.
+	// A step began when the first of its tasks no longer had to wait for another.
+	// Retries and pauses do not start it again. A step with other words that began
+	// under the same task does: what has the earlier words after it is a new step.
+	begun := map[string]bool{}    // Tasks.
+	latest := map[string]string{} // The words of the step that began last, by owner.
+	since := map[string]*timestamppb.Timestamp{}
 	for _, change := range history.Msg.Transitions {
-		if t := tree.Task(change.Task); t != nil && change.To != taskv1.State_STATE_BLOCKED {
-			if i, ok := found[same(t)]; ok && now[i].Since == nil {
-				now[i].Since = change.At
-			}
+		t := tree.Task(change.Task)
+		if t == nil || begun[t.Id] || change.To == taskv1.State_STATE_BLOCKED || doingWords[t.Contract] == "" {
+			continue
 		}
+		begun[t.Id] = true
+		if owner := task.Owner(t.Id); latest[owner] != doingWords[t.Contract] {
+			latest[owner], since[same(t)] = doingWords[t.Contract], change.At
+		}
+	}
+	for step, i := range found {
+		now[i].Since = since[step]
 	}
 	return now, nil
 }
