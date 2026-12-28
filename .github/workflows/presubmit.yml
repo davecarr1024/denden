@@ -1,6 +1,7 @@
 name: presubmit
 
-# Only scripts/submit.sh starts this, for the exact commit that would land. A run
+# Only scripts/submit.sh and Denden's publisher start this, for the exact commit that
+# would land. A run
 # for the pull request would test a merge, yet its result would count for the
 # commit. Whatever is on main has already passed. Without runs on main there is
 # no Go cache to share, because a branch can use only its own and main's, so each

@@ -21,6 +21,8 @@ everything else here.
   `main` has moved, and a new head is checked and approved.
 - A hand edit, a command run by hand, or a step of a coordinator starts the count
   again.
+- At least one of the five was repaired by Denden itself, after a failed check or a
+  finding.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -48,8 +50,8 @@ It must not slow the first loop. It is built in this order:
    the smallest model that passes the known cases is preferred.
 3. *Milestone 6:* reports show the cost of an accepted change, counting failed and
    repeated work.
-4. *V3:* budgets across requests decide what starts. Workers run only while there is
-   work for them.
+4. *V3:* budgets across requests decide what starts, and so does how much of each plan
+   is used. Workers run only while there is work for them.
 5. *V5 and V6:* Denden proposes cheaper implementations and proves them on the known
    cases, then chooses among them by itself.
 
@@ -79,6 +81,10 @@ three stages:
    | --- | --- | --- | --- |
    | `denden version` | #35 | 1 | Review and landing |
 
+   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
+   README comes next, for a request that names it, and generated code when a request
+   needs it.
+
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.
@@ -89,8 +95,9 @@ A milestone or a version is finished when its proof passes, its shipped behavior
 has moved from the proposal into the design, and these two are on `main`, reviewed
 like any change:
 
-1. **A retrospective** in `docs/`, like those for [v1](retrospective-v1.md) and the
-   [live world](retrospective-live-world.md): what was still done by hand,
+1. **A retrospective** in `docs/`, like those for [v1](retrospective-v1.md), the
+   [live world](retrospective-live-world.md), and the
+   [first change](retrospective-first-change.md): what was still done by hand,
    repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
    is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
@@ -202,8 +209,8 @@ fixes its own failures.
    a model without a shell returns a patch, which is published to a check-only
    branch, and GitHub checks it. Writing and publishing are separate workers, so
    the model's worker never holds the key to GitHub. Denden opens the pull request.
-   A command `change check` does the same for any commit, and `submit.sh` reuses a
-   successful check of the exact head.
+   A command `change check` does the same for any commit. `submit.sh` reuses the
+   successful check of a head that Denden published.
 5. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
    `NextStep`: a failed check returns its bounded, cleaned log to `FixFindings` as
    a blocking item, without paying for a review, and counts against the same cap
@@ -262,10 +269,12 @@ limit on a real large change:
    exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
    its number here, and its review by Codex takes it off:
    - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, #36 to #38, and #40.
+   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, and #36 to #40.
 
    #23, #26, and #31 only merged others, apart from one resolved conflict in #26.
-3. **First known cases:** small changes with a known fault, and good ones that
+3. **Review joins the loop.** `DevelopChange` has its checked head reviewed by Codex and
+   by Claude, and what matters goes to Denden's own fixer and not to a session.
+4. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from
    before the fault was described, and each run records versions and exact models.

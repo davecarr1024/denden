@@ -521,7 +521,8 @@ scripts do for them:
 - `make review` shows Codex every commit since `main` and the whole difference, including
   staged work. It keeps the report on this machine, and posts it only when told to.
 - `make submit` refuses a commit that is not the head of an open pull request to `main`.
-  It pushes the commit to a temporary `presubmit/` branch, waits for every run of
+  It pushes the commit to a temporary `presubmit/` branch, unless GitHub has already
+  passed exactly that commit on the branch where Denden published it. It waits for every run of
   GitHub's check of exactly that commit, looks at the pull request again, and moves
   `main` to it. Then it deletes the pull request's branch, unless that has moved on.
 - GitHub does not check the pull request separately, because that would test a merge
