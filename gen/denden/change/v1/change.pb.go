@@ -194,7 +194,7 @@ type Patch struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Request *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	// What git diff gives against the base.
-	Diff []byte `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
+	Diff string `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
 	// The first line of the commit and the pull request.
 	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	Explanation   string `protobuf:"bytes,4,opt,name=explanation,proto3" json:"explanation,omitempty"`
@@ -239,11 +239,11 @@ func (x *Patch) GetRequest() *ChangeRequest {
 	return nil
 }
 
-func (x *Patch) GetDiff() []byte {
+func (x *Patch) GetDiff() string {
 	if x != nil {
 		return x.Diff
 	}
-	return nil
+	return ""
 }
 
 func (x *Patch) GetTitle() string {
@@ -539,9 +539,11 @@ func (x *OpenChangeRequest) GetChecked() *Checked {
 }
 
 type PullRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Number int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	Url    string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	// The head that it was opened for.
+	Head          *Head `protobuf:"bytes,3,opt,name=head,proto3" json:"head,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -590,6 +592,13 @@ func (x *PullRequest) GetUrl() string {
 	return ""
 }
 
+func (x *PullRequest) GetHead() *Head {
+	if x != nil {
+		return x.Head
+	}
+	return nil
+}
+
 var File_denden_change_v1_change_proto protoreflect.FileDescriptor
 
 const file_denden_change_v1_change_proto_rawDesc = "" +
@@ -608,7 +617,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x06commit\x18\x02 \x01(\tR\x06commit\"\x8e\x01\n" +
 	"\x05Patch\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x12\n" +
-	"\x04diff\x18\x02 \x01(\fR\x04diff\x12\x14\n" +
+	"\x04diff\x18\x02 \x01(\tR\x04diff\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
 	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"E\n" +
 	"\x14PublishChangeRequest\x12-\n" +
@@ -632,10 +641,11 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\rRESULT_FAILED\x10\x02\"w\n" +
 	"\x11OpenChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
-	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"7\n" +
+	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"c\n" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url2\xa6\x02\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12*\n" +
+	"\x04head\x18\x03 \x01(\v2\x16.denden.change.v1.HeadR\x04head2\xa6\x02\n" +
 	"\rChangeService\x12[\n" +
 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
@@ -681,17 +691,18 @@ var file_denden_change_v1_change_proto_depIdxs = []int32{
 	0,  // 6: denden.change.v1.Checked.result:type_name -> denden.change.v1.Checked.Result
 	3,  // 7: denden.change.v1.OpenChangeRequest.patch:type_name -> denden.change.v1.Patch
 	7,  // 8: denden.change.v1.OpenChangeRequest.checked:type_name -> denden.change.v1.Checked
-	4,  // 9: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
-	6,  // 10: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
-	8,  // 11: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
-	5,  // 12: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
-	7,  // 13: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
-	9,  // 14: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
-	12, // [12:15] is the sub-list for method output_type
-	9,  // [9:12] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	5,  // 9: denden.change.v1.PullRequest.head:type_name -> denden.change.v1.Head
+	4,  // 10: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
+	6,  // 11: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
+	8,  // 12: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
+	5,  // 13: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
+	7,  // 14: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
+	9,  // 15: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_denden_change_v1_change_proto_init() }
