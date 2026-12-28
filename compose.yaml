@@ -59,6 +59,9 @@ services:
       DENDEN_PERSON: ${USER:-person}
       # Existing upgrade scripts already name Den's private volume.
       DENDEN_INSTANCE: ${DENDEN_INSTANCE:-${DENDEN_HOME_VOLUME:+Den}}
+      # The most that all requests together may spend in a calendar month, in
+      # dollars. Without it, nothing that costs money starts.
+      DENDEN_MONTHLY_BUDGET: ${DENDEN_MONTHLY_BUDGET:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
     ports:
@@ -106,6 +109,9 @@ services:
       DENDEN_COMPARE: ${DENDEN_CLAUDE_COMPARE:-claude}
       DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
       DENDEN_CLAUDE_BUDGET: ${DENDEN_CLAUDE_BUDGET:-0.50}
+      # claude-plan if the token is a subscription's, so that its answers do not
+      # count as money against DENDEN_MONTHLY_BUDGET.
+      DENDEN_CLAUDE_QUOTA: ${DENDEN_CLAUDE_QUOTA:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
     depends_on:
       server:

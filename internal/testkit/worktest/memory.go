@@ -3,6 +3,7 @@ package worktest
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -46,7 +47,7 @@ func (m *memory) apply(ctx context.Context, id string, command task.Command) (*t
 		m.trees[root] = task.NewTree()
 	}
 	_, err := task.Apply(m.trees[root], command, task.Env{
-		Now: time.Now(), Lease: m.lease,
+		Now: time.Now(), Lease: m.lease, MonthlyBudget: math.MaxInt64,
 		Human:    func(string) bool { return false },
 		FindView: func(string, *anypb.Any) *task.View { return nil },
 	})

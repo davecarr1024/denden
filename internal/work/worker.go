@@ -74,6 +74,15 @@ func (i Implementation) Costing(maxMicrodollars int64) Implementation {
 	return i
 }
 
+// OnQuota returns the implementation as one that draws on the named plan and
+// bills no money, or, for "", as one that is billed.
+func (i Implementation) OnQuota(plan string) Implementation {
+	offer := proto.CloneOf(i.offer)
+	offer.Quota = plan
+	i.offer = offer
+	return i
+}
+
 // Worker fulfils tasks until it is told to stop.
 type Worker struct {
 	Name  string

@@ -91,7 +91,7 @@ type system struct {
 
 func start(t *testing.T, compare ...work.Implementation) *system {
 	t.Helper()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Choose.Name})
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Choose.Name, config.MonthlyBudget: "100"})
 	s := &system{t: t, server: server, github: github(t), client: work.Client{Tasks: server.Tasks, CapMicrodollars: 1_000_000}}
 	s.implementations = append(drift.Implementations(s.github.GitHub, server.Knowledge), compare...)
 	s.stop = startWorker(t, server, server.Tasks, s.implementations...)
@@ -449,7 +449,7 @@ func expectConformance(t *testing.T, compare func(string, *driftv1.CompareReques
 
 func askPerson(t *testing.T, key string, in *driftv1.CompareRequest) (*driftv1.Findings, error) {
 	t.Helper()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Compare.Name})
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Compare.Name, config.MonthlyBudget: "100"})
 	client := work.Client{Tasks: server.Tasks}
 	h, err := work.Submit(t.Context(), client, key, drift.Compare, in)
 	if err != nil {
@@ -573,7 +573,7 @@ func TestBrokenDownloadsAreTriedAgain(t *testing.T) {
 
 func expectRetry(t *testing.T, github drift.GitHub, want string) {
 	t.Helper()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.MonthlyBudget: "100"})
 	startWorker(t, server, server.Tasks, drift.Implementations(github, server.Knowledge)...)
 	expectBrokenAttempt(t, server, drift.ExtractFacts.Name, &driftv1.ExtractFactsRequest{Repository: softAt}, want)
 }
@@ -644,7 +644,7 @@ func TestARefusedStepBreaksTheAttempt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.MonthlyBudget: "100"})
 			test.refuse.TaskServiceClient = server.Tasks
 			startWorker(t, server, test.refuse,
 				append(drift.Implementations(github(t).GitHub, server.Knowledge), model.PerProject()...)...)
@@ -684,7 +684,7 @@ func TestRememberingIsTriedAgain(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.MonthlyBudget: "100"})
 			knowledge := server.Knowledge
 			if test.racing {
 				knowledge = racing{knowledge}
@@ -763,7 +763,7 @@ func TestNobodyCanReportWhatWasNotClaimed(t *testing.T) {
 		found := &driftv1.Findings{Findings: []*driftv1.Finding{bad}}
 		t.Run("program/"+name, func(t *testing.T) {
 			t.Parallel()
-			server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.MonthlyBudget: "100"})
 			startWorker(t, server, server.Tasks,
 				work.Implement(drift.Compare, "careless", "v1", func(context.Context, *work.Task, *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
 					return work.Return(found)
@@ -789,7 +789,7 @@ func TestNobodyCanReportWhatWasNotClaimed(t *testing.T) {
 		})
 		t.Run("person/"+name, func(t *testing.T) {
 			t.Parallel()
-			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Compare.Name})
+			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Compare.Name, config.MonthlyBudget: "100"})
 			h, err := work.Submit(t.Context(), work.Client{Tasks: server.Tasks}, "drift", drift.Compare, in)
 			if err != nil {
 				t.Fatal(err)
@@ -905,7 +905,7 @@ func TestAModelThatIsNotAskedCostsNothing(t *testing.T) {
 
 func TestAViewMustKeepThePromiseToo(t *testing.T) {
 	t.Parallel()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.MonthlyBudget: "100"})
 	bad := &driftv1.Findings{Findings: []*driftv1.Finding{{Project: "nobody/nothing", Contradiction: "x"}}}
 	_, err := view.Get(t.Context(), server.Views, drift.Compare, view.Implementation[*driftv1.CompareRequest, *driftv1.Findings]{
 		Name: "careless", Version: "v1",

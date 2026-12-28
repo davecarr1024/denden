@@ -50,10 +50,15 @@ func (s *Service) change(ctx context.Context, root string, command task.Command)
 		}
 		tree = task.NewTree(tasks...)
 
-		var viewErr error
+		var viewErr, spendErr error
 		var transitions []*taskv1.Transition
 		transitions, refusal = task.Apply(tree, command, task.Env{
-			Now: now, Lease: s.lease, Human: s.human,
+			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget,
+			SpentElsewhere: func(since time.Time) int64 {
+				spent, err := lockSpending(ctx, tx, root, since)
+				spendErr = err
+				return spent
+			},
 			FindView: func(contract string, input *anypb.Any) *task.View {
 				found, err := view.Find(ctx, tx, contract, input)
 				if err != nil {
@@ -67,6 +72,9 @@ func (s *Service) change(ctx context.Context, root string, command task.Command)
 		})
 		if viewErr != nil {
 			return fmt.Errorf("find view: %w", viewErr)
+		}
+		if spendErr != nil {
+			return spendErr
 		}
 		if refusal != nil && !slices.ContainsFunc(tree.Tasks(), func(t *taskv1.Task) bool { return !bytes.Equal(encode(t), before[t.Id]) }) {
 			return refusal
@@ -96,6 +104,32 @@ func lock(ctx context.Context, tx pgx.Tx, root string) error {
 		return fmt.Errorf("lock tree: %w", err)
 	}
 	return nil
+}
+
+// spendingLock is an arbitrary number that every server agrees on.
+const spendingLock = 7310022
+
+// lockSpending takes the exclusive right to start paid attempts until tx ends,
+// and returns what counts against the month's budget in the other trees. Only a
+// claim of a paid attempt takes it, after the lock on its own tree, so no two
+// can wait for each other.
+func lockSpending(ctx context.Context, tx pgx.Tx, root string, since time.Time) (int64, error) {
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", spendingLock); err != nil {
+		return 0, fmt.Errorf("lock spending: %w", err)
+	}
+	return committedSince(ctx, tx, root, since)
+}
+
+// committedSince adds up what counts against the budget of the month that began
+// at since, in every tree but one. A row that did not change since then and is
+// not running holds nothing that counts.
+func committedSince(ctx context.Context, tx pgx.Tx, but string, since time.Time) (int64, error) {
+	tasks, err := loadTasks(ctx, tx, "WHERE root <> $1 AND (changed_at >= $2 OR state = $3)",
+		but, since, int32(taskv1.State_STATE_RUNNING))
+	if err != nil {
+		return 0, fmt.Errorf("add up the month's spending: %w", err)
+	}
+	return task.CommittedSince(tasks, since), nil
 }
 
 func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, before map[string][]byte) error {

@@ -56,6 +56,13 @@ func ByModel(m Model) Method {
 	}
 }
 
+// OnQuota returns the method as one whose model draws on the named plan and
+// bills no money, or, for "", as one that is billed.
+func (m Method) OnQuota(plan string) Method {
+	m.compare, m.judge = m.compare.OnQuota(plan), m.judge.OnQuota(plan)
+	return m
+}
+
 // split divides a comparison into one judgement for each project.
 func split(in *driftv1.CompareRequest) []*driftv1.JudgeRequest {
 	var all []*driftv1.JudgeRequest

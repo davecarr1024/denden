@@ -68,6 +68,7 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 
 			code := app.Run(ctx, []string{"work"}, environment(map[string]string{
 				config.ServerURL: url, config.Compare: setting, config.ClaudeModel: "haiku",
+				config.ClaudeQuota: "claude-plan",
 			}), &bytes.Buffer{}, &bytes.Buffer{})
 
 			if code != 0 {
@@ -77,6 +78,10 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 			others := 0
 			for _, o := range <-offers {
 				name := o.Contract[strings.LastIndex(o.Contract, ".")+1:]
+				// Only Claude draws on its plan, and only when it is asked.
+				if plan := o.Quota; plan != "" != strings.HasPrefix(o.Implementation, "claude-code/") {
+					t.Errorf("%s by %s draws on %q", name, o.Implementation, plan)
+				}
 				if name == "Compare" || name == "Judge" {
 					compares = append(compares, name+" by "+o.Implementation)
 				} else {

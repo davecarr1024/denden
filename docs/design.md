@@ -306,7 +306,20 @@ view, if there was one.
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
   cap.
-- **No spending by default.** The cap is zero unless I set one.
+- **Monthly budget.** All root tasks also share a budget for each calendar month
+  in UTC, set on the server with `DENDEN_MONTHLY_BUDGET`. A claim of a billed
+  attempt must fit under it too. It counts what running attempts reserved or
+  have already reported, costs reported this month, and the reservations of
+  attempts that ended this month without a report. Such claims take turns across
+  all servers, so two cannot both take the last of it. A task over the budget
+  stays Ready, held by the monthly budget. A server that does not know the
+  budget does not enforce it.
+- **Plan quotas.** An attempt that draws on a plan with a fixed price names it.
+  It bills no money, so the monthly budget leaves it out, although its
+  provider's estimate still counts against the request's cap, as a limit on
+  effort.
+- **No spending by default.** The cap is zero unless I set one, and without a
+  monthly budget no billed attempt starts.
 - **Subscription limits.** A subscription has usage limits instead of a price
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on

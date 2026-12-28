@@ -3,6 +3,7 @@ package scheduler_test
 import (
 	"context"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -48,7 +49,7 @@ func serve(t *testing.T, pool *pgxpool.Pool, lease time.Duration) server {
 	logs := &servertest.Logs{}
 	return server{
 		Service: scheduler.NewService(pool, logs.Logger(), scheduler.Options{
-			Lease: lease, Human: func(contract string) bool { return contract == review },
+			Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(contract string) bool { return contract == review },
 		}),
 		t: t, pool: pool, logs: logs,
 	}
