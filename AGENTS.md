@@ -87,8 +87,9 @@ that file is such a change.
    together, through a pull request that only merges them and is checked as one.
 2. Update the design in the same change as the behavior, and the roadmap if the change
    finishes or alters something planned there. Denden may change the roadmap only if its
-   request names it, and an ordinary change cannot touch the design either. What it leaves out for that reason is updated by whoever coordinates, soon after
-   it lands, and is no finding.
+   request names it, and an ordinary change cannot touch the design either. What it
+   leaves out for that reason is updated by whoever coordinates, soon after it lands, and is
+   no finding.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
    `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
    takes the place of this, and reviewers read the patch and do not run it.

@@ -123,9 +123,8 @@ A milestone or a version is finished when its proof passes, its shipped behavior
 has moved from the proposal into the design, and these two are on `main`, reviewed
 like any change:
 
-1. **A retrospective** in `docs/`, like the
-   others that the [README](../README.md) lists: what was still done by hand,
-   repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
+1. **A retrospective** in `docs/`, like those that the [README](../README.md) lists:
+   what was still done by hand, repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
    is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
 2. **An update of the design and this plan:** would Denden, as designed, be usable
