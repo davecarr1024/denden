@@ -123,7 +123,7 @@ message Repository {
 message Patch {
   ChangeRequest request = 1;
   // What git diff gives against the base.
-  bytes diff = 2;
+  string diff = 2;
   // The first line of the commit and the pull request.
   string title = 3;
   string explanation = 4;
@@ -173,6 +173,8 @@ message OpenChangeRequest {
 message PullRequest {
   int32 number = 1;
   string url = 2;
+  // The head that it was opened for.
+  Head head = 3;
 }
 
 message DevelopChangeRequest {

@@ -106,7 +106,7 @@ func TestAWriterTurnsARequestIntoAPatch(t *testing.T) {
 	if got.Title != "Say more" || got.Explanation != "Because." || !proto.Equal(got.Request, asking(base)) {
 		t.Errorf("the patch is %v", got)
 	}
-	if diff := string(got.Diff); !strings.Contains(diff, "a/docs/old.md") || !strings.Contains(diff, "\n+more\n") {
+	if diff := got.Diff; !strings.Contains(diff, "a/docs/old.md") || !strings.Contains(diff, "\n+more\n") {
 		t.Errorf("the diff is %s", diff)
 	}
 	for _, want := range []string{"AGENTS.md", `"say <more>"`, `["docs/v2.md"]`} {
@@ -136,7 +136,7 @@ func TestAFixGoesOnFromTheHeadAndReturnsTheWholeChange(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if diff := string(got.Diff); !strings.Contains(diff, "new file mode") || !strings.Contains(diff, "\n+fixed\n") || strings.Contains(diff, "broken") {
+	if diff := got.Diff; !strings.Contains(diff, "new file mode") || !strings.Contains(diff, "\n+fixed\n") || strings.Contains(diff, "broken") {
 		t.Errorf("the diff is not the whole change against the base:\n%s", diff)
 	}
 	for _, want := range []string{"docs/new.md is broken", "Add a page"} {

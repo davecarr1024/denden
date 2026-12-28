@@ -245,7 +245,7 @@ type Patch struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Request *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
 	// What git diff gives against the base.
-	Diff []byte `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
+	Diff string `protobuf:"bytes,2,opt,name=diff,proto3" json:"diff,omitempty"`
 	// The first line of the commit and the pull request.
 	Title         string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
 	Explanation   string `protobuf:"bytes,4,opt,name=explanation,proto3" json:"explanation,omitempty"`
@@ -290,11 +290,11 @@ func (x *Patch) GetRequest() *ChangeRequest {
 	return nil
 }
 
-func (x *Patch) GetDiff() []byte {
+func (x *Patch) GetDiff() string {
 	if x != nil {
 		return x.Diff
 	}
-	return nil
+	return ""
 }
 
 func (x *Patch) GetTitle() string {
@@ -590,9 +590,11 @@ func (x *OpenChangeRequest) GetChecked() *Checked {
 }
 
 type PullRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Number        int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
-	Url           string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Number int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
+	Url    string                 `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	// The head that it was opened for.
+	Head          *Head `protobuf:"bytes,3,opt,name=head,proto3" json:"head,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -639,6 +641,13 @@ func (x *PullRequest) GetUrl() string {
 		return x.Url
 	}
 	return ""
+}
+
+func (x *PullRequest) GetHead() *Head {
+	if x != nil {
+		return x.Head
+	}
+	return nil
 }
 
 type DevelopChangeRequest struct {
@@ -997,7 +1006,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x06commit\x18\x02 \x01(\tR\x06commit\"\x8e\x01\n" +
 	"\x05Patch\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x12\n" +
-	"\x04diff\x18\x02 \x01(\fR\x04diff\x12\x14\n" +
+	"\x04diff\x18\x02 \x01(\tR\x04diff\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
 	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"E\n" +
 	"\x14PublishChangeRequest\x12-\n" +
@@ -1021,10 +1030,11 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\rRESULT_FAILED\x10\x02\"w\n" +
 	"\x11OpenChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
-	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"7\n" +
+	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"c\n" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x10\n" +
-	"\x03url\x18\x02 \x01(\tR\x03url\"\x8f\x02\n" +
+	"\x03url\x18\x02 \x01(\tR\x03url\x12*\n" +
+	"\x04head\x18\x03 \x01(\v2\x16.denden.change.v1.HeadR\x04head\"\x8f\x02\n" +
 	"\x14DevelopChangeRequest\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x1d\n" +
 	"\n" +
@@ -1109,37 +1119,38 @@ var file_denden_change_v1_change_proto_depIdxs = []int32{
 	0,  // 6: denden.change.v1.Checked.result:type_name -> denden.change.v1.Checked.Result
 	4,  // 7: denden.change.v1.OpenChangeRequest.patch:type_name -> denden.change.v1.Patch
 	8,  // 8: denden.change.v1.OpenChangeRequest.checked:type_name -> denden.change.v1.Checked
-	2,  // 9: denden.change.v1.DevelopChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
-	4,  // 10: denden.change.v1.DevelopChangeRequest.last_patch:type_name -> denden.change.v1.Patch
-	8,  // 11: denden.change.v1.DevelopChangeRequest.last_checked:type_name -> denden.change.v1.Checked
-	2,  // 12: denden.change.v1.WriteChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
-	4,  // 13: denden.change.v1.FixChangeRequest.patch:type_name -> denden.change.v1.Patch
-	8,  // 14: denden.change.v1.FixChangeRequest.checked:type_name -> denden.change.v1.Checked
-	11, // 15: denden.change.v1.NextStepRequest.develop:type_name -> denden.change.v1.DevelopChangeRequest
-	4,  // 16: denden.change.v1.NextStepRequest.patch:type_name -> denden.change.v1.Patch
-	8,  // 17: denden.change.v1.NextStepRequest.checked:type_name -> denden.change.v1.Checked
-	8,  // 18: denden.change.v1.Developed.checked:type_name -> denden.change.v1.Checked
-	10, // 19: denden.change.v1.Developed.pull_request:type_name -> denden.change.v1.PullRequest
-	1,  // 20: denden.change.v1.Developed.stopped:type_name -> denden.change.v1.Developed.Stopped
-	11, // 21: denden.change.v1.ChangeService.DevelopChange:input_type -> denden.change.v1.DevelopChangeRequest
-	12, // 22: denden.change.v1.ChangeService.WriteChange:input_type -> denden.change.v1.WriteChangeRequest
-	13, // 23: denden.change.v1.ChangeService.FixChange:input_type -> denden.change.v1.FixChangeRequest
-	14, // 24: denden.change.v1.ChangeService.NextStep:input_type -> denden.change.v1.NextStepRequest
-	5,  // 25: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
-	7,  // 26: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
-	9,  // 27: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
-	15, // 28: denden.change.v1.ChangeService.DevelopChange:output_type -> denden.change.v1.Developed
-	4,  // 29: denden.change.v1.ChangeService.WriteChange:output_type -> denden.change.v1.Patch
-	4,  // 30: denden.change.v1.ChangeService.FixChange:output_type -> denden.change.v1.Patch
-	15, // 31: denden.change.v1.ChangeService.NextStep:output_type -> denden.change.v1.Developed
-	6,  // 32: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
-	8,  // 33: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
-	10, // 34: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
-	28, // [28:35] is the sub-list for method output_type
-	21, // [21:28] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	6,  // 9: denden.change.v1.PullRequest.head:type_name -> denden.change.v1.Head
+	2,  // 10: denden.change.v1.DevelopChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 11: denden.change.v1.DevelopChangeRequest.last_patch:type_name -> denden.change.v1.Patch
+	8,  // 12: denden.change.v1.DevelopChangeRequest.last_checked:type_name -> denden.change.v1.Checked
+	2,  // 13: denden.change.v1.WriteChangeRequest.request:type_name -> denden.change.v1.ChangeRequest
+	4,  // 14: denden.change.v1.FixChangeRequest.patch:type_name -> denden.change.v1.Patch
+	8,  // 15: denden.change.v1.FixChangeRequest.checked:type_name -> denden.change.v1.Checked
+	11, // 16: denden.change.v1.NextStepRequest.develop:type_name -> denden.change.v1.DevelopChangeRequest
+	4,  // 17: denden.change.v1.NextStepRequest.patch:type_name -> denden.change.v1.Patch
+	8,  // 18: denden.change.v1.NextStepRequest.checked:type_name -> denden.change.v1.Checked
+	8,  // 19: denden.change.v1.Developed.checked:type_name -> denden.change.v1.Checked
+	10, // 20: denden.change.v1.Developed.pull_request:type_name -> denden.change.v1.PullRequest
+	1,  // 21: denden.change.v1.Developed.stopped:type_name -> denden.change.v1.Developed.Stopped
+	11, // 22: denden.change.v1.ChangeService.DevelopChange:input_type -> denden.change.v1.DevelopChangeRequest
+	12, // 23: denden.change.v1.ChangeService.WriteChange:input_type -> denden.change.v1.WriteChangeRequest
+	13, // 24: denden.change.v1.ChangeService.FixChange:input_type -> denden.change.v1.FixChangeRequest
+	14, // 25: denden.change.v1.ChangeService.NextStep:input_type -> denden.change.v1.NextStepRequest
+	5,  // 26: denden.change.v1.ChangeService.PublishChange:input_type -> denden.change.v1.PublishChangeRequest
+	7,  // 27: denden.change.v1.ChangeService.CheckChange:input_type -> denden.change.v1.CheckChangeRequest
+	9,  // 28: denden.change.v1.ChangeService.OpenChange:input_type -> denden.change.v1.OpenChangeRequest
+	15, // 29: denden.change.v1.ChangeService.DevelopChange:output_type -> denden.change.v1.Developed
+	4,  // 30: denden.change.v1.ChangeService.WriteChange:output_type -> denden.change.v1.Patch
+	4,  // 31: denden.change.v1.ChangeService.FixChange:output_type -> denden.change.v1.Patch
+	15, // 32: denden.change.v1.ChangeService.NextStep:output_type -> denden.change.v1.Developed
+	6,  // 33: denden.change.v1.ChangeService.PublishChange:output_type -> denden.change.v1.Head
+	8,  // 34: denden.change.v1.ChangeService.CheckChange:output_type -> denden.change.v1.Checked
+	10, // 35: denden.change.v1.ChangeService.OpenChange:output_type -> denden.change.v1.PullRequest
+	29, // [29:36] is the sub-list for method output_type
+	22, // [22:29] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_denden_change_v1_change_proto_init() }

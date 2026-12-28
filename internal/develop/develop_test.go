@@ -1,7 +1,6 @@
 package develop_test
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -57,12 +56,12 @@ type team struct {
 // patch is a change that adds a file which holds the given text.
 func patch(text string) *changev1.Patch {
 	diff := "diff --git a/docs/a.md b/docs/a.md\nnew file mode 100644\n--- /dev/null\n+++ b/docs/a.md\n@@ -0,0 +1 @@\n+" + text + "\n"
-	return &changev1.Patch{Request: request(), Diff: []byte(diff), Title: "Do it", Explanation: "Because."}
+	return &changev1.Patch{Request: request(), Diff: diff, Title: "Do it", Explanation: "Because."}
 }
 
 // text returns what the file of a patch holds.
 func text(p *changev1.Patch) string {
-	return strings.TrimSpace(string(p.Diff[bytes.LastIndexByte(p.Diff, '+')+1:]))
+	return strings.TrimSpace(p.Diff[strings.LastIndexByte(p.Diff, '+')+1:])
 }
 
 func (s *team) implementations() []work.Implementation {
@@ -103,7 +102,7 @@ func (s *team) implementations() []work.Implementation {
 			if text(in.Patch) != in.Checked.Head.Repository.Commit {
 				return work.Result[*changev1.PullRequest]{}, errors.New("the verdict is about another patch")
 			}
-			return work.Return(&changev1.PullRequest{Number: 7})
+			return work.Return(&changev1.PullRequest{Number: 7, Head: in.Checked.Head})
 		}))
 }
 
@@ -255,16 +254,17 @@ func TestAPatchMustAnswerItsRequest(t *testing.T) {
 		change func(*changev1.Patch)
 		want   string
 	}{
-		"good":                 {func(*changev1.Patch) {}, ""},
-		"a wider permission":   {func(p *changev1.Patch) { p.Request.MayChange = append(p.Request.MayChange, "b_test.go") }, "another request"},
-		"no request":           {func(p *changev1.Patch) { p.Request = nil }, "another request"},
-		"no change":            {func(p *changev1.Patch) { p.Diff = nil }, "changes nothing"},
-		"too large":            {func(p *changev1.Patch) { p.Diff = make([]byte, 256<<10+1) }, "takes more than"},
-		"as large as allowed":  {func(p *changev1.Patch) { p.Diff = append(p.Diff, make([]byte, 256<<10-len(p.Diff))...) }, ""},
-		"no title":             {func(p *changev1.Patch) { p.Title = "" }, "a title and an explanation"},
-		"a title of two lines": {func(p *changev1.Patch) { p.Title = "a\nb" }, "longer than a line"},
+		"good":                   {func(*changev1.Patch) {}, ""},
+		"a wider permission":     {func(p *changev1.Patch) { p.Request.MayChange = append(p.Request.MayChange, "b_test.go") }, "another request"},
+		"no request":             {func(p *changev1.Patch) { p.Request = nil }, "another request"},
+		"bytes that are no text": {func(p *changev1.Patch) { p.Diff += "\xff" }, "not text in UTF-8"},
+		"no change":              {func(p *changev1.Patch) { p.Diff = "" }, "changes nothing"},
+		"too large":              {func(p *changev1.Patch) { p.Diff = strings.Repeat("x", 256<<10+1) }, "takes more than"},
+		"as large as allowed":    {func(p *changev1.Patch) { p.Diff += strings.Repeat("x", 256<<10-len(p.Diff)) }, ""},
+		"no title":               {func(p *changev1.Patch) { p.Title = "" }, "a title and an explanation"},
+		"a title of two lines":   {func(p *changev1.Patch) { p.Title = "a\nb" }, "longer than a line"},
 		"a file it may not change": {
-			func(p *changev1.Patch) { p.Diff = bytes.ReplaceAll(p.Diff, []byte("docs/a.md"), []byte("Makefile")) }, "is not under cmd/",
+			func(p *changev1.Patch) { p.Diff = strings.ReplaceAll(p.Diff, "docs/a.md", "Makefile") }, "is not under cmd/",
 		},
 		"no explanation": {func(p *changev1.Patch) { p.Explanation = "" }, "a title and an explanation"},
 	} {
@@ -279,7 +279,9 @@ func TestAPatchMustAnswerItsRequest(t *testing.T) {
 }
 
 func TestAnEndMustFitItsRequest(t *testing.T) {
-	pull := &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: 7}}
+	pull := &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: 7, Head: &changev1.Head{
+		Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: "base",
+	}}}
 	stop := &changev1.Developed_Stopped_{Stopped: roundLimit}
 	for name, test := range map[string]struct {
 		change func(*changev1.Developed)
@@ -291,6 +293,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		"another base":               {func(d *changev1.Developed) { d.Checked.Head.Base = "other" }, "not for this repository"},
 		"no more rounds than before": {func(d *changev1.Developed) { d.Rounds = 1 }, "cannot have taken 1 rounds"},
 		"more rounds than allowed":   {func(d *changev1.Developed) { d.Rounds = 4 }, "cannot have taken 4 rounds"},
+		"opened for another head":    {func(d *changev1.Developed) { d.Checked.Head.Repository.Commit = "d3" }, "for another head"},
 		"passed and stopped":         {func(d *changev1.Developed) { d.End = stop }, "if, and only if"},
 		"failed and opened":          {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, pull }, "if, and only if"},
 		"no reason":                  {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, nil }, "why it stopped"},

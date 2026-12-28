@@ -99,7 +99,7 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
-	if bytes.Equal(patch.Diff, in.Patch.GetDiff()) {
+	if patch.Diff == in.Patch.GetDiff() {
 		return work.Return(in.Patch)
 	}
 	return work.Return(patch)
@@ -144,7 +144,7 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 		return nil, err
 	}
 	patch = &changev1.Patch{
-		Request: request, Diff: diff,
+		Request: request, Diff: string(diff),
 		Title: strings.Join(strings.Fields(answer.Title), " "), Explanation: strings.TrimSpace(answer.Explanation),
 	}
 	if w.Login != "" && strings.Contains(patch.Title+patch.Explanation, w.Login) {

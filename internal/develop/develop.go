@@ -4,11 +4,11 @@
 package develop
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
 
@@ -61,6 +61,8 @@ func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 		return errors.New("the patch is for another request")
 	case len(patch.Diff) == 0:
 		return errors.New("the patch changes nothing")
+	case !utf8.ValidString(patch.Diff):
+		return errors.New("the patch is not text in UTF-8")
 	case len(patch.Diff) > maxDiff:
 		return fmt.Errorf("the patch takes more than %d bytes", maxDiff)
 	case patch.Title == "" || patch.Explanation == "":
@@ -68,7 +70,7 @@ func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 	case strings.ContainsAny(patch.Title, "\r\n"):
 		return errors.New("the title of the patch is longer than a line")
 	}
-	return workspace.CheckPatch(patch.Diff, request.GetMayChange())
+	return workspace.CheckPatch([]byte(patch.Diff), request.GetMayChange())
 }
 
 // ending checks that the end is about the request, and that only a head that
@@ -83,6 +85,8 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 		return fmt.Errorf("it cannot have taken %d rounds", out.Rounds)
 	case passed != (out.GetPullRequest() != nil):
 		return errors.New("a head has a pull request if, and only if, it passed the check")
+	case passed && !proto.Equal(out.GetPullRequest().Head, head):
+		return errors.New("the pull request is for another head")
 	case !passed && out.GetStopped() == changev1.Developed_STOPPED_UNSPECIFIED:
 		return errors.New("it must say why it stopped")
 	}
@@ -152,7 +156,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			return work.Result[*changev1.Developed]{}, err
 		}
 		end.End = &changev1.Developed_PullRequest{PullRequest: pull}
-	case in.Develop.GetLastPatch() != nil && bytes.Equal(in.Develop.LastPatch.Diff, in.Patch.GetDiff()):
+	case in.Develop.GetLastPatch() != nil && in.Develop.LastPatch.Diff == in.Patch.GetDiff():
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}
 	case finished >= rounds(in.Develop):
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
