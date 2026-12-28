@@ -19,6 +19,7 @@ import (
 
 	// The server can check only values and contracts whose types it was built
 	// with.
+	_ "github.com/davecarr1024/denden/gen/denden/change/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"

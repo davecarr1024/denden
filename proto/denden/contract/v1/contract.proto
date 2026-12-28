@@ -28,4 +28,7 @@ enum Effect {
   EFFECT_READ_NETWORK = 1;
   EFFECT_SPEND_MONEY = 2;
   EFFECT_WRITE_KNOWLEDGE = 3;
+  // The implementation may make branches and pull requests on GitHub. It may
+  // never write to main.
+  EFFECT_PUBLISH_CHANGE = 4;
 }
