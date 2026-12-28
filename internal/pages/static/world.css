@@ -26,7 +26,10 @@ body:has(.world) { max-width: none; }
 .region h2 { position: absolute; z-index: 1; display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .region h2 a { overflow: hidden; text-overflow: ellipsis; }
 .region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
-/* The name gives way to it, and it is read also when zoomed out. */
+/* The name and the counts give way to it, and it is read also when zoomed out.
+   In a request too narrow for it, it runs past the edge and is not cut off. */
+.region h2:has(.left-out) { overflow: visible; }
+.region h2:has(.left-out) .counts { overflow: hidden; }
 .region .left-out { flex: none; font-size: .85em; font-weight: 500; color: var(--quiet); }
 .region.alone h2 { width: 1px; height: 1px; opacity: 0; }
 .region[data-ended] .point { filter: saturate(.45); opacity: .75; }
