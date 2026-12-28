@@ -84,6 +84,12 @@ type blob struct {
 	size     int64
 }
 
+// Files returns the path of every file of the base or the head commit, in order.
+func (w *Workspace) Files(ctx context.Context, commit string) ([]string, error) {
+	blobs, err := w.list(ctx, commit)
+	return slices.Sorted(maps.Keys(blobs)), err
+}
+
 // list returns everything that a commit or tree holds, by path, and refuses
 // one with too many files or bytes.
 func (w *Workspace) list(ctx context.Context, tree string) (map[string]blob, error) {

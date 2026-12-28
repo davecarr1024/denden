@@ -1,0 +1,157 @@
+syntax = "proto3";
+
+package denden.proposal.v1;
+
+import "denden/change/v1/change.proto";
+import "denden/contract/v1/contract.proto";
+import "denden/decision/v1/decision.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/proposal/v1;proposalv1";
+
+// ProposalService holds the contracts of a new feature that nobody has decided on
+// yet: Denden proposes it, and talks about it with a person until that says yes
+// or no.
+service ProposalService {
+  // Propose has one feature proposed, and ends with what the person decided. It
+  // starts nothing of what is proposed.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Propose(ProposeRequest) returns (Decided) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // GatherProject reads what is asked for of a project at one commit. It prepares
+  // nothing, so that whoever needs it for another reader can use it as well.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc GatherProject(GatherProjectRequest) returns (Project) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // DraftProposal writes a proposal for a project, or another one after what the
+  // person said to the last.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc DraftProposal(DraftProposalRequest) returns (Proposal) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // BriefProposal prepares a proposal for the person who decides on it.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc BriefProposal(BriefProposalRequest) returns (denden.decision.v1.Brief) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+  // FollowUp does what the person's response asks for: it ends with a yes or no,
+  // asks again later, or has the proposal written anew and asks about that.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc FollowUp(FollowUpRequest) returns (Decided) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+}
+
+message ProposeRequest {
+  denden.change.v1.Repository repository = 1;
+  // What the proposal is to be about. It may be empty.
+  string wish = 2;
+}
+
+message GatherProjectRequest {
+  denden.change.v1.Repository repository = 1;
+  // The documents to read. One that is not there is left out.
+  repeated string documents = 2;
+}
+
+message Project {
+  denden.change.v1.Repository repository = 1;
+  repeated Document documents = 2;
+  // The paths of all its files.
+  repeated string files = 3;
+}
+
+message Document {
+  string path = 1;
+  string text = 2;
+}
+
+message DraftProposalRequest {
+  Project project = 1;
+  // What was proposed before, and what the person said to it.
+  repeated Turn earlier = 2;
+  // As in ProposeRequest.
+  string wish = 3;
+}
+
+message Turn {
+  Proposal proposal = 1;
+  string said = 2;
+}
+
+// Proposal is written for someone who has not followed the work.
+message Proposal {
+  string title = 1;
+  // What the person gets who says yes.
+  string gain = 2;
+  // Why this comes before anything else.
+  string reason = 3;
+  // What it costs or puts at risk, and what speaks against it.
+  string drawback = 4;
+  denden.decision.v1.Level risk = 5;
+  // What the person has to do by hand. It may be empty.
+  string by_hand = 6;
+  // How it works once it is there.
+  repeated denden.decision.v1.Stage stages = 7;
+  // The changes that carry it out, in order.
+  repeated Step steps = 8;
+  // Files of the project that tell more.
+  repeated string sources = 9;
+  // An answer to what the person said last, if anything.
+  string reply = 10;
+  // The most that each step may count, in dollars. A model does not choose it.
+  int32 step_cap = 11;
+}
+
+// Step is one change, as it is asked for.
+message Step {
+  string title = 1;
+  string text = 2;
+  // As in denden.change.v1.ChangeRequest.
+  repeated string may_change = 3;
+}
+
+message BriefProposalRequest {
+  denden.change.v1.Repository repository = 1;
+  Proposal proposal = 2;
+}
+
+message FollowUpRequest {
+  ProposeRequest request = 1;
+  repeated Turn earlier = 2;
+  // How often the person was asked.
+  int32 asked = 3;
+  // What the person was asked about last, and the response to it.
+  Proposal proposal = 4;
+  denden.decision.v1.Response response = 5;
+}
+
+message Decided {
+  bool approved = 1;
+  // What the person added, or why there is no answer. It may be empty.
+  string note = 2;
+  // What was decided on.
+  Proposal proposal = 3;
+}

@@ -31,8 +31,10 @@ import (
 	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
 	// Every package under proto/ must be linked in, so that its contracts are seen.
 	_ "github.com/davecarr1024/denden/gen/denden/change/v1"
+	_ "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	_ "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/review/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/task/v1"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"

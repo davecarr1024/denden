@@ -26,7 +26,7 @@ func TestWhatIsOrdinary(t *testing.T) {
 		"docs/a.md": true, "internal/pages/a.go": true, "README.md": true,
 		"README.md.go": false, "cmd/a.go": false, "other/docs/a.md": false,
 		// Whatever the setting lists, these are not.
-		"docs/design.md": false, "internal/publish/land.go": false, "internal/task/task.go": false, "internal/authority/a.go": false,
+		"docs/design.md": false, "internal/publish/land.go": false, "internal/task/task.go": false, "internal/authority/a.go": false, "internal/decision/a.go": false, "internal/propose/a.go": false,
 	} {
 		if s.ordinary(name) != want {
 			t.Errorf("%s is ordinary: %t, want %t", name, !want, want)
