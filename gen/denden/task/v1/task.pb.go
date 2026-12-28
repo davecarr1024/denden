@@ -639,7 +639,10 @@ type Attempt struct {
 	Usage *Usage `protobuf:"bytes,11,opt,name=usage,proto3" json:"usage,omitempty"`
 	// Identifies the FinishRequest that ended the attempt, so that a worker whose
 	// answer was lost can repeat it.
-	FinishedBy    []byte `protobuf:"bytes,12,opt,name=finished_by,json=finishedBy,proto3" json:"finished_by,omitempty"`
+	FinishedBy []byte `protobuf:"bytes,12,opt,name=finished_by,json=finishedBy,proto3" json:"finished_by,omitempty"`
+	// The matching retirement this attempt saw when it started. Zero means it
+	// saw none, also for attempts recorded before this field existed.
+	RetiredView   int64 `protobuf:"varint,13,opt,name=retired_view,json=retiredView,proto3" json:"retired_view,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -756,6 +759,13 @@ func (x *Attempt) GetFinishedBy() []byte {
 		return x.FinishedBy
 	}
 	return nil
+}
+
+func (x *Attempt) GetRetiredView() int64 {
+	if x != nil {
+		return x.RetiredView
+	}
+	return 0
 }
 
 type Usage struct {
@@ -1398,7 +1408,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\x9b\x04\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xbe\x04\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1414,7 +1424,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	" \x01(\x03R\x14reservedMicrodollars\x12+\n" +
 	"\x05usage\x18\v \x01(\v2\x15.denden.task.v1.UsageR\x05usage\x12\x1f\n" +
 	"\vfinished_by\x18\f \x01(\fR\n" +
-	"finishedBy\"s\n" +
+	"finishedBy\x12!\n" +
+	"\fretired_view\x18\r \x01(\x03R\vretiredView\"s\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +

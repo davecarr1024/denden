@@ -270,10 +270,14 @@ When a task succeeds, directly or through a handoff, and its contract allows
 reuse, its value is stored as a view. The rules only say which tasks succeeded;
 the scheduler stores the views in the same transaction. If two tasks answer the
 same question at the same time, each keeps its own value, because both fulfil the
-contract, and later tasks reuse the one that was stored first. A value is not
-stored if a matching view was retired after the attempt began, because the same
-fault may be in both. The transition that makes a task Ready names a
-retired view, if there was one.
+contract, and later tasks reuse the one that was stored first.
+
+Each attempt records the latest matching retirement it can see when a worker
+claims the task or a person answers it. The scheduler stores a
+new view only if that retirement still matches when it writes. The same fault
+may be in both values, so a retirement that commits during the work rules out
+reuse even if its recorded time is earlier. A retry looks again. The transition
+that makes a task Ready names a retired view, if there was one.
 
 ## Tasks: Execution Rules
 

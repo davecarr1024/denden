@@ -340,12 +340,21 @@ func (c Claim) apply(s *step) error {
 	attempt := &taskv1.Attempt{
 		Number: int32(len(task.Attempts) + 1), Worker: c.Worker,
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
-		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(),
+		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(), RetiredView: s.retiredView(task),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
 	}
 	task.Attempts = append(task.Attempts, attempt)
 	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
 	return nil
+}
+
+// retiredView looks again at the start of each attempt. A retirement may
+// have committed while the task was ready, or between attempts.
+func (s *step) retiredView(task *taskv1.Task) int64 {
+	if view := s.env.FindView(task.Contract, task.CompleteInput); view != nil && view.Retired {
+		return view.ID
+	}
+	return 0
 }
 
 // Renew extends the lease of an active attempt.
@@ -549,6 +558,7 @@ func (c Answer) apply(s *step) error {
 	task.Attempts = append(task.Attempts, &taskv1.Attempt{
 		Number: 1, Worker: c.By, Implementation: "person", ImplementationVersion: "1",
 		State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, StartedAt: s.now(), EndedAt: s.now(),
+		RetiredView: s.retiredView(task),
 	})
 	s.succeed(task, value, "answered by %s", c.By)
 	return nil
