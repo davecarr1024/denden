@@ -45,7 +45,7 @@ type terminal struct {
 // open returns a terminal connected to a server that has no workers.
 func open(t *testing.T) *terminal {
 	t.Helper()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Choose.Name})
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: drift.Choose.Name, config.MonthlyBudget: "100"})
 	github := drifttest.New(t, map[string]drifttest.Files{
 		"dave/record@" + newest: {"projects.md": "# Future designs\n\n- planes: fold paper\n"},
 		"dave/planes@" + newest: {"plane.py": "", "test_plane.py": ""},

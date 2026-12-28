@@ -54,6 +54,22 @@ const (
 	GitHubInstallation = "DENDEN_GITHUB_INSTALLATION_ID"
 	// GitHubKeyFile names the file that holds the App's private key.
 	GitHubKeyFile = "DENDEN_GITHUB_KEY_FILE"
+
+	// ClaudeQuota names the plan that Claude Code's login draws on, such as
+	// claude-plan, if it bills no money. Without it, answers count as billed.
+	ClaudeQuota = "DENDEN_CLAUDE_QUOTA"
+	// MonthlyBudget names the most that all requests together may spend in a
+	// calendar month, in dollars. Without it, no paid attempt starts.
+	MonthlyBudget = "DENDEN_MONTHLY_BUDGET"
+	// CodexPlanCeiling names how much of the ChatGPT plan Denden may use in each
+	// of its windows, in percent.
+	CodexPlanCeiling = "DENDEN_CODEX_PLAN_CEILING"
+	// DefaultPlanCeiling is how much of a plan Denden uses in each of its windows
+	// unless told otherwise, in percent.
+	DefaultPlanCeiling = 80
+	// MaxPlanCeiling is the highest ceiling that may be set, so that one answer
+	// can overshoot and the owner of the plan still has some of it left.
+	MaxPlanCeiling = 90
 	// Person names whoever answers questions. By default it is the user who
 	// runs the command.
 	Person = "DENDEN_PERSON"
@@ -75,6 +91,7 @@ const (
 	defaultClaudeBudget = "0.50"
 	minClaudeBudget     = 0.01 // dollars; less than this does not buy one reply
 	maxClaudeBudget     = 100  // dollars
+	maxMonthlyBudget    = 1e6  // dollars; more is surely a mistake
 )
 
 // Config holds the settings of a Denden server.
@@ -86,6 +103,8 @@ type Config struct {
 	Command        string
 	HumanContracts []string
 	Lease          time.Duration
+	// MonthlyBudget is in millionths of a dollar.
+	MonthlyBudget int64
 }
 
 // Worker holds the settings of a Denden worker.
@@ -96,6 +115,9 @@ type Worker struct {
 	ClaudeModel string
 	// ClaudeBudget is in millionths of a dollar.
 	ClaudeBudget int64
+	ClaudeQuota  string
+	// CodexPlanCeiling is in percent.
+	CodexPlanCeiling int
 }
 
 // Publisher holds the settings of the worker that writes to GitHub.
@@ -199,10 +221,16 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	if err != nil || !(dollars >= minClaudeBudget && dollars <= maxClaudeBudget) {
 		return Worker{}, fmt.Errorf("%s must be a number of dollars from %.2f to %d, not %q", ClaudeBudget, minClaudeBudget, maxClaudeBudget, budget)
 	}
+	ceiling, err := planCeiling(getenv, CodexPlanCeiling)
+	if err != nil {
+		return Worker{}, err
+	}
 	w := Worker{
 		ServerURL: server, Name: getenv(WorkerName),
 		Compare:     cmp.Or(getenv(Compare), defaultCompare),
 		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: int64(math.Round(dollars * 1e6)),
+		ClaudeQuota:      getenv(ClaudeQuota),
+		CodexPlanCeiling: ceiling,
 	}
 	if w.Name != "" {
 		return w, nil
@@ -210,6 +238,16 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	host, err := os.Hostname()
 	w.Name = host
 	return w, err
+}
+
+// planCeiling reads how much of a plan may be used, in percent.
+func planCeiling(getenv func(string) string, name string) (int, error) {
+	value := cmp.Or(getenv(name), strconv.Itoa(DefaultPlanCeiling))
+	percent, err := strconv.Atoi(value)
+	if err != nil || percent < 1 || percent > MaxPlanCeiling {
+		return 0, fmt.Errorf("%s must be a whole number from 1 to %d, not %q", name, MaxPlanCeiling, value)
+	}
+	return percent, nil
 }
 
 // Load reads the configuration through getenv.
@@ -227,11 +265,28 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	monthly, err := loadMonthlyBudget(getenv)
+	if err != nil {
+		return Config{}, err
+	}
 	return Config{
-		Instance:    getenv(Instance),
-		DatabaseURL: databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
+		MonthlyBudget: monthly,
+		Instance:      getenv(Instance),
+		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), HumanContracts: list(getenv(HumanContracts)),
 	}, nil
+}
+
+func loadMonthlyBudget(getenv func(string) string) (int64, error) {
+	text := getenv(MonthlyBudget)
+	if text == "" {
+		return 0, nil
+	}
+	dollars, err := strconv.ParseFloat(text, 64)
+	if err != nil || !(dollars >= 0 && dollars <= maxMonthlyBudget) {
+		return 0, fmt.Errorf("%s must be a number of dollars from 0 to %.0f, not %q", MonthlyBudget, maxMonthlyBudget, text)
+	}
+	return int64(math.Round(dollars * 1e6)), nil
 }
 
 func list(text string) []string {

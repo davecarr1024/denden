@@ -306,7 +306,21 @@ view, if there was one.
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
   cap.
-- **No spending by default.** The cap is zero unless I set one.
+- **Monthly budget.** All root tasks also share a budget for each calendar month
+  in UTC, set on the server with `DENDEN_MONTHLY_BUDGET`. A claim of a billed
+  attempt must fit under it too. It counts what running attempts reserved or
+  have already reported, costs reported this month, and the reservations of
+  attempts that ended this month without a report. Such claims take turns across
+  all servers, so two cannot both take the last of it. A task over the budget
+  stays Ready, held by the monthly budget. A server that does not know the
+  budget does not enforce it.
+- **Plan quotas.** An attempt that draws on a plan with a fixed price names it.
+  It bills no money, so the monthly budget leaves it out, although its
+  provider's estimate still counts against the request's cap, as a limit on
+  effort. The server cannot verify this: it believes what the worker says, so
+  the monthly budget is only as firm as the workers' settings.
+- **No spending by default.** The cap is zero unless I set one, and without a
+  monthly budget no billed attempt starts.
 - **Subscription limits.** A subscription has usage limits instead of a price
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on
@@ -509,7 +523,8 @@ API keys instead. Other providers are other implementations of the same
 contracts.
 
 **Asking a model.** Every implementation that uses a model asks it through one
-small interface, in `internal/model`, which the Claude Code program satisfies.
+small interface, in `internal/model`, which the Claude Code program and the
+Codex program satisfy.
 A question has a JSON schema, and the output is read as a typed value. An answer
 also names the models that gave it, as reported, and says what it cost, if that
 is known, also when it comes with an error. Both are recorded before anything
@@ -523,6 +538,25 @@ directory. It then has tools to read, search, and write there, in its restricted
 mode, and none that runs a program or reaches the network. Nothing uses this yet.
 What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
+
+**Codex** runs under the operator's ChatGPT plan and only answers questions. Its
+tools that run programs, reach the network, or start other agents are turned off,
+and its sandbox lets it write nothing. It reports tokens and no price or model
+name, so an answer counts against a task's cap as a fixed charge, not as a
+measured cost. No worker asks it yet, and no live answer of it has been seen: it
+is tested with output that the real program printed for made-up answers. OpenAI
+[recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+and describes a plan login as an advanced workflow for trusted, private runners.
+The login is never put in this repository or in GitHub's checks.
+
+**The plan ceiling.** A plan is shared with its owner's other work, so before
+Codex is asked, its program is asked how full each window of the plan is, which
+uses none of it. At the ceiling, 80% unless a worker is given another and never
+above 90%, the task waits until the window resets, and the plan is read again at
+least every hour. It also waits if the program cannot say how full a window is.
+One answer can still pass the ceiling after the check. The worker setting
+`DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a worker
+asks Codex.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves

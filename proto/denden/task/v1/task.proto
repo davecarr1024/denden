@@ -46,6 +46,11 @@ message Task {
   // is left of the cap. Zero if there is none, if there is enough left again, or
   // if the task is not ready.
   int64 unaffordable_microdollars = 18;
+  // The lowest price of an attempt that was refused because it was more than
+  // what is left of the budget that all tasks share for the calendar month.
+  // Zero if there is none, if there is enough left again, or if the task is not
+  // ready.
+  int64 monthly_held_microdollars = 19;
 }
 
 // Binding fills one field of a task's input with the value of a sibling.
@@ -130,6 +135,9 @@ message Attempt {
   // them, whatever the outcome and the cost. A name that ends in a date
   // identifies a snapshot of a model. Any other may be an alias.
   repeated string models = 16;
+  // What Offer.quota said when the attempt was claimed. Empty means that the
+  // attempt is billed in money.
+  string quota = 17;
 }
 
 enum AttemptState {
@@ -173,6 +181,11 @@ message Offer {
   int64 max_microdollars = 5;
   // What Attempt.build records.
   string build = 6;
+  // Names the plan with a fixed price whose limits the attempt draws on, such
+  // as "claude-plan". Such an attempt bills no money, so it does not count
+  // against the monthly budget, although it counts against its request's cap.
+  // Empty means that the attempt is billed.
+  string quota = 7;
 }
 
 message SubmitRequest {

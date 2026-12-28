@@ -244,6 +244,10 @@ matters. A second provider reviews. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`. The rounds show on the
 task page and in the world. The known cases grow from real findings.
 
+**Brought forward,** for my ChatGPT plan: Codex [can already be
+asked](design.md#first-model-provider), and stops at a ceiling of the plan. No
+worker asks it yet.
+
 *Proof:*
 
 - A new request reaches its first review and a ready pull request, with no pull

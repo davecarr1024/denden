@@ -33,6 +33,8 @@ type Service struct {
 	log   *slog.Logger
 	lease time.Duration
 	human func(contract string) bool
+	// monthlyBudget is what all trees together may spend in a calendar month.
+	monthlyBudget int64
 }
 
 // Options are the scheduler's settings.
@@ -41,11 +43,14 @@ type Options struct {
 	Lease time.Duration
 	// Human reports whether a contract is fulfilled by a person.
 	Human func(contract string) bool
+	// MonthlyBudget is the most that all tasks together may spend in a calendar
+	// month, in millionths of a dollar. Zero allows no paid attempt.
+	MonthlyBudget int64
 }
 
 // NewService returns a scheduler that stores its tasks through pool.
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
-	return &Service{pool: pool, log: log, lease: options.Lease, human: options.Human}
+	return &Service{pool: pool, log: log, lease: options.Lease, human: options.Human, monthlyBudget: options.MonthlyBudget}
 }
 
 // do applies a command and turns failures into errors for the caller.
@@ -137,7 +142,11 @@ func (s *Service) load(ctx context.Context, action, which, id string, args ...an
 		if err == nil {
 			tasks, err = loadTasks(ctx, tx, which, append([]any{id}, args...)...)
 		}
-		explain(tasks, stalled)
+		var left int64
+		if err == nil {
+			left, err = s.monthLeft(ctx, tx, tasks, readAt)
+		}
+		explain(tasks, stalled, left)
 		return err
 	})
 	if err != nil {
@@ -146,14 +155,27 @@ func (s *Service) load(ctx context.Context, action, which, id string, args ...an
 	return tasks, timestamppb.New(readAt), nil
 }
 
+// monthLeft returns what is left of the month's budget, if any of the tasks was
+// held by it, because only then does it matter.
+func (s *Service) monthLeft(ctx context.Context, tx pgx.Tx, tasks []*taskv1.Task, now time.Time) (int64, error) {
+	if s.monthlyBudget == 0 || !slices.ContainsFunc(tasks, func(t *taskv1.Task) bool { return t.MonthlyHeldMicrodollars > 0 }) {
+		return 0, nil
+	}
+	spent, err := committedSince(ctx, tx, "", task.MonthStart(now))
+	return s.monthlyBudget - spent, err
+}
+
 // explain fills in what readers may know about why tasks wait, and leaves out
 // what is no longer true because a server without the field moved a task on.
-func explain(tasks []*taskv1.Task, stalled []string) {
+func explain(tasks []*taskv1.Task, stalled []string, monthLeft int64) {
 	for _, t := range tasks {
 		t.Stalled = slices.Contains(stalled, t.Id)
 		if t.State != taskv1.State_STATE_READY {
-			t.UnaffordableMicrodollars = 0
+			t.UnaffordableMicrodollars, t.MonthlyHeldMicrodollars = 0, 0
 			continue
+		}
+		if t.MonthlyHeldMicrodollars <= monthLeft {
+			t.MonthlyHeldMicrodollars = 0 // A new month, or a higher budget.
 		}
 		// This server can neither hand out such a task nor accept an answer to it.
 		known, err := contract.Find(t.Contract)
@@ -202,7 +224,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	for _, offer := range req.Msg.Offers {
 		contracts, versions = append(contracts, offer.Contract), append(versions, offer.ContractVersion)
 		// A view of the value will name the implementation.
-		texts = append(texts, offer.Contract, offer.Implementation, offer.ImplementationVersion)
+		texts = append(texts, offer.Contract, offer.Implementation, offer.ImplementationVersion, offer.Quota)
 	}
 	if err := value.CheckText("the offer", texts...); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
