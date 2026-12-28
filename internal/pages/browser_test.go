@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
@@ -24,6 +25,7 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+	"github.com/davecarr1024/denden/internal/view"
 )
 
 const (
@@ -39,20 +41,27 @@ type site struct {
 	*httptest.Server
 	t      *testing.T
 	tasks  *scheduler.Service
+	items  *knowledge.Service
+	views  *view.Service
 	broken atomic.Bool // Whether the server answers only with errors.
 	slow   atomic.Bool // Whether the script arrives late. After it, no page answers.
 
 	hanging atomic.Bool
 
 	scriptless atomic.Bool // Whether scripts cannot be had.
+
+	person atomic.Value // A contract that a person fulfils too, besides Review.
 }
 
 func newSite(t *testing.T, lease time.Duration) *site {
 	t.Helper()
 	log := (&servertest.Logs{}).Logger()
-	tasks := scheduler.NewService(dbtest.New(t), log, scheduler.Options{Lease: lease, Human: func(name string) bool { return name == review }})
-	s := &site{t: t, tasks: tasks}
-	handler := pages.Handler(tasks, "scripts/denden", "", log)
+	pool := dbtest.New(t)
+	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
+	s := &site{t: t, items: items, views: views}
+	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, Human: func(name string) bool { return name == review || name == s.person.Load() }})
+	s.tasks = tasks
+	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views}, "scripts/denden", "", log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)

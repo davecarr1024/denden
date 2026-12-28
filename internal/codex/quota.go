@@ -16,6 +16,9 @@ import (
 // quotaLimit is how long the program may take to say how full the plan is.
 const quotaLimit = time.Minute
 
+// replyLimit is how many bytes of the server's replies are read.
+const replyLimit = 4 << 20
+
 // readQuota asks the program's app server how full the plan is. It asks no
 // model, so it uses none of the plan.
 const readQuota = `{"id":1,"method":"initialize","params":{"clientInfo":{"name":"denden","version":"1"}}}
@@ -90,8 +93,8 @@ func (c CLI) askAppServer(ctx context.Context) (reply, error) {
 	defer func() { stop(); _ = command.Wait() }()
 	// A program that ends before it reads this gives no answer, which says enough.
 	_, _ = io.WriteString(input, readQuota)
-	lines := bufio.NewScanner(io.LimitReader(output, outputLimit))
-	lines.Buffer(nil, outputLimit)
+	lines := bufio.NewScanner(io.LimitReader(output, replyLimit))
+	lines.Buffer(nil, replyLimit)
 	for lines.Scan() {
 		var answer reply
 		if json.Unmarshal(lines.Bytes(), &answer) == nil && answer.ID == 2 {

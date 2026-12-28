@@ -103,6 +103,8 @@ func TestOtherRequestsAreChecked(t *testing.T) {
 	expectError(t, err, connect.CodeInvalidArgument, "the reason contains a zero byte")
 	_, err = views.ListViews(t.Context(), connect.NewRequest(&viewv1.ListViewsRequest{Contract: "a\x00"}))
 	expectError(t, err, connect.CodeInvalidArgument, "the contract contains a zero byte")
+	_, err = views.ListViews(t.Context(), connect.NewRequest(&viewv1.ListViewsRequest{Limit: -1}))
+	expectError(t, err, connect.CodeInvalidArgument, "the limit must not be negative")
 }
 
 func TestAnotherContractVersionIsNeverReused(t *testing.T) {

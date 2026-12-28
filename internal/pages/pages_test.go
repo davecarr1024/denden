@@ -1,6 +1,7 @@
 package pages_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -13,8 +14,12 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
@@ -37,7 +42,7 @@ func (f *flaky) call() error {
 }
 
 func (f *flaky) List(_ context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	id := r.Msg.Root
+	id := cmp.Or(r.Msg.Root, "open")
 	switch r.Msg.Progress {
 	case taskv1.Progress_PROGRESS_UNFINISHED:
 		id = "open"
@@ -55,15 +60,59 @@ func (f *flaky) History(context.Context, *connect.Request[taskv1.HistoryRequest]
 	return connect.NewResponse(&taskv1.HistoryResponse{}), f.call()
 }
 
+// stored is a store with one item and one view. A failing call of its tasks,
+// if they are flaky, may be one of its own.
+type stored struct {
+	knowledgev1connect.KnowledgeServiceClient
+	viewv1connect.ViewServiceClient
+	call  func() error
+	views int
+}
+
+func around(tasks taskv1connect.TaskServiceClient) pages.API {
+	s := stored{call: func() error { return nil }, views: 1}
+	if f, ok := tasks.(*flaky); ok {
+		s.call = f.call
+	}
+	return pages.API{Tasks: tasks, Knowledge: s, Views: s}
+}
+
+func (s stored) ListItems(context.Context, *connect.Request[knowledgev1.ListItemsRequest]) (*connect.Response[knowledgev1.ListItemsResponse], error) {
+	return connect.NewResponse(&knowledgev1.ListItemsResponse{Items: []*knowledgev1.VersionSummary{{Ref: &knowledgev1.Ref{Item: "x", Version: 1}}}}), s.call()
+}
+
+func (s stored) GetVersion(context.Context, *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
+	return connect.NewResponse(&knowledgev1.GetVersionResponse{Version: &knowledgev1.Version{Ref: &knowledgev1.Ref{Item: "x", Version: 1}}}), s.call()
+}
+
+func (s stored) ListVersions(context.Context, *connect.Request[knowledgev1.ListVersionsRequest]) (*connect.Response[knowledgev1.ListVersionsResponse], error) {
+	return connect.NewResponse(&knowledgev1.ListVersionsResponse{}), s.call()
+}
+
+func (s stored) ListViews(_ context.Context, r *connect.Request[viewv1.ListViewsRequest]) (*connect.Response[viewv1.ListViewsResponse], error) {
+	response := &viewv1.ListViewsResponse{}
+	for i := range min(s.views, int(r.Msg.Limit)) {
+		response.Views = append(response.Views, &viewv1.ViewSummary{Id: int64(s.views - i)})
+	}
+	return connect.NewResponse(response), s.call()
+}
+
+func (s stored) GetView(context.Context, *connect.Request[viewv1.GetViewRequest]) (*connect.Response[viewv1.GetViewResponse], error) {
+	return connect.NewResponse(&viewv1.GetViewResponse{View: &viewv1.View{}}), s.call()
+}
+
 func open(tasks taskv1connect.TaskServiceClient, path string) (*httptest.ResponseRecorder, *servertest.Logs) {
 	logs, answer := &servertest.Logs{}, httptest.NewRecorder()
-	pages.Handler(tasks, "denden", "Den", logs.Logger()).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, path, nil))
+	pages.Handler(around(tasks), "denden", "Den", logs.Logger()).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, path, nil))
 	return answer, logs
 }
 
 func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
-	for path, calls := range map[string]int{"/": 4, "/task?id=open": 2} {
+	for path, calls := range map[string]int{
+		"/": 6, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
+		"/world": 4, "/world?id=other": 5,
+	} {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
 			want := http.StatusServiceUnavailable
@@ -91,7 +140,10 @@ func TestAPageThatCannotBeWrittenIsLogged(t *testing.T) {
 
 func TestPagesStayAmongThemselves(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/", "/task?id=open", "/static/live.js", "/static/denden.css"} {
+	for _, path := range []string{
+		"/", "/world", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
+		"/static/live.js", "/static/world.js", "/static/world.css", "/static/denden.css",
+	} {
 		answer, _ := open(&flaky{}, path)
 		policy := answer.Header().Get("Content-Security-Policy")
 		for _, rule := range []string{"default-src 'none'", "frame-ancestors 'none'", "form-action 'none'", "script-src 'self'"} {
@@ -104,9 +156,18 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 		}
 	}
 	answer := httptest.NewRecorder()
-	pages.Handler(&flaky{}, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
+	pages.Handler(around(&flaky{}), "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
 	if answer.Code != http.StatusMethodNotAllowed {
 		t.Errorf("a POST gave %d, want it refused", answer.Code)
+	}
+}
+
+func TestTheWorldRefusesWhatIsNotThere(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"/world?id=/x", "/world?id=open/missing", "/world?id=other/missing"} {
+		if answer, _ := open(&flaky{}, path); answer.Code != http.StatusNotFound {
+			t.Errorf("%s = %d, want 404", path, answer.Code)
+		}
 	}
 }
 
@@ -169,7 +230,7 @@ func TestARequestThatEndsMeanwhileIsShownOnceInOrder(t *testing.T) {
 
 func TestAPageForNoTaskIsNotFound(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/task", "/task?id=", "/task?id=/child"} {
+	for _, path := range []string{"/task", "/task?id=", "/task?id=/child", "/item?name=x&version=new", "/view", "/view?id=x"} {
 		if answer, _ := open(&flaky{}, path); answer.Code != http.StatusNotFound {
 			t.Errorf("%s = %d, want 404", path, answer.Code)
 		}

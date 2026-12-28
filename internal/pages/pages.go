@@ -22,8 +22,10 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -31,24 +33,39 @@ import (
 // recentRequests is how many ended requests the overview shows.
 const recentRequests = 10
 
-//go:embed pages.html
-var source string
+//go:embed *.html
+var source embed.FS
 
 //go:embed static
 var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
-	"text": visible, "link": link, "clock": clock, "state": show.StateName, "attempt": attemptName,
-	"commit": show.Commit, "models": show.Models,
-}).Parse(source))
+	"text": visible, "link": link, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName,
+	"commit": show.Commit, "models": show.Models, "owner": task.Owner,
+}).ParseFS(source, "*.html"))
 
-// Handler serves the overview at / and a task at /task?id=ID. The command is how
-// people call this program. The instance names the running copy.
-func Handler(tasks taskv1connect.TaskServiceClient, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{tasks: tasks, command: command, instance: instance, log: log}
+// API is what the pages read.
+type API struct {
+	Tasks     taskv1connect.TaskServiceClient
+	Knowledge knowledgev1connect.KnowledgeServiceClient
+	Views     viewv1connect.ViewServiceClient
+}
+
+// Handler serves the overview at /, a table for each part of Denden, and a page
+// for each task, item, and view. The command is how people call this program. The
+// instance names the running copy.
+func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
+	p := pages{API: api, command: command, instance: instance, log: log}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", p.show(p.overview))
-	mux.HandleFunc("GET /task", p.show(p.task))
+	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
+	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
+	mux.HandleFunc("GET /execution", p.show("page", p.execution))
+	mux.HandleFunc("GET /knowledge", p.show("page", p.knowledge))
+	mux.HandleFunc("GET /views", p.show("page", p.views))
+	mux.HandleFunc("GET /world", p.show("task", p.world))
+	mux.HandleFunc("GET /task", p.show("task", p.task))
+	mux.HandleFunc("GET /item", p.show("item", p.item))
+	mux.HandleFunc("GET /view", p.show("view", p.view))
 	static, _ := fs.Sub(embedded, "static") // The name is part of the program.
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	return guard(mux)
@@ -71,7 +88,7 @@ func guard(next http.Handler) http.Handler {
 }
 
 type pages struct {
-	tasks    taskv1connect.TaskServiceClient
+	API
 	command  string
 	instance string
 	log      *slog.Logger
@@ -88,15 +105,16 @@ type page struct {
 	Problem string
 }
 
-// show writes the page that build returns, or says why there is none.
-func (p pages) show(build func(context.Context, *http.Request) (page, error)) http.HandlerFunc {
+// show writes the page that build returns, or says why there is none. The kind
+// is what the page is about.
+func (p pages) show(kind string, build func(context.Context, *http.Request) (page, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		made, err := build(r.Context(), r)
 		status := http.StatusOK
 		if err != nil {
-			made, status = page{Title: "Not available", Problem: "Denden cannot read its tasks now."}, http.StatusServiceUnavailable
+			made, status = page{Title: "Not available", Problem: "Denden cannot read its records now."}, http.StatusServiceUnavailable
 			if code := connect.CodeOf(err); code == connect.CodeNotFound || code == connect.CodeInvalidArgument {
-				made, status = page{Title: "Not found", Problem: "There is no such task."}, http.StatusNotFound
+				made, status = page{Title: "Not found", Problem: "There is no such " + kind + "."}, http.StatusNotFound
 			}
 		}
 		made.Instance = p.instance
@@ -121,6 +139,10 @@ type node struct {
 	Sign     sign
 	Selected bool
 	Children []*node
+	// Order counts the tasks of a request in the order of submission.
+	Order int
+	// Cost says what the task cost, if it may cost money.
+	Cost string
 }
 
 // request is a root task with everything below it.
@@ -130,40 +152,68 @@ type request struct {
 	Ended bool
 	// Money says what was spent of the cap, if any of it may cost money.
 	Money string
+	// Committed is what was spent or set aside, in millionths of a dollar.
+	Committed int64
+	// All are its tasks, in the order of submission.
+	All []*node
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
+	counts
+}
+
+// counts says how many tasks are at work, wait, or wait for a person.
+type counts struct {
+	Running, Waiting, Asking int
+}
+
+func (c *counts) add(more counts) {
+	c.Running += more.Running
+	c.Waiting += more.Waiting
+	c.Asking += more.Asking
 }
 
 type overview struct {
+	Stats            stats
 	Asks             []*node
 	Unfinished, Done []request
 }
 
 func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
+	made, content, err := p.requests(ctx)
+	if err == nil {
+		err = p.count(ctx, &content.Stats)
+	}
+	made.Name, made.Content = "overview", content
+	return made, err
+}
+
+// requests reads the open requests and those that ended last, and starts the
+// page that shows them.
+func (p pages) requests(ctx context.Context) (page, overview, error) {
 	var content overview
 	unfinished, err := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
 	if err != nil {
-		return page{}, err
+		return page{}, overview{}, err
 	}
 	var open []request
 	for _, root := range unfinished.Tasks {
 		r, _, err := p.request(ctx, root.Id, "")
 		if err != nil {
-			return page{}, err
+			return page{}, overview{}, err
 		}
 		open = append(open, r)
 	}
 	// Asked last, so that it has every request that ended meanwhile, in order.
 	done, err := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: recentRequests})
 	if err != nil {
-		return page{}, err
+		return page{}, overview{}, err
 	}
 	ended := map[string]bool{}
 	for _, root := range done.Tasks {
 		ended[root.Id] = true
 		r, _, err := p.request(ctx, root.Id, "")
 		if err != nil {
-			return page{}, err
+			return page{}, overview{}, err
 		}
 		content.Done = append(content.Done, r)
 	}
@@ -171,17 +221,60 @@ func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 		if !r.Ended && !ended[r.ID] {
 			content.Unfinished = append(content.Unfinished, r)
 			content.Asks = append(content.Asks, r.Asks...)
+			content.Stats.add(r)
 		}
 	}
 	title := "Denden"
 	if n := len(content.Asks); n > 0 {
 		title = fmt.Sprintf("(%d) Denden", n)
 	}
-	return page{Title: title, ReadAt: unfinished.ReadAt, Name: "overview", Content: content}, nil
+	return page{Title: title, ReadAt: unfinished.ReadAt}, content, nil
+}
+
+// world is every request of the overview on one map, the unfinished ones first.
+type world struct {
+	Regions []request
+	Asks    []*node
+	counts
+}
+
+// world also shows the request of the task that the address names, so that it
+// stays when it leaves the overview.
+func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
+	made, shown, err := p.requests(ctx)
+	if err != nil {
+		return page{}, err
+	}
+	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done), Asks: shown.Asks}
+	if id := r.URL.Query().Get("id"); id != "" {
+		root := task.Root(id)
+		if root == "" { // The API would list every root.
+			return page{}, connect.NewError(connect.CodeNotFound, errors.New("no request was named"))
+		}
+		i := slices.IndexFunc(content.Regions, func(region request) bool { return region.ID == root })
+		if i < 0 {
+			older, _, err := p.request(ctx, root, id)
+			if err != nil {
+				return page{}, err
+			}
+			i, content.Regions = len(content.Regions), append(content.Regions, older)
+		}
+		selected := find(content.Regions[i].Root, id)
+		if selected == nil {
+			return page{}, connect.NewError(connect.CodeNotFound, errors.New("no such task"))
+		}
+		selected.Selected = true
+	}
+	for _, region := range content.Regions {
+		content.add(region.counts)
+	}
+	made.Name, made.Content = "world", content
+	made.Title += " · World"
+	return made, nil
 }
 
 func (p pages) list(ctx context.Context, request *taskv1.ListRequest) (*taskv1.ListResponse, error) {
-	response, err := p.tasks.List(ctx, connect.NewRequest(request))
+	response, err := p.Tasks.List(ctx, connect.NewRequest(request))
 	if err != nil {
 		return nil, err
 	}
@@ -194,31 +287,44 @@ func (p pages) request(ctx context.Context, root, selected string) (request, *ta
 	if err != nil {
 		return request{}, nil, err
 	}
-	tree := task.NewTree(listed.Tasks...)
+	return arrange(root, selected, listed.Tasks, listed.ReadAt.AsTime()), listed, nil
+}
+
+// arrange makes a request from all of its tasks.
+func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) request {
+	tree := task.NewTree(tasks...)
 	nodes := map[string]*node{}
-	r := request{ID: root}
-	for _, t := range listed.Tasks { // An owner comes before its children.
+	r := request{ID: root, Committed: tree.Committed()}
+	for i, t := range tasks { // An owner comes before its children.
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
-			Sign: signOf(tree, t, listed.ReadAt.AsTime()), Selected: t.Id == selected,
+			Sign: signOf(tree, t, readAt), Selected: t.Id == selected,
+			Order: i, Cost: cost(t),
 		}
 		nodes[t.Id] = n
+		r.All = append(r.All, n)
 		if owner := nodes[task.Owner(t.Id)]; owner != nil {
 			owner.Children = append(owner.Children, n)
 		} else {
 			r.Root, r.Ended = n, task.Final(t.State)
 		}
-		if n.Sign.Look == "asks" {
+		switch n.Sign.Look {
+		case "lit":
+			r.Running++
+		case "dim":
+			r.Waiting++
+		case "asks":
+			r.Asking++
 			r.Asks = append(r.Asks, n)
 		}
 	}
-	switch committed := tree.Committed(); {
-	case committed > 0 || tree.Task(root).GetCapMicrodollars() > 0:
-		r.Money = fmt.Sprintf("%s spent or set aside of %s", show.Dollars(committed), show.Dollars(tree.Task(root).GetCapMicrodollars()))
-	case slices.ContainsFunc(listed.Tasks, show.MaySpend):
+	switch {
+	case r.Committed > 0 || tree.Task(root).GetCapMicrodollars() > 0:
+		r.Money = fmt.Sprintf("%s spent or set aside of %s", show.Dollars(r.Committed), show.Dollars(tree.Task(root).GetCapMicrodollars()))
+	case slices.ContainsFunc(tasks, show.MaySpend):
 		r.Money = "May not spend money."
 	}
-	return r, listed, nil
+	return r
 }
 
 type taskPage struct {
@@ -245,17 +351,12 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 	if shown == nil {
 		return page{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no task %q", id))
 	}
-	history, err := p.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
 	if err != nil {
 		return page{}, err
 	}
 	content := taskPage{request: whole, Shown: shown, Input: input(shown.Task)}
-	paid := slices.ContainsFunc(shown.Attempts, func(a *taskv1.Attempt) bool {
-		return a.ReservedMicrodollars > 0 || a.Usage != nil
-	})
-	if paid || show.MaySpend(shown.Task) { // Its contract may be unknown here.
-		content.Cost = show.Cost(shown.Task)
-	}
+	content.Cost = shown.Cost
 	if v := shown.Outcome.GetValue(); v != nil {
 		content.Value = show.Value(v)
 	}
@@ -277,6 +378,17 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		}
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
+}
+
+// cost says what a task cost, or nothing if it never could cost money.
+func cost(t *taskv1.Task) string {
+	paid := slices.ContainsFunc(t.Attempts, func(a *taskv1.Attempt) bool {
+		return a.ReservedMicrodollars > 0 || a.Usage != nil
+	})
+	if paid || show.MaySpend(t) { // Its contract may be unknown here.
+		return show.Cost(t)
+	}
+	return ""
 }
 
 func find(n *node, id string) *node {

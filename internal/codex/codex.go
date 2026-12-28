@@ -19,6 +19,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/model"
+	"github.com/davecarr1024/denden/internal/program"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -36,10 +37,6 @@ const (
 	// exitDelay is how long the output of the program is still read once the
 	// program has ended.
 	exitDelay = 5 * time.Second
-	// outputLimit is how many bytes are kept of what the program prints.
-	outputLimit = 4 << 20
-	// explanationLimit is how many bytes are kept of what it says went wrong.
-	explanationLimit = 500
 )
 
 // disabled are the features of the program that would let it do more than
@@ -129,14 +126,14 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 		arguments = append(arguments, "--disable", feature)
 	}
 	command := c.command(ctx, empty, append(arguments, "-")...)
-	var stdout, stderr beginning
+	var stdout, stderr program.Output
 	command.Stdin, command.Stdout, command.Stderr = strings.NewReader(question), &stdout, &stderr
 	runErr := command.Run()
 	if command.ProcessState == nil {
 		return unused, fmt.Errorf("start Codex: %w", runErr)
 	}
 
-	said := read(stdout.kept)
+	said := read(stdout.Bytes())
 	answer := model.Answer{Usage: &taskv1.Usage{
 		Microdollars: c.Charge, InputTokens: said.inputTokens, OutputTokens: said.outputTokens,
 	}}
@@ -154,7 +151,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	// Outside a turn, the program says what is wrong in plain text.
 	why := said.failure
 	if why == "" {
-		why = lastLine(string(stderr.kept))
+		why = program.LastLine(string(stderr.Bytes()))
 	}
 	if refusal := refused(why); refusal != nil {
 		return unused, refusal
@@ -184,7 +181,9 @@ type said struct {
 
 // harmless are the kinds of items that show nothing done: what was said or
 // thought, a warning, and a call of a tool that was refused. Any other kind, also
-// one that is not known yet, counts as a tool that was used.
+// one that is not known yet, counts as a tool that was used. A "tool_call" item
+// carries nothing that tells a refused call from one that ran, so the real guard
+// is that the tools are disabled.
 var harmless = map[string]bool{"agent_message": true, "reasoning": true, "error": true, "tool_call": true}
 
 // read reads the events, one JSON object on each line. Lines that are something
@@ -265,19 +264,5 @@ var credential = regexp.MustCompile(`sk-[\w-]+|eyJ[\w-]+(\.[\w-]+)*`)
 // clean cuts short what the program says went wrong, and strips what looks like
 // a credential, before it is stored or logged.
 func clean(text string) string {
-	text = credential.ReplaceAllString(text, "[removed]")
-	return strings.ToValidUTF8(text[:min(len(text), explanationLimit)], "")
-}
-
-// beginning keeps the first bytes that are written to it, up to outputLimit.
-type beginning struct{ kept []byte }
-
-func (b *beginning) Write(p []byte) (int, error) {
-	b.kept = append(b.kept, p[:min(len(p), outputLimit-len(b.kept))]...)
-	return len(p), nil
-}
-
-func lastLine(text string) string {
-	text = strings.TrimSpace(text)
-	return text[strings.LastIndex(text, "\n")+1:]
+	return program.Short(credential.ReplaceAllString(text, "[removed]"))
 }

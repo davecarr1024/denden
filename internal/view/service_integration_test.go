@@ -73,7 +73,7 @@ func (s store) expectViews(contract string, want ...*viewv1.View) {
 		}
 		v := response.Msg.View
 		if want := (&viewv1.ViewSummary{
-			Id: v.Id, ContractVersion: v.ContractVersion, Producer: v.Producer, StoredAt: v.StoredAt, Retirement: v.Retirement,
+			Id: v.Id, Contract: v.Contract, ContractVersion: v.ContractVersion, Producer: v.Producer, StoredAt: v.StoredAt, Retirement: v.Retirement,
 		}); !proto.Equal(summary, want) {
 			s.t.Errorf("the summary is {%v}, want {%v}", summary, want)
 		}
@@ -238,6 +238,25 @@ func TestViewsAreListedNewestFirstByContract(t *testing.T) {
 
 	views.expectViews(sum.Name, third, second, first)
 	views.expectViews(roll.Name)
+}
+
+func TestTheViewsOfAllContractsAreListedTogetherUpToALimit(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	views := store{t, servertest.Start(t, dbtest.URL(pool)).Views}
+	first, second := views.put(putSum(t, terms(1), 1)), views.put(putSum(t, terms(2), 2))
+	// The tests here know only one contract that has views.
+	if _, err := pool.Exec(t.Context(), "UPDATE views SET contract = 'another.Contract' WHERE id = $1", second.Id); err != nil {
+		t.Fatal(err)
+	}
+	second.Contract = "another.Contract"
+	views.expectViews("", second, first)
+	views.expectViews(sum.Name, first)
+
+	latest, err := views.client.ListViews(t.Context(), connect.NewRequest(&viewv1.ListViewsRequest{Limit: 1}))
+	if err != nil || len(latest.Msg.Views) != 1 || latest.Msg.Views[0].Id != second.Id {
+		t.Errorf("the latest view is {%v}, %v; want view %d", latest, err, second.Id)
+	}
 }
 
 func TestRacingWritersAllReceiveTheSameView(t *testing.T) {

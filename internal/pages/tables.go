@@ -1,0 +1,286 @@
+package pages
+
+import (
+	"cmp"
+	"context"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/internal/show"
+	"github.com/davecarr1024/denden/internal/task"
+)
+
+// tableRows is how many tasks or views a table reads. A page asks again every
+// two seconds, and a history only grows.
+const tableRows = 200
+
+// tab is a page that every page links to.
+type tab struct{ Name, Path, Title string }
+
+var tabs = []tab{
+	{"overview", "/", "Overview"},
+	{"world", "/world", "World"},
+	{"tasks", "/tasks", "Tasks"},
+	{"execution", "/execution", "Execution"},
+	{"knowledge", "/knowledge", "Knowledge"},
+	{"views", "/views", "Views"},
+}
+
+// stats are the numbers at the top of the overview. The first five are about the
+// open requests.
+type stats struct {
+	Requests int
+	counts
+	Committed    int64
+	Items, Views int
+}
+
+// stat is one of them, with the page that shows what it counts.
+type stat struct{ Name, Value, Path string }
+
+func (s *stats) add(r request) {
+	s.Requests++
+	s.Committed += r.Committed
+	s.counts.add(r.counts)
+}
+
+// Rows returns the numbers in the order in which they are shown.
+func (s stats) Rows() []stat {
+	views := strconv.Itoa(min(s.Views, tableRows))
+	if s.Views > tableRows {
+		views += "+"
+	}
+	return []stat{
+		{"Waiting for you", strconv.Itoa(s.Asking), "/#asks"},
+		{"Running", strconv.Itoa(s.Running), "/execution"},
+		{"Waiting", strconv.Itoa(s.Waiting), "/tasks"},
+		{"Open requests", strconv.Itoa(s.Requests), "/#unfinished"},
+		{"Spent or set aside in them", show.Dollars(s.Committed), "/tasks"},
+		{"Knowledge items", strconv.Itoa(s.Items), "/knowledge"},
+		{"Stored views", views, "/views"},
+	}
+}
+
+// count adds what is stored besides tasks.
+func (p pages) count(ctx context.Context, s *stats) error {
+	items, err := p.items(ctx)
+	if err != nil {
+		return err
+	}
+	views, err := p.latestViews(ctx)
+	s.Items, s.Views = len(items), len(views)
+	return err
+}
+
+// taskTable shows tasks, or their attempts, of the requests that changed last.
+type taskTable struct {
+	Requests []request
+	// More is whether older requests may have been left out.
+	More bool
+}
+
+// recent reads the requests that changed last, each of them whole, because what
+// a task waits for is known only among the others of its request.
+func (p pages) recent(ctx context.Context) (taskTable, *timestamppb.Timestamp, error) {
+	listed, err := p.list(ctx, &taskv1.ListRequest{LastChangedFirst: true, Limit: tableRows + 1})
+	if err != nil {
+		return taskTable{}, nil, err
+	}
+	tasks, more := listed.Tasks, len(listed.Tasks) > tableRows
+	if more {
+		last := task.Root(tasks[len(tasks)-1].Id)
+		if first := task.Root(tasks[0].Id); first == last {
+			// One request fills the table, and may go on.
+			if listed, err = p.list(ctx, &taskv1.ListRequest{Root: first}); err != nil {
+				return taskTable{}, nil, err
+			}
+			tasks = listed.Tasks
+		} else {
+			tasks = slices.DeleteFunc(tasks, func(t *taskv1.Task) bool { return task.Root(t.Id) == last })
+		}
+	}
+	table := taskTable{More: more}
+	for len(tasks) > 0 { // The tasks of a request stand together.
+		root := task.Root(tasks[0].Id)
+		end := slices.IndexFunc(tasks, func(t *taskv1.Task) bool { return task.Root(t.Id) != root })
+		if end < 0 {
+			end = len(tasks)
+		}
+		table.Requests = append(table.Requests, arrange(root, "", tasks[:end], listed.ReadAt.AsTime()))
+		tasks = tasks[end:]
+	}
+	return table, listed.ReadAt, nil
+}
+
+func (p pages) taskTable(ctx context.Context, _ *http.Request) (page, error) {
+	content, readAt, err := p.recent(ctx)
+	return page{Title: "Tasks", ReadAt: readAt, Name: "tasks", Content: content}, err
+}
+
+// run is an attempt with its task.
+type run struct {
+	*taskv1.Attempt
+	Task *node
+	// Look is the style, as for the sign of a task, and Words say the same.
+	Look, Words string
+}
+
+// runOf describes an attempt. Its lease is judged by the database's time when
+// it was read.
+func runOf(n *node, a *taskv1.Attempt, readAt time.Time) run {
+	r := run{Attempt: a, Task: n, Look: "dim", Words: attemptName(a.State)}
+	switch a.State {
+	case taskv1.AttemptState_ATTEMPT_STATE_ACTIVE:
+		r.Look, r.Words = "lit", "running"
+		if !a.Deadline.AsTime().After(readAt) {
+			r.Look, r.Words = "dim", "worker went silent"
+		}
+	case taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED:
+		r.Look = "succeeded"
+	case taskv1.AttemptState_ATTEMPT_STATE_HANDED_OFF:
+		r.Look = "passed"
+	case taskv1.AttemptState_ATTEMPT_STATE_FAILED, taskv1.AttemptState_ATTEMPT_STATE_EXPIRED:
+		r.Look = "failed"
+	case taskv1.AttemptState_ATTEMPT_STATE_CANCELLED:
+		r.Look = "cancelled"
+	}
+	return r
+}
+
+// worker is who made attempts, and what they do now.
+type worker struct {
+	Name     string
+	Now      []*node
+	Attempts int
+	Latest   *timestamppb.Timestamp
+}
+
+type execution struct {
+	Workers []*worker
+	Runs    []run
+	More    bool
+}
+
+func (p pages) execution(ctx context.Context, _ *http.Request) (page, error) {
+	table, readAt, err := p.recent(ctx)
+	if err != nil {
+		return page{}, err
+	}
+	content := execution{More: table.More}
+	for _, r := range table.Requests {
+		for _, n := range r.All {
+			for _, a := range n.Attempts {
+				content.Runs = append(content.Runs, runOf(n, a, readAt.AsTime()))
+			}
+		}
+	}
+	slices.SortStableFunc(content.Runs, func(a, b run) int { return b.StartedAt.AsTime().Compare(a.StartedAt.AsTime()) })
+	known := map[string]*worker{}
+	for _, r := range content.Runs { // The latest comes first.
+		w := known[r.Worker]
+		if w == nil {
+			w = &worker{Name: r.Worker, Latest: r.StartedAt}
+			known[r.Worker] = w
+			content.Workers = append(content.Workers, w)
+		}
+		w.Attempts++
+		if r.Look == "lit" {
+			w.Now = append(w.Now, r.Task)
+		}
+	}
+	slices.SortFunc(content.Workers, func(a, b *worker) int { return cmp.Compare(a.Name, b.Name) })
+	return page{Title: "Execution", ReadAt: readAt, Name: "execution", Content: content}, nil
+}
+
+func (p pages) items(ctx context.Context) ([]*knowledgev1.VersionSummary, error) {
+	response, err := p.Knowledge.ListItems(ctx, connect.NewRequest(&knowledgev1.ListItemsRequest{}))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg.Items, nil
+}
+
+func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
+	items, err := p.items(ctx)
+	return page{Title: "Knowledge", Name: "knowledge", Content: items}, err
+}
+
+type itemPage struct {
+	*knowledgev1.Version
+	Text     string
+	Versions []*knowledgev1.VersionSummary
+}
+
+// item shows one version of an item, or the latest.
+func (p pages) item(ctx context.Context, r *http.Request) (page, error) {
+	name := r.URL.Query().Get("name")
+	version, err := strconv.ParseInt(cmp.Or(r.URL.Query().Get("version"), "0"), 10, 32)
+	if err != nil {
+		return page{}, connect.NewError(connect.CodeNotFound, err)
+	}
+	found, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: name, Version: int32(version)}))
+	if err != nil {
+		return page{}, err
+	}
+	versions, err := p.Knowledge.ListVersions(ctx, connect.NewRequest(&knowledgev1.ListVersionsRequest{Item: name}))
+	if err != nil {
+		return page{}, err
+	}
+	shown := found.Msg.Version
+	return page{Title: name, Name: "item", Content: itemPage{
+		Version: shown, Text: show.Value(shown.Value), Versions: versions.Msg.Versions,
+	}}, nil
+}
+
+func itemLink(ref *knowledgev1.Ref) string {
+	return "/item?" + url.Values{"name": {ref.GetItem()}, "version": {strconv.Itoa(int(ref.GetVersion()))}}.Encode()
+}
+
+// latestViews returns one more than a table shows, if there are more.
+func (p pages) latestViews(ctx context.Context) ([]*viewv1.ViewSummary, error) {
+	response, err := p.Views.ListViews(ctx, connect.NewRequest(&viewv1.ListViewsRequest{Limit: tableRows + 1}))
+	if err != nil {
+		return nil, err
+	}
+	return response.Msg.Views, nil
+}
+
+type viewTable struct {
+	Views []*viewv1.ViewSummary
+	More  bool
+}
+
+func (p pages) views(ctx context.Context, _ *http.Request) (page, error) {
+	views, err := p.latestViews(ctx)
+	content := viewTable{Views: views[:min(len(views), tableRows)], More: len(views) > tableRows}
+	return page{Title: "Views", Name: "views", Content: content}, err
+}
+
+type viewPage struct {
+	*viewv1.View
+	InputText, ValueText string
+}
+
+func (p pages) view(ctx context.Context, r *http.Request) (page, error) {
+	id, err := strconv.ParseInt(r.URL.Query().Get("id"), 10, 64)
+	if err != nil {
+		return page{}, connect.NewError(connect.CodeNotFound, err)
+	}
+	found, err := p.Views.GetView(ctx, connect.NewRequest(&viewv1.GetViewRequest{Id: id}))
+	if err != nil {
+		return page{}, err
+	}
+	v := found.Msg.View
+	return page{Title: "View " + strconv.FormatInt(id, 10), Name: "view", Content: viewPage{
+		View: v, InputText: show.Value(v.Input), ValueText: show.Value(v.Value),
+	}}, nil
+}

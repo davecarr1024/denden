@@ -22,8 +22,8 @@ service ViewService {
   rpc RetireView(RetireViewRequest) returns (RetireViewResponse);
   // GetView returns one view, even if it is retired.
   rpc GetView(GetViewRequest) returns (GetViewResponse);
-  // ListViews describes every view of a contract, newest first, including the
-  // retired ones.
+  // ListViews describes the views of one contract or of all, newest first,
+  // including the retired ones.
   rpc ListViews(ListViewsRequest) returns (ListViewsResponse);
 }
 
@@ -113,7 +113,10 @@ message GetViewResponse {
 }
 
 message ListViewsRequest {
+  // Empty means every contract.
   string contract = 1;
+  // At most this many views. Zero means all of them.
+  int32 limit = 2;
 }
 
 message ListViewsResponse {
@@ -127,4 +130,6 @@ message ViewSummary {
   Producer producer = 3;
   google.protobuf.Timestamp stored_at = 4;
   Retirement retirement = 5;
+  // The full name of the contract's method.
+  string contract = 6;
 }

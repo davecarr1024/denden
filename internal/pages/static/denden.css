@@ -3,7 +3,7 @@
   color-scheme: light;
   --paper: #fbf8f1; --wall: #fffefa; --edge: #dad4c9;
   --text: #292526; --quiet: #655e5a;
-  --lit: #006577; --asks: #a22960; --good: #256638; --bad: #ac3528;
+  --lit: #006577; --asks: #8a5300; --asks-soft: #ffe3a3; --good: #256638; --bad: #ac3528;
 }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 72rem; padding: 0 1.25rem 4rem; background: var(--paper); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
@@ -43,7 +43,7 @@ article { overflow-wrap: anywhere; margin: .75rem 0; padding: .75rem 1rem; backg
 .failed > .sign { color: var(--bad); }
 .dim > .sign, .passed > .sign, .cancelled > .sign { color: var(--quiet); }
 .mark { padding: 0 .4rem; border: 1px solid var(--edge); border-radius: .3rem; font-size: .85em; color: var(--quiet); }
-@keyframes pulse { 50% { box-shadow: 0 0 0 .27rem #f6d7e4; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 .27rem var(--asks-soft); } }
 
 /* Old facts give no light. */
 .old .lamp { animation: none; box-shadow: none; background: none; border-color: var(--quiet); }
@@ -57,3 +57,16 @@ th { color: var(--quiet); font-weight: 500; }
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li { padding: .25rem 0; border-bottom: 1px solid var(--edge); }
 time { color: var(--quiet); font-variant-numeric: tabular-nums; }
+
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; }
+nav a { padding: .3rem 0; font-weight: 600; text-decoration: none; }
+nav a:hover, nav [aria-current] { box-shadow: inset 0 -3px #b43922; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin: 1.25rem 0 0; }
+.stats div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: .6rem .8rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .5rem; }
+.stats dt { color: var(--quiet); font-size: .85rem; }
+.stats dd { margin: 0; font-size: 1.5rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+tbody + tbody { border-top: 2px solid var(--edge); }
+/* A wide table scrolls, instead of breaking its words apart. */
+main > table { display: block; overflow-x: auto; }
+main > table :is(th, td) { overflow-wrap: break-word; }
+main > table :is(th, time) { white-space: nowrap; }

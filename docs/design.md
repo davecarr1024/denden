@@ -321,6 +321,15 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
+- **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
+  exact commits without a credential and treats what they hold as hostile. An
+  editor starts from the files of a head commit and only ever yields a patch
+  against the base, which holds all that the head and the editor changed. The
+  caller's rules say which files it may change. That patch counts once it was checked again and
+  applied in a fresh workspace that no editor has reached, and only if it is byte
+  for byte what git writes for its result, so that a reader sees all it does. The
+  worker still has to confine the editor to its directory and end every process
+  it leaves.
 
 ## Services
 
@@ -386,11 +395,25 @@ Tests are part of the product, not a check on it.
 ## Watching
 
 The server also serves web pages, in light colors, which are a client of the public API.
-Whatever glows or moves on them stands for something recorded. The
-[world view](v2.md#the-world-view) will follow the same rule.
+Whatever glows or moves on them stands for something recorded.
 
-- **The overview** shows what waits for a person, the open requests with what they spent
+- **The overview** starts with counts, of which those of tasks and money are about the
+  open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, and the ten requests that ended last.
+- **The world** draws the requests of the overview as a map, with as many list calls.
+  Each request is a region, and each task in it a shape that differs for each sign.
+  Lines differ for a submitted child, an input from a sibling, a handoff, and a reused
+  view. A pulse runs along a line once, only for a change seen between two fresh
+  readings: a new child, a handoff, an input that became complete, or a reused view.
+  With less motion, what changed is marked instead. Selecting a shape or line shows its
+  record, and for a question what it holds up. No shape moves while the page is open;
+  *Fit* and reloading arrange the map anew. It does not show knowledge yet.
+- **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
+  has every attempt at them, and what each worker does now, worked out from those attempts
+  because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
+  and *Views* the stored values, also retired ones. An item and a view have pages with
+  their contents. Tasks and views stop at about 200 rows, the latest first, and say so.
+  Which knowledge a task read is not recorded, so no page shows it.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
@@ -422,6 +445,11 @@ then opens the page even on failure. It never upgrades Den.
 backup holds the database dump, each table's row count and hash, the commit, and the
 page's address. It stays on this machine. `den.sh` does not start the Claude worker,
 which is behind a Compose profile.
+
+On [a server](hosting.md), Tailscale passes requests from the owner's devices to Den,
+which still listens only on its own machine. `den.sh` reads the host name that those
+devices use from `public-name` in Den's data directory, and the server accepts it. The server also
+follows `main`, [deploying](hosting.md#deployments) each commit that passed `presubmit`.
 
 An upgrade stops Den and backs it up. It rehearses a restore and migration
 in a new volume, checks the old contents and starts the server there before
@@ -468,6 +496,12 @@ because a usage limit was reached or the login is refused; fail, because asking
 again cannot help, as when the answer would cost too much; or try again, after
 any other failure.
 
+**Changing files.** The program can also be asked to change the files of one
+directory. It then has tools to read, search, and write there, in its restricted
+mode, and none that runs a program or reaches the network. Nothing uses this yet.
+What the program prints is limited, and what it says went wrong is cut short and
+stripped of the login before it is stored or logged.
+
 **Codex** runs under the operator's ChatGPT plan and only answers questions. Its
 tools that run programs, reach the network, or start other agents are turned off,
 and its sandbox lets it write nothing. It reports tokens and no price or model
@@ -482,9 +516,10 @@ The login is never put in this repository or in GitHub's checks.
 Codex is asked, its program is asked how full each window of the plan is, which
 uses none of it. At the ceiling, 80% unless a worker is given another and never
 above 90%, the task waits until the window resets, and the plan is read again at
-least every hour. It also waits if the program cannot say how full a window is. One answer can still pass the ceiling after the check. The worker
-setting `DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a
-worker asks Codex.
+least every hour. It also waits if the program cannot say how full a window is.
+One answer can still pass the ceiling after the check. The worker setting
+`DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a worker
+asks Codex.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves
