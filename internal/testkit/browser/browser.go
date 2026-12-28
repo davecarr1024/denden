@@ -54,7 +54,11 @@ func open(t testing.TB, url string, limit time.Duration) *Tab {
 	err := chromedp.Do(page)
 	if !late.Stop() {
 		// Without this, the failure would say only "context canceled".
-		t.Fatalf("open a tab: the time limit of %v ran out: %v", limit, err)
+		reason := ""
+		if err != nil {
+			reason = ": " + err.Error()
+		}
+		t.Fatalf("open a tab: the time limit of %v ran out%s", limit, reason)
 	}
 	if err != nil {
 		t.Fatalf("open a tab: %v", err)
@@ -106,7 +110,7 @@ func (b *Tab) describe(expression string) string {
 	page, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
 		Title, Class, Text string
 		Hidden             bool
-	}](`({title: document.title, class: document.body?.className ?? "", text: document.body?.checkVisibility() ? document.body.innerText : "", hidden: !!document.hidden})`))
+	}](`({title: document.title, class: document.body?.className ?? "", text: document.documentElement.checkVisibility() ? document.documentElement.innerText : "", hidden: !!document.hidden})`))
 	if err != nil {
 		return fmt.Sprintf("the page could not be read: %v", err)
 	}

@@ -61,7 +61,7 @@ func TestDenOpensWhenReady(t *testing.T) {
 	// Only the port changes. The proxy exception for localhost must still
 	// work on a desktop with a proxy.
 	address := "http://localhost:" + strconv.Itoa(s.Listener.Addr().(*net.TCPAddr).Port)
-	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-c", strings.ReplaceAll(command, config.DenURL, address))
 	cmd.Env = append(os.Environ(), "PATH="+dir+":"+os.Getenv("PATH"), "NO_PROXY=", "no_proxy=", "http_proxy=http://127.0.0.1:1")

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -76,9 +77,10 @@ func TestATabThatIsTooLateSaysSo(t *testing.T) {
 func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
 	t.Parallel()
 	looked := make(chan struct{})
+	var once sync.Once
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/looked" {
-			close(looked)
+			once.Do(func() { close(looked) })
 			return
 		}
 		w.Header().Set("Content-Type", "text/html")
@@ -95,7 +97,8 @@ func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
 			expression: "nothing.here",
 			want:       []string{"nothing is not defined", "waiting for: nothing.here", "true now: unknown: ", shown},
 		},
-		// Without frames a wait never looks again, and only the test's limit ends it.
+		// Without frames a wait never looks again, so it lasts until the browser's
+		// time ends or Poll's own limit of 30 seconds does.
 		"the time for the browser ran out": {
 			prepare: func(tab *browser.Tab) {
 				browser.Eval[any](tab, `(() => {
@@ -113,6 +116,12 @@ func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
 			prepare:    func(tab *browser.Tab) { tab.EndsIn(2 * time.Second) },
 			expression: "Promise.resolve(false)",
 			want:       []string{"context deadline exceeded", "true now: no\n", shown},
+		},
+		// Such a body has no box of its own, but what is in it is seen.
+		"the body has no box": {
+			prepare:    func(tab *browser.Tab) { browser.Eval[any](tab, `document.body.style.display = "contents"`) },
+			expression: "nothing.here",
+			want:       []string{shown},
 		},
 		// Chrome's innerText gives all of a body's text when it shows none of it.
 		"the body is not rendered": {
