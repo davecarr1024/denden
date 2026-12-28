@@ -284,11 +284,19 @@ even if its recorded time is earlier.
 
 The cost is some lost reuse. If a matching view was retired since that recorded
 look, a retried task with children still gives its value to its caller but
-stores no view, even if the retry did all the work afresh. A retirement also
-withdraws one view only: a child or a later task may still reuse the view of
-another question, which has to be retired too. These guarantees hold once no
-older scheduler is running, and Den's upgrade stops the servers first. The
-transition that makes a task Ready names a retired view, if there was one.
+stores no view, even if the retry did all the work afresh. A task with children
+whose last attempt is from before the upgrade recorded zero, so its retry
+stores nothing after any matching retirement, even one older than that attempt.
+
+A retirement also withdraws one view only. A child or a later task may still
+reuse the view of another question, which has to be retired too. In particular,
+retiring a child's view neither withdraws a parent's stored answer that used it
+nor stops such an answer from being stored later, so the parent's view has to
+be retired too.
+
+These guarantees hold once no older scheduler is running, and Den's upgrade
+stops the servers first. The transition that makes a task Ready names a retired
+view, if there was one.
 
 ## Tasks: Execution Rules
 

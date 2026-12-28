@@ -354,9 +354,13 @@ func (c Claim) apply(s *step) error {
 // same children back, so its result may rest on work from before a retirement,
 // and it keeps what the attempt before it saw.
 func (s *step) retiredView(task *taskv1.Task) int64 {
-	child := func(other *taskv1.Task) bool { return Owner(other.Id) == task.Id }
-	if slices.ContainsFunc(s.tree.Tasks(), child) {
-		return task.Attempts[len(task.Attempts)-1].RetiredView
+	// Only an earlier attempt can have left children.
+	if before := len(task.Attempts); before > 0 {
+		for id := range s.tree.tasks {
+			if Owner(id) == task.Id {
+				return task.Attempts[before-1].RetiredView
+			}
+		}
 	}
 	if view := s.env.FindView(task.Contract, task.CompleteInput); view != nil && view.Retired {
 		return view.ID
