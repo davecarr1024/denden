@@ -358,6 +358,9 @@ Docker Compose runs the following parts locally.
 - a CLI to browse knowledge and views, and to submit, answer, cancel, and
   inspect tasks.
 
+`denden version` prints the commit that the program was built from, or `unknown`
+if the build did not name one. It needs no server and no settings.
+
 Configuration chooses which implementation of a contract each worker offers.
 Scheduler-driven selection comes later without changing any caller.
 
