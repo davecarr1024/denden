@@ -398,8 +398,15 @@ The server also serves web pages, in light colors, which are a client of the pub
 Whatever glows or moves on them stands for something recorded. The
 [world view](v2.md#the-world-view) will follow the same rule.
 
-- **The overview** shows what waits for a person, the open requests with what they spent
+- **The overview** starts with counts, of which those of tasks and money are about the
+  open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, and the ten requests that ended last.
+- **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
+  has every attempt at them, and what each worker does now, worked out from those attempts
+  because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
+  and *Views* the stored values, also retired ones. An item and a view have pages with
+  their contents. Tasks and views stop at about 200 rows, the latest first, and say so.
+  Which knowledge a task read is not recorded, so no page shows it.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A

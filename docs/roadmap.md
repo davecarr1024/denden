@@ -132,15 +132,18 @@ and a rehearsed upgrade, and the [pull request rule](design.md#pull-requests) in
 
 ### Milestone 1: The Live World
 
-**Goal:** the first [world view](v2.md#the-world-view), from recorded state only.
+**Goal:** I can inspect every part of Denden in tables, and then in the first
+[world view](v2.md#the-world-view), from recorded state only.
 It needs only the pages and the public API, so it is built beside everything else.
 
 **Steps:**
 
-1. A stable region for each root request, with its tasks inside, distinct shapes
+1. **Done:** [tables](design.md#watching) of tasks, execution, knowledge, and views, and
+   counts on the overview. They come first because they show everything soonest.
+2. A stable region for each root request, with its tasks inside, distinct shapes
    and states, and different lines for ownership, inputs, and handoffs.
-2. A pulse for each change that was observed, and none for anything else.
-3. An inspector: what the selected thing is, what changed when and why, what can
+3. A pulse for each change that was observed, and none for anything else.
+4. An inspector: what the selected thing is, what changed when and why, what can
    end its wait, and links to its page and to the command that answers a question.
 
 The overview makes one list call for each root request today. The map must not
@@ -148,6 +151,8 @@ make that worse.
 
 *Proof:*
 
+- After a drift check, the tables show its tasks, attempts, workers, stored views, and
+  what it wrote to Knowledge. An empty Denden says so in each of them.
 - I follow a drift check, and later a change, through parallel children, a
   handoff, and a question, answer it, and see the result arrive.
 - Tests replay recorded transitions: retry, postponement, reuse, failure, and
