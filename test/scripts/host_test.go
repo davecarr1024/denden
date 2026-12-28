@@ -142,6 +142,26 @@ func (s *server) expectReported(want string) {
 	}
 }
 
+// Den's host has no Go, and den.sh reads the same settings as the checks.
+func TestScriptsStartWithoutGo(t *testing.T) {
+	t.Parallel()
+	bin := t.TempDir()
+	for _, name := range []string{"bash", "dirname"} {
+		path, err := exec.LookPath(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(path, filepath.Join(bin, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	command := exec.Command(filepath.Join(bin, "bash"), "-c", "source ../../scripts/lib.sh")
+	command.Env = []string{"PATH=" + bin}
+	if out, err := command.CombinedOutput(); err != nil {
+		t.Errorf("lib.sh failed without Go: %v\n%s", err, out)
+	}
+}
+
 func TestHostDeploysWhatPassed(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
