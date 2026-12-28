@@ -131,7 +131,8 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .answer { color: var(--asks); }
 .guide { font-size: .85rem; color: var(--quiet); }
 
-.far .point .sign { display: none; }
+/* Zoomed out, the word for a state is too small to see, but is still read aloud. */
+.far .point .sign { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .far .point strong { font-size: 1.35rem; }
 .far .region h2 { font-size: 1.4rem; }
 .far .region .counts { display: none; }

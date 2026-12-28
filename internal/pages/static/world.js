@@ -183,8 +183,11 @@ function outline(own, width, height) {
 function room(viewport) {
   const aside = document.querySelector(".map-layout aside");
   const covered = getComputedStyle(aside).position === "absolute" && !closed ? aside.offsetWidth + 16 : 0;
-  // The edges of the map hold the floating controls.
-  return {width: viewport.clientWidth - covered - 24, height: viewport.clientHeight - 96};
+  // The edges of the map hold the floating controls. In a window too small for
+  // them, the map is fitted to about one cell, so that there is always room.
+  const least = 120;
+  return {width: Math.max(least, viewport.clientWidth - covered - 24),
+    height: Math.max(least, viewport.clientHeight - 96)};
 }
 
 // Places new requests. Those that have ended come after those that have not.
@@ -328,12 +331,15 @@ function pulse(group, path, to) {
 
 // The recorded tasks that cannot go on until a question is answered: those that
 // take its value, or theirs, and those that handed their work to one of these.
+// A task that has ended waits for nothing.
 function heldUp(points, asked) {
+  const ended = ["succeeded", "failed", "cancelled"];
   const held = new Set();
   const queue = [asked];
   for (const id of queue) {
     const next = [...points.values()].filter(other =>
-      (other.inputs.has(id) && !other.complete) || (other.handoff === id && other.look === "passed"));
+      (other.inputs.has(id) && !other.complete && !ended.includes(other.look)) ||
+      (other.handoff === id && other.look === "passed"));
     for (const {task} of next) {
       if (held.has(task)) continue;
       held.add(task);
@@ -470,8 +476,16 @@ function draw(live) {
     }
     const edge = links.get(selected);
     if (edge) {
+      // A reused view has a page of its own.
+      const stored = () => {
+        const heading = element("h3");
+        const a = element("a", "Stored view " + edge.view);
+        a.href = "/view?id=" + encodeURIComponent(edge.view);
+        heading.append(a);
+        return heading;
+      };
       const ends = edge.kind === "reuse"
-        ? [element("h3", "Stored view " + edge.view)]
+        ? [stored()]
         : [element("h3", "Connection"), paragraph(pointer(edge.from.task, edge.from.name),
           " " + edge.description + " ", pointer(edge.to.task, edge.to.name))];
       inspect.append(...ends, ...evidence(edge));
@@ -488,7 +502,7 @@ function draw(live) {
     for (const [id, link] of related) {
       const outgoing = link.from.task === selected;
       const other = outgoing ? link.to : link.from;
-      const forth = {child: "Child", input: "Feeds", handoff: "Handed off to", stored: "Stored", given: "Given to"};
+      const forth = {child: "Child", input: "Supplies an input to", handoff: "Handed off to", stored: "Stored", given: "Given to"};
       const back = {child: "Parent", input: "Input from", handoff: "Took over from", reuse: "Reused",
         stored: "Stored by", given: "Was given"};
       const name = link.kind === "reuse" ? "view " + link.view : other.item ? other.name : other.task.split("/").pop();
