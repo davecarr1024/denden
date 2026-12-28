@@ -31,6 +31,14 @@ func Breaking(t testing.TB, pool *pgxpool.Pool, text string) *pgxpool.Pool {
 	return traced(t, pool, breaker(text))
 }
 
+// Counting returns a second pool on the same database, and how many statements
+// that contain the text have started on it.
+func Counting(t testing.TB, pool *pgxpool.Pool, text string) (*pgxpool.Pool, func() int) {
+	t.Helper()
+	c := &counter{text: text}
+	return traced(t, pool, c), func() int { return int(c.started.Load()) }
+}
+
 // Pausing returns a second pool on the same database. The first statement on it
 // that contains the text is followed by a pause, during which its transaction
 // keeps its locks. The pause ends with the test, if not before.
@@ -104,3 +112,19 @@ func (p *Pause) TraceQueryEnd(ctx context.Context, _ *pgx.Conn, _ pgx.TraceQuery
 		<-p.ended
 	}
 }
+
+type counter struct {
+	text    string
+	started atomic.Int32
+}
+
+// TraceQueryStart implements pgx.QueryTracer.
+func (c *counter) TraceQueryStart(ctx context.Context, _ *pgx.Conn, data pgx.TraceQueryStartData) context.Context {
+	if strings.Contains(data.SQL, c.text) {
+		c.started.Add(1)
+	}
+	return ctx
+}
+
+// TraceQueryEnd implements pgx.QueryTracer.
+func (*counter) TraceQueryEnd(context.Context, *pgx.Conn, pgx.TraceQueryEndData) {}
