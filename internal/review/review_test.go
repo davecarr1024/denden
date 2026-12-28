@@ -275,6 +275,23 @@ func TestContractsKeepTheirPromises(t *testing.T) {
 	}
 }
 
+func TestACombinationThatLosesAFindingIsNotTaken(t *testing.T) {
+	t.Parallel()
+	one := &reviewv1.Findings{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_MINOR, File: "a", Problem: "p", Source: "s"}}}
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
+	startWorker(t, server.Tasks, server, work.Implement(review.Combine, "forgetful", "1",
+		func(_ context.Context, _ *work.Task, in *reviewv1.CombineFindingsRequest) (work.Result[*reviewv1.Findings], error) {
+			return work.Return(in.Defects)
+		}))
+	system := &system{t, server, work.Client{Tasks: server.Tasks, CapMicrodollars: 1_000_000}}
+
+	got, err := run(system, "r", review.Combine, &reviewv1.CombineFindingsRequest{Defects: one, Simplifications: one})
+
+	if err == nil || !strings.Contains(err.Error(), "every finding of both lists") {
+		t.Errorf("a list that lost a finding gave %v, %v", got, err)
+	}
+}
+
 // refusing is a client whose calls of one kind are refused.
 type refusing struct {
 	taskv1connect.TaskServiceClient
