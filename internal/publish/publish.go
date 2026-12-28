@@ -258,10 +258,18 @@ func (p Publisher) publish(ctx context.Context, _ *work.Task, in *changev1.Publi
 	// The answer to an earlier push may have been lost, so look first.
 	at, found, err := p.Hub.Branch(ctx, branch)
 	if err == nil && (!found || at != made.id) {
-		err = p.push(ctx, made, branch)
+		// GitHub may not show a branch that an earlier attempt pushed. Git asks the
+		// repository itself, and sends nothing if the branch is there already.
+		if err = p.push(ctx, made, branch); err == nil {
+			at, found, err = p.Hub.Branch(ctx, branch)
+		}
 	}
 	if err != nil {
 		return result, err
+	}
+	// The check of the head fails for good if it does not find the branch.
+	if !found || at != made.id {
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "GitHub to show the pushed branch"}
 	}
 	return work.Return(p.head(made))
 }

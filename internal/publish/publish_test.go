@@ -2,6 +2,7 @@ package publish_test
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -219,6 +220,50 @@ func TestNothingIsPublishedUntilMainIsGuarded(t *testing.T) {
 	o.hub.Unguard(false)
 	if _, err := worktest.Await(o.Office, publishing); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// late is a GitHub that does not show a check branch until it is told to, also
+// after the branch was pushed.
+type late struct{ shows *atomic.Bool }
+
+func (l late) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !l.shows.Load() && r.Method == http.MethodGet && strings.Contains(r.URL.Path, "/git/ref/heads/presubmit/") {
+		return &http.Response{
+			StatusCode: http.StatusNotFound, Header: http.Header{}, Request: r,
+			Body: io.NopCloser(strings.NewReader(`{"message":"Not Found"}`)),
+		}, nil
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+func TestPublishingWaitsUntilGitHubShowsTheBranch(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	shows := &atomic.Bool{}
+	client := o.hub.Client()
+	client.HTTP = &http.Client{Transport: late{shows}}
+	o.first.Stop()
+	o.first.Wait()
+	o.Worker("late", publish.Publisher{
+		Hub: client, Wait: 100 * time.Millisecond, Now: time.Now, LocalRepositories: o.hub.Repositories,
+	}.Implementations()...).Start()
+	asked := worktest.Ask(o.Office, "publish", publish.PublishChange,
+		&changev1.PublishChangeRequest{Patch: o.patch("echo b >> docs/a.md")})
+	// The later attempts find the branch in the repository, and that is no error.
+	o.Until(asked.ID, "waiting for the branch", func(task *taskv1.Task) bool {
+		return len(task.Attempts) > 2 && task.WaitingFor == "GitHub to show the pushed branch"
+	})
+	shows.Store(true)
+	head, err := worktest.Await(o.Office, asked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := o.hub.Branches()[head.Branch]; at != head.Repository.Commit {
+		t.Errorf("the branch is at %q, not at %s", at, head.Repository.Commit)
+	}
+	if runs := o.hub.Runs(); len(runs) != 1 {
+		t.Errorf("got runs %v", runs)
 	}
 }
 
