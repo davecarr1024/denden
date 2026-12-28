@@ -2,7 +2,9 @@
 # Sends the current commit to main, if it is the head of an open pull request.
 # GitHub accepts a commit on main only after its presubmit check has passed, so
 # this first sends the commit to a temporary ref, waits for the check, and then
-# moves main to that same commit. It deletes the pull request's branch once
+# moves main to that same commit. GitHub also refuses it while another run of the
+# check on that commit is unfinished, as after an interrupted submission, so this
+# waits for every one. It deletes the pull request's branch once
 # GitHub shows it as merged. After an interruption, run it again.
 source "$(dirname "$0")/lib.sh"
 use_github
@@ -52,8 +54,7 @@ base="$(git rev-parse origin/main)"
 git merge-base --is-ancestor "$base" "$commit" || { echo "main has moved: rebase first"; exit 1; }
 ready_pull_request >/dev/null
 
-# A new ref each time, so that a second try never finds the first one's result.
-# It must not exist yet. The empty lease says so, but Git ignores that if the ref
+# A new ref each time, because only a new ref starts a new run. It must not exist yet. The empty lease says so, but Git ignores that if the ref
 # is already at this commit, so its answer must also say that the ref is new.
 ref="presubmit/${commit:0:12}-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')"
 pushed="$(git push --porcelain --force-with-lease="refs/heads/$ref:" origin "$commit:refs/heads/$ref")" ||
@@ -61,36 +62,44 @@ pushed="$(git push --porcelain --force-with-lease="refs/heads/$ref:" origin "$co
 grep -q '^\*' <<<"$pushed" || { echo "the temporary branch $ref already exists"; exit 1; }
 trap 'delete_branch "$ref" || echo "warning: the temporary branch $ref was not deleted"' EXIT
 
-# Prints the ID and result of the run for this ref, or nothing if GitHub has
-# not started it yet or did not answer. A failed request must print nothing,
-# because gh prints GitHub's error as if it were an answer.
-run_state() {
+# Prints the ID, ref, and result of each run of the check on this commit, or
+# nothing if GitHub did not answer. A failed request must print nothing, because
+# gh prints GitHub's error as if it were an answer.
+run_states() {
   local answer
-  if answer="$(gh api "repos/{owner}/{repo}/actions/runs?branch=$ref&head_sha=$commit" \
-    --jq '.workflow_runs[] | select(.name == "presubmit") | "\(.id) \(.conclusion // "running")"')"; then
+  if answer="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$commit&per_page=100" \
+    --jq '.workflow_runs[] | select(.name == "presubmit") | "\(.id) \(.head_branch) \(.conclusion // "running")"')"; then
     echo "$answer"
   fi
 }
 
 echo "waiting for GitHub to check $ref"
 for _ in $(seq 240); do
-  read -r run result <<<"$(run_state)" || true
-  case "${result:-}" in
-    success)
-      # The pull request may have changed during the check. It can still change
-      # between this look and the push, which only GitHub could prevent.
-      number="$(ready_pull_request)"
-      git push --force-with-lease="refs/heads/main:$base" origin "$commit:refs/heads/main"
-      finish "$number"
-      exit
-      ;;
-    "" | running) sleep 5 ;;
-    *)
-      echo "GitHub's check ended with: $result"
-      gh run view "$run" --log-failed | tail -100 || true
-      exit 1
-      ;;
-  esac
+  states="$(run_states)"
+  checked="" running=""
+  while read -r run on result; do
+    case "$result" in
+      "") ;;
+      running) running=1 ;;
+      # Only the run for this ref is sure to start, so it must be among them.
+      success) [ "$on" != "$ref" ] || checked=1 ;;
+      *)
+        echo "GitHub's check ended with: $result"
+        gh run view "$run" --log-failed | tail -100 || true
+        echo "if run $run failed by chance, run it again with: gh run rerun $run -R $GH_REPO"
+        exit 1
+        ;;
+    esac
+  done <<<"$states"
+  if [ -n "$checked" ] && [ -z "$running" ]; then
+    # The pull request may have changed during the check. It can still change
+    # between this look and the push, which only GitHub could prevent.
+    number="$(ready_pull_request)"
+    git push --force-with-lease="refs/heads/main:$base" origin "$commit:refs/heads/main"
+    finish "$number"
+    exit
+  fi
+  sleep 5
 done
 echo "GitHub did not finish the check in 20 minutes"
 exit 1

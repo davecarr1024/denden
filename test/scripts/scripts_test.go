@@ -149,6 +149,16 @@ func TestSubmitRefuses(t *testing.T) {
 		r.expectRefused(out, ok, "GitHub's check ended with: failure")
 	})
 
+	t.Run("a commit that failed another run of the check", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.github("runs", runs(r.commit, "success", "failure"))
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "GitHub's check ended with: failure")
+	})
+
 	t.Run("when main moved during the check", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
@@ -201,6 +211,31 @@ func TestSubmitLands(t *testing.T) {
 		expectSuccess(t, out, ok)
 		r.expectRefs(map[string]string{"main": r.commit})
 	})
+
+	// Another run of the same commit starts out green or queued, and the one for
+	// the temporary branch may not be listed yet.
+	for name, first := range map[string][]string{
+		"only after another run has finished too": {"success", ""},
+		"only after its own run has appeared":     {"none", "success"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newRepo(t)
+			r.github("runs", runs(r.commit, first...))
+			r.github("later", runs(r.commit, "success", "success"))
+			r.writeGitHub("during-check", `git ls-remote origin refs/heads/main >>"$GITHUB/main-during-check"
+[ "$(wc -l <"$GITHUB/main-during-check")" -lt 3 ] || cp "$GITHUB/later.json" "$GITHUB/runs.json"`)
+
+			out, ok := r.submit()
+
+			expectSuccess(t, out, ok)
+			want := strings.Repeat(r.base+"\trefs/heads/main\n", 4)
+			if got := r.read("main-during-check"); got != want {
+				t.Errorf("main during each look at the runs is:\n%swant:\n%s", got, want)
+			}
+			r.expectRefs(map[string]string{"main": r.commit})
+		})
+	}
 
 	t.Run("and warns about a temporary branch that has moved on", func(t *testing.T) {
 		t.Parallel()
@@ -565,10 +600,25 @@ type side struct {
 	} `json:"repo"`
 }
 
-func runs(commit, conclusion string) any {
-	return map[string]any{"workflow_runs": []any{
-		map[string]any{"id": 1, "name": "presubmit", "head_sha": commit, "conclusion": conclusion},
-	}}
+// runs are the runs of the check on a commit. The first is for the temporary
+// branch, and any others are for the pull request's. One with no conclusion is
+// still queued, and "none" is not listed.
+func runs(commit string, conclusions ...string) any {
+	listed := []any{}
+	for i, conclusion := range conclusions {
+		if conclusion == "none" {
+			continue
+		}
+		run := map[string]any{"id": i + 1, "name": "presubmit", "head_sha": commit}
+		if conclusion != "" {
+			run["conclusion"] = conclusion
+		}
+		if i > 0 {
+			run["head_branch"] = branch
+		}
+		listed = append(listed, run)
+	}
+	return map[string]any{"workflow_runs": listed}
 }
 
 // repo is a clone with the real scripts, on a pushed branch that is one commit

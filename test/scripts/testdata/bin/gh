@@ -24,7 +24,7 @@ done
 case "$path" in
   "repos/{owner}/{repo}/pulls") answer=pulls ;;
   "repos/{owner}/{repo}/pulls/7") answer=pull ;;
-  "repos/{owner}/{repo}/actions/runs?branch=presubmit/"*) answer=runs ;;
+  "repos/{owner}/{repo}/actions/runs?head_sha="*) answer=runs ;;
   *) echo "unexpected path: $path" >&2; exit 2 ;;
 esac
 if [ ! -f "$GITHUB/$answer.json" ]; then
@@ -32,9 +32,10 @@ if [ ! -f "$GITHUB/$answer.json" ]; then
   exit 1
 fi
 if [ "$answer" = runs ]; then
-  sha=""
-  if [[ "$path" = *"&head_sha="* ]]; then sha="${path#*&head_sha=}"; fi
-  jq --arg sha "$sha" '.workflow_runs |= map(select($sha == "" or .head_sha == $sha))' \
+  sha="${path#*head_sha=}"
+  # A run with no branch of its own is the one for the temporary branch.
+  ref="$(git ls-remote origin 'refs/heads/presubmit/*' | sed -n '1s|.*refs/heads/||p')"
+  jq --arg sha "${sha%%&*}" --arg ref "$ref" '.workflow_runs |= map(select(.head_sha == $sha) | .head_branch //= $ref)' \
     "$GITHUB/runs.json" | jq -r "$filter"
 elif [ "$answer" = pulls ]; then
   jq --arg state "${state:-open}" --arg base "$base" --arg head "$head" '[.[]
@@ -47,6 +48,5 @@ else
 fi
 # Other things may happen while GitHub checks the commit.
 if [ "$answer" = runs ] && [ -f "$GITHUB/during-check" ]; then
-  branch="${path#*branch=}"
-  REF="${branch%%&*}" bash -e "$GITHUB/during-check"
+  REF="$ref" bash -e "$GITHUB/during-check"
 fi

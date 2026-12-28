@@ -93,8 +93,10 @@ content, or model transcripts that contain either.
    `origin` must fetch from and push to one address on github.com. The script
    refuses a commit that is not the head of the branch's open pull request to
    `main`, and a draft, so push the branch again after a rebase or a late fix. It
-   lands exactly that commit, after its `presubmit` check has passed. GitHub
-   checks only then, so a pull request shows no checks before. The pull request
+   lands exactly that commit, after its own `presubmit` run and every other one
+   for that commit, such as one an interrupted submission left, has passed. If one
+   failed by chance, run it again on GitHub.
+   GitHub checks only then, so a pull request shows no checks before. The pull request
    can still change between the script's last look and its push, which only
    GitHub could prevent.
 7. `make submit` deletes the branch on GitHub once the pull request shows as
