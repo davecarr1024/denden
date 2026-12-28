@@ -97,7 +97,7 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc OpenChange(OpenChangeRequest) returns (PullRequest) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE
@@ -195,6 +195,10 @@ message OpenChangeRequest {
   Patch patch = 1;
   // The verdict on the head that was published for this patch.
   Checked checked = 2;
+  // The tasks that reviewed its head. They are looked up and not believed. Both are
+  // empty if nobody was asked to.
+  string review = 3;
+  string second_opinion = 4;
 }
 
 message PullRequest {

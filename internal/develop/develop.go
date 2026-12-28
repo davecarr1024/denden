@@ -87,11 +87,9 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 		return errors.New("a head that passed must be reviewed, or it must say why it was not")
 	case passed != (out.Landing != nil):
 		return errors.New("it must say whether a head that passed was landed")
-	case passed && (out.Landing.Commit == "") != (len(out.Landing.Reasons) > 0):
-		return errors.New("a head is landed, or there are reasons why not")
-	case out.Landing.GetCommit() != "" && out.Landing.Commit != head.GetRepository().GetCommit():
-		return errors.New("another commit than the head was landed")
-	case !passed && out.GetStopped() == changev1.Developed_STOPPED_UNSPECIFIED:
+	case passed:
+		return publish.Landed(head, out.Landing)
+	case out.GetStopped() == changev1.Developed_STOPPED_UNSPECIFIED:
 		return errors.New("it must say why it stopped")
 	}
 	return nil
@@ -203,7 +201,9 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 
 	switch {
 	case passed:
-		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: in.Patch, Checked: in.Checked})
+		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
+			Patch: in.Patch, Checked: in.Checked, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
+		})
 		pull, err := work.Outcome(p, opened)
 		if err != nil {
 			return none, err

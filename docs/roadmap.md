@@ -1,8 +1,8 @@
 # Roadmap
 
-**Now: V2. Milestones 0 to 3 are worked on together.** V1 is done. Everything here
+**Now: V2. Milestones 0 to 4 are worked on together.** V1 is done. Everything here
 that is not marked as done is a plan. The [design](design.md) says what runs, and
-the [proposal](v2.md) how the planned parts work. Milestones 4 to 6 give results,
+the [proposal](v2.md) how the planned parts work. Milestones 5 and 6 give results,
 rules, and proofs; their mechanisms are settled when each starts, from the
 retrospectives so far.
 
@@ -29,8 +29,8 @@ everything else here.
 | [0. Watch it run](#milestone-0-watch-it-run) | V1 | Nearly done |
 | [1. The live world](#milestone-1-the-live-world) | the pages of 0 | Built |
 | [2. Write, check, fix](#milestone-2-write-check-fix) | V1 | Open |
-| [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open, and next after the first change |
-| [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | |
+| [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
+| [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
 | **Bootstrapped** | 5 | |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
@@ -93,6 +93,7 @@ three stages:
    | Wrong flags are refused early | `ask-8150395627` | #57 | 2 | None: `main` moved under it, and a merge had a conflict. Asked again |
    | Two small faults that reviews of older changes found | `ask-8150411872` | #56 | 1 | Review and landing, merged with others |
    | The same wrong flags, on the current `main` | `ask-8151752191` | #61 | 2, for a failed check | Landing. The first that both providers reviewed before it opened |
+   | A model's error is not lost if its usage cannot be reported | `ask-8152267676` | #63 | 1 | Landing |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
@@ -329,7 +330,7 @@ project, and a person, and only the project's is built now:
 3. The [worker secret](v2.md#one-secret-for-workers) runs on Den, because without it anyone
    who reaches the server could make up a review.
 4. The pull request itself says who reviewed the change and what they found, as
-   [AGENTS.md](../AGENTS.md) asks of every change. Today it points at a record on Den.
+   [AGENTS.md](../AGENTS.md) asks of every change. *Built.*
 5. One real change of Denden's gives "the project has a person land every change" as the
    only reason why it did not land.
 6. I let Denden's App past the ruleset `main-owner`.

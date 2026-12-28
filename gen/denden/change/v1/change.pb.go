@@ -612,7 +612,11 @@ type OpenChangeRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Patch *Patch                 `protobuf:"bytes,1,opt,name=patch,proto3" json:"patch,omitempty"`
 	// The verdict on the head that was published for this patch.
-	Checked       *Checked `protobuf:"bytes,2,opt,name=checked,proto3" json:"checked,omitempty"`
+	Checked *Checked `protobuf:"bytes,2,opt,name=checked,proto3" json:"checked,omitempty"`
+	// The tasks that reviewed its head. They are looked up and not believed. Both are
+	// empty if nobody was asked to.
+	Review        string `protobuf:"bytes,3,opt,name=review,proto3" json:"review,omitempty"`
+	SecondOpinion string `protobuf:"bytes,4,opt,name=second_opinion,json=secondOpinion,proto3" json:"second_opinion,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -659,6 +663,20 @@ func (x *OpenChangeRequest) GetChecked() *Checked {
 		return x.Checked
 	}
 	return nil
+}
+
+func (x *OpenChangeRequest) GetReview() string {
+	if x != nil {
+		return x.Review
+	}
+	return ""
+}
+
+func (x *OpenChangeRequest) GetSecondOpinion() string {
+	if x != nil {
+		return x.SecondOpinion
+	}
+	return ""
 }
 
 type PullRequest struct {
@@ -1287,10 +1305,12 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\bfindings\x18\x01 \x03(\v2\x19.denden.review.v1.FindingR\bfindings\x12\x18\n" +
 	"\askipped\x18\x02 \x01(\tR\askipped\x12\x16\n" +
 	"\x06review\x18\x03 \x01(\tR\x06review\x12%\n" +
-	"\x0esecond_opinion\x18\x04 \x01(\tR\rsecondOpinion\"w\n" +
+	"\x0esecond_opinion\x18\x04 \x01(\tR\rsecondOpinion\"\xb6\x01\n" +
 	"\x11OpenChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
-	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"c\n" +
+	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12\x16\n" +
+	"\x06review\x18\x03 \x01(\tR\x06review\x12%\n" +
+	"\x0esecond_opinion\x18\x04 \x01(\tR\rsecondOpinion\"c\n" +
 	"\vPullRequest\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12*\n" +
@@ -1349,7 +1369,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12\\\n" +
 	"\n" +
 	"OpenChange\x12#.denden.change.v1.OpenChangeRequest\x1a\x1d.denden.change.v1.PullRequest\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12X\n" +
+	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x04\x12X\n" +
 	"\n" +
 	"LandChange\x12#.denden.change.v1.LandChangeRequest\x1a\x19.denden.change.v1.Landing\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x05B>Z<github.com/davecarr1024/denden/gen/denden/change/v1;changev1b\x06proto3"

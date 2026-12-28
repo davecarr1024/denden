@@ -234,7 +234,7 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	return work.Return(checked)
 }
 
-func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (result work.Result[*changev1.PullRequest], err error) {
+func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChangeRequest) (result work.Result[*changev1.PullRequest], err error) {
 	if err := p.guarded(ctx); err != nil {
 		return result, err
 	}
@@ -258,8 +258,13 @@ func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChan
 	branch := "denden/" + made.id[:12]
 	pull, found, err := p.Hub.OpenPull(ctx, branch, mainBranch)
 	if err == nil && !found {
-		if err = p.push(ctx, made, branch); err == nil {
-			pull, err = p.Hub.CreatePull(ctx, branch, mainBranch, title(in.Patch), description(in.Patch, verdict.URL))
+		var first, second opinion
+		if first, second, err = p.opinions(ctx, t, made, in); err == nil {
+			err = p.push(ctx, made, branch)
+		}
+		if err == nil {
+			text := description(in.Patch, verdict.URL) + reviews(in, first, second)
+			pull, err = p.Hub.CreatePull(ctx, branch, mainBranch, title(in.Patch), text)
 		}
 	}
 	if err != nil {
@@ -331,6 +336,34 @@ func title(patch *changev1.Patch) string {
 }
 
 func description(patch *changev1.Patch, run string) string {
-	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\nDenden's record of the change says what its reviewers found.\n",
+	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\n",
 		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
+}
+
+// reviews says who reviewed a head, and what they found.
+func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
+	if in.GetReview() == "" && in.GetSecondOpinion() == "" {
+		return "\n## What the reviewers found\n\nNobody was asked to review it.\n"
+	}
+	var text strings.Builder
+	text.WriteString("\n## What the reviewers found\n")
+	for _, one := range []struct {
+		task string
+		opinion
+	}{{in.GetReview(), first}, {in.GetSecondOpinion(), second}} {
+		var found strings.Builder
+		for _, f := range one.findings {
+			rank := strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(f.Rank.String(), "RANK_")), "_", " ")
+			fmt.Fprintf(&found, "- **%s**, %s: %s\n", rank, f.File, strings.Join(strings.Fields(f.Problem), " "))
+		}
+		switch {
+		case one.provider == "":
+			fmt.Fprintf(&text, "\nTask %s gave no review of this head.\n", quiet(one.task))
+		case len(one.findings) == 0:
+			fmt.Fprintf(&text, "\n%s, in task %s, found nothing.\n", one.provider, quiet(one.task))
+		default:
+			fmt.Fprintf(&text, "\n%s, in task %s, found:\n\n%s", one.provider, quiet(one.task), quiet(clean([]byte(found.String()))))
+		}
+	}
+	return text.String()
 }
