@@ -163,6 +163,14 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 			t.Errorf("%s = %d %v, want 200 and nosniff", path, answer.Code, answer.Header())
 		}
 	}
+	// Only a decision may send a form. Its policy does not depend on the method.
+	for path, want := range map[string]string{"/": "form-action 'none'", "/decision?id=open": "form-action 'self'"} {
+		answer := httptest.NewRecorder()
+		pages.Handler(around(&flaky{}), "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, path, nil))
+		if !strings.Contains(answer.Header().Get("Content-Security-Policy"), want) {
+			t.Errorf("%s does not have the policy %s", path, want)
+		}
+	}
 	answer := httptest.NewRecorder()
 	pages.Handler(around(&flaky{}), "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
 	if answer.Code != http.StatusMethodNotAllowed {

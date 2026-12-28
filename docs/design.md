@@ -747,7 +747,8 @@ takes a repository at a commit, and a wish or none. Its steps are tasks:
 **A yes starts the changes,** however long ago the proposal was asked for, and wherever.
 The publisher starts each as a request of its own once the last is on `main`, and stops at
 the first that does not get there. The key of each follows from the proposal's, so none
-starts twice, and a task of that name that asks for something else stops it too. What the
+starts twice, and a task of that name that asks for something else stops it too. A proposal
+for another repository is left to whoever serves that one. What the
 person wrote beside the yes goes into each request, and so into its pull request, which is
 public. Before that the publisher checks the proposal itself, because a worker says what was
 decided: at most five changes, at most 12 dollars for each. A yes opens nothing else: each

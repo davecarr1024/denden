@@ -275,7 +275,7 @@ func (d Desk) report(ctx context.Context, me string, r request) error {
 		return err
 	}
 	var out string
-	if proposed(found) {
+	if d.proposed(found) {
 		out, err = d.carryOut(ctx, found)
 	} else {
 		out, err = d.run(ctx, []string{"task", found.Id})

@@ -441,8 +441,11 @@ func TestAnApprovalIsCarriedOutHoweverOldItIs(t *testing.T) {
 	o := open(t)
 	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return opened(o.hub.Base, true) })
 	client := work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1e6}
-	if _, err := work.Submit(t.Context(), client, "old", propose.Propose, &proposalv1.ProposeRequest{}); err != nil {
-		t.Fatal(err)
+	// The second is for a project that another desk serves.
+	for key, name := range map[string]string{"old": githubtest.Name, "elsewhere": "some/other"} {
+		if _, err := work.Submit(t.Context(), client, key, propose.Propose, &proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: name}}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	// The first step cannot be looked up at first.
 	o.tasks.Next("Get", worktest.Unavailable)
@@ -457,6 +460,9 @@ func TestAnApprovalIsCarriedOutHoweverOldItIs(t *testing.T) {
 		}
 		return err
 	})
+	if _, err := o.real.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "elsewhere-step-1"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("a step for another project gave %v", err)
+	}
 	if said := o.hub.Said(); len(said) != 0 {
 		t.Errorf("said %q", said)
 	}
@@ -465,12 +471,20 @@ func TestAnApprovalIsCarriedOutHoweverOldItIs(t *testing.T) {
 func TestAStepIsNotMistakenForAnotherRequest(t *testing.T) {
 	t.Parallel()
 	o := open(t)
-	other := &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Something else."}}
-	if _, err := work.Submit(t.Context(), work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1e6}, "ask-1-step-1", develop.DevelopChange, other); err != nil {
+	client := work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1e6}
+	if _, err := work.Submit(t.Context(), client, "ask-1-step-1", develop.DevelopChange, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Something else."}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := work.Submit(t.Context(), client, "ask-2-step-1", propose.Propose, &proposalv1.ProposeRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return opened(o.hub.Base, true) })
 	o.hub.Comment(1, "/denden propose -cap 2")
+	o.hub.Comment(1, "/denden propose -cap 2")
 	o.start()
-	expect(t, o.said(2), "another request has this name\n\nThe steps after it are not started.")
+	o.said(4)
+	const other = "another request has this name\n\nThe steps after it are not started."
+	if all := strings.Join(o.hub.Said(), ""); strings.Count(all, other) != 2 {
+		t.Errorf("said %s", all)
+	}
 }

@@ -21,9 +21,12 @@ import (
 // still to be carried out.
 const recent = 200
 
-// proposed reports whether a task is a request for a proposal that was decided on.
-func proposed(t *taskv1.Task) bool {
-	return t.Contract == propose.Propose.Name && t.State == taskv1.State_STATE_SUCCEEDED
+// proposed reports whether a task is a request for a proposal for this repository that
+// was decided on.
+func (d Desk) proposed(t *taskv1.Task) bool {
+	asked := &proposalv1.ProposeRequest{}
+	return t.Contract == propose.Propose.Name && t.State == taskv1.State_STATE_SUCCEEDED &&
+		t.Input.UnmarshalTo(asked) == nil && asked.Repository.GetName() == d.Hub.Repository
 }
 
 // goOn carries out what was approved, however long ago it was asked for, and wherever.
@@ -35,7 +38,7 @@ func (d Desk) goOn(ctx context.Context, seen []string) error {
 	}
 	var failed []error
 	for _, t := range listed.Msg.Tasks {
-		if proposed(t) && !slices.Contains(seen, t.Id) {
+		if d.proposed(t) && !slices.Contains(seen, t.Id) {
 			_, err := d.carryOut(ctx, t)
 			failed = append(failed, err)
 		}
@@ -82,6 +85,7 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 	if decided.Note != "" {
 		text += "\n\nThis was said on approving the whole feature, of which this is a part:\n" + decided.Note
 	}
+	wanted := &changev1.ChangeRequest{Text: text, MayChange: step.MayChange, Repository: &changev1.Repository{Name: d.Hub.Repository}}
 	found, err := d.find(ctx, id)
 	if err != nil {
 		return "", false, err
@@ -101,7 +105,7 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 	}
 	end := &changev1.Developed{}
 	switch {
-	case !asksFor(found, text):
+	case !asksFor(found, wanted):
 		return "another request has this name", false, nil
 	case !task.Final(found.State):
 		return "", false, nil
@@ -135,10 +139,16 @@ func fault(p *proposalv1.Proposal) string {
 	return ""
 }
 
-// asksFor reports whether a task is a request for a change with this text.
-func asksFor(t *taskv1.Task, text string) bool {
+// asksFor reports whether a task is this request for a change, from whatever commit.
+func asksFor(t *taskv1.Task, wanted *changev1.ChangeRequest) bool {
 	asked := &changev1.DevelopChangeRequest{}
-	return t.Contract == develop.DevelopChange.Name && t.Input.UnmarshalTo(asked) == nil && asked.Request.GetText() == text
+	if t.Contract != develop.DevelopChange.Name || t.Input.UnmarshalTo(asked) != nil {
+		return false
+	}
+	if at := asked.Request.GetRepository(); at != nil {
+		at.Commit = ""
+	}
+	return proto.Equal(asked.Request, wanted)
 }
 
 // returned reads what a task returned, if it did.
