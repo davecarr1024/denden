@@ -43,6 +43,20 @@ func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]
 	return f.TaskServiceClient.List(ctx, q)
 }
 
+// late is an App that gets no token at first.
+type late struct {
+	*github.App
+	asked bool
+}
+
+func (l *late) Token(ctx context.Context) (string, error) {
+	if !l.asked {
+		l.asked = true
+		return "", errors.New("no token yet")
+	}
+	return l.App.Token(ctx)
+}
+
 func open(t *testing.T) office {
 	t.Helper()
 	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
@@ -52,7 +66,18 @@ func open(t *testing.T) office {
 
 // start has the desk look until the test ends.
 func (o office) start() {
-	desk := ask.Desk{Hub: o.hub.Client(), App: 1, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
+	// GitHub first does not say who the desk is, and then does not let it in.
+	hub, app := o.hub.Client(), o.hub.App()
+	hub.Tokens = &late{App: app}
+	first := true
+	login := func(ctx context.Context) (string, error) {
+		if first {
+			first = false
+			return "", errors.New("no name yet")
+		}
+		return app.Login(ctx)
+	}
+	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() { defer close(done); desk.Run(ctx) }()
@@ -73,6 +98,17 @@ func (o office) said(count int) string {
 		o.t.Fatalf("said %d things, not %d: %s", len(said), count, said)
 	}
 	return said[count-1]
+}
+
+// logged waits until the desk has logged this.
+func (o office) logged(what string) {
+	o.t.Helper()
+	eventually.Within(o.t, 30*time.Second, "the log to say "+what, func() error {
+		if !strings.Contains(o.logs.String(), what) {
+			return errors.New("not yet")
+		}
+		return nil
+	})
 }
 
 func expect(t *testing.T, got string, parts ...string) {
@@ -198,13 +234,7 @@ func TestNothingIsLostOrDoneTwiceWhenACallFails(t *testing.T) {
 	if _, err := o.tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: "ask-1", Reason: "enough"})); err != nil {
 		t.Fatal(err)
 	}
-	o.logs.Wait(t, "could not serve every request on GitHub, and will try again", nil)
-	eventually.Within(t, 30*time.Second, "the list to be missed", func() error {
-		if !strings.Contains(o.logs.String(), "no list") {
-			return errors.New("not yet")
-		}
-		return nil
-	})
+	o.logged("no list")
 	o.tasks.unlisted.Store(false)
 	expect(t, o.said(2), "denden outcome 1 ", "ask-1 cancelled")
 }
@@ -215,7 +245,7 @@ func TestARequestWaitsUntilGitHubAnswers(t *testing.T) {
 	// There is no such pull request yet.
 	o.hub.Comment(1, "/denden review -cap 2")
 	o.start()
-	o.logs.Wait(t, "could not serve every request on GitHub, and will try again", nil)
+	o.logged("GitHub answered 404")
 	if said := o.hub.Said(); len(said) != 0 {
 		t.Fatalf("said %q", said)
 	}
@@ -224,4 +254,18 @@ func TestARequestWaitsUntilGitHubAnswers(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(t, o.said(1), "started ask-1")
+}
+
+func TestADeskThatWouldNotKnowItsAnswersAgainStops(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	o.hub.Rename()
+	o.hub.Comment(7, "/denden task a")
+	o.hub.Comment(7, "/denden task b")
+	o.start()
+	o.logs.Wait(t, "takes no more requests from GitHub", nil)
+	time.Sleep(50 * time.Millisecond) // Ten more looks, if there were any.
+	if got := o.hub.Comments(); got != 3 {
+		t.Errorf("there are %d comments, want the two requests and one answer", got)
+	}
 }

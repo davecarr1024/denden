@@ -425,7 +425,7 @@ func TestAPersonStartsAReview(t *testing.T) {
 	base := o.commit("start", map[string]string{"a": "1\n"})
 	s := start(t, o, reviewer{})
 	out := &bytes.Buffer{}
-	person := cli.CLI{Tasks: s.server.Tasks, Out: out, Now: time.Now, Command: "denden"}
+	person := cli.CLI{Tasks: s.server.Tasks, Out: out, Now: time.Now, Command: "denden", MaxCap: cli.MaxCap}
 
 	err := person.Run(t.Context(), "review", []string{"-cap", "1", "-key", "mine", repository, base, base})
 

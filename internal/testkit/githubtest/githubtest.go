@@ -30,8 +30,8 @@ const Name = "owner/project"
 // token is what the fake gives to an App, and then asks for.
 const token = "fake-installation-token"
 
-// appID is the App that the fake knows.
-const appID = 1
+// Bot is the account that the fake's App comments under.
+const Bot = "publisher[bot]"
 
 // GitHub is a fake with one repository.
 type GitHub struct {
@@ -56,6 +56,8 @@ type GitHub struct {
 	silent bool
 	// unguarded says that main has no rule that restricts updates.
 	unguarded bool
+	// renamed says that the App comments under another account than it says.
+	renamed bool
 	// lose says how many answers to requests that change something are lost
 	// after the change was made.
 	lose int
@@ -138,7 +140,7 @@ func (g *GitHub) App() *github.App {
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	return &github.App{HTTP: g.server.Client(), API: g.server.URL, ID: appID, Installation: 2,
+	return &github.App{HTTP: g.server.Client(), API: g.server.URL, ID: 1, Installation: 2,
 		Repository: "project", Key: key, Now: time.Now}
 }
 
@@ -192,7 +194,7 @@ func (g *GitHub) Said() []string {
 	defer g.mu.Unlock()
 	var said []string
 	for _, c := range g.comments {
-		if c.App.ID == appID && c.User.Type == "Bot" {
+		if c.User.Type == "Bot" && c.User.Login == Bot {
 			said = append(said, c.Body)
 		}
 	}
@@ -241,6 +243,20 @@ func (g *GitHub) Silence() {
 	g.silent = true
 }
 
+// Rename has the App comment under another account than GitHub says it has.
+func (g *GitHub) Rename() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.renamed = true
+}
+
+// Comments returns how many comments there are.
+func (g *GitHub) Comments() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return len(g.comments)
+}
+
 // LoseAnswers makes the next changes happen, and their answers fail.
 func (g *GitHub) LoseAnswers(count int) {
 	g.mu.Lock()
@@ -285,6 +301,10 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/app/installations/2/access_tokens" {
 		w.WriteHeader(http.StatusCreated)
 		_ = json.NewEncoder(w).Encode(map[string]any{"token": token, "expires_at": time.Now().Add(time.Hour)})
+		return
+	}
+	if r.URL.Path == "/app" {
+		_ = json.NewEncoder(w).Encode(map[string]string{"slug": strings.TrimSuffix(Bot, "[bot]")})
 		return
 	}
 	// Signed addresses of logs need no token.
@@ -391,7 +411,10 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&asked)
 		made := github.Comment{ID: int64(len(g.comments) + 1), Body: asked.Body, Association: "NONE", Created: time.Now()}
 		made.Updated = made.Created
-		made.User.Type, made.App.ID = "Bot", appID
+		made.User.Type, made.User.Login = "Bot", Bot
+		if g.renamed {
+			made.User.Login = "other[bot]"
+		}
 		g.comments = append(g.comments, made)
 		answer(http.StatusCreated, made)
 	default:

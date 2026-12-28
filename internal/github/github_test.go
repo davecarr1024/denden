@@ -66,7 +66,7 @@ func every(ctx context.Context, c github.Client) []error {
 	_, one := c.Pull(ctx, 1)
 	_, base := c.MergeBase(ctx, "a", "b")
 	_, comments := c.Comments(ctx, time.Now())
-	say := c.Say(ctx, 1, "a")
+	_, say := c.Say(ctx, 1, "a")
 	return []error{branch, create, runs, jobs, log, open, pull, rules, made, one, base, comments, say}
 }
 
@@ -192,5 +192,22 @@ func TestAnAppKeepsItsTokenUntilItIsNearlyOver(t *testing.T) {
 	app.Key = &rsa.PrivateKey{PublicKey: rsa.PublicKey{N: big.NewInt(1), E: 3}, D: big.NewInt(1)}
 	if err := token(); err == nil {
 		t.Fatal("a broken key signed")
+	}
+}
+
+func TestAnAppSaysWhichAccountItCommentsAs(t *testing.T) {
+	app := githubtest.New(t, nil).App()
+	if login, err := app.Login(t.Context()); err != nil || login != githubtest.Bot {
+		t.Fatalf("got %q, %v", login, err)
+	}
+	for _, client := range []github.Client{answering(t, http.StatusOK, "{}"), answering(t, http.StatusForbidden, "{}")} {
+		app.HTTP, app.API = client.HTTP, client.API
+		if login, err := app.Login(t.Context()); err == nil {
+			t.Errorf("got %q", login)
+		}
+	}
+	app.Key = &rsa.PrivateKey{PublicKey: rsa.PublicKey{N: big.NewInt(1), E: 3}, D: big.NewInt(1)}
+	if _, err := app.Login(t.Context()); err == nil {
+		t.Error("a broken key signed")
 	}
 }

@@ -236,7 +236,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 // publisher is a worker of its own, so that only it holds the key that can
 // write to GitHub. It also takes requests from there.
 func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
-	cfg, hub, err := gitHub(getenv)
+	cfg, hub, app, err := gitHub(getenv)
 	if err != nil {
 		return err
 	}
@@ -245,7 +245,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	worker := work.NewWorker(cfg.Name, tasks, log,
 		publish.Publisher{Hub: hub, Wait: checkWait, Now: time.Now}.Implementations()...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
-	desk := ask.Desk{Hub: hub, App: cfg.AppID, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
 	var asked sync.WaitGroup
 	asked.Go(func() { desk.Run(ctx) })
 	worker.Run(ctx)
@@ -257,7 +257,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 // publisherCheck tries a publisher's key, and says whether main is guarded. It
 // changes nothing.
 func publisherCheck(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
-	cfg, hub, err := gitHub(getenv)
+	cfg, hub, _, err := gitHub(getenv)
 	if err != nil {
 		return err
 	}
@@ -269,22 +269,23 @@ func publisherCheck(ctx context.Context, getenv func(string) string, log *slog.L
 	return nil
 }
 
-// gitHub returns a publisher's settings, and its way to GitHub.
-func gitHub(getenv func(string) string) (config.Publisher, github.Client, error) {
+// gitHub returns a publisher's settings, its way to GitHub, and the App that it is there.
+func gitHub(getenv func(string) string) (config.Publisher, github.Client, *github.App, error) {
 	cfg, err := config.LoadPublisher(getenv)
 	if err != nil {
-		return cfg, github.Client{}, err
+		return cfg, github.Client{}, nil, err
 	}
 	key, err := github.ParseKey(cfg.Key)
 	if err != nil {
-		return cfg, github.Client{}, err
+		return cfg, github.Client{}, nil, err
 	}
 	client := &http.Client{Timeout: requestTimeout}
 	_, repository, _ := strings.Cut(cfg.Repository, "/")
-	return cfg, github.Client{HTTP: client, API: cfg.API, Repository: cfg.Repository, Tokens: &github.App{
+	app := &github.App{
 		HTTP: client, API: cfg.API, ID: cfg.AppID, Installation: cfg.Installation,
 		Repository: repository, Key: key, Now: time.Now,
-	}}, nil
+	}
+	return cfg, github.Client{HTTP: client, API: cfg.API, Repository: cfg.Repository, Tokens: app}, app, nil
 }
 
 func claudeCode(cfg config.Worker) claude.CLI {

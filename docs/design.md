@@ -628,9 +628,10 @@ what looks like a key is removed, and nobody is notified by a name in them.
 
 **Nothing is kept beside GitHub and the tasks.** The task is named after the comment, as
 `ask-NUMBER`, so a request starts one task however often it is read. A hidden first line
-says which request an answer is for, and counts only in a comment of the App. When
-GitHub or the server does not answer, the publisher looks again. An answer can
-appear twice if GitHub shows the first one late.
+says which request an answer is for, and counts only in a comment by the App's own
+account. If an answer comes back under another account, the publisher takes no more
+requests, because it would repeat itself. When GitHub or the server does not answer, it
+looks again. An answer can appear twice if GitHub shows the first one late.
 
 ## First Model Provider
 

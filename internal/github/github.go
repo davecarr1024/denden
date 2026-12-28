@@ -90,12 +90,10 @@ type Comment struct {
 	// Association is what GitHub says its author is to the repository.
 	Association string `json:"author_association"`
 	User        struct {
+		Login string `json:"login"`
+		// Type is Bot for an App that comments for itself.
 		Type string `json:"type"`
 	} `json:"user"`
-	// App made the comment, for itself or for a person.
-	App struct {
-		ID int64 `json:"id"`
-	} `json:"performed_via_github_app"`
 }
 
 // StatusError is an answer that is not a success.
@@ -276,10 +274,11 @@ func (c Client) Comments(ctx context.Context, since time.Time) ([]Comment, error
 	return all, nil
 }
 
-// Say comments on a pull request.
-func (c Client) Say(ctx context.Context, pull int, body string) error {
-	var made struct{}
-	return c.call(ctx, http.MethodPost, "/issues/"+strconv.Itoa(pull)+"/comments", map[string]string{"body": body}, &made)
+// Say comments on a pull request, and returns the comment as GitHub shows it.
+func (c Client) Say(ctx context.Context, pull int, body string) (Comment, error) {
+	var made Comment
+	err := c.call(ctx, http.MethodPost, "/issues/"+strconv.Itoa(pull)+"/comments", map[string]string{"body": body}, &made)
+	return made, err
 }
 
 // call sends a request about the repository and decodes the answer.

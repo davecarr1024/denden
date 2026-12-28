@@ -58,8 +58,9 @@ var (
 // asked and answered is on GitHub, and what became of it is in the tasks.
 type Desk struct {
 	Hub github.Client
-	// App is the App that Hub acts as, by which the desk knows its own answers.
-	App   int64
+	// Login returns the account that Hub comments as, by which the desk knows its own
+	// answers.
+	Login func(context.Context) (string, error)
 	Tasks taskv1connect.TaskServiceClient
 	Log   *slog.Logger
 	// Every is how long to wait between two looks.
@@ -67,10 +68,19 @@ type Desk struct {
 	Now   func() time.Time
 }
 
+// errStranger means that the desk would not know its own answer again, and would
+// repeat it at every look.
+var errStranger = errors.New("GitHub shows an answer as another account's")
+
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
 	for {
-		if err := d.look(ctx); err != nil && ctx.Err() == nil {
+		err := d.look(ctx)
+		if errors.Is(err, errStranger) {
+			d.Log.ErrorContext(ctx, "takes no more requests from GitHub", "error", err)
+			return
+		}
+		if err != nil && ctx.Err() == nil {
 			d.Log.WarnContext(ctx, "could not serve every request on GitHub, and will try again", "error", err)
 		}
 		select {
@@ -120,14 +130,17 @@ func mark(kind string, r request) string { return fmt.Sprintf("<!-- denden %s %s
 
 // look answers every request once, and says once how each task ended.
 func (d Desk) look(ctx context.Context) error {
+	me, err := d.Login(ctx)
+	if err != nil {
+		return err
+	}
 	comments, err := d.Hub.Comments(ctx, d.Now().Add(-window))
 	if err != nil {
 		return err
 	}
 	said := func(kind string, r request) bool {
 		return slices.ContainsFunc(comments, func(c github.Comment) bool {
-			// Anyone can write the mark, but not as this App.
-			return c.App.ID == d.App && c.User.Type == "Bot" && strings.HasPrefix(c.Body, mark(kind, r))
+			return by(c, me) && strings.HasPrefix(c.Body, mark(kind, r))
 		})
 	}
 	var failed []error
@@ -136,24 +149,32 @@ func (d Desk) look(ctx context.Context) error {
 		if !asks || said(outcome, r) {
 			continue
 		}
+		next := d.report
 		if !said(answer, r) {
-			failed = append(failed, d.answer(ctx, r))
-		} else {
-			failed = append(failed, d.report(ctx, r))
+			next = d.answer
+		}
+		err := next(ctx, me, r)
+		failed = append(failed, err)
+		if errors.Is(err, errStranger) {
+			break
 		}
 	}
 	return errors.Join(failed...)
 }
 
+// by reports whether the desk made a comment. Anyone can write its marks, but not as
+// its App.
+func by(c github.Comment, me string) bool { return c.User.Type == "Bot" && c.User.Login == me }
+
 // answer does what a request asks and says so, or why not. An error means that
 // nobody knows yet, so the request is looked at again.
-func (d Desk) answer(ctx context.Context, r request) error {
+func (d Desk) answer(ctx context.Context, me string, r request) error {
 	found, err := d.find(ctx, r)
 	if err != nil {
 		return err
 	}
 	if found != nil { // The answer was lost.
-		return d.say(ctx, answer, r, "started "+found.Id+"\n")
+		return d.say(ctx, me, answer, r, "started "+found.Id+"\n")
 	}
 	args, err := d.args(ctx, r)
 	if err != nil {
@@ -169,7 +190,7 @@ func (d Desk) answer(ctx context.Context, r request) error {
 	case err != nil:
 		out = err.Error() + "\n"
 	}
-	return d.say(ctx, answer, r, out)
+	return d.say(ctx, me, answer, r, out)
 }
 
 // final reports whether asking the server again would give the same answer.
@@ -232,7 +253,7 @@ func (d Desk) find(ctx context.Context, r request) (*taskv1.Task, error) {
 }
 
 // report says how the task of a request ended, once it has.
-func (d Desk) report(ctx context.Context, r request) error {
+func (d Desk) report(ctx context.Context, me string, r request) error {
 	found, err := d.find(ctx, r)
 	if err != nil || found == nil || !task.Final(found.State) {
 		return err
@@ -241,11 +262,11 @@ func (d Desk) report(ctx context.Context, r request) error {
 	if err != nil {
 		return err
 	}
-	return d.say(ctx, outcome, r, found.Id+" "+show.State(found)+"\n\n"+out)
+	return d.say(ctx, me, outcome, r, found.Id+" "+show.State(found)+"\n\n"+out)
 }
 
 // say comments with what a command printed, as it is.
-func (d Desk) say(ctx context.Context, kind string, r request, text string) error {
+func (d Desk) say(ctx context.Context, me, kind string, r request, text string) error {
 	text = publish.Public(text)
 	if len(text) > maxSaid {
 		half := maxSaid / 2
@@ -253,5 +274,9 @@ func (d Desk) say(ctx context.Context, kind string, r request, text string) erro
 	}
 	// Nothing in the text may end the block that shows it.
 	text = fences.ReplaceAllString(text, "``")
-	return d.Hub.Say(ctx, r.pull, mark(kind, r)+"```text\n"+strings.TrimSpace(text)+"\n```\n")
+	made, err := d.Hub.Say(ctx, r.pull, mark(kind, r)+"```text\n"+strings.TrimSpace(text)+"\n```\n")
+	if err == nil && !by(made, me) {
+		err = errStranger
+	}
+	return err
 }

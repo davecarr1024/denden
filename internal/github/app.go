@@ -90,6 +90,26 @@ func (a *App) Token(ctx context.Context) (string, error) {
 	return a.token, nil
 }
 
+// Login returns the account name that the App comments under.
+func (a *App) Login(ctx context.Context) (string, error) {
+	signed, err := a.sign(a.Now())
+	if err != nil {
+		return "", err
+	}
+	response, err := send(ctx, a.HTTP, http.MethodGet, a.API, "/app", signed, nil)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = response.Body.Close() }()
+	var answer struct {
+		Slug string `json:"slug"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&answer); err != nil || answer.Slug == "" {
+		return "", errors.New("GitHub does not say what the App is called")
+	}
+	return answer.Slug + "[bot]", nil
+}
+
 // sign makes the short-lived statement by which an App says who it is.
 func (a *App) sign(now time.Time) (string, error) {
 	// The start is set back, in case GitHub's clock is behind.
