@@ -693,8 +693,8 @@ hour, beside the key of the GitHub App and the logins of both providers, and a s
 worker is one program. So an ordinary file could hold code that does what no ordinary
 change may. Nothing but the two reviews and the check would see that, and reviewers can be
 wrong together. Whoever reaches Den can hand in a request, or a patch of their own, which
-then lands after the same reviews and check. The App also could move `main` to any commit that passed the check,
-if its key were stolen.
+then lands after the same reviews and check. The App also could move `main` to any commit
+that passed the check, if its key were stolen.
 
 **Not yet:** a setting of an organization or of a person. And a change whose base is no
 longer `main` is left to a person, instead of being brought up to it.
