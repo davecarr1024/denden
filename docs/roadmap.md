@@ -254,7 +254,7 @@ by hand, and then joins the loop. It is built beside milestone 2.
    exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
    its number here, and its review by Codex takes it off:
    - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12 to #22, #24, #25, #28, #29, #30, and #32.
+   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, and #32.
 
    #23, #26, and #31 only merged others, apart from one resolved conflict in #26.
 3. **First known cases:** small changes with a known fault, and good ones that
