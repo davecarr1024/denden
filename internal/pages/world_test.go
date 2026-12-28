@@ -172,6 +172,7 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	w.expectPulses("plan submitted plan/copy", "view "+view+" was reused by plan/copy")
 	w.click(".hex")
 	w.inspects("Stored view "+view, "instead of doing the work", "plan/copy")
+	w.Wait(`document.querySelector("#inspect h3 a")?.getAttribute("href") === "/view?id=` + view + `"`)
 
 	// The parent hands off, and waits without a worker.
 	s.finish(&taskv1.FinishRequest{Lease: plan, Result: &taskv1.FinishRequest_HandOffTo{HandOffTo: "report"}})
@@ -255,6 +256,73 @@ func TestTheWorldCanBeInspected(t *testing.T) {
 	w.Wait(zoom + " < 0.9")
 	w.click(`[data-zoom="fit"]`)
 	w.Wait(zoom + ` <= 1.25 && (() => { const v = document.querySelector(".viewport"); return v.scrollHeight <= v.clientHeight + 1 && v.scrollWidth <= v.clientWidth + 1 })()`)
+}
+
+func TestTheWorldFitsAWindowWithNoRoom(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "plan", tt.Draft("plan"))
+	plan := s.take("ann")
+	for i := range 4 {
+		s.submit(plan, fmt.Sprint("part-", i), tt.Draft(fmt.Sprint(i)))
+	}
+	w := watch(t, s.URL+"/world")
+	w.Wait(`document.querySelectorAll(".point.placed").length === 5`)
+	// The controls take 96 pixels of the height and 24 of the width. First
+	// nothing is left of the height, and then nothing of either.
+	for _, size := range []string{`height: "96px"`, `height: "40px", width: "10px"`} {
+		zoom := browser.Eval[float64](w.Tab, `(() => {
+			Object.assign(document.querySelector(".viewport").style, { minHeight: "0", padding: "0", overflow: "hidden", `+size+` });
+			document.querySelector('[data-zoom="fit"]').dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+			return Number(document.querySelector(".canvas").style.zoom);
+		})()`)
+		// A zoom below zero is refused by the browser, which leaves the one before.
+		if zoom <= 0 || zoom >= 1 {
+			t.Errorf("with %s the zoom at Fit is %v, want the map made small", size, zoom)
+		}
+	}
+}
+
+func TestTheWorldZoomedOutStillSaysEachState(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "plan", tt.Draft("plan"))
+	w := watch(t, s.URL+"/world")
+	w.Wait(shape("plan", "dim", "ready"))
+	w.click(`[data-zoom="out"]`)
+	w.click(`[data-zoom="out"]`)
+	// Out of sight, but not taken from a screen reader.
+	w.Wait(`(() => {
+		const sign = document.querySelector(".canvas.far .point .select .sign");
+		if (!sign) return false;
+		const style = getComputedStyle(sign);
+		return style.display !== "none" && style.visibility === "visible" && sign.getBoundingClientRect().width <= 1;
+	})()`)
+}
+
+func TestTheWorldHoldsUpNothingThatHasEnded(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	// The plan is a look, because a draft may not ask for one.
+	s.submit(nil, "plan", tt.Look("rail"))
+	plan := s.claim("ann")
+	s.person.Store(look)
+	s.submit(plan, "ask", tt.Look("which"))
+	s.submit(plan, "facts", tt.Draft("facts"))
+	s.submit(plan, "report", tt.Draft("report").Fill("sources", "ask").Fill("sources", "facts"))
+	w := watch(t, s.URL+"/world?id=plan%2Fask")
+	w.Wait(shape("plan/report", "dim", "held up"))
+	w.inspects("Holds up", "plan/report")
+	// The legend words an input in the direction of its arrow.
+	w.Wait(`document.querySelector(".legend").textContent.includes("supplies an input to")`)
+
+	// One input fails, so the report fails, although its other input never came.
+	s.finish(&taskv1.FinishRequest{Lease: s.take("bob"), Result: &taskv1.FinishRequest_Failure{Failure: &taskv1.Failure{
+		Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no facts",
+	}}})
+	w.Wait(shape("plan/report", "failed", "failed"))
+	w.inspects("Holds up", "No other recorded task waits for this answer.")
+	w.Wait(`!document.querySelector(".point.held")`)
 }
 
 func TestTheWorldShowsKnowledgeStoredAndGiven(t *testing.T) {
