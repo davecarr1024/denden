@@ -402,8 +402,15 @@ The server also serves web pages, in light colors, which are a client of the pub
 Whatever glows or moves on them stands for something recorded. The
 [world view](v2.md#the-world-view) will follow the same rule.
 
-- **The overview** shows what waits for a person, the open requests with what they spent
+- **The overview** starts with counts, of which those of tasks and money are about the
+  open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, and the ten requests that ended last.
+- **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
+  has every attempt at them, and what each worker does now, worked out from those attempts
+  because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
+  and *Views* the stored values, also retired ones. An item and a view have pages with
+  their contents. Tasks and views stop at about 200 rows, the latest first, and say so.
+  Which knowledge a task read is not recorded, so no page shows it.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
@@ -469,6 +476,16 @@ collects, stores, or shares anyone's Claude login: each operator supplies their
 own credential to their own worker. Anyone offering Denden to other people needs
 API keys instead. Other providers are other implementations of the same
 contracts.
+
+**Asking a model.** Every implementation that uses a model asks it through one
+small interface, in `internal/model`, which the Claude Code program satisfies.
+A question has a JSON schema, and the output is read as a typed value. An answer
+also names the models that gave it, as reported, and says what it cost, if that
+is known, also when it comes with an error. Both are recorded before anything
+else is done with the answer. The error says what the task does next: wait,
+because a usage limit was reached or the login is refused; fail, because asking
+again cannot help, as when the answer would cost too much; or try again, after
+any other failure.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves

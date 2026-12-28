@@ -141,10 +141,11 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
 	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), strictjson.Handler())
-	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledge.NewService(pool, log), options))
-	server.Handle(viewv1connect.NewViewServiceHandler(view.NewService(pool, log), options))
+	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
+	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
+	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
-	server.Handle("/", pages.Handler(tasks, cfg.Command, cfg.Instance, log))
+	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -43,7 +44,7 @@ func ByRules() Method {
 }
 
 // ByModel asks a language model.
-func ByModel(m Model) Method {
+func ByModel(m model.Model) Method {
 	return Method{
 		compare: work.Implement(Compare, m.Name(), version, func(ctx context.Context, t *work.Task, in *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
 			return askModel(ctx, t, m, in)
