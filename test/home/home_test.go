@@ -305,13 +305,16 @@ func (h *home) expectNames(want map[string]int) {
 	}
 }
 
-// Starting a Den takes long, so two of them go through everything: one that is
-// upgraded, and one made from its backup, whose upgrades all fail on the copy.
+// Starting a Den takes long, so one does it, and then three go through
+// everything at once: that one is upgraded, and two are made from its backup.
+// The upgrades of one all fail on the copy, and those of the other fail at home.
+// They mostly wait for Docker, so side by side they take little more than one.
 func TestDenKeepsEverything(t *testing.T) {
 	t.Parallel()
 	source := copySource(t)
 	first := strings.TrimSpace(run(t, source, nil, "git", "rev-parse", "HEAD"))
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
+	broken := newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
 	// As scripts/host.sh does for a Den behind a proxy.
 	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
@@ -357,6 +360,16 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.script("restore", backup)
 		h.expectVersion(first)
 	})
+	t.Run("broken", func(t *testing.T) {
+		t.Parallel()
+		h := broken.in(t)
+		h.script("restore", backup)
+		// A version of its own, so that no other Den here removes its image.
+		addMigration(t, h.source, "CREATE TABLE later (a integer)")
+		next := commit(t, h.source)
+		h.script("up", next)
+		h.goBack(first, next, backup)
+	})
 	t.Run("upgraded", func(t *testing.T) {
 		t.Parallel()
 		h := h.in(t)
@@ -390,7 +403,8 @@ PATH="${PATH#*:}" exec docker "$@"
 		h.expectWriter(next)
 		h.expectSecret()
 		h.buildsAgain(next)
-		h.failAtHome(next, backup)
+		h.failAtHome(next)
+		h.script("restore", backup)
 		h.expectVersion(first)
 		h.expectWriter(first)
 		h.signsInToCodex()
@@ -662,9 +676,9 @@ func (h *home) stub(name, script string) {
 	h.path = dir + ":"
 }
 
-// failAtHome tries upgrades that work on the copy, and fail only then. Den runs a
-// version that follows the one of the backup.
-func (h *home) failAtHome(old, backup string) {
+// failAtHome tries upgrades that work on the copy, and fail only then, but after
+// which Den goes on. Den runs a version that follows the one of the backup.
+func (h *home) failAtHome(old string) {
 	h.t.Helper()
 	addMigration(h.t, h.source, "CREATE TABLE evenmore (a integer)")
 	next := commit(h.t, h.source)
@@ -709,6 +723,12 @@ PATH="${PATH#*:}" exec docker "$@"
 	}
 	h.script("up") // There is no origin to fetch from.
 	h.expectVersion(next)
+}
+
+// goBack upgrades to versions that do not start, and expects the way back. Den
+// runs next, which follows old, the version of the backup.
+func (h *home) goBack(old, next, backup string) {
+	h.t.Helper()
 
 	// Den alone has a fixed port, so this starts on the copy only.
 	run(h.t, h.source, nil, "sed", "-i", `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`, "compose.yaml")

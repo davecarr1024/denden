@@ -46,11 +46,7 @@ func (m *memory) apply(ctx context.Context, id string, command task.Command) (*t
 	if m.trees[root] == nil {
 		m.trees[root] = task.NewTree()
 	}
-	_, err := task.Apply(m.trees[root], command, task.Env{
-		Now: time.Now(), Lease: m.lease, MonthlyBudget: math.MaxInt64,
-		Human:    func(string) bool { return false },
-		FindView: func(string, *anypb.Any) *task.View { return nil },
-	})
+	_, err := task.Apply(m.trees[root], command, m.env())
 	var refusal *task.Refusal
 	if errors.As(err, &refusal) {
 		return nil, connect.NewError(codes[refusal.Kind], refusal)
@@ -59,6 +55,15 @@ func (m *memory) apply(ctx context.Context, id string, command task.Command) (*t
 		return proto.CloneOf(found), nil
 	}
 	return nil, connect.NewError(connect.CodeNotFound, errors.New(id))
+}
+
+// env is what a command needs to know besides its tree.
+func (m *memory) env() task.Env {
+	return task.Env{
+		Now: time.Now(), Lease: m.lease, MonthlyBudget: math.MaxInt64,
+		Human:    func(string) bool { return false },
+		FindView: func(string, *anypb.Any) *task.View { return nil },
+	}
 }
 
 // received returns a request as it arrives. Like the real client, it fails if
@@ -101,7 +106,17 @@ func (m *memory) Claim(ctx context.Context, q *connect.Request[taskv1.ClaimReque
 	defer m.mu.Unlock()
 	var waiting []*taskv1.Task
 	for _, tree := range m.trees {
-		waiting = append(waiting, tree.Tasks()...)
+		// Leases that have run out, so that their tasks are waiting again.
+		if _, err := task.Apply(tree, task.Expire{}, m.env()); err != nil {
+			return nil, err
+		}
+		// Only these can be claimed. Trying every other task too took most of the
+		// time of the tests that simulate.
+		for _, found := range tree.Tasks() {
+			if found.State == taskv1.State_STATE_READY {
+				waiting = append(waiting, found)
+			}
+		}
 	}
 	slices.SortFunc(waiting, func(a, b *taskv1.Task) int {
 		if order := a.SubmittedAt.AsTime().Compare(b.SubmittedAt.AsTime()); order != 0 {
@@ -111,6 +126,9 @@ func (m *memory) Claim(ctx context.Context, q *connect.Request[taskv1.ClaimReque
 	})
 	for _, candidate := range waiting {
 		for _, offer := range q.Msg.Offers {
+			if offer.Contract != candidate.Contract {
+				continue
+			}
 			claimed, err := m.apply(ctx, candidate.Id, task.Claim{Task: candidate.Id, Worker: q.Msg.Worker, Offer: offer})
 			if err == nil {
 				return connect.NewResponse(&taskv1.ClaimResponse{
