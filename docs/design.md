@@ -441,6 +441,9 @@ Whatever glows or moves on them stands for something recorded.
   only what a task was given.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
+  Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
+  that name no plan, and gives for each plan what counts against the cap; a request's total
+  against its cap adds up both.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
   parent that handed off is not lit, but its child may be. A question pulses until it is
   answered, unless the system asks for less motion. Every sign also has words.

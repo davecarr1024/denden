@@ -130,7 +130,7 @@ func TestAPersonChecksDriftFromStartToEnd(t *testing.T) {
 
 	root := c.drift("dave/record", "dave/planes@"+newest)
 	expect(t, c.run("tasks"), `^TASK +STATE +CONTRACT +SUBMITTED\n`+root+` +ready +CheckDrift +`+clock+`\n$`)
-	expect(t, c.run("task", root), root+` +ready +- +0 +\$0\.0000\n`, `Spent or set aside: \$0\.0000 of \$0\.0000\.`)
+	expect(t, c.run("task", root), root+` +ready +- +0 +\$0\.0000\n`, `Counted against the cap: \$0\.0000 of \$0\.0000\.`)
 	if got := c.run("questions"); got != "nothing waits for you\n" {
 		t.Errorf("questions said %q", got)
 	}
@@ -209,7 +209,7 @@ func TestTasksExplainWhyTheyStopped(t *testing.T) {
 	submit("later", about("later"))
 	submit("never", about("never"))
 	expect(t, c.until("later  waiting for", "task", "later"), `later +waiting for better weather`)
-	expect(t, c.until("Failed", "task", "never"), `never +failed +moody +1 +\$0\.0000 and \$0\.0200 set aside, real cost unknown`, `Failed: no idea`, `set aside: \$0\.0200 of \$1\.0000`)
+	expect(t, c.until("Failed", "task", "never"), `never +failed +moody +1 +\$0\.0000 and \$0\.0200 set aside, real cost unknown`, `Failed: no idea`, `Counted against the cap: \$0\.0200 of \$1\.0000`)
 }
 
 // What a repository says is shown, but it cannot take over the screen.

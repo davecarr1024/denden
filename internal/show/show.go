@@ -4,6 +4,7 @@ package show
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
+	"github.com/davecarr1024/denden/internal/task"
 )
 
 // AnswerForm names the fields that an answer can have.
@@ -117,20 +119,39 @@ func Dollars(micro int64) string {
 	return fmt.Sprintf("$%d.%s", micro/1e6, fraction)
 }
 
-// Cost adds up a task's own attempts, and apart from them the reservations
-// whose real cost was never reported.
+// Cost adds up the money of a task's own attempts, and apart from it the
+// reservations whose real cost was never reported. An attempt on a plan bills no
+// money, so for each plan it says instead what counts against the cap.
 func Cost(t *taskv1.Task) string {
 	var spent, unknown int64
+	plans := map[string][]*taskv1.Attempt{}
 	for _, a := range t.Attempts {
+		if a.Quota != "" {
+			name := drift.OneLine(a.Quota)
+			plans[name] = append(plans[name], a)
+			continue
+		}
 		if a.Usage == nil && a.ReservedMicrodollars > 0 {
 			unknown += a.ReservedMicrodollars
 		}
 		spent += a.Usage.GetMicrodollars()
 	}
+	money := Dollars(spent)
 	if unknown > 0 {
-		return fmt.Sprintf("%s and %s set aside, real cost unknown", Dollars(spent), Dollars(unknown))
+		money = fmt.Sprintf("%s and %s set aside, real cost unknown", money, Dollars(unknown))
 	}
-	return Dollars(spent)
+	if len(plans) == 0 {
+		return money
+	}
+	if spent == 0 && unknown == 0 {
+		money = "no money"
+	}
+	said := []string{money}
+	for _, name := range slices.Sorted(maps.Keys(plans)) {
+		used := task.NewTree(&taskv1.Task{Attempts: plans[name]}).Committed()
+		said = append(said, fmt.Sprintf("%s of the cap used on %s", Dollars(used), name))
+	}
+	return strings.Join(said, "; ")
 }
 
 // ShortName is the last part of a full name.

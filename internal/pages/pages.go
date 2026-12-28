@@ -153,9 +153,9 @@ type request struct {
 	ID    string
 	Root  *node
 	Ended bool
-	// Money says what was spent of the cap, if any of it may cost money.
+	// Money says what counts against the cap, if any of it may cost money.
 	Money string
-	// Committed is what was spent or set aside, in millionths of a dollar.
+	// Committed is what counts against the cap, in millionths of a dollar.
 	Committed int64
 	// All are its tasks, in the order of submission.
 	All []*node
@@ -327,7 +327,7 @@ func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) requ
 	}
 	switch {
 	case r.Committed > 0 || tree.Task(root).GetCapMicrodollars() > 0:
-		r.Money = fmt.Sprintf("%s spent or set aside of %s", show.Dollars(r.Committed), show.Dollars(tree.Task(root).GetCapMicrodollars()))
+		r.Money = fmt.Sprintf("%s of %s counted against the cap", show.Dollars(r.Committed), show.Dollars(tree.Task(root).GetCapMicrodollars()))
 	case slices.ContainsFunc(tasks, show.MaySpend):
 		r.Money = "May not spend money."
 	}

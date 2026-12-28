@@ -45,7 +45,7 @@ func TestATaskPageTellsTheWholeStory(t *testing.T) {
 	_, err = s.tasks.Finish(t.Context(), connect.NewRequest(&taskv1.FinishRequest{Lease: facts, Result: &taskv1.FinishRequest_Value{Value: value}}))
 	s.must(err)
 
-	s.expect("/", http.StatusOK, "plan/check", "by ink on ann; unfinished below it: check", "$0.5000 spent or set aside of $2.0000")
+	s.expect("/", http.StatusOK, "plan/check", "by ink on ann; unfinished below it: check", "$0.5000 of $2.0000 counted against the cap")
 	s.expect("/task?id=plan", http.StatusOK, "Cost: $0.0000 and $0.5000 set aside", "ink v3", "rail")
 	s.expect("/task?id=plan/facts", http.StatusOK, "twelve trains", "succeeded", "by pen")
 	s.expect("/task?id=plan/check", http.StatusOK, "scripts/denden answer plan/check", "ReviewResponse")

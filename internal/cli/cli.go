@@ -293,7 +293,7 @@ func (c CLI) task(ctx context.Context, args []string) error {
 	}
 	c.table(rows)
 	if tree := task.NewTree(listed.Msg.Tasks...); slices.ContainsFunc(listed.Msg.Tasks, show.MaySpend) {
-		c.printf("\nSpent or set aside: %s of %s. A paid task that needs more than is left stays ready.\n",
+		c.printf("\nCounted against the cap: %s of %s. A paid task that needs more than is left stays ready.\n",
 			show.Dollars(tree.Committed()), show.Dollars(tree.Task(root).CapMicrodollars))
 	}
 	c.attempts(listed.Msg.Tasks, below)
