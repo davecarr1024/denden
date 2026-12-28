@@ -83,15 +83,17 @@ then whoever coordinates development for the owner lands each change.
 
 1. Work on a branch, with one purpose for each pull request. Reviewed changes may land
    together, through a pull request that only merges them and is checked as one.
-2. Update the design and roadmap in the same change as the behavior.
+2. Update the design and roadmap in the same change as the behavior. Denden may change
+   the roadmap only if its request names it, so for a change that Denden wrote, whoever
+   lands it updates the roadmap where it needs that. Its absence is no finding.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
    `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
-   takes the place of this, and reviewers read the patch and do not run it. Whoever
-   asks for a review of such a patch says so in the request.
-4. Stage the change and get two independent reviews of it: a fresh Claude that did
+   takes the place of this, and reviewers read the patch and do not run it.
+4. Stage the change, unless Denden wrote it, and get two independent reviews of it: a fresh Claude that did
    not write it, and `make review`, which asks Codex with the Astra model. Both cover
    the whole pull request: every commit since `main` with its message, and the full
-   difference from the merge base to the staged tree. A change to the design, the
+   difference from the merge base to the staged tree. **Reviewers of a change that
+   Denden wrote only read it,** and the request for the review says so. A change to the design, the
    plan, or the documents also gets a review by `agy --mode plan --sandbox` while its
    quota allows. A reviewer whose quota is used up is recorded as *skipped*, never
    as completed, and is not asked again to get around the limit.

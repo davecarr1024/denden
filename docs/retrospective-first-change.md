@@ -81,8 +81,9 @@ with the reason.
 
 In this order, because each step makes the later ones cheaper or possible:
 
-1. **The reviewer keeps what is good in an answer,** and is told what the writer was
-   allowed to change.
+1. **A reviewer's answer is no longer lost to one bad finding,** and the
+   [agent guide](../AGENTS.md#delivery), which reviewers are shown, says that whoever lands
+   a change by Denden updates the roadmap.
 2. **Work is requested, and its result read, through GitHub,** so that nobody has to be at
    the server.
 3. **A passed check of the exact commit is reused for landing.** That saves about five
