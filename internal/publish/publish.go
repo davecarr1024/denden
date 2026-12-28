@@ -106,7 +106,8 @@ type Publisher struct {
 	Tasks taskv1connect.TaskServiceClient
 	// Wait is how long to leave a running check before looking again.
 	Wait time.Duration
-	// Now is the time, which says how long a run has not started.
+	// Now is the time, which says how long a run has not started, or a branch has
+	// been waited for.
 	Now func() time.Time
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string
@@ -274,7 +275,7 @@ func (p Publisher) publish(ctx context.Context, _ *work.Task, in *changev1.Publi
 	return work.Return(p.head(made))
 }
 
-func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (result work.Result[*changev1.Checked], err error) {
+func (p Publisher) check(ctx context.Context, t *work.Task, in *changev1.CheckChangeRequest) (result work.Result[*changev1.Checked], err error) {
 	head := in.GetHead()
 	if err := p.serves(head.GetRepository().GetName()); err != nil {
 		return result, err
@@ -283,6 +284,9 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	at, found, err := p.Hub.Branch(ctx, checkRef(id, 1))
 	if err != nil {
 		return result, err
+	}
+	if !found && p.Now().Sub(t.Submitted()) < branchShows {
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "GitHub to show the pushed branch"}
 	}
 	// Without its branch no run can start, and waiting would never end.
 	if !found || at != id {

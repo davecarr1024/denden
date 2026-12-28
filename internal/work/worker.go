@@ -187,7 +187,7 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 		}
 	}
 	leased, cancel := context.WithCancelCause(ctx)
-	task := &Task{ID: claimed.Task.Id, worker: w, lease: claimed.Lease, leased: leased, holdsSlot: true}
+	task := &Task{ID: claimed.Task.Id, submitted: claimed.Task.SubmittedAt.AsTime(), worker: w, lease: claimed.Lease, leased: leased, holdsSlot: true}
 	var renewing sync.WaitGroup
 	renewing.Go(func() { w.renew(leased, cancel, claimed, asked) })
 	defer func() {
@@ -309,6 +309,8 @@ func retry(ctx context.Context, call func() error) error {
 type Task struct {
 	ID string
 
+	submitted time.Time
+
 	worker *Worker
 	lease  *taskv1.Lease
 	leased context.Context // Ends with the attempt.
@@ -334,6 +336,10 @@ func (t *Task) answeredBy() []string {
 	defer t.mu.Unlock()
 	return t.models
 }
+
+// Submitted returns when the task was first submitted, by the scheduler's clock.
+// It is the same for every attempt.
+func (t *Task) Submitted() time.Time { return t.submitted }
 
 // Worker returns the name of the worker that runs this attempt.
 func (t *Task) Worker() string { return t.worker.Name }

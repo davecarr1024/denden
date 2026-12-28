@@ -202,7 +202,15 @@ func TestInputsThatCannotBeRight(t *testing.T) {
 	if err := look("elsewhere", "owner/other", head.Repository.Commit); err == nil || !strings.Contains(err.Error(), "alone") {
 		t.Errorf("got %v", err)
 	}
-	if err := look("unpublished", githubtest.Name, o.hub.Base); err == nil || !strings.Contains(err.Error(), "not published") {
+	// A branch that stays missing is not waited for without end.
+	missing := worktest.Ask(o.Office, "unpublished", publish.CheckChange, &changev1.CheckChangeRequest{
+		Head: &changev1.Head{Repository: &changev1.Repository{Name: githubtest.Name, Commit: o.hub.Base}, Base: head.Base},
+	})
+	o.Until(missing.ID, "waiting for the branch", func(task *taskv1.Task) bool {
+		return task.WaitingFor == "GitHub to show the pushed branch"
+	})
+	o.skip.Add(int64(time.Hour))
+	if _, err := worktest.Await(o.Office, missing); err == nil || !strings.Contains(err.Error(), "not published") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -264,6 +272,31 @@ func TestPublishingWaitsUntilGitHubShowsTheBranch(t *testing.T) {
 	}
 	if runs := o.hub.Runs(); len(runs) != 1 {
 		t.Errorf("got runs %v", runs)
+	}
+}
+
+func TestACheckWaitsUntilGitHubShowsTheBranch(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	head, err := o.publish("publish", o.patch("echo b >> docs/a.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	shows := &atomic.Bool{}
+	client := o.hub.Client()
+	client.HTTP = &http.Client{Transport: late{shows}}
+	o.first.Stop()
+	o.first.Wait()
+	o.Worker("late", publish.Publisher{Hub: client, Wait: 100 * time.Millisecond, Now: time.Now}.Implementations()...).Start()
+	checking := worktest.Ask(o.Office, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head})
+	o.Until(checking.ID, "waiting for the branch", func(task *taskv1.Task) bool {
+		return len(task.Attempts) > 1 && task.WaitingFor == "GitHub to show the pushed branch"
+	})
+	o.hub.Finish(head.Branch, "success")
+	shows.Store(true)
+	checked, err := worktest.Await(o.Office, checking)
+	if err != nil || checked.Result != changev1.Checked_RESULT_PASSED {
+		t.Fatalf("got %v, %v", checked, err)
 	}
 }
 
@@ -442,6 +475,11 @@ func TestAPublishedBranchThatMovedIsNotTakenBack(t *testing.T) {
 	}
 	o.hub.Block(head.Branch)
 	if _, err := o.publish("again", patch); err == nil || o.hub.Branches()[head.Branch] != o.hub.Base {
+		t.Fatalf("got %v", err)
+	}
+	// A check does not wait for a branch that is at another commit.
+	_, err = worktest.Await(o.Office, worktest.Ask(o.Office, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head}))
+	if err == nil || !strings.Contains(err.Error(), "not published") {
 		t.Fatalf("got %v", err)
 	}
 }
