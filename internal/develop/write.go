@@ -111,6 +111,13 @@ func asked(request *changev1.ChangeRequest) map[string]any {
 func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt string, facts map[string]any) (
 	patch *changev1.Patch, err error,
 ) {
+	if refused := permitted(request.GetMayChange()); refused != nil {
+		// A cost of nothing, or what was reserved for this attempt would count as spent.
+		return nil, errors.Join(
+			&work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: refused.Error()},
+			t.ReportUsage(ctx, &taskv1.Usage{}),
+		)
+	}
 	generator, err := w.generator(ctx, request.GetMayChange())
 	if err != nil {
 		return nil, err
@@ -160,6 +167,20 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 		}
 	}
 	return patch, nil
+}
+
+// permitted refuses a request that permits a file that Denden never writes, such as
+// one of the test harness. A model might change it, and would be paid for an answer
+// that is then refused.
+func permitted(named []string) error {
+	allow := workspace.Allowed(named)
+	for _, name := range named {
+		// As a new file without contents, so that only the path is judged.
+		if err := allow(workspace.Changed{Path: name, Added: true}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // generation says what buf makes, as buf.gen.yaml does for people. It is said here

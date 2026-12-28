@@ -66,7 +66,9 @@ policy to every patch.
 
 **Asking for a change:** `denden change -cap DOLLARS REPOSITORY TEXT`, which pins the
 newest commit. `-may-change` names an existing test or another protected file that the
-request allows to change.
+request allows to change. If it names a file that Denden may never write, such as one of
+the test harness, the writer fails the request before it asks a model, and says which file
+and why.
 
 **Not yet:** the reasons for not following a finding are lost if the fixer changed
 nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
