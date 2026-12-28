@@ -317,7 +317,8 @@ view, if there was one.
 - **Plan quotas.** An attempt that draws on a plan with a fixed price names it.
   It bills no money, so the monthly budget leaves it out, although its
   provider's estimate still counts against the request's cap, as a limit on
-  effort.
+  effort. The server cannot verify this: it believes what the worker says, so
+  the monthly budget is only as firm as the workers' settings.
 - **No spending by default.** The cap is zero unless I set one, and without a
   monthly budget no billed attempt starts.
 - **Subscription limits.** A subscription has usage limits instead of a price
