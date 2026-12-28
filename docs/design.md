@@ -486,6 +486,12 @@ because a usage limit was reached or the login is refused; fail, because asking
 again cannot help, as when the answer would cost too much; or try again, after
 any other failure.
 
+**Changing files.** The program can also be asked to change the files of one
+directory. It then has tools to read, search, and write there, in its restricted
+mode, and none that runs a program or reaches the network. Nothing uses this yet.
+What the program prints is limited, and what it says went wrong is cut short and
+stripped of the login before it is stored or logged.
+
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves
 the worker's budget for one answer, and gives Claude Code half of it as the
