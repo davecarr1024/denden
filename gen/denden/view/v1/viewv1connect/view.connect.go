@@ -60,8 +60,8 @@ type ViewServiceClient interface {
 	RetireView(context.Context, *connect.Request[v1.RetireViewRequest]) (*connect.Response[v1.RetireViewResponse], error)
 	// GetView returns one view, even if it is retired.
 	GetView(context.Context, *connect.Request[v1.GetViewRequest]) (*connect.Response[v1.GetViewResponse], error)
-	// ListViews describes every view of a contract, newest first, including the
-	// retired ones.
+	// ListViews describes the views of one contract or of all, newest first,
+	// including the retired ones.
 	ListViews(context.Context, *connect.Request[v1.ListViewsRequest]) (*connect.Response[v1.ListViewsResponse], error)
 }
 
@@ -158,8 +158,8 @@ type ViewServiceHandler interface {
 	RetireView(context.Context, *connect.Request[v1.RetireViewRequest]) (*connect.Response[v1.RetireViewResponse], error)
 	// GetView returns one view, even if it is retired.
 	GetView(context.Context, *connect.Request[v1.GetViewRequest]) (*connect.Response[v1.GetViewResponse], error)
-	// ListViews describes every view of a contract, newest first, including the
-	// retired ones.
+	// ListViews describes the views of one contract or of all, newest first,
+	// including the retired ones.
 	ListViews(context.Context, *connect.Request[v1.ListViewsRequest]) (*connect.Response[v1.ListViewsResponse], error)
 }
 
