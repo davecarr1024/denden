@@ -629,8 +629,9 @@ who may bypass that rule. Check branches are kept.
 
 ### Landing Ordinary Changes
 
-`NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
-all of this holds for exactly the opened head:
+`NextStep` asks `LandChange` to land the pull request that it opened, unless a fixer said
+that the request [cannot be done](developing.md#developing-a-change). Landing
+happens only if all of this holds for exactly the opened head:
 
 - **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
   and lists the folders and files of an ordinary change. It is read at the commit that the
