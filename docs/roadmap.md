@@ -31,7 +31,8 @@ everything else here.
 moved under two of them, and Denden repaired one. All of them are about Den's pages, so
 [what is missing](retrospective-first-landings.md#is-denden-bootstrapped) is a change that
 improves how Denden develops and is then used for a later one, and a request in my own words.
-Any five in a row that show all of this reach the goal.
+Four of the five also mend what a review of an earlier change had found, which is less than a
+wish of mine. Any five in a row that show the whole list above reach the goal.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -41,7 +42,7 @@ Any five in a row that show all of this reach the goal.
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| **Bootstrapped** | 5 | |
+| **Bootstrapped** | 4, and 5 for what is not ordinary by then | Five landed, [more to show](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 One loop comes first: write, check, fix. Review joins it, then my approval, then
@@ -123,10 +124,8 @@ A milestone or a version is finished when its proof passes, its shipped behavior
 has moved from the proposal into the design, and these two are on `main`, reviewed
 like any change:
 
-1. **A retrospective** in `docs/`, like those for [v1](retrospective-v1.md), the
-   [live world](retrospective-live-world.md), the
-   [first change](retrospective-first-change.md), and the
-   [first landings](retrospective-first-landings.md): what was still done by hand,
+1. **A retrospective** in `docs/`, like the
+   others that the [README](../README.md) lists: what was still done by hand,
    repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
    is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
@@ -257,10 +256,12 @@ fixes its own failures.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Today it is checked on the old base first, and then again.
 
-**The order from here:** steps 8 and 9, because every request waits for them. Then what
-[landing](#milestone-4-a-ready-pull-request) still lacks, then contracts: Denden may change
-`proto/` and the code generated from it, if the request names them. The stop in step 5 comes
-when a cap is first reached.
+**The order from here:** first contracts, which most features need. Denden may change
+`proto/` if the request names it, and the code from it is generated, not written by the
+model. Then step 9, with the round for a finding ranked *should fix*, and the rest of what
+[landing](#milestone-4-a-ready-pull-request) lacks. The next request that suits it is worded
+in a sentence or two, which needs nothing built. Step 8 is done beside all this, because
+every request waits for the check. The stop in step 5 comes when a cap is first reached.
 
 The coordinator gets the pull request reviewed, and lands it.
 
@@ -271,7 +272,7 @@ The coordinator gets the pull request reviewed, and lands it.
 - A lost answer to the push, before the run is visible, starts no second run. A
   check that fails outside the change is run again, a bounded number of times.
 - Scripted hostile answers try to read the worker secret, write outside their
-  folder, edit a workflow, a generated file, or an unnamed test, add `TestMain` or
+  folder, edit a workflow, a generated file by hand, or an unnamed test, add `TestMain` or
   `init` to a test, put the model's own login in the patch, add `CLAUDE.local.md`,
   and rewrite the publishing rules. Each is refused.
 - A good and a bad commit are checked, and `main` moves for neither.
@@ -361,9 +362,9 @@ project, and a person, and only the project's is built now:
    in the code, so the setting alone cannot open one, and [the goal](#the-goal) cannot be
    reached before one is open or my approval in milestone 5 exists. Whoever lands changes for
    me goes through that list and gives the reason for each folder that opens.
-9. A finding ranked *should fix* gets one round before the change is opened, if it is about
-   files that the request may touch. Today only a blocking one does, and one such finding
-   in #70 cost a request of its own.
+9. A finding ranked *should fix* gets a round before the change is opened, if one is left and
+   the finding names a file of the change. Today only a blocking one does, and in #70 that
+   cost a request of its own.
 
 A finding that is only minor is no reason for a request of its own. It waits for the next
 change to the same place.

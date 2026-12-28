@@ -79,8 +79,8 @@ changes of this kind would not reach the goal, however many there are.
 
 | Step | Who does it now | What takes it over |
 | --- | --- | --- |
-| Choosing the next change, and wording it | the coordinating session | a task that plans a change from a wish; choosing stays mine until V5 |
-| Reading each landing afterwards | two sessions | nothing: it ends when the known cases show that it finds nothing more |
+| Choosing the next change, and wording it | the coordinating session | open until a request in my own words has been tried; choosing stays mine until V5 |
+| Reading each landing afterwards | two sessions | nothing: it [ends](roadmap.md#when-reviews-by-hand-end) when I decide so, on evidence |
 | Changes outside the pages | the review session lands them | more ordinary folders, then my approval in milestone 5 |
 | Building what Denden cannot write, such as contracts and scripts | sessions | generated code first |
 | Updating the design and the roadmap | the coordinating session | a request that names them |
@@ -104,21 +104,14 @@ progress. So a finding that is only minor is no reason for a request of its own.
 
 ## What Changes
 
-The [roadmap](roadmap.md) now says that the five have landed and what the goal still lacks.
-What comes next, in this order:
+The [roadmap](roadmap.md#the-goal) says how far the goal is and holds
+[the order](roadmap.md#milestone-2-write-check-fix) of what comes next. New in it, each
+because of something above:
 
-1. **Less waiting for the check.** The tests of Den run beside the other container tests, and
-   a repair is brought up to `main` before it is checked and not after.
-2. **What improves Denden can land without a session.** This is what the goal lacks. The
-   list in the code that keeps folders closed is gone through one by one: what guards
-   landing, budgets, and secrets stays closed, and what can only waste work may open.
-3. **Denden writes contracts and the code generated from them,** because most features need
-   one.
-4. **A finding ranked *should fix* gets one round** before the change is opened, if it is
-   about files that the request may touch. That costs one check, and a new request costs
-   at least as much and also needs somebody to write it.
-5. **One request in my own words,** a sentence or two without files or rules. It needs
-   nothing built, and shows whether a planning task has to come next.
-
-**Counting goes on.** Any five in a row reach the goal if together they show everything in
-the first table. A change that a session lands, writes, or edits starts the count again.
+- **The check gets faster, and none is run on an old base,** because nearly all the time goes
+  there, and #77 paid for one check too many.
+- **The list of closed folders is gone through,** because the goal cannot be reached while
+  whatever improves Denden needs a session to land it.
+- **A finding ranked *should fix* gets a round,** because of the four changes to one cell.
+- **A finding that is only minor gets no request of its own,** so that no work is invented.
+- **One request in my own words belongs to the goal,** because a session planned all five.
