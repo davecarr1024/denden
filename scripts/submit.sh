@@ -2,9 +2,9 @@
 # Sends the current commit to main, if it is the head of an open pull request.
 # GitHub accepts a commit on main only after its presubmit check has passed, so
 # this first sends the commit to a temporary ref, unless it has passed already, waits
-# for the check, and then moves main to that same commit. GitHub also refuses it while another run of the
-# check on that commit is unfinished, as after an interrupted submission, so this
-# waits for every one. It deletes the pull request's branch once
+# for the check, and then moves main to that same commit. GitHub also refuses it while
+# another run of the check on that commit is unfinished, as after an interrupted
+# submission, so this waits for every one. It deletes the pull request's branch once
 # GitHub shows it as merged. After an interruption, run it again.
 source "$(dirname "$0")/lib.sh"
 use_github
@@ -59,8 +59,8 @@ ready_pull_request >/dev/null
 # gh prints GitHub's error as if it were an answer.
 run_states() {
   local answer
-  if answer="$(gh api "repos/{owner}/{repo}/actions/runs?head_sha=$commit&per_page=100" \
-    --jq '.workflow_runs[] | select(.name == "presubmit") | "\(.id) \(.head_branch) \(.conclusion // "running")"')"; then
+  if answer="$(gh api "repos/{owner}/{repo}/actions/workflows/presubmit.yml/runs?head_sha=$commit&per_page=100" \
+    --jq '.workflow_runs[] | "\(.id) \(.head_branch) \(.conclusion // "running")"')"; then
     echo "$answer"
   fi
 }
@@ -70,8 +70,8 @@ run_states() {
 # Each time it needs a new ref, because only a new ref starts a new run. It must not
 # exist yet. The empty lease says so, but Git ignores that if the ref is already at this
 # commit, so its answer must also say that the ref is new.
-ref=""
-if grep -q " presubmit/denden-$commit.* success$" <<<"$(run_states)"; then
+ref="$(run_states | sed -n "s|^[^ ]* \(presubmit/denden-$commit[^ ]*\) success\$|\1|p" | sed -n 1p)"
+if [ -n "$ref" ]; then
   echo "GitHub has already checked this commit"
 else
   ref="presubmit/${commit:0:12}-$(od -An -N8 -tx8 /dev/urandom | tr -d ' ')"
@@ -88,8 +88,8 @@ for _ in $(seq 240); do
     case "$result" in
       "") ;;
       running) running=1 ;;
-      # Only the run for this ref is sure to start, so it must be among them.
-      success) [ -n "$ref" ] && [ "$on" != "$ref" ] || checked=1 ;;
+      # Only the run for this ref is sure to be there, so it must be among them.
+      success) [ "$on" != "$ref" ] || checked=1 ;;
       *)
         echo "GitHub's check ended with: $result"
         gh run view "$run" --log-failed | tail -100 || true
