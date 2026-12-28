@@ -250,7 +250,18 @@ function arrange(canvas) {
   if (!owners.size && fresh.length) columns = widest(fresh, room(canvas.parentElement), size);
   place(fresh);
   for (const {root, own} of all) {
-    for (const point of own) if (!cells.has(point.task)) extend(root, point);
+    // A version of knowledge that is no longer drawn leaves its place to one
+    // that now is, so that the request does not grow for it.
+    const drawn = new Set(own.map(point => point.task));
+    const left = [];
+    for (const [task, cell] of cells) {
+      if (cell.root !== root || drawn.has(task)) continue;
+      left.push(cell);
+      cells.delete(task);
+    }
+    const added = own.filter(point => !cells.has(point.task));
+    for (const point of added) if (point.item && left.length) cells.set(point.task, left.shift());
+    for (const point of added) if (!cells.has(point.task)) extend(root, point);
   }
 
   const points = new Map();
