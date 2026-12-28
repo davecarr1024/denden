@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -56,7 +57,9 @@ type team struct {
 	// check runs before a verdict is given.
 	check func(ctx context.Context) error
 	// calls count the attempts that did each step.
-	writes, fixes, opens, reviews atomic.Int32
+	writes, fixes, opens, reviews, lands atomic.Int32
+	// land answers for the publisher. By default a person has to land every change.
+	land func(*changev1.LandChangeRequest) (*changev1.Landing, error)
 	// shown is what the fixer was last told that reviewers found.
 	shown atomic.Pointer[[]*reviewv1.Finding]
 }
@@ -133,6 +136,17 @@ func (s *team) implementations() []work.Implementation {
 				return work.Result[*changev1.PullRequest]{}, errors.New("the verdict is about another patch")
 			}
 			return work.Return(&changev1.PullRequest{Number: 7, Head: in.Checked.Head})
+		}),
+		work.Implement(publish.LandChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.LandChangeRequest) (work.Result[*changev1.Landing], error) {
+			s.lands.Add(1)
+			if s.land == nil {
+				return work.Return(&changev1.Landing{Reasons: []string{"a person lands"}})
+			}
+			landing, err := s.land(in)
+			if err != nil {
+				return work.Result[*changev1.Landing]{}, err
+			}
+			return work.Return(landing)
 		}))
 }
 
@@ -194,6 +208,9 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 				opened := int32(0)
 				if test.stopped == changev1.Developed_STOPPED_UNSPECIFIED {
 					opened = 1
+				}
+				if test.team.lands.Load() != opened || len(got.Landing.GetReasons()) != int(opened) {
+					t.Errorf("landing was asked for %d times, and gave %v", test.team.lands.Load(), got.Landing)
 				}
 				if test.team.opens.Load() != opened || got.GetPullRequest().GetNumber() != 7*opened {
 					t.Errorf("%d pull requests were opened, and it returned %v", test.team.opens.Load(), got.GetPullRequest())
@@ -328,8 +345,8 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 }
 
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
-	// Two rounds with a review of each submit sixteen tasks after the first.
-	for n := range 16 {
+	// Two rounds with a review of each submit seventeen tasks after the first.
+	for n := range 17 {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
 				s := &team{good: "d1 d2", review: func(diff string) ([]*reviewv1.Finding, error) {
@@ -350,7 +367,7 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < 17 {
+				if calls := o.Tasks.Calls("Submit"); calls < 18 {
 					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
 				}
 			})
@@ -388,13 +405,46 @@ func TestAWorkerThatStopsDuringACheckLosesNoPaidWork(t *testing.T) {
 	})
 }
 
+func TestTheOpenedHeadIsAskedToBeLandedWithItsReview(t *testing.T) {
+	found := []*reviewv1.Finding{finding(reviewv1.Rank_RANK_MINOR, "ugly")}
+	land := func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+		head := in.Checked.Head.Repository.Commit
+		if in.PullRequest.Number != 7 || full(text(in.Patch)) != head || in.Review != "change/next/review" || in.SecondOpinion != "change/next/second-opinion" {
+			return nil, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
+		}
+		return &changev1.Landing{Commit: head}, nil
+	}
+	for name, test := range map[string]struct {
+		withoutReview bool
+		commit        string
+		reasons       []string
+	}{
+		"it lands":                          {commit: full("d1")},
+		"a failure leaves the pull request": {withoutReview: true, reasons: []string{"change/next/land failed: refused"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				s := &team{good: "d1", land: land, review: func(string) ([]*reviewv1.Finding, error) { return found, nil }}
+				o.Worker("w", s.implementations()...).Start()
+				got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), WithoutReview: test.withoutReview}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.GetPullRequest() == nil || got.Landing.GetCommit() != test.commit || !slices.Equal(got.Landing.GetReasons(), test.reasons) {
+					t.Errorf("it ended with %v, want %q landed, or left for %q", got, test.commit, test.reasons)
+				}
+			})
+		})
+	}
+}
+
 func TestAPullRequestThatCannotBeOpenedFailsTheChange(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		implementations := (&team{good: "d1"}).implementations()
 		broken := work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			return work.Result[*changev1.PullRequest]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		})
-		o.Worker("w", append(implementations[:len(implementations)-1], broken)...).Start()
+		o.Worker("w", append(implementations[:len(implementations)-2], broken)...).Start()
 		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil {
 			t.Errorf("it ended with %v, want a failure", got)
 		}
@@ -490,6 +540,9 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		"passed and stopped":         {func(d *changev1.Developed) { d.End = stop }, "if, and only if"},
 		"failed and opened":          {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, pull }, "if, and only if"},
 		"not reviewed":               {func(d *changev1.Developed) { d.Reviewed = nil }, "must be reviewed"},
+		"landed":                     {func(d *changev1.Developed) { d.Landing = &changev1.Landing{Commit: "d2"} }, ""},
+		"another commit landed":      {func(d *changev1.Developed) { d.Landing = &changev1.Landing{Commit: "d3"} }, "than the head was landed"},
+		"no word on landing":         {func(d *changev1.Developed) { d.Landing = nil }, "whether the head was landed"},
 		"no reason":                  {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, nil }, "why it stopped"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -499,7 +552,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 				Checked: &changev1.Checked{
 					Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: "base"}, Result: passed,
 				},
-				Rounds: 2, End: pull, Reviewed: &changev1.Reviewed{},
+				Rounds: 2, End: pull, Reviewed: &changev1.Reviewed{}, Landing: &changev1.Landing{Reasons: []string{"a person lands"}},
 			}
 			test.change(out)
 			expect(t, check(t, develop.DevelopChange, in, out), test.want)

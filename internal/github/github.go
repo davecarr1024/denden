@@ -71,6 +71,8 @@ type Step struct {
 type Pull struct {
 	Number int    `json:"number"`
 	URL    string `json:"html_url"`
+	State  string `json:"state"`
+	Draft  bool   `json:"draft"`
 	Head   struct {
 		SHA string `json:"sha"`
 	} `json:"head"`
@@ -137,6 +139,13 @@ func (c Client) CreateBranch(ctx context.Context, name, commit string) error {
 		return nil
 	}
 	return errors.Join(err, lookErr)
+}
+
+// Advance moves a branch forward to a commit. GitHub refuses it if the branch is
+// not at an ancestor of the commit, or if a rule forbids it.
+func (c Client) Advance(ctx context.Context, name, commit string) error {
+	var moved struct{}
+	return c.call(ctx, http.MethodPatch, "/git/refs/heads/"+name, map[string]any{"sha": commit, "force": false}, &moved)
 }
 
 // Rules returns the kinds of the rules that GitHub applies to a branch. It does

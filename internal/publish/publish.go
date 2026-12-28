@@ -14,6 +14,7 @@ import (
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/work"
@@ -30,6 +31,9 @@ var (
 	// OpenChange opens the pull request of a head that passed.
 	OpenChange = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange").
 			Promising(forTheCheckedHead)
+	// LandChange moves main to a change that needs no person for that.
+	LandChange = contract.Must[*changev1.LandChangeRequest, *changev1.Landing]("denden.change.v1.ChangeService.LandChange").
+			Promising(landedOrNot)
 )
 
 var commitID = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -74,6 +78,8 @@ const (
 // repository.
 type Publisher struct {
 	Hub github.Client
+	// Tasks is where the reviews of a head are looked up.
+	Tasks taskv1connect.TaskServiceClient
 	// Wait is how long to leave a running check before looking again.
 	Wait time.Duration
 	// Now is the time, which says how long a run has not started.
@@ -82,12 +88,13 @@ type Publisher struct {
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the three contracts.
+// Implementations returns a way to fulfil the four contracts.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
 		work.Implement(PublishChange, "github", version, p.publish),
 		work.Implement(CheckChange, "github", version, p.check),
 		work.Implement(OpenChange, "github", version, p.open),
+		work.Implement(LandChange, "github", version, p.land),
 	}
 }
 
@@ -108,6 +115,8 @@ type commit struct {
 	id     string
 	source workspace.Source
 	files  *workspace.Workspace
+	// paths are the files that the patch changes.
+	paths []string
 }
 
 // make turns a patch into its commit. The same patch always gives the same one.
@@ -141,7 +150,11 @@ func (p Publisher) make(ctx context.Context, patch *changev1.Patch) (commit, err
 		return commit{}, err
 	}
 	made := commit{source: source, files: files}
-	_, err = files.Apply(ctx, []byte(patch.Diff), workspace.Rules{Allow: workspace.Allowed(request.GetMayChange())})
+	allowed := workspace.Allowed(request.GetMayChange())
+	_, err = files.Apply(ctx, []byte(patch.Diff), workspace.Rules{Allow: func(c workspace.Changed) error {
+		made.paths = append(made.paths, c.Path)
+		return allowed(c)
+	}})
 	if err == nil {
 		made.id, err = files.Commit(ctx, title(patch)+"\n\n"+quiet(patch.Explanation))
 	}
@@ -221,27 +234,34 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	return work.Return(checked)
 }
 
+// passed makes the commit of a patch, and refuses one that did not pass the check.
+func (p Publisher) passed(ctx context.Context, patch *changev1.Patch, claimed *changev1.Checked) (commit, *Verdict, error) {
+	made, err := p.make(ctx, patch)
+	if err != nil {
+		return commit{}, nil, err
+	}
+	var verdict *Verdict
+	if claimed.GetResult() != changev1.Checked_RESULT_PASSED || !proto.Equal(claimed.GetHead(), p.head(made)) {
+		err = failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
+	} else if verdict, err = p.verdict(ctx, made.id); err == nil && (verdict == nil || !verdict.Passed) {
+		// The input could say anything, so GitHub was asked.
+		err = failure(taskv1.Reason_REASON_NOT_PERMITTED, "the head %s has not passed GitHub's check", made.id)
+	}
+	if err != nil {
+		return commit{}, nil, errors.Join(err, made.files.Close())
+	}
+	return made, verdict, nil
+}
+
 func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (result work.Result[*changev1.PullRequest], err error) {
 	if err := p.guarded(ctx); err != nil {
 		return result, err
 	}
-	made, err := p.make(ctx, in.GetPatch())
+	made, verdict, err := p.passed(ctx, in.GetPatch(), in.GetChecked())
 	if err != nil {
 		return result, err
 	}
 	defer func() { err = errors.Join(err, made.files.Close()) }()
-	head := p.head(made)
-	if claimed := in.GetChecked(); claimed.GetResult() != changev1.Checked_RESULT_PASSED || !proto.Equal(claimed.GetHead(), head) {
-		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
-	}
-	// The input could say anything, so GitHub is asked.
-	verdict, err := p.verdict(ctx, made.id)
-	if err != nil {
-		return result, err
-	}
-	if verdict == nil || !verdict.Passed {
-		return result, failure(taskv1.Reason_REASON_NOT_PERMITTED, "the head %s has not passed GitHub's check", made.id)
-	}
 	branch := "denden/" + made.id[:12]
 	pull, found, err := p.Hub.OpenPull(ctx, branch, mainBranch)
 	if err == nil && !found {
@@ -257,7 +277,7 @@ func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChan
 	if pull.Head.SHA != made.id {
 		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the pull request %s is at %s, not at the checked commit %s", pull.URL, pull.Head.SHA, made.id)
 	}
-	return work.Return(&changev1.PullRequest{Number: int32(pull.Number), Url: pull.URL, Head: head})
+	return work.Return(&changev1.PullRequest{Number: int32(pull.Number), Url: pull.URL, Head: p.head(made)})
 }
 
 // added returns the lines that a patch adds, without their signs. What the base
@@ -318,6 +338,6 @@ func title(patch *changev1.Patch) string {
 }
 
 func description(patch *changev1.Patch, run string) string {
-	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\nNo one has reviewed it.\n",
+	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\nDenden's record of the change says what its reviewers found.\n",
 		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
 }

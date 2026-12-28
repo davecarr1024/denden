@@ -31,4 +31,7 @@ enum Effect {
   // The implementation may make branches and pull requests on GitHub. It may
   // never write to main.
   EFFECT_PUBLISH_CHANGE = 4;
+  // The implementation may move main to a commit, if the project's setting on
+  // main allows it.
+  EFFECT_LAND_CHANGE = 5;
 }

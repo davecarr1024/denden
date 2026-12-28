@@ -1,5 +1,5 @@
 // Package publish puts a change on GitHub: it has a head checked, reads the
-// verdict, and opens the pull request. It never writes to main. Everything that
+// verdict, opens the pull request, and lands what the project lets it. Everything that
 // GitHub or a change says is treated as hostile text.
 package publish
 

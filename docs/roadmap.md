@@ -319,6 +319,19 @@ task page and in the world. The known cases grow from real findings.
 A stricter write policy no longer changes what an existing contract version accepts, which
 is [a limitation](design.md#developing-a-change) today.
 
+**Landing ordinary changes comes before passkeys.** I decided on 2026-12-28 that Denden may
+merge its own ordinary changes. Who may land is to be a setting of an organization, a
+project, and a person, and only the project's is built now:
+
+1. Both providers review the head that is opened. *Built.*
+2. [`LandChange`](design.md#landing-ordinary-changes) looks at everything, and with the
+   setting at `person` says what it would do. *Built.* Only code that shows things is
+   ordinary at first.
+3. The [worker secret](v2.md#one-secret-for-workers) runs on Den, because without it anyone
+   who reaches the server could make up a review.
+4. I let Denden's App past the ruleset `main-owner`.
+5. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
+
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
 
@@ -337,11 +350,13 @@ Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
   conflict goes to the fixer.
 - Between five real requests and their ready pull requests, people only answer
   questions.
+- An ordinary change goes from my request to running on Den with no step by hand.
 
 ### Milestone 5: My Approval, And Landing
 
-**Goal:** I sign with a passkey, what I signed can be checked anywhere, and only
-then does Denden land a change and upgrade itself.
+**Goal:** I sign with a passkey, what I signed can be checked anywhere, and Denden lands
+even a change that is not [ordinary](design.md#landing-ordinary-changes), but only with
+that.
 
 **First, two passkey checks.** A trial on another port, on the branch
 `passkey-trial`, worked: Chrome asked for a PIN, a cancelled
@@ -353,9 +368,13 @@ for now.
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
 [copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
 anything, and [Den upgrading itself](v2.md#upgrading-den). `LandChange` is tried in
-a throwaway repository first, and may land here only when these proofs pass,
-reviews by hand [have ended](#when-reviews-by-hand-end), and I have let it move
-`main`.
+a throwaway repository first, and may land such changes here only when these proofs pass
+and reviews by hand [have ended](#when-reviews-by-hand-end).
+
+None of this holds up ordinary changes. They have no approval that a copy off the machine
+would have to keep, two reviewers stand in for the reviews by hand, and their first
+landing is watched. A trial elsewhere would need a second Den, because a publisher serves
+one repository.
 
 *Proof of approval:*
 
