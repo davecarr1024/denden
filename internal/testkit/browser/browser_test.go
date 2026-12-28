@@ -51,22 +51,36 @@ func (f *failing) Fatalf(format string, args ...any) {
 	runtime.Goexit()
 }
 
-// failure returns what a wait says when it fails.
-func (f *failing) failure(tab *browser.Tab, expression string) string {
+// failure returns what an action says when it fails.
+func (f *failing) failure(action func()) string {
 	f.waiting = true
 	defer func() { f.waiting = false }()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		tab.Wait(expression)
+		action()
 	}()
 	<-done
 	return f.message
 }
 
+func TestATabThatIsTooLateSaysSo(t *testing.T) {
+	t.Parallel()
+	f := &failing{TB: t}
+	got := f.failure(func() { browser.OpenWithin(f, "about:blank", time.Nanosecond) })
+	if want := "open a tab: the time limit of 1ns ran out"; !strings.Contains(got, want) {
+		t.Errorf("the failure lacks %q:\n%s", want, got)
+	}
+}
+
 func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	looked := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/looked" {
+			close(looked)
+			return
+		}
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = io.WriteString(w, `<title>A lamp</title><body class="old"><p>facts</p><p hidden>unseen</p>`)
 	}))
@@ -87,12 +101,24 @@ func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
 				browser.Eval[any](tab, `(() => {
 					// The first check has seen false. Make the answer true, but
 					// never give the wait another frame in which to look.
-					window.requestAnimationFrame = () => { window.later = true };
+					window.requestAnimationFrame = () => { window.later = true; fetch("/looked") };
 				})()`)
-				tab.EndsIn(2 * time.Second)
+				// The browser's time ends only once the answer is true.
+				tab.EndsOn(looked)
 			},
 			expression: "window.later",
-			want:       []string{"context deadline exceeded", "true now: yes", shown},
+			want:       []string{"context canceled", "true now: yes", shown},
+		},
+		"a promise gives false": {
+			prepare:    func(tab *browser.Tab) { tab.EndsIn(2 * time.Second) },
+			expression: "Promise.resolve(false)",
+			want:       []string{"context deadline exceeded", "true now: no\n", shown},
+		},
+		// Chrome's innerText gives all of a body's text when it shows none of it.
+		"the body is not rendered": {
+			prepare:    func(tab *browser.Tab) { browser.Eval[any](tab, `document.body.hidden = true`) },
+			expression: "nothing.here",
+			want:       []string{"title: \"A lamp\"", "visible text:\n"},
 		},
 		"the page cannot be read": {
 			prepare:    (*browser.Tab).Close,
@@ -107,7 +133,10 @@ func TestAFailedWaitSaysWhatThePageShowed(t *testing.T) {
 			if c.prepare != nil {
 				c.prepare(tab)
 			}
-			got := f.failure(tab, c.expression)
+			got := f.failure(func() { tab.Wait(c.expression) })
+			if name == "the body is not rendered" && !strings.HasSuffix(got, "visible text:\n") {
+				t.Errorf("the failure shows text of a body that is not rendered:\n%s", got)
+			}
 			if strings.Contains(got, "unseen") {
 				t.Errorf("the failure includes hidden text:\n%s", got)
 			}

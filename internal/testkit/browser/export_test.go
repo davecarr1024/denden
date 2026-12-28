@@ -4,6 +4,7 @@ package browser
 
 import (
 	"context"
+	"testing"
 	"time"
 
 	"github.com/chromedp/chromedp"
@@ -14,6 +15,27 @@ func (b *Tab) EndsIn(d time.Duration) {
 	ctx, cancel := context.WithTimeout(b.ctx, d)
 	b.t.Cleanup(cancel)
 	b.ctx = ctx
+}
+
+// EndsOn ends a tab's test's use of the browser when a channel is closed. Call it
+// before the action that it should end.
+func (b *Tab) EndsOn(done <-chan struct{}) {
+	ctx, cancel := context.WithCancel(b.ctx)
+	b.t.Cleanup(cancel)
+	b.ctx = ctx
+	go func() {
+		select {
+		case <-done:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
+}
+
+// OpenWithin opens a tab whose test may use it for only so long.
+func OpenWithin(t testing.TB, url string, d time.Duration) *Tab {
+	t.Helper()
+	return open(t, url, d)
 }
 
 // Close closes the tab before its test ends.

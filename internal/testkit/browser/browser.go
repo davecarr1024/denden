@@ -32,6 +32,12 @@ type Tab struct {
 // Open opens a tab at an address.
 func Open(t testing.TB, url string) *Tab {
 	t.Helper()
+	return open(t, url, limit)
+}
+
+// open opens a tab that its test may use for only so long.
+func open(t testing.TB, url string, limit time.Duration) *Tab {
+	t.Helper()
 	address := os.Getenv(URLVariable)
 	if address == "" {
 		t.Fatalf("%s is not set: run scripts/test.sh", URLVariable)
@@ -46,7 +52,10 @@ func Open(t testing.TB, url string) *Tab {
 	// deadline, only a timer until the tab is there.
 	late := time.AfterFunc(limit, cancel)
 	err := chromedp.Do(page)
-	late.Stop()
+	if !late.Stop() {
+		// Without this, the failure would say only "context canceled".
+		t.Fatalf("open a tab: the time limit of %v ran out: %v", limit, err)
+	}
 	if err != nil {
 		t.Fatalf("open a tab: %v", err)
 	}
@@ -88,20 +97,23 @@ func (b *Tab) Wait(expression string) {
 	}
 }
 
-// describe says what the page shows, and whether an expression is true now,
-// which tells a page that was wrong from a wait that did not look.
+// describe says what the page shows, and whether an expression is true now. It
+// reads both after the failure, so the page may have changed in between: they
+// are a hint about what went wrong, not proof.
 func (b *Tab) describe(expression string) string {
 	ctx, cancel := context.WithTimeout(b.tab, describeLimit)
 	defer cancel()
 	page, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
 		Title, Class, Text string
 		Hidden             bool
-	}](`({title: document.title, class: document.body?.className ?? "", text: document.body?.innerText ?? "", hidden: !!document.hidden})`))
+	}](`({title: document.title, class: document.body?.className ?? "", text: document.body?.checkVisibility() ? document.body.innerText : "", hidden: !!document.hidden})`))
 	if err != nil {
 		return fmt.Sprintf("the page could not be read: %v", err)
 	}
 	holds := "no"
-	if is, err := chromedp.Run(ctx, chromedp.Evaluate[bool]("!!("+expression+")")); err != nil {
+	if is, err := chromedp.Run(ctx, chromedp.Evaluate[bool](
+		// A promise is always truthy, so wait for what it gives, as Poll does.
+		"(async () => !!(await ("+expression+")))()", chromedp.EvalAwaitPromise)); err != nil {
 		holds = fmt.Sprintf("unknown: %v", err)
 	} else if is {
 		holds = "yes"
