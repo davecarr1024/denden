@@ -65,6 +65,13 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// presubmit sets how GitHub's check ends for every commit.
+func (s *server) presubmit(conclusion string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.conclusion = conclusion
+}
+
 func (s *server) write(path, content string) {
 	s.t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -130,10 +137,10 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.write(filepath.Join(s.dir, "github-token"), "secret\n")
 	next := s.commit()
 
-	s.conclusion = "failure"
+	s.presubmit("failure")
 	s.expect("", true)
 
-	s.conclusion = "success"
+	s.presubmit("success")
 	s.expect("up "+next, true)
 	s.expectReported(`"state": "success"`)
 	s.expect("", true)
