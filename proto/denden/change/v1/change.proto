@@ -12,10 +12,8 @@ service ChangeService {
   // PublishChange makes one commit of a patch on its base, and has GitHub check
   // it. The commit depends on the patch alone, so asking again gives the same
   // head. A patch that does not apply, or changes what it may not, fails.
-  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
-  // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-  rpc PublishChange(Patch) returns (Head) {
+  rpc PublishChange(PublishChangeRequest) returns (Head) {
     option (denden.contract.v1.contract) = {
       version: 1
       effects: [
@@ -26,10 +24,8 @@ service ChangeService {
   }
   // CheckChange says what GitHub's check found about exactly one head. A check
   // that fails is a value, not a failure.
-  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
-  // buf:lint:ignore RPC_REQUEST_STANDARD_NAME
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-  rpc CheckChange(Head) returns (Checked) {
+  rpc CheckChange(CheckChangeRequest) returns (Checked) {
     option (denden.contract.v1.contract) = {
       version: 1
       effects: [
@@ -78,6 +74,12 @@ message Patch {
   string explanation = 4;
 }
 
+// Each input wraps the value that it takes, because a task can bind the value of
+// an earlier one only to a field of its input.
+message PublishChangeRequest {
+  Patch patch = 1;
+}
+
 // Head is a published commit.
 message Head {
   // The repository at the new commit.
@@ -86,6 +88,10 @@ message Head {
   string base = 2;
   // The branch that holds it for the check.
   string branch = 3;
+}
+
+message CheckChangeRequest {
+  Head head = 1;
 }
 
 // Checked is GitHub's verdict on a head.
