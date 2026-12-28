@@ -36,11 +36,19 @@ const compileRule = `- Before you finish, check the Go and proto files that the 
   defines a type or a custom option that it uses. Built-in options need no import.
 `
 
+// wayRule keeps the writer from building a way that a request prescribes and that
+// cannot do what the request is for.
+const wayRule = `- Where the request prescribes how to do something, hold that way against what it is for.
+  If the two do not fit, choose a way that does what it is for, and say in the explanation
+  what was prescribed, why it does not fit, and what you did instead. This does not widen
+  what you may write.
+`
+
 var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
 - Do all of what is asked and nothing else. Prefer the smallest change that is good.
-- Change the tests and documents that belong to it as well.
+` + wayRule + `- Change the tests and documents that belong to it as well.
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
 ` + compileRule + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
@@ -57,7 +65,7 @@ reviewers found something. Repair it.
   Repair what is right and within the request. If the head failed after a repair, the
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
-- You cannot build or test. The check runs again afterwards.
+` + wayRule + `- You cannot build or test. The check runs again afterwards.
 ` + compileRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.
