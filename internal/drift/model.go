@@ -2,25 +2,14 @@ package drift
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"strings"
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/work"
 )
-
-// Model answers questions with JSON that has a given schema.
-type Model interface {
-	Name() string
-	// MaxMicrodollars is the most that one answer may cost.
-	MaxMicrodollars() int64
-	// Ask returns the answer, what it cost, and the names of the models that
-	// answered, if they are reported. The cost and the names are meaningful even
-	// if there is an error. The cost is nil if it is not known.
-	Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, []string, error)
-}
 
 const instructions = `You compare what a written record claims about some software projects with facts
 taken from their repositories. Report each claim that the facts clearly
@@ -63,7 +52,7 @@ type answer struct {
 	} `json:"contradictions"`
 }
 
-func askModel(ctx context.Context, t *work.Task, m Model, in *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
+func askModel(ctx context.Context, t *work.Task, m model.Model, in *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
 	none := work.Result[*driftv1.Findings]{}
 	claims := in.Claims.GetClaims()
 	if len(claims) == 0 || len(in.Facts) == 0 {
@@ -74,19 +63,9 @@ func askModel(ctx context.Context, t *work.Task, m Model, in *driftv1.CompareReq
 		}
 		return work.Return(&driftv1.Findings{})
 	}
-	reply, usage, models, err := m.Ask(ctx, question(in), answerSchema)
-	t.AnsweredBy(models...)
-	if usage != nil {
-		if reportErr := t.ReportUsage(ctx, usage); reportErr != nil {
-			return none, fmt.Errorf("report usage: %w", reportErr)
-		}
-	}
+	a, err := model.Ask[answer](ctx, t, m, question(in), answerSchema)
 	if err != nil {
 		return none, err
-	}
-	var a answer
-	if err := json.Unmarshal(reply, &a); err != nil {
-		return none, fmt.Errorf("%s gave an unreadable answer: %w", m.Name(), err)
 	}
 	if a.Contradictions == nil { // An empty list is not nil.
 		return none, fmt.Errorf("%s gave an answer without a list of contradictions", m.Name())
