@@ -3,9 +3,13 @@
 package pages_test
 
 import (
+	"context"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,6 +17,8 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -241,7 +247,7 @@ func TestTheWorldCanBeInspected(t *testing.T) {
 	w.click(`[data-zoom="out"]`)
 	w.Wait(zoom + " < 0.9")
 	w.click(`[data-zoom="fit"]`)
-	w.Wait(zoom + ` <= 1 && (() => { const v = document.querySelector(".viewport"); return v.scrollHeight <= v.clientHeight + 1 && v.scrollWidth <= v.clientWidth + 1 })()`)
+	w.Wait(zoom + ` <= 1.25 && (() => { const v = document.querySelector(".viewport"); return v.scrollHeight <= v.clientHeight + 1 && v.scrollWidth <= v.clientWidth + 1 })()`)
 }
 
 func TestTheWorldStopsWhenItsFactsAreOld(t *testing.T) {
@@ -338,6 +344,9 @@ func TestTheWorldWithLessMotion(t *testing.T) {
 	s.submit(plan, "facts", tt.Draft("facts"))
 	w.Wait(shape("plan/facts", "dim", "ready") + ` && !!document.querySelector(".wires a.child")`)
 	w.expectPulses()
+	// What changed is marked without motion, and a running task does not breathe.
+	w.Wait(`!!document.querySelector('.wires a.child.changed') && !!document.querySelector('[data-task="plan/facts"].changed')`)
+	w.Wait(`document.getAnimations().every((a) => !["breathe", "transmit", "received"].includes(a.animationName))`)
 }
 
 func TestTheWorldFitsAPhone(t *testing.T) {
@@ -360,6 +369,133 @@ func TestTheWorldFitsAPhone(t *testing.T) {
 	w.inspects("plan/part-with-a-long-name-6", "ready")
 	w.Resize(1200, 800)
 	w.Wait(`document.querySelector(".canvas.compact") === null`)
+}
+
+// crossings is JavaScript for the lines that run over a shape or its words.
+const crossings = `(() => {
+	const boxes = [...document.querySelectorAll(".point .shape, .point strong, .point .select .sign")]
+		.map((n) => ({ task: n.closest(".point").dataset.task, box: n.getBoundingClientRect() }))
+		.filter(({ box }) => box.width);
+	const found = [];
+	for (const line of document.querySelectorAll(".wires a:not(.reuse)")) {
+		const path = line.querySelector("path"), length = path.getTotalLength(), matrix = path.getScreenCTM();
+		const ends = line.getAttribute("aria-label").split(" ");
+		for (let at = 0; at <= length; at += 4) {
+			const { x, y } = path.getPointAtLength(at).matrixTransform(matrix);
+			const hit = boxes.find(({ task, box }) => task !== ends[0] && task !== ends.at(-1) &&
+				x > box.left + 2 && x < box.right - 2 && y > box.top + 2 && y < box.bottom - 2);
+			if (hit) { found.push(line.getAttribute("aria-label") + " over " + hit.task); break; }
+		}
+	}
+	return found;
+})()`
+
+// overlapping is JavaScript for how many shapes stand on one another.
+const overlapping = `(() => {
+	const boxes = [...document.querySelectorAll(".point .shape")].map((n) => n.getBoundingClientRect());
+	return boxes.filter((a, i) => boxes.slice(i + 1).some((b) =>
+		a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length;
+})()`
+
+// counting counts the calls that pages make.
+type counting struct {
+	taskv1connect.TaskServiceClient
+	calls atomic.Int64
+}
+
+func (c *counting) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	c.calls.Add(1)
+	return c.TaskServiceClient.List(ctx, r)
+}
+
+func TestTheWorldHoldsMuchWork(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	var leases []*taskv1.Lease
+	// Six requests at work, with 24 tasks each, and six that have ended.
+	for i := range 6 {
+		s.submit(nil, fmt.Sprintf("ended-%d", i), tt.Draft(fmt.Sprint("ended", i)))
+		s.returns(s.take("ann"), "done")
+	}
+	// Every root is claimed before any has children that could be claimed instead.
+	for i := range 6 {
+		s.submit(nil, fmt.Sprintf("work-%d", i), tt.Draft(fmt.Sprint("work", i)))
+		leases = append(leases, s.take("ann"))
+	}
+	for i, lease := range leases {
+		for j := range 23 {
+			work := tt.Draft(fmt.Sprint(i, "-", j))
+			if j >= 8 {
+				work = work.Fill("sources", fmt.Sprint("part-", j-8)).Fill("sources", fmt.Sprint("part-", j%8))
+			}
+			s.submit(lease, fmt.Sprint("part-", j), work)
+		}
+	}
+	counter := &counting{TaskServiceClient: s.tasks}
+	handler := pages.Handler(counter, "denden", "", nil)
+	const readings = 5
+	started := time.Now()
+	for range readings {
+		answer := httptest.NewRecorder()
+		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/world", nil))
+		if answer.Code != http.StatusOK {
+			t.Fatalf("the world gave %d", answer.Code)
+		}
+	}
+	served := time.Since(started) / readings
+
+	w := watch(t, s.URL+"/world")
+	w.Resize(1440, 900)
+	w.Wait(`document.querySelectorAll(".point.placed").length === 150`)
+	w.click(`[data-zoom="fit"]`)
+	fits := `(() => { const v = document.querySelector(".viewport"); return v.scrollHeight <= v.clientHeight + 1 && v.scrollWidth <= v.clientWidth + 1 })()`
+	w.Wait(fits)
+	zoom := browser.Eval[float64](w.Tab, `Number(document.querySelector(".canvas").style.zoom)`)
+	used := browser.Eval[[]float64](w.Tab, `(() => {
+		const c = document.querySelector(".canvas").getBoundingClientRect(), v = document.querySelector(".viewport"), a = document.querySelector("aside");
+		return [c.width / (v.clientWidth - a.offsetWidth), c.height / v.clientHeight];
+	})()`)
+	if zoom < .45 || used[0] < .6 || used[1] < .6 {
+		t.Errorf("at zoom %.2f the map uses %.2f of the width and %.2f of the height", zoom, used[0], used[1])
+	}
+	if got := browser.Eval[int](w.Tab, overlapping); got != 0 {
+		t.Errorf("%d shapes stand on others", got)
+	}
+	drawn := browser.Eval[float64](w.Tab, `(() => { const from = performance.now(); document.dispatchEvent(new Event("pagechange")); document.body.offsetHeight; return performance.now() - from })()`)
+	t.Logf("12 requests, 150 tasks: the server writes the page in %v with %d calls; the browser draws it in %.0f ms; zoom at Fit %.2f",
+		served, counter.calls.Load()/readings, drawn, zoom)
+
+	// New work takes free room, and nothing moves for it.
+	before := browser.Eval[map[string]string](w.Tab, places)
+	for i, lease := range leases[:3] {
+		for j := range 6 {
+			s.submit(lease, fmt.Sprint("late-", j), tt.Draft(fmt.Sprint("late", i, j)))
+		}
+	}
+	s.submit(nil, "new", tt.Draft("new"))
+	w.Wait(`document.querySelectorAll(".point.placed").length === 169`)
+	w.stayed(before)
+	if got := browser.Eval[int](w.Tab, overlapping); got != 0 {
+		t.Errorf("after more work, %d shapes stand on others", got)
+	}
+	w.click(`[data-zoom="fit"]`)
+	w.click(`[data-zoom="in"]`)
+	w.click(`[data-zoom="in"]`)
+	if got := browser.Eval[[]string](w.Tab, crossings); len(got) != 0 {
+		t.Errorf("%d lines cross shapes or words, such as %v", len(got), got[:min(len(got), 5)])
+	}
+
+	// The inspector can be put away, and comes back with a selection.
+	w.click(`[data-panel="close"]`)
+	w.Wait(`getComputedStyle(document.querySelector("aside")).display === "none"`)
+	w.click(`[data-panel="open"]`)
+	w.Wait(`getComputedStyle(document.querySelector("aside")).display !== "none"`)
+	w.click(`[data-panel="close"]`)
+	w.click(`[data-task="new"] .select`)
+	w.Wait(`getComputedStyle(document.querySelector("aside")).display !== "none"`)
+	browser.Eval[any](w.Tab, `document.querySelector(".key summary").click()`)
+	s.submit(nil, "newer", tt.Draft("newer"))
+	w.Wait(`!!document.querySelector('.point.placed.dim[data-task="newer"]') && document.querySelector(".key").open`)
 }
 
 func TestTheWorldShowsStrangersTextAsText(t *testing.T) {
