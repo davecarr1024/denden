@@ -47,22 +47,44 @@ func (w Writer) Implementations() []work.Implementation {
 type said struct {
 	Title       string `json:"title"`
 	Explanation string `json:"explanation"`
+	// CannotBeDone is only asked of a fixer. A writer says it by changing nothing.
+	CannotBeDone bool `json:"cannot_be_done"`
 }
 
-const saidSchema = `{
-	"type": "object",
-	"properties": {
+const saidProperties = `
 		"title": {"type": "string", "minLength": 1, "maxLength": 72,
 			"description": "What the whole change does, in the imperative, as the first line of its commit"},
 		"explanation": {"type": "string", "minLength": 1, "maxLength": 4000,
-			"description": "Why the whole change is made, how it works, and what is left open"}
+			"description": "Why the whole change is made, how it works, and what is left open"}`
+
+const saidSchema = `{
+	"type": "object",
+	"properties": {` + saidProperties + `
 	},
 	"required": ["title", "explanation"],
 	"additionalProperties": false
 }`
 
+const fixSchema = `{
+	"type": "object",
+	"properties": {` + saidProperties + `,
+		"cannot_be_done": {"type": "boolean",
+			"description": "True only if nothing within the limits of the request does what it is for. The explanation then says why"}
+	},
+	"required": ["title", "explanation"],
+	"additionalProperties": false
+}`
+
+// gaveUp tells a person why a repair failed if the fixer says that the request
+// cannot be done. Nothing reads it: the reason of the failure is what counts.
+const gaveUp = "the fixer says that nothing within the limits of the request does what it is for"
+
+// gaveUpReason is that reason. A repair that fails for another cause, such as a
+// worker that lacks a program, does not have it.
+const gaveUpReason = taskv1.Reason_REASON_INSUFFICIENT_INFORMATION
+
 func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
-	patch, err := w.edit(ctx, t, in.Request, in.Request.GetRepository().GetCommit(), writePrompt, asked(in.Request))
+	patch, err := w.edit(ctx, t, in.Request, in.Request.GetRepository().GetCommit(), writePrompt, saidSchema, asked(in.Request))
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
@@ -73,7 +95,7 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	facts := asked(in.Patch.GetRequest())
 	facts["title"], facts["explanation"], facts["log"] = in.Patch.GetTitle(), in.Patch.GetExplanation(), in.Checked.GetLog()
 	facts["findings"] = findings(in.Findings)
-	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, facts)
+	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, fixSchema, facts)
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
@@ -108,7 +130,7 @@ func asked(request *changev1.ChangeRequest) map[string]any {
 
 // edit has the files of the head changed, and returns the whole difference from
 // the base of the request.
-func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt string, facts map[string]any) (
+func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt, schema string, facts map[string]any) (
 	patch *changev1.Patch, err error,
 ) {
 	generator, err := w.generator(ctx, request.GetMayChange())
@@ -130,14 +152,32 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	defer func() { err = errors.Join(err, files.Close()) }()
 
 	var diff []byte
-	answer, err := model.Edit[said](ctx, t, w.Editor, question.String(), saidSchema,
+	// refused is why the edit of an editor that ran is not taken. It is held back
+	// until the answer is read.
+	var refused *workspace.Refusal
+	answer, err := model.Edit[said](ctx, t, w.Editor, question.String(), schema,
 		func(ctx context.Context, prepare func(string) *exec.Cmd) error {
+			ran := false
 			var editErr error
-			diff, editErr = files.EditAndGenerate(ctx, prepare, generator, workspace.Rules{
+			diff, editErr = files.EditAndGenerate(ctx, func(dir string) *exec.Cmd {
+				ran = true
+				return prepare(dir)
+			}, generator, workspace.Rules{
 				Allow: workspace.Allowed(request.GetMayChange()), Secret: w.Login,
 			})
+			var refusal *workspace.Refusal
+			if ran && errors.As(editErr, &refusal) {
+				refused = refusal
+				return nil
+			}
 			return editErr
 		})
+	// Only a fixer is asked this. Its edits are then dropped anyway, so refusing
+	// them must not lose what it says.
+	cannot := schema == fixSchema && answer.CannotBeDone
+	if err == nil && refused != nil && !cannot {
+		err = refused
+	}
 	// The same model would most likely do the same again, for the same price.
 	var refusal *workspace.Refusal
 	if errors.As(err, &refusal) {
@@ -149,6 +189,14 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	patch = &changev1.Patch{
 		Request: request, Diff: string(diff),
 		Title: strings.Join(strings.Fields(answer.Title), " "), Explanation: strings.TrimSpace(answer.Explanation),
+	}
+	// The decision of a fixer stands, also if its words cannot be repeated.
+	if cannot {
+		why := cmp.Or(patch.Explanation, "it gave no reason")
+		if w.Login != "" && strings.Contains(why, w.Login) {
+			why = "its reason holds the model's login, and is not repeated"
+		}
+		return nil, &work.Failure{Reason: gaveUpReason, Explanation: gaveUp + ": " + why}
 	}
 	if w.Login != "" && strings.Contains(patch.Title+patch.Explanation, w.Login) {
 		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "the explanation of the patch holds the model's login"}
