@@ -27,11 +27,16 @@ remove_leftovers() {
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
 trap 'exit 130' INT TERM
 
-# No other test builds the worker that asks Claude. It needs the program, and
+# No other test builds the worker that asks Claude. It needs the program, git, and
 # certificates to download repositories.
 image="$(docker build --quiet --target claude .)"
-docker run --rm --entrypoint sh "$image" -c 'claude --version && test -s /etc/ssl/certs/ca-certificates.crt'
-image="$(docker build --quiet --target reviewer .)"
+docker run --rm --entrypoint sh "$image" -c 'claude --version && git --version && test -s /etc/ssl/certs/ca-certificates.crt'
+# The program itself has to keep to the directory it is given. A stand-in for the
+# API plays the model, so this costs nothing and needs no login.
+CGO_ENABLED=0 go test -c -tags claudecode -o coverage/claude.test ./internal/claude
+docker run --rm --network none --volume "$PWD/coverage/claude.test:/claude.test:ro" --entrypoint /claude.test \
+  "$image" -test.v -test.run '^TestTheRealProgram'
+image="$(docker build --quiet --target codex .)"
 docker run --rm --entrypoint sh "$image" -c 'codex --version && git --version && test -w "$CODEX_HOME"'
 
 go test -tags cluster -count=1 -timeout 15m ./test/... ./internal/testkit/cluster/...

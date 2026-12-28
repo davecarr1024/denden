@@ -57,6 +57,13 @@ func ByModel(m model.Model) Method {
 	}
 }
 
+// OnQuota returns the method as one whose model draws on the named plan and
+// bills no money, or, for "", as one that is billed.
+func (m Method) OnQuota(plan string) Method {
+	m.compare, m.judge = m.compare.OnQuota(plan), m.judge.OnQuota(plan)
+	return m
+}
+
 // split divides a comparison into one judgement for each project.
 func split(in *driftv1.CompareRequest) []*driftv1.JudgeRequest {
 	var all []*driftv1.JudgeRequest
@@ -91,13 +98,13 @@ func applyRules(in *driftv1.JudgeRequest) *driftv1.Findings {
 }
 
 func comparePerProject(ctx context.Context, t *work.Task, in *driftv1.CompareRequest) (work.Result[*driftv1.Findings], error) {
-	p := &plan{ctx: ctx, task: t}
+	p := work.NewPlan(ctx, t)
 	var judgements []work.Handle[*driftv1.Findings]
 	for i, one := range split(in) {
-		judgements = append(judgements, step(p, fmt.Sprintf("project-%d", i+1), Judge, one))
+		judgements = append(judgements, work.Step(p, fmt.Sprintf("project-%d", i+1), Judge, one))
 	}
-	if p.err != nil {
-		return work.Result[*driftv1.Findings]{}, p.err
+	if p.Err != nil {
+		return work.Result[*driftv1.Findings]{}, p.Err
 	}
 	all := &driftv1.Findings{}
 	for _, judgement := range judgements {

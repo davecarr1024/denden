@@ -77,6 +77,10 @@ func TestEverySignSaysWhatIsRecorded(t *testing.T) {
 			"dim", "ready", "no worker has taken it; the reason is not known", nil, nil,
 		},
 		{
+			"held by the month", &taskv1.Task{State: ready, MonthlyHeldMicrodollars: 5},
+			"dim", "held up", "held by the monthly budget", nil, nil,
+		},
+		{
 			"for a person", &taskv1.Task{State: ready, Human: true, Contract: "a.b.Choose"},
 			"asks", "waits for you", "to answer Choose", nil, nil,
 		},

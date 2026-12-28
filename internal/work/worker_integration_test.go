@@ -520,7 +520,7 @@ func TestAnAttemptReservesAndReportsItsCost(t *testing.T) {
 		}
 		return work.Return(worktest.Note(task.ID))
 	})
-	paid := free.Costing(70)
+	paid := free.Costing(70).OnQuota("claude-plan")
 	client := o.Client()
 	client.CapMicrodollars = 100
 	asked, err := work.Submit(t.Context(), client, "asked", worktest.Study, &testingv1.StudyRequest{})
@@ -535,6 +535,9 @@ func TestAnAttemptReservesAndReportsItsCost(t *testing.T) {
 	attempt := o.ExpectAttempts(asked.ID, succeeded)[0]
 	if attempt.ReservedMicrodollars != 70 || attempt.Usage.GetMicrodollars() != 30 {
 		t.Errorf("reserved %d and spent %d, want 70 and 30", attempt.ReservedMicrodollars, attempt.Usage.GetMicrodollars())
+	}
+	if attempt.Quota != "claude-plan" {
+		t.Errorf("the attempt draws on %q, want claude-plan", attempt.Quota)
 	}
 	o.ExpectAttempts(unpaid.ID)
 

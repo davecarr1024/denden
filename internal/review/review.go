@@ -170,9 +170,9 @@ func both(in *reviewv1.CombineFindingsRequest) *reviewv1.Findings {
 	return all
 }
 
-// plan submits the three steps of a review and hands off to the last, so that
+// submitReview submits the steps of a review and hands off to the last, so that
 // nothing has to stay alive while the models work.
-func plan(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
+func submitReview(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
 	// Every step is submitted, and one that cannot be breaks the attempt.
 	material, materialErr := work.Submit(ctx, t, "prepare", Prepare, &reviewv1.PrepareReviewRequest{Change: in.Change})
 	found, foundErr := work.Submit(ctx, t, "defects", FindDefects, &reviewv1.FindDefectsRequest{}, work.Bind("material", material))
@@ -184,19 +184,20 @@ func plan(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (
 }
 
 // Implementations returns a way to fulfil every contract of a review, with a
-// model as the reviewer.
-func Implementations(m model.Model, repositories Repositories) []work.Implementation {
+// model as the reviewer. The plan is the one that the model draws on, or "" if it
+// bills money.
+func Implementations(m model.Model, plan string, repositories Repositories) []work.Implementation {
 	return []work.Implementation{
-		work.Implement(ReviewChange, "plan", version, plan),
+		work.Implement(ReviewChange, "plan", version, submitReview),
 		work.Implement(Prepare, "git", version, repositories.prepare),
 		work.Implement(FindDefects, m.Name(), version,
 			func(ctx context.Context, t *work.Task, in *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {
 				return ask(ctx, t, m, defects, in.Material)
-			}).Costing(m.MaxMicrodollars()),
+			}).Costing(m.MaxMicrodollars()).OnQuota(plan),
 		work.Implement(FindSimplifications, m.Name(), version,
 			func(ctx context.Context, t *work.Task, in *reviewv1.FindSimplificationsRequest) (work.Result[*reviewv1.Findings], error) {
 				return ask(ctx, t, m, simplifications, in.Material)
-			}).Costing(m.MaxMicrodollars()),
+			}).Costing(m.MaxMicrodollars()).OnQuota(plan),
 		work.Implement(Combine, "concatenate", version,
 			func(_ context.Context, _ *work.Task, in *reviewv1.CombineFindingsRequest) (work.Result[*reviewv1.Findings], error) {
 				return work.Return(both(in))

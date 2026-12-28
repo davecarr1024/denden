@@ -180,9 +180,9 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	after := s.commit()
 	s.expect("", true)
 	s.age("deployed")
-	s.write(filepath.Join(s.dir, "images"), "home-old\nhome-"+next+"\nhome-"+after+"\ndev\n")
+	s.write(filepath.Join(s.dir, "images"), "home-old\nhome-old-claude\nhome-"+next+"\nhome-"+after+"\nhome-"+after+"-claude\ndev\n")
 	s.expect("up "+after, true)
-	if removed, err := os.ReadFile(filepath.Join(s.dir, "removed")); err != nil || string(removed) != "denden:home-old\n" {
+	if removed, err := os.ReadFile(filepath.Join(s.dir, "removed")); err != nil || string(removed) != "denden:home-old\ndenden:home-old-claude\n" {
 		t.Errorf("removed %q, %v; want only the image that neither version uses", removed, err)
 	}
 }

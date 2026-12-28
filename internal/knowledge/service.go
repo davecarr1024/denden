@@ -20,6 +20,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/rpcerr"
 	"github.com/davecarr1024/denden/internal/value"
 )
@@ -141,16 +142,21 @@ func (s *Service) ListVersions(ctx context.Context, req *connect.Request[knowled
 	if err := checkItem(req.Msg.Item); err != nil {
 		return nil, err
 	}
-	versions, err := s.summaries(ctx, `
-		SELECT item, version, type, source_uri, source_revision, recorded_at
-		FROM versions WHERE item = $1 ORDER BY version DESC`, req.Msg.Item)
+	response := &knowledgev1.ListVersionsResponse{}
+	err := postgres.Read(ctx, s.pool, func(tx pgx.Tx, at time.Time) (err error) {
+		response.ReadAt = timestamppb.New(at)
+		response.Versions, err = summaries(ctx, tx, `
+			SELECT item, version, type, source_uri, source_revision, recorded_at
+			FROM versions WHERE item = $1 ORDER BY version DESC`, req.Msg.Item)
+		return err
+	})
 	if err != nil {
 		return nil, rpcerr.Storage(ctx, s.log, "list versions", err)
 	}
-	if len(versions) == 0 {
+	if len(response.Versions) == 0 {
 		return nil, notFound(req.Msg.Item, 0)
 	}
-	return connect.NewResponse(&knowledgev1.ListVersionsResponse{Versions: versions}), nil
+	return connect.NewResponse(response), nil
 }
 
 // ListItems returns the latest version of each matching item, by name.
@@ -159,26 +165,35 @@ func (s *Service) ListItems(ctx context.Context, req *connect.Request[knowledgev
 	if err := value.CheckText("the filter", req.Msg.Prefix, req.Msg.Type, link.GetItem(), link.GetRelation()); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
-	items, err := s.summaries(ctx, `
-		SELECT item, version, type, source_uri, source_revision, recorded_at
+	if req.Msg.Limit < 0 {
+		return nil, rpcerr.Invalid("the limit must not be negative")
+	}
+	const matching = `
 		FROM latest_versions v
 		WHERE starts_with(item, $1)
 			AND ($2 = '' OR type = $2)
 			AND (($3 = '' AND $4 = '') OR EXISTS (
 				SELECT FROM links l
 				WHERE (l.item, l.version) = (v.item, v.version)
-					AND ($3 = '' OR l.target = $3) AND ($4 = '' OR l.relation = $4)))
-		ORDER BY item COLLATE "C"`,
-		req.Msg.Prefix, req.Msg.Type, link.GetItem(), link.GetRelation())
+					AND ($3 = '' OR l.target = $3) AND ($4 = '' OR l.relation = $4)))`
+	filter := []any{req.Msg.Prefix, req.Msg.Type, link.GetItem(), link.GetRelation()}
+	response := &knowledgev1.ListItemsResponse{}
+	err := postgres.Read(ctx, s.pool, func(tx pgx.Tx, at time.Time) (err error) {
+		response.ReadAt = timestamppb.New(at)
+		response.Items, err = summaries(ctx, tx, `
+			SELECT item, version, type, source_uri, source_revision, recorded_at`+matching+`
+			ORDER BY item COLLATE "C" LIMIT nullif($5::integer, 0)`, append(slices.Clone(filter), req.Msg.Limit)...)
+		return errors.Join(err, tx.QueryRow(ctx, "SELECT count(*)"+matching, filter...).Scan(&response.Total))
+	})
 	if err != nil {
 		return nil, rpcerr.Storage(ctx, s.log, "list items", err)
 	}
-	return connect.NewResponse(&knowledgev1.ListItemsResponse{Items: items}), nil
+	return connect.NewResponse(response), nil
 }
 
-func (s *Service) summaries(ctx context.Context, sql string, args ...any) ([]*knowledgev1.VersionSummary, error) {
+func summaries(ctx context.Context, tx pgx.Tx, sql string, args ...any) ([]*knowledgev1.VersionSummary, error) {
 	// Query reports its own failure through the rows it returns.
-	rows, _ := s.pool.Query(ctx, sql, args...)
+	rows, _ := tx.Query(ctx, sql, args...)
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (*knowledgev1.VersionSummary, error) {
 		v := &knowledgev1.VersionSummary{Ref: &knowledgev1.Ref{}, Source: &knowledgev1.Source{}}
 		var recorded time.Time

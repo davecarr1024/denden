@@ -6,6 +6,11 @@
 #   scripts/den.sh check [BACKUP]   prove that a backup can be restored (default: the
 #                                    newest)
 #   scripts/den.sh restore BACKUP   make Den what it was, or a new Den
+#   scripts/den.sh login claude     let Den write changes with your Claude plan
+#   scripts/den.sh logout claude    stop that, and forget the login
+#   scripts/den.sh login codex      let Den review changes with your ChatGPT plan
+#   scripts/den.sh logout codex     stop that, and forget the login
+#   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
@@ -33,11 +38,13 @@ program="${DENDEN_HOME_PROGRAM:-$HOME/.local/bin/denden}"
 #   back         the backup to go back to, until Den has started with its new volume
 #   after        what the new volume held when Den changed to it, in short
 #   public-name  if Den is behind a proxy, the host name that browsers use there
+#   logins/      the login of each private worker, which starts it with Den
+#   monthly-budget  the dollars that Den may spend in a month, if any
 #   unfinished   a volume that was never Den's, and can be removed
 #   versions/    the Compose file of each commit
 #   backups/     each with the database, its contents in short, and settings
 umask 077 # A backup holds everything that Denden knows.
-mkdir -p "$dir/versions" "$dir/backups"
+mkdir -p "$dir/versions" "$dir/backups" "$dir/logins"
 dir="$(realpath "$dir")"
 exec 8>"$dir/lock"
 flock --nonblock 8 || { echo "another den.sh is at work"; exit 1; }
@@ -80,7 +87,14 @@ read_current() {
 read_current || exit 1
 public_name=""
 [ ! -e "$dir/public-name" ] || public_name="$(cat "$dir/public-name")"
+monthly_budget=""
+[ ! -e "$dir/monthly-budget" ] || monthly_budget="$(cat "$dir/monthly-budget")"
 rm -rf "$dir"/partial.* # Backups that were cut short.
+# The workers that get a login: whose login, and the service in compose.yaml. The stage
+# of the Dockerfile that has the program is named like the login.
+declare -A private=([claude]=writer [codex]=reviewer)
+# Codex renews its login where it keeps it, so it lives in a volume and not here.
+codex_volume="$project-codex-login"
 copy_commit="" copy_volume=""
 prepared="" # What the copy holds once it is up to date, in short.
 
@@ -92,11 +106,14 @@ compose() {
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" compose "$project" "$home_commit" "$@"
+    DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
+    DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
+    DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
+    CLAUDE_CODE_OAUTH_TOKEN="$(cat "$dir/logins/claude" 2>/dev/null)" compose "$project" "$home_commit" "$@"
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' compose "$project-copy" "$copy_commit" "$@"
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_MONTHLY_BUDGET="$monthly_budget" compose "$project-copy" "$copy_commit" "$@"
 }
 
 # has_volume VOLUME returns 1 if it is gone. If Docker does not answer, nobody knows:
@@ -145,30 +162,48 @@ discard_copy() {
 # stamps COMMIT tells whether its Dockerfile can put the commit into the program.
 stamps() { grep -qs '^ARG DENDEN_COMMIT' <<<"$(git show "$1:Dockerfile" 2>/dev/null)"; }
 
+# image COMMIT TAG OPTIONS... builds a commit.
+image() {
+  local source built=0
+  source="$(mktemp -d)" || return 1
+  { git archive "$1" | tar -x -C "$source"; } &&
+    quietly docker build --quiet --build-arg "DENDEN_COMMIT=$1" --label "denden.commit=$1" --tag "$2" "${@:3}" "$source" 8>&- || built=1
+  rm -rf "$source"
+  return "$built"
+}
+
 # build COMMIT makes its image and keeps its Compose file, unless both are there. An
 # image that an older script built of a version that names its commit does not know
 # it, and is built again, but serves if that fails. An image of an older version is
 # kept, label or not.
 build() {
-  local source built=0 label unstamped=""
+  local file label unstamped=""
   if [ -s "$dir/versions/$1.yaml" ] &&
     label="$(docker image inspect --format '{{index .Config.Labels "denden.commit"}}' "denden:home-$1" 2>/dev/null)"; then
     [ "$label" != "$1" ] && stamps "$1" || return 0
     unstamped=1
   fi
   say "building ${1:0:12}"
-  source="$(mktemp -d)" || return 1
-  { git archive "$1" | tar -x -C "$source"; } &&
-    { grep -q 'DENDEN_PORT' "$source/compose.yaml" || { say "${1:0:12} is too old to be Den"; false; }; } &&
-    quietly docker build --quiet --build-arg "DENDEN_COMMIT=$1" --label "denden.commit=$1" --tag "denden:home-$1" "$source" 8>&- &&
-    write "versions/$1.yaml" "$(cat "$source/compose.yaml")" || built=1
-  rm -rf "$source"
-  if [ "$built" != 0 ] && [ -n "$unstamped" ]; then
+  file="$(git show "$1:compose.yaml")" || return 1
+  grep -q 'DENDEN_PORT' <<<"$file" || { say "${1:0:12} is too old to be Den"; return 1; }
+  if image "$1" "denden:home-$1" && write "versions/$1.yaml" "$file"; then return 0; fi
+  if [ -n "$unstamped" ]; then
     say "cannot build ${1:0:12} again, so its attempts will say that their commit is unknown"
     return 0
   fi
-  return "$built"
+  return 1
 }
+
+# build_private NAME makes the image of a private worker for Den's version.
+build_private() {
+  local tag="denden:home-$home_commit-$1"
+  ! docker image inspect "$tag" >/dev/null 2>&1 || return 0
+  say "building the ${private[$1]} of ${home_commit:0:12}"
+  image "$home_commit" "$tag" --target "$1"
+}
+
+# has_private NAME tells whether Den's version has that worker.
+has_private() { grep -q "^  ${private[$1]}:" "$dir/versions/$home_commit.yaml"; }
 
 # start_database home|copy
 start_database() { quietly "$1" up --detach --no-build --wait postgres; }
@@ -281,6 +316,22 @@ open_server() {
 }
 open_workers() { quietly home up --detach --no-build --wait; }
 
+# open_private starts each private worker that has a login.
+open_private() {
+  local name
+  for name in "${!private[@]}"; do
+    [ -s "$dir/logins/$name" ] && has_private "$name" || continue
+    build_private "$name" &&
+      quietly home --profile "${private[$name]}" up --detach --no-build --no-deps --wait "${private[$name]}" || return 1
+  done
+}
+
+# all_but_database prints the services of Den's version that use the database.
+all_but_database() {
+  local services
+  services="$(home --profile '*' config --services)" && grep -vx postgres <<<"$services"
+}
+
 # recover starts Den after replace failed or was interrupted. Den is whatever
 # current says.
 recover() {
@@ -315,7 +366,7 @@ retire() {
 # replace COMMIT [BACKUP] changes Den to a version with the data of a backup, which
 # by default is what it holds now. Without a Den, that is nothing.
 replace() {
-  local backup="${2:-}" stored="" found=0
+  local backup="${2:-}" stored="" found=0 users
   old_volume="$home_volume"
   # An earlier run may have been cut short.
   retire || say "a volume that is no longer needed is left"
@@ -328,7 +379,9 @@ replace() {
   trap 'exit 130' INT TERM HUP
   if [ "$found" = 0 ]; then
     say "stopping Den at ${home_commit:0:12}"
-    quietly home --profile '*' stop server worker claude-worker
+    users="$(all_but_database)"
+    # shellcheck disable=SC2086 # One argument for each service.
+    quietly home --profile '*' stop $users
     if start_database home && stored="$(store)"; then
       say "backed up to $stored"
     elif [ -n "$backup" ]; then
@@ -344,7 +397,8 @@ replace() {
     # A restart of Docker starts a stopped server again, and it may have accepted
     # something. So it goes for good, and then nothing may have changed. Without
     # containers, a restart of the machine cannot bring back the old Den either.
-    quietly home --profile '*' rm --stop --force server worker claude-worker
+    # shellcheck disable=SC2086 # One argument for each service.
+    quietly home --profile '*' rm --stop --force $users
     if [ -n "$stored" ]; then
       start_database home
       same_contents home "$stored" || { say "Den was used meanwhile, or cannot be read: try again"; exit 1; }
@@ -394,6 +448,7 @@ start() {
   fi
   rm -f "$dir/back" "$dir/after"
   open_workers || { say "Den runs, but its worker does not start"; failed=1; }
+  open_private || { say "Den runs, but a private worker does not start"; failed=1; }
   retire || { say "a volume that is no longer needed is left"; failed=1; }
   install_program || { say "$program is not up to date"; failed=1; }
   [ "$failed" = 0 ] || { say "to finish: scripts/den.sh up $home_commit"; return 1; }
@@ -491,7 +546,68 @@ restore() {
   start
 }
 
+# need_private NAME stops unless there is a Den, with a worker for that login.
+need_private() {
+  [ -n "$1" ] && [ -n "${private[$1]:-}" ] || fail "say whose login: scripts/den.sh login claude, or login codex"
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  need_volume
+  has_private "$1" || fail "${home_commit:0:12} has no ${private[$1]}: scripts/den.sh up"
+}
+
+# ask_claude prints a login for Claude. In a terminal, Claude Code makes one first,
+# for whoever signs in on the page that it names. It is kept nowhere else.
+ask_claude() {
+  local given=""
+  if [ -t 0 ]; then
+    docker run --rm --interactive --tty --entrypoint claude "denden:home-$home_commit-claude" setup-token >&2 8>&- || return 1
+  fi
+  read -r -s -p "Paste the token that starts with sk-ant-oat, on one line. It is not shown: " given || true
+  echo >&2
+  # A key for the API starts otherwise, and would bill money. A shorter one lost its
+  # end where the terminal broke the line.
+  [[ "$given" =~ ^sk-ant-oat[A-Za-z0-9_-]{80,}$ ]] || { say "this is not a whole token of a Claude plan"; return 1; }
+  echo "$given"
+}
+
+# ask_codex signs in to a ChatGPT plan: Codex shows a page and a code to type
+# there. The login stays in the volume, so this prints only that there is one.
+ask_codex() {
+  local status
+  docker volume create "$codex_volume" >/dev/null 8>&- || return 1
+  home --profile reviewer run --rm --no-deps --entrypoint codex reviewer login --device-auth >&2 || return 1
+  # A key for the API would bill money, and the plan could not be read.
+  status="$(home --profile reviewer run --rm --no-deps --entrypoint codex reviewer login status 2>&1)" || return 1
+  grep -q "using ChatGPT" <<<"$status" || { say "this is not a login of a ChatGPT plan"; return 1; }
+  echo "signed in"
+}
+
+login() {
+  local given
+  need_private "${1:-}"
+  build_private "$1"
+  given="$("ask_$1")" || exit 1
+  write "logins/$1" "$given"
+  start
+}
+
+logout() {
+  need_private "${1:-}"
+  quietly home --profile "${private[$1]}" rm --stop --force "${private[$1]}"
+  rm -f "$dir/logins/$1"
+  [ "$1" != codex ] || quietly docker volume rm --force "$codex_volume" || fail "the login is still in the volume $codex_volume"
+  say "the login for $1 is gone from here. To end it for good, revoke it where you made it"
+}
+
+budget() {
+  [[ "${1:-}" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]] || fail "say how many dollars: scripts/den.sh budget DOLLARS"
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  need_volume
+  write monthly-budget "$1"
+  monthly_budget="$1"
+  start
+}
+
 case "${1:-}" in
-  up | backup | check | restore) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,8s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,13s/^# *//p' "$0"; exit 2 ;;
 esac

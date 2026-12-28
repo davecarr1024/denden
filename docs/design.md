@@ -306,7 +306,21 @@ view, if there was one.
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
   cap.
-- **No spending by default.** The cap is zero unless I set one.
+- **Monthly budget.** All root tasks also share a budget for each calendar month
+  in UTC, set on the server with `DENDEN_MONTHLY_BUDGET`. A claim of a billed
+  attempt must fit under it too. It counts what running attempts reserved or
+  have already reported, costs reported this month, and the reservations of
+  attempts that ended this month without a report. Such claims take turns across
+  all servers, so two cannot both take the last of it. A task over the budget
+  stays Ready, held by the monthly budget. A server that does not know the
+  budget does not enforce it.
+- **Plan quotas.** An attempt that draws on a plan with a fixed price names it.
+  It bills no money, so the monthly budget leaves it out, although its
+  provider's estimate still counts against the request's cap, as a limit on
+  effort. The server cannot verify this: it believes what the worker says, so
+  the monthly budget is only as firm as the workers' settings.
+- **No spending by default.** The cap is zero unless I set one, and without a
+  monthly budget no billed attempt starts.
 - **Subscription limits.** A subscription has usage limits instead of a price
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on
@@ -321,7 +335,7 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
-- **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
+- **Files of a repository.** `internal/workspace` fetches
   exact commits without a credential and treats what they hold as hostile. An
   editor starts from the files of a head commit and only ever yields a patch
   against the base, which holds all that the head and the editor changed. The
@@ -412,7 +426,8 @@ Whatever glows or moves on them stands for something recorded.
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
   and *Views* the stored values, also retired ones. An item and a view have pages with
-  their contents. Tasks and views stop at about 200 rows, the latest first, and say so.
+  their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
+  first items by name.
   Which knowledge a task read is not recorded, so no page shows it.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
@@ -443,8 +458,15 @@ then opens the page even on failure. It never upgrades Den.
 
 `scripts/den.sh` builds from a commit, and the old `scripts/home.sh` forwards to it. A
 backup holds the database dump, each table's row count and hash, the commit, and the
-page's address. It stays on this machine. `den.sh` does not start the Claude worker,
-which is behind a Compose profile.
+page's address. It stays on this machine.
+
+**Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
+of a Claude plan in Den's data directory, readable by its owner alone, and starts the
+[writer](#developing-a-change). `den.sh login codex` signs in to a ChatGPT plan with a
+code, keeps that login in a volume of Docker, because Codex renews it there, and starts
+the [reviewer](#reviews). A backup holds neither. Each upgrade and restore builds
+that worker's image and starts it again, if the version has one. Whoever may use Docker on
+the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
 
 On [a server](hosting.md), Tailscale passes requests from the owner's devices to Den,
 which still listens only on its own machine. `den.sh` reads the host name that those
@@ -476,6 +498,47 @@ scripts do for them:
   [not yet](roadmap.md#milestone-0-watch-it-run) refuse one without a pull request, and
   the pull request can still change between the last look and the push.
 
+## Developing A Change
+
+`DevelopChange` goes from my request to an open pull request whose head passed the
+check. It works in rounds, and each step is a task:
+
+1. `WriteChange` in the first round, and `FixChange` afterwards, returns a patch: the
+   whole change against the base of the request.
+2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
+   exactly that head. A failed check is a value, because a failed task would stop
+   everything that depends on it.
+3. `NextStep` opens the pull request if the head passed. Otherwise it submits the
+   next round, with the patch and the cleaned log of the check, and hands off.
+
+**Everything a round knows is in its input,** the finished rounds included, so an
+attempt that starts over decides the same. No worker is held while a check runs
+elsewhere in the tree, and a worker that stops loses no patch that was paid for.
+
+**It stops** without a pull request when the last round failed the check, or when a
+fix changed nothing, and its value says which. There are three rounds unless I ask
+for up to seven, which is what a tree has room for.
+
+**A patch repeats its request,** and the contract refuses one that does not, so a
+writer cannot widen what it may change.
+
+**Writing.** A worker with `DENDEN_WRITE=claude` offers `WriteChange` and `FixChange` and
+nothing else, one task at a time. For each it opens a workspace of its own and has
+Claude Code [change the files](#first-model-provider), from the base or from the head
+that failed. The patch is the whole difference from the base, judged by the write rules
+of `internal/workspace`. A refused or empty patch fails the task at once, because asking
+the same again would most likely cost the same for the same answer.
+
+**Asking for a change:** `denden change -cap DOLLARS REPOSITORY TEXT`, which pins the
+newest commit. `-may-change` names an existing test or another protected file that the
+request allows to change.
+
+**Not yet:** nothing publishes or checks a change, so a request waits after the first
+patch. No real model has written anything yet. An upgrade stops a writer in the middle of
+a patch, which is then paid for twice. A round that what is
+left of the cap does not cover is still started, and waits, *held by budget*, instead of
+ending with that reason.
+
 ## Reviews
 
 `ReviewChange` reviews the commits from a base to a head of a public GitHub
@@ -494,8 +557,10 @@ and hands off to the last:
    a file of the material, and the problem.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
-A worker offers all of these if `DENDEN_REVIEW` is `codex` or `claude`, so both
-reviews then come from one provider. A person reads the findings and decides:
+A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing
+else, one task at a time, so both reviews then come from one provider. Its attempts
+are recorded as drawing on that provider's plan, so they do not count against the
+monthly budget. A person reads the findings and decides:
 nothing acts on them. No known cases yet show what such a review finds or misses.
 
 ## First Model Provider
@@ -520,8 +585,10 @@ any other failure.
 
 **Changing files.** The program can also be asked to change the files of one
 directory. It then has tools to read, search, and write there, in its restricted
-mode, and none that runs a program or reaches the network. Nothing uses this yet.
-What the program prints is limited, and what it says went wrong is cut short and
+mode, and none that runs a program or reaches the network. [Writing](#developing-a-change)
+uses this. The container tests have the real program, in the version that the image pins,
+obey a scripted model that tries to read, search, and write outside its directory, also
+through a link, and to run a command. Each is refused. What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
 
 **Codex** runs under the operator's ChatGPT plan and only answers questions. Its

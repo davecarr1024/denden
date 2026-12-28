@@ -117,7 +117,7 @@ type system struct {
 func start(t *testing.T, o *origin, m model.Model) *system {
 	t.Helper()
 	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
-	startWorker(t, server.Tasks, server, review.Implementations(m, review.Repositories{Local: o.root})...)
+	startWorker(t, server.Tasks, server, review.Implementations(m, "made-up-plan", review.Repositories{Local: o.root})...)
 	return &system{t, server, work.Client{Tasks: server.Tasks, CapMicrodollars: 1_000_000}}
 }
 
@@ -309,7 +309,7 @@ func TestARefusedStepBreaksTheAttempt(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
-			startWorker(t, refusing{server.Tasks, test.usage}, server, review.Implementations(reviewer{}, review.Repositories{})...)
+			startWorker(t, refusing{server.Tasks, test.usage}, server, review.Implementations(reviewer{}, "made-up-plan", review.Repositories{})...)
 			packed, err := anypb.New(test.input)
 			if err != nil {
 				t.Fatal(err)
@@ -370,5 +370,9 @@ func TestAPersonStartsAReview(t *testing.T) {
 	}
 	if err := person.Run(t.Context(), "review", []string{"-cap", "-1", repository, base, base}); err == nil {
 		t.Error("a cap below zero was taken")
+	}
+	err = person.Run(t.Context(), "review", []string{repository, base, base})
+	if err == nil || !strings.Contains(err.Error(), "-cap") {
+		t.Errorf("a review with no cap gave %v", err)
 	}
 }

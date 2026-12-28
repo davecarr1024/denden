@@ -30,6 +30,7 @@ import (
 	"github.com/davecarr1024/denden/internal/codex"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
@@ -137,8 +138,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		}
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
-		Lease: cfg.Lease,
-		Human: func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
+		MonthlyBudget: cfg.MonthlyBudget,
+		Lease:         cfg.Lease,
+		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
@@ -168,22 +170,46 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	if err != nil {
 		return err
 	}
-	compare, err := comparing(cfg)
-	if err != nil {
-		return err
-	}
-	reviews, err := reviewing(cfg)
-	if err != nil {
-		return err
-	}
 	client := &http.Client{Timeout: requestTimeout}
-	implementations = slices.Concat(implementations, compare, reviews,
-		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
-	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
+	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL)
+	var worker *work.Worker
+	switch cfg.Write {
+	case "claude":
+		if cfg.Review != "none" {
+			return fmt.Errorf("a worker that writes does nothing else, so %s cannot be set with %s", config.Review, config.Write)
+		}
+		// Apart from everything else, because its model reads hostile text.
+		model := claudeCode(cfg)
+		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}.Implementations()...)
+		worker.Slots = 1
+	case "none":
+		if cfg.Review != "none" {
+			// Apart too: it holds a login, and one login serves one task at a time.
+			reviews, err := reviewing(cfg)
+			if err != nil {
+				return err
+			}
+			worker = work.NewWorker(cfg.Name, tasks, log, reviews...)
+			worker.Slots = 1
+			break
+		}
+		compare, err := comparing(cfg)
+		if err != nil {
+			return err
+		}
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
+			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))...)
+	default:
+		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
+	}
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
 	return nil
+}
+
+func claudeCode(cfg config.Worker) claude.CLI {
+	return claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget}
 }
 
 // comparing returns how a worker compares claims with facts.
@@ -194,7 +220,7 @@ func comparing(cfg config.Worker) ([]work.Implementation, error) {
 	case "rules":
 		by = drift.ByRules()
 	case "claude":
-		by = drift.ByModel(claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget})
+		by = drift.ByModel(claudeCode(cfg)).OnQuota(cfg.ClaudeQuota)
 	default:
 		if cfg.Compare == "none" {
 			return nil, nil
@@ -207,20 +233,20 @@ func comparing(cfg config.Worker) ([]work.Implementation, error) {
 	return by.Directly(), nil
 }
 
-// reviewing returns how a worker reviews changes, if it does.
+// reviewing returns how a worker reviews changes.
 func reviewing(cfg config.Worker) ([]work.Implementation, error) {
 	var reviewer model.Model
+	var plan string
 	switch cfg.Review {
-	case "none":
-		return nil, nil
 	case "claude":
-		reviewer = claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget}
+		reviewer, plan = claudeCode(cfg), cfg.ClaudeQuota
 	case "codex":
 		reviewer = codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling}
+		plan = codex.PlanName
 	default:
 		return nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return review.Implementations(reviewer, review.Repositories{}), nil
+	return review.Implementations(reviewer, plan, review.Repositories{}), nil
 }
 
 func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) error {

@@ -3,6 +3,7 @@ package model_test
 import (
 	"context"
 	"errors"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -21,6 +22,10 @@ func (unpriced) Name() string           { return "fake-model" }
 func (unpriced) MaxMicrodollars() int64 { return 1 }
 func (u unpriced) Ask(context.Context, string, string) (model.Answer, error) {
 	return model.Answer{Output: []byte(u.output)}, u.err
+}
+
+func (u unpriced) Edit(ctx context.Context, _, _ string, run func(context.Context, func(string) *exec.Cmd) error) (model.Answer, error) {
+	return model.Answer{Output: []byte(u.output)}, errors.Join(u.err, run(ctx, nil))
 }
 
 func TestAnAnswerIsReadAsTheTypeThatWasAskedFor(t *testing.T) {
@@ -43,6 +48,15 @@ func TestAnAnswerIsReadAsTheTypeThatWasAskedFor(t *testing.T) {
 			}
 			if (err == nil) != (test.want == "") || (err != nil && !strings.Contains(err.Error(), test.want)) {
 				t.Errorf("error = %v, want %q", err, test.want)
+			}
+
+			ran := false
+			edited, editErr := model.Edit[int](t.Context(), &work.Task{}, test.model, "?", "{}", func(context.Context, func(string) *exec.Cmd) error {
+				ran = true
+				return nil
+			})
+			if !ran || edited != value || (editErr == nil) != (err == nil) {
+				t.Errorf("an edit gave %d, %v, and ran is %t; want the same as a question", edited, editErr, ran)
 			}
 		})
 	}

@@ -58,6 +58,10 @@ scripts/den.sh up               # start it, or upgrade it to the newest main
 scripts/den.sh backup           # store everything in it, and print where
 scripts/den.sh check            # prove that the newest backup can be restored
 scripts/den.sh restore BACKUP   # make Den what it was, or a new Den
+scripts/den.sh login claude     # let Den write changes with your Claude plan
+scripts/den.sh logout claude    # stop that, and forget the login
+scripts/den.sh login codex      # let Den review changes with your ChatGPT plan
+scripts/den.sh budget DOLLARS   # what Den may spend in a month, plans aside
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless
@@ -98,7 +102,8 @@ Code instead, using your own subscription, make a token and start its worker:
 
 ```sh
 export CLAUDE_CODE_OAUTH_TOKEN=...     # from: claude setup-token
-DENDEN_COMPARE=none docker compose --profile claude up --build --detach --wait
+DENDEN_CLAUDE_QUOTA=claude-plan DENDEN_COMPARE=none \
+  docker compose --profile claude up --build --detach --wait
 scripts/denden drift -cap 1 davecarr1024/davecarr1024 davecarr1024/go_forth
 ```
 
@@ -106,6 +111,11 @@ scripts/denden drift -cap 1 davecarr1024/davecarr1024 davecarr1024/go_forth
 would take the request past it, so without it the comparison waits. One answer
 can still cost more than was set aside for it: the
 [design](docs/design.md#first-model-provider) says how firm the cap is.
+
+`DENDEN_CLAUDE_QUOTA` says that the answers draw on a plan with a fixed price.
+Leave it out if the token is billed for each use. Nothing billed starts without
+`DENDEN_MONTHLY_BUDGET`, set where the server starts: the most in dollars that
+all requests together may spend in a calendar month.
 
 Denden does not compare the same claims and facts twice, whoever compared them
 first. To ask Claude about something that the rules have already compared, retire
@@ -118,20 +128,19 @@ scripts/denden retire VIEW 'ask Claude instead'
 
 ## Review A Change
 
-A worker can review the commits from a base to a head of a public repository. To
-have it ask Codex, using your ChatGPT plan, first turn on device code login in
-ChatGPT's security settings. Then sign in once and start the worker:
+A worker can review the commits from a base to a head of a public repository,
+asking Codex with your ChatGPT plan. First turn on device code login for Codex in
+ChatGPT's security settings, then:
 
 ```sh
-docker volume create denden-codex-login
-docker compose --profile reviewer run --rm --build --no-deps --entrypoint codex reviewer login --device-auth
-docker compose --profile reviewer up --build --detach --wait
-scripts/denden review -cap 2 OWNER/NAME BASE HEAD    # full commit IDs
-scripts/denden task ID                               # the findings
+scripts/den.sh login codex                           # sign in, and start the reviewer
+denden review -cap 2 OWNER/NAME BASE HEAD            # full commit IDs
+denden task ID                                       # the findings
 ```
 
-The [design](docs/design.md#reviews) says what a reviewer sees and what the cap
-means for a plan. This has not yet been run against OpenAI.
+The [design](docs/design.md#reviews) says what a reviewer sees. The cap limits how
+many answers are asked for, at a fixed charge each, and is not money. This has not
+yet been run against OpenAI.
 
 ## Develop
 

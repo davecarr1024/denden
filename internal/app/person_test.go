@@ -68,6 +68,7 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 
 			code := app.Run(ctx, []string{"work"}, environment(map[string]string{
 				config.ServerURL: url, config.Compare: setting, config.ClaudeModel: "haiku",
+				config.ClaudeQuota: "claude-plan",
 			}), &bytes.Buffer{}, &bytes.Buffer{})
 
 			if code != 0 {
@@ -77,16 +78,50 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 			others := 0
 			for _, o := range <-offers {
 				name := o.Contract[strings.LastIndex(o.Contract, ".")+1:]
+				// Only Claude draws on its plan, and only when it is asked.
+				if plan := o.Quota; plan != "" != strings.HasPrefix(o.Implementation, "claude-code/") {
+					t.Errorf("%s by %s draws on %q", name, o.Implementation, plan)
+				}
 				if name == "Compare" || name == "Judge" {
 					compares = append(compares, name+" by "+o.Implementation)
 				} else {
 					others++
 				}
 			}
-			if slices.Sort(compares); !slices.Equal(compares, want) || others != 5 {
-				t.Errorf("the worker offers %q and %d others, want %q and 5", compares, others, want)
+			if slices.Sort(compares); !slices.Equal(compares, want) || others != 7 {
+				t.Errorf("the worker offers %q and %d others, want %q and 7", compares, others, want)
 			}
 		})
+	}
+}
+
+func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	offers := make(chan []*taskv1.Offer, 1)
+	url := scheduler{offered: func(o []*taskv1.Offer) {
+		select {
+		case offers <- o:
+		default:
+		}
+		stop()
+	}}.start(t)
+
+	code := app.Run(ctx, []string{"work"}, environment(map[string]string{
+		config.ServerURL: url, config.Write: "claude", config.ClaudeModel: "haiku",
+	}), &bytes.Buffer{}, &bytes.Buffer{})
+
+	if code != 0 {
+		t.Errorf("exit code is %d, want 0", code)
+	}
+	var got []string
+	for _, o := range <-offers {
+		got = append(got, o.Contract[strings.LastIndex(o.Contract, ".")+1:]+" by "+o.Implementation)
+	}
+	slices.Sort(got)
+	if want := []string{"FixChange by claude-code/haiku", "WriteChange by claude-code/haiku"}; !slices.Equal(got, want) {
+		t.Errorf("the worker offers %q, want %q", got, want)
 	}
 }
 
@@ -173,6 +208,18 @@ func TestAWorkerRefusesAnUnknownReviewer(t *testing.T) {
 		config.ServerURL: "http://127.0.0.1:1", config.Review: "guess",
 	}), out, out)
 	if code != 1 || !strings.Contains(out.String(), "DENDEN_REVIEW must be") {
+		t.Errorf("exit code %d and\n%s", code, out)
+	}
+}
+
+func TestAWorkerThatWritesDoesNotAlsoReview(t *testing.T) {
+	t.Parallel()
+	out := &bytes.Buffer{}
+	code := app.Run(t.Context(), []string{"work"}, environment(map[string]string{
+		config.ServerURL: "http://127.0.0.1:1", config.Write: "claude", config.Review: "codex",
+		config.ClaudeQuota: "claude-plan",
+	}), out, out)
+	if code != 1 || !strings.Contains(out.String(), "does nothing else") {
 		t.Errorf("exit code %d and\n%s", code, out)
 	}
 }

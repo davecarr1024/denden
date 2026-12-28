@@ -91,6 +91,8 @@ message ListVersionsRequest {
 
 message ListVersionsResponse {
   repeated VersionSummary versions = 1;
+  // The database's time when the versions were read.
+  google.protobuf.Timestamp read_at = 2;
 }
 
 message ListItemsRequest {
@@ -98,8 +100,14 @@ message ListItemsRequest {
   string prefix = 1;
   string type = 2;
   Link link = 3;
+  // At most this many items. Zero means all of them.
+  int32 limit = 4;
 }
 
 message ListItemsResponse {
   repeated VersionSummary items = 1;
+  // How many items match, also beyond the limit.
+  int64 total = 2;
+  // The database's time when the items were read.
+  google.protobuf.Timestamp read_at = 3;
 }
