@@ -544,9 +544,8 @@ the same again would most likely cost the same for the same answer.
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** a request waits after the first patch until the publisher has a GitHub
-App's key. No real model has written anything yet. A round that what is
-left of the cap does not cover is still started, and waits, *held by budget*, instead of
+**Not yet:** the first change that a real model wrote passed its check at once, so no
+real failure has been repaired yet. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of
 ending with that reason.
 
 ## Reviews
@@ -628,8 +627,8 @@ stripped of the login before it is stored or logged.
 tools that run programs, reach the network, or start other agents are turned off,
 and its sandbox lets it write nothing. It reports tokens and no price or model
 name, so an answer counts against a task's cap as a fixed charge, not as a
-measured cost. A review worker can ask it, but no live answer of it has been
-seen: it is tested with output that the real program printed for made-up answers. OpenAI
+measured cost. A review worker has asked it about one real change; the tests use output
+that the real program printed for made-up answers. OpenAI
 [recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
 and describes a plan login as an advanced workflow for trusted, private runners.
 The login is never put in this repository or in GitHub's checks.

@@ -86,7 +86,8 @@ then whoever coordinates development for the owner lands each change.
 2. Update the design and roadmap in the same change as the behavior.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
    `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
-   takes the place of this, and reviewers read the patch and do not run it.
+   takes the place of this, and reviewers read the patch and do not run it. Whoever
+   asks for a review of such a patch says so in the request.
 4. Stage the change and get two independent reviews of it: a fresh Claude that did
    not write it, and `make review`, which asks Codex with the Astra model. Both cover
    the whole pull request: every commit since `main` with its message, and the full
