@@ -404,13 +404,17 @@ func (h *home) signsInToCodex() {
 	signsInWith := func(account string) {
 		h.stub("docker", `case "$*" in
 *" --entrypoint codex "*"login status") echo "Logged in using `+account+`" >&2 ;;
-*" --entrypoint codex "*) ;;
+*" --entrypoint codex "*) echo "$*" >>"$DENDEN_HOME_DIR/codex-calls" ;;
 *) PATH="${PATH#*:}" exec docker "$@" ;;
 esac
 `)
 	}
 	signsInWith("an API key")
 	h.refused("not a login of a ChatGPT plan", "login", "codex")
+	calls, err := os.ReadFile(filepath.Join(h.dir, "home", "codex-calls"))
+	if err != nil || !strings.Contains(string(calls), "reviewer logout\n") {
+		h.t.Errorf("a refused login is left where it is: %v\n%s", err, calls)
+	}
 	signsInWith("ChatGPT")
 	h.script("login", "codex")
 	h.path = ""

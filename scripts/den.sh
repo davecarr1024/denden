@@ -590,7 +590,13 @@ ask_codex() {
   home --profile reviewer run --rm --no-deps --entrypoint codex reviewer login --device-auth >&2 || return 1
   # A key for the API would bill money, and the plan could not be read.
   status="$(home --profile reviewer run --rm --no-deps --entrypoint codex reviewer login status 2>&1)" || return 1
-  grep -q "using ChatGPT" <<<"$status" || { say "this is not a login of a ChatGPT plan"; return 1; }
+  if ! grep -q "using ChatGPT" <<<"$status"; then
+    # A reviewer that runs already would use whatever the volume holds.
+    quietly home --profile reviewer run --rm --no-deps --entrypoint codex reviewer logout ||
+      say "that login is still in the volume $codex_volume: scripts/den.sh logout codex"
+    say "this is not a login of a ChatGPT plan"
+    return 1
+  fi
   echo "signed in"
 }
 

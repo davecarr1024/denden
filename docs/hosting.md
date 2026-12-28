@@ -62,6 +62,8 @@ break. It stays on the server, readable by your user alone, and only the worker 
 writes gets it. That worker comes back after every deployment. To stop it, run
 `denden/scripts/den.sh logout claude`.
 
+Without a monthly budget, Den can use the plan and spend no money.
+
 ## Let Den Review With Codex
 
 Den can also review changes with your ChatGPT plan. First turn on device code login
@@ -75,8 +77,6 @@ It shows a link and a one-time code. Open the link on any device, sign in to Cha
 and type the code. Nothing is pasted anywhere else. The login stays on the server, in a
 volume that only the worker that reviews gets. To stop it, run
 `denden/scripts/den.sh logout codex`.
-
-Without a monthly budget, Den can use the plan and spend no money.
 
 ## Deployments
 
