@@ -160,21 +160,24 @@ func noView(id int64) error {
 	return connect.NewError(connect.CodeNotFound, fmt.Errorf("no view %d", id))
 }
 
-// ListViews describes every view of a contract, newest first.
+// ListViews describes the views of one contract or of all, newest first.
 func (s *Service) ListViews(ctx context.Context, req *connect.Request[viewv1.ListViewsRequest]) (*connect.Response[viewv1.ListViewsResponse], error) {
 	if err := value.CheckText("the contract", req.Msg.Contract); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
+	if req.Msg.Limit < 0 {
+		return nil, rpcerr.Invalid("the limit must not be negative")
+	}
 	// Query reports its own failure through the rows it returns.
 	rows, _ := s.pool.Query(ctx, `
-		SELECT id, contract_version, implementation, implementation_version, stored_at, retired_at, coalesce(retired_reason, '')
-		FROM views WHERE contract = $1 ORDER BY id DESC`, req.Msg.Contract)
+		SELECT id, contract, contract_version, implementation, implementation_version, stored_at, retired_at, coalesce(retired_reason, '')
+		FROM views WHERE $1 = '' OR contract = $1 ORDER BY id DESC LIMIT nullif($2::integer, 0)`, req.Msg.Contract, req.Msg.Limit)
 	views, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (*viewv1.ViewSummary, error) {
 		v := &viewv1.ViewSummary{Producer: &viewv1.Producer{}}
 		var stored time.Time
 		var retired *time.Time
 		var reason string
-		err := row.Scan(&v.Id, &v.ContractVersion, &v.Producer.Implementation, &v.Producer.Version, &stored, &retired, &reason)
+		err := row.Scan(&v.Id, &v.Contract, &v.ContractVersion, &v.Producer.Implementation, &v.Producer.Version, &stored, &retired, &reason)
 		v.StoredAt, v.Retirement = timestamppb.New(stored), retirement(v.Id, retired, reason)
 		return v, err
 	})

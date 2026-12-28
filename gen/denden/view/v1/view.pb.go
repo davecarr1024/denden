@@ -743,8 +743,11 @@ func (x *GetViewResponse) GetView() *View {
 }
 
 type ListViewsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Contract      string                 `protobuf:"bytes,1,opt,name=contract,proto3" json:"contract,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty means every contract.
+	Contract string `protobuf:"bytes,1,opt,name=contract,proto3" json:"contract,omitempty"`
+	// At most this many views. Zero means all of them.
+	Limit         int32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -784,6 +787,13 @@ func (x *ListViewsRequest) GetContract() string {
 		return x.Contract
 	}
 	return ""
+}
+
+func (x *ListViewsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
 }
 
 type ListViewsResponse struct {
@@ -838,8 +848,10 @@ type ViewSummary struct {
 	Producer        *Producer              `protobuf:"bytes,3,opt,name=producer,proto3" json:"producer,omitempty"`
 	StoredAt        *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=stored_at,json=storedAt,proto3" json:"stored_at,omitempty"`
 	Retirement      *Retirement            `protobuf:"bytes,5,opt,name=retirement,proto3" json:"retirement,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The full name of the contract's method.
+	Contract      string `protobuf:"bytes,6,opt,name=contract,proto3" json:"contract,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ViewSummary) Reset() {
@@ -907,6 +919,13 @@ func (x *ViewSummary) GetRetirement() *Retirement {
 	return nil
 }
 
+func (x *ViewSummary) GetContract() string {
+	if x != nil {
+		return x.Contract
+	}
+	return ""
+}
+
 var File_denden_view_v1_view_proto protoreflect.FileDescriptor
 
 const file_denden_view_v1_view_proto_rawDesc = "" +
@@ -960,11 +979,12 @@ const file_denden_view_v1_view_proto_rawDesc = "" +
 	"\x0eGetViewRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\";\n" +
 	"\x0fGetViewResponse\x12(\n" +
-	"\x04view\x18\x01 \x01(\v2\x14.denden.view.v1.ViewR\x04view\".\n" +
+	"\x04view\x18\x01 \x01(\v2\x14.denden.view.v1.ViewR\x04view\"D\n" +
 	"\x10ListViewsRequest\x12\x1a\n" +
-	"\bcontract\x18\x01 \x01(\tR\bcontract\"F\n" +
+	"\bcontract\x18\x01 \x01(\tR\bcontract\x12\x14\n" +
+	"\x05limit\x18\x02 \x01(\x05R\x05limit\"F\n" +
 	"\x11ListViewsResponse\x121\n" +
-	"\x05views\x18\x01 \x03(\v2\x1b.denden.view.v1.ViewSummaryR\x05views\"\xf3\x01\n" +
+	"\x05views\x18\x01 \x03(\v2\x1b.denden.view.v1.ViewSummaryR\x05views\"\x8f\x02\n" +
 	"\vViewSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12)\n" +
 	"\x10contract_version\x18\x02 \x01(\x05R\x0fcontractVersion\x124\n" +
@@ -972,7 +992,8 @@ const file_denden_view_v1_view_proto_rawDesc = "" +
 	"\tstored_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bstoredAt\x12:\n" +
 	"\n" +
 	"retirement\x18\x05 \x01(\v2\x1a.denden.view.v1.RetirementR\n" +
-	"retirement*\x80\x01\n" +
+	"retirement\x12\x1a\n" +
+	"\bcontract\x18\x06 \x01(\tR\bcontract*\x80\x01\n" +
 	"\aFinding\x12\x17\n" +
 	"\x13FINDING_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10FINDING_REUSABLE\x10\x01\x12\x18\n" +
