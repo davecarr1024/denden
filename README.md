@@ -25,7 +25,8 @@ make all     # run every check, as GitHub does
 
 Open the address in a browser to watch: what waits for you, what runs, what is
 held up and why, and what has ended. Each task has a page with its steps, attempts,
-and history.
+and history. The world page draws the same facts as a map of requests and tasks,
+with a pulse where a change was seen to travel.
 
 ## Den
 

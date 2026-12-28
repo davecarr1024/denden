@@ -63,7 +63,7 @@ func open(tasks taskv1connect.TaskServiceClient, path string) (*httptest.Respons
 
 func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
-	for path, calls := range map[string]int{"/": 4, "/task?id=open": 2} {
+	for path, calls := range map[string]int{"/": 4, "/task?id=open": 2, "/world": 4, "/world?id=other": 5} {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
 			want := http.StatusServiceUnavailable
@@ -91,7 +91,7 @@ func TestAPageThatCannotBeWrittenIsLogged(t *testing.T) {
 
 func TestPagesStayAmongThemselves(t *testing.T) {
 	t.Parallel()
-	for _, path := range []string{"/", "/task?id=open", "/static/live.js", "/static/denden.css"} {
+	for _, path := range []string{"/", "/task?id=open", "/world", "/static/live.js", "/static/world.js", "/static/world.css", "/static/denden.css"} {
 		answer, _ := open(&flaky{}, path)
 		policy := answer.Header().Get("Content-Security-Policy")
 		for _, rule := range []string{"default-src 'none'", "frame-ancestors 'none'", "form-action 'none'", "script-src 'self'"} {
@@ -107,6 +107,15 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 	pages.Handler(&flaky{}, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, "/", nil))
 	if answer.Code != http.StatusMethodNotAllowed {
 		t.Errorf("a POST gave %d, want it refused", answer.Code)
+	}
+}
+
+func TestTheWorldRefusesWhatIsNotThere(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{"/world?id=/x", "/world?id=open/missing", "/world?id=other/missing"} {
+		if answer, _ := open(&flaky{}, path); answer.Code != http.StatusNotFound {
+			t.Errorf("%s = %d, want 404", path, answer.Code)
+		}
 	}
 }
 

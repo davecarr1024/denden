@@ -214,7 +214,8 @@ rebuilding what was known. I remain the one who decides what is worth doing. (§
   shared knowledge, and time, and not from a layout made by hand. Knowledge that is
   much used stands out, and so does a decision that holds back a large structure.
   It is as interesting to explore as a railway's dispatching office. (§18, Visual
-  identity) *Open: the first pages show which parts help*
+  identity) *A first [world view](v2.md#watching) in V2: a region for each request,
+  in rows and columns. The rest is open*
 - **A visual language.** Each kind of event has its own sign: running, waiting for me,
   held up, reused, retried, and finished, and later escalation, priority, capacity,
   values that travel, and what kind of worker does the work. (Visual identity) *A few

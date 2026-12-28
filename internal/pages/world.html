@@ -1,0 +1,71 @@
+{{define "world"}}
+<div class="world">
+<div class="map-title"><h1>Task world</h1>
+<p class="feed"><span class="fresh">● Live</span><span class="stale">○ Stale</span></p>
+<p class="totals">{{template "counts" .}}{{if .Asking}} · <a href="#questions">see questions ↓</a>{{end}}</p></div>
+{{if .Regions}}
+<div class="map-layout">
+<section class="map" aria-label="Requests and their tasks">
+<p class="zoom"><a href="#zoom-out" role="button" data-zoom="out" aria-label="Zoom out">−</a> <a href="#zoom-in" role="button" data-zoom="in" aria-label="Zoom in">+</a> <a href="#zoom-fit" role="button" data-zoom="fit">Fit</a></p>
+<div class="viewport" tabindex="0" role="region" aria-label="Map">
+<div class="canvas">
+{{range .Regions}}
+<section class="region" data-root="{{.ID}}">
+<h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{template "counts" .}}</span></h2>
+<svg class="wires" aria-label="Connections of {{text .ID}}"></svg>
+{{template "point" .Root}}
+</section>
+{{end}}
+</div>
+</div>
+<ul class="legend" aria-label="Legend">
+<li><i class="shape" data-look="lit" aria-hidden="true"><b>▶</b></i>running</li>
+<li><i class="shape" data-look="dim" aria-hidden="true"><b>…</b></i>waiting</li>
+<li><i class="shape" data-look="asks" aria-hidden="true"><b>?</b></i>question for you</li>
+<li><i class="shape" data-look="passed" aria-hidden="true"><b>↗</b></i>handed off</li>
+<li><i class="shape" data-look="succeeded" aria-hidden="true"><b>✓</b></i>succeeded</li>
+<li><i class="shape" data-look="failed" aria-hidden="true"><b>×</b></i>failed</li>
+<li><i class="shape" data-look="cancelled" aria-hidden="true"><b>−</b></i>cancelled</li>
+<li><i class="shape" data-look="view" aria-hidden="true"></i>reused view</li>
+<li><i class="line child" aria-hidden="true"></i>submitted a child</li>
+<li><i class="line input" aria-hidden="true"></i>needs the value of</li>
+<li><i class="line handoff" aria-hidden="true"></i>handed off to</li>
+<li><i class="line reuse" aria-hidden="true"></i>reused</li>
+</ul>
+</section>
+<aside aria-label="Inspector">
+<h2>Inspector</h2>
+<div id="inspect" aria-live="polite">Open a task for its attempts and history.</div>
+</aside>
+</div>
+<p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled or a view reused.</p>
+{{with .Asks}}<section id="questions"><h2>Questions for you</h2>
+{{range .}}<p class="node asks"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}#answer">{{text .Id}}</a> <span class="why">{{.Sign.Why}}</span></p>{{end}}</section>{{end}}
+{{else}}<p class="none">No requests yet. The first request will appear here.</p>{{end}}
+</div>
+{{end}}
+
+{{define "counts"}}{{.Running}} running · {{.Waiting}} waiting · {{.Asking}} for you{{end}}
+
+{{define "point"}}
+<div class="point {{.Sign.Look}}" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}" {{if .Selected}}data-selected{{end}}>
+  <a href="{{link .Id}}" class="select">
+    <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i></span>
+    <strong>{{text .Key}}</strong>
+    <span class="sign">{{.Sign.Words}}</span>
+  </a>
+  <template>
+    <h3>{{text .Id}}</h3>
+    <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
+    <p>{{template "why" .Sign}}</p>
+    <p>{{text .Contract}} · v{{.ContractVersion}}</p>
+    <p>{{with .Cost}}Cost: {{.}}{{else}}May not spend money.{{end}}</p>
+    {{if eq .Sign.Look "asks"}}<a class="answer" href="{{link .Id}}#answer">Read the question →</a>{{end}}
+    <h4>Attempts</h4>
+    {{range .Attempts}}<p>#{{.Number}} · {{text .Worker}} · {{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
+    <a class="details" href="{{link .Id}}">Task history and result →</a>
+  </template>
+  {{range .Bindings}}<span hidden data-source="{{owner $.Id}}/{{.From}}" data-field="{{text .Field}}"></span>{{end}}
+</div>
+{{range .Children}}{{template "point" .}}{{end}}
+{{end}}

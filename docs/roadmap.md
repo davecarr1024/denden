@@ -34,7 +34,7 @@ not done.
 
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | In progress: the retrospective, the pages, and Den are done |
+| 0. Watch it run | In progress: the retrospective, the pages, the world view, and Den are done |
 | 1. Reports | |
 | 2. First review | |
 | 3. Both models, in rounds | |
@@ -68,6 +68,11 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 5. Try a passkey with me, at Den's address and port. If the passkey fails, the end
    of v2 has to change, but the pages do not wait for it.
 
+6. A first [world view](v2.md#watching): the same facts as a map of requests,
+   tasks, and recorded relationships, which I can inspect, with pulses only for
+   changes that were observed. It is the first part of the living map, and I asked
+   for it early, so that I can follow the work while the rest is built.
+
 *Proof:*
 
 - I start a drift check at Den and follow it in the browser from start to
@@ -85,6 +90,11 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
   reduced motion it is still shown and does not pulse.
 - For each kind of waiting, the page gives the right reason, including a cap that
   is not used up but too small for the next attempt.
+- On the world view, an automated test submits a request to a real scheduler and
+  lets it be claimed, branch, ask a question, reuse a view, hand off, and be
+  answered. Each step shows its shapes and lines and exactly its pulses, and a new
+  task moves no other. Stale facts and less motion give no pulse, an expired lease
+  is not shown as running, and text from strangers stays text.
 - The server refuses a request for a page, and one to the API, that names another
   host.
 - Everything at Den is backed up, restored into an empty copy, and looks the same

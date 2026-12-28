@@ -3,7 +3,7 @@
   color-scheme: light;
   --paper: #fbf8f1; --wall: #fffefa; --edge: #dad4c9;
   --text: #292526; --quiet: #655e5a;
-  --lit: #006577; --asks: #a22960; --good: #256638; --bad: #ac3528;
+  --lit: #006577; --asks: #8a5300; --good: #256638; --bad: #ac3528;
 }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 72rem; padding: 0 1.25rem 4rem; background: var(--paper); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
@@ -43,7 +43,7 @@ article { overflow-wrap: anywhere; margin: .75rem 0; padding: .75rem 1rem; backg
 .failed > .sign { color: var(--bad); }
 .dim > .sign, .passed > .sign, .cancelled > .sign { color: var(--quiet); }
 .mark { padding: 0 .4rem; border: 1px solid var(--edge); border-radius: .3rem; font-size: .85em; color: var(--quiet); }
-@keyframes pulse { 50% { box-shadow: 0 0 0 .27rem #f6d7e4; } }
+@keyframes pulse { 50% { box-shadow: 0 0 0 .27rem #ffe3a3; } }
 
 /* Old facts give no light. */
 .old .lamp { animation: none; box-shadow: none; background: none; border-color: var(--quiet); }

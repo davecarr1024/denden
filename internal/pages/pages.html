@@ -5,7 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{text .Title}}{{with .Instance}} · {{text .}}{{end}}</title>
 <link rel="stylesheet" href="/static/denden.css">
+<link rel="stylesheet" href="/static/world.css">
 <script src="/static/live.js" defer></script>
+<script src="/static/world.js" defer></script>
 </head>
 {{/* Keep the lamps off until the script can tell how old the facts are. */}}<body class="old">
 <header>
@@ -22,11 +24,12 @@
   </g>
 </svg>
 denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
+<nav aria-label="Views"><a href="/"{{if eq .Name "overview"}} aria-current="page"{{end}}>Overview</a><a href="/world"{{if eq .Name "world"}} aria-current="page"{{end}}>World</a></nav>
 <p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p>
 <p id="old" role="status">Not live: this page is not being refreshed.</p>
 </header>
 <main>
-{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else}}{{template "task" .Content}}{{end}}
+{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>
 </body>
 </html>
@@ -58,6 +61,7 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 
 {{define "task"}}
 <h1>{{text .Shown.Id}}</h1>
+<a href="/world?id={{.Shown.Id}}">Find in the world</a>
 <p class="node {{.Shown.Sign.Look}}" id="shown"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Shown.Sign}} {{template "why" .Shown.Sign}}</p>
 {{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2><pre>{{text .Answer}}</pre></section>{{end}}
 <section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>

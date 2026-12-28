@@ -31,15 +31,16 @@ import (
 // recentRequests is how many ended requests the overview shows.
 const recentRequests = 10
 
-//go:embed pages.html
-var source string
+//go:embed *.html
+var source embed.FS
 
 //go:embed static
 var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"text": visible, "link": link, "clock": clock, "state": show.StateName, "attempt": attemptName,
-}).Parse(source))
+	"owner": task.Owner,
+}).ParseFS(source, "*.html"))
 
 // Handler serves the overview at / and a task at /task?id=ID. The command is how
 // people call this program. The instance names the running copy.
@@ -48,6 +49,7 @@ func Handler(tasks taskv1connect.TaskServiceClient, command, instance string, lo
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show(p.overview))
 	mux.HandleFunc("GET /task", p.show(p.task))
+	mux.HandleFunc("GET /world", p.show(p.world))
 	static, _ := fs.Sub(embedded, "static") // The name is part of the program.
 	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
 	return guard(mux)
@@ -120,6 +122,10 @@ type node struct {
 	Sign     sign
 	Selected bool
 	Children []*node
+	// Order counts the tasks of a request in the order of submission.
+	Order int
+	// Cost says what the task cost, if it may cost money.
+	Cost string
 }
 
 // request is a root task with everything below it.
@@ -131,6 +137,12 @@ type request struct {
 	Money string
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
+	counts
+}
+
+// counts says how many tasks are at work, wait, or wait for a person.
+type counts struct {
+	Running, Waiting, Asking int
 }
 
 type overview struct {
@@ -179,6 +191,51 @@ func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 	return page{Title: title, ReadAt: unfinished.ReadAt, Name: "overview", Content: content}, nil
 }
 
+// world is every request of the overview on one map, the unfinished ones first.
+type world struct {
+	Regions []request
+	Asks    []*node
+	counts
+}
+
+// world also shows the request of the task that the address names, so that it
+// stays when it leaves the overview.
+func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
+	made, err := p.overview(ctx, r)
+	if err != nil {
+		return page{}, err
+	}
+	shown := made.Content.(overview)
+	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done), Asks: shown.Asks}
+	if id := r.URL.Query().Get("id"); id != "" {
+		root := task.Root(id)
+		if root == "" { // The API would list every root.
+			return page{}, connect.NewError(connect.CodeNotFound, errors.New("no request was named"))
+		}
+		i := slices.IndexFunc(content.Regions, func(region request) bool { return region.ID == root })
+		if i < 0 {
+			older, _, err := p.request(ctx, root, id)
+			if err != nil {
+				return page{}, err
+			}
+			i, content.Regions = len(content.Regions), append(content.Regions, older)
+		}
+		selected := find(content.Regions[i].Root, id)
+		if selected == nil {
+			return page{}, connect.NewError(connect.CodeNotFound, errors.New("no such task"))
+		}
+		selected.Selected = true
+	}
+	for _, region := range content.Regions {
+		content.Running += region.Running
+		content.Waiting += region.Waiting
+		content.Asking += region.Asking
+	}
+	made.Name, made.Content = "world", content
+	made.Title += " · World"
+	return made, nil
+}
+
 func (p pages) list(ctx context.Context, request *taskv1.ListRequest) (*taskv1.ListResponse, error) {
 	response, err := p.tasks.List(ctx, connect.NewRequest(request))
 	if err != nil {
@@ -196,10 +253,11 @@ func (p pages) request(ctx context.Context, root, selected string) (request, *ta
 	tree := task.NewTree(listed.Tasks...)
 	nodes := map[string]*node{}
 	r := request{ID: root}
-	for _, t := range listed.Tasks { // An owner comes before its children.
+	for i, t := range listed.Tasks { // An owner comes before its children.
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
 			Sign: signOf(tree, t, listed.ReadAt.AsTime()), Selected: t.Id == selected,
+			Order: i, Cost: cost(t),
 		}
 		nodes[t.Id] = n
 		if owner := nodes[task.Owner(t.Id)]; owner != nil {
@@ -207,7 +265,13 @@ func (p pages) request(ctx context.Context, root, selected string) (request, *ta
 		} else {
 			r.Root, r.Ended = n, task.Final(t.State)
 		}
-		if n.Sign.Look == "asks" {
+		switch n.Sign.Look {
+		case "lit":
+			r.Running++
+		case "dim":
+			r.Waiting++
+		case "asks":
+			r.Asking++
 			r.Asks = append(r.Asks, n)
 		}
 	}
@@ -249,12 +313,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		return page{}, err
 	}
 	content := taskPage{request: whole, Shown: shown, Input: input(shown.Task)}
-	paid := slices.ContainsFunc(shown.Attempts, func(a *taskv1.Attempt) bool {
-		return a.ReservedMicrodollars > 0 || a.Usage != nil
-	})
-	if paid || show.MaySpend(shown.Task) { // Its contract may be unknown here.
-		content.Cost = show.Cost(shown.Task)
-	}
+	content.Cost = shown.Cost
 	if v := shown.Outcome.GetValue(); v != nil {
 		content.Value = show.Value(v)
 	}
@@ -276,6 +335,17 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		}
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
+}
+
+// cost says what a task cost, or nothing if it never could cost money.
+func cost(t *taskv1.Task) string {
+	paid := slices.ContainsFunc(t.Attempts, func(a *taskv1.Attempt) bool {
+		return a.ReservedMicrodollars > 0 || a.Usage != nil
+	})
+	if paid || show.MaySpend(t) { // Its contract may be unknown here.
+		return show.Cost(t)
+	}
+	return ""
 }
 
 func find(n *node, id string) *node {

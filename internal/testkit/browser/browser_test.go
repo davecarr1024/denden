@@ -23,6 +23,11 @@ func TestATabShowsAPageAndItsUsersWishes(t *testing.T) {
 		t.Errorf("the text is %q", got)
 	}
 	tab.Wait("window.later")
+	tab.Resize(390, 800)
+	tab.Wait("innerWidth === 390")
+	browser.Eval[any](tab, `addEventListener("keydown", event => { window.pressed = event.key })`)
+	tab.Press("x")
+	tab.Wait(`window.pressed === "x"`)
 	const reduced = `matchMedia("(prefers-reduced-motion: reduce)").matches`
 	before := browser.Eval[bool](tab, reduced)
 	tab.ReduceMotion()
