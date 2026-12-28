@@ -458,7 +458,8 @@ API keys instead. Other providers are other implementations of the same
 contracts.
 
 **Asking a model.** Every implementation that uses a model asks it through one
-small interface, in `internal/model`, which the Claude Code program satisfies.
+small interface, in `internal/model`, which the Claude Code program and the
+Codex program satisfy.
 A question has a JSON schema, and the output is read as a typed value. An answer
 also names the models that gave it, as reported, and says what it cost, if that
 is known, also when it comes with an error. Both are recorded before anything
@@ -466,6 +467,24 @@ else is done with the answer. The error says what the task does next: wait,
 because a usage limit was reached or the login is refused; fail, because asking
 again cannot help, as when the answer would cost too much; or try again, after
 any other failure.
+
+**Codex** runs under the operator's ChatGPT plan and only answers questions. Its
+tools that run programs, reach the network, or start other agents are turned off,
+and its sandbox lets it write nothing. It reports tokens and no price or model
+name, so an answer counts against a task's cap as a fixed charge, not as a
+measured cost. No worker asks it yet, and no live answer of it has been seen: it
+is tested with output that the real program printed for made-up answers. OpenAI
+[recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
+and describes a plan login as an advanced workflow for trusted, private runners.
+The login is never put in this repository or in GitHub's checks.
+
+**The plan ceiling.** A plan is shared with its owner's other work, so before
+Codex is asked, its program is asked how full each window of the plan is, which
+uses none of it. At the ceiling, 80% unless a worker is given another and never
+above 90%, the task waits until the window resets. It also waits if the program
+cannot say. One answer can still pass the ceiling after the check. The worker
+setting `DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a
+worker asks Codex.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves
