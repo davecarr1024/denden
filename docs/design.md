@@ -273,11 +273,12 @@ same question at the same time, each keeps its own value, because both fulfil th
 contract, and later tasks reuse the one that was stored first.
 
 Each attempt records the latest matching retirement it can see when a worker
-claims the task or a person answers it. The scheduler stores a
-new view only if that retirement still matches when it writes. The same fault
-may be in both values, so a retirement that commits during the work rules out
-reuse even if its recorded time is earlier. A retry looks again. The transition
-that makes a task Ready names a retired view, if there was one.
+claims the task or a person answers it. The scheduler stores a new view only if
+that retirement still matches when it writes. The same fault may be in both
+values, so a retirement that commits during the work rules out reuse even if
+its recorded time is earlier. A retry looks again. This guarantee holds once no
+older scheduler is running, and Den's upgrade stops the servers first. The
+transition that makes a task Ready names a retired view, if there was one.
 
 ## Tasks: Execution Rules
 

@@ -371,6 +371,11 @@ What v1 lacks for running my development, and where it arrives.
 | Detailed telemetry | V5 |
 | Private text | V6 |
 
+One known fault is not fixed. After a retry, an attempt may hand off to a child
+that finished before a retirement, and so offer the child's old value as a new
+view. No reusable production task hands off today. This must be closed before
+one does.
+
 ## V1: Tasks
 
 Each layer uses only the layers below it, and is done when its proof passes.
@@ -448,7 +453,8 @@ Delivered:
    container tests of the proof: a killed worker, a paused worker, and a killed
    server.
 5. A test holds a retirement open across a claim. The task keeps its answer,
-   and only a fresh attempt after retirement can store a replacement view.
+   but the attempt that missed the retirement stores no view. A handoff
+   still has [a gap](#gaps-in-v1).
 
 ### Layer 4c: Models And Humans
 

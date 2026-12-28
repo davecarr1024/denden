@@ -83,6 +83,22 @@ func TestARetiredViewMakesRoomForAnother(t *testing.T) {
 	if found := findSum(t, pool); !proto.Equal(found.GetValue(), pack(t, total(3))) {
 		t.Errorf("found {%v}, want the new value", found)
 	}
+
+	// Having seen an earlier retirement is not enough: it must be the latest.
+	if _, err := pool.Exec(t.Context(), "UPDATE views SET retired_at = now(), retired_reason = 'also wrong' WHERE retired_at IS NULL"); err != nil {
+		t.Fatal(err)
+	}
+	replacement := findSum(t, pool)
+	offerSum(t, pool, 5, retired.Id)
+	if found := findSum(t, pool); !proto.Equal(found, replacement) {
+		t.Errorf("found {%v}, want the retired replacement {%v}", found, replacement)
+	}
+
+	offerSum(t, pool, 5, replacement.GetId())
+
+	if found := findSum(t, pool); found.GetRetirement() != nil || !proto.Equal(found.GetValue(), pack(t, total(5))) {
+		t.Errorf("found {%v}, want a value that may be reused", found)
+	}
 }
 
 func TestNothingIsStoredOrFoundWithoutAContractThatAllowsIt(t *testing.T) {
