@@ -36,8 +36,10 @@ type changeRow struct {
 	URL                  string
 	Reasons              []string
 	Stopped, Explanation string
-	Rounds               int32
-	Findings             string
+	// RepairFailed says why a repair failed. Rounds after it are not counted.
+	RepairFailed string
+	Rounds       int32
+	Findings     string
 }
 
 type changeTable struct {
@@ -79,6 +81,7 @@ func changeOf(t *taskv1.Task, readAt time.Time) changeRow {
 // read takes from the value of a request what the table shows of it.
 func (c *changeRow) read(developed *changev1.Developed) {
 	c.Rounds, c.Findings = developed.Rounds, findingsOf(developed.Reviewed)
+	c.RepairFailed = developed.RepairFailed
 	switch end := developed.End.(type) {
 	case *changev1.Developed_PullRequest:
 		if commit := developed.Landing.GetCommit(); commit != "" {
@@ -112,7 +115,8 @@ func asked(t *taskv1.Task) string {
 	return t.Id
 }
 
-// findingsOf counts the findings of a review by their rank.
+// findingsOf counts the findings of a review by their rank, and says what was
+// skipped of it.
 func findingsOf(reviewed *changev1.Reviewed) string {
 	if reviewed == nil {
 		return "not reviewed"
@@ -139,9 +143,12 @@ func findingsOf(reviewed *changev1.Reviewed) string {
 	if others > 0 {
 		said = append(said, fmt.Sprintf("%d of an unknown rank", others))
 	}
-	all := cmp.Or(strings.Join(said, ", "), "none")
-	if reviewed.Skipped != "" {
-		all += "; a review was skipped"
+	counts := strings.Join(said, ", ")
+	switch {
+	case reviewed.Skipped == "":
+		return cmp.Or(counts, "none")
+	case counts == "":
+		return reviewed.Skipped
 	}
-	return all
+	return counts + "; " + reviewed.Skipped
 }

@@ -186,6 +186,12 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 				Skipped:  "no quota",
 			},
 		}),
+		developed(t, "repair", "Mend", &changev1.Developed{
+			Rounds: 2, End: pulled(10, "https://github.com/a/b/pull/10"),
+			Landing:      &changev1.Landing{Reasons: []string{"held"}},
+			RepairFailed: "no <fix>\x1b",
+		}),
+		developed(t, "unseen", "Look", &changev1.Developed{Reviewed: &changev1.Reviewed{Skipped: "no <review>\x1b"}}),
 		developed(t, "limit", "Stop", &changev1.Developed{Rounds: 4, End: stopped(changev1.Developed_STOPPED_ROUND_LIMIT)}),
 		developed(t, "same", "Stay", &changev1.Developed{End: stopped(changev1.Developed_STOPPED_NOTHING_CHANGED)}),
 		developed(t, "newer", "New", &changev1.Developed{End: stopped(99)}),
@@ -203,8 +209,8 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 		id, rest, _ := strings.Cut(row, `"`)
 		rows[id], _, _ = strings.Cut(rest, "</tr>")
 	}
-	if len(rows) != 9 || rows["other"] != "" {
-		t.Fatalf("%d rows, want the 9 requests for a change:\n%s", len(rows), body)
+	if len(rows) != 11 || rows["other"] != "" {
+		t.Fatalf("%d rows, want the 11 requests for a change:\n%s", len(rows), body)
 	}
 	cell := func(text string) string { return "<td>" + text + "</td>" }
 	for id, wants := range map[string][]string{
@@ -215,8 +221,13 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 		"open": {
 			">" + strings.Repeat("é", 100) + "…</a>",
 			cell(`pull request <a href="https://github.com/a/b/pull/8">#8</a><br>a guarded file<br>main moved`), cell("3"),
-			cell("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; a review was skipped"),
+			cell("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; no quota"),
 		},
+		"repair": {
+			cell(`pull request <a href="https://github.com/a/b/pull/10">#10</a><br>held<br>a repair failed: no &lt;fix&gt;[U&#43;001B]`),
+			cell("at least 2"),
+		},
+		"unseen":  {cell("no &lt;review&gt;[U&#43;001B]")},
 		"limit":   {cell("stopped: the last round that was allowed still failed the check"), cell("4"), cell("not reviewed")},
 		"same":    {cell("stopped: the fix of a failed check changed nothing")},
 		"newer":   {cell("stopped: for a reason that this program does not know")},
@@ -243,7 +254,11 @@ func TestTheChangesSayWhatTheyLeaveOut(t *testing.T) {
 	for size, more := range map[int]bool{200: false, 201: true} {
 		answer, _ := open(long{tasks: tree("other", size)}, "/changes")
 		body := answer.Body.String()
-		if !strings.Contains(body, "None yet.") || strings.Contains(body, "Only the latest") != more {
+		none := "None yet."
+		if more {
+			none = "None among the latest requests."
+		}
+		if !strings.Contains(body, none) || strings.Contains(body, "Only the latest") != more {
 			t.Errorf("with %d requests, want none shown and older ones left out: %t:\n%s", size, more, body)
 		}
 	}
