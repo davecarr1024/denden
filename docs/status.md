@@ -28,7 +28,6 @@ the writer fails when both providers wrote parts of a change.
 | --- | --- |
 | `model-interface` | Conflicts with the final form of attempt provenance in `internal/claude` and `internal/drift`. |
 | `passkey-trial` | Trial of approving with a passkey. Not merged yet. |
-| `wip/isolated-workspace` | Isolated workspace and patch checks, unfinished. |
 | `wip/prepare-review` | `PrepareReview`, unfinished, with no tests of its own yet. |
 | `wip/world` | The world view, unfinished. |
 
