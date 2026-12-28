@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/codex"
+	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -321,6 +323,22 @@ func TestEveryWindowOfThePlanIsReported(t *testing.T) {
 	}
 }
 
+func TestWindowsAreNamedByHowLongTheyAre(t *testing.T) {
+	t.Parallel()
+	cli, _ := program(t, `{"id":2,"result":{"rateLimitsByLimitId":{"codex":{"primary":{"usedPercent":1,"windowDurationMins":300},"secondary":{"usedPercent":2,"windowDurationMins":10080}},"other":{"primary":{"usedPercent":3,"windowDurationMins":60},"secondary":{"usedPercent":4}}}}}`, "")
+
+	windows, err := cli.Quota(t.Context())
+
+	var names []string
+	for _, window := range windows {
+		names = append(names, window.Name)
+	}
+	want := []string{"5-hour", "weekly", "other 60-minute", "other window"}
+	if err != nil || !slices.Equal(names, want) {
+		t.Errorf("names = %q, %v; want %q", names, err, want)
+	}
+}
+
 func TestAProgramThatCannotSayPostpones(t *testing.T) {
 	t.Parallel()
 	for name, path := range map[string]string{"missing": "/no/such/program", "silent": "/bin/true"} {
@@ -376,5 +394,44 @@ func TestAnswersAreRecordedUnderTheModelsName(t *testing.T) {
 	cli := codex.CLI{Model: "made-up", Charge: 7}
 	if cli.Name() != "codex/made-up" || cli.MaxMicrodollars() != 7 {
 		t.Errorf("name %q, cost %d", cli.Name(), cli.MaxMicrodollars())
+	}
+}
+
+func TestEveryReadingOfThePlanIsReported(t *testing.T) {
+	t.Parallel()
+	cli, _ := program(t, room, "exit 1")
+	cli.Turn = &sync.Mutex{}
+	reported := make(chan []model.Window, 10)
+	cli.Report = func(_ context.Context, windows []model.Window) { reported <- windows }
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan struct{})
+
+	go func() {
+		defer close(done)
+		cli.Watch(ctx, time.Millisecond, func(err error) { t.Error(err) })
+	}()
+
+	first, second := <-reported, <-reported
+	stop()
+	<-done
+	if len(first) == 0 || first[0].Name == "" || !slices.Equal(first, second) {
+		t.Errorf("reported %v and %v", first, second)
+	}
+}
+
+func TestAReadingThatFailsIsSaidAndTriedAgain(t *testing.T) {
+	t.Parallel()
+	cli := codex.CLI{Program: "/no/such/program"}
+	ctx, stop := context.WithCancel(t.Context())
+	failures := 0
+
+	cli.Watch(ctx, time.Millisecond, func(error) {
+		if failures++; failures == 2 {
+			stop()
+		}
+	})
+
+	if failures != 2 {
+		t.Errorf("failed %d times", failures)
 	}
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/app"
@@ -41,6 +42,8 @@ type Server struct {
 	Views viewv1connect.ViewServiceClient
 	// Tasks calls the server's TaskService.
 	Tasks taskv1connect.TaskServiceClient
+	// Plans calls the server's PlanService.
+	Plans planv1connect.PlanServiceClient
 	// Logs holds everything the server has logged.
 	Logs *Logs
 
@@ -82,6 +85,7 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL)
 	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL)
 	s.Tasks = taskv1connect.NewTaskServiceClient(http.DefaultClient, s.URL)
+	s.Plans = planv1connect.NewPlanServiceClient(http.DefaultClient, s.URL)
 	return s
 }
 

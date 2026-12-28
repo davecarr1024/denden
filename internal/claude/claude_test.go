@@ -121,7 +121,7 @@ for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{}}'`
 	}
 	args := strings.ReplaceAll(read(t, out, "args"), "\n", "")
 	for _, want := range []string{
-		"[--print]", "[--tools][]", "[--setting-sources][]", "[--strict-mcp-config]", "[--no-session-persistence]",
+		"[--print]", "[--output-format][stream-json][--verbose]", "[--tools][]", "[--setting-sources][]", "[--strict-mcp-config]", "[--no-session-persistence]",
 		"[--model][haiku]", `[--json-schema][{"type":"object"}]`,
 		"[--max-budget-usd][0.250000]", // Half, because the program can overrun.
 	} {

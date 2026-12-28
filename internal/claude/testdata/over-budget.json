@@ -1,16 +1,1 @@
-{
-  "type": "result",
-  "subtype": "error_max_budget_usd",
-  "is_error": true,
-  "total_cost_usd": 0.0009037900000000001,
-  "errors": [
-    "Reached maximum budget ($0.000001)"
-  ],
-  "terminal_reason": "budget_exhausted",
-  "usage": {
-    "input_tokens": 0,
-    "cache_creation_input_tokens": 0,
-    "cache_read_input_tokens": 0,
-    "output_tokens": 0
-  }
-}
+{"type":"result","subtype":"error_max_budget_usd","is_error":true,"total_cost_usd":0.0009037900000000001,"errors":["Reached maximum budget ($0.000001)"],"terminal_reason":"budget_exhausted","usage":{"input_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"output_tokens":0}}

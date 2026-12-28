@@ -13,12 +13,16 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/cli"
@@ -56,7 +60,7 @@ func open(t *testing.T) *terminal {
 	out := &bytes.Buffer{}
 	return &terminal{t: t, out: out, server: server, cli: cli.CLI{
 		Command: "scripts/denden", MaxCap: cli.MaxCap,
-		Tasks: server.Tasks, Knowledge: server.Knowledge, Views: server.Views, GitHub: github.GitHub, Person: "dave", Out: out,
+		Tasks: server.Tasks, Knowledge: server.Knowledge, Views: server.Views, Plans: server.Plans, GitHub: github.GitHub, Person: "dave", Out: out,
 		Now: func() time.Time { return time.Date(2026, 12, 27, 15, 4, 5, 0, time.UTC) },
 	}}
 }
@@ -452,4 +456,46 @@ func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
 	}
 	expect(t, c.until("Value:", "task", "costly"), `costly +succeeded +wasteful +2 +\$0\.0100 and \$0\.0200 set aside, real cost unknown`,
 		`Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS\ncostly +1 +wasteful v1 +not known +claude-test-1, haiku\ncostly +2 +wasteful v1 +not known +-\n`)
+}
+
+func TestPlansAreShownAlsoBeforeTheyAreRead(t *testing.T) {
+	t.Parallel()
+	c := open(t)
+	_, err := c.server.Plans.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
+		Plan: "codex-plan", ReadAt: timestamppb.Now(), StopPercent: 80, Windows: []*planv1.Window{{Name: "weekly", UsedPercent: 61}},
+	}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := c.try("plans")
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"claude-plan  -       not known  -", "codex-plan   weekly  61%        80%"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("plans said\n%s\nwant %q", got, want)
+		}
+	}
+	if _, err := c.try("plans", "all"); !errors.Is(err, cli.ErrUsage) {
+		t.Errorf("plans all gave %v", err)
+	}
+}
+
+// unread is a server that cannot say how full the plans are.
+type unread struct {
+	planv1connect.PlanServiceClient
+}
+
+func (unread) ListReadings(context.Context, *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("storage is unavailable"))
+}
+
+func TestPlansThatCannotBeReadSaySo(t *testing.T) {
+	t.Parallel()
+	person := cli.CLI{Plans: unread{}, Out: &bytes.Buffer{}}
+	if err := person.Run(t.Context(), "plans", nil); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("error = %v", err)
+	}
 }

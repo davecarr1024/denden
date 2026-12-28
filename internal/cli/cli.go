@@ -28,6 +28,8 @@ import (
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
@@ -59,6 +61,7 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                given by its full ID
   tasks        list root tasks
   task ID      show a task: its children, attempts, cost, history, and outcome
+  plans        show how much of each subscription plan is used
   questions    list the tasks that wait for a person
   answer ID JSON
                answer one of them
@@ -85,6 +88,7 @@ type CLI struct {
 	Tasks     taskv1connect.TaskServiceClient
 	Knowledge knowledgev1connect.KnowledgeServiceClient
 	Views     viewv1connect.ViewServiceClient
+	Plans     planv1connect.PlanServiceClient
 	GitHub    drift.GitHub
 	// Person is who answers questions.
 	Person string
@@ -107,6 +111,7 @@ var commands = map[string]command{
 	"change":    {2, math.MaxInt, CLI.change},
 	"review":    {3, math.MaxInt, CLI.review},
 	"tasks":     {0, 0, CLI.tasks},
+	"plans":     {0, 0, CLI.plans},
 	"task":      {1, 1, CLI.task},
 	"questions": {0, 0, CLI.questions},
 	"answer":    {2, 2, CLI.answer},
@@ -260,6 +265,19 @@ func (c CLI) tasks(ctx context.Context, _ []string) error {
 	rows := [][]string{{"TASK", "STATE", "CONTRACT", "SUBMITTED"}}
 	for _, t := range response.Msg.Tasks {
 		rows = append(rows, []string{t.Id, show.State(t), show.ShortName(t.Contract), clock(t.SubmittedAt)})
+	}
+	c.table(rows)
+	return nil
+}
+
+func (c CLI) plans(ctx context.Context, _ []string) error {
+	response, err := c.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
+	if err != nil {
+		return err
+	}
+	rows := [][]string{{"PLAN", "WINDOW", "USED", "DENDEN STOPS AT", "RESETS", "READ"}}
+	for _, r := range show.Plans(response.Msg) {
+		rows = append(rows, []string{r.Plan, r.Window, r.Used, r.Stops, r.Resets, r.Read})
 	}
 	c.table(rows)
 	return nil

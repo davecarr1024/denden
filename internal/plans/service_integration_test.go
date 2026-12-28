@@ -1,0 +1,124 @@
+//go:build integration
+
+package plans_test
+
+import (
+	"math"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
+)
+
+func start(t *testing.T) *servertest.Server {
+	t.Helper()
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
+	server.WaitReady()
+	return server
+}
+
+func report(t *testing.T, server *servertest.Server, r *planv1.Reading) error {
+	t.Helper()
+	_, err := server.Plans.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: r}))
+	return err
+}
+
+func readings(t *testing.T, server *servertest.Server) []*planv1.Reading {
+	t.Helper()
+	response, err := server.Plans.ListReadings(t.Context(), connect.NewRequest(&planv1.ListReadingsRequest{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return response.Msg.Readings
+}
+
+func reading(plan string, at time.Time, used int32) *planv1.Reading {
+	return &planv1.Reading{Plan: plan, ReadAt: timestamppb.New(at), StopPercent: 80, Windows: []*planv1.Window{
+		{Name: "5-hour", UsedPercent: used, ResetsAt: timestamppb.New(at.Add(time.Hour).Truncate(time.Second))},
+		{Name: "weekly", UsedPercent: 1},
+	}}
+}
+
+// Old and new workers run side by side during an upgrade.
+func TestAnOlderReadingNeverReplacesANewerOne(t *testing.T) {
+	t.Parallel()
+	server := start(t)
+	now := time.Now().Truncate(time.Second).Add(-time.Hour)
+	newer, other := reading("codex-plan", now, 50), reading("claude-plan", now, 3)
+
+	for _, r := range []*planv1.Reading{reading("codex-plan", now.Add(-time.Minute), 10), newer, reading("codex-plan", now.Add(-time.Second), 20), other} {
+		if err := report(t, server, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got := readings(t, server)
+	if len(got) != 2 || !proto.Equal(got[0], other) || !proto.Equal(got[1], newer) {
+		t.Errorf("readings = %v, want %v and %v", got, other, newer)
+	}
+}
+
+func TestAReadingFromAheadDoesNotKeepLaterOnesOut(t *testing.T) {
+	t.Parallel()
+	server := start(t)
+	if err := report(t, server, reading("p", time.Now().Add(24*time.Hour), 10)); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := report(t, server, reading("p", time.Now(), 30)); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := readings(t, server)[0].Windows[0].UsedPercent; got != 30 {
+		t.Errorf("used = %d, want 30", got)
+	}
+}
+
+func TestAReadingThatMakesNoSenseIsRefused(t *testing.T) {
+	t.Parallel()
+	server := start(t)
+	for name, spoil := range map[string]func(*planv1.Reading){
+		"no plan":       func(r *planv1.Reading) { r.Plan = "" },
+		"a long name":   func(r *planv1.Reading) { r.Windows[0].Name = strings.Repeat("x", 101) },
+		"a zero byte":   func(r *planv1.Reading) { r.Plan = "a\x00" },
+		"over full":     func(r *planv1.Reading) { r.Windows[0].UsedPercent = 101 },
+		"below empty":   func(r *planv1.Reading) { r.Windows[0].UsedPercent = -1 },
+		"no such reset": func(r *planv1.Reading) { r.Windows[0].ResetsAt = &timestamppb.Timestamp{Seconds: math.MaxInt64} },
+		"no windows":    func(r *planv1.Reading) { r.Windows = nil },
+		"too many windows": func(r *planv1.Reading) {
+			for range 20 {
+				r.Windows = append(r.Windows, r.Windows[0])
+			}
+		},
+		"no stop": func(r *planv1.Reading) { r.StopPercent = 0 },
+		"no time": func(r *planv1.Reading) { r.ReadAt = nil },
+	} {
+		r := reading("p", time.Now(), 1)
+		spoil(r)
+		if err := report(t, server, r); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if got := readings(t, server); len(got) != 0 {
+		t.Errorf("readings = %v", got)
+	}
+}
+
+func TestWithoutADatabaseReadingsAreUnavailable(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, "postgres://denden:denden@127.0.0.1:1/denden")
+
+	reportErr := report(t, server, reading("p", time.Now(), 1))
+	_, listErr := server.Plans.ListReadings(t.Context(), connect.NewRequest(&planv1.ListReadingsRequest{}))
+
+	if connect.CodeOf(reportErr) != connect.CodeUnavailable || connect.CodeOf(listErr) != connect.CodeUnavailable {
+		t.Errorf("report: %v, list: %v", reportErr, listErr)
+	}
+}

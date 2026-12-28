@@ -16,12 +16,15 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	// The server can check only values and contracts whose types it was built
 	// with.
 	_ "github.com/davecarr1024/denden/gen/denden/change/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/ask"
@@ -38,6 +41,7 @@ import (
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
@@ -76,6 +80,11 @@ const (
 	// reviewGrace is the same for a review, of which one question may take 10
 	// minutes. compose.yaml waits a little longer.
 	reviewGrace = 11 * time.Minute
+	// claudeStop is where Denden stops asking Claude: only when the plan itself
+	// refuses, because it is for Denden alone.
+	claudeStop = 100
+	// readingPause is how often a reviewer reads how full its plan is.
+	readingPause = 15 * time.Minute
 	// expiryInterval is how often a server looks for workers that went silent.
 	expiryInterval = time.Second
 	// checkWait is how long a publisher leaves a running check.
@@ -132,6 +141,7 @@ func runForPerson(ctx context.Context, name string, args []string, getenv func(s
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
 			Knowledge: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL),
 			Views:     viewv1connect.NewViewServiceClient(client, cfg.ServerURL),
+			Plans:     planv1connect.NewPlanServiceClient(client, cfg.ServerURL),
 			GitHub:    drift.PublicGitHub(), Person: cfg.Person, Command: cfg.Command, MaxCap: cli.MaxCap, Out: out, Now: time.Now,
 		}.Run(ctx, name, args)
 	}
@@ -175,7 +185,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views}, cfg.Command, cfg.Instance, log))
+	readings := plans.NewService(pool, log)
+	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
+	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
@@ -198,6 +210,9 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	client := &http.Client{Timeout: requestTimeout}
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL)
 	var worker *work.Worker
+	// watch keeps a reading fresh while the worker runs.
+	watch := func(context.Context) {}
+	readings := reporting{planv1connect.NewPlanServiceClient(client, cfg.ServerURL), log}
 	switch cfg.Write {
 	case "claude":
 		if cfg.Review != "none" {
@@ -205,20 +220,22 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		}
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
+		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}.Implementations()...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
 			// Apart too: it holds a login, and one login serves one task at a time.
-			reviews, err := reviewing(cfg)
+			reviews, watching, err := reviewing(cfg, readings, log)
 			if err != nil {
 				return err
 			}
+			watch = watching
 			worker = work.NewWorker(cfg.Name, tasks, log, reviews...)
 			worker.Slots, worker.Grace = 1, reviewGrace
 			break
 		}
-		compare, err := comparing(cfg)
+		compare, err := comparing(cfg, readings)
 		if err != nil {
 			return err
 		}
@@ -228,6 +245,9 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
 	}
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
+	var watched sync.WaitGroup
+	watched.Go(func() { watch(ctx) })
+	defer watched.Wait()
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
 	return nil
@@ -288,19 +308,49 @@ func gitHub(getenv func(string) string) (config.Publisher, github.Client, *githu
 	return cfg, github.Client{HTTP: client, API: cfg.API, Repository: cfg.Repository, Tokens: app}, app, nil
 }
 
+// reporting tells the server how full plans are.
+type reporting struct {
+	plans planv1connect.PlanServiceClient
+	log   *slog.Logger
+}
+
+// of returns how a model reports about its plan, or nil if it draws on none. A
+// reading that cannot be stored stops nothing.
+func (r reporting) of(plan string, stop int) func(context.Context, []model.Window) {
+	if plan == "" {
+		return nil
+	}
+	return func(ctx context.Context, windows []model.Window) {
+		reading := &planv1.Reading{Plan: plan, ReadAt: timestamppb.Now(), StopPercent: int32(stop)}
+		for _, w := range windows {
+			window := &planv1.Window{Name: w.Name, UsedPercent: int32(w.UsedPercent)}
+			if !w.Resets.IsZero() {
+				window.ResetsAt = timestamppb.New(w.Resets)
+			}
+			reading.Windows = append(reading.Windows, window)
+		}
+		_, err := r.plans.ReportReading(ctx, connect.NewRequest(&planv1.ReportReadingRequest{Reading: reading}))
+		if err != nil {
+			r.log.WarnContext(ctx, "a reading of a plan was not stored", "plan", plan, "error", err)
+		}
+	}
+}
+
 func claudeCode(cfg config.Worker) claude.CLI {
 	return claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget}
 }
 
 // comparing returns how a worker compares claims with facts.
-func comparing(cfg config.Worker) ([]work.Implementation, error) {
+func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, error) {
 	method, perProject := strings.CutSuffix(cfg.Compare, "-per-project")
 	var by drift.Method
 	switch method {
 	case "rules":
 		by = drift.ByRules()
 	case "claude":
-		by = drift.ByModel(claudeCode(cfg)).OnQuota(cfg.ClaudeQuota)
+		claude := claudeCode(cfg)
+		claude.Report = readings.of(cfg.ClaudeQuota, claudeStop)
+		by = drift.ByModel(claude).OnQuota(cfg.ClaudeQuota)
 	default:
 		if cfg.Compare == "none" {
 			return nil, nil
@@ -313,20 +363,29 @@ func comparing(cfg config.Worker) ([]work.Implementation, error) {
 	return by.Directly(), nil
 }
 
-// reviewing returns how a worker reviews changes.
-func reviewing(cfg config.Worker) ([]work.Implementation, error) {
+// reviewing returns how a worker reviews changes, and what keeps the reading of
+// its plan fresh meanwhile.
+func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
 	var reviewer model.Model
 	var plan string
+	watch := func(context.Context) {}
 	switch cfg.Review {
 	case "claude":
-		reviewer, plan = claudeCode(cfg), cfg.ClaudeQuota
+		claude := claudeCode(cfg)
+		claude.Report = readings.of(cfg.ClaudeQuota, claudeStop)
+		reviewer, plan = claude, cfg.ClaudeQuota
 	case "codex":
-		reviewer = codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling}
+		asked := codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling,
+			Report: readings.of(codex.PlanName, cfg.CodexPlanCeiling), Turn: &sync.Mutex{}}
+		watch = func(ctx context.Context) {
+			asked.Watch(ctx, readingPause, func(err error) { log.WarnContext(ctx, "the plan's usage was not read", "error", err) })
+		}
+		reviewer = asked
 		plan = codex.PlanName
 	default:
-		return nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
+		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return review.Implementations(reviewer, plan, review.Repositories{}), nil
+	return review.Implementations(reviewer, plan, review.Repositories{}), watch, nil
 }
 
 func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) error {

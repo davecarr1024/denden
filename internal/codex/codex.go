@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -60,6 +61,11 @@ type CLI struct {
 	// asked, in percent. Zero means config.DefaultPlanCeiling, and nothing above
 	// config.MaxPlanCeiling is allowed.
 	Ceiling int
+	// Report, if set, gets how full the plan is whenever that is read.
+	Report func(context.Context, []model.Window)
+	// Turn, if set, lets one run at a time use the login, which the program
+	// renews where it keeps it.
+	Turn *sync.Mutex
 }
 
 // Name returns the name under which answers are recorded.
@@ -84,6 +90,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	case ceiling < 0 || ceiling > config.MaxPlanCeiling:
 		return unused, fmt.Errorf("the plan ceiling must be from 1 to %d percent, not %d", config.MaxPlanCeiling, ceiling)
 	}
+	defer c.turn()()
 	ctx, cancel := context.WithTimeout(ctx, answerLimit)
 	defer cancel()
 
@@ -160,6 +167,32 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 		runErr = errors.New("it stopped before it answered")
 	}
 	return answer, fmt.Errorf("run Codex: %w: %s", runErr, clean(why))
+}
+
+// turn waits until the login is free, and returns what frees it again.
+func (c CLI) turn() func() {
+	if c.Turn == nil {
+		return func() {}
+	}
+	c.Turn.Lock()
+	return c.Turn.Unlock
+}
+
+// Watch reads how full the plan is now and after each pause, until ctx ends, so
+// that what is reported stays fresh while nothing is asked. It asks no model.
+func (c CLI) Watch(ctx context.Context, pause time.Duration, failed func(error)) {
+	for ctx.Err() == nil {
+		free := c.turn()
+		_, err := c.Quota(ctx)
+		free()
+		if err != nil && ctx.Err() == nil {
+			failed(err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause):
+		}
+	}
 }
 
 // command returns a run of the program in a directory. The program and what it
