@@ -434,6 +434,25 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 	}
 }
 
+func TestTheFixerSeesWhatWasFoundBeforeAnUpdate(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		s := &team{good: "d1 c3", newer: moving("", "c2"), fix: func(string) string { return "c3" }}
+		s.review = func(diff string) ([]*reviewv1.Finding, error) {
+			if diff == "d1" {
+				return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_SHOULD_FIX, "unclear")}, nil
+			}
+			return nil, nil
+		}
+		o.Worker("w", s.implementations()...).Start()
+		if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err != nil {
+			t.Fatal(err)
+		}
+		if shown := s.shown.Load(); shown == nil || len(*shown) != 1 || (*shown)[0].Problem != "unclear" {
+			t.Errorf("the fixer saw %v", shown)
+		}
+	})
+}
+
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 	// Two rounds, with a review of each and three looks at main submit
 	// twenty tasks after the first.
