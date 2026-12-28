@@ -575,8 +575,8 @@ check, and was reviewed. It works in rounds, and each step is a task:
 2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
-3. `NextStep` has a head that passed [reviewed](#reviews), and opens the pull request if
-   no finding is blocking. Otherwise it submits the next round. The fixer is shown the
+3. `NextStep` has a head that passed [reviewed](#reviews) by both providers, and opens the
+   pull request if no finding is blocking. Otherwise it submits the next round. The fixer is shown the
    patch, the cleaned log of the check, and the findings that are more than minor.
 
 **Everything a round knows is in its input,** the finished rounds included, so an
@@ -599,9 +599,9 @@ reviewer runs or its plan is at its limit, makes the change wait. `-no-review` d
 **A patch repeats its request,** and the contract refuses one that does not, so a
 writer cannot widen what it may change.
 
-**Writing.** A worker with `DENDEN_WRITE=claude` offers `WriteChange` and `FixChange` and
-nothing else, one task at a time. For each it opens a workspace of its own and has
-Claude Code [change the files](#first-model-provider), from the base or from the head
+**Writing.** A worker with `DENDEN_WRITE=claude` offers `WriteChange`, `FixChange`, and a
+[second opinion](#reviews), one task at a time. To write, it opens a workspace of its
+own and has Claude Code [change the files](#first-model-provider), from the base or from the head
 that failed. The patch is the whole difference from the base, judged by the write rules
 of `internal/workspace`. Before that, each `.go` file outside `gen/` that the model changed
 or added is formatted as `gofmt` does, if it parses, so that a slip in layout does not cost
@@ -618,9 +618,8 @@ policy to every patch.
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** only one provider reviews. The reasons for not following a finding are lost if
-the fixer changed nothing at all. A round that what is left of the cap does not cover is still
-started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+**Not yet:** the reasons for not following a finding are lost if the fixer changed
+nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
 A head that passed waits with them, and cancelling the request gives it up; cancelling only
 the round or the review that waits has it opened.
 
@@ -649,8 +648,17 @@ and hands off to the last:
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing
 else, one task at a time, so both reviews then come from one provider. Its attempts
 are recorded as drawing on that provider's plan, so they do not count against the
-monthly budget. If a person asked for the review, that person decides what to do about it.
-In [the loop](#developing-a-change), Denden acts on it. No known cases yet show what such a review finds or misses.
+monthly budget. If a person asked for the review, that person decides what to do about
+it.
+
+**A second opinion.** [The loop](#developing-a-change) acts on the findings itself, so it
+also asks for a `SecondOpinion` on the same material. Only the
+[writer's worker](#developing-a-change) offers that one, as a question of its own that
+knows nothing of the writing. So Codex and Claude both look, if the reviewer is Codex.
+If one of them fails, what the other found still counts, and the result says what is
+missing. `denden review` asks for no second opinion.
+
+No known cases yet show what such reviews find or miss.
 
 ## Publishing
 

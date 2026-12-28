@@ -48,6 +48,8 @@ type team struct {
 	checks atomic.Int32
 	// review says what the reviewers find in a patch. By default they find nothing.
 	review func(diff string) ([]*reviewv1.Finding, error)
+	// opinion is the same for the second opinion.
+	opinion func(diff string) ([]*reviewv1.Finding, error)
 	// fix makes the next diff. By default it counts up: d1, d2, and so on. An empty
 	// one means that there was no patch that may be published.
 	fix func(diff string) string
@@ -117,14 +119,13 @@ func (s *team) implementations() []work.Implementation {
 			if in.Change.Repository != "o/r" || in.Change.Base != "base" {
 				return work.Result[*reviewv1.Findings]{}, fmt.Errorf("a review of %v was asked for", in.Change)
 			}
-			if s.review == nil {
-				return work.Return(&reviewv1.Findings{})
-			}
-			found, err := s.review(in.Change.Head[:2])
-			if err != nil {
-				return work.Result[*reviewv1.Findings]{}, err
-			}
-			return work.Return(&reviewv1.Findings{Findings: found})
+			return found(s.review, in.Change)
+		}),
+		work.Implement(review.Prepare, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.PrepareReviewRequest) (work.Result[*reviewv1.Material], error) {
+			return work.Return(&reviewv1.Material{Change: in.Change, Files: []*reviewv1.File{{Path: "docs/a.md"}}})
+		}),
+		work.Implement(review.SecondOpinion, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.SecondOpinionRequest) (work.Result[*reviewv1.Findings], error) {
+			return found(s.opinion, in.Material.Change)
 		}),
 		work.Implement(publish.OpenChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			s.opens.Add(1)
@@ -133,6 +134,18 @@ func (s *team) implementations() []work.Implementation {
 			}
 			return work.Return(&changev1.PullRequest{Number: 7, Head: in.Checked.Head})
 		}))
+}
+
+// found is what a reviewer says about a change.
+func found(reviewer func(string) ([]*reviewv1.Finding, error), change *reviewv1.Change) (work.Result[*reviewv1.Findings], error) {
+	if reviewer == nil {
+		return work.Return(&reviewv1.Findings{})
+	}
+	findings, err := reviewer(change.Head[:2])
+	if err != nil {
+		return work.Result[*reviewv1.Findings]{}, err
+	}
+	return work.Return(&reviewv1.Findings{Findings: findings})
 }
 
 func simulate(t *testing.T, test func(*testing.T, *worktest.Office)) {
@@ -221,6 +234,9 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		}
 	}
 	all := []*reviewv1.Finding{finding(blocking, "wrong"), finding(shouldFix, "long"), finding(minor, "ugly")}
+	broken := func(string) ([]*reviewv1.Finding, error) {
+		return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "too large"}
+	}
 	same := func(diff string) string { return diff }
 	for name, test := range map[string]struct {
 		team          *team
@@ -262,9 +278,19 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			rounds: 3, reviews: 2, head: "d2", shown: "wrong",
 		},
 		"a review that fails loses no change": {
-			team: &team{good: "d1", review: func(string) ([]*reviewv1.Finding, error) {
-				return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "too large"}
-			}}, rounds: 1, reviews: 1, head: "d1", skipped: "change/next/review failed: too large",
+			team: &team{good: "d1", review: broken, opinion: broken}, rounds: 1, reviews: 1, head: "d1",
+			skipped: "change/next/review failed: too large\nchange/next/second-opinion failed: too large",
+		},
+		"what only the second opinion finds is repaired": {
+			team: &team{good: "d1 d2", review: in("d1", all[2]), opinion: in("d1", all[0])}, rounds: 2, reviews: 2, head: "d2", shown: "wrong",
+		},
+		"a second opinion that fails hides nothing": {
+			team: &team{good: "d1 d2", review: in("d1", all[0]), opinion: broken}, rounds: 2, reviews: 2, head: "d2", shown: "wrong",
+			skipped: "change/next/round/next/second-opinion failed: too large",
+		},
+		"a review that fails does not hide the second opinion": {
+			team: &team{good: "d1 d2", review: broken, opinion: in("d1", all[0])}, rounds: 2, reviews: 2, head: "d2", shown: "wrong",
+			skipped: "change/next/round/next/review failed: too large",
 		},
 		"a person may do without": {
 			team: &team{good: "d1", review: in("d1", all...)}, withoutReview: true, rounds: 1, head: "d1",
@@ -302,8 +328,8 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 }
 
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
-	// Two rounds with a review of each submit twelve tasks after the first.
-	for n := range 12 {
+	// Two rounds with a review of each submit sixteen tasks after the first.
+	for n := range 16 {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
 				s := &team{good: "d1 d2", review: func(diff string) ([]*reviewv1.Finding, error) {
@@ -324,7 +350,7 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < 13 {
+				if calls := o.Tasks.Calls("Submit"); calls < 17 {
 					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
 				}
 			})

@@ -196,6 +196,32 @@ func TestBothReviewsOfAChangeAreKept(t *testing.T) {
 	}
 }
 
+func TestASecondOpinionIsAskedForOnItsOwn(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit("start", map[string]string{"a.go": "package a\n"})
+	head := o.commit("change", map[string]string{"a.go": "package a // changed\n"})
+	first := reviewer{defects: `{"findings":[]}`, simplifications: `{"findings":[]}`, questions: make(chan string, 9)}
+	second := reviewer{defects: `{"findings":[{"rank":"minor","file":"a.go","problem":"odd"}]}`, questions: make(chan string, 9)}
+	s := start(t, o, first)
+	material, err := run(s, "p", review.Prepare, &reviewv1.PrepareReviewRequest{Change: request(base, head).Change})
+	if err != nil {
+		t.Fatal(err)
+	}
+	startWorker(t, s.server.Tasks, s.server, review.Second(second, "another-plan"))
+
+	got, err := run(s, "o", review.SecondOpinion, &reviewv1.SecondOpinionRequest{Material: material})
+
+	want := &reviewv1.Findings{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_MINOR, File: "a.go", Problem: "odd", Source: "second opinion"}}}
+	if err != nil || !proto.Equal(got, want) {
+		t.Errorf("findings = %v, %v, want %v", got, err, want)
+	}
+	// Whoever reviews a change must not answer this too, or it is no second opinion.
+	if len(first.questions) != 0 || !strings.Contains(<-second.questions, "a first reviewer overlooks") {
+		t.Errorf("the first reviewer was asked %d times", len(first.questions))
+	}
+}
+
 func TestAChangeThatCannotBeShownCostsNothing(t *testing.T) {
 	t.Parallel()
 	o := newOrigin(t)

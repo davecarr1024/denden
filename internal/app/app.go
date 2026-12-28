@@ -237,7 +237,9 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
-		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}.Implementations()...)
+		// A second opinion is a question of its own, which knows nothing of the writing.
+		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}
+		worker = work.NewWorker(cfg.Name, tasks, log, append(writer.Implementations(), review.Second(model, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {

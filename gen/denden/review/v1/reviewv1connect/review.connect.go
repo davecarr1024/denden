@@ -45,6 +45,9 @@ const (
 	// ReviewServiceFindSimplificationsProcedure is the fully-qualified name of the ReviewService's
 	// FindSimplifications RPC.
 	ReviewServiceFindSimplificationsProcedure = "/denden.review.v1.ReviewService/FindSimplifications"
+	// ReviewServiceSecondOpinionProcedure is the fully-qualified name of the ReviewService's
+	// SecondOpinion RPC.
+	ReviewServiceSecondOpinionProcedure = "/denden.review.v1.ReviewService/SecondOpinion"
 	// ReviewServiceCombineFindingsProcedure is the fully-qualified name of the ReviewService's
 	// CombineFindings RPC.
 	ReviewServiceCombineFindingsProcedure = "/denden.review.v1.ReviewService/CombineFindings"
@@ -70,6 +73,12 @@ type ReviewServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FindSimplifications(context.Context, *connect.Request[v1.FindSimplificationsRequest]) (*connect.Response[v1.Findings], error)
+	// SecondOpinion looks for defects too, by another provider than FindDefects, so
+	// that no change is judged only by the provider that wrote it. Every finding
+	// names a file of the material.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
 	// CombineFindings puts two lists together and leaves out nothing.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -111,6 +120,12 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("FindSimplifications")),
 			connect.WithClientOptions(opts...),
 		),
+		secondOpinion: connect.NewClient[v1.SecondOpinionRequest, v1.Findings](
+			httpClient,
+			baseURL+ReviewServiceSecondOpinionProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("SecondOpinion")),
+			connect.WithClientOptions(opts...),
+		),
 		combineFindings: connect.NewClient[v1.CombineFindingsRequest, v1.Findings](
 			httpClient,
 			baseURL+ReviewServiceCombineFindingsProcedure,
@@ -126,6 +141,7 @@ type reviewServiceClient struct {
 	prepareReview       *connect.Client[v1.PrepareReviewRequest, v1.Material]
 	findDefects         *connect.Client[v1.FindDefectsRequest, v1.Findings]
 	findSimplifications *connect.Client[v1.FindSimplificationsRequest, v1.Findings]
+	secondOpinion       *connect.Client[v1.SecondOpinionRequest, v1.Findings]
 	combineFindings     *connect.Client[v1.CombineFindingsRequest, v1.Findings]
 }
 
@@ -147,6 +163,11 @@ func (c *reviewServiceClient) FindDefects(ctx context.Context, req *connect.Requ
 // FindSimplifications calls denden.review.v1.ReviewService.FindSimplifications.
 func (c *reviewServiceClient) FindSimplifications(ctx context.Context, req *connect.Request[v1.FindSimplificationsRequest]) (*connect.Response[v1.Findings], error) {
 	return c.findSimplifications.CallUnary(ctx, req)
+}
+
+// SecondOpinion calls denden.review.v1.ReviewService.SecondOpinion.
+func (c *reviewServiceClient) SecondOpinion(ctx context.Context, req *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error) {
+	return c.secondOpinion.CallUnary(ctx, req)
 }
 
 // CombineFindings calls denden.review.v1.ReviewService.CombineFindings.
@@ -174,6 +195,12 @@ type ReviewServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FindSimplifications(context.Context, *connect.Request[v1.FindSimplificationsRequest]) (*connect.Response[v1.Findings], error)
+	// SecondOpinion looks for defects too, by another provider than FindDefects, so
+	// that no change is judged only by the provider that wrote it. Every finding
+	// names a file of the material.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
 	// CombineFindings puts two lists together and leaves out nothing.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -211,6 +238,12 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("FindSimplifications")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServiceSecondOpinionHandler := connect.NewUnaryHandler(
+		ReviewServiceSecondOpinionProcedure,
+		svc.SecondOpinion,
+		connect.WithSchema(reviewServiceMethods.ByName("SecondOpinion")),
+		connect.WithHandlerOptions(opts...),
+	)
 	reviewServiceCombineFindingsHandler := connect.NewUnaryHandler(
 		ReviewServiceCombineFindingsProcedure,
 		svc.CombineFindings,
@@ -227,6 +260,8 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 			reviewServiceFindDefectsHandler.ServeHTTP(w, r)
 		case ReviewServiceFindSimplificationsProcedure:
 			reviewServiceFindSimplificationsHandler.ServeHTTP(w, r)
+		case ReviewServiceSecondOpinionProcedure:
+			reviewServiceSecondOpinionHandler.ServeHTTP(w, r)
 		case ReviewServiceCombineFindingsProcedure:
 			reviewServiceCombineFindingsHandler.ServeHTTP(w, r)
 		default:
@@ -252,6 +287,10 @@ func (UnimplementedReviewServiceHandler) FindDefects(context.Context, *connect.R
 
 func (UnimplementedReviewServiceHandler) FindSimplifications(context.Context, *connect.Request[v1.FindSimplificationsRequest]) (*connect.Response[v1.Findings], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ReviewService.FindSimplifications is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ReviewService.SecondOpinion is not implemented"))
 }
 
 func (UnimplementedReviewServiceHandler) CombineFindings(context.Context, *connect.Request[v1.CombineFindingsRequest]) (*connect.Response[v1.Findings], error) {

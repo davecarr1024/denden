@@ -33,6 +33,10 @@ var (
 				Promising(func(in *reviewv1.FindSimplificationsRequest, out *reviewv1.Findings) error {
 			return grounded(in.Material, out)
 		})
+	SecondOpinion = contract.Must[*reviewv1.SecondOpinionRequest, *reviewv1.Findings]("denden.review.v1.ReviewService.SecondOpinion").
+			Promising(func(in *reviewv1.SecondOpinionRequest, out *reviewv1.Findings) error {
+			return grounded(in.Material, out)
+		})
 	Combine = contract.Must[*reviewv1.CombineFindingsRequest, *reviewv1.Findings]("denden.review.v1.ReviewService.CombineFindings").
 		Promising(func(in *reviewv1.CombineFindingsRequest, out *reviewv1.Findings) error {
 			if !proto.Equal(out, both(in)) {
@@ -51,7 +55,7 @@ func files(m *reviewv1.Material) []string {
 	return names
 }
 
-// grounded is what both reviews promise about their findings.
+// grounded is what every review promises about their findings.
 func grounded(m *reviewv1.Material, out *reviewv1.Findings) error {
 	known := files(m)
 	for i, finding := range out.Findings {
@@ -83,6 +87,9 @@ var (
 		"project, or cannot do what it is for. Report only what you can show from the material."}
 	simplifications = kind{"simplifications", "Find needless parts: what works, but is more than it needs to be, " +
 		"repeats something, or adds a concept that the change does not need."}
+	opinion = kind{"second opinion", defects.task + " Look hardest for what a first reviewer " +
+		"overlooks: how the parts work together, what happens when something fails halfway, and " +
+		"tests that would pass without the change."}
 )
 
 // enumLimit is the most file names that the schema lists. Some providers bound
@@ -215,8 +222,17 @@ func submitReview(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRe
 	return work.HandOff(combined, errors.Join(materialErr, foundErr, needlessErr, combinedErr))
 }
 
-// Implementations returns a way to fulfil every contract of a review, with a
-// model as the reviewer. The plan is the one that the model draws on, or "" if it
+// Second returns a way to give a second opinion, with a model as the reviewer. The
+// plan is as in Implementations.
+func Second(m model.Model, plan string) work.Implementation {
+	return work.Implement(SecondOpinion, m.Name(), version,
+		func(ctx context.Context, t *work.Task, in *reviewv1.SecondOpinionRequest) (work.Result[*reviewv1.Findings], error) {
+			return ask(ctx, t, m, opinion, in.Material)
+		}).Costing(m.MaxMicrodollars()).OnQuota(plan)
+}
+
+// Implementations returns a way to fulfil every contract of a review but the
+// second opinion, with a model as the reviewer. The plan is the one that the model draws on, or "" if it
 // bills money.
 func Implementations(m model.Model, plan string, repositories Repositories) []work.Implementation {
 	return []work.Implementation{

@@ -89,6 +89,9 @@ three stages:
    | The writer knows the guarded folders | `ask-8149621655` | #47 | 2, for formatting | Review and landing, merged with others |
    | Stricter reading of plans and of Codex's events | `ask-8149678341` | #49 | 2, for formatting | Review and landing, merged with others |
    | Five faults of the live map | `ask-8149703614` | #50 | 2, for a wrong test | Review and landing, merged with others |
+   | Go files are formatted before a patch is taken | `ask-8150395308` | #54 | 1 | Review and landing, merged with others |
+   | Wrong flags are refused early | `ask-8150395627` | #57 | 2 | None: `main` moved under it, and a merge had a conflict. Asked again |
+   | Two small faults that reviews of older changes found | `ask-8150411872` | #56 | 1 | Review and landing, merged with others |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
@@ -272,18 +275,17 @@ limit on a real large change:
    because Claude writes, on a pinned repository, base, and head, with `review start`
    and `task wait`. Try the size limit first, with a real large change. An unfinished
    `PrepareReview` is on the branch `wip/prepare-review`.
-2. **The first real job:** the changes that landed without Codex, in pieces that fit the
-   size limit. What matters in them is fixed, and what was right is counted. They are
-   exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
-   its number here, and its review by Codex takes it off:
-   - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12, #14 to #16, #19, and #22.
-
-   #23, #26, #31, #43, and #51 only merged others, apart from one resolved conflict in #26.
+2. **The first real job,** *done:* the changes that landed without Codex, from #11 to #39,
+   in pieces that fit the size limit. No finding that was ranked blocking held in what runs
+   today; the useful ones became #42, #53, #54, #55, and #56. A later change that lands
+   without both is an exception to the [rule of two reviews](../AGENTS.md#delivery), and adds
+   its number here until it has them. None is open.
 3. **Review joins the loop.** *Built with Codex:* `DevelopChange` has its checked head
    [reviewed](design.md#developing-a-change), and what matters goes to Denden's own fixer
-   and not to a session. Still missing: a second review, by Claude, from a worker that did not
-   write the change.
+   and not to a session. *Built with Claude too:* a [second opinion](design.md#reviews) on
+   the same head, as a question of its own that knows nothing of the writing. The worker
+   that writes also answers it, so it is Claude's word on a change that Claude wrote, and
+   the independent one is Codex's.
 4. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from
