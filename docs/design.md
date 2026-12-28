@@ -538,23 +538,33 @@ scripts do for them:
 ## Developing A Change
 
 `DevelopChange` goes from my request to an open pull request whose head passed the
-check. It works in rounds, and each step is a task:
+check, and was reviewed. It works in rounds, and each step is a task:
 
 1. `WriteChange` in the first round, and `FixChange` afterwards, returns a patch: the
    whole change against the base of the request.
 2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
-3. `NextStep` opens the pull request if the head passed. Otherwise it submits the
-   next round, with the patch and the cleaned log of the check, and hands off.
+3. `NextStep` has a head that passed [reviewed](#reviews), and opens the pull request if
+   no finding is blocking. Otherwise it submits the next round. The fixer is shown the
+   patch, the cleaned log of the check, and the findings that are more than minor.
 
 **Everything a round knows is in its input,** the finished rounds included, so an
 attempt that starts over decides the same. No worker is held while a check runs
 elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 
-**It stops** without a pull request when the last round failed the check, or when a
-fix changed nothing, and its value says which. There are three rounds unless I ask
-for up to seven, which is what a tree has room for.
+**It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
+head passed the check: the latest one that did is opened, whatever became of the repairs
+after it, because the `NextStep` that saw it pass waits for them. If a repair failed
+outright, the value says why. There are three rounds unless I ask for up to seven, which is
+what a tree has room for.
+
+**Findings are advice.** The fixer judges each of them, and says in its explanation which
+it did not follow, and why. If it follows none, the change is opened as it is, and the same
+head is not reviewed again. The value of `DevelopChange` holds the last review of the head
+that was opened, so whoever lands it sees what is still open. A review that fails, such as
+for its size, is noted there and stops nothing. One that nobody can take on, because no
+reviewer runs or its plan is at its limit, makes the change wait. `-no-review` does without.
 
 **A patch repeats its request,** and the contract refuses one that does not, so a
 writer cannot widen what it may change.
@@ -576,8 +586,11 @@ policy to every patch.
 newest commit. `-may-change` names an existing test or another protected file that the
 request allows to change.
 
-**Not yet:** a round that what is left of the cap does not cover is still started, and
-waits, *held by budget*, instead of ending with that reason.
+**Not yet:** only one provider reviews. The reasons for not following a finding are lost if
+the fixer changed nothing at all. A round that what is left of the cap does not cover is still
+started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+A head that passed waits with them, and cancelling the request gives it up; cancelling only
+the round or the review that waits has it opened.
 
 ## Reviews
 
@@ -604,8 +617,8 @@ and hands off to the last:
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and nothing
 else, one task at a time, so both reviews then come from one provider. Its attempts
 are recorded as drawing on that provider's plan, so they do not count against the
-monthly budget. A person reads the findings and decides:
-nothing acts on them. No known cases yet show what such a review finds or misses.
+monthly budget. If a person asked for the review, that person decides what to do about it.
+In [the loop](#developing-a-change), Denden acts on it. No known cases yet show what such a review finds or misses.
 
 ## Publishing
 
@@ -642,7 +655,7 @@ comments of the last week. One whose first line starts with `/denden` is a comma
 Say here, in as many lines as it takes, what to change.
 ```
 
-- `/denden change -cap DOLLARS [-rounds N] [-may-change PATH]...` has the change
+- `/denden change -cap DOLLARS [-rounds N] [-may-change PATH]... [-no-review]` has the change
   written that the lines below it describe, on the newest `main`.
 - `/denden review -cap DOLLARS [BASE HEAD]` reviews the pull request, or the commits
   between two full commit IDs.

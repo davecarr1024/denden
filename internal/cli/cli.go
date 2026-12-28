@@ -50,11 +50,13 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                a public GitHub repository such as owner/name;
                no paid work starts beyond the cap, which is 0 by default;
                the same request with the same key does not start a second check
-  change -cap DOLLARS [-rounds N] [-may-change PATH]... [-key ID] REPOSITORY TEXT
+  change -cap DOLLARS [-rounds N] [-may-change PATH]... [-no-review] [-key ID] REPOSITORY TEXT
                have a change written, checked, and opened as a pull request to a
                public GitHub repository such as owner/name; no paid work starts
                beyond the cap; an existing test, the roadmap, and the proposal
-               change only if -may-change names them
+               change only if -may-change names them; a model reviews it before
+               it is opened, and what blocks goes back to the writer, unless
+               -no-review says to do without
   review [-cap DOLLARS] [-key ID] REPOSITORY BASE HEAD
                review the commits from a base to a head once; the repository is
                a public one on GitHub, such as owner/name, and each commit is
@@ -187,6 +189,7 @@ func (c CLI) drift(ctx context.Context, args []string) error {
 func (c CLI) change(ctx context.Context, args []string) error {
 	flags, dollars, key := c.starting("change")
 	rounds := flags.Int("rounds", 0, "")
+	unreviewed := flags.Bool("no-review", false, "")
 	var mayChange []string
 	flags.Func("may-change", "", func(path string) error {
 		mayChange = append(mayChange, path)
@@ -207,7 +210,7 @@ func (c CLI) change(ctx context.Context, args []string) error {
 			Request: &changev1.ChangeRequest{
 				Repository: &changev1.Repository{Name: base.Name, Commit: base.Commit}, Text: flags.Arg(1), MayChange: mayChange,
 			},
-			MaxRounds: int32(*rounds),
+			MaxRounds: int32(*rounds), WithoutReview: *unreviewed,
 		},
 		fmt.Sprintf("the same command with -key %s and %s@%s", *key, base.Name, base.Commit))
 }

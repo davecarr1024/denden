@@ -301,7 +301,7 @@ func TestAPersonAsksForAChange(t *testing.T) {
 	c := open(t)
 	c.work(develop.Implementations()...)
 	c.cli.Tasks = &forgetful{TaskServiceClient: c.server.Tasks}
-	ask := []string{"-cap", "5", "-rounds", "2", "-may-change", "a_test.go", "-may-change", "b_test.go", "-key", "fold"}
+	ask := []string{"-cap", "5", "-rounds", "2", "-no-review", "-may-change", "a_test.go", "-may-change", "b_test.go", "-key", "fold"}
 
 	_, err := c.try("change", append(ask, "dave/planes", "fold it better")...)
 	if want := "the same command with -key fold and dave/planes@" + newest; err == nil || !strings.Contains(err.Error(), want) {
@@ -319,7 +319,7 @@ func TestAPersonAsksForAChange(t *testing.T) {
 	if err := response.Msg.Task.CompleteInput.UnmarshalTo(got); err != nil {
 		t.Fatal(err)
 	}
-	want := &changev1.DevelopChangeRequest{MaxRounds: 2, Request: &changev1.ChangeRequest{
+	want := &changev1.DevelopChangeRequest{MaxRounds: 2, WithoutReview: true, Request: &changev1.ChangeRequest{
 		Repository: &changev1.Repository{Name: "dave/planes", Commit: newest}, Text: "fold it better", MayChange: []string{"a_test.go", "b_test.go"},
 	}}
 	if !proto.Equal(got, want) {

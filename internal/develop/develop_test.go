@@ -10,14 +10,17 @@ import (
 	"testing/synctest"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -36,16 +39,24 @@ func request() *changev1.ChangeRequest {
 	}
 }
 
-// team stands in for the model and for GitHub. A head passes the check if its
-// patch is the one that is good.
+// team stands in for the models and for GitHub. A head passes the check if its
+// patch is one that is good.
 type team struct {
 	good string
-	// fix makes the next diff. By default it counts up: d1, d2, and so on.
+	// late is a patch whose head passes the check only the second time.
+	late   string
+	checks atomic.Int32
+	// review says what the reviewers find in a patch. By default they find nothing.
+	review func(diff string) ([]*reviewv1.Finding, error)
+	// fix makes the next diff. By default it counts up: d1, d2, and so on. An empty
+	// one means that there was no patch that may be published.
 	fix func(diff string) string
 	// check runs before a verdict is given.
 	check func(ctx context.Context) error
 	// calls count the attempts that did each step.
-	writes, fixes, opens atomic.Int32
+	writes, fixes, opens, reviews atomic.Int32
+	// shown is what the fixer was last told that reviewers found.
+	shown atomic.Pointer[[]*reviewv1.Finding]
 }
 
 // patch is a change that adds a file which holds the given text.
@@ -70,11 +81,16 @@ func (s *team) implementations() []work.Implementation {
 		}),
 		work.Implement(develop.FixChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.FixChangeRequest) (work.Result[*changev1.Patch], error) {
 			s.fixes.Add(1)
-			if in.Checked.Log != "broken "+text(in.Patch) {
+			s.shown.Store(&in.Findings)
+			if in.Checked.Result == failed && in.Checked.Log != "broken "+text(in.Patch) {
 				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, text(in.Patch))
 			}
 			if s.fix != nil {
-				return work.Return(patch(s.fix(text(in.Patch))))
+				diff := s.fix(text(in.Patch))
+				if diff == "" {
+					return work.Result[*changev1.Patch]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "refused"}
+				}
+				return work.Return(patch(diff))
 			}
 			return work.Return(patch(fmt.Sprintf("d%c", text(in.Patch)[1]+1)))
 		}),
@@ -90,10 +106,25 @@ func (s *team) implementations() []work.Implementation {
 					return work.Result[*changev1.Checked]{}, err
 				}
 			}
-			if in.Head.Repository.Commit == full(s.good) {
+			name := in.Head.Repository.Commit[:2]
+			if strings.Contains(s.good, name) && (name != s.late || s.checks.Add(1) > 1) {
 				return work.Return(&changev1.Checked{Head: in.Head, Result: passed})
 			}
 			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + in.Head.Repository.Commit[:2]})
+		}),
+		work.Implement(review.ReviewChange, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
+			s.reviews.Add(1)
+			if in.Change.Repository != "o/r" || in.Change.Base != "base" {
+				return work.Result[*reviewv1.Findings]{}, fmt.Errorf("a review of %v was asked for", in.Change)
+			}
+			if s.review == nil {
+				return work.Return(&reviewv1.Findings{})
+			}
+			found, err := s.review(in.Change.Head[:2])
+			if err != nil {
+				return work.Result[*reviewv1.Findings]{}, err
+			}
+			return work.Return(&reviewv1.Findings{Findings: found})
 		}),
 		work.Implement(publish.OpenChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			s.opens.Add(1)
@@ -156,6 +187,145 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 				}
 				if test.team.writes.Load() != 1 || test.team.fixes.Load() != test.rounds-1 {
 					t.Errorf("there were %d writes and %d fixes in %d rounds", test.team.writes.Load(), test.team.fixes.Load(), test.rounds)
+				}
+			})
+		})
+	}
+}
+
+func finding(rank reviewv1.Rank, problem string) *reviewv1.Finding {
+	return &reviewv1.Finding{Rank: rank, File: "docs/a.md", Problem: problem, Source: "defects"}
+}
+
+func problems(found []*reviewv1.Finding) string {
+	var all []string
+	for _, f := range found {
+		all = append(all, f.Problem)
+	}
+	return strings.Join(all, ", ")
+}
+
+func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
+	const (
+		blocking  = reviewv1.Rank_RANK_BLOCKING
+		shouldFix = reviewv1.Rank_RANK_SHOULD_FIX
+		minor     = reviewv1.Rank_RANK_MINOR
+	)
+	// in returns reviewers that find the same in some patches and nothing in others.
+	in := func(diffs string, found ...*reviewv1.Finding) func(string) ([]*reviewv1.Finding, error) {
+		return func(diff string) ([]*reviewv1.Finding, error) {
+			if strings.Contains(diffs, diff) {
+				return found, nil
+			}
+			return nil, nil
+		}
+	}
+	all := []*reviewv1.Finding{finding(blocking, "wrong"), finding(shouldFix, "long"), finding(minor, "ugly")}
+	same := func(diff string) string { return diff }
+	for name, test := range map[string]struct {
+		team          *team
+		withoutReview bool
+		rounds        int32
+		reviews       int32
+		head          string
+		// open is what is left open at the end, and shown is what the fixer saw last.
+		open, shown, skipped string
+		repairFailed         string
+	}{
+		"what blocks is repaired": {
+			team: &team{good: "d1 d2", review: in("d1", all...)}, rounds: 2, reviews: 2, head: "d2", shown: "wrong, long",
+		},
+		"what does not block is only told": {
+			team: &team{good: "d1", review: in("d1", all[1:]...)}, rounds: 1, reviews: 1, head: "d1", open: "long, ugly",
+		},
+		"what still blocks after the last round is told": {
+			team: &team{good: "d1 d2 d3", review: in("d1 d2 d3", all[0])}, rounds: 3, reviews: 3, head: "d3", open: "wrong", shown: "wrong",
+		},
+		"a dispute costs no second review": {
+			team: &team{good: "d1", fix: same, review: in("d1", all...)}, rounds: 2, reviews: 1, head: "d1", open: "wrong, long, ugly", shown: "wrong, long",
+		},
+		"a repair that breaks the check is repaired with the findings in view": {
+			team: &team{good: "d1 d3", review: in("d1", all...)}, rounds: 3, reviews: 2, head: "d3", shown: "wrong, long",
+		},
+		"a head that passed is not lost to a repair that fails": {
+			team: &team{good: "d1", review: in("d1", all[0])}, rounds: 3, reviews: 1, head: "d1", open: "wrong", shown: "wrong",
+		},
+		"a head that passed is not lost to a repair that gives no patch": {
+			team:   &team{good: "d1", review: in("d1", all[0]), fix: func(string) string { return "" }},
+			rounds: 1, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
+		},
+		"a head that passes late is reviewed": {
+			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[1])}, rounds: 2, reviews: 1, head: "d1", open: "long",
+		},
+		"a repair that passes late has a review of its own": {
+			team:   &team{good: "d1 d2", late: "d2", fix: func(string) string { return "d2" }, review: in("d1", all[0])},
+			rounds: 3, reviews: 2, head: "d2", shown: "wrong",
+		},
+		"a review that fails loses no change": {
+			team: &team{good: "d1", review: func(string) ([]*reviewv1.Finding, error) {
+				return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "too large"}
+			}}, rounds: 1, reviews: 1, head: "d1", skipped: "change/next/review failed: too large",
+		},
+		"a person may do without": {
+			team: &team{good: "d1", review: in("d1", all...)}, withoutReview: true, rounds: 1, head: "d1",
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				o.Worker("w", test.team.implementations()...).Start()
+				got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), WithoutReview: test.withoutReview}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Rounds != test.rounds || got.GetPullRequest().GetHead().GetRepository().GetCommit() != full(test.head) || test.team.opens.Load() != 1 {
+					t.Errorf("it ended with %v after %d pull requests, want one for %s after %d rounds", got, test.team.opens.Load(), test.head, test.rounds)
+				}
+				if open := problems(got.Reviewed.GetFindings()); open != test.open || got.Reviewed.GetSkipped() != test.skipped {
+					t.Errorf("%q is open and the review was skipped for %q, want %q and %q", open, got.Reviewed.GetSkipped(), test.open, test.skipped)
+				}
+				if why := got.RepairFailed; (why != "") != (test.repairFailed != "") || !strings.HasPrefix(why, test.repairFailed) || why != "" && !strings.HasSuffix(why, "refused") {
+					t.Errorf("the repair failed for %q, want %q and the reason", why, test.repairFailed)
+				}
+				if test.team.reviews.Load() != test.reviews {
+					t.Errorf("there were %d reviews, want %d", test.team.reviews.Load(), test.reviews)
+				}
+				shown := ""
+				if last := test.team.shown.Load(); last != nil {
+					shown = problems(*last)
+				}
+				if shown != test.shown {
+					t.Errorf("the fixer was last shown %q, want %q", shown, test.shown)
+				}
+			})
+		})
+	}
+}
+
+func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
+	// Two rounds with a review of each submit twelve tasks after the first.
+	for n := range 12 {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				s := &team{good: "d1 d2", review: func(diff string) ([]*reviewv1.Finding, error) {
+					if diff == "d2" {
+						return nil, nil
+					}
+					return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
+				}}
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+				through := func(_ context.Context, call func() error) error { return call() }
+				o.Tasks.Next("Submit", append(worktest.Times(n, through), worktest.Refused(connect.CodeInvalidArgument))...)
+				o.Worker("w", s.implementations()...).Start()
+				got, err := worktest.Await(o, asked)
+				if err != nil || got.Rounds != 2 || got.GetPullRequest().GetHead().GetRepository().GetCommit() != full("d2") {
+					t.Errorf("it ended with %v, %v, want a pull request for d2 after 2 rounds", got, err)
+				}
+				if s.writes.Load() != 1 || s.fixes.Load() != 1 || s.reviews.Load() != 2 || s.opens.Load() != 1 {
+					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
+						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
+				}
+				if calls := o.Tasks.Calls("Submit"); calls < 13 {
+					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
 				}
 			})
 		})
@@ -293,6 +463,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		"opened for another head":    {func(d *changev1.Developed) { d.Checked.Head.Repository.Commit = "d3" }, "for another head"},
 		"passed and stopped":         {func(d *changev1.Developed) { d.End = stop }, "if, and only if"},
 		"failed and opened":          {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, pull }, "if, and only if"},
+		"not reviewed":               {func(d *changev1.Developed) { d.Reviewed = nil }, "must be reviewed"},
 		"no reason":                  {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, nil }, "why it stopped"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -302,7 +473,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 				Checked: &changev1.Checked{
 					Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: "d2"}, Base: "base"}, Result: passed,
 				},
-				Rounds: 2, End: pull,
+				Rounds: 2, End: pull, Reviewed: &changev1.Reviewed{},
 			}
 			test.change(out)
 			expect(t, check(t, develop.DevelopChange, in, out), test.want)

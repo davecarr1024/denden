@@ -12,6 +12,7 @@ import (
 	"time"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/develop"
@@ -143,6 +144,17 @@ func TestAFixGoesOnFromTheHeadAndReturnsTheWholeChange(t *testing.T) {
 		if !strings.Contains(fixer.question, want) {
 			t.Errorf("the question does not have %q:\n%s", want, fixer.question)
 		}
+	}
+
+	reviewed := proto.CloneOf(failure)
+	reviewed.Checked.Result, reviewed.Checked.Log = passed, ""
+	reviewed.Findings = []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "it lies"), finding(reviewv1.Rank_RANK_SHOULD_FIX, "it is long")}
+	if _, _, err = run(t, develop.Writer{Editor: fixer, LocalRepositories: root}, develop.FixChange, reviewed); err != nil {
+		t.Fatal(err)
+	}
+	want := `"findings":[{"rank":"blocking","file":"docs/a.md","problem":"it lies"},{"rank":"should fix","file":"docs/a.md","problem":"it is long"}]`
+	if !strings.Contains(fixer.question, want) {
+		t.Errorf("the question does not have the findings %s:\n%s", want, fixer.question)
 	}
 
 	idle := &editor{script: "true", title: "Other words", explanation: "Nothing is at fault."}

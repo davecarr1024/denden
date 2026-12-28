@@ -279,11 +279,13 @@ limit on a real large change:
    exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
    its number here, and its review by Codex takes it off:
    - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12, #14 to #16, #19, #22, #25, #28 to #30, #32, #34, and #39.
+   - *One review by Claude:* #12, #14 to #16, #19, and #22.
 
-   #23, #26, #31, and #43 only merged others, apart from one resolved conflict in #26.
-3. **Review joins the loop.** `DevelopChange` has its checked head reviewed by Codex and
-   by Claude, and what matters goes to Denden's own fixer and not to a session.
+   #23, #26, #31, #43, and #51 only merged others, apart from one resolved conflict in #26.
+3. **Review joins the loop.** *Built with Codex:* `DevelopChange` has its checked head
+   [reviewed](design.md#developing-a-change), and what matters goes to Denden's own fixer
+   and not to a session. Still missing: a second review, by Claude, from a worker that did not
+   write the change.
 4. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from

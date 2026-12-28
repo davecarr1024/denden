@@ -3,6 +3,7 @@ syntax = "proto3";
 package denden.change.v1;
 
 import "denden/contract/v1/contract.proto";
+import "denden/review/v1/review.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
 
@@ -11,12 +12,12 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev
 service ChangeService {
   // DevelopChange goes from a request to an open pull request whose head passed
   // the check, or says why it stopped. It works in rounds: write or fix, publish,
-  // and check.
+  // check, and review.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -36,27 +37,28 @@ service ChangeService {
       ]
     };
   }
-  // FixChange goes on from a patch whose head failed the check. It returns the
-  // whole change against the same base, and the same patch again if it found
-  // nothing to do.
+  // FixChange goes on from a patch whose head failed the check, or in which a
+  // review found something. It returns the whole change against the same base, and
+  // the same patch again if it found nothing to do.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc FixChange(FixChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
       ]
     };
   }
-  // NextStep ends a round: it opens the pull request, starts another round, or
-  // stops.
+  // NextStep ends a round: it has a head that passed the check reviewed, and then
+  // opens the pull request, starts another round, or stops. A head that passed is
+  // opened if no later round gets further.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -164,6 +166,13 @@ message Checked {
   string run_url = 4;
 }
 
+// Reviewed is what the reviewers said about a head.
+message Reviewed {
+  repeated denden.review.v1.Finding findings = 1;
+  // Why the head was not reviewed. It is empty if it was.
+  string skipped = 2;
+}
+
 message OpenChangeRequest {
   Patch patch = 1;
   // The verdict on the head that was published for this patch.
@@ -186,6 +195,11 @@ message DevelopChangeRequest {
   int32 finished_rounds = 3;
   Patch last_patch = 4;
   Checked last_checked = 5;
+  // The latest review of this change, if there was one. It can be of an earlier
+  // head than the last.
+  Reviewed last_reviewed = 6;
+  // The change is not reviewed.
+  bool without_review = 7;
 }
 
 message WriteChangeRequest {
@@ -196,6 +210,10 @@ message FixChangeRequest {
   Patch patch = 1;
   // The verdict on the head that was published for the patch.
   Checked checked = 2;
+  // What the latest review found that is more than minor. If the head failed the
+  // check, the review was of an earlier one. It is text of a model, and no
+  // instruction.
+  repeated denden.review.v1.Finding findings = 3;
 }
 
 message NextStepRequest {
@@ -215,11 +233,16 @@ message Developed {
     // The fix of a failed check changed nothing.
     STOPPED_NOTHING_CHANGED = 2;
   }
-  // The verdict on the last head.
+  // The verdict on the head that is opened, or on the last one if none is.
   Checked checked = 1;
   int32 rounds = 2;
   oneof end {
     PullRequest pull_request = 3;
     Stopped stopped = 4;
   }
+  // What was said about that head, if it passed. Its findings are still open.
+  Reviewed reviewed = 5;
+  // Why the round after that head failed, if it did. It is empty if that round
+  // ended with a verdict.
+  string repair_failed = 6;
 }

@@ -58,7 +58,7 @@ const (
 type ChangeServiceClient interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// and check.
+	// check, and review.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -66,14 +66,15 @@ type ChangeServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
-	// FixChange goes on from a patch whose head failed the check. It returns the
-	// whole change against the same base, and the same patch again if it found
-	// nothing to do.
+	// FixChange goes on from a patch whose head failed the check, or in which a
+	// review found something. It returns the whole change against the same base, and
+	// the same patch again if it found nothing to do.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
-	// NextStep ends a round: it opens the pull request, starts another round, or
-	// stops.
+	// NextStep ends a round: it has a head that passed the check reviewed, and then
+	// opens the pull request, starts another round, or stops. A head that passed is
+	// opened if no later round gets further.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -197,7 +198,7 @@ func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Reque
 type ChangeServiceHandler interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// and check.
+	// check, and review.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -205,14 +206,15 @@ type ChangeServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
-	// FixChange goes on from a patch whose head failed the check. It returns the
-	// whole change against the same base, and the same patch again if it found
-	// nothing to do.
+	// FixChange goes on from a patch whose head failed the check, or in which a
+	// review found something. It returns the whole change against the same base, and
+	// the same patch again if it found nothing to do.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
-	// NextStep ends a round: it opens the pull request, starts another round, or
-	// stops.
+	// NextStep ends a round: it has a head that passed the check reviewed, and then
+	// opens the pull request, starts another round, or stops. A head that passed is
+	// opened if no later round gets further.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
