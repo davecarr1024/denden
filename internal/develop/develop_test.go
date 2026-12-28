@@ -254,15 +254,14 @@ func TestAPatchMustAnswerItsRequest(t *testing.T) {
 		change func(*changev1.Patch)
 		want   string
 	}{
-		"good":                   {func(*changev1.Patch) {}, ""},
-		"a wider permission":     {func(p *changev1.Patch) { p.Request.MayChange = append(p.Request.MayChange, "b_test.go") }, "another request"},
-		"no request":             {func(p *changev1.Patch) { p.Request = nil }, "another request"},
-		"bytes that are no text": {func(p *changev1.Patch) { p.Diff += "\xff" }, "not text in UTF-8"},
-		"no change":              {func(p *changev1.Patch) { p.Diff = "" }, "changes nothing"},
-		"too large":              {func(p *changev1.Patch) { p.Diff = strings.Repeat("x", 256<<10+1) }, "takes more than"},
-		"as large as allowed":    {func(p *changev1.Patch) { p.Diff += strings.Repeat("x", 256<<10-len(p.Diff)) }, ""},
-		"no title":               {func(p *changev1.Patch) { p.Title = "" }, "a title and an explanation"},
-		"a title of two lines":   {func(p *changev1.Patch) { p.Title = "a\nb" }, "longer than a line"},
+		"good":                 {func(*changev1.Patch) {}, ""},
+		"a wider permission":   {func(p *changev1.Patch) { p.Request.MayChange = append(p.Request.MayChange, "b_test.go") }, "another request"},
+		"no request":           {func(p *changev1.Patch) { p.Request = nil }, "another request"},
+		"no change":            {func(p *changev1.Patch) { p.Diff = "" }, "changes nothing"},
+		"too large":            {func(p *changev1.Patch) { p.Diff = strings.Repeat("x", 256<<10+1) }, "takes more than"},
+		"as large as allowed":  {func(p *changev1.Patch) { p.Diff += strings.Repeat("x", 256<<10-len(p.Diff)) }, ""},
+		"no title":             {func(p *changev1.Patch) { p.Title = "" }, "a title and an explanation"},
+		"a title of two lines": {func(p *changev1.Patch) { p.Title = "a\nb" }, "longer than a line"},
 		"a file it may not change": {
 			func(p *changev1.Patch) { p.Diff = strings.ReplaceAll(p.Diff, "docs/a.md", "Makefile") }, "is not under cmd/",
 		},

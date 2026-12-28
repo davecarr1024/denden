@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
 
@@ -61,8 +60,6 @@ func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 		return errors.New("the patch is for another request")
 	case len(patch.Diff) == 0:
 		return errors.New("the patch changes nothing")
-	case !utf8.ValidString(patch.Diff):
-		return errors.New("the patch is not text in UTF-8")
 	case len(patch.Diff) > maxDiff:
 		return fmt.Errorf("the patch takes more than %d bytes", maxDiff)
 	case patch.Title == "" || patch.Explanation == "":

@@ -165,6 +165,9 @@ func TestAnEditThatWillNotDoIsNotPaidForTwice(t *testing.T) {
 			taskv1.Reason_REASON_NOT_POSSIBLE, "changes nothing; the writer says: The request makes no sense.",
 		},
 		"no words": {editor{script: "echo x >docs/x.md"}, taskv1.Reason_REASON_NOT_POSSIBLE, "a title and an explanation; the writer says: nothing"},
+		"bytes that are no text": {
+			editor{script: `printf '\377\n' >docs/x.md`, title: "Add", explanation: "Because."}, taskv1.Reason_REASON_NOT_PERMITTED, "binary contents",
+		},
 		"a file it may not change": {
 			editor{script: "echo x >Makefile", title: "Build", explanation: "Because."}, taskv1.Reason_REASON_NOT_PERMITTED, "is not under cmd/",
 		},
