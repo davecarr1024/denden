@@ -27,6 +27,8 @@ type office struct {
 	first *worktest.Worker
 	// request is what the work that round begins was asked for.
 	request *changev1.ChangeRequest
+	// wrote is what the writer makes in that work.
+	wrote *changev1.Patch
 	// skip is how far ahead the publisher's clock is.
 	skip *atomic.Int64
 }

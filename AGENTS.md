@@ -97,10 +97,9 @@ that file is such a change.
    write it, and `make review`, which asks Codex with the Astra model. Both cover the
    whole pull request: every commit since `main` with its message, and the full
    difference from the merge base to the staged tree. **Reviewers of a change that
-   Denden wrote only read it,** and the request for the review says so. A change to the
-   design, the plan, or the documents also gets a review by `agy --mode plan --sandbox`
-   while its quota allows. A reviewer whose quota is used up is recorded as *skipped*,
-   never as completed, and is not asked again to get around the limit.
+   Denden wrote only read it,** and the request for the review says so. A reviewer whose
+   quota is used up is recorded as *skipped*, never as completed, and is not asked again
+   to get around the limit.
 
    From the second round on, `make review NOTES=file` tells Codex what was found
    before, and what was fixed or turned down and why. Fix what is right, and repeat

@@ -164,11 +164,12 @@ func (p Publisher) unchecked(ctx context.Context, _ *work.Task, made commit, _ *
 }
 
 // undeveloped looks up what all of this began with. Only a request for a change will do,
-// from its first round on. Then a model wrote the patch, and nobody can hand in their
-// own, or have the same one reviewed again until two reviewers find nothing.
+// from its first round on. Then nobody can have the same patch reviewed again until two
+// reviewers find nothing.
 //
 // The patch has to answer that request, or the steps in between could have widened what
-// it may change. Only its base may be newer.
+// it may change. Only its base may be newer. And the writer has to have made it, or the
+// steps in between could have handed in another.
 func (p Publisher) undeveloped(ctx context.Context, t *work.Task, _ commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
 	root, _, _ := strings.Cut(t.ID, "/")
 	look := lookup{ctx: ctx, tasks: p.Tasks}
@@ -181,11 +182,60 @@ func (p Publisher) undeveloped(ctx context.Context, t *work.Task, _ commit, in *
 	if !proto.Equal(answered, asked.GetRequest()) {
 		reasons = append(reasons, "the patch does not answer the request that it began with")
 	}
-	return reasons, nil
+	tasks, err := p.tree(ctx, t)
+	if !written(in.GetPatch(), tasks) {
+		reasons = append(reasons, "no writer in the work that asks made this patch")
+	}
+	return reasons, err
 }
 
-// developChange is the contract of internal/develop, which imports this package.
-const developChange = "denden.change.v1.ChangeService.DevelopChange"
+// The contracts of internal/develop, which imports this package.
+const (
+	developChange = "denden.change.v1.ChangeService.DevelopChange"
+	writeChange   = "denden.change.v1.ChangeService.WriteChange"
+	fixChange     = "denden.change.v1.ChangeService.FixChange"
+)
+
+// written reports whether a patch goes back to one that WriteChange returned. A repair or
+// an update of a patch counts only if that one does, because either may return what it
+// was given.
+func written(patch *changev1.Patch, tasks []*taskv1.Task) bool {
+	for i, one := range tasks {
+		made := &changev1.Patch{}
+		if one.State != taskv1.State_STATE_SUCCEEDED || one.Outcome.GetValue().UnmarshalTo(made) != nil || !proto.Equal(made, patch) {
+			continue
+		}
+		var from interface {
+			proto.Message
+			GetPatch() *changev1.Patch
+		}
+		switch one.Contract {
+		case writeChange:
+			return true
+		case fixChange:
+			from = &changev1.FixChangeRequest{}
+		case UpdateChange.Name:
+			from = &changev1.UpdateChangeRequest{}
+		default:
+			continue
+		}
+		// Without this task, so that one that returned what it was given is not asked for ever.
+		if one.CompleteInput.UnmarshalTo(from) == nil && written(from.GetPatch(), slices.Delete(slices.Clone(tasks), i, i+1)) {
+			return true
+		}
+	}
+	return false
+}
+
+// tree returns all tasks of the work that a task belongs to.
+func (p Publisher) tree(ctx context.Context, t *work.Task) ([]*taskv1.Task, error) {
+	root, _, _ := strings.Cut(t.ID, "/")
+	listed, err := p.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root}))
+	if err != nil {
+		return nil, fmt.Errorf("look up the work: %w", err)
+	}
+	return listed.Msg.Tasks, nil
+}
 
 // unreviewed looks up what the reviewers found.
 func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
@@ -198,15 +248,11 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	}) {
 		reasons = append(reasons, "a reviewer found something that is blocking")
 	}
-	root, _, _ := strings.Cut(t.ID, "/")
-	tree, listErr := p.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root}))
-	if err := errors.Join(err, listErr); err != nil {
-		return reasons, fmt.Errorf("look up the reviews: %w", err)
-	}
-	if again := reviewsOf(made.id, tree.Msg.Tasks); again > 2 {
+	tasks, tasksErr := p.tree(ctx, t)
+	if again := reviewsOf(made.id, tasks); again > 2 {
 		reasons = append(reasons, fmt.Sprintf("this commit was reviewed %d times, and not twice", again))
 	}
-	return reasons, nil
+	return reasons, errors.Join(err, tasksErr)
 }
 
 // reviewsOf counts the tasks that were to review a commit, whatever became of them.

@@ -607,15 +607,19 @@ all of this holds for exactly the opened head:
   [watching](watching.md) and [developing](developing.md) say about them. A path that it does
   not list waits for a person, so a new folder does too. Below that is a floor in the
   code: what decides, guards, or tells reviewers what is right is never ordinary, whatever
-  the file lists.
+  the file lists. The documents on watching and developing are shown to reviewers and are
+  ordinary all the same: they describe what is built and may change with it, while the rules
+  for reviewing, publishing, and landing stay here.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
   other review of that commit. A finding that the fixer disputed still blocks.
 - **Denden wrote it, as it was asked.** All of it began with a request to `DevelopChange`,
   from its first round on, and the patch answers that very request, at most on a newer
-  base. So nobody can hand in a patch of their own, have the same one reviewed again until
-  two reviewers find nothing, or widen on the way what the request may change.
+  base. And the patch goes back to one that `WriteChange` returned in that work, through
+  repairs and updates alone. So nobody can hand in a patch of their own, have the same one
+  reviewed again until two reviewers find nothing, or widen on the way what the request may
+  change.
 - **It takes nothing away, and is not large.** It deletes no file, and no test function
   unless that moved to another file of its folder. It adds and deletes at most 400 lines,
   because reviewers miss more in a large change. A row that is gone from a table of cases

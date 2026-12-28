@@ -156,3 +156,8 @@ func (f *Faulty) Finish(ctx context.Context, q *connect.Request[taskv1.FinishReq
 func (f *Faulty) ReportUsage(ctx context.Context, q *connect.Request[taskv1.ReportUsageRequest]) (*connect.Response[taskv1.ReportUsageResponse], error) {
 	return do(ctx, f, "ReportUsage", q, f.TaskServiceClient.ReportUsage)
 }
+
+// List implements TaskServiceClient.
+func (f *Faulty) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	return do(ctx, f, "List", q, f.TaskServiceClient.List)
+}

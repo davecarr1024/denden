@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,7 +43,7 @@ func opened(t *testing.T, setting, command string, mayChange ...string) (office,
 	o := publishingTo(t, files)
 	patch := o.patch(command)
 	patch.Request.MayChange = mayChange
-	o.request = patch.Request
+	o.request, o.wrote = patch.Request, patch
 	head, err := o.publish("publish", patch)
 	if err != nil {
 		t.Fatal(err)
@@ -100,9 +101,15 @@ func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, 
 	})
 	begin := work.Implement(develop.DevelopChange, "round", "1", func(ctx context.Context, t *work.Task, _ *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
 		p := work.NewPlan(ctx, t)
+		if _, err := work.Outcome(p, work.Step(p, "write", develop.WriteChange, &changev1.WriteChangeRequest{Request: o.wrote.Request})); err != nil {
+			return work.Result[*changev1.Developed]{}, err
+		}
 		return work.HandOff(work.Step(p, "next", develop.NextStep, &changev1.NextStepRequest{}), p.Err)
 	})
-	worker := o.Worker(key, begin, step).Start()
+	write := work.Implement(develop.WriteChange, "round", "1", func(context.Context, *work.Task, *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
+		return work.Return(o.wrote)
+	})
+	worker := o.Worker(key, begin, write, step).Start()
 	h, err := work.Submit(o.t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1000}, key, develop.DevelopChange, request)
 	if err != nil {
 		o.t.Fatal(err)
@@ -242,6 +249,65 @@ func TestAPatchForAnotherRequestDoesNotLand(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestOnlyWhatTheWriterMadeLands(t *testing.T) {
+	t.Parallel()
+	const foreign = "no writer in the work that asks made this patch"
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	// Earlier patches, the last one before the one that is to land.
+	earlier := func(title string) *changev1.Patch {
+		patch := proto.CloneOf(in.Patch)
+		patch.Title = title
+		return patch
+	}
+	one, two := earlier("one"), earlier("two")
+	done := func(contract string, from proto.Message, to *changev1.Patch) *taskv1.Task {
+		input, inputErr := anypb.New(from)
+		value, valueErr := anypb.New(to)
+		if err := errors.Join(inputErr, valueErr); err != nil {
+			t.Fatal(err)
+		}
+		return &taskv1.Task{
+			Contract: contract, State: taskv1.State_STATE_SUCCEEDED, CompleteInput: input,
+			Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: value}},
+		}
+	}
+	write := func(to *changev1.Patch) *taskv1.Task {
+		return done(develop.WriteChange.Name, &changev1.WriteChangeRequest{}, to)
+	}
+	update := func(from, to *changev1.Patch) *taskv1.Task {
+		return done(publish.UpdateChange.Name, &changev1.UpdateChangeRequest{Patch: from}, to)
+	}
+	fix := func(from, to *changev1.Patch) *taskv1.Task {
+		return done(develop.FixChange.Name, &changev1.FixChangeRequest{Patch: from}, to)
+	}
+	failed := write(in.Patch)
+	failed.State = taskv1.State_STATE_FAILED
+	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
+		in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
+		for _, test := range []struct {
+			key, want string
+			tasks     []*taskv1.Task
+		}{
+			{"nobody", foreign, nil},
+			{"a-writer-who-failed", foreign, []*taskv1.Task{failed}},
+			{"another-kind-of-task", foreign, []*taskv1.Task{done(develop.DevelopChange.Name, &changev1.DevelopChangeRequest{}, in.Patch)}},
+			{"an-update-of-a-foreign-one", foreign, []*taskv1.Task{update(one, in.Patch), write(two)}},
+			{"a-repair-of-itself", foreign, []*taskv1.Task{fix(in.Patch, in.Patch), update(in.Patch, in.Patch), write(one)}},
+			// Last, because a change lands only once.
+			{"repaired-and-updated-twice", "", []*taskv1.Task{update(two, in.Patch), update(in.Patch, in.Patch), fix(one, two), update(one, one), write(one)}},
+		} {
+			o.Tasks.Alter(func(response any) {
+				if listed, ok := response.(*taskv1.ListResponse); ok {
+					listed.Tasks = append(slices.DeleteFunc(listed.Tasks, func(t *taskv1.Task) bool { return t.Contract == develop.WriteChange.Name }), test.tasks...)
+				}
+			})
+			if got, err := landing(p, test.key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
+				t.Errorf("%s gave %v, %v", test.key, got, err)
+			}
+		}
+	})
 }
 
 func TestACommitIsReviewedOnlyOnce(t *testing.T) {
