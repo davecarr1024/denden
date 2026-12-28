@@ -1,0 +1,106 @@
+syntax = "proto3";
+
+package denden.review.v1;
+
+import "denden/contract/v1/contract.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
+
+// ReviewService holds the contracts of the review of a change.
+service ReviewService {
+  // PrepareReview gathers everything that reviewers of a change must see, so
+  // that they need neither tools nor a checkout. A program does it, and it
+  // costs nothing. The rules are read from the base, because a change must not
+  // rewrite the rules that it is judged by. A change that is too large to show
+  // in full fails.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc PrepareReview(PrepareReviewRequest) returns (Material) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+}
+
+message PrepareReviewRequest {
+  // A public GitHub repository, such as "davecarr1024/denden".
+  string repository = 1;
+  // Full commit IDs, so that what is reviewed can never change.
+  string base = 2;
+  string head = 3;
+}
+
+// Material is what reviewers see of a change.
+//
+// A path that is not UTF-8, holds control or formatting characters, or starts
+// with a quotation mark is written as a quoted Go string.
+message Material {
+  string repository = 1;
+  string base = 2;
+  string head = 3;
+  // The best common ancestor of the base and the head.
+  string merge_base = 4;
+  // Every commit that is reachable from the head and not from the base, parents
+  // before children.
+  repeated Commit commits = 5;
+  // The net difference from the merge base to the head.
+  repeated FileChange changes = 6;
+  // The full text at the head of the changed files that fit.
+  repeated Document files = 7;
+  // AGENTS.md and the files that it links to, all as they are at the base.
+  repeated Document rules = 8;
+  // Everything that was left out, and why.
+  repeated Omission omitted = 9;
+}
+
+message Commit {
+  string id = 1;
+  repeated string parents = 2;
+  string message = 3;
+  // What the commit changes from its parent. For a merge, what it changes from
+  // the automatic merge of its parents, conflict markers and all.
+  repeated FileChange changes = 4;
+}
+
+message FileChange {
+  // added, deleted, modified, renamed, or type changed.
+  string status = 1;
+  // Only for a renamed file.
+  string old_path = 2;
+  string path = 3;
+  // Git's modes, such as 100644 for a file and 120000 for a symbolic link.
+  // 000000 is where there is no file.
+  string old_mode = 4;
+  string mode = 5;
+  // The hunks of a unified diff. It is empty if no text changed, or if the file
+  // is listed as left out.
+  string patch = 6;
+}
+
+message Document {
+  string path = 1;
+  string text = 2;
+}
+
+// Part is a part of the material.
+enum Part {
+  PART_UNSPECIFIED = 0;
+  // The patch of a commit.
+  PART_COMMIT = 1;
+  // The patch of the net difference.
+  PART_CHANGE = 2;
+  // The full text of a changed file.
+  PART_FILE = 3;
+  // A document of the rules.
+  PART_RULE = 4;
+}
+
+message Omission {
+  Part part = 1;
+  // Only for the patch of a commit.
+  string commit = 2;
+  string path = 3;
+  string reason = 4;
+}
