@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -42,6 +45,8 @@ type changeRow struct {
 	Findings     string
 	// Now is what an unfinished request is doing.
 	Now []activity
+	// Took is how long an ended request took, and Cost what it used.
+	Took, Cost string
 }
 
 type changeTable struct {
@@ -62,14 +67,45 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 			continue
 		}
 		row := changeOf(t, listed.ReadAt.AsTime())
-		if !task.Final(t.State) {
-			if row.Now, err = p.doing(ctx, t.Id); err != nil {
-				return page{}, err
-			}
+		switch {
+		case !task.Final(t.State):
+			row.Now, err = p.doing(ctx, t.Id)
+		// Only an attempt can submit a child, so a request that no worker ever
+		// took has used nothing, and there is nothing more to read of it.
+		case len(t.Attempts) > 0:
+			row.Took, row.Cost, err = p.measure(ctx, t)
+		}
+		if err != nil {
+			return page{}, err
 		}
 		content.Rows = append(content.Rows, row)
 	}
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
+}
+
+// measure says how long an ended request took, from its submission to the
+// transition that ended it, and what the attempts of all its tasks cost, in the
+// words of a task's page.
+func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, error) {
+	listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
+	if err != nil {
+		return "", "", err
+	}
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+	if err != nil {
+		return "", "", err
+	}
+	whole := &taskv1.Task{}
+	for _, t := range listed.Tasks {
+		whole.Attempts = append(whole.Attempts, t.Attempts...)
+	}
+	var ended *timestamppb.Timestamp
+	for _, change := range history.Msg.Transitions {
+		if change.Task == root.Id && task.Final(change.To) {
+			ended = change.At
+		}
+	}
+	return span(root.SubmittedAt, ended), cost(whole), nil
 }
 
 func changeOf(t *taskv1.Task, readAt time.Time) changeRow {
