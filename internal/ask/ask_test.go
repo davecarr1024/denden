@@ -5,6 +5,7 @@ package ask_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -86,12 +87,20 @@ func (o office) start() <-chan struct{} {
 		}
 		return app.Login(ctx)
 	}
-	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
-	ctx, stop := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { defer close(done); desk.Run(ctx) }()
-	o.t.Cleanup(func() { stop(); <-done })
+	_, done := o.run(hub, login)
 	return done
+}
+
+// run has a new desk look until stop is called or the test ends. done closes when
+// it has stopped.
+func (o office) run(hub github.Client, login func(context.Context) (string, error)) (stop func(), done <-chan struct{}) {
+	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
+	ctx, cancel := context.WithCancel(context.Background())
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); desk.Run(ctx) }()
+	stop = func() { cancel(); <-stopped }
+	o.t.Cleanup(stop)
+	return stop, stopped
 }
 
 // said waits until the desk has said this many things, and returns the last.
@@ -433,6 +442,70 @@ func TestAStepWaitsForWhoeverLandsIt(t *testing.T) {
 	o.said(1)
 	o.hub.ChangePull(1, func(p *github.Pull) { p.State = "closed" })
 	expect(t, o.said(2), "https://github.test/pull/1 was closed")
+}
+
+// counted counts the requests to GitHub whose path ends like this.
+type counted struct {
+	next   http.RoundTripper
+	suffix string
+	count  atomic.Int32
+}
+
+func (c *counted) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(r.URL.Path, c.suffix) {
+		c.count.Add(1)
+	}
+	return c.next.RoundTrip(r)
+}
+
+func TestAStepThatIsOnMainIsAskedAboutOnceByEachDesk(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	landed, aside := o.hub.Base, o.hub.Aside()
+	// Each step has a pull request of its own.
+	for _, branch := range []string{"topic", "other"} {
+		o.hub.Block(branch)
+		if _, err := o.hub.Client().CreatePull(t.Context(), branch, "main", "t", "b"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A person has landed the first step, and not yet the second.
+	o.decide(approved("Ring", "Stop"), func(text string) *changev1.Developed {
+		if strings.HasPrefix(text, "Stop") {
+			made := opened(aside, false)
+			pull := made.GetPullRequest()
+			pull.Number, pull.Url = 2, "https://github.test/pull/2"
+			return made
+		}
+		return opened(landed, false)
+	})
+	hub, app := o.hub.Client(), o.hub.App()
+	// Both calls about the step on main are counted, and one about the other.
+	pulled := &counted{next: hub.HTTP.Transport, suffix: "/pulls/1"}
+	compared := &counted{next: pulled, suffix: "..." + landed}
+	waiting := &counted{next: compared, suffix: "..." + aside}
+	hub.HTTP = &http.Client{Transport: waiting}
+	asked := func(want int32, when string) {
+		t.Helper()
+		if pulls, comparisons := pulled.count.Load(), compared.count.Load(); pulls != want || comparisons != want {
+			t.Errorf("%s: asked %d times for the pull request and %d times for the merge base of the step on main, want %d", when, pulls, comparisons, want)
+		}
+	}
+	o.hub.Comment(1, "/denden propose -cap 2")
+	stop, _ := o.run(hub, app.Login)
+	eventually.Within(t, 30*time.Second, "the desk to look at the second step again", func() error {
+		if waiting.count.Load() < 3 {
+			return errors.New("not yet")
+		}
+		return nil
+	})
+	stop()
+	asked(1, "by one desk")
+
+	o.hub.ChangePull(2, func(p *github.Pull) { p.State = "closed" })
+	o.run(hub, app.Login)
+	expect(t, o.said(2), "1. Ring, ask-1-step-1: on main with https", "2. Stop, ask-1-step-2: https://github.test/pull/2 was closed")
+	asked(2, "by two desks")
 }
 
 // Nobody asked for these on GitHub in the last week.
