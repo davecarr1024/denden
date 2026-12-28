@@ -700,7 +700,8 @@ all of this holds for exactly the opened head:
 
 - **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
   and lists the folders and files of an ordinary change. It is read at the commit that the
-  change is based on, so no change brings its own, and Denden's writer cannot touch it. A
+  change is based on, so no change brings its own, and Denden's writer cannot touch it.
+  This repository says `denden`, for the two folders that only show things. A
   path that it does not list waits for a person, so a new folder does too. Below that is
   a floor in the code: what decides, guards, or tells reviewers what is right is never
   ordinary, whatever the file lists.

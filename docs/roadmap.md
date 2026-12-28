@@ -95,6 +95,8 @@ three stages:
    | Two small faults that reviews of older changes found | `ask-8150411872` | #56 | 1 | Review and landing, merged with others |
    | The same wrong flags, on the current `main` | `ask-8151752191` | #61 | 2, for a failed check | Landing. The first that both providers reviewed before it opened |
    | A model's error is not lost if its usage cannot be reported | `ask-8152267676` | #63 | 1 | Landing |
+   | A failed repair round is counted | `ask-8152857463` | #66 | 2, for a finding that the writer disputed | Landing, merged with others |
+   | A page that lists Denden's changes, the trial for landing | `ask-8153364175` | #68 | 1 | Landing |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
@@ -337,8 +339,7 @@ project, and a person, and only the project's is built now:
 6. I let Denden's App past the ruleset `main-owner`. *Done.* The other ruleset, which asks
    for the check and forbids deleting `main` or moving it back, lets nobody past.
 7. Whoever coordinates sets `denden`, *which is done,* and watches the first landing until
-   Den runs it. If anything looks wrong, the setting goes back to `person`, and the App
-   comes off the list if it has to stop at once.
+   Den runs it. The design says [how to stop it](design.md#landing-ordinary-changes).
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
