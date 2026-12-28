@@ -324,7 +324,8 @@ retired view, if there was one.
 - **Files of a repository.** `internal/workspace`, which no task uses yet, fetches
   exact commits without a credential and treats what they hold as hostile. An
   editor only ever yields a patch. That patch counts once it was checked again and
-  applied in a fresh workspace that no editor has reached. The worker still has to
+  applied in a fresh workspace that no editor has reached, and only if it is byte
+  for byte what git writes for its result, so that a reader sees all it does. The worker still has to
   confine the editor to its directory and end every process it leaves.
 
 ## V1 Shape

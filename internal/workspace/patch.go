@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -20,6 +21,9 @@ import (
 	"syscall"
 	"time"
 	"unicode"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
 )
 
 // Rules say what a patch may not do, besides what no patch may.
@@ -28,8 +32,9 @@ type Rules struct {
 	// added, changed, or deleted. One that ends in a slash protects the whole
 	// directory, from the top of the repository. One without a slash matches
 	// files of that name in every directory. Any other matches the whole path.
-	// The case of letters does not matter. Files that change how git treats
-	// others, such as .gitattributes, are only protected if they are listed.
+	// The case of letters does not matter, and ** is not accepted. The files
+	// .gitattributes and .gitmodules are protected in every directory, listed or
+	// not, because they change what a later checkout does.
 	Protected []string
 	// Secret, if not empty, may not appear in the patch, in the name of a changed
 	// file, or in its contents before or after. Only the plain string is found.
@@ -38,6 +43,10 @@ type Rules struct {
 
 func (r Rules) check() error {
 	for _, pattern := range r.Protected {
+		// path.Match takes it for one star, so it would protect less than it says.
+		if strings.Contains(pattern, "**") {
+			return fmt.Errorf("protected pattern %q has **", pattern)
+		}
 		for _, part := range strings.Split(strings.TrimSuffix(pattern, "/"), "/") {
 			if _, err := path.Match(part, "x"); err != nil || part == "" {
 				return fmt.Errorf("protected pattern %q is not valid", pattern)
@@ -48,6 +57,9 @@ func (r Rules) check() error {
 }
 
 func (r Rules) protects(name string) bool {
+	if last := folded(path.Base(name)); last == ".gitattributes" || last == ".gitmodules" {
+		return true
+	}
 	name = strings.ToLower(name)
 	return slices.ContainsFunc(r.Protected, func(pattern string) bool {
 		name, pattern := name, strings.ToLower(pattern)
@@ -110,14 +122,62 @@ func (w *Workspace) list(ctx context.Context, tree string) (map[string]blob, err
 			return nil, &Refusal{name, "is not a path inside a repository"}
 		}
 		fields := strings.Fields(head)
-		size, _ := strconv.ParseInt(fields[3], 10, 64)
+		size, err := strconv.ParseInt(fields[3], 10, 64)
+		if err != nil && fields[1] == "blob" {
+			return nil, errors.New("git cannot read a file of the commit")
+		}
 		total += size
 		blobs[name] = blob{mode: fields[0], id: fields[2], size: size}
 	}
 	if len(blobs) > w.limits.files || total > w.limits.tree {
 		return nil, tooMuch
 	}
-	return blobs, nil
+	return blobs, distinct(blobs)
+}
+
+// distinct refuses files that some file system would take for one, and a file
+// that is also a directory. Otherwise one could replace another when they are
+// written, after both were checked.
+func distinct(files map[string]blob) error {
+	type use struct {
+		name string
+		file bool
+	}
+	uses := map[string]use{}
+	// In order, so that the same files always give the same answer.
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		for part := name; part != "."; part = path.Dir(part) {
+			now := use{part, part == name}
+			before, found := uses[folded(part)]
+			switch {
+			case !found:
+				uses[folded(part)] = now
+			case before.name != part:
+				return &Refusal{name, "has the name of another file, but for case or form"}
+			case before.file || now.file:
+				return &Refusal{name, "is a file and a directory"}
+			}
+		}
+	}
+	return nil
+}
+
+// folded returns the path in a form that is the same for all names that macOS or
+// Windows may take for one: without regard to case, to how accents are written, to
+// characters that do not show, and to dots and spaces at the end of a part. Bytes
+// that are not UTF-8 all count as the same character.
+func folded(name string) string {
+	parts := strings.Split(name, "/")
+	for i, part := range parts {
+		part = strings.Map(func(r rune) rune {
+			if unicode.Is(unicode.Cf, r) {
+				return -1
+			}
+			return r
+		}, part)
+		parts[i] = strings.TrimRight(norm.NFC.String(cases.Fold().String(norm.NFD.String(part))), " .")
+	}
+	return strings.Join(parts, "/")
 }
 
 // hasGit reports whether a part of the path is .git, or is read as .git by the
@@ -127,13 +187,8 @@ func hasGit(name string) bool {
 	separator := func(r rune) bool { return r == '/' || r == '\\' }
 	return slices.ContainsFunc(strings.FieldsFunc(name, separator), func(part string) bool {
 		part, _, _ = strings.Cut(part, ":")
-		part = strings.Map(func(r rune) rune {
-			if unicode.Is(unicode.Cf, r) {
-				return -1
-			}
-			return r
-		}, strings.TrimRight(part, " ."))
-		return strings.EqualFold(part, ".git") || strings.EqualFold(part, "git~1")
+		part = folded(part)
+		return part == ".git" || part == "git~1"
 	})
 }
 
@@ -154,7 +209,8 @@ func (w *Workspace) unused(rules Rules) error {
 //
 // The editor makes the command for the directory, which is also where it runs. It
 // gets only the environment that the command names. If it fails, or a process
-// that it started is seen to go on, there is no patch. What it prints goes where
+// that it started is seen to go on, there is no patch. The settings that confine
+// the command are kept, but it always gets a process group of its own. What it prints goes where
 // the command says, so the caller has to limit it and must not trust it.
 func (w *Workspace) Edit(ctx context.Context, editor func(dir string) *exec.Cmd, rules Rules) ([]byte, error) {
 	if err := w.unused(rules); err != nil {
@@ -175,6 +231,16 @@ func (w *Workspace) Edit(ctx context.Context, editor func(dir string) *exec.Cmd,
 
 // runEditor runs the command and returns once it and what it started have ended.
 func runEditor(ctx context.Context, command *exec.Cmd, patience time.Duration) error {
+	// A copy, because the caller may use its settings again.
+	var settings syscall.SysProcAttr
+	if command.SysProcAttr != nil {
+		settings = *command.SysProcAttr
+	}
+	if settings.Setsid || settings.Setctty || settings.Foreground || settings.Pgid != 0 {
+		return errors.New("its settings conflict with a process group of its own")
+	}
+	settings.Setpgid = true
+	command.SysProcAttr = &settings
 	if command.Env == nil {
 		// Otherwise it would get all that the worker has, with its secrets.
 		command.Env = []string{}
@@ -188,7 +254,6 @@ func runEditor(ctx context.Context, command *exec.Cmd, patience time.Duration) e
 	}
 	defer func() { _ = alive.Close() }()
 	command.ExtraFiles = append(command.ExtraFiles, held)
-	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	command.WaitDelay = patience
 	err = command.Start()
 	_ = held.Close()
@@ -420,8 +485,12 @@ func readEdited(dir, name string, limit int64) ([]byte, error) {
 // Apply applies a patch to the base commit, writes the resulting files into a
 // directory of the workspace, and returns it. A patch that is not accepted is a
 // *Refusal, and writes no file. It needs a workspace of its own, in which nothing
-// was edited or applied. An empty patch does not apply, so there is no point in
-// passing on an Edit that changed nothing.
+// was edited or applied.
+//
+// The patch must be, byte for byte, what git writes for the change that it makes,
+// as Edit returns it. So whoever reads the patch sees all that it does. An empty
+// patch does not apply, so there is no point in passing on an Edit that changed
+// nothing.
 func (w *Workspace) Apply(ctx context.Context, patch []byte, rules Rules) (string, error) {
 	if err := w.unused(rules); err != nil {
 		return "", err
@@ -434,8 +503,6 @@ func (w *Workspace) apply(ctx context.Context, patch []byte, rules Rules) (strin
 	switch {
 	case len(patch) > w.limits.patch:
 		return "", errPatchTooLarge
-	case rules.leaks(patch):
-		return "", errPatchLeaks
 	case unwanted.Match(patch):
 		return "", &Refusal{Reason: "the patch renames, copies, or has binary contents"}
 	}
@@ -446,12 +513,15 @@ func (w *Workspace) apply(ctx context.Context, patch []byte, rules Rules) (strin
 		return "", err
 	}
 	// The patch is known to apply, so a failure now is not the patch's fault.
-	if _, err := w.git(ctx, bytes.NewReader(patch), 256, applying()...); err != nil {
+	if _, err := w.git(ctx, bytes.NewReader(patch), 256, applying("--cached")...); err != nil {
 		return "", err
 	}
-	tree, _, err := w.judge(ctx, rules)
+	tree, canonical, err := w.judge(ctx, rules)
 	if err != nil {
 		return "", err
+	}
+	if !bytes.Equal(canonical, patch) {
+		return "", errNotCanonical
 	}
 	return w.write(ctx, tree)
 }
@@ -459,57 +529,98 @@ func (w *Workspace) apply(ctx context.Context, patch []byte, rules Rules) (strin
 var (
 	errPatchTooLarge = &Refusal{Reason: "the patch is too large"}
 	errPatchLeaks    = &Refusal{Reason: "the patch contains the secret"}
+	errDoesNotApply  = &Refusal{Reason: "the patch does not apply"}
+	errNotCanonical  = &Refusal{Reason: "the patch is not what git writes for the change it makes"}
 )
 
 // unwanted finds the headers of what Edit never writes, and what lets a small
 // patch make git produce very much. Every line of a file's text has a sign or a
-// space before it, so none can match.
-var unwanted = regexp.MustCompile(`(?m)^(rename |copy |GIT binary patch)`)
+// space before it, so none can match, nor can one be taken for a header.
+var (
+	unwanted = regexp.MustCompile(`(?m)^(rename |copy |GIT binary patch)`)
+	header   = regexp.MustCompile(`(?m)^diff --git `)
+	deletion = regexp.MustCompile(`(?m)^deleted file mode `)
+)
 
 func applying(options ...string) []string {
-	return append([]string{"apply", "--cached", "--whitespace=nowarn"}, options...)
+	return append([]string{"apply", "--whitespace=nowarn"}, options...)
 }
 
 // screen refuses a patch that does not apply, before git stores anything. A
 // patch may change each file once, and no large one, because git stores the whole
 // file again for each change.
 func (w *Workspace) screen(ctx context.Context, patch []byte) error {
-	base, err := w.list(ctx, w.base)
+	files, err := w.list(ctx, w.base)
 	if err != nil {
 		return err
 	}
-	out, err := w.try(ctx, patch, "--numstat", "-z")
+	// This only reads the patch, not the repository, so a failure is the patch's.
+	// Each file has a header, which is longer than its line of counts.
+	out, err := w.git(ctx, bytes.NewReader(patch), len(patch)+4096, applying("--numstat", "-z")...)
+	if exitedWith(err, 1, 128) {
+		return errDoesNotApply
+	}
 	if err != nil {
 		return err
 	}
+	records := strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
+	headers := header.FindAllIndex(patch, -1)
+	if len(headers) != len(records) {
+		return errNotCanonical
+	}
+	var old []blob
 	seen := map[string]bool{}
-	for _, record := range strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00") {
+	for i, record := range records {
 		// Two counts of lines, and the path.
 		_, rest, _ := strings.Cut(record, "\t")
 		_, name, _ := strings.Cut(rest, "\t")
+		before, exists := files[name]
 		switch {
+		case !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
+			return &Refusal{name, "is not a path inside a repository"}
 		case seen[name]:
 			return &Refusal{name, "is changed twice"}
-		case base[name].size > w.limits.file:
+		case before.size > w.limits.file:
 			return &Refusal{name, "is too large"}
 		}
 		seen[name] = true
+		if exists {
+			old = append(old, before)
+		}
+		end := len(patch)
+		if i+1 < len(headers) {
+			end = headers[i+1][0]
+		}
+		if deletion.Match(patch[headers[i][0]:end]) {
+			delete(files, name)
+		} else {
+			files[name] = blob{}
+		}
 	}
-	_, err = w.try(ctx, patch, "--check")
-	return err
+	// git would only notice a file below another file while it stores the result.
+	if err := distinct(files); err != nil {
+		return err
+	}
+	_, err = w.git(ctx, bytes.NewReader(patch), 256, applying("--cached", "--check")...)
+	if !exitedWith(err, 1) {
+		return err
+	}
+	// git ends the same way if it cannot read a file that the patch changes.
+	for _, b := range old {
+		if b.mode == submoduleMode {
+			continue
+		}
+		if _, _, err := w.inspect(ctx, b.id); err != nil {
+			return err
+		}
+	}
+	return errDoesNotApply
 }
 
-// try runs git apply without changing anything. git itself refuses paths outside
-// the repository, inside .git, or below a symbolic link.
-func (w *Workspace) try(ctx context.Context, patch []byte, options ...string) ([]byte, error) {
-	// Each file has a header, which is longer than its line of counts.
-	out, err := w.git(ctx, bytes.NewReader(patch), len(patch)+4096, applying(options...)...)
+// exitedWith reports whether a program ended by itself with one of the codes.
+func exitedWith(err error, codes ...int) bool {
 	var exit *exec.ExitError
-	// git ends with 1 or 128 for a bad patch. Being killed is not a refusal.
-	if errors.As(err, &exit) && (exit.ExitCode() == 1 || exit.ExitCode() == 128) {
-		return nil, &Refusal{Reason: "the patch does not apply"}
-	}
-	return out, err
+	return errors.As(err, &exit) && slices.Contains(codes, exit.ExitCode())
 }
 
 // judge checks what the index changes against the base, whoever made it so,
@@ -517,6 +628,9 @@ func (w *Workspace) try(ctx context.Context, patch []byte, options ...string) ([
 func (w *Workspace) judge(ctx context.Context, rules Rules) (string, []byte, error) {
 	tree, err := w.line(ctx, nil, "write-tree")
 	if err != nil {
+		return "", nil, err
+	}
+	if _, err := w.list(ctx, tree); err != nil {
 		return "", nil, err
 	}
 	// Without renames, moving a file away from a protected path is a deletion.

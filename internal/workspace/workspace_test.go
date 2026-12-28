@@ -492,6 +492,8 @@ func TestPatchRefusals(t *testing.T) {
 		"secret in a link's name": {func(d string) error { return os.Symlink("x", in(d, secret)) }, "", "secret"},
 		"secret in .git":          {func(d string) error { return os.MkdirAll(in(d, secret+"/.git"), 0o700) }, "", "secret"},
 		"secret and protected":    {func(d string) error { return os.WriteFile(in(d, "scripts/"+secret), nil, 0o600) }, "", "secret"},
+		"attributes":              {func(d string) error { return os.WriteFile(in(d, ".gitattributes"), nil, 0o600) }, ".gitattributes", "protected"},
+		"case":                    {func(d string) error { return os.WriteFile(in(d, "A"), nil, 0o600) }, "a", "name of another file"},
 		"windows git":             {func(d string) error { return os.WriteFile(in(d, "GIT~1"), nil, 0o600) }, "GIT~1", ".git"},
 		"protected in case":       {func(d string) error { return os.WriteFile(in(d, "agents.MD"), nil, 0o600) }, "agents.MD", "protected"},
 		"secret name":             {func(d string) error { return os.WriteFile(in(d, secret), nil, 0o600) }, "", "secret"},
@@ -528,10 +530,11 @@ func TestApplyRefusals(t *testing.T) {
 	ctx := context.Background()
 	rules := Rules{Protected: protected, Secret: secret}
 	for name, test := range map[string]struct{ patch, path, reason string }{
-		"outside":     {added("../x", "100644", "x"), "", "does not apply"},
-		"absolute":    {added("/etc/x", "100644", "x"), "etc/x", ""},
-		"git":         {added(".git/config", "100644", "x"), "", "does not apply"},
-		"git in case": {added("a/.Git/x", "100644", "x"), "", "does not apply"},
+		"outside":     {added("../x", "100644", "x"), "../x", "not a path"},
+		"not clean":   {added("a/./x", "100644", "x"), "a/./x", "not a path"},
+		"absolute":    {added("/etc/x", "100644", "x"), "/etc/x", "not a path"},
+		"git":         {added(".git/config", "100644", "x"), ".git/config", "not a path"},
+		"git in case": {added("a/.Git/x", "100644", "x"), "a/.Git/x", "not a path"},
 		"garbage":     {"not a patch", "", "does not apply"},
 		"link":        {added("new", "120000", "/etc"), "new", "symbolic link"},
 		"submodule":   {added("new", "160000", "Subproject commit "+absent), "new", "submodule"},
@@ -541,29 +544,27 @@ func TestApplyRefusals(t *testing.T) {
 		"protected":   {added(".github/workflows/x.yml", "100644", "x"), ".github/workflows/x.yml", "protected"},
 		"glob":        {added("cmd/x/main.go", "100644", "x"), "cmd/x/main.go", "protected"},
 		"moved away":  {"diff --git a/scripts/x.sh b/y\nsimilarity index 100%\nrename from scripts/x.sh\nrename to y\n", "", "renames"},
-		"secret":      {added("new", "100644", secret), "", "secret"},
+		"secret":      {added("new", "100644", secret), "new", "secret"},
 		"quoted":      {strings.ReplaceAll(added("new", "100644", "x"), "b/new", `"b/s3cret\055token"`), "", ""},
 		"copy":        {"diff --git a/a b/y\nsimilarity index 100%\ncopy from a\ncopy to y\n", "", "copies"},
 		"compressed":  {"diff --git a/a b/a\nindex 5626abf..814f4a4 100644\nGIT binary patch\nliteral 4\nLcmb1PVE_WWVE_\n", "", "binary"},
 		"twice":       {changeOfA + "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-two\n+three\n", "a", "twice"},
 		"large":       {"diff --git a/large b/large\ndeleted file mode 100644\n--- a/large\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", "large", "too large"},
-		"below link":  {added("link/x", "100644", "x"), "", "does not apply"},
+		"below link":  {added("link/x", "100644", "x"), "link/x", "a file and a directory"},
+		"below file":  {added("a/x", "100644", "x"), "a/x", "a file and a directory"},
+		"both new":    {added("n", "100644", "x") + added("n/x", "100644", "x"), "n/x", "a file and a directory"},
+		"case":        {added("A", "100644", "x"), "a", "name of another file"},
+		"module":      {"diff --git a/module b/module\nindex " + absent + ".." + absent + " 160000\n--- a/module\n+++ b/module\n@@ -1 +1 @@\n-Subproject commit " + strings.Repeat("1", 40) + "\n+Subproject commit " + strings.Repeat("2", 40) + "\n", "", "does not apply"},
+		"attributes":  {added("x/.gitattributes", "100644", "* -diff"), "x/.gitattributes", "protected"},
+		"modules":     {added(".gitmodules", "100644", "x"), ".gitmodules", "protected"},
+		"no header":   {strings.SplitAfterN(changeOfA, "\n", 2)[1], "", "not what git writes"},
+		"by hand":     {changeOfA, "", "not what git writes"},
 		"other text":  {strings.Replace(changeOfA, "-one", "-uno", 1), "", "does not apply"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := o.open(base, base)
 			w.limits.file = 64
-			dir, err := w.Apply(ctx, []byte(test.patch), rules)
-			if name == "absolute" {
-				// git reads the path as one below the top of the repository.
-				if err == nil {
-					if read(t, filepath.Join(dir, test.path)) != "x\n" {
-						t.Fatal("not below the files")
-					}
-					return
-				}
-				test.path = ""
-			}
+			_, err := w.Apply(ctx, []byte(test.patch), rules)
 			refused(t, err, test.path, test.reason)
 		})
 	}
@@ -591,7 +592,7 @@ func TestSecretThatOnlyThePatchHolds(t *testing.T) {
 func TestProtectedPatterns(t *testing.T) {
 	rules := Rules{Protected: []string{".github/", "docs/*/", "AGENTS.md", "*.pem", "cmd/*/main.go"}}
 	for name, want := range map[string]bool{
-		".github": true, ".GitHub/a": true, "agents.md": true, ".github/a/b": true, "x/.github/a": false, "docs": false, "docs/a/b": true,
+		".github": true, ".GitHub/a": true, ".gitattributes": true, "x/y/.GitAttributes": true, "x/.gitmodules": true, ".gitignore": false, "agents.md": true, ".github/a/b": true, "x/.github/a": false, "docs": false, "docs/a/b": true,
 		"AGENTS.md": true, "a/b/AGENTS.md": true, "AGENTS.md.bak": false, "a/key.pem": true,
 		"cmd/x/main.go": true, "a/cmd/x/main.go": false, "cmd/x/y/main.go": false,
 	} {
@@ -602,12 +603,12 @@ func TestProtectedPatterns(t *testing.T) {
 	o := newOrigin(t)
 	base := o.commit(map[string]string{"a": "a\n"})
 	w := o.open(base, base)
-	for _, pattern := range []string{"", "/", "/a", "a//b", "[", "a/[/b"} {
+	for _, pattern := range []string{"", "/", "/a", "a//b", "[", "a/[/b", "**", "docs/**", "**/x.go"} {
 		bad := Rules{Protected: []string{pattern}}
 		_, err := w.Edit(context.Background(), shell("exit"), bad)
-		failed(t, err, "not valid")
+		failed(t, err, "protected pattern")
 		_, err = w.Apply(context.Background(), nil, bad)
-		failed(t, err, "not valid")
+		failed(t, err, "protected pattern")
 	}
 }
 
@@ -761,7 +762,7 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 		{"write-tree", makePatch}, {"diff-tree -r -z", makePatch}, {"cat-file -s", makePatch},
 		{"diff-tree -r -p", makePatch},
 		{"read-tree", apply}, {"write-tree", apply}, {"ls-tree", apply}, {"apply", apply},
-		{"apply --cached --whitespace=nowarn --check", apply},
+		{"apply --whitespace=nowarn --cached --check", apply},
 	} {
 		t.Run(test.command, func(t *testing.T) {
 			fakeGit(t, failing(test.command))
@@ -780,7 +781,7 @@ func TestEveryFailureOfGitIsReported(t *testing.T) {
 	})
 	t.Run("apply fails after the patch was accepted", func(t *testing.T) {
 		w := o.open(base, head)
-		fakeGit(t, `case "$*" in *" apply --cached --whitespace=nowarn") exit 128;; esac`)
+		fakeGit(t, `case "$*" in *" apply --whitespace=nowarn --cached") exit 128;; esac`)
 		_, err := w.Apply(ctx, patch, Rules{})
 		failed(t, err, "git apply: exit status 128")
 		var refusal *Refusal
@@ -1040,34 +1041,67 @@ func TestSecretOfSeveralLines(t *testing.T) {
 	refused(t, err, "new", "secret")
 }
 
+// reapOrphans makes this process the parent of what its children leave behind, as
+// the first process of a container has to be. It collects the process whose ID the
+// file will hold.
+func reapOrphans(t *testing.T, file string) {
+	t.Helper()
+	const setChildSubreaper = 36
+	set := func(on uintptr) {
+		if _, _, err := syscall.RawSyscall(syscall.SYS_PRCTL, setChildSubreaper, on, 0); err != 0 {
+			t.Fatal(err)
+		}
+	}
+	set(1)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(time.Millisecond) {
+			content, _ := os.ReadFile(file)
+			id, err := strconv.Atoi(strings.TrimSpace(string(content)))
+			if err != nil {
+				continue
+			}
+			// Until its parent has ended, it is not a child of this process.
+			if got, _ := syscall.Wait4(id, nil, syscall.WNOHANG, nil); got == id {
+				return
+			}
+		}
+		t.Error("nothing to collect")
+	}()
+	t.Cleanup(func() {
+		<-done
+		set(0)
+	})
+}
+
 func TestTheEditorHasEndedBeforeCollecting(t *testing.T) {
 	o := newOrigin(t)
 	base := o.commit(map[string]string{"a": "one\n"})
-	w := o.open(base, base)
-	// What it leaves in its group is ended.
+	// What it leaves in its group is ended, whether or not it holds the pipe.
+	for name, script := range map[string]string{"with the pipe": "sleep 60 & ", "without it": "sleep 60 3>&- & "} {
+		t.Run(name, func(t *testing.T) {
+			started := filepath.Join(t.TempDir(), "child")
+			reapOrphans(t, started)
+			patch, err := o.open(base, base).Edit(t.Context(), shell(script+"echo $! > "+started), Rules{})
+			if err != nil || len(patch) != 0 {
+				t.Fatalf("%q %v", patch, err)
+			}
+			id, err := strconv.Atoi(strings.TrimSpace(read(t, started)))
+			if err != nil || running(id) {
+				t.Fatal("not gone", err)
+			}
+		})
+	}
+}
+
+func TestWhatLeavesTheGroupIsNoticed(t *testing.T) {
 	started := filepath.Join(t.TempDir(), "child")
-	patch, err := w.Edit(t.Context(), shell("sleep 60 & echo $! > "+started), Rules{})
-	if err != nil || len(patch) != 0 {
-		t.Fatalf("%q %v", patch, err)
-	}
-	awaitEnd(t, read(t, started))
-
-	// Also what does not hold the pipe, and it is gone by then.
-	err = runEditor(t.Context(), shell("sleep 60 3>&- & echo $! > "+started)(""), exitDelay)
-	if err != nil {
-		t.Fatal(err)
-	}
-	id, err := strconv.Atoi(strings.TrimSpace(read(t, started)))
-	if err != nil || !errors.Is(syscall.Kill(id, 0), syscall.ESRCH) {
-		t.Fatal("not gone", err)
-	}
-
-	// What leaves the group is noticed.
 	script := "setsid sh -c 'echo $$ > " + started + ".new; mv " + started + ".new " + started + "2; exec sleep 60' & " +
 		"until [ -e " + started + "2 ]; do sleep 0.01; done"
-	err = runEditor(t.Context(), shell(script)(""), 100*time.Millisecond)
+	err := runEditor(t.Context(), shell(script)(""), 100*time.Millisecond)
 	failed(t, err, "left a program running")
-	id, err = strconv.Atoi(strings.TrimSpace(read(t, started+"2")))
+	id, err := strconv.Atoi(strings.TrimSpace(read(t, started+"2")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1234,5 +1268,113 @@ func TestNothingOfTheRepositoryIsRun(t *testing.T) {
 	}
 	if _, err := os.Stat(ran); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal("something was run", err)
+	}
+}
+
+// writtenByGit is the patch that adds a file, as git writes it.
+func writtenByGit(o *origin, name, content string) string {
+	return strings.Replace(added(name, "100644", strings.TrimSuffix(content, "\n")), "\n---",
+		"\nindex "+strings.Repeat("0", 40)+".."+o.blob(content)+"\n---", 1)
+}
+
+// Whoever reads a patch must see all that it does.
+func TestAPatchShowsAllThatItDoes(t *testing.T) {
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"f": "1\n2\n3\n4\n5\n6\n7\n8\n9\n", "other": "other\n"})
+	apply := func(patch string) error {
+		_, err := o.open(base, base).Apply(t.Context(), []byte(patch), Rules{})
+		return err
+	}
+	good := writtenByGit(o, "new", "x\n")
+	if err := apply(good); err != nil {
+		t.Fatal(err)
+	}
+	f := o.run("", "rev-parse", base+":f")
+	other := o.run("", "rev-parse", base+":other")
+	for name, patch := range map[string]string{
+		"contents not shown": "diff --git a/f b/f\nindex " + f + ".." + other + " 100644\nBinary files a/f and b/f differ\n",
+		"another line":       "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -900,7 +900,7 @@\n 2\n 3\n 4\n-5\n+five\n 6\n 7\n 8\n",
+		"text before":        "Only fixes a typo.\n" + good,
+		"text after":         good + "Only fixes a typo.\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			refused(t, apply(patch), "", "not what git writes")
+		})
+	}
+}
+
+func TestNamesThatMayBeOneFile(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"readme", "README"}, {"docs/a", "Docs/b"}, {"caf\u00e9", "cafe\u0301"}, {"stra\u00dfe", "STRASSE"},
+		{"a", "a."}, {"a", "a\u200c"}, {"x/a", "X"},
+	} {
+		o := newOrigin(t)
+		both := o.commit(map[string]string{pair[0]: "0\n", pair[1]: "1\n"})
+		w := o.open(both, both)
+		_, err := w.Edit(t.Context(), shell("exit"), Rules{})
+		var refusal *Refusal
+		if !errors.As(err, &refusal) || !strings.Contains(refusal.Reason, "name of another file") {
+			t.Errorf("%q: %v", pair, err)
+		}
+		if _, err := os.Stat(w.files()); !errors.Is(err, fs.ErrNotExist) {
+			t.Errorf("%q: files were written", pair)
+		}
+
+		one := o.commit(map[string]string{pair[0]: "0\n"})
+		_, err = o.open(one, one).Apply(t.Context(), []byte(writtenByGit(o, pair[1], "1\n")), Rules{})
+		if !errors.As(err, &refusal) {
+			t.Errorf("%q: %v", pair, err)
+		}
+	}
+	if err := distinct(map[string]blob{"a/b": {}, "a/c": {}, "b": {}, "ab": {}}); err != nil {
+		t.Error(err)
+	}
+}
+
+// A worker whose repository is damaged must not blame the patch.
+func TestADamagedRepositoryIsNotARefusal(t *testing.T) {
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "one\n"})
+	for name, test := range map[string]struct{ step, script string }{
+		"index at the check":     {"--check", "echo bad > repo.git/index"},
+		"index before the check": {"--numstat", "echo bad > repo.git/index"},
+		"object at the check":    {"--check", "rm -f repo.git/objects/pack/*"},
+		"object before all":      {"read-tree", "rm -f repo.git/objects/pack/*"},
+		"object in the list":     {"ls-tree", `printf '100644 blob x BAD\ta\0'; exit`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := o.open(base, base)
+			fakeGit(t, `case "$*" in *" `+test.step+`"*) `+test.script+`;; esac`)
+			_, err := w.Apply(t.Context(), []byte(changeOfA), Rules{})
+			failed(t, err, "git")
+			var refusal *Refusal
+			if errors.As(err, &refusal) {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestTheEditorKeepsItsRestrictions(t *testing.T) {
+	const nobody = 65534
+	command := shell(`test "$(id -u)" = 65534`)("/")
+	given := &syscall.SysProcAttr{Credential: &syscall.Credential{Uid: nobody, Gid: nobody, NoSetGroups: true}}
+	command.SysProcAttr = given
+	// Only root may become another user. For anyone else the start has to fail,
+	// and not go on without the restriction.
+	err := runEditor(t.Context(), command, exitDelay)
+	if os.Getuid() == 0 && err != nil || os.Getuid() != 0 && !errors.Is(err, syscall.EPERM) {
+		t.Fatal(err)
+	}
+	if given.Setpgid || !command.SysProcAttr.Setpgid || command.SysProcAttr.Credential != given.Credential {
+		t.Fatalf("%+v", command.SysProcAttr)
+	}
+	for _, conflict := range []*syscall.SysProcAttr{{Setsid: true}, {Setctty: true}, {Foreground: true}, {Pgid: 1}} {
+		command := shell("exit")("")
+		command.SysProcAttr = conflict
+		failed(t, runEditor(t.Context(), command, exitDelay), "conflict")
+		if command.Process != nil {
+			t.Error("it was started")
+		}
 	}
 }
