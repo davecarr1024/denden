@@ -73,6 +73,11 @@ func (r reviewer) Ask(_ context.Context, question, _ string) (model.Answer, erro
 // landing that it asks for is a child of the same task as the reviews.
 func (o office) round(key, head string, then func(*work.Plan)) {
 	o.t.Helper()
+	o.begin(key, head, &changev1.DevelopChangeRequest{}, then)
+}
+
+func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, then func(*work.Plan)) {
+	o.t.Helper()
 	change := &reviewv1.Change{Repository: githubtest.Name, Base: o.hub.Base, Head: head}
 	step := work.Implement(develop.NextStep, "round", "1", func(ctx context.Context, t *work.Task, _ *changev1.NextStepRequest) (result work.Result[*changev1.Developed], err error) {
 		p := work.NewPlan(ctx, t)
@@ -88,8 +93,12 @@ func (o office) round(key, head string, then func(*work.Plan)) {
 		// What it returns does not matter here.
 		return result, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "done"}
 	})
-	worker := o.Worker(key, step).Start()
-	h, err := work.Submit(o.t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1000}, key, develop.NextStep, &changev1.NextStepRequest{})
+	begin := work.Implement(develop.DevelopChange, "round", "1", func(ctx context.Context, t *work.Task, _ *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
+		p := work.NewPlan(ctx, t)
+		return work.HandOff(work.Step(p, "next", develop.NextStep, &changev1.NextStepRequest{}), p.Err)
+	})
+	worker := o.Worker(key, begin, step).Start()
+	h, err := work.Submit(o.t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1000}, key, develop.DevelopChange, request)
 	if err != nil {
 		o.t.Fatal(err)
 	}
@@ -108,7 +117,7 @@ func landing(p *work.Plan, key string, in *changev1.LandChangeRequest) (*changev
 // in between.
 func (o office) land(in *changev1.LandChangeRequest, between func()) (got *changev1.Landing, err error) {
 	o.t.Helper()
-	in.Review, in.SecondOpinion = "round/review", "round/second"
+	in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
 	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
 		between()
 		got, err = landing(p, "land", in)
@@ -190,17 +199,24 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 	const (
 		unreviewed = "no reviews of this commit by two providers are recorded for the work that asks"
 	)
+	const undeveloped = "it did not begin with a request to develop a change"
 	o, in := opened(t, ordinary, "echo b >> docs/a.md")
 	commit := in.PullRequest.Head.Repository.Commit
+	o.begin("own-patch", commit, &changev1.DevelopChangeRequest{FinishedRounds: 1, LastPatch: in.Patch}, func(p *work.Plan) {
+		in.Review, in.SecondOpinion = "own-patch/next/review", "own-patch/next/second"
+		if got, err := landing(p, "land", in); err != nil || strings.Join(got.Reasons, "; ") != undeveloped {
+			t.Errorf("a patch that somebody handed in gave %v, %v", got, err)
+		}
+	})
 	o.round("elsewhere", commit, func(*work.Plan) {})
 	// Anyone may ask, and say what they like.
-	in.Review, in.SecondOpinion = "elsewhere/review", "elsewhere/second"
+	in.Review, in.SecondOpinion = "elsewhere/next/review", "elsewhere/next/second"
 	got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "anyone", publish.LandChange, in))
-	if err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
+	if err != nil || strings.Join(got.Reasons, "; ") != undeveloped+"; "+unreviewed {
 		t.Errorf("a landing that anyone asked for gave %v, %v", got, err)
 	}
 	o.round("other", o.hub.Base, func(p *work.Plan) {
-		in.Review, in.SecondOpinion = "other/review", "other/second"
+		in.Review, in.SecondOpinion = "other/next/review", "other/next/second"
 		if got, err := landing(p, "land", in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
 			t.Errorf("reviews of another commit gave %v, %v", got, err)
 		}
@@ -208,12 +224,12 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 	o.round("round", commit, func(p *work.Plan) {
 		for key, test := range map[string]struct{ first, second, want string }{
 			"none":                 {"", "", unreviewed},
-			"others":               {"elsewhere/review", "elsewhere/second", unreviewed},
-			"a-mixture":            {"round/review", "elsewhere/second", unreviewed},
-			"no-such-task":         {"round/none", "round/second", unreviewed},
-			"another-kind-of-task": {"round/prepare", "round/second", unreviewed},
-			"no-second-opinion":    {"round/review", "round/none", unreviewed},
-			"one-provider-twice":   {"round/review", "round/review", unreviewed},
+			"others":               {"elsewhere/next/review", "elsewhere/next/second", unreviewed},
+			"a-mixture":            {"round/next/review", "elsewhere/next/second", unreviewed},
+			"no-such-task":         {"round/next/none", "round/next/second", unreviewed},
+			"another-kind-of-task": {"round/next/prepare", "round/next/second", unreviewed},
+			"no-second-opinion":    {"round/next/review", "round/next/none", unreviewed},
+			"one-provider-twice":   {"round/next/review", "round/next/review", unreviewed},
 		} {
 			in.Review, in.SecondOpinion = test.first, test.second
 			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
@@ -223,7 +239,7 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 		if main := o.hub.Branches()["main"]; main != o.hub.Base {
 			t.Errorf("main moved to %s", main)
 		}
-		in.Review, in.SecondOpinion = "round/review", "round/second"
+		in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
 		if got, err := landing(p, "both", in); err != nil || got.Commit != commit {
 			t.Errorf("both reviews gave %v, %v", got, err)
 		}
@@ -241,7 +257,7 @@ func TestAPullRequestSaysWhatItsReviewersFound(t *testing.T) {
 	o.hub.Finish(head.Branch, "success")
 	in := &changev1.OpenChangeRequest{
 		Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED},
-		Review: "round/review", SecondOpinion: "round/second",
+		Review: "round/next/review", SecondOpinion: "round/next/second",
 	}
 	o.round("round", head.Repository.Commit, func(p *work.Plan) {
 		if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, in)); err != nil {
@@ -249,7 +265,7 @@ func TestAPullRequestSaysWhatItsReviewersFound(t *testing.T) {
 		}
 	})
 	_, bodies := o.hub.Pulls()
-	for _, want := range []string{"codex, in task round/review, found:\n\n- **blocking**, docs/a.md: ", "claude-code, in task round/second, found:\n\n- **should fix**, docs/a.md: "} {
+	for _, want := range []string{"codex, in task round/next/review, found:\n\n- **blocking**, docs/a.md: ", "claude-code, in task round/next/second, found:\n\n- **should fix**, docs/a.md: "} {
 		if !strings.Contains(bodies[2], want) {
 			t.Errorf("%q is not in %q", want, bodies[2])
 		}
