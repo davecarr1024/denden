@@ -70,7 +70,7 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 <h1>{{text .Shown.Id}}</h1>
 <a href="/world?id={{.Shown.Id}}">Find in the world</a>
 <p class="node {{.Shown.Sign.Look}}" id="shown"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Shown.Sign}} {{template "why" .Shown.Sign}}</p>
-{{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2><pre>{{text .Answer}}</pre></section>{{end}}
+{{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2>{{if .Paged}}<p><a class="button" href="{{decisionlink .Shown.Id}}">Answer on its page</a></p><p>Or at a terminal:</p>{{end}}<pre>{{text .Answer}}</pre></section>{{end}}
 <section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>
 {{if .Value}}<section id="value"><h2>Result</h2><pre>{{text .Value}}</pre></section>{{end}}
 <section id="attempts"><h2>Attempts</h2>

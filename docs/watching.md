@@ -14,6 +14,10 @@ Whatever glows or moves on them stands for something recorded.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   Each knowledge version that these tasks name has a shape too, once in each request.
+  A request draws at most 20 of them, the first in the order in which its tasks were submitted,
+  and its name says how many are left out. Those have no shape and no lines. While the page is
+  open, an earlier task may come to name a new version, which then takes the place of another.
+  Lines that were recorded before appear with it without a pulse.
   Lines differ for a submitted child, an input from a sibling, a handoff, a reused
   view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
   readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
@@ -30,7 +34,9 @@ Whatever glows or moves on them stands for something recorded.
   rounds, how many findings the reviewers had, and a repair or review that failed. An
   unfinished one also says what it is doing, such as writing, waiting for the check, or
   being reviewed, since when that step no longer waited for another, and why nobody works
-  on it if nobody does.
+  on it if nobody does. Each of the ten that ended last says how long it took from its
+  submission to its end, and what the attempts of all its tasks cost, in the words of a task's
+  page: the money, and for each plan what counts against the cap. Older ones leave both empty.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -40,7 +46,8 @@ Whatever glows or moves on them stands for something recorded.
   Which knowledge a task read is not recorded, so no page shows it: the map shows
   only what a task was given.
 - **A task's page** shows its place among the others of its request, its reasons, input,
-  outcome, attempts, cost, and transitions. A question shows the command that answers it.
+  outcome, attempts, cost, and transitions. A question shows the command that answers it, and
+  one with a brief also links to its own page.
   Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.

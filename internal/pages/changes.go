@@ -5,18 +5,27 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 )
 
 // askedRunes is how much of the text of a request the table of changes shows.
 const askedRunes = 100
+
+// measuredRows is how many ended requests the table of changes measures. Each
+// takes reading its history and its whole tree, at every reading of the page.
+const measuredRows = 10
 
 var stoppedWords = map[changev1.Developed_Stopped]string{
 	changev1.Developed_STOPPED_ROUND_LIMIT:     "the last round that was allowed still failed the check",
@@ -42,6 +51,9 @@ type changeRow struct {
 	Findings     string
 	// Now is what an unfinished request is doing.
 	Now []activity
+	// Took is how long an ended request took, and Cost what it used. Only the
+	// requests that ended last have them.
+	Took, Cost string
 }
 
 type changeTable struct {
@@ -57,19 +69,62 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		return page{}, err
 	}
 	content := changeTable{More: len(listed.Tasks) > tableRows}
+	// The latest changed come first, so the first ended ones are those that
+	// ended last.
+	ended := 0
 	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
 		if t.Contract != develop.DevelopChange.Name {
 			continue
 		}
 		row := changeOf(t, listed.ReadAt.AsTime())
 		if !task.Final(t.State) {
-			if row.Now, err = p.doing(ctx, t.Id); err != nil {
-				return page{}, err
-			}
+			row.Now, err = p.doing(ctx, t.Id)
+		} else if ended < measuredRows {
+			ended++
+			row.Took, row.Cost, err = p.measure(ctx, t)
+		}
+		if err != nil {
+			return page{}, err
 		}
 		content.Rows = append(content.Rows, row)
 	}
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
+}
+
+// measure says how long an ended request took, from its submission to the
+// transition that ended it, and what the attempts of all its tasks cost, in the
+// words of a task's page.
+func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, error) {
+	tasks := []*taskv1.Task{root}
+	// Only an attempt can submit a child, so a request that no worker ever took
+	// has no other tasks to read.
+	if len(root.Attempts) > 0 {
+		listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
+		if err != nil {
+			return "", "", err
+		}
+		tasks = listed.Tasks
+	}
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+	if err != nil {
+		return "", "", err
+	}
+	whole := &taskv1.Task{}
+	for _, t := range tasks {
+		whole.Attempts = append(whole.Attempts, t.Attempts...)
+	}
+	used := cost(whole)
+	// The sum names no contract, so ask the tasks whether they may cost money.
+	if used == "" && slices.ContainsFunc(tasks, show.MaySpend) {
+		used = show.Cost(whole)
+	}
+	var ended *timestamppb.Timestamp
+	for _, change := range history.Msg.Transitions {
+		if change.Task == root.Id && task.Final(change.To) {
+			ended = change.At
+		}
+	}
+	return span(root.SubmittedAt, ended), used, nil
 }
 
 func changeOf(t *taskv1.Task, readAt time.Time) changeRow {

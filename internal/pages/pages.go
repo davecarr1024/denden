@@ -156,6 +156,8 @@ type node struct {
 	// Given and Stored are the knowledge that its input names, and that it
 	// returned. Only the map asks for them.
 	Given, Stored []*known
+	// Undrawn are the versions, of either sort, that the map has no shape for.
+	Undrawn []string
 }
 
 // request is a root task with everything below it.
@@ -171,6 +173,8 @@ type request struct {
 	All []*node
 	// Known is the knowledge that they name. Only the map asks for it.
 	Known []*known
+	// LeftOut counts the versions that they name beyond those in Known.
+	LeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
 	counts
@@ -363,6 +367,8 @@ type taskPage struct {
 	Input  string
 	Value  string
 	Answer string
+	// Paged says that the question has a page on which it can be answered too.
+	Paged  bool
 	Events []*taskv1.Transition
 }
 
@@ -391,6 +397,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 	}
 	if shown.Sign.Look == "asks" {
 		content.Answer = fmt.Sprintf("%s answer %s '{...}'   # %s", p.command, id, show.AnswerForm(shown.Task))
+		_, content.Paged = questionOf(shown.Task)
 	}
 	for _, change := range history.Msg.Transitions {
 		if change.At.AsTime().After(listed.ReadAt.AsTime()) {
@@ -444,13 +451,16 @@ func link(id string) string { return "/task?id=" + url.QueryEscape(id) }
 
 func clock(t *timestamppb.Timestamp) string { return t.AsTime().Format(time.RFC3339) }
 
-// took says how long an attempt ran, to the second. It says nothing without
-// both a start and an end, or if the clocks that gave them put the end first.
-func took(a *taskv1.Attempt) string {
-	if a.StartedAt == nil || a.EndedAt == nil {
+// took says how long an attempt ran.
+func took(a *taskv1.Attempt) string { return span(a.StartedAt, a.EndedAt) }
+
+// span says how long it was from a start to an end, to the second. It says
+// nothing without both, or if the clocks that gave them put the end first.
+func span(start, end *timestamppb.Timestamp) string {
+	if start == nil || end == nil {
 		return ""
 	}
-	d := a.EndedAt.AsTime().Sub(a.StartedAt.AsTime())
+	d := end.AsTime().Sub(start.AsTime())
 	if d < 0 {
 		return ""
 	}

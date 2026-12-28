@@ -14,6 +14,10 @@ import (
 	"github.com/davecarr1024/denden/internal/task"
 )
 
+// mostKnown is how many versions of knowledge the map draws in each request, so
+// that a task that names very many does not make the map unreadable.
+const mostKnown = 20
+
 // known is a version of a knowledge item that tasks of a request name.
 type known struct {
 	*knowledgev1.Ref
@@ -24,6 +28,8 @@ type known struct {
 	Beside string
 	// Order is its place among the tasks and items of the request.
 	Order int
+	// Drawn says that it is within the limit, so that the map has a shape for it.
+	Drawn bool
 }
 
 // Kind is the first part of the name of the item, which tells apart what is known
@@ -39,38 +45,51 @@ func (k *known) Kind() string {
 // findKnown finds the knowledge that a request names, from what is recorded of
 // its tasks alone. A task was given each version that its complete input names.
 // It stored each other version that its value names, if its contract permits
-// that. A value of a type that this program lacks names nothing.
+// that. A value of a type that this program lacks names nothing. Only the first
+// versions, in the order of the tasks that name them, are drawn. The others are
+// counted, and each task only notes which of them it was given or stored. One
+// may be drawn at a later reading, and what was recorded before is not news.
 func (r *request) findKnown() {
 	seen := map[string]*known{}
 	order := 0
 	next := func() int { order++; return order - 1 }
 	add := func(ref *knowledgev1.Ref, beside string) *known {
 		id := fmt.Sprintf("known:%s:%s@%d", r.ID, ref.Item, ref.Version)
-		if seen[id] == nil {
-			seen[id] = &known{Ref: ref, ID: id, Beside: beside, Order: next()}
-			r.Known = append(r.Known, seen[id])
+		k, named := seen[id]
+		if !named {
+			k = &known{Ref: ref, ID: id}
+			if len(r.Known) < mostKnown {
+				k.Drawn, k.Beside, k.Order = true, beside, next()
+				r.Known = append(r.Known, k)
+			} else {
+				r.LeftOut++
+			}
+			seen[id] = k
 		}
-		return seen[id]
+		return k
 	}
 	for _, n := range r.All {
 		given := map[*known]bool{}
-		for _, ref := range refs(n.CompleteInput) {
-			k := add(ref, task.Owner(n.Id))
-			if !given[k] {
-				n.Given = append(n.Given, k)
+		// join records once that the task was given or stored a version.
+		join := func(k *known, lines *[]*known) {
+			switch {
+			case given[k]:
+			case k.Drawn:
+				*lines = append(*lines, k)
+			default:
+				n.Undrawn = append(n.Undrawn, k.ID)
 			}
 			given[k] = true
+		}
+		for _, ref := range refs(n.CompleteInput) {
+			join(add(ref, task.Owner(n.Id)), &n.Given)
 		}
 		n.Order = next()
 		if n.HandedOffTo != "" || !show.MayStore(n.Task) {
 			continue // Its value is that of another task, or only repeats what it was told.
 		}
 		for _, ref := range refs(n.Outcome.GetValue()) {
-			k := add(ref, n.Id)
-			if !given[k] {
-				n.Stored = append(n.Stored, k)
-			}
-			given[k] = true
+			join(add(ref, n.Id), &n.Stored)
 		}
 	}
 }
