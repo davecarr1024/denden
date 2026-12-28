@@ -85,8 +85,10 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 		return errors.New("the pull request is for another head")
 	case passed && out.Reviewed == nil && !in.GetWithoutReview():
 		return errors.New("a head that passed must be reviewed, or it must say why it was not")
-	case passed && out.Landing == nil:
-		return errors.New("it must say whether the head was landed")
+	case passed != (out.Landing != nil):
+		return errors.New("it must say whether a head that passed was landed")
+	case passed && (out.Landing.Commit == "") != (len(out.Landing.Reasons) > 0):
+		return errors.New("a head is landed, or there are reasons why not")
 	case out.Landing.GetCommit() != "" && out.Landing.Commit != head.GetRepository().GetCommit():
 		return errors.New("another commit than the head was landed")
 	case !passed && out.GetStopped() == changev1.Developed_STOPPED_UNSPECIFIED:
@@ -208,7 +210,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		}
 		end.Reviewed, end.End = reviewed, &changev1.Developed_PullRequest{PullRequest: pull}
 		land := work.Step(p, "land", publish.LandChange, &changev1.LandChangeRequest{
-			Patch: in.Patch, Checked: in.Checked, PullRequest: pull,
+			Patch: in.Patch, PullRequest: pull,
 			Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
 		})
 		end.Landing, err = work.Outcome(p, land)

@@ -15,7 +15,7 @@ import (
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
-	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/publish"
@@ -28,7 +28,7 @@ import (
 const ordinary = `{"landing": {"by": "denden", "ordinary": ["docs/", "internal/"]}}`
 
 // opened starts with a project that has a setting, and brings a change to an open
-// pull request that nothing keeps from being landed but, perhaps, the setting.
+// pull request.
 func opened(t *testing.T, setting, command string, mayChange ...string) (office, *changev1.LandChangeRequest) {
 	t.Helper()
 	files := map[string]string{"docs/a.md": "a\n", "docs/roadmap.md": "r\n", "internal/publish/a.go": "package publish\n"}
@@ -43,19 +43,16 @@ func opened(t *testing.T, setting, command string, mayChange ...string) (office,
 		t.Fatal(err)
 	}
 	o.hub.Finish(head.Branch, "success")
-	checked := &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}
-	pull, err := worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: patch, Checked: checked}))
+	pull, err := worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange, &changev1.OpenChangeRequest{
+		Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED},
+	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	o.hub.LetIn()
-	in := &changev1.LandChangeRequest{Patch: patch, Checked: checked, PullRequest: pull}
 	o.Worker("first", review.Implementations(reviewer("codex/a"), "plan", review.Repositories{Local: o.hub.Repositories})...).Start()
 	o.Worker("second", review.Second(reviewer("claude-code/b"), "plan")).Start()
-	in.Review, in.SecondOpinion = o.review("reviews", &reviewv1.Change{
-		Repository: githubtest.Name, Base: o.hub.Base, Head: head.Repository.Commit,
-	})
-	return o, in
+	return o, &changev1.LandChangeRequest{Patch: patch, PullRequest: pull}
 }
 
 // reviewer finds nothing that is blocking, unless the change says "bad".
@@ -72,96 +69,113 @@ func (r reviewer) Ask(_ context.Context, question, _ string) (model.Answer, erro
 	return model.Answer{Output: []byte(`{"findings": [{"rank": "` + rank + `", "file": "docs/a.md", "problem": "p"}]}`), Usage: &taskv1.Usage{}}, nil
 }
 
-// review has a change reviewed twice, by the children of one task as in the loop,
-// and returns the two tasks.
-func (o office) review(key string, change *reviewv1.Change) (first, second string) {
+// round stands in for the step that has a head reviewed twice, and then goes on. A
+// landing that it asks for is a child of the same task as the reviews.
+func (o office) round(key, head string, then func(land func(key string, in *changev1.LandChangeRequest) (*changev1.Landing, error))) {
 	o.t.Helper()
-	reviews := work.Implement(worktest.Study, "loop", "1", func(ctx context.Context, t *work.Task, _ *testingv1.StudyRequest) (work.Result[*testingv1.Note], error) {
+	change := &reviewv1.Change{Repository: githubtest.Name, Base: o.hub.Base, Head: head}
+	step := work.Implement(develop.NextStep, "round", "1", func(ctx context.Context, t *work.Task, _ *changev1.NextStepRequest) (result work.Result[*changev1.Developed], err error) {
 		p := work.NewPlan(ctx, t)
-		one := work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change})
 		material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
-		two := work.Step(p, "second", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
-		_, oneErr := work.Outcome(p, one)
-		_, twoErr := work.Outcome(p, two)
-		if err := errors.Join(oneErr, twoErr); err != nil {
-			return work.Result[*testingv1.Note]{}, err
+		first := work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change})
+		second := work.Step(p, "second", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
+		_, firstErr := work.Outcome(p, first)
+		_, secondErr := work.Outcome(p, second)
+		if err := errors.Join(firstErr, secondErr); err != nil {
+			return result, err
 		}
-		return work.Return(worktest.Note("done"))
+		then(func(key string, in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+			return work.Outcome(p, work.Step(p, key, publish.LandChange, in))
+		})
+		// What it returns does not matter here.
+		return result, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "done"}
 	})
-	loop := o.Worker(key, reviews).Start()
-	h, err := work.Submit(o.t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1000}, key, worktest.Study, &testingv1.StudyRequest{})
+	worker := o.Worker(key, step).Start()
+	h, err := work.Submit(o.t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1000}, key, develop.NextStep, &changev1.NextStepRequest{})
 	if err != nil {
 		o.t.Fatal(err)
 	}
-	o.ExpectNote(h, "done")
-	loop.Stop()
-	loop.Wait()
-	return key + "/review", key + "/second"
+	if _, err := worktest.Await(o.Office, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
+		o.t.Fatal(err)
+	}
+	worker.Stop()
+	worker.Wait()
 }
 
-func (o office) land(key string, in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+// land has the change reviewed, and then asks for its landing after what may happen
+// in between.
+func (o office) land(in *changev1.LandChangeRequest, between func()) (landing *changev1.Landing, err error) {
 	o.t.Helper()
-	return worktest.Await(o.Office, worktest.Ask(o.Office, key, publish.LandChange, in))
+	in.Review, in.SecondOpinion = "round/review", "round/second"
+	o.round("round", in.PullRequest.Head.Repository.Commit, func(land func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {
+		between()
+		landing, err = land("land", in)
+	})
+	return landing, err
 }
 
 func TestAnOrdinaryChangeLandsAsTheCommitThatWasChecked(t *testing.T) {
 	t.Parallel()
-	o, in := opened(t, ordinary, "echo b >> docs/a.md")
-	commit := in.Checked.Head.Repository.Commit
-	// The answer that main moved is lost, so another attempt has to see it.
-	o.hub.LoseAnswers(1)
-	got, err := o.land("land", in)
-	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit {
-		t.Fatalf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
-	}
-	// Later changes on main do not make it look as if it had not landed.
-	o.hub.Commit("docs/a.md", "c\n")
-	if got, err := o.land("again", in); err != nil || got.Commit != commit {
-		t.Errorf("asking again gave %v, %v", got, err)
+	for name, lost := range map[string]int{"at once": 0, "though the answer is lost": 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, ordinary, "echo b >> docs/a.md")
+			commit := in.PullRequest.Head.Repository.Commit
+			got, err := o.land(in, func() { o.hub.LoseAnswers(lost) })
+			if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit {
+				t.Errorf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
+			}
+		})
 	}
 }
 
 func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 	t.Parallel()
-	const edit = "echo b >> docs/a.md"
-	leave := func(office, *changev1.LandChangeRequest) {}
-	pull := func(change func(*github.Pull)) func(office, *changev1.LandChangeRequest) {
-		return func(o office, _ *changev1.LandChangeRequest) { o.hub.ChangePull(1, change) }
+	const (
+		edit    = "echo b >> docs/a.md"
+		unready = "the pull request is not open and ready to bring this commit to main"
+		blocked = "a reviewer found something that is blocking"
+	)
+	leave := func(office) {}
+	pull := func(change func(*github.Pull)) func(office) {
+		return func(o office) { o.hub.ChangePull(1, change) }
 	}
 	for name, test := range map[string]struct {
 		setting, command string
 		mayChange        []string
-		change           func(office, *changev1.LandChangeRequest)
+		between          func(office)
 		want             string
 	}{
 		"no setting":                {"", edit, nil, leave, "the project has no .denden/project.json"},
+		"no valid setting":          {`{}`, edit, nil, leave, ".denden/project.json is not a valid setting"},
 		"a person lands":            {`{"landing": {"by": "person", "ordinary": ["docs/a.md"]}}`, edit, nil, leave, "the project has a person land every change"},
-		"nobody is named":           {`{}`, edit, nil, leave, `.denden/project.json cannot be read: "" cannot land a change`},
-		"an unknown word":           {`{"land": {}}`, edit, nil, leave, `.denden/project.json cannot be read: json: unknown field "land"`},
-		"two settings":              {ordinary + `{}`, edit, nil, leave, ".denden/project.json cannot be read: something follows the setting"},
 		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a change to cmd/x is not ordinary"},
-		"part of a name":            {strings.Replace(ordinary, "docs/", "docs/a", 1), edit, nil, leave, "a change to docs/a.md is not ordinary"},
 		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a change to internal/publish/a.go is not ordinary"},
-		"main moved":                {ordinary, edit, nil, func(o office, _ *changev1.LandChangeRequest) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
-		"a closed one":              {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), "the pull request is not open and ready at this commit"},
-		"a draft":                   {ordinary, edit, nil, pull(func(p *github.Pull) { p.Draft = true }), "the pull request is not open and ready at this commit"},
-		"another commit":            {ordinary, edit, nil, pull(func(p *github.Pull) { p.Head.SHA = "other" }), "the pull request is not open and ready at this commit"},
-		"the first review blocks":   {ordinary, "echo bad codex/a >> docs/a.md", nil, leave, "a reviewer found something that is blocking"},
-		"the second opinion blocks": {ordinary, "echo bad claude-code/b >> docs/a.md", nil, leave, "a reviewer found something that is blocking"},
-		"what tells reviewers":      {ordinary, edit + "; echo b >> docs/design.md", nil, leave, "a change to docs/design.md is not ordinary"},
-		"a second run that failed": {ordinary, edit, nil, func(o office, in *changev1.LandChangeRequest) {
-			if err := o.hub.Client().CreateBranch(t.Context(), "presubmit/other", in.Checked.Head.Repository.Commit); err != nil {
-				t.Error(err)
+		"main moved":                {ordinary, edit, nil, func(o office) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
+		"main is open to all":       {ordinary, edit, nil, func(o office) { o.hub.Unguard(true) }, "no ruleset restricts updates of main"},
+		"a closed pull request":     {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), unready},
+		"a draft":                   {ordinary, edit, nil, pull(func(p *github.Pull) { p.Draft = true }), unready},
+		"another commit":            {ordinary, edit, nil, pull(func(p *github.Pull) { p.Head.SHA = "other" }), unready},
+		"another branch":            {ordinary, edit, nil, pull(func(p *github.Pull) { p.Base.Ref = "other" }), unready},
+		"the first review blocks":   {ordinary, "echo bad codex/a >> docs/a.md", nil, leave, blocked},
+		"the second opinion blocks": {ordinary, "echo bad claude-code/b >> docs/a.md", nil, leave, blocked},
+		"a second run that failed": {ordinary, edit, nil, func(o office) {
+			branches := o.hub.Branches()
+			for name, commit := range branches {
+				if strings.HasPrefix(name, "presubmit/") {
+					if err := o.hub.Client().CreateBranch(t.Context(), "presubmit/other", commit); err != nil {
+						t.Error(err)
+					}
+				}
 			}
 			o.hub.Finish("presubmit/other", "failure")
-		}, "a run on GitHub for this commit did not succeed"},
+		}, "GitHub's check has not passed every time that it ran on this commit"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			o, in := opened(t, test.setting, test.command, test.mayChange...)
-			test.change(o, in)
-			main := o.hub.Branches()["main"]
-			got, err := o.land("land", in)
+			var main string
+			got, err := o.land(in, func() { test.between(o); main = o.hub.Branches()["main"] })
 			if err != nil || got.Commit != "" || strings.Join(got.Reasons, "; ") != test.want || o.hub.Branches()["main"] != main {
 				t.Errorf("got %v, %v, want main left alone because %q", got, err, test.want)
 			}
@@ -169,45 +183,55 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 	}
 }
 
-func TestOnlyReviewsOnRecordCount(t *testing.T) {
+func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 	t.Parallel()
+	const (
+		stranger   = "it was not asked for by the work that had this commit reviewed"
+		unreviewed = "no reviews of this commit by two providers are recorded"
+	)
 	o, in := opened(t, ordinary, "echo b >> docs/a.md")
-	first, second := in.Review, in.SecondOpinion
-	otherFirst, otherSecond := o.review("others", &reviewv1.Change{Repository: githubtest.Name, Base: o.hub.Base, Head: o.hub.Base})
-	// Anyone may ask for a second opinion, on whatever they say the change is.
-	madeUp, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1000}, "made-up", review.SecondOpinion,
-		&reviewv1.SecondOpinionRequest{Material: &reviewv1.Material{Files: []*reviewv1.File{{Path: "docs/a.md"}}}})
-	if err != nil {
-		t.Fatal(err)
+	commit := in.PullRequest.Head.Repository.Commit
+	o.round("elsewhere", commit, func(func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {})
+	// Anyone may ask, and say what they like.
+	in.Review, in.SecondOpinion = "elsewhere/review", "elsewhere/second"
+	got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "anyone", publish.LandChange, in))
+	if err != nil || strings.Join(got.Reasons, "; ") != stranger {
+		t.Errorf("a landing that anyone asked for gave %v, %v", got, err)
 	}
-	if _, err := worktest.Await(o.Office, madeUp); err != nil {
-		t.Fatal(err)
-	}
-	for name, test := range map[string]struct{ first, second string }{
-		"none":                    {"", ""},
-		"no-such-task":            {"none", second},
-		"another-kind-of-task":    {"publish", second},
-		"no-second-opinion":       {first, ""},
-		"one-provider-twice":      {first, first},
-		"a-review-of-another":     {otherFirst, second},
-		"an-opinion-on-another":   {first, otherSecond},
-		"an-opinion-on-a-fiction": {first, madeUp.ID},
-	} {
-		in.Review, in.SecondOpinion = test.first, test.second
-		got, err := o.land(name, in)
-		if err != nil || len(got.Reasons) != 1 || got.Reasons[0] != "no reviews of this commit by two providers are recorded" || o.hub.Branches()["main"] != o.hub.Base {
-			t.Errorf("%s: got %v, %v", name, got, err)
+	o.round("other", o.hub.Base, func(land func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {
+		in.Review, in.SecondOpinion = "other/review", "other/second"
+		if got, err := land("land", in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
+			t.Errorf("reviews of another commit gave %v, %v", got, err)
 		}
-	}
-	in.Review, in.SecondOpinion = first, second
-	if got, err := o.land("both", in); err != nil || got.Commit == "" {
-		t.Errorf("with both reviews it gave %v, %v", got, err)
-	}
+	})
+	o.round("round", commit, func(land func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {
+		for key, test := range map[string]struct{ first, second, want string }{
+			"none":                 {"", "", stranger},
+			"others":               {"elsewhere/review", "elsewhere/second", stranger},
+			"a-mixture":            {"round/review", "elsewhere/second", stranger},
+			"no-such-task":         {"round/none", "round/second", unreviewed},
+			"another-kind-of-task": {"round/prepare", "round/second", unreviewed},
+			"no-second-opinion":    {"round/review", "round/none", unreviewed},
+			"one-provider-twice":   {"round/review", "round/review", unreviewed},
+		} {
+			in.Review, in.SecondOpinion = test.first, test.second
+			if got, err := land(key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
+				t.Errorf("%s gave %v, %v, want %q", key, got, err, test.want)
+			}
+		}
+		if main := o.hub.Branches()["main"]; main != o.hub.Base {
+			t.Errorf("main moved to %s", main)
+		}
+		in.Review, in.SecondOpinion = "round/review", "round/second"
+		if got, err := land("both", in); err != nil || got.Commit != commit {
+			t.Errorf("both reviews gave %v, %v", got, err)
+		}
+	})
 }
 
 func TestALandingMustFitItsRequest(t *testing.T) {
 	t.Parallel()
-	in := &changev1.LandChangeRequest{Checked: &changev1.Checked{Head: &changev1.Head{Repository: &changev1.Repository{Commit: "a"}}}}
+	in := &changev1.LandChangeRequest{PullRequest: &changev1.PullRequest{Head: &changev1.Head{Repository: &changev1.Repository{Commit: "a"}}}}
 	for name, test := range map[string]struct {
 		out  *changev1.Landing
 		want string
@@ -233,12 +257,14 @@ func TestALandingMustFitItsRequest(t *testing.T) {
 func TestGitHubHasTheLastWordOnLanding(t *testing.T) {
 	t.Parallel()
 	o, in := opened(t, ordinary, "echo b >> docs/a.md")
-	other := publishingWith(t, o, before(func(r *http.Request) {
+	client := o.hub.Client()
+	client.HTTP = &http.Client{Transport: before(func(r *http.Request) {
 		if r.Method == http.MethodPatch {
 			o.hub.Commit("docs/a.md", "c\n") // main moves at the last moment.
 		}
-	}))
-	got, err := other.land("land", in)
+	})}
+	o.replace(client, o.Tasks)
+	got, err := o.land(in, func() {})
 	if err != nil || len(got.Reasons) != 1 || !strings.Contains(got.Reasons[0], "rule violations") {
 		t.Errorf("got %v, %v, want what GitHub said", got, err)
 	}
@@ -253,59 +279,57 @@ func (forgetful) Get(context.Context, *connect.Request[taskv1.GetRequest]) (*con
 	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no answer"))
 }
 
-func TestLandingFailsIfItCannotReadTheReviewsOrTheSetting(t *testing.T) {
+func TestLandingFailsIfItCannotLook(t *testing.T) {
 	t.Parallel()
+	moved := func(o office) { o.hub.Commit("docs/a.md", "c\n") }
+	leave := func(office) {}
 	for name, test := range map[string]struct {
+		broken  failing
 		setting string
-		tasks   func(taskv1connect.TaskServiceClient) taskv1connect.TaskServiceClient
+		between func(office)
 	}{
-		"the reviews": {ordinary, func(c taskv1connect.TaskServiceClient) taskv1connect.TaskServiceClient { return forgetful{c} }},
-		"the setting": {ordinary + strings.Repeat(" ", 64<<10), func(c taskv1connect.TaskServiceClient) taskv1connect.TaskServiceClient { return c }},
+		"main":             {failing{method: "GET", path: "/git/ref/heads/main"}, ordinary, leave},
+		"how main moved":   {failing{method: "GET", path: "/compare/"}, ordinary, moved},
+		"the pull request": {failing{method: "GET", path: "/pulls/"}, ordinary, leave},
+		"the runs":         {failing{method: "GET", path: "/actions/runs"}, ordinary, leave},
+		"moving main":      {failing{method: "PATCH", path: "/git/refs/"}, ordinary, leave},
+		"the setting":      {failing{}, ordinary + strings.Repeat(" ", 64<<10), leave},
+		"the reviews":      {failing{}, ordinary, leave},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			o, in := opened(t, test.setting, "echo b >> docs/a.md")
-			o.first.Stop()
-			o.first.Wait()
-			o.Worker("other", publish.Publisher{Hub: o.hub.Client(), Tasks: test.tasks(o.Tasks), Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
-			if got, err := o.land("land", in); err == nil {
+			client := o.hub.Client()
+			test.broken.under = http.DefaultTransport
+			client.HTTP = &http.Client{Transport: test.broken}
+			tasks := taskv1connect.TaskServiceClient(o.Tasks)
+			if name == "the reviews" {
+				tasks = forgetful{tasks}
+			}
+			o.replace(client, tasks)
+			if got, err := o.land(in, func() { test.between(o) }); err == nil {
 				t.Errorf("got %v", got)
 			}
 		})
 	}
 }
 
-func TestLandingFailsIfItCannotLook(t *testing.T) {
+func TestALandingForAnotherPatchIsRefused(t *testing.T) {
 	t.Parallel()
-	for name, broken := range map[string]failing{
-		"main":             {method: "GET", path: "/git/ref/heads/main"},
-		"how main moved":   {method: "GET", path: "/compare/"},
-		"the pull request": {method: "GET", path: "/pulls/"},
-		"the runs":         {method: "GET", path: "/actions/runs"},
-		"moving main":      {method: "PATCH", path: "/git/refs/"},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			broken.under = http.DefaultTransport
-			o, in := opened(t, ordinary, "echo b >> docs/a.md")
-			if name == "how main moved" {
-				o.hub.Commit("docs/a.md", "c\n")
-			}
-			if got, err := publishingWith(t, o, broken).land("land", in); err == nil {
-				t.Errorf("got %v", got)
-			}
-		})
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	in.Patch = o.patch("echo c >> docs/a.md")
+	_, other := worktest.Await(o.Office, worktest.Ask(o.Office, "other", publish.LandChange, in))
+	in.Patch = o.patch("true")
+	_, empty := worktest.Await(o.Office, worktest.Ask(o.Office, "empty", publish.LandChange, in))
+	if other == nil || !strings.Contains(other.Error(), "not for this patch's head") || empty == nil {
+		t.Errorf("got %v and %v", other, empty)
 	}
 }
 
-// publishingWith starts a second publisher for the same repository, whose requests
-// go through the given transport.
-func publishingWith(t *testing.T, o office, transport http.RoundTripper) office {
-	t.Helper()
-	client := o.hub.Client()
-	client.HTTP = &http.Client{Transport: transport}
+// replace puts another publisher in the place of the first.
+func (o office) replace(hub github.Client, tasks taskv1connect.TaskServiceClient) {
+	o.t.Helper()
 	o.first.Stop()
 	o.first.Wait()
-	o.Worker("other", publish.Publisher{Hub: client, Tasks: o.Tasks, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
-	return o
+	o.Worker("other", publish.Publisher{Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
 }

@@ -206,12 +206,11 @@ message PullRequest {
 
 message LandChangeRequest {
   Patch patch = 1;
-  // The verdict on the head that was published for this patch.
-  Checked checked = 2;
-  PullRequest pull_request = 3;
-  // The tasks that reviewed the head. They are looked up and not believed.
-  string review = 4;
-  string second_opinion = 5;
+  // The pull request that was opened for this patch.
+  PullRequest pull_request = 2;
+  // The tasks that reviewed its head. They are looked up and not believed.
+  string review = 3;
+  string second_opinion = 4;
 }
 
 // Landing is what came of asking to land a change.

@@ -45,20 +45,25 @@ type Verdict struct {
 	URL string
 }
 
+// checkRuns lists the runs of the check on a commit.
+func checkRuns(ctx context.Context, hub github.Client, commit string) ([]github.Run, error) {
+	runs, err := hub.Runs(ctx, commit)
+	return slices.DeleteFunc(runs, func(run github.Run) bool {
+		path, _, _ := strings.Cut(run.Path, "@")
+		return path != workflow
+	}), err
+}
+
 // Check looks once at the check of a head that is on its first check branch. It
 // returns nothing while there is no verdict yet. A run that ended without
 // judging the change, such as a cancelled one, is started again a bounded number
 // of times, as is one that GitHub did not start in a while. Looking again is
 // always safe.
 func Check(ctx context.Context, hub github.Client, commit string, now time.Time) (*Verdict, error) {
-	runs, err := hub.Runs(ctx, commit)
+	runs, err := checkRuns(ctx, hub, commit)
 	if err != nil {
 		return nil, err
 	}
-	runs = slices.DeleteFunc(runs, func(run github.Run) bool {
-		path, _, _ := strings.Cut(run.Path, "@")
-		return path != workflow
-	})
 	// A success counts, whichever branch started it.
 	for _, run := range runs {
 		if run.Status == "completed" && run.Conclusion == "success" {

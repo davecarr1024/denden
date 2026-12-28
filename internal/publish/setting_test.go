@@ -1,0 +1,35 @@
+package publish
+
+import "testing"
+
+func TestWhatIsASetting(t *testing.T) {
+	const good = `{"landing": {"by": "denden", "ordinary": ["docs/"]}}`
+	for text, want := range map[string]bool{
+		good:                            true,
+		`{"landing": {"by": "person"}}`: true,
+		`{"landing": {"by": "robot"}}`:  false,
+		`{"land": {}}`:                  false,
+		`{}`:                            false,
+		"":                              false,
+		good + good:                     false,
+	} {
+		if _, valid := parseSetting(text); valid != want {
+			t.Errorf("%s is valid: %t, want %t", text, valid, want)
+		}
+	}
+}
+
+func TestWhatIsOrdinary(t *testing.T) {
+	var s setting
+	s.Landing.Ordinary = []string{"docs/", "internal/", "README.md", "cm"}
+	for name, want := range map[string]bool{
+		"docs/a.md": true, "internal/pages/a.go": true, "README.md": true,
+		"README.md.go": false, "cmd/a.go": false, "other/docs/a.md": false,
+		// Whatever the setting lists, these are not.
+		"docs/design.md": false, "internal/publish/land.go": false, "internal/task/task.go": false, "internal/authority/a.go": false,
+	} {
+		if s.ordinary(name) != want {
+			t.Errorf("%s is ordinary: %t, want %t", name, !want, want)
+		}
+	}
+}

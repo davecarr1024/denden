@@ -234,34 +234,27 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	return work.Return(checked)
 }
 
-// passed makes the commit of a patch, and refuses one that did not pass the check.
-func (p Publisher) passed(ctx context.Context, patch *changev1.Patch, claimed *changev1.Checked) (commit, *Verdict, error) {
-	made, err := p.make(ctx, patch)
-	if err != nil {
-		return commit{}, nil, err
-	}
-	var verdict *Verdict
-	if claimed.GetResult() != changev1.Checked_RESULT_PASSED || !proto.Equal(claimed.GetHead(), p.head(made)) {
-		err = failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
-	} else if verdict, err = p.verdict(ctx, made.id); err == nil && (verdict == nil || !verdict.Passed) {
-		// The input could say anything, so GitHub was asked.
-		err = failure(taskv1.Reason_REASON_NOT_PERMITTED, "the head %s has not passed GitHub's check", made.id)
-	}
-	if err != nil {
-		return commit{}, nil, errors.Join(err, made.files.Close())
-	}
-	return made, verdict, nil
-}
-
 func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (result work.Result[*changev1.PullRequest], err error) {
 	if err := p.guarded(ctx); err != nil {
 		return result, err
 	}
-	made, verdict, err := p.passed(ctx, in.GetPatch(), in.GetChecked())
+	made, err := p.make(ctx, in.GetPatch())
 	if err != nil {
 		return result, err
 	}
 	defer func() { err = errors.Join(err, made.files.Close()) }()
+	head := p.head(made)
+	if claimed := in.GetChecked(); claimed.GetResult() != changev1.Checked_RESULT_PASSED || !proto.Equal(claimed.GetHead(), head) {
+		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
+	}
+	// The input could say anything, so GitHub is asked.
+	verdict, err := p.verdict(ctx, made.id)
+	if err != nil {
+		return result, err
+	}
+	if verdict == nil || !verdict.Passed {
+		return result, failure(taskv1.Reason_REASON_NOT_PERMITTED, "the head %s has not passed GitHub's check", made.id)
+	}
 	branch := "denden/" + made.id[:12]
 	pull, found, err := p.Hub.OpenPull(ctx, branch, mainBranch)
 	if err == nil && !found {
@@ -277,7 +270,7 @@ func (p Publisher) open(ctx context.Context, _ *work.Task, in *changev1.OpenChan
 	if pull.Head.SHA != made.id {
 		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the pull request %s is at %s, not at the checked commit %s", pull.URL, pull.Head.SHA, made.id)
 	}
-	return work.Return(&changev1.PullRequest{Number: int32(pull.Number), Url: pull.URL, Head: p.head(made)})
+	return work.Return(&changev1.PullRequest{Number: int32(pull.Number), Url: pull.URL, Head: head})
 }
 
 // added returns the lines that a patch adds, without their signs. What the base

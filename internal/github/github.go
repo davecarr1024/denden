@@ -76,8 +76,10 @@ type Pull struct {
 	Head   struct {
 		SHA string `json:"sha"`
 	} `json:"head"`
-	// Base is where main was when the pull request was last open.
+	// Base is the branch that it proposes to change, and where that was when the pull
+	// request was last open.
 	Base struct {
+		Ref string `json:"ref"`
 		SHA string `json:"sha"`
 	} `json:"base"`
 }
@@ -178,9 +180,13 @@ func (c Client) BranchMade(ctx context.Context, name string) (time.Time, bool, e
 // Runs lists the runs of workflows for a commit.
 func (c Client) Runs(ctx context.Context, commit string) ([]Run, error) {
 	var answer struct {
-		Runs []Run `json:"workflow_runs"`
+		Total int   `json:"total_count"`
+		Runs  []Run `json:"workflow_runs"`
 	}
 	err := c.call(ctx, http.MethodGet, "/actions/runs?per_page=100&head_sha="+url.QueryEscape(commit), nil, &answer)
+	if answer.Total > len(answer.Runs) {
+		err = fmt.Errorf("GitHub has %d runs for %s and showed only %d", answer.Total, commit, len(answer.Runs))
+	}
 	return answer.Runs, err
 }
 

@@ -408,7 +408,7 @@ func TestAWorkerThatStopsDuringACheckLosesNoPaidWork(t *testing.T) {
 func TestTheOpenedHeadIsAskedToBeLandedWithItsReview(t *testing.T) {
 	found := []*reviewv1.Finding{finding(reviewv1.Rank_RANK_MINOR, "ugly")}
 	land := func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
-		head := in.Checked.Head.Repository.Commit
+		head := in.PullRequest.Head.Repository.Commit
 		if in.PullRequest.Number != 7 || full(text(in.Patch)) != head || in.Review != "change/next/review" || in.SecondOpinion != "change/next/second-opinion" {
 			return nil, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		}
@@ -531,7 +531,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		want   string
 	}{
 		"passed":                     {func(*changev1.Developed) {}, ""},
-		"stopped":                    {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, stop }, ""},
+		"stopped":                    {func(d *changev1.Developed) { d.Checked.Result, d.End, d.Landing = failed, stop, nil }, ""},
 		"another repository":         {func(d *changev1.Developed) { d.Checked.Head.Repository.Name = "o/other" }, "not for this repository"},
 		"another base":               {func(d *changev1.Developed) { d.Checked.Head.Base = "other" }, "not for this repository"},
 		"no more rounds than before": {func(d *changev1.Developed) { d.Rounds = 1 }, "cannot have taken 1 rounds"},
@@ -542,8 +542,10 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		"not reviewed":               {func(d *changev1.Developed) { d.Reviewed = nil }, "must be reviewed"},
 		"landed":                     {func(d *changev1.Developed) { d.Landing = &changev1.Landing{Commit: "d2"} }, ""},
 		"another commit landed":      {func(d *changev1.Developed) { d.Landing = &changev1.Landing{Commit: "d3"} }, "than the head was landed"},
-		"no word on landing":         {func(d *changev1.Developed) { d.Landing = nil }, "whether the head was landed"},
-		"no reason":                  {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, nil }, "why it stopped"},
+		"landed, and why not":        {func(d *changev1.Developed) { d.Landing.Commit = "d2" }, "or there are reasons why not"},
+		"failed and landed":          {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, stop }, "a head that passed was landed"},
+		"no word on landing":         {func(d *changev1.Developed) { d.Landing = nil }, "a head that passed was landed"},
+		"no reason":                  {func(d *changev1.Developed) { d.Checked.Result, d.End, d.Landing = failed, nil, nil }, "why it stopped"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

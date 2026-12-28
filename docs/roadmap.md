@@ -329,8 +329,12 @@ project, and a person, and only the project's is built now:
    ordinary at first.
 3. The [worker secret](v2.md#one-secret-for-workers) runs on Den, because without it anyone
    who reaches the server could make up a review.
-4. I let Denden's App past the ruleset `main-owner`.
-5. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
+4. The pull request itself says who reviewed the change and what they found, as
+   [AGENTS.md](../AGENTS.md) asks of every change. Today it points at a record on Den.
+5. One real change of Denden's gives "the project has a person land every change" as the
+   only reason why it did not land.
+6. I let Denden's App past the ruleset `main-owner`.
+7. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.

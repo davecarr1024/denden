@@ -412,7 +412,7 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(http.StatusOK, open)
 	case path == "/pulls":
-		var asked struct{ Head, Body string }
+		var asked struct{ Head, Base, Body string }
 		_ = json.NewDecoder(r.Body).Decode(&asked)
 		for _, head := range g.heads {
 			if head == asked.Head {
@@ -422,7 +422,7 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		pull := github.Pull{Number: len(g.pulls) + 1, State: "open"}
 		pull.URL = "https://github.test/pull/" + strconv.Itoa(pull.Number)
-		pull.Head.SHA = g.Branches()[asked.Head]
+		pull.Head.SHA, pull.Base.Ref = g.Branches()[asked.Head], asked.Base
 		g.pulls = append(g.pulls, pull)
 		g.heads[pull.Number], g.bodies[pull.Number] = asked.Head, asked.Body
 		answer(http.StatusCreated, pull)

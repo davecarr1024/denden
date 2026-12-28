@@ -41,20 +41,14 @@ type setting struct {
 	} `json:"landing"`
 }
 
-func parseSetting(text string) (setting, error) {
-	var s setting
+// parseSetting reports whether the text is a setting. It does not say what is wrong,
+// because whatever it is would be repeated in a task.
+func parseSetting(text string) (s setting, valid bool) {
 	decoder := json.NewDecoder(strings.NewReader(text))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&s); err != nil {
-		return setting{}, err
-	}
-	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
-		return setting{}, errors.New("something follows the setting")
-	}
-	if s.Landing.By != "denden" && s.Landing.By != "person" {
-		return setting{}, fmt.Errorf("%q cannot land a change", s.Landing.By)
-	}
-	return s, nil
+	err := decoder.Decode(&s)
+	_, after := decoder.Token()
+	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person")
 }
 
 // neverOrdinary is what decides, guards, or tells reviewers what is right. A line
@@ -65,7 +59,7 @@ var neverOrdinary = append(workspace.Guarded(),
 	"internal/app/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 	"internal/contract/", "internal/develop/", "internal/httpserver/", "internal/model/",
 	"internal/plans/", "internal/postgres/", "internal/program/", "internal/review/",
-	"internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
+	"internal/runas/", "internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
 
 // ordinary reports whether a change to a file needs no person.
 func (s setting) ordinary(name string) bool {
@@ -79,19 +73,23 @@ func landedOrNot(in *changev1.LandChangeRequest, out *changev1.Landing) error {
 	switch {
 	case (out.Commit == "") != (len(out.Reasons) > 0):
 		return errors.New("a change is landed, or there are reasons why not")
-	case out.Commit != "" && out.Commit != in.GetChecked().GetHead().GetRepository().GetCommit():
-		return errors.New("another commit than the checked head was landed")
+	case out.Commit != "" && out.Commit != in.GetPullRequest().GetHead().GetRepository().GetCommit():
+		return errors.New("another commit than the head was landed")
 	}
 	return nil
 }
 
-// land moves main to a head that passed, or says what is in the way.
-func (p Publisher) land(ctx context.Context, _ *work.Task, in *changev1.LandChangeRequest) (result work.Result[*changev1.Landing], err error) {
-	made, _, err := p.passed(ctx, in.GetPatch(), in.GetChecked())
+// land moves main to the head of a pull request, or says what is in the way. Until it
+// moves main it only reads.
+func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChangeRequest) (result work.Result[*changev1.Landing], err error) {
+	made, err := p.make(ctx, in.GetPatch())
 	if err != nil {
 		return result, err
 	}
 	defer func() { err = errors.Join(err, made.files.Close()) }()
+	if !proto.Equal(in.GetPullRequest().GetHead(), p.head(made)) {
+		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the pull request is not for this patch's head")
+	}
 	landed := &changev1.Landing{Commit: made.id}
 	main, _, err := p.Hub.Branch(ctx, mainBranch)
 	if err != nil {
@@ -109,8 +107,11 @@ func (p Publisher) land(ctx context.Context, _ *work.Task, in *changev1.LandChan
 		}
 		reasons = append(reasons, "main is no longer at the base of the change")
 	}
-	for _, look := range []func(context.Context, commit, *changev1.LandChangeRequest) ([]string, error){p.unready, p.unreviewed, p.unordinary} {
-		more, err := look(ctx, made, in)
+	// The pull request comes last, so that closing it helps for as long as it can.
+	for _, look := range []func(context.Context, *work.Task, commit, *changev1.LandChangeRequest) ([]string, error){
+		p.unordinary, p.unreviewed, p.unchecked, p.unready,
+	} {
+		more, err := look(ctx, t, made, in)
 		if err != nil {
 			return result, err
 		}
@@ -130,26 +131,36 @@ func (p Publisher) land(ctx context.Context, _ *work.Task, in *changev1.LandChan
 	return work.Return(landed)
 }
 
-// unready asks GitHub whether the pull request is open at the commit, and every run
-// of the check passed.
-func (p Publisher) unready(ctx context.Context, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+// unready asks GitHub whether the pull request still proposes this commit for main.
+func (p Publisher) unready(ctx context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
 	pull, err := p.Hub.Pull(ctx, int(in.GetPullRequest().GetNumber()))
-	if err != nil {
-		return nil, err
-	}
-	if pull.State != "open" || pull.Draft || pull.Head.SHA != made.id {
-		reasons = append(reasons, "the pull request is not open and ready at this commit")
-	}
-	runs, err := p.Hub.Runs(ctx, made.id)
-	if slices.ContainsFunc(runs, func(run github.Run) bool { return run.Status != "completed" || run.Conclusion != "success" }) {
-		reasons = append(reasons, "a run on GitHub for this commit did not succeed")
+	if pull.State != "open" || pull.Draft || pull.Base.Ref != mainBranch || pull.Head.SHA != made.id {
+		reasons = append(reasons, "the pull request is not open and ready to bring this commit to main")
 	}
 	return reasons, err
 }
 
-// unreviewed looks up the reviews, because anyone can ask for a landing and say
-// that there were some.
-func (p Publisher) unreviewed(ctx context.Context, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+// unchecked asks GitHub whether the check passed each time that it ran, and whether
+// main still has the rule that only those pass whom the owner lets in.
+func (p Publisher) unchecked(ctx context.Context, _ *work.Task, made commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
+	runs, runsErr := checkRuns(ctx, p.Hub, made.id)
+	if len(runs) == 0 || slices.ContainsFunc(runs, func(run github.Run) bool { return run.Status != "completed" || run.Conclusion != "success" }) {
+		reasons = append(reasons, "GitHub's check has not passed every time that it ran on this commit")
+	}
+	rules, rulesErr := p.Hub.Rules(ctx, mainBranch)
+	if !slices.Contains(rules, "update") {
+		reasons = append(reasons, "no ruleset restricts updates of main")
+	}
+	return reasons, errors.Join(runsErr, rulesErr)
+}
+
+// unreviewed looks up the reviews. Only the work that had this head reviewed may ask
+// for its landing, so nobody can ask for reviews until two of them find nothing.
+func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+	round := path.Dir(in.GetReview())
+	if path.Dir(in.GetSecondOpinion()) != round || !strings.HasPrefix(t.ID, round+"/") {
+		return []string{"it was not asked for by the work that had this commit reviewed"}, nil
+	}
 	change := &reviewv1.Change{Repository: p.Hub.Repository, Base: made.source.Base, Head: made.id}
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	first := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
@@ -160,7 +171,8 @@ func (p Publisher) unreviewed(ctx context.Context, made commit, in *changev1.Lan
 	if look.err != nil {
 		return nil, look.err
 	}
-	if first == nil || material == nil || provider(defects) == provider(second) {
+	one, other := provider(defects), provider(second)
+	if first == nil || material == nil || one == "" || other == "" || one == other {
 		reasons = append(reasons, "no reviews of this commit by two providers are recorded")
 	}
 	if blocks(first) || blocks(second) {
@@ -229,7 +241,7 @@ func provider(task *taskv1.Task) (name string) {
 
 // unordinary reads the setting where the change began, so that no change brings its
 // own.
-func (p Publisher) unordinary(ctx context.Context, made commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
+func (p Publisher) unordinary(ctx context.Context, _ *work.Task, made commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
 	text, found, err := made.files.File(ctx, made.source.Base, settingFile, 64<<10)
 	if err != nil {
 		return nil, err
@@ -237,9 +249,9 @@ func (p Publisher) unordinary(ctx context.Context, made commit, _ *changev1.Land
 	if !found {
 		return []string{"the project has no " + settingFile}, nil
 	}
-	s, err := parseSetting(text)
-	if err != nil {
-		return []string{fmt.Sprintf("%s cannot be read: %v", settingFile, err)}, nil
+	s, valid := parseSetting(text)
+	if !valid {
+		return []string{settingFile + " is not a valid setting"}, nil
 	}
 	if s.Landing.By != "denden" {
 		reasons = append(reasons, "the project has a person land every change")

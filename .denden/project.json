@@ -2,8 +2,6 @@
   "landing": {
     "by": "person",
     "ordinary": [
-      "internal/build/",
-      "internal/drift/",
       "internal/pages/",
       "internal/show/"
     ]

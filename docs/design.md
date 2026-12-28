@@ -669,10 +669,12 @@ all of this holds for exactly the opened head:
   a floor in the code: what decides, guards, or tells reviewers what is right is never
   ordinary, whatever the file lists.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
-  up both tasks at the server and does not believe its input, because anyone who reaches
-  the server can ask for a landing. A finding that the fixer disputed still blocks.
-- **GitHub's check passed,** in every run for that commit, and the pull request is open
-  and no draft.
+  up both tasks at the server and does not believe its input. Only the task that asked for
+  both reviews can ask for the landing, so nobody can repeat reviews until two of them
+  find nothing. A finding that the fixer disputed still blocks.
+- **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
+  restricts updates of `main`, and the pull request proposes that commit for `main`, is
+  open, and is no draft.
 - **`main` is still at its base.** Then `main` moves to that very commit, never by force.
   GitHub refuses if `main` moved at the last moment, or if a rule keeps the App out.
 
@@ -682,19 +684,20 @@ one of the reasons, so the others show what Denden would have done.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
-draft, keeps only that one from landing. Changing the file takes effect for the changes
+draft, keeps only that one from landing, and only until the publisher has looked, which
+can be seconds after it opened. Changing the file takes effect for the changes
 that start from it.
 
 **What this does not guard against.** Den runs whatever is on `main` within about half an
 hour, beside the key of the GitHub App and the logins of both providers, and a server or a
 worker is one program. So an ordinary file could hold code that does what no ordinary
 change may. Nothing but the two reviews and the check would see that, and reviewers can be
-wrong together. The App also could move `main` to any commit that passed the check,
+wrong together. Whoever reaches Den can hand in a request, or a patch of their own, which
+then lands after the same reviews and check. The App also could move `main` to any commit that passed the check,
 if its key were stolen.
 
-**Not yet:** a setting of an organization or of a person, which is to join the project's so
-that the strictest one counts. And a change whose base is no longer `main` is left to a
-person, instead of being brought up to it.
+**Not yet:** a setting of an organization or of a person. And a change whose base is no
+longer `main` is left to a person, instead of being brought up to it.
 
 ### Asking On GitHub
 
