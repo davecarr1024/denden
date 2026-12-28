@@ -46,11 +46,19 @@ const wayRule = `- Where the request prescribes how to do something, hold that w
   may write.
 `
 
+// lookRule has the tests read and a smaller way sought before an edit, so that a
+// session need not simplify the work afterwards.
+const lookRule = `- Before you edit, check the tests that bear on the change, and look for a simpler way to
+  meet the whole request within what you may write. If you are blocked, name in the
+  explanation the specific obstacle and the smallest useful follow-up. This drops no part
+  of the request, and lifts no limit or check.
+`
+
 var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
 - Do all of what is asked and nothing else. Prefer the smallest change that is good.
-` + wayRule + `- Change the tests and documents that belong to it as well.
+` + wayRule + lookRule + `- Change the tests and documents that belong to it as well.
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
 ` + compileRule + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
@@ -67,7 +75,7 @@ reviewers found something. Repair it.
   Repair what is right and within the request. If the head failed after a repair, the
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
-` + wayRule + `- You cannot build or test. The check runs again afterwards.
+` + wayRule + lookRule + `- You cannot build or test. The check runs again afterwards.
 ` + compileRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.
