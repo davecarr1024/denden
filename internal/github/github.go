@@ -71,11 +71,15 @@ type Step struct {
 type Pull struct {
 	Number int    `json:"number"`
 	URL    string `json:"html_url"`
+	State  string `json:"state"`
+	Draft  bool   `json:"draft"`
 	Head   struct {
 		SHA string `json:"sha"`
 	} `json:"head"`
-	// Base is where main was when the pull request was last open.
+	// Base is the branch that it proposes to change, and where that was when the pull
+	// request was last open.
 	Base struct {
+		Ref string `json:"ref"`
 		SHA string `json:"sha"`
 	} `json:"base"`
 }
@@ -139,6 +143,13 @@ func (c Client) CreateBranch(ctx context.Context, name, commit string) error {
 	return errors.Join(err, lookErr)
 }
 
+// Advance moves a branch forward to a commit. GitHub refuses it if the branch is
+// not at an ancestor of the commit, or if a rule forbids it.
+func (c Client) Advance(ctx context.Context, name, commit string) error {
+	var moved struct{}
+	return c.call(ctx, http.MethodPatch, "/git/refs/heads/"+name, map[string]any{"sha": commit, "force": false}, &moved)
+}
+
 // Rules returns the kinds of the rules that GitHub applies to a branch. It does
 // not say who may bypass them.
 func (c Client) Rules(ctx context.Context, branch string) ([]string, error) {
@@ -169,9 +180,13 @@ func (c Client) BranchMade(ctx context.Context, name string) (time.Time, bool, e
 // Runs lists the runs of workflows for a commit.
 func (c Client) Runs(ctx context.Context, commit string) ([]Run, error) {
 	var answer struct {
-		Runs []Run `json:"workflow_runs"`
+		Total int   `json:"total_count"`
+		Runs  []Run `json:"workflow_runs"`
 	}
 	err := c.call(ctx, http.MethodGet, "/actions/runs?per_page=100&head_sha="+url.QueryEscape(commit), nil, &answer)
+	if answer.Total > len(answer.Runs) {
+		err = fmt.Errorf("GitHub has %d runs for %s and showed only %d", answer.Total, commit, len(answer.Runs))
+	}
 	return answer.Runs, err
 }
 

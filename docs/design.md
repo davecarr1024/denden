@@ -579,8 +579,9 @@ check, and was reviewed. It works in rounds, and each step is a task:
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
 3. `NextStep` has a head that passed [reviewed](#reviews) by both providers, and opens the
-   pull request if no finding is blocking. Otherwise it submits the next round. The fixer is shown the
-   patch, the cleaned log of the check, and the findings that are more than minor.
+   pull request if no finding is blocking. Then it asks for it to be
+   [landed](#landing-ordinary-changes). Otherwise it submits the next round. The fixer is
+   shown the patch, the cleaned log of the check, and the findings that are more than minor.
 
 **Everything a round knows is in its input,** the finished rounds included, so an
 attempt that starts over decides the same. No worker is held while a check runs
@@ -668,7 +669,7 @@ No known cases yet show what such reviews find or miss.
 A publisher is a worker of its own, started with `denden publisher`. It alone holds
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
-workflow runs. It offers three contracts:
+workflow runs. It offers four contracts:
 
 - `PublishChange` applies a patch in an isolated workspace
   under the rules for what Denden may write, makes one commit of it, and pushes it
@@ -681,11 +682,54 @@ workflow runs. It offers three contracts:
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit.
+- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes).
 
 It refuses a patch whose added lines or words, as they came or as they would be
 published, look like a key or token. It pushes
 and opens nothing until a ruleset restricts updates of `main`, but it cannot see
 who may bypass that rule. Check branches are kept.
+
+### Landing Ordinary Changes
+
+`NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
+all of this holds for exactly the opened head:
+
+- **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
+  and lists the folders and files of an ordinary change. It is read at the commit that the
+  change is based on, so no change brings its own, and Denden's writer cannot touch it. A
+  path that it does not list waits for a person, so a new folder does too. Below that is
+  a floor in the code: what decides, guards, or tells reviewers what is right is never
+  ordinary, whatever the file lists.
+- **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
+  up both tasks at the server and does not believe its input. Only the task that asked for
+  both reviews can ask for the landing, so nobody can repeat reviews until two of them
+  find nothing. A finding that the fixer disputed still blocks.
+- **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
+  restricts updates of `main`, and the pull request proposes that commit for `main`, is
+  open, and is no draft.
+- **`main` is still at its base.** Then `main` moves to that very commit, never by force.
+  GitHub refuses if `main` moved at the last moment, or if a rule keeps the App out.
+
+If something does not hold, the value lists every reason, and the pull request stays open
+for a person. A failure of `LandChange` does the same. If the file says `person`, that is
+one of the reasons, so the others show what Denden would have done.
+
+**To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
+GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
+draft, keeps only that one from landing, and only until the publisher has looked, which
+can be seconds after it opened. Changing the file takes effect for the changes
+that start from it.
+
+**What this does not guard against.** Den runs whatever is on `main` within about half an
+hour, beside the key of the GitHub App and the logins of both providers, and a server or a
+worker is one program. So an ordinary file could hold code that does what no ordinary
+change may. Nothing but the two reviews and the check would see that, and reviewers can be
+wrong together. Whoever reaches Den can hand in a request, or a patch of their own, which
+then lands after the same reviews and check. The App also could move `main` to any commit
+that passed the check, if its key were stolen.
+
+**Not yet:** a setting of an organization or of a person. And a change whose base is no
+longer `main` is left to a person, instead of being brought up to it.
 
 ### Asking On GitHub
 

@@ -52,13 +52,16 @@ const (
 	// ChangeServiceOpenChangeProcedure is the fully-qualified name of the ChangeService's OpenChange
 	// RPC.
 	ChangeServiceOpenChangeProcedure = "/denden.change.v1.ChangeService/OpenChange"
+	// ChangeServiceLandChangeProcedure is the fully-qualified name of the ChangeService's LandChange
+	// RPC.
+	ChangeServiceLandChangeProcedure = "/denden.change.v1.ChangeService/LandChange"
 )
 
 // ChangeServiceClient is a client for the denden.change.v1.ChangeService service.
 type ChangeServiceClient interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// check, and review.
+	// check, and review. At the end it asks for that head to be landed.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -74,7 +77,7 @@ type ChangeServiceClient interface {
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
 	// NextStep ends a round: it has a head that passed the check reviewed, and then
 	// opens the pull request, starts another round, or stops. A head that passed is
-	// opened if no later round gets further.
+	// opened if no later round gets further, and LandChange is asked to land it.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -90,6 +93,11 @@ type ChangeServiceClient interface {
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
+	// LandChange moves main to the head of an open pull request, if the project's
+	// setting on main allows that for every file of the change and nothing else is in
+	// the way. Otherwise it leaves the pull request to a person, and says why.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
 
 // NewChangeServiceClient constructs a client for the denden.change.v1.ChangeService service. By
@@ -145,6 +153,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("OpenChange")),
 			connect.WithClientOptions(opts...),
 		),
+		landChange: connect.NewClient[v1.LandChangeRequest, v1.Landing](
+			httpClient,
+			baseURL+ChangeServiceLandChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("LandChange")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -157,6 +171,7 @@ type changeServiceClient struct {
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
+	landChange    *connect.Client[v1.LandChangeRequest, v1.Landing]
 }
 
 // DevelopChange calls denden.change.v1.ChangeService.DevelopChange.
@@ -194,11 +209,16 @@ func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Reque
 	return c.openChange.CallUnary(ctx, req)
 }
 
+// LandChange calls denden.change.v1.ChangeService.LandChange.
+func (c *changeServiceClient) LandChange(ctx context.Context, req *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error) {
+	return c.landChange.CallUnary(ctx, req)
+}
+
 // ChangeServiceHandler is an implementation of the denden.change.v1.ChangeService service.
 type ChangeServiceHandler interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// check, and review.
+	// check, and review. At the end it asks for that head to be landed.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -214,7 +234,7 @@ type ChangeServiceHandler interface {
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
 	// NextStep ends a round: it has a head that passed the check reviewed, and then
 	// opens the pull request, starts another round, or stops. A head that passed is
-	// opened if no later round gets further.
+	// opened if no later round gets further, and LandChange is asked to land it.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -230,6 +250,11 @@ type ChangeServiceHandler interface {
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
+	// LandChange moves main to the head of an open pull request, if the project's
+	// setting on main allows that for every file of the change and nothing else is in
+	// the way. Otherwise it leaves the pull request to a person, and says why.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
 
 // NewChangeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -281,6 +306,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("OpenChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceLandChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceLandChangeProcedure,
+		svc.LandChange,
+		connect.WithSchema(changeServiceMethods.ByName("LandChange")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/denden.change.v1.ChangeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChangeServiceDevelopChangeProcedure:
@@ -297,6 +328,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceCheckChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceOpenChangeProcedure:
 			changeServiceOpenChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceLandChangeProcedure:
+			changeServiceLandChangeHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -332,4 +365,8 @@ func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.R
 
 func (UnimplementedChangeServiceHandler) OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.OpenChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.LandChange is not implemented"))
 }

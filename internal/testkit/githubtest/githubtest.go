@@ -56,6 +56,8 @@ type GitHub struct {
 	silent bool
 	// unguarded says that main has no rule that restricts updates.
 	unguarded bool
+	// opened says that main lets the App move it forward.
+	opened bool
 	// renamed says that the App comments under another account than it says.
 	renamed bool
 	// lose says how many answers to requests that change something are lost
@@ -236,6 +238,20 @@ func (g *GitHub) Unguard(unguarded bool) {
 	g.unguarded = unguarded
 }
 
+// LetIn has the rules of main let the App move it forward.
+func (g *GitHub) LetIn() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.opened = true
+}
+
+// ChangePull changes a pull request, as a person might.
+func (g *GitHub) ChangePull(number int, change func(*github.Pull)) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	change(&g.pulls[number-1])
+}
+
 // Silence stops branches from starting runs.
 func (g *GitHub) Silence() {
 	g.mu.Lock()
@@ -290,7 +306,7 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"message": message})
 	}
 	answer := func(status int, value any) {
-		if r.Method == http.MethodPost && g.lose > 0 {
+		if r.Method != http.MethodGet && g.lose > 0 {
 			g.lose--
 			refuse(http.StatusBadGateway, "the answer was lost")
 			return
@@ -342,6 +358,19 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		g.git(g.dir(), "update-ref", made.Ref, made.SHA)
 		answer(http.StatusCreated, struct{}{})
+	case r.Method == http.MethodPatch && path == "/git/refs/heads/main":
+		var moved struct {
+			SHA   string
+			Force bool
+		}
+		_ = json.NewDecoder(r.Body).Decode(&moved)
+		main := g.Branches()["main"]
+		if !g.opened || moved.Force || g.git(g.dir(), "merge-base", main, moved.SHA) != main {
+			refuse(http.StatusUnprocessableEntity, "Repository rule violations found")
+			return
+		}
+		g.git(g.dir(), "update-ref", "refs/heads/main", moved.SHA)
+		answer(http.StatusOK, struct{}{})
 	case path == "/activity":
 		activity := []map[string]time.Time{}
 		if at, found := g.made[strings.TrimPrefix(r.URL.Query().Get("ref"), "refs/heads/")]; found {
@@ -383,7 +412,7 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		answer(http.StatusOK, open)
 	case path == "/pulls":
-		var asked struct{ Head, Body string }
+		var asked struct{ Head, Base, Body string }
 		_ = json.NewDecoder(r.Body).Decode(&asked)
 		for _, head := range g.heads {
 			if head == asked.Head {
@@ -391,9 +420,9 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		pull := github.Pull{Number: len(g.pulls) + 1}
+		pull := github.Pull{Number: len(g.pulls) + 1, State: "open"}
 		pull.URL = "https://github.test/pull/" + strconv.Itoa(pull.Number)
-		pull.Head.SHA = g.Branches()[asked.Head]
+		pull.Head.SHA, pull.Base.Ref = g.Branches()[asked.Head], asked.Base
 		g.pulls = append(g.pulls, pull)
 		g.heads[pull.Number], g.bodies[pull.Number] = asked.Head, asked.Body
 		answer(http.StatusCreated, pull)

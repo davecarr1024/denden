@@ -95,6 +95,14 @@ func TestErrorsSayWhatFailedAndNeverTheToken(t *testing.T) {
 	}
 }
 
+func TestRunsThatAreNotAllShownAreAnError(t *testing.T) {
+	t.Parallel()
+	runs, err := answering(t, http.StatusOK, `{"total_count": 2, "workflow_runs": [{"id": 1}]}`).Runs(t.Context(), "abc")
+	if err == nil || !strings.Contains(err.Error(), "2 runs") {
+		t.Errorf("got %v, %v", runs, err)
+	}
+}
+
 func TestALogThatBreaksOffIsAnError(t *testing.T) {
 	client := answering(t, http.StatusOK, "")
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

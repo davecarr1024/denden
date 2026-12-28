@@ -21,6 +21,8 @@ type office struct {
 	*worktest.Office
 	t   *testing.T
 	hub *githubtest.GitHub
+	// first is the publisher that the office starts with.
+	first *worktest.Worker
 	// skip is how far ahead the publisher's clock is.
 	skip *atomic.Int64
 }
@@ -29,10 +31,16 @@ func (o office) later() time.Duration { return time.Duration(o.skip.Load()) }
 
 func publishing(t *testing.T) office {
 	t.Helper()
-	hub := githubtest.New(t, map[string]string{"docs/a.md": "a\n"})
+	return publishingTo(t, map[string]string{"docs/a.md": "a\n"})
+}
+
+// publishingTo starts with a repository that has the given files.
+func publishingTo(t *testing.T, files map[string]string) office {
+	t.Helper()
+	hub := githubtest.New(t, files)
 	o := office{Office: worktest.Real(t, time.Minute), t: t, hub: hub, skip: &atomic.Int64{}}
-	o.Worker("publisher", publish.Publisher{
-		Hub: hub.Client(), Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: func() time.Time { return time.Now().Add(o.later()) },
+	o.first = o.Worker("publisher", publish.Publisher{
+		Hub: hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: func() time.Time { return time.Now().Add(o.later()) },
 	}.Implementations()...).Start()
 	return o
 }

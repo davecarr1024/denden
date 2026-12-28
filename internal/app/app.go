@@ -287,7 +287,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	client := &http.Client{Timeout: requestTimeout}
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	worker := work.NewWorker(cfg.Name, tasks, log,
-		publish.Publisher{Hub: hub, Wait: checkWait, Now: time.Now}.Implementations()...)
+		publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
 	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
 	var asked sync.WaitGroup

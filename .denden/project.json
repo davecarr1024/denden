@@ -1,0 +1,9 @@
+{
+  "landing": {
+    "by": "person",
+    "ordinary": [
+      "internal/pages/",
+      "internal/show/"
+    ]
+  }
+}

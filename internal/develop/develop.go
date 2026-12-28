@@ -1,6 +1,6 @@
 // Package develop takes a change to a repository from a request to an open pull
 // request whose head passed the check. It works in rounds: write or fix, publish,
-// check, and review. Every step is a task, so nothing has to stay alive between them.
+// check, and review, and then landing. Every step is a task, so nothing has to stay alive between them.
 package develop
 
 import (
@@ -85,6 +85,12 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 		return errors.New("the pull request is for another head")
 	case passed && out.Reviewed == nil && !in.GetWithoutReview():
 		return errors.New("a head that passed must be reviewed, or it must say why it was not")
+	case passed != (out.Landing != nil):
+		return errors.New("it must say whether a head that passed was landed")
+	case passed && (out.Landing.Commit == "") != (len(out.Landing.Reasons) > 0):
+		return errors.New("a head is landed, or there are reasons why not")
+	case out.Landing.GetCommit() != "" && out.Landing.Commit != head.GetRepository().GetCommit():
+		return errors.New("another commit than the head was landed")
 	case !passed && out.GetStopped() == changev1.Developed_STOPPED_UNSPECIFIED:
 		return errors.New("it must say why it stopped")
 	}
@@ -203,6 +209,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			return none, err
 		}
 		end.Reviewed, end.End = reviewed, &changev1.Developed_PullRequest{PullRequest: pull}
+		land := work.Step(p, "land", publish.LandChange, &changev1.LandChangeRequest{
+			Patch: in.Patch, PullRequest: pull,
+			Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
+		})
+		end.Landing, err = work.Outcome(p, land)
+		switch {
+		case failed(err): // The pull request is still there for a person.
+			end.Landing = &changev1.Landing{Reasons: []string{err.Error()}}
+		case err != nil:
+			return none, err
+		}
 	case unchanged:
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}
 	default:
@@ -230,7 +247,7 @@ func reviewHead(ctx context.Context, t *work.Task, head *changev1.Head) (*change
 		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change}),
 		work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material)),
 	}
-	reviewed := &changev1.Reviewed{}
+	reviewed := &changev1.Reviewed{Review: asked[0].ID, SecondOpinion: asked[1].ID}
 	var skipped []string
 	for _, one := range asked {
 		found, err := work.Outcome(p, one)

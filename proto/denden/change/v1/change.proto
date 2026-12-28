@@ -12,16 +12,17 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev
 service ChangeService {
   // DevelopChange goes from a request to an open pull request whose head passed
   // the check, or says why it stopped. It works in rounds: write or fix, publish,
-  // check, and review.
+  // check, and review. At the end it asks for that head to be landed.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
-        EFFECT_PUBLISH_CHANGE
+        EFFECT_PUBLISH_CHANGE,
+        EFFECT_LAND_CHANGE
       ]
     };
   }
@@ -53,16 +54,17 @@ service ChangeService {
   }
   // NextStep ends a round: it has a head that passed the check reviewed, and then
   // opens the pull request, starts another round, or stops. A head that passed is
-  // opened if no later round gets further.
+  // opened if no later round gets further, and LandChange is asked to land it.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
-        EFFECT_PUBLISH_CHANGE
+        EFFECT_PUBLISH_CHANGE,
+        EFFECT_LAND_CHANGE
       ]
     };
   }
@@ -99,6 +101,19 @@ service ChangeService {
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE
+      ]
+    };
+  }
+  // LandChange moves main to the head of an open pull request, if the project's
+  // setting on main allows that for every file of the change and nothing else is in
+  // the way. Otherwise it leaves the pull request to a person, and says why.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc LandChange(LandChangeRequest) returns (Landing) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_LAND_CHANGE
       ]
     };
   }
@@ -169,8 +184,11 @@ message Checked {
 // Reviewed is what the reviewers said about a head.
 message Reviewed {
   repeated denden.review.v1.Finding findings = 1;
-  // Why the head was not reviewed. It is empty if it was.
+  // Which of the two reviews is missing, and why. It is empty if neither is.
   string skipped = 2;
+  // The tasks that reviewed the head, and that gave a second opinion on it.
+  string review = 3;
+  string second_opinion = 4;
 }
 
 message OpenChangeRequest {
@@ -184,6 +202,23 @@ message PullRequest {
   string url = 2;
   // The head that it was opened for.
   Head head = 3;
+}
+
+message LandChangeRequest {
+  Patch patch = 1;
+  // The pull request that was opened for this patch.
+  PullRequest pull_request = 2;
+  // The tasks that reviewed its head. They are looked up and not believed.
+  string review = 3;
+  string second_opinion = 4;
+}
+
+// Landing is what came of asking to land a change.
+message Landing {
+  // The commit that is now on main. It is empty if the change was not landed.
+  string commit = 1;
+  // Everything that keeps the change from being landed, if it was not.
+  repeated string reasons = 2;
 }
 
 message DevelopChangeRequest {
@@ -245,4 +280,6 @@ message Developed {
   // Why the round after that head failed, if it did. It is empty if that round
   // ended with a verdict.
   string repair_failed = 6;
+  // Whether the opened head was landed, or what kept it from that.
+  Landing landing = 7;
 }

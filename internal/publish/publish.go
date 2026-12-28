@@ -14,6 +14,7 @@ import (
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/work"
@@ -30,6 +31,9 @@ var (
 	// OpenChange opens the pull request of a head that passed.
 	OpenChange = contract.Must[*changev1.OpenChangeRequest, *changev1.PullRequest]("denden.change.v1.ChangeService.OpenChange").
 			Promising(forTheCheckedHead)
+	// LandChange moves main to a change that needs no person for that.
+	LandChange = contract.Must[*changev1.LandChangeRequest, *changev1.Landing]("denden.change.v1.ChangeService.LandChange").
+			Promising(landedOrNot)
 )
 
 var commitID = regexp.MustCompile(`^[0-9a-f]{40}$`)
@@ -74,6 +78,8 @@ const (
 // repository.
 type Publisher struct {
 	Hub github.Client
+	// Tasks is where the reviews of a head are looked up.
+	Tasks taskv1connect.TaskServiceClient
 	// Wait is how long to leave a running check before looking again.
 	Wait time.Duration
 	// Now is the time, which says how long a run has not started.
@@ -82,12 +88,13 @@ type Publisher struct {
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the three contracts.
+// Implementations returns a way to fulfil the four contracts.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
 		work.Implement(PublishChange, "github", version, p.publish),
 		work.Implement(CheckChange, "github", version, p.check),
 		work.Implement(OpenChange, "github", version, p.open),
+		work.Implement(LandChange, "github", version, p.land),
 	}
 }
 
@@ -108,6 +115,8 @@ type commit struct {
 	id     string
 	source workspace.Source
 	files  *workspace.Workspace
+	// paths are the files that the patch changes.
+	paths []string
 }
 
 // make turns a patch into its commit. The same patch always gives the same one.
@@ -141,7 +150,11 @@ func (p Publisher) make(ctx context.Context, patch *changev1.Patch) (commit, err
 		return commit{}, err
 	}
 	made := commit{source: source, files: files}
-	_, err = files.Apply(ctx, []byte(patch.Diff), workspace.Rules{Allow: workspace.Allowed(request.GetMayChange())})
+	allowed := workspace.Allowed(request.GetMayChange())
+	_, err = files.Apply(ctx, []byte(patch.Diff), workspace.Rules{Allow: func(c workspace.Changed) error {
+		made.paths = append(made.paths, c.Path)
+		return allowed(c)
+	}})
 	if err == nil {
 		made.id, err = files.Commit(ctx, title(patch)+"\n\n"+quiet(patch.Explanation))
 	}
@@ -318,6 +331,6 @@ func title(patch *changev1.Patch) string {
 }
 
 func description(patch *changev1.Patch, run string) string {
-	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\nNo one has reviewed it.\n",
+	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\nDenden's record of the change says what its reviewers found.\n",
 		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
 }
