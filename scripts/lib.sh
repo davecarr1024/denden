@@ -26,7 +26,8 @@ fresh_cover_dir() {
 use_github() {
   local url
   commit="$(git rev-parse HEAD)"
-  branch="$(git symbolic-ref --quiet --short HEAD)" || { echo "check out the pull request's branch first"; exit 1; }
+  branch="$(git symbolic-ref --quiet HEAD)" || { echo "check out the pull request's branch first"; exit 1; }
+  branch="${branch#refs/heads/}"
   url="$(git remote get-url --push origin)"
   # The address is not shown, because it may hold a password.
   [[ "$url" =~ (^|[/@])github\.com[:/]([^/]+/[^/]+)$ ]] || { echo "origin is not a repository on GitHub"; exit 1; }

@@ -54,6 +54,18 @@ func TestSubmitRefuses(t *testing.T) {
 		})
 	}
 
+	t.Run("main even when a tag has the same name", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.git("switch", "-q", "main")
+		r.git("tag", "main")
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "check out the pull request branch")
+		r.expectNotChecked()
+	})
+
 	t.Run("when GitHub does not answer", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
@@ -68,7 +80,19 @@ func TestSubmitRefuses(t *testing.T) {
 	t.Run("a commit that failed GitHub's check", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
-		r.github("runs", runs("failure"))
+		r.github("runs", runs(r.commit, "failure"))
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "GitHub's check ended with: failure")
+	})
+
+	t.Run("a successful check of another commit on the same branch", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.github("runs", runs(r.base, "success"))
+		r.github("later", runs(r.commit, "failure"))
+		r.writeGitHub("during-check", `cp "$GITHUB/later.json" "$GITHUB/runs.json"`)
 
 		out, ok := r.submit()
 
@@ -325,9 +349,9 @@ type side struct {
 	} `json:"repo"`
 }
 
-func runs(conclusion string) any {
+func runs(commit, conclusion string) any {
 	return map[string]any{"workflow_runs": []any{
-		map[string]any{"id": 1, "name": "presubmit", "conclusion": conclusion},
+		map[string]any{"id": 1, "name": "presubmit", "head_sha": commit, "conclusion": conclusion},
 	}}
 }
 
@@ -373,7 +397,7 @@ func newRepo(t *testing.T) *repo {
 
 	r.github("pulls", []pull{r.pull()})
 	r.github("pull", map[string]bool{"merged": true})
-	r.github("runs", runs("success"))
+	r.github("runs", runs(r.commit, "success"))
 	r.writeGitHub("calls", "")
 	r.writeGitHub("verdict", "READY")
 	return r

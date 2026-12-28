@@ -31,7 +31,12 @@ if [ ! -f "$GITHUB/$answer.json" ]; then
   echo '{"message":"Server Error"}'
   exit 1
 fi
-if [ "$answer" = pulls ]; then
+if [ "$answer" = runs ]; then
+  sha=""
+  if [[ "$path" = *"&head_sha="* ]]; then sha="${path#*&head_sha=}"; fi
+  jq --arg sha "$sha" '.workflow_runs |= map(select($sha == "" or .head_sha == $sha))' \
+    "$GITHUB/runs.json" | jq -r "$filter"
+elif [ "$answer" = pulls ]; then
   jq --arg state "${state:-open}" --arg base "$base" --arg head "$head" '[.[]
     | select($state == "all" or .state == $state)
     | select($base == "" or .base.ref == $base)
@@ -42,5 +47,6 @@ else
 fi
 # Other things may happen while GitHub checks the commit.
 if [ "$answer" = runs ] && [ -f "$GITHUB/during-check" ]; then
-  REF="${path#*branch=}" bash -e "$GITHUB/during-check"
+  branch="${path#*branch=}"
+  REF="${branch%%&*}" bash -e "$GITHUB/during-check"
 fi

@@ -66,7 +66,7 @@ trap 'delete_branch "$ref" || echo "warning: the temporary branch $ref was not d
 # because gh prints GitHub's error as if it were an answer.
 run_state() {
   local answer
-  if answer="$(gh api "repos/{owner}/{repo}/actions/runs?branch=$ref" \
+  if answer="$(gh api "repos/{owner}/{repo}/actions/runs?branch=$ref&head_sha=$commit" \
     --jq '.workflow_runs[] | select(.name == "presubmit") | "\(.id) \(.conclusion // "running")"')"; then
     echo "$answer"
   fi
