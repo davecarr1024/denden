@@ -64,8 +64,9 @@ func open(t *testing.T) office {
 		tasks: &tasks{Faulty: worktest.Faulty{TaskServiceClient: server.Tasks}}}
 }
 
-// start has the desk look until the test ends.
-func (o office) start() {
+// start has the desk look until the test ends, and returns what closes when it
+// has stopped.
+func (o office) start() <-chan struct{} {
 	// GitHub first does not say who the desk is, and then does not let it in.
 	hub, app := o.hub.Client(), o.hub.App()
 	hub.Tokens = &late{App: app}
@@ -82,6 +83,7 @@ func (o office) start() {
 	done := make(chan struct{})
 	go func() { defer close(done); desk.Run(ctx) }()
 	o.t.Cleanup(func() { stop(); <-done })
+	return done
 }
 
 // said waits until the desk has said this many things, and returns the last.
@@ -137,12 +139,14 @@ func TestTheOwnerAsksForAChangeAndHearsHowItEnded(t *testing.T) {
 		t.Errorf("got cap %d", found.Msg.Task.CapMicrodollars)
 	}
 	o.hub.Comment(7, "/denden task ask-1")
-	expect(t, o.said(2), "denden answer 3 ", "ask-1  ready", "History:")
+	expect(t, o.said(2), "denden outcome 3 ", "ask-1  ready", "History:")
 
 	o.hub.Comment(7, "/denden cancel ask-1\nNot needed, @someone.")
 	o.said(4)
 	all := strings.Join(o.hub.Said(), "")
-	expect(t, all, "ask-1 is cancelled", "<!-- denden outcome 1 -->\n```text\nask-1 cancelled\n", "asked on GitHub: Not needed, @\u200bsomeone.")
+	// The outcome starts with the table, without a line about the task before it.
+	expect(t, all, "<!-- denden outcome 5 -->\n```text\nask-1 is cancelled", "<!-- denden outcome 1 -->\n```text\nTASK ",
+		"ask-1  cancelled", "asked on GitHub: Not needed, @\u200bsomeone.")
 }
 
 func TestAReviewIsOfItsPullRequestOrOfTheNamedCommits(t *testing.T) {
@@ -186,8 +190,29 @@ func TestWhatCannotBeDoneIsExplained(t *testing.T) {
 		{"/denden task " + strings.Repeat("x", 60000), "[...]"},
 	} {
 		o.hub.Comment(7, test.asked)
-		expect(t, o.said(i+1), test.want)
+		// None of these started a task, so nothing more follows.
+		expect(t, o.said(i+1), "<!-- denden outcome ", test.want)
 	}
+}
+
+func TestALineOfDashesEndsTheText(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	o.hub.Comment(7, "/denden change -cap 5\nSay b.\n---")
+	o.hub.Comment(7, "/denden change -cap 5\nSay c.\n----")
+	o.start()
+	o.said(2)
+	input := func(id string) string {
+		found, err := o.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(found.Msg.Task.CompleteInput.GetValue())
+	}
+	if got := input("ask-1"); !strings.Contains(got, "Say b.") || strings.Contains(got, "---") {
+		t.Errorf("ask-1 has the input %q", got)
+	}
+	expect(t, input("ask-2"), "Say c.\n----")
 }
 
 func TestOnlyTheOwnersUneditedCommentsOnPullRequestsCount(t *testing.T) {
@@ -236,7 +261,7 @@ func TestNothingIsLostOrDoneTwiceWhenACallFails(t *testing.T) {
 	}
 	o.logged("no list")
 	o.tasks.unlisted.Store(false)
-	expect(t, o.said(2), "denden outcome 1 ", "ask-1 cancelled")
+	expect(t, o.said(2), "denden outcome 1 ", "ask-1  cancelled")
 }
 
 func TestARequestWaitsUntilGitHubAnswers(t *testing.T) {
@@ -262,9 +287,8 @@ func TestADeskThatWouldNotKnowItsAnswersAgainStops(t *testing.T) {
 	o.hub.Rename()
 	o.hub.Comment(7, "/denden task a")
 	o.hub.Comment(7, "/denden task b")
-	o.start()
-	o.logs.Wait(t, "takes no more requests from GitHub", nil)
-	time.Sleep(50 * time.Millisecond) // Ten more looks, if there were any.
+	eventually.Receive(t, 30*time.Second, "the desk to stop", o.start())
+	o.logged("takes no more requests from GitHub")
 	if got := o.hub.Comments(); got != 3 {
 		t.Errorf("there are %d comments, want the two requests and one answer", got)
 	}
