@@ -132,6 +132,14 @@ func (b *Tab) Resize(width, height int64) {
 	run(b, chromedp.EmulateViewport(width, height))
 }
 
+// Follow clicks what leads to another page, and waits until that has loaded.
+func (b *Tab) Follow(selector string) {
+	b.t.Helper()
+	if _, err := chromedp.RunResponse(b.ctx, chromedp.Click(selector)); err != nil {
+		b.t.Fatalf("follow %s: %v\n%s", selector, err, b.describe("true"))
+	}
+}
+
 // Press types a key on whatever has the keyboard.
 func (b *Tab) Press(key string) {
 	b.t.Helper()
