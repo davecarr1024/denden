@@ -202,7 +202,11 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
 	alerts := push.New(pool, tasks, secret, log)
-	server.Handle(push.Path, alerts.Handler())
+	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
+	// no public name. It must not alert anyone.
+	if cfg.PublicName != "" {
+		server.Handle(push.Path, alerts.Handler())
+	}
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
@@ -213,8 +217,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	watching, stopWatching := context.WithCancel(ctx)
 	var watch sync.WaitGroup
 	watch.Go(func() { tasks.Watch(watching, expiryInterval) })
-	// Apart, so that a slow push service holds up nothing else.
-	watch.Go(func() { alerts.Watch(watching, alertInterval) })
+	if cfg.PublicName != "" {
+		// Apart, so that a slow push service holds up nothing else.
+		watch.Go(func() { alerts.Watch(watching, alertInterval) })
+	}
 	defer watch.Wait()
 	defer stopWatching()
 	return server.Serve(ctx, listener)

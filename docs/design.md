@@ -482,22 +482,28 @@ a real push service or phone.
 
 | Route | Does |
 | --- | --- |
-| `GET /push/key` | Returns `{"publicKey": …}`, the VAPID key to subscribe with, making one first if needed |
-| `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, and stores it; 204 |
+| `POST /push/key` | Returns `{"publicKey": …}`, the VAPID key to subscribe with, making one first if needed |
+| `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, with the `publicKey` that the browser subscribed with added to it, and stores it; 204. Answers 409 if that is not the present key, and 507 if there is no room |
 | `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
 | `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
+
+**Only a server with a public name has these routes and sends alerts.** `scripts/den.sh`
+gives Den the name of its proxy in `DENDEN_PUBLIC_NAME`. The copy on which it tries an
+upgrade has the same subscriptions and secret, but no such name, so it alerts nobody.
 
 The server's [check of host names](#watching) covers them too. A `POST` needs an `Origin`
 that is the server's own, over `https` or on its machine, and at most 4 KiB. An endpoint
 must be an `https` address at exactly `fcm.googleapis.com`, and redirects are not followed.
 The way to a decision is open only to a page of the same origin, or to a window that the
 browser opened itself. Nothing lists the subscriptions, of which there are at most 20.
-Like [answering](#decisions), enrolling is open to whoever reaches the server, so an alert
-gives no authority.
+Making a key can remove subscriptions, so it takes a `POST`, and a page asks for the key only
+once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
+reaches the server, so an alert gives no authority.
 
 A message holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
-and signed by the server (VAPID, RFC 8292). The reference is random: no brief, project, task
-name, or address is in it. The push service keeps it for a day if the phone is away.
+and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
+random: no brief, project, task name, or address is in it. The push service keeps it for a
+day if the phone is away.
 
 Every 10 seconds, and apart from all other work, each server looks at the 500 oldest tasks
 that wait for a person, and alerts those that are decisions with a brief, also ones that
@@ -506,14 +512,15 @@ each alert for each subscription and decision, so that several servers send it o
 
 - A sender claims an alert for a minute, and sends for at most 10 seconds. A claim that was
   abandoned lapses, and another takes over. A round sends at most 20.
-- Before each try, the decision must still wait and the subscription still be there.
+- Before each try, the decision must still wait, the subscription still be there, and the
+  claim still be the sender's. Only then does it count as a try.
 - An accepted alert is not sent again. 404 or 410 removes the subscription.
 - No answer, 408, 429, or 5xx is tried again after 30 seconds, 2, 8, and 32 minutes, and
   then each hour, 8 tries in all. Any other answer ends it at once.
 
 A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
-has the same reference, which is also its `Topic`, and a browser can use it to show one
-notification.
+has the same reference, with which a browser can show one notification. Its `Topic` is the
+same too, but differs for each subscription, and does not give the reference away.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
@@ -521,8 +528,8 @@ development, whose secret everyone knows, so protects nothing. Logs name no endp
 or message, and keep no error of a delivery, only the status of a refusal.
 
 **Replacing the key.** After the server's secret changes, nothing is sent and each round
-says why. The next request for the public key or to subscribe makes a new key and removes
-all subscriptions, and each browser enrols again: it unsubscribes, fetches the key, and
+says why. The next request for the public key makes a new one and removes all
+subscriptions, and each browser enrols again: it unsubscribes, fetches the key, and
 subscribes. To replace the key otherwise, delete the row of `push_key`, with the same effect.
 
 **Backups** of [Den](#den-and-backup) hold the sealed rows and not the secret. A restore

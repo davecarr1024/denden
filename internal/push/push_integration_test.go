@@ -54,11 +54,13 @@ type phone struct {
 	endpoint string
 	private  *ecdh.PrivateKey
 	auth     []byte
+	// public is the server's key that it subscribed with.
+	public string
 }
 
 func (p phone) json() string {
 	return `{"endpoint":"` + p.endpoint + `","expirationTime":null,"keys":{"p256dh":"` +
-		b64.EncodeToString(p.private.PublicKey().Bytes()) + `","auth":"` + b64.EncodeToString(p.auth) + `"}}`
+		b64.EncodeToString(p.private.PublicKey().Bytes()) + `","auth":"` + b64.EncodeToString(p.auth) + `"},"publicKey":"` + p.public + `"}`
 }
 
 // sent is a message that reached the push service.
@@ -216,13 +218,14 @@ func (d *den) expect(got *httptest.ResponseRecorder, want int) {
 func (d *den) enrol(s *push.Service, name string) phone {
 	d.t.Helper()
 	p := d.newPhone(name)
+	p.public = d.publicKey(s)
 	d.expect(d.call(s, http.MethodPost, "/push/subscribe", p.json()), http.StatusNoContent)
 	return p
 }
 
 func (d *den) publicKey(s *push.Service) string {
 	d.t.Helper()
-	got := d.call(s, http.MethodGet, "/push/key", "")
+	got := d.call(s, http.MethodPost, "/push/key", "")
 	d.expect(got, http.StatusOK)
 	var said struct{ PublicKey string }
 	d.must(json.Unmarshal(got.Body.Bytes(), &said))
@@ -341,7 +344,7 @@ func TestEachWaitingDecisionIsAlertedOnceAndLeadsToItsOwnPage(t *testing.T) {
 	for _, m := range messages {
 		d.signedBy(m, public)
 		reference := d.read(p, m)
-		if m.endpoint != p.endpoint || m.header.Get("Topic") != reference || m.header.Get("TTL") == "" || m.header.Get("Content-Encoding") != "aes128gcm" {
+		if m.endpoint != p.endpoint || m.header.Get("Topic") == "" || m.header.Get("Topic") == reference || m.header.Get("TTL") == "" || m.header.Get("Content-Encoding") != "aes128gcm" {
 			t.Errorf("the message went to %s with %v", m.endpoint, m.header)
 		}
 		got := d.call(alerts, http.MethodGet, "/push/decision?ref="+reference, "")
@@ -366,9 +369,10 @@ func TestOnlyThisServersPagesRegisterWhatChromeGives(t *testing.T) {
 	d := newDen(t)
 	alerts := d.alerts()
 	p := d.newPhone("one")
+	p.public = d.publicKey(alerts)
 
 	for _, origin := range []string{"", "https://evil.example", "null", "http://den.example", "ftp://den.example", "%"} {
-		for _, path := range []string{"/push/subscribe", "/push/unsubscribe"} {
+		for _, path := range []string{"/push/key", "/push/subscribe", "/push/unsubscribe"} {
 			d.expect(d.call(alerts, http.MethodPost, path, p.json(), "Origin", origin), http.StatusForbidden)
 		}
 	}
@@ -413,7 +417,9 @@ func TestOnlyThisServersPagesRegisterWhatChromeGives(t *testing.T) {
 		t.Fatalf("registering twice gave %d", response.StatusCode)
 	}
 
-	d.expect(d.call(alerts, http.MethodGet, "/push/subscribe", ""), http.StatusMethodNotAllowed)
+	for _, path := range []string{"/push/key", "/push/subscribe"} {
+		d.expect(d.call(alerts, http.MethodGet, path, ""), http.StatusMethodNotAllowed)
+	}
 	d.expect(d.call(alerts, http.MethodPost, "/push/unsubscribe", good), http.StatusNoContent)
 	if n := d.count("SELECT count(*) FROM push_subscriptions"); n != 0 {
 		t.Errorf("%d subscriptions are left", n)
@@ -433,7 +439,9 @@ func TestSubscriptionsAndTheWorkOfARoundAreBounded(t *testing.T) {
 	for i := 1; i < 20; i++ {
 		d.enrol(alerts, strconv.Itoa(i))
 	}
-	d.expect(d.call(alerts, http.MethodPost, "/push/subscribe", d.newPhone("more").json()), http.StatusConflict)
+	more := d.newPhone("more")
+	more.public = first.public
+	d.expect(d.call(alerts, http.MethodPost, "/push/subscribe", more.json()), http.StatusInsufficientStorage)
 	d.expect(d.call(alerts, http.MethodPost, "/push/subscribe", first.json()), http.StatusNoContent)
 
 	d.ask("first")
@@ -445,6 +453,40 @@ func TestSubscriptionsAndTheWorkOfARoundAreBounded(t *testing.T) {
 	d.round(alerts)
 	if n := len(d.push.received()); n != 40 {
 		t.Fatalf("two rounds sent %d messages, want 40", n)
+	}
+}
+
+func TestBrowsersThatEnrolAtOnceKeepTheLimit(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	paused, pause := dbtest.Pausing(t, d.pool, "INSERT INTO push_subscriptions")
+	one, two := d.server(paused, d.tasks, secret), d.alerts()
+	for i := range 19 {
+		d.enrol(two, strconv.Itoa(i))
+	}
+	left, right := d.newPhone("left"), d.newPhone("right")
+	left.public = d.publicKey(two)
+	right.public = left.public
+
+	enrol := func(s *push.Service, p phone, to chan<- int) {
+		r := httptest.NewRequestWithContext(context.WithoutCancel(t.Context()), http.MethodPost, "https://den.example/push/subscribe", strings.NewReader(p.json()))
+		r.Header.Set("Origin", "https://den.example")
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		to <- w.Code
+	}
+	first, second := make(chan int, 1), make(chan int, 1)
+	go enrol(one, left, first)
+	pause.Wait()
+	go enrol(two, right, second)
+	dbtest.WaitUntilBlocked(t, d.pool)
+	pause.End()
+	a, b := eventually.Receive(t, limit, "the first answer", first), eventually.Receive(t, limit, "the second answer", second)
+	if a != http.StatusNoContent || b != http.StatusInsufficientStorage {
+		t.Errorf("the servers gave %d and %d", a, b)
+	}
+	if n := d.count("SELECT count(*) FROM push_subscriptions"); n != 20 {
+		t.Errorf("%d subscriptions were stored, want 20", n)
 	}
 }
 
@@ -500,8 +542,8 @@ func TestALostReplyAndATemporaryFailureAreTriedAgainLater(t *testing.T) {
 	d.later()
 	d.round(alerts)
 	messages := d.push.received()
-	if len(messages) != 3 || d.read(p, messages[0]) != d.read(p, messages[2]) {
-		t.Fatalf("%d messages were sent, want three with one reference", len(messages))
+	if len(messages) != 3 || d.read(p, messages[0]) != d.read(p, messages[2]) || messages[0].header.Get("Topic") != messages[2].header.Get("Topic") {
+		t.Fatalf("%d messages were sent, want three with one reference and topic", len(messages))
 	}
 
 	// A push service that never recovers is given up.
@@ -619,6 +661,7 @@ func TestWhatIsNoLongerWantedIsNotSent(t *testing.T) {
 	for name, meddle := range map[string]func(*den){
 		"answered": func(d *den) { d.answer("first") },
 		"removed":  func(d *den) { d.exec("DELETE FROM push_subscriptions") },
+		"taken":    func(d *den) { d.exec("UPDATE push_deliveries SET claim = 'another sender'") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -647,12 +690,32 @@ func TestWhatIsNoLongerWantedIsNotSent(t *testing.T) {
 	}
 }
 
+func TestOnlyWhatWasSentCountsAsATry(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	alerts := d.alerts()
+	d.enrol(alerts, "one")
+	d.ask("first")
+	unreadable := errors.New("the tasks cannot be read")
+	failing := d.server(d.pool, meddling{TaskServiceClient: d.tasks, reads: unreadable}, secret)
+	for range 9 {
+		if err := failing.Round(t.Context()); !errors.Is(err, unreadable) {
+			t.Fatalf("the round gave %v", err)
+		}
+		d.later()
+	}
+	d.round(alerts)
+	if n := len(d.push.received()); n != 1 {
+		t.Errorf("%d messages were sent", n)
+	}
+}
+
 func TestAnotherSecretNeedsANewKeyAndEnrolment(t *testing.T) {
 	t.Parallel()
 	d := newDen(t)
 	before := d.alerts()
-	public := d.publicKey(before)
-	d.enrol(before, "one")
+	old := d.enrol(before, "one")
+	public := old.public
 	d.ask("first")
 
 	after := d.server(d.pool, d.tasks, "another secret of the server")
@@ -662,10 +725,15 @@ func TestAnotherSecretNeedsANewKeyAndEnrolment(t *testing.T) {
 	if n := d.count("SELECT count(*) FROM push_subscriptions"); n != 1 {
 		t.Fatal("a round removed the subscription")
 	}
+	d.expect(d.call(after, http.MethodPost, "/push/subscribe", old.json()), http.StatusConflict)
+	if n := d.count("SELECT count(*) FROM push_subscriptions"); n != 1 {
+		t.Fatal("a refused browser removed the subscription")
+	}
 	replaced := d.publicKey(after)
 	if replaced == public || d.count("SELECT count(*) FROM push_subscriptions") != 0 {
 		t.Fatal("the old key or its subscription is still there")
 	}
+	d.expect(d.call(after, http.MethodPost, "/push/subscribe", old.json()), http.StatusConflict)
 	p := d.enrol(after, "one")
 	d.round(after)
 	messages := d.push.received()
@@ -690,7 +758,9 @@ func TestServersThatNeedAKeyAtOnceMakeOne(t *testing.T) {
 
 	ask := func(s *push.Service, to chan<- string) {
 		w := httptest.NewRecorder()
-		s.Handler().ServeHTTP(w, httptest.NewRequestWithContext(context.WithoutCancel(t.Context()), http.MethodGet, "/push/key", nil))
+		r := httptest.NewRequestWithContext(context.WithoutCancel(t.Context()), http.MethodPost, "https://den.example/push/key", nil)
+		r.Header.Set("Origin", "https://den.example")
+		s.Handler().ServeHTTP(w, r)
 		to <- w.Body.String()
 	}
 	first, second := make(chan string, 1), make(chan string, 1)
@@ -713,17 +783,19 @@ func TestAFailingDatabaseIsReportedAndHoldsNothingUp(t *testing.T) {
 	d.ask("first")
 	broken := func(text string) *push.Service { return d.server(dbtest.Breaking(t, d.pool, text), d.tasks, secret) }
 
-	for _, request := range []struct{ broken, method, path string }{
-		{"SELECT sealed FROM push_key", http.MethodGet, "/push/key"},
-		{"SELECT sealed FROM push_key", http.MethodPost, "/push/subscribe"},
-		{"INSERT INTO push_subscriptions", http.MethodPost, "/push/subscribe"},
-		{"DELETE FROM push_subscriptions WHERE", http.MethodPost, "/push/unsubscribe"},
+	for _, request := range []struct{ broken, path string }{
+		{"LOCK TABLE push_key", "/push/key"},
+		{"SELECT sealed FROM push_key", "/push/key"},
+		{"LOCK TABLE push_key", "/push/subscribe"},
+		{"SELECT sealed FROM push_key", "/push/subscribe"},
+		{"INSERT INTO push_subscriptions", "/push/subscribe"},
+		{"DELETE FROM push_subscriptions WHERE", "/push/unsubscribe"},
 	} {
-		d.expect(d.call(broken(request.broken), request.method, request.path, p.json()), http.StatusServiceUnavailable)
+		d.expect(d.call(broken(request.broken), http.MethodPost, request.path, p.json()), http.StatusServiceUnavailable)
 	}
 	for _, text := range []string{
 		"SELECT EXISTS", "SELECT sealed FROM push_key", "INSERT INTO push_decisions",
-		"UPDATE push_deliveries SET claim", "SELECT sealed, reference",
+		"UPDATE push_deliveries SET claim", "SET attempts = attempts + 1",
 	} {
 		d.later()
 		if err := broken(text).Round(t.Context()); err == nil {

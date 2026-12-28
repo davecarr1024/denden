@@ -130,6 +130,7 @@ publisher_login() {
 
 # home ARGS... and copy ARGS... run Compose on Den, and on the copy in which a new
 # volume is made ready. Den starts again with the machine, even if it was stopped.
+# The copy has no public name, so it sends no alerts.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
@@ -143,7 +144,7 @@ home() {
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
     DENDEN_WORKER_SECRET="$worker_secret" compose "$project-copy" "$copy_commit" "$@"
 }
 

@@ -43,16 +43,16 @@ func (s *Service) Watch(ctx context.Context, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-		}
 		round, cancel := context.WithTimeout(ctx, roundTimeout)
 		if err := s.Round(round); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "alerts: a round failed", "error", err)
 		}
 		cancel()
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
 	}
 }
 
@@ -60,7 +60,6 @@ func (s *Service) Watch(ctx context.Context, every time.Duration) {
 type claimed struct {
 	subscription []byte
 	task, claim  string
-	attempts     int
 }
 
 // Round finds the decisions that wait, and sends some of the alerts that are due
@@ -71,7 +70,7 @@ func (s *Service) Round(ctx context.Context) error {
 	if err != nil || !subscribed {
 		return err
 	}
-	key, err := s.signingKey(ctx)
+	key, err := s.signingKey(ctx, s.pool)
 	if err != nil {
 		return err
 	}
@@ -85,13 +84,13 @@ func (s *Service) Round(ctx context.Context) error {
 	for range sendsPerRound {
 		next := claimed{claim: rand.Text()}
 		err := s.pool.QueryRow(ctx, `
-			UPDATE push_deliveries SET claim = $1, attempts = attempts + 1, due_at = now() + make_interval(secs => $2)
+			UPDATE push_deliveries SET claim = $1, due_at = now() + make_interval(secs => $2)
 			WHERE (subscription, task) = (
 				SELECT subscription, task FROM push_deliveries
 				WHERE NOT done AND attempts < $3 AND due_at <= now() AND task = ANY($4)
 				ORDER BY due_at, task, subscription LIMIT 1 FOR UPDATE SKIP LOCKED)
-			RETURNING subscription, task, attempts`,
-			next.claim, claimTime.Seconds(), maxAttempts, waiting).Scan(&next.subscription, &next.task, &next.attempts)
+			RETURNING subscription, task`,
+			next.claim, claimTime.Seconds(), maxAttempts, waiting).Scan(&next.subscription, &next.task)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -155,10 +154,17 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 	}
 	var sealed []byte
 	var reference string
-	err = s.pool.QueryRow(ctx, "SELECT sealed, reference FROM push_subscriptions, push_decisions WHERE id = $1 AND task = $2",
-		next.subscription, next.task).Scan(&sealed, &reference)
+	var attempts int
+	// Only now is it a try, and the claim lasts for all of it.
+	err = s.pool.QueryRow(ctx, `
+		UPDATE push_deliveries SET attempts = attempts + 1, due_at = now() + make_interval(secs => $4)
+		FROM push_subscriptions, push_decisions
+		WHERE subscription = $1 AND push_deliveries.task = $2 AND claim = $3
+			AND push_subscriptions.id = subscription AND push_decisions.task = push_deliveries.task
+		RETURNING push_subscriptions.sealed, reference, attempts`,
+		next.subscription, next.task, next.claim, claimTime.Seconds()).Scan(&sealed, &reference, &attempts)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return nil // The subscription was removed.
+		return nil // The subscription was removed, or another sender has taken over.
 	}
 	if err != nil {
 		return err
@@ -173,7 +179,7 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 		// Unless the browser has registered again meanwhile.
 		_, err = s.pool.Exec(ctx, "DELETE FROM push_subscriptions WHERE id = $1 AND sealed = $2", next.subscription, sealed)
 	case status == 0 || status == http.StatusRequestTimeout || status == http.StatusTooManyRequests || status >= 500:
-		delay := min(firstDelay<<(2*(next.attempts-1)), maxDelay)
+		delay := min(firstDelay<<(2*(attempts-1)), maxDelay)
 		_, err = s.pool.Exec(ctx, `UPDATE push_deliveries SET due_at = now() + make_interval(secs => $4)
 			WHERE subscription = $1 AND task = $2 AND claim = $3`, next.subscription, next.task, next.claim, delay.Seconds())
 	default:
@@ -211,8 +217,9 @@ func (s *Service) send(ctx context.Context, key *ecdsa.PrivateKey, id, sealed []
 		"Content-Encoding": "aes128gcm",
 		"Content-Type":     "application/octet-stream",
 		"TTL":              messageLife,
-		// A repeat replaces a message that still waits at the push service.
-		"Topic": reference,
+		// A repeat replaces a message that still waits at the push service, which
+		// learns nothing else from it.
+		"Topic": base64url.EncodeToString(derive([]byte(reference), id, "denden web push topic v1", 24)),
 	} {
 		request.Header.Set(name, value)
 	}

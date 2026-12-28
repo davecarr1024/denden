@@ -42,10 +42,22 @@ const (
 	maxEndpoint      = 2048
 	maxReference     = 64
 	maxSubscriptions = 20
+
+	refusal = "Only Denden's own page may do this."
 )
 
 // errOtherSecret means that the signing key was sealed with another secret.
 var errOtherSecret = errors.New("the signing key was stored under another server secret: a browser that enrols again replaces it")
+
+// errOtherKey means that a browser subscribed with a key that signs nothing now.
+var errOtherKey = errors.New("subscribed with another key")
+
+// errFull means that there is no room for another subscription.
+var errFull = errors.New("too many subscriptions")
+
+// lockEnrolment lets one key be made, or one browser enrol, at a time. Rounds
+// only read the key, so they go on.
+const lockEnrolment = "LOCK TABLE push_key IN EXCLUSIVE MODE"
 
 // keyPurpose binds what is sealed to what it is.
 var keyPurpose = []byte("signing key")
@@ -96,10 +108,15 @@ func (s *Service) name(endpoint string) []byte {
 	return mac.Sum(nil)
 }
 
+// database is the pool, or one transaction on it.
+type database interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
 // signingKey returns the key that signs messages, if one is stored.
-func (s *Service) signingKey(ctx context.Context) (*ecdsa.PrivateKey, error) {
+func (s *Service) signingKey(ctx context.Context, from database) (*ecdsa.PrivateKey, error) {
 	var sealed []byte
-	if err := s.pool.QueryRow(ctx, "SELECT sealed FROM push_key").Scan(&sealed); err != nil {
+	if err := from.QueryRow(ctx, "SELECT sealed FROM push_key").Scan(&sealed); err != nil {
 		return nil, fmt.Errorf("read the signing key: %w", err)
 	}
 	raw, err := s.open(sealed, keyPurpose)
@@ -110,46 +127,38 @@ func (s *Service) signingKey(ctx context.Context) (*ecdsa.PrivateKey, error) {
 }
 
 // enrolmentKey returns the signing key for a browser that enrols, and makes one
-// first if there is none that this server can open.
-func (s *Service) enrolmentKey(ctx context.Context) (*ecdsa.PrivateKey, error) {
-	key, err := s.signingKey(ctx)
-	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, errOtherSecret) {
-		if err = s.makeKey(ctx); err == nil {
-			key, err = s.signingKey(ctx)
-		}
-	}
-	return key, err
-}
-
-// makeKey stores a new signing key, unless another server has just done so.
-// Subscriptions of an earlier key are of no more use, so they go with it.
-func (s *Service) makeKey(ctx context.Context) error {
-	// Neither of these fails.
-	made, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	raw, _ := made.Bytes()
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "LOCK TABLE push_key IN EXCLUSIVE MODE")
-		var sealed []byte
+// first if there is none that this server can open. Subscriptions of an earlier
+// key are of no more use, so they go with it.
+func (s *Service) enrolmentKey(ctx context.Context) (key *ecdsa.PrivateKey, err error) {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, lockEnrolment)
 		if err == nil {
-			err = tx.QueryRow(ctx, "SELECT sealed FROM push_key").Scan(&sealed)
+			key, err = s.signingKey(ctx, tx)
 		}
-		if err == nil {
-			if _, unopened := s.open(sealed, keyPurpose); unopened == nil {
-				return nil
-			}
+		if !errors.Is(err, pgx.ErrNoRows) && !errors.Is(err, errOtherSecret) {
+			return err
 		}
-		if err == nil || errors.Is(err, pgx.ErrNoRows) {
-			_, err = tx.Exec(ctx, "DELETE FROM push_subscriptions")
-		}
+		// Neither of these fails.
+		key, _ = ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		raw, _ := key.Bytes()
+		_, err = tx.Exec(ctx, "DELETE FROM push_subscriptions")
 		if err == nil {
 			_, err = tx.Exec(ctx, `INSERT INTO push_key (sealed) VALUES ($1)
 				ON CONFLICT (only_one) DO UPDATE SET sealed = excluded.sealed`, s.seal(raw, keyPurpose))
 		}
 		return err
 	})
+	return key, err
 }
 
-// subscription is what a browser says of itself, as PushSubscription.toJSON does.
+// shown returns the public key as browsers take it.
+func shown(key *ecdsa.PrivateKey) string {
+	public, _ := key.PublicKey.Bytes() // The key was parsed or just made, so it is sound.
+	return base64url.EncodeToString(public)
+}
+
+// subscription is what a browser says of itself, as PushSubscription.toJSON does,
+// and the key that it used.
 type subscription struct {
 	Endpoint       string   `json:"endpoint"`
 	ExpirationTime *float64 `json:"expirationTime"`
@@ -157,6 +166,9 @@ type subscription struct {
 		P256dh string `json:"p256dh"`
 		Auth   string `json:"auth"`
 	} `json:"keys"`
+	// PublicKey is the key of this server that the browser subscribed with. The
+	// page adds it.
+	PublicKey string `json:"publicKey"`
 }
 
 // keys returns what a message to the browser is encrypted with.
@@ -188,7 +200,7 @@ func allowed(endpoint string) bool {
 // subscriptions.
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET "+Path+"key", s.publicKey)
+	mux.HandleFunc("POST "+Path+"key", s.publicKey)
 	mux.HandleFunc("POST "+Path+"subscribe", s.register)
 	mux.HandleFunc("POST "+Path+"unsubscribe", s.remove)
 	mux.HandleFunc("GET "+Path+"decision", s.find)
@@ -206,16 +218,21 @@ func (s *Service) unavailable(w http.ResponseWriter, r *http.Request, err error)
 	http.Error(w, "Denden cannot do this now.", http.StatusServiceUnavailable)
 }
 
+// publicKey may make a key and so end every subscription of an old one, which is
+// why no GET does it.
 func (s *Service) publicKey(w http.ResponseWriter, r *http.Request) {
+	if !ownOrigin(r) {
+		http.Error(w, refusal, http.StatusForbidden)
+		return
+	}
 	key, err := s.enrolmentKey(r.Context())
 	if err != nil {
 		s.unavailable(w, r, err)
 		return
 	}
-	public, _ := key.PublicKey.Bytes() // The key was parsed, so it is sound.
 	w.Header().Set("Content-Type", "application/json")
 	// A failed write means the caller has gone, and there is nobody to tell.
-	_ = json.NewEncoder(w).Encode(map[string]string{"publicKey": base64url.EncodeToString(public)})
+	_ = json.NewEncoder(w).Encode(map[string]string{"publicKey": shown(key)})
 }
 
 // ownOrigin reports whether a page of this server sent a request. A browser
@@ -234,7 +251,7 @@ func ownOrigin(r *http.Request) bool {
 func read(w http.ResponseWriter, r *http.Request) (subscription, bool) {
 	var sent subscription
 	if !ownOrigin(r) {
-		http.Error(w, "Only Denden's own page may do this.", http.StatusForbidden)
+		http.Error(w, refusal, http.StatusForbidden)
 		return sent, false
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
@@ -256,24 +273,38 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "This is not a subscription that Denden can use.", http.StatusBadRequest)
 		return
 	}
-	// First, because a new key removes the subscriptions of an old one.
-	if _, err := s.enrolmentKey(r.Context()); err != nil {
-		s.unavailable(w, r, err)
-		return
-	}
 	id := s.name(sent.Endpoint)
 	stored, _ := json.Marshal(sent) // It was decoded, so it can be encoded.
-	done, err := s.pool.Exec(r.Context(), `
-		INSERT INTO push_subscriptions (id, sealed)
-		SELECT $1, $2 WHERE (SELECT count(*) FROM push_subscriptions) < $3
-			OR EXISTS (SELECT FROM push_subscriptions WHERE id = $1)
-		ON CONFLICT (id) DO UPDATE SET sealed = excluded.sealed`,
-		id, s.seal(stored, id), maxSubscriptions)
+	err := pgx.BeginFunc(r.Context(), s.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(r.Context(), lockEnrolment)
+		var key *ecdsa.PrivateKey
+		if err == nil {
+			key, err = s.signingKey(r.Context(), tx)
+		}
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, errOtherSecret) || err == nil && sent.PublicKey != shown(key) {
+			return errOtherKey
+		}
+		if err != nil {
+			return err
+		}
+		done, err := tx.Exec(r.Context(), `
+			INSERT INTO push_subscriptions (id, sealed)
+			SELECT $1, $2 WHERE (SELECT count(*) FROM push_subscriptions) < $3
+				OR EXISTS (SELECT FROM push_subscriptions WHERE id = $1)
+			ON CONFLICT (id) DO UPDATE SET sealed = excluded.sealed`,
+			id, s.seal(stored, id), maxSubscriptions)
+		if err == nil && done.RowsAffected() == 0 {
+			err = errFull
+		}
+		return err
+	})
 	switch {
+	case errors.Is(err, errOtherKey):
+		http.Error(w, "This subscription is for another key. Unsubscribe, ask for the key, and subscribe with it.", http.StatusConflict)
+	case errors.Is(err, errFull):
+		http.Error(w, "Denden has as many subscriptions as it takes.", http.StatusInsufficientStorage)
 	case err != nil:
 		s.unavailable(w, r, err)
-	case done.RowsAffected() == 0:
-		http.Error(w, "Denden has as many subscriptions as it takes.", http.StatusConflict)
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
