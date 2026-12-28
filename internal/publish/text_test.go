@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/github"
 )
 
@@ -23,6 +25,29 @@ func TestTextFromOutsideIsMadeSafe(t *testing.T) {
 	}
 	if got := end(strings.Repeat("é", 10), 5); got != "éé" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestWhatReviewersFoundIsMadeSafe(t *testing.T) {
+	const heading = "\n## What the reviewers found\n\n"
+	in := &changev1.OpenChangeRequest{Review: "a/review", SecondOpinion: "a/second@"}
+	found := []*reviewv1.Finding{
+		{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "a.go", Problem: "ask @owner\n## about ghp_abcdefgh\x00ijklmnopqrstuvwx"},
+		{Rank: reviewv1.Rank_RANK_MINOR, File: "b.go", Problem: "long"},
+	}
+	for want, got := range map[string]string{
+		heading + "Nobody was asked to review it.\n": reviews(&changev1.OpenChangeRequest{}, opinion{}, opinion{}),
+		heading + "codex, in task a/review, found:\n\n- **should fix**, a.go: ask @\u200bowner ## about [removed]\n- **minor**, b.go: long\n" +
+			"\nTask a/second@\u200b gave no review of this head.\n": reviews(in, opinion{provider: "codex", findings: found}, opinion{}),
+		heading + "codex, in task a/review, found nothing.\n\nclaude-code, in task a/second@\u200b, found nothing.\n": reviews(in, opinion{provider: "codex"}, opinion{provider: "claude-code"}),
+	} {
+		if got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	task := &taskv1.Task{Attempts: []*taskv1.Attempt{{Implementation: "codex/a"}}}
+	if got := opinionOf(task, task); got.provider != "" {
+		t.Errorf("a review without a value counts as one of %s", got.provider)
 	}
 }
 

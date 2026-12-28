@@ -70,10 +70,15 @@ func (s setting) ordinary(name string) bool {
 }
 
 func landedOrNot(in *changev1.LandChangeRequest, out *changev1.Landing) error {
+	return Landed(in.GetPullRequest().GetHead(), out)
+}
+
+// Landed checks what is said to have come of asking to land a head.
+func Landed(head *changev1.Head, out *changev1.Landing) error {
 	switch {
-	case (out.Commit == "") != (len(out.Reasons) > 0):
+	case (out.GetCommit() == "") != (len(out.GetReasons()) > 0):
 		return errors.New("a change is landed, or there are reasons why not")
-	case out.Commit != "" && out.Commit != in.GetPullRequest().GetHead().GetRepository().GetCommit():
+	case out.Commit != "" && out.Commit != head.GetRepository().GetCommit():
 		return errors.New("another commit than the head was landed")
 	}
 	return nil
@@ -154,41 +159,63 @@ func (p Publisher) unchecked(ctx context.Context, _ *work.Task, made commit, _ *
 	return reasons, errors.Join(runsErr, rulesErr)
 }
 
-// unreviewed looks up the reviews. Only the work that had this head reviewed may ask
-// for its landing, so nobody can ask for reviews until two of them find nothing.
+// unreviewed looks up what the reviewers found.
 func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
-	round := path.Dir(in.GetReview())
-	if path.Dir(in.GetSecondOpinion()) != round || !strings.HasPrefix(t.ID, round+"/") {
-		return []string{"it was not asked for by the work that had this commit reviewed"}, nil
+	first, second, err := p.opinions(ctx, t, made, in)
+	if err != nil {
+		return nil, err
 	}
-	change := &reviewv1.Change{Repository: p.Hub.Repository, Base: made.source.Base, Head: made.id}
-	look := lookup{ctx: ctx, tasks: p.Tasks}
-	first := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
-	defects := look.succeeded(in.GetReview()+"/defects", review.FindDefects.Name, nil)
-	second := look.succeeded(in.GetSecondOpinion(), review.SecondOpinion.Name, nil)
-	// It was given material and no commit, so whoever gathered that says which.
-	material := look.succeeded(boundTo(second), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
-	if look.err != nil {
-		return nil, look.err
+	if first.provider == "" || second.provider == "" || first.provider == second.provider {
+		reasons = append(reasons, "no reviews of this commit by two providers are recorded for the work that asks")
 	}
-	one, other := provider(defects), provider(second)
-	if first == nil || material == nil || one == "" || other == "" || one == other {
-		reasons = append(reasons, "no reviews of this commit by two providers are recorded")
-	}
-	if blocks(first) || blocks(second) {
+	if slices.ContainsFunc(append(first.findings, second.findings...), func(f *reviewv1.Finding) bool {
+		return f.Rank <= reviewv1.Rank_RANK_BLOCKING // The most serious rank is the lowest number.
+	}) {
 		reasons = append(reasons, "a reviewer found something that is blocking")
 	}
 	return reasons, nil
 }
 
-// blocks reports whether a review found something that is blocking, or cannot be
-// read. A review that is missing says nothing.
-func blocks(task *taskv1.Task) bool {
+// opinion is what a reviewer found. Without a provider there is no review.
+type opinion struct {
+	provider string
+	findings []*reviewv1.Finding
+}
+
+// opinions looks up the two reviews of a commit. Only the work that asked for both
+// can use them, so nobody can ask for reviews until two of them find nothing.
+func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in interface {
+	GetReview() string
+	GetSecondOpinion() string
+},
+) (first, second opinion, err error) {
+	round := path.Dir(in.GetReview())
+	if path.Dir(in.GetSecondOpinion()) != round || !strings.HasPrefix(t.ID, round+"/") {
+		return first, second, nil
+	}
+	change := &reviewv1.Change{Repository: p.Hub.Repository, Base: made.source.Base, Head: made.id}
+	look := lookup{ctx: ctx, tasks: p.Tasks}
+	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
+	defects := look.succeeded(in.GetReview()+"/defects", review.FindDefects.Name, nil)
+	review2 := look.succeeded(in.GetSecondOpinion(), review.SecondOpinion.Name, nil)
+	// It was given material and no commit, so whoever gathered that says which.
+	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
+	if review1 != nil {
+		first = opinionOf(defects, review1)
+	}
+	if material != nil {
+		second = opinionOf(review2, review2)
+	}
+	return first, second, look.err
+}
+
+// opinionOf reads what a review found. Another task may have asked the model.
+func opinionOf(asked, review *taskv1.Task) opinion {
 	found := &reviewv1.Findings{}
-	err := task.GetOutcome().GetValue().UnmarshalTo(found)
-	return task != nil && (err != nil || slices.ContainsFunc(found.Findings, func(f *reviewv1.Finding) bool {
-		return f.Rank <= reviewv1.Rank_RANK_BLOCKING // The most serious rank is the lowest number.
-	}))
+	if review.GetOutcome().GetValue().UnmarshalTo(found) != nil {
+		return opinion{}
+	}
+	return opinion{provider: provider(asked), findings: found.Findings}
 }
 
 // lookup reads tasks until one cannot be read.

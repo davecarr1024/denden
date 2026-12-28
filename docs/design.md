@@ -681,7 +681,8 @@ workflow runs. It offers four contracts:
   value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
   whether the head passed, and does not believe its input. It fails if the pull
-  request, found or just made, is at another commit.
+  request, found or just made, is at another commit. The pull request says who reviewed
+  the head and what they found, as the server has it on record, or that nobody did.
 - `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes).
 
 It refuses a patch whose added lines or words, as they came or as they would be
@@ -702,7 +703,7 @@ all of this holds for exactly the opened head:
   ordinary, whatever the file lists.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
-  both reviews can ask for the landing, so nobody can repeat reviews until two of them
+  both reviews can use them, so nobody can repeat reviews until two of them
   find nothing. A finding that the fixer disputed still blocks.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
@@ -725,7 +726,7 @@ hour, beside the key of the GitHub App and the logins of both providers, and a s
 worker is one program. So an ordinary file could hold code that does what no ordinary
 change may. Nothing but the two reviews and the check would see that, and reviewers can be
 wrong together. Whoever reaches Den can hand in a request, or a patch of their own, which
-then lands after the same reviews and check. The App also could move `main` to any commit
+then lands after the same reviews and check, and can ask again if a reviewer objected. The App also could move `main` to any commit
 that passed the check, if its key were stolen.
 
 **Not yet:** a setting of an organization or of a person. And a change whose base is no

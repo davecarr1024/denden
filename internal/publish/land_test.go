@@ -71,7 +71,7 @@ func (r reviewer) Ask(_ context.Context, question, _ string) (model.Answer, erro
 
 // round stands in for the step that has a head reviewed twice, and then goes on. A
 // landing that it asks for is a child of the same task as the reviews.
-func (o office) round(key, head string, then func(land func(key string, in *changev1.LandChangeRequest) (*changev1.Landing, error))) {
+func (o office) round(key, head string, then func(*work.Plan)) {
 	o.t.Helper()
 	change := &reviewv1.Change{Repository: githubtest.Name, Base: o.hub.Base, Head: head}
 	step := work.Implement(develop.NextStep, "round", "1", func(ctx context.Context, t *work.Task, _ *changev1.NextStepRequest) (result work.Result[*changev1.Developed], err error) {
@@ -84,9 +84,7 @@ func (o office) round(key, head string, then func(land func(key string, in *chan
 		if err := errors.Join(firstErr, secondErr); err != nil {
 			return result, err
 		}
-		then(func(key string, in *changev1.LandChangeRequest) (*changev1.Landing, error) {
-			return work.Outcome(p, work.Step(p, key, publish.LandChange, in))
-		})
+		then(p)
 		// What it returns does not matter here.
 		return result, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "done"}
 	})
@@ -102,16 +100,20 @@ func (o office) round(key, head string, then func(land func(key string, in *chan
 	worker.Wait()
 }
 
+func landing(p *work.Plan, key string, in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+	return work.Outcome(p, work.Step(p, key, publish.LandChange, in))
+}
+
 // land has the change reviewed, and then asks for its landing after what may happen
 // in between.
-func (o office) land(in *changev1.LandChangeRequest, between func()) (landing *changev1.Landing, err error) {
+func (o office) land(in *changev1.LandChangeRequest, between func()) (got *changev1.Landing, err error) {
 	o.t.Helper()
 	in.Review, in.SecondOpinion = "round/review", "round/second"
-	o.round("round", in.PullRequest.Head.Repository.Commit, func(land func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {
+	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
 		between()
-		landing, err = land("land", in)
+		got, err = landing(p, "land", in)
 	})
-	return landing, err
+	return got, err
 }
 
 func TestAnOrdinaryChangeLandsAsTheCommitThatWasChecked(t *testing.T) {
@@ -186,36 +188,35 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 	t.Parallel()
 	const (
-		stranger   = "it was not asked for by the work that had this commit reviewed"
-		unreviewed = "no reviews of this commit by two providers are recorded"
+		unreviewed = "no reviews of this commit by two providers are recorded for the work that asks"
 	)
 	o, in := opened(t, ordinary, "echo b >> docs/a.md")
 	commit := in.PullRequest.Head.Repository.Commit
-	o.round("elsewhere", commit, func(func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {})
+	o.round("elsewhere", commit, func(*work.Plan) {})
 	// Anyone may ask, and say what they like.
 	in.Review, in.SecondOpinion = "elsewhere/review", "elsewhere/second"
 	got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "anyone", publish.LandChange, in))
-	if err != nil || strings.Join(got.Reasons, "; ") != stranger {
+	if err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
 		t.Errorf("a landing that anyone asked for gave %v, %v", got, err)
 	}
-	o.round("other", o.hub.Base, func(land func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {
+	o.round("other", o.hub.Base, func(p *work.Plan) {
 		in.Review, in.SecondOpinion = "other/review", "other/second"
-		if got, err := land("land", in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
+		if got, err := landing(p, "land", in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
 			t.Errorf("reviews of another commit gave %v, %v", got, err)
 		}
 	})
-	o.round("round", commit, func(land func(string, *changev1.LandChangeRequest) (*changev1.Landing, error)) {
+	o.round("round", commit, func(p *work.Plan) {
 		for key, test := range map[string]struct{ first, second, want string }{
-			"none":                 {"", "", stranger},
-			"others":               {"elsewhere/review", "elsewhere/second", stranger},
-			"a-mixture":            {"round/review", "elsewhere/second", stranger},
+			"none":                 {"", "", unreviewed},
+			"others":               {"elsewhere/review", "elsewhere/second", unreviewed},
+			"a-mixture":            {"round/review", "elsewhere/second", unreviewed},
 			"no-such-task":         {"round/none", "round/second", unreviewed},
 			"another-kind-of-task": {"round/prepare", "round/second", unreviewed},
 			"no-second-opinion":    {"round/review", "round/none", unreviewed},
 			"one-provider-twice":   {"round/review", "round/review", unreviewed},
 		} {
 			in.Review, in.SecondOpinion = test.first, test.second
-			if got, err := land(key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
+			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
 				t.Errorf("%s gave %v, %v, want %q", key, got, err, test.want)
 			}
 		}
@@ -223,10 +224,36 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 			t.Errorf("main moved to %s", main)
 		}
 		in.Review, in.SecondOpinion = "round/review", "round/second"
-		if got, err := land("both", in); err != nil || got.Commit != commit {
+		if got, err := landing(p, "both", in); err != nil || got.Commit != commit {
 			t.Errorf("both reviews gave %v, %v", got, err)
 		}
 	})
+}
+
+func TestAPullRequestSaysWhatItsReviewersFound(t *testing.T) {
+	t.Parallel()
+	o, _ := opened(t, ordinary, "echo b >> docs/a.md")
+	patch := o.patch("echo bad codex/a >> docs/a.md")
+	head, err := o.publish("again", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.hub.Finish(head.Branch, "success")
+	in := &changev1.OpenChangeRequest{
+		Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED},
+		Review: "round/review", SecondOpinion: "round/second",
+	}
+	o.round("round", head.Repository.Commit, func(p *work.Plan) {
+		if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, in)); err != nil {
+			t.Error(err)
+		}
+	})
+	_, bodies := o.hub.Pulls()
+	for _, want := range []string{"codex, in task round/review, found:\n\n- **blocking**, docs/a.md: ", "claude-code, in task round/second, found:\n\n- **should fix**, docs/a.md: "} {
+		if !strings.Contains(bodies[2], want) {
+			t.Errorf("%q is not in %q", want, bodies[2])
+		}
+	}
 }
 
 func TestALandingMustFitItsRequest(t *testing.T) {
