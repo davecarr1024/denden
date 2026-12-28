@@ -5,13 +5,18 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 )
 
@@ -42,6 +47,8 @@ type changeRow struct {
 	Findings     string
 	// Now is what an unfinished request is doing.
 	Now []activity
+	// Took is how long an ended request took, and Cost what it used.
+	Took, Cost string
 }
 
 type changeTable struct {
@@ -62,14 +69,53 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 			continue
 		}
 		row := changeOf(t, listed.ReadAt.AsTime())
-		if !task.Final(t.State) {
-			if row.Now, err = p.doing(ctx, t.Id); err != nil {
-				return page{}, err
-			}
+		if task.Final(t.State) {
+			row.Took, row.Cost, err = p.measure(ctx, t)
+		} else {
+			row.Now, err = p.doing(ctx, t.Id)
+		}
+		if err != nil {
+			return page{}, err
 		}
 		content.Rows = append(content.Rows, row)
 	}
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
+}
+
+// measure says how long an ended request took, from its submission to the
+// transition that ended it, and what the attempts of all its tasks cost, in the
+// words of a task's page.
+func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, error) {
+	tasks := []*taskv1.Task{root}
+	// Only an attempt can submit a child, so a request that no worker ever took
+	// has no other tasks to read.
+	if len(root.Attempts) > 0 {
+		listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
+		if err != nil {
+			return "", "", err
+		}
+		tasks = listed.Tasks
+	}
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+	if err != nil {
+		return "", "", err
+	}
+	whole := &taskv1.Task{}
+	for _, t := range tasks {
+		whole.Attempts = append(whole.Attempts, t.Attempts...)
+	}
+	used := cost(whole)
+	// The sum names no contract, so ask the tasks whether they may cost money.
+	if used == "" && slices.ContainsFunc(tasks, show.MaySpend) {
+		used = show.Cost(whole)
+	}
+	var ended *timestamppb.Timestamp
+	for _, change := range history.Msg.Transitions {
+		if change.Task == root.Id && task.Final(change.To) {
+			ended = change.At
+		}
+	}
+	return span(root.SubmittedAt, ended), used, nil
 }
 
 func changeOf(t *taskv1.Task, readAt time.Time) changeRow {

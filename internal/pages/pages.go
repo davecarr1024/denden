@@ -447,13 +447,16 @@ func link(id string) string { return "/task?id=" + url.QueryEscape(id) }
 
 func clock(t *timestamppb.Timestamp) string { return t.AsTime().Format(time.RFC3339) }
 
-// took says how long an attempt ran, to the second. It says nothing without
-// both a start and an end, or if the clocks that gave them put the end first.
-func took(a *taskv1.Attempt) string {
-	if a.StartedAt == nil || a.EndedAt == nil {
+// took says how long an attempt ran.
+func took(a *taskv1.Attempt) string { return span(a.StartedAt, a.EndedAt) }
+
+// span says how long it was from a start to an end, to the second. It says
+// nothing without both, or if the clocks that gave them put the end first.
+func span(start, end *timestamppb.Timestamp) string {
+	if start == nil || end == nil {
 		return ""
 	}
-	d := a.EndedAt.AsTime().Sub(a.StartedAt.AsTime())
+	d := end.AsTime().Sub(start.AsTime())
 	if d < 0 {
 		return ""
 	}
