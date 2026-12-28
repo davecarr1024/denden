@@ -211,7 +211,8 @@ The coordinator gets the pull request reviewed, and lands it.
 **Goal:** Denden [reviews one head once](v2.md#the-first-round), beside the reviews
 by hand, and then joins the loop. It is built beside milestone 2.
 
-**Steps:**
+**Steps,** of which 1 is [built](design.md#reviews), without the trial of the size
+limit on a real large change:
 
 1. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered by Claude,
    on a pinned repository, base, and head, with `review start` and `task wait`. Try
@@ -244,9 +245,8 @@ matters. A second provider reviews. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`. The rounds show on the
 task page and in the world. The known cases grow from real findings.
 
-**Brought forward,** for my ChatGPT plan: Codex [can already be
-asked](design.md#first-model-provider), and stops at a ceiling of the plan. No
-worker asks it yet.
+**Brought forward,** for my ChatGPT plan: a worker [can ask
+Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
 
 *Proof:*
 

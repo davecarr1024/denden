@@ -116,6 +116,23 @@ scripts/denden views denden.drift.v1.DriftService.Compare
 scripts/denden retire VIEW 'ask Claude instead'
 ```
 
+## Review A Change
+
+A worker can review the commits from a base to a head of a public repository. To
+have it ask Codex, using your ChatGPT plan, first turn on device code login in
+ChatGPT's security settings. Then sign in once and start the worker:
+
+```sh
+docker volume create denden-codex-login
+docker compose --profile reviewer run --rm --build --no-deps --entrypoint codex reviewer login --device-auth
+docker compose --profile reviewer up --build --detach --wait
+scripts/denden review -cap 2 OWNER/NAME BASE HEAD    # full commit IDs
+scripts/denden task ID                               # the findings
+```
+
+The [design](docs/design.md#reviews) says what a reviewer sees and what the cap
+means for a plan. This has not yet been run against OpenAI.
+
 ## Develop
 
 `scripts/install-tools.sh` installs the pinned lint and generator tools.

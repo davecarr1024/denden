@@ -31,5 +31,7 @@ trap 'exit 130' INT TERM
 # certificates to download repositories.
 image="$(docker build --quiet --target claude .)"
 docker run --rm --entrypoint sh "$image" -c 'claude --version && test -s /etc/ssl/certs/ca-certificates.crt'
+image="$(docker build --quiet --target reviewer .)"
+docker run --rm --entrypoint sh "$image" -c 'codex --version && git --version && test -w "$CODEX_HOME"'
 
 go test -tags cluster -count=1 -timeout 15m ./test/... ./internal/testkit/cluster/...

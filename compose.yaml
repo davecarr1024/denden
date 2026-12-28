@@ -113,5 +113,35 @@ services:
         condition: service_healthy
     stop_grace_period: 15s
 
+  # Reviews changes by asking Codex, using the ChatGPT plan of whoever signed in
+  # with:
+  #   docker volume create denden-codex-login
+  #   docker compose --profile reviewer run --rm --no-deps --entrypoint codex reviewer login --device-auth
+  # One login serves one worker, so never run more than one of these.
+  reviewer:
+    profiles: [reviewer]
+    # No DENDEN_COMMIT: this builds the checkout, which can hold uncommitted changes.
+    build:
+      context: .
+      target: reviewer
+    command: ["work"]
+    environment:
+      DENDEN_SERVER_URL: http://server:8080
+      DENDEN_COMPARE: none
+      DENDEN_REVIEW: codex
+      DENDEN_CODEX_MODEL: ${DENDEN_CODEX_MODEL:-}
+      DENDEN_CODEX_CHARGE: ${DENDEN_CODEX_CHARGE:-}
+      DENDEN_CODEX_PLAN_CEILING: ${DENDEN_CODEX_PLAN_CEILING:-}
+    volumes:
+      - codex-login:/codex-home
+    depends_on:
+      server:
+        condition: service_healthy
+    stop_grace_period: 15s
+
 volumes:
   postgres-data:
+  # Made by hand, so that removing Den's data never removes the login.
+  codex-login:
+    external: true
+    name: ${DENDEN_CODEX_VOLUME:-denden-codex-login}

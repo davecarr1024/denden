@@ -476,6 +476,28 @@ scripts do for them:
   [not yet](roadmap.md#milestone-0-watch-it-run) refuse one without a pull request, and
   the pull request can still change between the last look and the push.
 
+## Reviews
+
+`ReviewChange` reviews the commits from a base to a head of a public GitHub
+repository once; the base must be an ancestor of the head. It submits four tasks
+and hands off to the last:
+
+1. `PrepareReview` gathers what the reviewers see: every commit since the base,
+   with its message and patch; the difference between the two trees; the changed
+   files in full; and `AGENTS.md`, `CLAUDE.md`, and this design as they are at the
+   base, so that a change cannot relax the rules of its own review. Deleted,
+   generated, and binary files are named but not shown in full. A change that
+   does not fit in a stored value, about 768 KiB, fails before anything is paid
+   for.
+2. `FindDefects` and `FindSimplifications` ask a model about that material, and
+   may run in parallel. Each finding has a rank (blocking, should fix, or minor),
+   a file of the material, and the problem.
+3. `CombineFindings` puts both lists together and leaves out nothing.
+
+A worker offers all of these if `DENDEN_REVIEW` is `codex` or `claude`, so both
+reviews then come from one provider. A person reads the findings and decides:
+nothing acts on them. No known cases yet show what such a review finds or misses.
+
 ## First Model Provider
 
 The first model implementation runs the unmodified Claude Code program under
@@ -506,8 +528,8 @@ stripped of the login before it is stored or logged.
 tools that run programs, reach the network, or start other agents are turned off,
 and its sandbox lets it write nothing. It reports tokens and no price or model
 name, so an answer counts against a task's cap as a fixed charge, not as a
-measured cost. No worker asks it yet, and no live answer of it has been seen: it
-is tested with output that the real program printed for made-up answers. OpenAI
+measured cost. A review worker can ask it, but no live answer of it has been
+seen: it is tested with output that the real program printed for made-up answers. OpenAI
 [recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
 and describes a plan login as an advanced workflow for trusted, private runners.
 The login is never put in this repository or in GitHub's checks.
@@ -518,8 +540,7 @@ uses none of it. At the ceiling, 80% unless a worker is given another and never
 above 90%, the task waits until the window resets, and the plan is read again at
 least every hour. It also waits if the program cannot say how full a window is.
 One answer can still pass the ceiling after the check. The worker setting
-`DENDEN_CODEX_PLAN_CEILING` is read and checked, and takes effect once a worker
-asks Codex.
+`DENDEN_CODEX_PLAN_CEILING` sets it.
 
 **How the cap holds.** Claude Code reports an estimated cost for each run, and
 stops at a limit that it checks only between replies. So each attempt reserves

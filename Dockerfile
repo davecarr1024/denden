@@ -28,6 +28,21 @@ USER node
 ENTRYPOINT ["/denden"]
 CMD ["work"]
 
+# A worker that reviews changes, asking Codex through an unmodified Codex CLI
+# under a ChatGPT plan login. It needs git to read what it reviews. The feature
+# names that turn Codex's tools off are its own, so the version is pinned.
+FROM node:22-slim AS reviewer
+RUN apt-get update && apt-get install --yes --no-install-recommends git ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+RUN npm install --global @openai/codex@0.180.0 && npm cache clean --force
+# The login lives here, in a volume, which takes this owner when it is new.
+ENV CODEX_HOME=/codex-home
+RUN mkdir /codex-home && chown node:node /codex-home && chmod 700 /codex-home
+COPY --from=build /denden /denden
+USER node
+ENTRYPOINT ["/denden"]
+CMD ["work"]
+
 # Everything else. The last stage is the one that is built by default.
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /denden /denden
