@@ -65,6 +65,12 @@ prescribed, why it does not fit, and what it did instead. A limit that the reque
 such as what not to add or change, still binds it: if nothing within the limits would do,
 it is told to change nothing, and say why.
 
+**It looks before it edits.** The writer and the fixer are told to check the tests that
+bear on the change first, and to look for a simpler way to meet the whole request within
+what they may write. One that is blocked is told to name in its explanation the specific
+obstacle and the smallest useful follow-up. That drops no part of the request, and lifts
+no limit or check.
+
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against
 the [contract rule](design.md#the-contract-rule). Two servers of different age can then judge one patch
@@ -77,7 +83,7 @@ request allows to change. If it names a file that Denden may never write, such a
 the test harness, the writer fails the request before it asks a model, and says which file
 and why.
 
-**Not yet:** the reasons for not following a finding are lost if the fixer changed
-nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+**Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
+blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
 A head that passed waits with them, and cancelling the request gives it up; cancelling only
 the round or the review that waits has it opened.
