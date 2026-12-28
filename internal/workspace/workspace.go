@@ -49,7 +49,7 @@ var defaults = limits{
 	files:      20000,
 	file:       1 << 20,
 	changes:    3000,
-	patch:      1 << 20,
+	patch:      512 << 10,
 }
 
 // Source names what to fetch.

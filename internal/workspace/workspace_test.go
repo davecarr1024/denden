@@ -1248,7 +1248,7 @@ func TestLongPaths(t *testing.T) {
 	for name, long := range map[string]string{
 		"part": strings.Repeat("x", 256),
 		// Under the limit of a patch, but far too deep to look at each parent.
-		"deep": strings.Repeat("a/", 100_000) + "x",
+		"deep": strings.Repeat("a/", 50_000) + "x",
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := o.open(base, base).Apply(t.Context(), []byte(added(long, "100644", "x")), Rules{Allow: anything})
