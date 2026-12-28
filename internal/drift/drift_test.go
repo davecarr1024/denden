@@ -30,6 +30,7 @@ import (
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
+	llm "github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/drifttest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
@@ -362,14 +363,15 @@ type model struct {
 
 func (model) Name() string           { return "fake-model" }
 func (model) MaxMicrodollars() int64 { return 1000 }
-func (m model) Ask(_ context.Context, question, _ string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error) {
+func (m model) Ask(_ context.Context, question, _ string) (llm.Answer, error) {
 	if m.asked != nil {
 		m.asked.Store(question)
 	}
+	answer := llm.Answer{Output: json.RawMessage(m.reply), Usage: &taskv1.Usage{Microdollars: 10}}
 	if m.unpriced != nil {
-		return json.RawMessage(m.reply), nil, m.unpriced, m.err
+		answer.Usage, answer.Models = nil, m.unpriced.Models
 	}
-	return json.RawMessage(m.reply), &taskv1.Usage{Microdollars: 10}, nil, m.err
+	return answer, m.err
 }
 
 const springsExist = `{"contradictions":[{"claim":1,"facts_show":"It has code and tests."}]}`

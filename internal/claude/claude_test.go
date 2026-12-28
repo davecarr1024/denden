@@ -59,7 +59,8 @@ func read(t *testing.T, parts ...string) string {
 func TestAnAnswerComesWithItsCost(t *testing.T) {
 	cli := replaying(t, "answer.json", "0")
 
-	answer, usage, _, err := cli.Ask(t.Context(), "anything?", "{}")
+	got, err := cli.Ask(t.Context(), "anything?", "{}")
+	answer, usage := got.Output, got.Usage
 
 	if err != nil {
 		t.Fatal(err)
@@ -104,7 +105,8 @@ func TestUsageNamesTheModelsThatAnswered(t *testing.T) {
 			}
 			cli, _ := program(t, `cat >/dev/null; echo '{"structured_output":{},"total_cost_usd":0`+field+`}'`)
 
-			_, usage, _, err := cli.Ask(t.Context(), "?", "{}")
+			answer, err := cli.Ask(t.Context(), "?", "{}")
+			usage := answer.Usage
 
 			if err != nil || !slices.Equal(usage.GetModels(), test.exact) || !slices.Equal(usage.GetUnresolvedModels(), test.unresolved) {
 				t.Errorf("models = %q and %q, %v; want %q and %q",
@@ -119,11 +121,10 @@ func TestAnAnswerWithoutACostNamesItsModels(t *testing.T) {
 	t.Parallel()
 	cli, _ := program(t, `cat >/dev/null; echo '{"structured_output":{},"modelUsage":{"claude-haiku-9-20990101":{},"haiku":{}}}'`)
 
-	_, usage, models, err := cli.Ask(t.Context(), "?", "{}")
+	answer, err := cli.Ask(t.Context(), "?", "{}")
 
-	if err != nil || usage != nil || !slices.Equal(models.GetModels(), []string{"claude-haiku-9-20990101"}) ||
-		!slices.Equal(models.GetUnresolvedModels(), []string{"haiku"}) {
-		t.Errorf("usage = %v, models = %v, %v", usage, models, err)
+	if err != nil || answer.Usage != nil || !slices.Equal(answer.Models, []string{"claude-haiku-9-20990101", "haiku"}) {
+		t.Errorf("usage = %v, models = %q, %v", answer.Usage, answer.Models, err)
 	}
 }
 
@@ -133,7 +134,7 @@ func TestTheProgramGetsTheQuestionAndNothingElse(t *testing.T) {
 	cli, out := program(t, `cat >$OUT/question; env >$OUT/env; pwd >$OUT/folder; ls -A | wc -l >$OUT/files
 for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{}}'`)
 
-	if _, _, _, err := cli.Ask(t.Context(), "is it?", `{"type":"object"}`); err != nil {
+	if _, err := cli.Ask(t.Context(), "is it?", `{"type":"object"}`); err != nil {
 		t.Fatal(err)
 	}
 
@@ -189,7 +190,8 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, usage, _, err := test.cli.Ask(t.Context(), "?", "{}")
+			answer, err := test.cli.Ask(t.Context(), "?", "{}")
+			usage := answer.Usage
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("error = %v, want %q", err, test.want)
 			}
@@ -209,8 +211,8 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 
 func TestMoneySpentOnAFailureIsReported(t *testing.T) {
 	t.Parallel()
-	_, usage, _, _ := replaying(t, "over-budget.json", "1").Ask(t.Context(), "?", "{}")
-	if usage.GetMicrodollars() != 904 {
+	answer, _ := replaying(t, "over-budget.json", "1").Ask(t.Context(), "?", "{}")
+	if usage := answer.Usage; usage.GetMicrodollars() != 904 {
 		t.Errorf("usage = %v, want 904 microdollars", usage)
 	}
 }
@@ -222,7 +224,7 @@ func TestAnUnwantedQuestionStopsTheProgram(t *testing.T) {
 	unwanted := errors.New("nobody needs this")
 	result := make(chan error, 1)
 	go func() {
-		_, _, _, err := cli.Ask(ctx, "?", "{}")
+		_, err := cli.Ask(ctx, "?", "{}")
 		result <- err
 	}()
 	eventually.Within(t, 10*time.Second, "the program to start", func() error {
@@ -248,7 +250,7 @@ func TestAnswersAreRecordedUnderTheModelsName(t *testing.T) {
 func TestNothingRunsWithoutAFolderOfItsOwn(t *testing.T) {
 	cli, out := program(t, "touch $OUT/started")
 	t.Setenv("TMPDIR", filepath.Join(out, "absent"))
-	_, _, _, err := cli.Ask(t.Context(), "?", "{}")
+	_, err := cli.Ask(t.Context(), "?", "{}")
 	if _, started := os.Stat(filepath.Join(out, "started")); err == nil || started == nil {
 		t.Errorf("error = %v, started = %t; want an error before the program starts", err, started == nil)
 	}
@@ -256,12 +258,14 @@ func TestNothingRunsWithoutAFolderOfItsOwn(t *testing.T) {
 
 func TestTheCostIsZeroOnlyIfNothingRan(t *testing.T) {
 	t.Parallel()
-	_, usage, _, err := claude.CLI{Program: "/no/such/program"}.Ask(t.Context(), "?", "{}")
+	never, err := claude.CLI{Program: "/no/such/program"}.Ask(t.Context(), "?", "{}")
+	usage := never.Usage
 	if err == nil || usage == nil || usage.Microdollars != 0 {
 		t.Errorf("usage of a program that never started = %v, %v; want zero", usage, err)
 	}
 	silent, _ := program(t, `cat >/dev/null; echo '{"structured_output":{"a":1}}'`)
-	answer, usage, _, err := silent.Ask(t.Context(), "?", "{}")
+	unpriced, err := silent.Ask(t.Context(), "?", "{}")
+	answer, usage := unpriced.Output, unpriced.Usage
 	if err != nil || usage != nil || string(answer) != `{"a":1}` {
 		t.Errorf("answer %s, usage %v, %v; want an answer whose cost is unknown", answer, usage, err)
 	}
@@ -271,7 +275,8 @@ func TestTheCostIsZeroOnlyIfNothingRan(t *testing.T) {
 func TestALimitWithoutACostIsNotFree(t *testing.T) {
 	t.Parallel()
 	limited, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"api_error_status":429,"result":"Slow down"}'; exit 1`)
-	_, usage, _, err := limited.Ask(t.Context(), "?", "{}")
+	answer, err := limited.Ask(t.Context(), "?", "{}")
+	usage := answer.Usage
 	var postponement *work.Postponement
 	if !errors.As(err, &postponement) || usage != nil {
 		t.Errorf("usage %v, %v; want a postponement whose cost is unknown", usage, err)

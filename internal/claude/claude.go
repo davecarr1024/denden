@@ -18,6 +18,7 @@ import (
 	"time"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -107,12 +108,14 @@ var snapshot = regexp.MustCompile(`[-@]20\d{6}$`)
 
 // Ask sends a question and returns an answer that has the given JSON schema.
 // The program gets no tools, settings, or files: only the question.
-func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage, *taskv1.Usage, *taskv1.Models, error) {
+func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, error) {
+	// Nothing has been spent if the program does not run.
+	unused := model.Answer{Usage: &taskv1.Usage{}}
 	ctx, cancel := context.WithTimeout(ctx, answerLimit)
 	defer cancel()
 	home, err := os.MkdirTemp("", "denden-claude-")
 	if err != nil {
-		return nil, &taskv1.Usage{}, nil, fmt.Errorf("prepare to run Claude Code: %w", err)
+		return unused, fmt.Errorf("prepare to run Claude Code: %w", err)
 	}
 	defer func() { _ = os.RemoveAll(home) }()
 
@@ -128,30 +131,30 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (json.RawMessage,
 	command.Stdout, command.Stderr = &stdout, &stderr
 	runErr := command.Run()
 	if command.ProcessState == nil {
-		return nil, &taskv1.Usage{}, nil, fmt.Errorf("start Claude Code: %w", runErr)
+		return unused, fmt.Errorf("start Claude Code: %w", runErr)
 	}
 
 	var out output
 	if err := json.Unmarshal(stdout.Bytes(), &out); err != nil {
 		if ctx.Err() != nil {
-			return nil, nil, nil, context.Cause(ctx)
+			return model.Answer{}, context.Cause(ctx)
 		}
-		return nil, nil, nil, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), lastLine(stderr.String()))
+		return model.Answer{}, fmt.Errorf("run Claude Code: %w: %s", errors.Join(runErr, err), lastLine(stderr.String()))
 	}
-	if out.TotalCostUSD == nil {
-		// The cost is not known, even if no tokens are reported: a recorded
-		// answer over its budget says that it used none, and what it cost.
-		models := &taskv1.Models{}
-		models.Models, models.UnresolvedModels = out.models()
-		return out.StructuredOutput, nil, models, out.failure()
+	exact, unresolved := out.models()
+	answer := model.Answer{Output: out.StructuredOutput, Models: slices.Concat(exact, unresolved)}
+	slices.Sort(answer.Models)
+	// Without a cost, usage is unknown even if no tokens are reported: a
+	// recorded answer over its budget says that it used none, and what it cost.
+	if out.TotalCostUSD != nil {
+		answer.Usage = &taskv1.Usage{
+			Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),
+			InputTokens:  out.Usage.InputTokens + out.Usage.CacheCreationInputTokens + out.Usage.CacheReadInputTokens,
+			OutputTokens: out.Usage.OutputTokens,
+			Models:       exact, UnresolvedModels: unresolved,
+		}
 	}
-	usage := &taskv1.Usage{
-		Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),
-		InputTokens:  out.Usage.InputTokens + out.Usage.CacheCreationInputTokens + out.Usage.CacheReadInputTokens,
-		OutputTokens: out.Usage.OutputTokens,
-	}
-	usage.Models, usage.UnresolvedModels = out.models()
-	return out.StructuredOutput, usage, nil, out.failure()
+	return answer, out.failure()
 }
 
 var noLogin = regexp.MustCompile(`(?i)not logged in|run /login`)
