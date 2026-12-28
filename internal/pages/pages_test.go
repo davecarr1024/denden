@@ -282,18 +282,27 @@ func TestATaskPageSaysHowLongEachAttemptTook(t *testing.T) {
 		{Number: 3, StartedAt: start}, // It still runs.
 		{Number: 4, StartedAt: start, EndedAt: after(-time.Minute)},
 		{Number: 5, EndedAt: start}, // It has no start.
+		{Number: 6, StartedAt: start, EndedAt: after(500 * time.Millisecond)},
 	}
 	answer, _ := open(changing{tree: []*taskv1.Task{{Id: "job", State: taskv1.State_STATE_RUNNING, Attempts: attempts}}}, "/task?id=job")
 	body := answer.Body.String()
 	if want := "<th>Ended</th><th>Took</th>"; !strings.Contains(body, want) {
 		t.Errorf("the page does not say %q:\n%s", want, body)
 	}
-	for i, want := range []string{"5m12s", "under 1s", "", "", ""} {
-		_, row, _ := strings.Cut(body, fmt.Sprintf(`<tr data-attempt="%d">`, i+1))
+	rowOf := func(number int) string {
+		_, row, _ := strings.Cut(body, fmt.Sprintf(`<tr data-attempt="%d">`, number))
 		row, _, _ = strings.Cut(row, "</tr>")
-		if !strings.HasSuffix(row, "<td>"+want+"</td>") {
+		return row
+	}
+	for i, want := range []string{"5m12s", "under 1s", "", "", "", "1s"} {
+		if row := rowOf(i + 1); !strings.HasSuffix(row, "<td>"+want+"</td>") {
 			t.Errorf("attempt %d took %q, want %q", i+1, row, want)
 		}
+	}
+	// The cells under Started, Ended and Took of the attempt without a start.
+	ended := `<time datetime="2026-12-27T12:00:00Z">2026-12-27T12:00:00Z</time>`
+	if row, want := rowOf(5), "<td></td><td>"+ended+"</td><td></td>"; !strings.HasSuffix(row, want) {
+		t.Errorf("the attempt without a start shows %q, want it to end in %q", row, want)
 	}
 }
 
