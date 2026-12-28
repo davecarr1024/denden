@@ -38,14 +38,19 @@ that is an `e2-medium` in a region near you:
    another to turn on HTTPS certificates. Open each and approve. A certificate makes
    the server's name, such as `den.example.ts.net`, part of a public log. Paste the
    token when it asks. At the end it prints Den's address.
-4. At the provider's firewall, close every way in. On Google Cloud, in Cloud Shell:
+4. From one of your devices, run `ssh USER@den`, with your user name on the server.
+   [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) signs you in.
+5. Once that works, close every other way in at the provider's firewall. On Google
+   Cloud, in Cloud Shell:
 
    ```sh
    gcloud compute firewall-rules delete default-allow-ssh default-allow-rdp
    ```
 
-   To get a terminal afterwards, run `ssh USER@den` from one of your devices:
-   [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) signs you in.
+   These rules belong to the whole project, so give Den a project of its own.
+
+Whoever your tailnet lets reach the server can use Den, which has no sign-in. Keep
+only your own devices on it.
 
 ## Let Den Write Changes
 
@@ -80,13 +85,18 @@ volume that only the worker that reviews gets. To stop it, run
 
 ## Deployments
 
-Every five minutes the server looks at `main`. It deploys a new commit once GitHub's
-`presubmit` check of it has passed, with [`den.sh up`](design.md#den-and-backup), which
-tries it on a copy of the data first. If the new version does not start after the
-switch and nothing was added since, the server restores what it had, and does not try
-that commit again. Another failure is tried again after an hour.
-Deployments are at least 30 minutes apart, because each stops Den for a moment, and
-after one only the images of the new and the previous version stay.
+Every five minutes the server looks at `main`. It deploys the newest commit there if
+GitHub's `presubmit` check of it has passed and Den does not run it yet, with
+[`den.sh up`](design.md#den-and-backup), which tries it on a copy of the data first.
+If the new version does not start after the switch and nothing was added since, the
+server restores what it had, and does not try that commit again. Another failure is
+tried again after an hour. Deployments are at least 30 minutes apart, because each
+stops Den for a moment, and after one only the images of the new and the previous
+version stay.
+
+This also undoes a restore of an older version by hand. To stay on that version, stop
+the timer first with `sudo systemctl stop denden-deploy.timer`, and `start` it again
+when Den may follow `main`. A restart of the server starts it too.
 
 With the token, each deployment appears under **Deployments** on GitHub, for the
 environment `den`, with the reason if it failed. The full log is

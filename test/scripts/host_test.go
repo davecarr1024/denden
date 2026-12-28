@@ -14,11 +14,16 @@ import (
 	"time"
 )
 
-// A stand-in for den.sh, which says what it was asked. It fails as long as the
-// file "broken" holds what it should say.
+// A stand-in for den.sh, which says what it was asked and keeps what it runs. It
+// fails as long as the file "broken" holds what it should say, with the exit status
+// in "status".
 const fakeDen = `#!/usr/bin/env bash
 echo "$*" >>"$DENDEN_HOME_DIR/asked"
-[ "$1" != up ] || [ ! -e "$DENDEN_HOME_DIR/broken" ] || { cat "$DENDEN_HOME_DIR/broken"; exit 1; }
+[ "$1" != backup ] || echo "${DENDEN_HOME_WAIT:-0}" >"$DENDEN_HOME_DIR/waits"
+[ "$1" = up ] || exit 0
+[ ! -e "$DENDEN_HOME_DIR/broken" ] ||
+  { cat "$DENDEN_HOME_DIR/broken"; exit "$(cat "$DENDEN_HOME_DIR/status" 2>/dev/null || echo 1)"; }
+echo "$2 volume" >"$DENDEN_HOME_DIR/current"
 `
 
 // A stand-in for Docker, which has the images that the file "images" lists, and says
@@ -65,6 +70,10 @@ func (s *server) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	switch {
 	case strings.HasSuffix(r.URL.Path, "/check-runs"):
+		if r.URL.Query().Get("check_name") != "presubmit" || !strings.Contains(r.URL.Path, "/commits/"+s.git(s.main, "rev-parse", "HEAD")+"/") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
 		_, _ = io.WriteString(w, `{"check_runs":[{"conclusion":"`+s.conclusion+`"}]}`)
 	case r.Header.Get("Authorization") != "Bearer secret":
 		w.WriteHeader(http.StatusUnauthorized)
@@ -111,24 +120,24 @@ func (s *server) commit() string {
 	return s.git(s.main, "rev-parse", "HEAD")
 }
 
-// deploy runs one deployment, and returns what den.sh was asked during it.
-func (s *server) deploy() (asked string, ok bool) {
+// run runs one command of host.sh, and returns what den.sh was asked during it.
+func (s *server) run(name string) (asked string, ok bool) {
 	s.t.Helper()
 	_ = os.Remove(filepath.Join(s.dir, "asked"))
-	command := exec.Command("bash", filepath.Join(s.checkout, "scripts/host.sh"), "deploy")
+	command := exec.Command("bash", filepath.Join(s.checkout, "scripts/host.sh"), name)
 	command.Env = append(withoutGit(os.Environ()), "DENDEN_HOME_DIR="+s.dir, "DENDEN_GITHUB_API="+s.api.URL,
 		// The stand-in is on this machine.
 		"no_proxy=127.0.0.1", "NO_PROXY=127.0.0.1",
 		"PATH="+filepath.Join(s.dir, "bin")+":"+os.Getenv("PATH"))
 	out, err := command.CombinedOutput()
-	s.t.Logf("deploy:\n%s", out)
+	s.t.Logf("%s:\n%s", name, out)
 	said, _ := os.ReadFile(filepath.Join(s.dir, "asked"))
 	return strings.TrimSpace(string(said)), err == nil
 }
 
 func (s *server) expect(want string, succeeds bool) {
 	s.t.Helper()
-	if asked, ok := s.deploy(); asked != want || ok != succeeds {
+	if asked, ok := s.run("deploy"); asked != want || ok != succeeds {
 		s.t.Fatalf("den.sh was asked %q and deploy succeeded: %t; want %q and %t", asked, ok, want, succeeds)
 	}
 }
@@ -196,6 +205,30 @@ func (s *server) age(file string) {
 	}
 }
 
+// After a restore of an older backup, Den is behind what was deployed last.
+func TestHostDeploysAgainAfterARestore(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	next := s.commit()
+	s.expect("up "+next, true)
+	s.write(filepath.Join(s.dir, "current"), "older volume\n")
+	s.age("deployed")
+
+	s.expect("up "+next, true)
+}
+
+func TestHostWaitsToBackUp(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+
+	if asked, ok := s.run("nightly"); asked != "backup" || !ok {
+		t.Fatalf("nightly asked den.sh %q and succeeded: %t", asked, ok)
+	}
+	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n" {
+		t.Errorf("the backup waits %q, %v; want an hour", waits, err)
+	}
+}
+
 func TestHostTriesAFailedCommitAgainLater(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
@@ -211,15 +244,31 @@ func TestHostTriesAFailedCommitAgainLater(t *testing.T) {
 	s.expect("up "+next, false)
 }
 
-func TestHostGoesBackWhenNothingIsLost(t *testing.T) {
+// den.sh exits with 42 once it has gone back, and then the commit is not tried again.
+func TestHostDoesNotRetryWhatDenWentBackFrom(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
+	s.write(filepath.Join(s.dir, "github-token"), "secret\n")
 	next := s.commit()
-	s.write(filepath.Join(s.dir, "broken"), "den: Den does not start\nden: nothing was added since the upgrade. To go back: scripts/den.sh restore /backups/old\n")
+	s.write(filepath.Join(s.dir, "broken"), "den: Den does not start\nden: going back to /backups/old\nden: the rest\n")
+	s.write(filepath.Join(s.dir, "status"), "42\n")
 
-	s.expect("up "+next+"\nrestore /backups/old", false)
+	s.expect("up "+next, false)
+	s.expectReported(`"description": "went back: Den does not start"`)
 	s.age("failed")
 	s.expect("", true)
+}
+
+// The status is public, so nothing that another program printed goes into it.
+func TestHostPublishesOnlyWhatDenSaid(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	s.write(filepath.Join(s.dir, "github-token"), "secret\n")
+	next := s.commit()
+	s.write(filepath.Join(s.dir, "broken"), "postgres://denden:hunter2@postgres\n")
+
+	s.expect("up "+next, false)
+	s.expectReported(`"description": "den.sh failed: see journalctl -u denden-deploy"`)
 }
 
 // withoutGit drops what would point Git at the caller's own repository.
