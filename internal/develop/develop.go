@@ -71,6 +71,10 @@ func answering(request *changev1.ChangeRequest, patch *changev1.Patch) error {
 
 // ending checks that the end is about the request, and that only a head that
 // passed has a pull request.
+//
+// The rounds of an end are those that are known to have been begun. If
+// repair_failed is set, more was tried than what ended with a verdict, and there
+// may have been more rounds than are counted.
 func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 	head, base := out.Checked.GetHead(), in.GetRequest().GetRepository()
 	passed := out.Checked.GetResult() == changev1.Checked_RESULT_PASSED
@@ -191,7 +195,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		later, err := work.Outcome(p, round)
 		switch {
 		case failed(err):
+			// That round was begun, so it counts. Only the explanation could tell
+			// whether more were begun after it, and that is not parsed.
 			end.RepairFailed = err.Error()
+			end.Rounds++
 		case err != nil:
 			return none, err
 		}
