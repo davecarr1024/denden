@@ -1,0 +1,63 @@
+{{define "more"}}{{if .}}<p class="none">Only the latest are shown. Older ones may have been left out.</p>{{end}}{{end}}
+
+{{define "names"}}{{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{link $n.Id}}">{{text $n.Id}}</a>{{end}}{{end}}
+
+{{define "tasks"}}
+<h1>Tasks</h1>
+{{if .Requests}}<table><thead><tr><th>Task</th><th>State</th><th>Contract</th><th>Attempts</th><th>Submitted</th></tr></thead>
+{{range .Requests}}<tbody>
+{{range .All}}<tr data-task="{{text .Id}}"><td><a href="{{link .Id}}">{{text .Id}}</a></td><td class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}} {{template "why" .Sign}}</td><td>{{text .Contract}}</td><td>{{len .Attempts}}</td><td>{{with .SubmittedAt}}{{template "time" .}}{{end}}</td></tr>
+{{end}}</tbody>
+{{end}}</table>{{else}}<p class="none">None yet.</p>{{end}}
+{{template "more" .More}}
+{{end}}
+
+{{define "execution"}}
+<h1>Workers</h1>
+{{if .Workers}}<p class="none">Everyone who made one of the attempts below. Denden keeps no other list of workers.</p>
+<table id="workers"><thead><tr><th>Worker</th><th>Works on</th><th>Attempts</th><th>Latest started</th></tr></thead><tbody>
+{{range .Workers}}<tr data-worker="{{text .Name}}"><td>{{text .Name}}</td><td>{{if .Now}}{{template "names" .Now}}{{else}}<span class="none">nothing</span>{{end}}</td><td>{{.Attempts}}</td><td>{{with .Latest}}{{template "time" .}}{{end}}</td></tr>
+{{end}}</tbody></table>
+<h1>Attempts, latest first</h1>
+<table id="runs"><thead><tr><th>Task</th><th>#</th><th>State</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Started</th><th>Ended</th></tr></thead><tbody>
+{{range .Runs}}<tr data-task="{{text .Task.Id}}" data-attempt="{{.Number}}"><td><a href="{{link .Task.Id}}">{{text .Task.Id}}</a></td><td>{{.Number}}</td><td class="{{.Look}}"><i class="lamp" aria-hidden="true"></i><span class="sign">{{.Words}}</span>{{with .Explanation}} <span class="why">{{text .}}</span>{{end}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .Attempt)}}</td><td>{{text (models .Attempt)}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
+{{end}}</tbody></table>{{else}}<p class="none">No attempts yet.</p>{{end}}
+{{template "more" .More}}
+{{end}}
+
+{{define "source"}}{{with .}}{{text .Uri}}{{with .Revision}} at {{text .}}{{end}}{{end}}{{end}}
+
+{{define "knowledge"}}
+<h1>Knowledge</h1>
+{{if .}}<table><thead><tr><th>Item</th><th>Version</th><th>Type</th><th>Source</th><th>Recorded</th></tr></thead><tbody>
+{{range .}}<tr data-item="{{text .Ref.Item}}"><td><a href="{{itemlink .Ref}}">{{text .Ref.Item}}</a></td><td>{{.Ref.Version}}</td><td>{{text (short .Type)}}</td><td>{{template "source" .Source}}</td><td>{{template "time" .RecordedAt}}</td></tr>
+{{end}}</tbody></table>{{else}}<p class="none">Nothing is known yet.</p>{{end}}
+{{end}}
+
+{{define "item"}}
+<h1>{{text .Ref.Item}}</h1>
+<p>Version {{.Ref.Version}}, from {{template "source" .Source}}, recorded {{template "time" .RecordedAt}}</p>
+{{with .Links}}<ul>{{range .}}<li>{{text .Relation}} {{text .Item}}</li>{{end}}</ul>{{end}}
+<h2>Value</h2><pre>{{text .Text}}</pre>
+<h2>Versions</h2>
+{{$shown := .Ref.Version}}<table><thead><tr><th>Version</th><th>Type</th><th>Source</th><th>Recorded</th></tr></thead><tbody>
+{{range .Versions}}<tr><td><a href="{{itemlink .Ref}}"{{if eq .Ref.Version $shown}} aria-current="true"{{end}}>{{.Ref.Version}}</a></td><td>{{text (short .Type)}}</td><td>{{template "source" .Source}}</td><td>{{template "time" .RecordedAt}}</td></tr>
+{{end}}</tbody></table>
+{{end}}
+
+{{define "retired"}}{{with .}}retired {{template "time" .RetiredAt}}: {{text .Reason}}{{else}}not retired{{end}}{{end}}
+
+{{define "views"}}
+<h1>Views</h1>
+{{if .Views}}<table><thead><tr><th>View</th><th>Contract</th><th>Made by</th><th>Stored</th><th>Status</th></tr></thead><tbody>
+{{range .Views}}<tr data-view="{{.Id}}"><td><a href="/view?id={{.Id}}">{{.Id}}</a></td><td>{{text (short .Contract)}} v{{.ContractVersion}}</td><td>{{with .Producer}}{{text .Implementation}} {{text .Version}}{{end}}</td><td>{{template "time" .StoredAt}}</td><td>{{template "retired" .Retirement}}</td></tr>
+{{end}}</tbody></table>{{else}}<p class="none">No views yet.</p>{{end}}
+{{template "more" .More}}
+{{end}}
+
+{{define "view"}}
+<h1>View {{.Id}}</h1>
+<p>{{text .Contract}} v{{.ContractVersion}}, made by {{with .Producer}}{{text .Implementation}} {{text .Version}}{{end}}, stored {{template "time" .StoredAt}}, {{template "retired" .Retirement}}</p>
+<h2>Value</h2><pre>{{text .ValueText}}</pre>
+<h2>Input</h2><pre>{{text .InputText}}</pre>
+{{end}}

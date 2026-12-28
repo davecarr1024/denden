@@ -28,8 +28,8 @@ make all     # run every check, as GitHub does
 ```
 
 Open the address in a browser to watch: what waits for you, what runs, what is
-held up and why, and what has ended. Each task has a page with its steps, attempts,
-and history.
+held up and why, and what has ended. Tables list the tasks, attempts, workers,
+knowledge, and stored views. Each task has a page with its steps, attempts, and history.
 
 ## Den
 
