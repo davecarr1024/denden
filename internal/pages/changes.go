@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -68,37 +69,67 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		if t.Contract != develop.DevelopChange.Name {
 			continue
 		}
-		row := changeOf(t, listed.ReadAt.AsTime())
-		if task.Final(t.State) {
-			row.Took, row.Cost, err = p.measure(ctx, t)
-		} else {
-			row.Now, err = p.doing(ctx, t.Id)
-		}
-		if err != nil {
-			return page{}, err
-		}
-		content.Rows = append(content.Rows, row)
+		content.Rows = append(content.Rows, changeOf(t, listed.ReadAt.AsTime()))
 	}
+	// The unfinished ones come first, so that no ended one can hold them up.
+	p.follow(ctx, content.Rows)
+	p.recall(ctx, content.Rows)
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 
-// measure says how long an ended request took, from its submission to the
-// transition that ended it, and what the attempts of all its tasks cost, in the
-// words of a task's page.
-func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, error) {
+// measure reads what is not yet known for good of an ended request. Its two
+// values are read side by side, so that one that cannot be read does not hold up
+// the other. What cannot be read stays as it was.
+func (p pages) measure(ctx context.Context, root *taskv1.Task, m measured) measured {
+	m.tried = time.Now()
+	var reads sync.WaitGroup
+	if !m.tookKnown {
+		reads.Go(func() {
+			if took, err := p.tookOf(ctx, root); err == nil {
+				m.took, m.tookKnown = took, true
+			}
+		})
+	}
+	if !m.settled && !m.tried.Before(m.due) {
+		due := m.tried.Add(lookAgain)
+		reads.Go(func() {
+			if used, settled, err := p.usedBy(ctx, root); err == nil {
+				m.cost, m.settled, m.due = used, settled, due
+			}
+		})
+	}
+	reads.Wait()
+	return m
+}
+
+// tookOf says how long an ended request took, from its submission to the
+// transition that ended it.
+func (p pages) tookOf(ctx context.Context, root *taskv1.Task) (string, error) {
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+	if err != nil {
+		return "", err
+	}
+	var ended *timestamppb.Timestamp
+	for _, change := range history.Msg.Transitions {
+		if change.Task == root.Id && task.Final(change.To) {
+			ended = change.At
+		}
+	}
+	return span(root.SubmittedAt, ended), nil
+}
+
+// usedBy says what the attempts of all the tasks of an ended request cost, in
+// the words of a task's page, and whether that can no longer change.
+func (p pages) usedBy(ctx context.Context, root *taskv1.Task) (string, bool, error) {
 	tasks := []*taskv1.Task{root}
 	// Only an attempt can submit a child, so a request that no worker ever took
 	// has no other tasks to read.
 	if len(root.Attempts) > 0 {
 		listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
 		if err != nil {
-			return "", "", err
+			return "", false, err
 		}
 		tasks = listed.Tasks
-	}
-	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
-	if err != nil {
-		return "", "", err
 	}
 	whole := &taskv1.Task{}
 	for _, t := range tasks {
@@ -109,13 +140,17 @@ func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, 
 	if used == "" && slices.ContainsFunc(tasks, show.MaySpend) {
 		used = show.Cost(whole)
 	}
-	var ended *timestamppb.Timestamp
-	for _, change := range history.Msg.Transitions {
-		if change.Task == root.Id && task.Final(change.To) {
-			ended = change.At
-		}
-	}
-	return span(root.SubmittedAt, ended), used, nil
+	return used, !slices.ContainsFunc(tasks, owes), nil
+}
+
+// owes says whether the cost of a task can still change: it has not ended, or an
+// attempt that set money or a part of a plan aside has not reported what it
+// used. One that set nothing aside, such as a step that only waits for others,
+// has nothing to report.
+func owes(t *taskv1.Task) bool {
+	return !task.Final(t.State) || slices.ContainsFunc(t.Attempts, func(a *taskv1.Attempt) bool {
+		return a.Usage == nil && a.ReservedMicrodollars > 0
+	})
 }
 
 func changeOf(t *taskv1.Task, readAt time.Time) changeRow {

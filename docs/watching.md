@@ -32,7 +32,12 @@ Whatever glows or moves on them stands for something recorded.
   being reviewed, since when that step no longer waited for another, and why nobody works
   on it if nobody does. An ended one says how long it took from its submission to its end,
   and what the attempts of all its tasks cost, in the words of a task's page: the money, and
-  for each plan what counts against the cap.
+  for each plan what counts against the cap. Each server keeps these two in memory once read.
+  A cost stays open while an attempt that set something aside has not reported what it used,
+  and is then read again after a minute. The page spends about a second on the unfinished
+  changes and then a second on the ended ones. What it cannot read in that time, or at all,
+  leaves only its own cell empty, or as last read, until a later visit. An unfinished one
+  whose history cannot be read says what it is doing, but not since when.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,

@@ -40,11 +40,12 @@ type activity struct {
 
 // doing reads what an unfinished request for a change does now, from the tasks
 // below it that wait for nothing else of the request. Until there is a task below
-// it, that is the request itself.
-func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
+// it, that is the request itself. It leaves out what cannot be read: without the
+// tasks all of it, and without the history since when.
+func (p pages) doing(ctx context.Context, root string) []activity {
 	listed, err := p.list(ctx, &taskv1.ListRequest{Root: root})
 	if err != nil {
-		return nil, err
+		return nil
 	}
 	tree := task.NewTree(listed.Tasks...)
 	busy := map[string]bool{} // Those with an unfinished child.
@@ -86,11 +87,11 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 		}
 	}
 	if len(now) == 0 {
-		return nil, nil
+		return nil
 	}
 	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
 	if err != nil {
-		return nil, err
+		return now
 	}
 	// A step began when the first of its tasks no longer had to wait for another.
 	// Retries and pauses do not start it again. A step with other words that began
@@ -113,5 +114,5 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 			}
 		}
 	}
-	return now, nil
+	return now
 }

@@ -1,5 +1,6 @@
 // Package pages shows Denden in a browser. The pages are a client of the public
-// API: they own no state, and opening one changes nothing.
+// API: what they keep is only a copy of what they read there, and opening one
+// changes nothing in Denden.
 package pages
 
 import (
@@ -58,7 +59,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log}
+	p := pages{API: api, command: command, instance: instance, log: log, kept: &keeper{by: map[string]measured{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
 	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
@@ -102,6 +103,8 @@ type pages struct {
 	command  string
 	instance string
 	log      *slog.Logger
+	// kept is what need not be read again of ended requests for a change.
+	kept *keeper
 }
 
 // page is what a template shows.
