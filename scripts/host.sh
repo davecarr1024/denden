@@ -155,14 +155,22 @@ print(json.dumps({"state": sys.argv[1], "description": sys.argv[2][:140]}))' "$2
     echo "host: GitHub did not record the deployment's state" >&2
 }
 
-# why OUTPUT prints, in short, why den.sh failed.
+# why OUTPUT prints, in short, why den.sh failed. It is published, so it holds only
+# what den.sh itself said, never a line of another program.
 why() {
   local said
   said="$(sed -n 's/^den: //p' <<<"$1" |
     grep -vE '^(building|letting|stopping|trying|backed up|Den stays|to try again|to finish|its data|nothing was added)' |
     paste -sd ';' || true)"
-  [ -n "$said" ] || said="$(tail -n 1 <<<"$1")"
+  said="${said:-den.sh failed: see journalctl -u denden-deploy}"
   echo "${said//"$HOME"/\~}"
+}
+
+# den_commit prints the commit that Den runs, or nothing.
+den_commit() {
+  local commit=""
+  read -r commit _ <<<"$(content current)" || true
+  echo "$commit"
 }
 
 # tried COMMIT tells whether it failed so recently, or so badly, that it waits.
@@ -176,34 +184,35 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit out number back reason previous
+  local commit running out number status=0 reason
   git fetch --quiet origin main || fail "cannot fetch main"
   commit="$(git rev-parse FETCH_HEAD)"
-  [ "$commit" != "$(content deployed)" ] || return 0
+  running="$(den_commit)"
+  # A restore by hand leaves Den behind what was deployed, and an upgrade that did
+  # not start leaves it ahead.
+  [ "$commit" != "$running" ] || [ "$commit" != "$(content deployed)" ] || return 0
   ! tried "$commit" || return 0
   [ -z "$(find "$dir" -maxdepth 1 -name deployed -mmin "-$pause")" ] || return 0
   checked "$commit" || { echo "host: ${commit:0:12} has not passed presubmit, so it waits"; return 0; }
   git merge --quiet --ff-only "$commit"
   number="$(announce "$commit")"
   report "$number" in_progress "upgrading"
-  if out="$(scripts/den.sh up "$commit" 2>&1)"; then
-    echo "$out"
-    previous="$(content deployed)"
+  out="$(DENDEN_HOME_GO_BACK=1 scripts/den.sh up "$commit" 2>&1)" || status=$?
+  echo "$out"
+  if [ "$status" = 0 ]; then
     echo "$commit" >"$dir/deployed"
     rm -f "$dir/failed"
     report "$number" success "running ${commit:0:12}"
-    tidy "$commit" "$previous" || echo "host: could not free disk space" >&2
+    tidy "$commit" "$running" || echo "host: could not free disk space" >&2
     return 0
   fi
-  echo "$out"
   if grep -qx "another den.sh is at work" <<<"$out"; then
     report "$number" inactive "another den.sh was at work"
     return 0
   fi
-  reason="$(why "$out")"
-  # den.sh offers this only if going back loses nothing.
-  back="$(sed -n 's/^den: nothing was added since the upgrade\. To go back: scripts\/den\.sh restore //p' <<<"$out" | tail -n 1)"
-  if [ -n "$back" ] && scripts/den.sh restore "$back"; then
+  # What follows going back is about the restore.
+  reason="$(why "${out%%den: going back to *}")"
+  if [ "$status" = 42 ]; then
     echo "$commit final" >"$dir/failed"
     reason="went back: $reason"
   else
@@ -240,7 +249,8 @@ prune_backups() {
 }
 
 nightly() {
-  scripts/den.sh backup
+  # A deployment may be at work, and the next backup is a day away.
+  DENDEN_HOME_WAIT=3600 scripts/den.sh backup
   prune_backups
 }
 

@@ -7,6 +7,7 @@ package home_test
 import (
 	"bytes"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -311,9 +312,6 @@ func TestDenKeepsEverything(t *testing.T) {
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
 	// As scripts/host.sh does for a Den behind a proxy.
-	if err := os.MkdirAll(filepath.Join(h.dir, "home"), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -625,6 +623,14 @@ PATH="${PATH#*:}" exec docker "$@"
 	if out := h.refused("To go back", "up", broken); !strings.Contains(out, advice) {
 		h.t.Errorf("want the advice %q again", advice)
 	}
+	// Unwatched, as on a server, Den goes back by itself.
+	out, err := h.try("bash", "-c", `DENDEN_HOME_GO_BACK=1 scripts/den.sh up "$0"`, broken)
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 42 {
+		h.t.Fatalf("up = %v, want it to say that it went back:\n%s", err, out)
+	}
+	h.expectVersion(next)
+	h.refused("To go back", "up", broken)
 	// Going back must not be advised once it would hide something.
 	h.sql("INSERT INTO another VALUES (1)")
 	if out := h.refused("its data is still there", "up", broken); strings.Contains(out, "To go back") {

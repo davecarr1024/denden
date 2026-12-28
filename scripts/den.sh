@@ -29,6 +29,10 @@ project="${DENDEN_HOME_PROJECT:-denden-home-7373}"
 port="${DENDEN_HOME_PORT:-7373}" # internal/config names it too.
 dir="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}"
 program="${DENDEN_HOME_PROGRAM:-$HOME/.local/bin/denden}"
+# For scripts/host.sh, which nobody watches. DENDEN_HOME_WAIT is how many seconds to
+# wait for another den.sh. With DENDEN_HOME_GO_BACK, an up whose new version does not
+# start goes back by itself if that loses nothing, and then exits with 42.
+go_back=""
 
 # The dir holds:
 #   current      the commit that Den runs, and the volume with its data
@@ -47,7 +51,7 @@ umask 077 # A backup holds everything that Denden knows.
 mkdir -p "$dir/versions" "$dir/backups" "$dir/logins"
 dir="$(realpath "$dir")"
 exec 8>"$dir/lock"
-flock --nonblock 8 || { echo "another den.sh is at work"; exit 1; }
+flock --wait "${DENDEN_HOME_WAIT:-0}" 8 || { echo "another den.sh is at work"; exit 1; }
 
 # The volume exists already, so Compose must neither make nor remove it.
 cat >"$dir/volume.yaml" <<'END'
@@ -357,6 +361,7 @@ all_but_database() {
 # current says.
 recover() {
   trap '' INT TERM HUP PIPE
+  go_back="" # Nothing may be restored from inside a trap.
   read_current || return 1
   if [ "$home_volume" = "$old_volume" ]; then
     discard_copy || say "a copy is left behind"
@@ -452,7 +457,7 @@ can_go_back() {
 
 # start starts Den and its workers, and does what an upgrade leaves for the end.
 start() {
-  local failed=0 found=0
+  local failed=0 found=0 backup
   # Den must not accept anything while a power cut could still bring back the old
   # volume.
   if ! sync "$dir" || ! open_server; then
@@ -463,7 +468,15 @@ start() {
     elif [ "$found" = 0 ]; then
       say "its data is still there. To try again: scripts/den.sh up $home_commit"
       if quietly home rm --stop --force server && start_database home && can_go_back; then
-        say "nothing was added since the upgrade. To go back: scripts/den.sh restore $(cat "$dir/back")"
+        backup="$(cat "$dir/back")"
+        if [ -n "$go_back" ]; then
+          # Under the same lock as the check, so nothing is accepted in between.
+          go_back=""
+          say "going back to $backup"
+          restore "$backup"
+          exit 42
+        fi
+        say "nothing was added since the upgrade. To go back: scripts/den.sh restore $backup"
       fi
     else
       say "the volume $home_volume is gone. To restore a backup: scripts/den.sh restore BACKUP"
@@ -499,6 +512,7 @@ expect_none() {
 
 up() {
   local commit wanted="${1:-origin/main}"
+  go_back="${DENDEN_HOME_GO_BACK:-}"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
     say "cannot fetch the newest version, so Den stays at ${home_commit:0:12}"
