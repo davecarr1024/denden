@@ -21,6 +21,9 @@ const (
 	checks = 3
 	// runStarts is how long GitHub may take to start the run of a new branch.
 	runStarts = 10 * time.Minute
+	// branchShows is how long after a look at a head was asked for its branch may
+	// be missing, because GitHub can show a pushed branch late.
+	branchShows = 10 * time.Minute
 )
 
 // ErrNoRun says that GitHub started no run for a head, however often it was
