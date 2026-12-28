@@ -249,9 +249,14 @@ by hand, and then joins the loop. It is built beside milestone 2.
    because Claude writes, on a pinned repository, base, and head, with `review start`
    and `task wait`. Try the size limit first, with a real large change. An unfinished
    `PrepareReview` is on the branch `wip/prepare-review`.
-2. **The first real job:** the code that landed since #11 with one review by Claude and
-   none by Codex, in pieces that fit the size limit. What matters in it is fixed, and
-   what was right is counted.
+2. **The first real job:** the changes that landed without Codex, in pieces that fit the
+   size limit. What matters in them is fixed, and what was right is counted. They are
+   exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
+   its number here, and its review by Codex takes it off:
+   - *No review before landing, and one by Claude afterwards:* #11.
+   - *One review by Claude:* #12 to #22, #24, #25, #28, #29, #30, and #32.
+
+   #23, #26, and #31 only merged others, apart from one resolved conflict in #26.
 3. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from
