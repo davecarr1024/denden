@@ -171,6 +171,8 @@ type request struct {
 	All []*node
 	// Known is the knowledge that they name. Only the map asks for it.
 	Known []*known
+	// LeftOut counts the versions that they name beyond those in Known.
+	LeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
 	counts
