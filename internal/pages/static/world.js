@@ -3,14 +3,15 @@
 "use strict";
 
 const svgNS = "http://www.w3.org/2000/svg";
-const symbols = {asks: "?", lit: "▶", passed: "↗", succeeded: "✓", failed: "×", cancelled: "−", dim: "…"};
+const symbols = {asks: "?", lit: "▶", passed: "↗", succeeded: "✓", failed: "×", cancelled: "−", dim: "…", known: "≡"};
 const relations = {
   child: "submitted", input: "supplies an input to", handoff: "handed off to", reuse: "was reused by",
+  stored: "stored", given: "was given to",
 };
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 // The map is a grid of cells that grows without end to the right and downwards.
-// Where each task stands, and which request each cell belongs to, are kept for
+// Where each task and each piece of knowledge stands, and which request each cell belongs to, are kept for
 // as long as the page is open: nothing moves because something else arrived or
 // left. Only Fit and reloading arrange the map anew.
 const cells = new Map();
@@ -45,24 +46,29 @@ function still() {
 }
 
 function read(node) {
-  const {task, order, parent, handoff, complete, reused, submitted, look} = node.dataset;
+  const {task, order, parent, handoff, complete, reused, submitted, look, item, version} = node.dataset;
   const inputs = new Map();
   for (const {dataset: {source, field}} of node.querySelectorAll("[data-source]")) {
     if (!inputs.has(source)) inputs.set(source, []);
     inputs.get(source).push(field);
   }
+  const given = new Set([...node.querySelectorAll("[data-given]")].map(({dataset}) => dataset.given));
+  const stored = new Set([...node.querySelectorAll("[data-stored]")].map(({dataset}) => dataset.stored));
   const words = node.querySelector(".sign").textContent;
-  return {task, order: Number(order), parent, handoff, complete, reused, submitted, look, inputs, words, node};
+  // Knowledge stands on the map like a task. Its name is not its identifier.
+  const name = item ? item + " v" + version : task;
+  return {task, name, item, order: Number(order), parent, handoff, complete, reused, submitted, look, inputs, given,
+    stored, words, node};
 }
 
 const at = (column, row) => column + " " + row;
 
 // The columns that a task must stand to the right of.
 const after = (point, placed) => Math.max(0,
-  ...[point.parent, ...point.inputs.keys()].filter(Boolean).map(task => placed.get(task).column + 1));
+  ...[point.parent, ...point.inputs.keys(), ...point.given].filter(Boolean).map(task => placed.get(task).column + 1));
 
 // A request by itself: each task stands to the right of its owner and of what it
-// takes values from, in the first free place there, taken in the order of
+// takes values from or was given, in the first free place there, taken in the order of
 // submission. There are about as many rows as columns.
 function shape(points) {
   const rows = Math.ceil(Math.sqrt(points.length * .9));
@@ -281,7 +287,7 @@ function pathBetween(from, to, kind) {
   if (to.column === from.column + 1) {
     corners.push([out, from.y], [out, to.y]);
   } else {
-    const channel = to.row * height + {child: 19, handoff: 21, input: height - 4}[kind];
+    const channel = to.row * height + {child: 19, stored: 19, handoff: 21, input: height - 4, given: height - 1}[kind];
     corners.push([out, from.y], [out, channel], [into, channel], [into, to.y]);
   }
   corners.push([to.x - to.radius, to.y]);
@@ -357,13 +363,15 @@ function draw(live) {
   const pinned = new URL(location).searchParams.get("id") ??
     canvas.querySelector("[data-selected]")?.dataset.task;
 
-  // The address names what is selected, so that the server goes on sending its
+  // The address names what is selected, and a task that it belongs to, so that the server goes on sending its
   // request even after that one has left the overview.
   function remember(id) {
     const edge = links.get(id);
     const url = new URL(location);
-    url.searchParams.set("id", edge ? edge.to.task : id);
-    url.hash = edge ? id : "";
+    const near = [edge?.to, edge?.from, points.get(id)].find(point => point && !point.item) ??
+      [...points.values()].find(point => point.given.has(id) || point.stored.has(id));
+    url.searchParams.set("id", near.task);
+    url.hash = near.task === id ? "" : id;
     history.replaceState(null, "", url);
   }
   const anchor = id => points.has(id) ? points.get(id).node.querySelector("a") : links.get(id).element;
@@ -408,7 +416,8 @@ function draw(live) {
     p.append(...parts);
     return p;
   }
-  function details(id) {
+  function details({task: id, item, node}) {
+    if (item) return node.querySelector("template").content.querySelector(".details").cloneNode(true);
     const a = element("a", "Task page of " + id + " →", "details");
     a.href = "/task?id=" + encodeURIComponent(id);
     return paragraph(a);
@@ -419,7 +428,7 @@ function draw(live) {
       const others = [...points.values()].filter(other => other.reused === view);
       return [paragraph(to.task + " records that it reused stored view " + view + " instead of doing the work."),
         paragraph("Tasks on this map that reused it: " + others.map(other => other.task).join(", ") + "."),
-        details(to.task)];
+        details(to)];
     }
     const facts = [];
     if (kind === "child") {
@@ -428,12 +437,16 @@ function draw(live) {
       facts.push(paragraph(from.task + " submitted " + to.task + " at ", time, "."));
     } else if (kind === "handoff") {
       facts.push(paragraph(from.task + " records that it handed off to " + to.task + "."));
+    } else if (kind === "stored") {
+      facts.push(paragraph(from.task + " returned " + to.name + ", which it stored or found stored already."));
+    } else if (kind === "given") {
+      facts.push(paragraph("The input of " + to.task + " names " + from.name + ". Whether it read it is not recorded."));
     } else {
       facts.push(paragraph(to.task + " takes " + fields.join(", ") + " from the value of " + from.task + "."));
       facts.push(paragraph(to.complete ? "Its input is complete." : "Its input is not complete yet."));
     }
-    facts.push(paragraph(from.task + ": " + from.words), paragraph(to.task + ": " + to.words));
-    return [...facts, details(from.task), details(to.task)];
+    for (const end of [from, to]) if (!end.item) facts.push(paragraph(end.task + ": " + end.words));
+    return [...facts, details(from), details(to)];
   }
 
   function render() {
@@ -459,8 +472,8 @@ function draw(live) {
     if (edge) {
       const ends = edge.kind === "reuse"
         ? [element("h3", "Stored view " + edge.view)]
-        : [element("h3", "Connection"), paragraph(pointer(edge.from.task, edge.from.task),
-          " " + edge.description + " ", pointer(edge.to.task, edge.to.task))];
+        : [element("h3", "Connection"), paragraph(pointer(edge.from.task, edge.from.name),
+          " " + edge.description + " ", pointer(edge.to.task, edge.to.name))];
       inspect.append(...ends, ...evidence(edge));
       localize();
       return;
@@ -474,20 +487,24 @@ function draw(live) {
     if (related.length) inspect.append(element("h4", "Connections"));
     for (const [id, link] of related) {
       const outgoing = link.from.task === selected;
-      const other = outgoing ? link.to.task : link.from.task;
-      const forth = {child: "Child", input: "Feeds", handoff: "Handed off to"};
-      const back = {child: "Parent", input: "Input from", handoff: "Took over from", reuse: "Reused"};
-      const name = link.kind === "reuse" ? "view " + link.view : other.split("/").pop();
+      const other = outgoing ? link.to : link.from;
+      const forth = {child: "Child", input: "Feeds", handoff: "Handed off to", stored: "Stored", given: "Given to"};
+      const back = {child: "Parent", input: "Input from", handoff: "Took over from", reuse: "Reused",
+        stored: "Stored by", given: "Was given"};
+      const name = link.kind === "reuse" ? "view " + link.view : other.item ? other.name : other.task.split("/").pop();
       const a = pointer(id, (outgoing ? forth : back)[link.kind] + " · " + name);
       a.title = link.label;
       inspect.append(a);
     }
+    const same = [...points.values()].filter(other => other.item && other.item === chosen.item && other !== chosen);
+    if (same.length) inspect.append(element("h4", "Also on this map"));
+    for (const other of same) inspect.append(pointer(other.task, other.words + " in " + other.root));
     localize();
   }
 
   const wires = canvas.querySelector(".wires");
   function wire(id, from, to, kind, changed, more) {
-    const label = from.task + " " + relations[kind] + " " + to.task;
+    const label = from.name + " " + relations[kind] + " " + to.name;
     const group = svg("a", {href: "#" + id, "aria-label": label});
     group.classList.add(kind);
     // A line into work that waits is dim.
@@ -523,7 +540,7 @@ function draw(live) {
     // task may also have been submitted and given its values at once.
     const known = previous.has(point.root);
     const before = previous.get(point.task);
-    const parent = points.get(point.parent);
+    const parent = point.item ? undefined : points.get(point.parent);
     if (parent && parent.handoff === point.task) {
       const earlier = previous.get(parent.task);
       wire("handoff:" + point.task, parent, point, "handoff", known && !earlier?.handoff);
@@ -535,9 +552,15 @@ function draw(live) {
       wire("input:" + source + ":" + point.task, points.get(source), point, "input",
         filled && point.complete, {fields, description: relations.input + " (" + fields.join(", ") + ")"});
     }
+    for (const item of point.stored) {
+      wire("stored:" + point.task + ":" + item, point, points.get(item), "stored", known && !before?.stored.has(item));
+    }
+    for (const item of point.given) {
+      wire("given:" + item + ":" + point.task, points.get(item), point, "given", known && !before?.given.has(item));
+    }
     if (point.reused) {
       const small = point.radius < 25;
-      const from = {task: "view " + point.reused, x: point.x + (small ? 28 : 40), y: point.y - (small ? 19 : 22)};
+      const from = {name: "view " + point.reused, x: point.x + (small ? 28 : 40), y: point.y - (small ? 19 : 22)};
       const id = "reuse:" + point.task;
       wire(id, from, point, "reuse", before ? !before.reused : known, {view: point.reused});
       const hex = element("a", "v" + point.reused, "hex");
@@ -552,11 +575,12 @@ function draw(live) {
   previous = points;
 
   const hash = location.hash.slice(1);
-  selected = links.has(hash) ? hash
+  const named = links.has(hash) || !!points.get(hash)?.item;
+  selected = named ? hash
     : points.has(pinned) ? pinned
     : (canvas.querySelector('[data-look="asks"].point') ?? canvas.querySelector(".point")).dataset.task;
   // Another fragment, such as the list of questions, is left alone.
-  if (!location.hash || links.has(hash)) remember(selected);
+  if (!location.hash || named) remember(selected);
   render();
   // What is selected may be far down the map. Later, the reader decides where to look.
   if (!opened) show(anchor(selected));
