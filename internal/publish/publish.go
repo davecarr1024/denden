@@ -140,8 +140,8 @@ type commit struct {
 	id     string
 	source workspace.Source
 	files  *workspace.Workspace
-	// paths are the files that the patch changes.
-	paths []string
+	// changes are the files that the patch changes, as they were and are.
+	changes []workspace.Changed
 }
 
 // make turns a patch into its commit. The same patch always gives the same one.
@@ -177,7 +177,7 @@ func (p Publisher) make(ctx context.Context, patch *changev1.Patch) (commit, err
 	made := commit{source: source, files: files}
 	allowed := workspace.Allowed(request.GetMayChange())
 	_, err = files.Apply(ctx, []byte(patch.Diff), workspace.Rules{Allow: func(c workspace.Changed) error {
-		made.paths = append(made.paths, c.Path)
+		made.changes = append(made.changes, c)
 		return allowed(c)
 	}})
 	if err == nil {

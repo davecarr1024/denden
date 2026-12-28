@@ -1,6 +1,7 @@
 package publish
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -114,7 +116,7 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	}
 	// The pull request comes last, so that closing it helps for as long as it can.
 	for _, look := range []func(context.Context, *work.Task, commit, *changev1.LandChangeRequest) ([]string, error){
-		p.unordinary, p.undeveloped, p.unreviewed, p.unchecked, p.unready,
+		p.unordinary, p.tooMuch, p.undeveloped, p.unreviewed, p.unchecked, p.unready,
 	} {
 		more, err := look(ctx, t, made, in)
 		if err != nil {
@@ -162,14 +164,22 @@ func (p Publisher) unchecked(ctx context.Context, _ *work.Task, made commit, _ *
 // undeveloped looks up what all of this began with. Only a request for a change will do,
 // from its first round on. Then a model wrote the patch, and nobody can hand in their
 // own, or have the same one reviewed again until two reviewers find nothing.
-func (p Publisher) undeveloped(ctx context.Context, t *work.Task, _ commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
+//
+// The patch has to answer that request, or the steps in between could have widened what
+// it may change. Only its base may be newer.
+func (p Publisher) undeveloped(ctx context.Context, t *work.Task, _ commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
 	root, _, _ := strings.Cut(t.ID, "/")
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	begun, asked := look.task(root, developChange), &changev1.DevelopChangeRequest{}
 	if begun.GetInput().UnmarshalTo(asked) != nil || asked.LastPatch != nil {
-		reasons = append(reasons, "it did not begin with a request to develop a change")
+		return append(reasons, "it did not begin with a request to develop a change"), look.err
 	}
-	return reasons, look.err
+	answered := proto.CloneOf(in.GetPatch().GetRequest())
+	answered.Repository.Commit = asked.GetRequest().GetRepository().GetCommit()
+	if !proto.Equal(answered, asked.GetRequest()) {
+		reasons = append(reasons, "the patch does not answer the request that it began with")
+	}
+	return reasons, nil
 }
 
 // developChange is the contract of internal/develop, which imports this package.
@@ -186,7 +196,34 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	}) {
 		reasons = append(reasons, "a reviewer found something that is blocking")
 	}
-	return reasons, err
+	root, _, _ := strings.Cut(t.ID, "/")
+	tree, listErr := p.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root}))
+	if err := errors.Join(err, listErr); err != nil {
+		return reasons, fmt.Errorf("look up the reviews: %w", err)
+	}
+	if again := reviewsOf(made.id, tree.Msg.Tasks); again > 2 {
+		reasons = append(reasons, fmt.Sprintf("this commit was reviewed %d times, and not twice", again))
+	}
+	return reasons, nil
+}
+
+// reviewsOf counts the tasks that were to review a commit, whatever became of them.
+// Whoever has one reviewed until nobody finds anything leaves more than two.
+func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
+	for _, one := range tasks {
+		input, _ := cmp.Or(one.CompleteInput, one.Input).UnmarshalNew()
+		var change *reviewv1.Change
+		switch asked := input.(type) {
+		case *reviewv1.ReviewChangeRequest:
+			change = asked.Change
+		case *reviewv1.SecondOpinionRequest:
+			change = asked.GetMaterial().GetChange()
+		}
+		if change.GetHead() == commit {
+			count++
+		}
+	}
+	return count
 }
 
 // opinion is what a reviewer found. Without a provider there is no review.
@@ -304,10 +341,58 @@ func (p Publisher) unordinary(ctx context.Context, _ *work.Task, made commit, _ 
 	if s.Landing.By != "denden" {
 		reasons = append(reasons, "the project has a person land every change")
 	}
-	for _, name := range made.paths {
-		if !s.ordinary(name) {
-			reasons = append(reasons, "a change to "+name+" is not ordinary")
+	for _, c := range made.changes {
+		if !s.ordinary(c.Path) {
+			reasons = append(reasons, "a change to "+c.Path+" is not ordinary")
 		}
 	}
 	return reasons, nil
+}
+
+// maxLines is how many lines an ordinary change adds and deletes at most. Reviewers
+// miss more in a large one.
+const maxLines = 400
+
+// tooMuch finds what reviewers and a check easily miss: a change that is large, or that
+// takes away a file or a test. A test may move to another file of its folder.
+func (p Publisher) tooMuch(_ context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+	lines := 0
+	for line := range strings.Lines(in.GetPatch().GetDiff()) {
+		if strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-") {
+			lines++
+		}
+	}
+	// Two of them name each file.
+	if lines -= 2 * len(made.changes); lines > maxLines {
+		reasons = append(reasons, fmt.Sprintf("it changes %d lines, which is more than %d", lines, maxLines))
+	}
+	left := map[string]bool{}
+	for _, c := range made.changes {
+		for _, test := range tests(c.Path, c.After) {
+			left[path.Join(path.Dir(c.Path), test)] = true
+		}
+	}
+	for _, c := range made.changes {
+		if c.Deleted {
+			reasons = append(reasons, "it deletes "+c.Path)
+		}
+		for _, test := range tests(c.Path, c.Before) {
+			if !left[path.Join(path.Dir(c.Path), test)] {
+				reasons = append(reasons, "it takes "+test+" out of "+c.Path)
+			}
+		}
+	}
+	return reasons, nil
+}
+
+var testFunction = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz|Example|Benchmark)\w*)\(`)
+
+// tests returns the names of the test functions of a file.
+func tests(name string, content []byte) (names []string) {
+	if strings.HasSuffix(name, "_test.go") {
+		for _, match := range testFunction.FindAllSubmatch(content, -1) {
+			names = append(names, string(match[1]))
+		}
+	}
+	return names
 }

@@ -3,12 +3,14 @@ package publish_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -31,13 +33,16 @@ const ordinary = `{"landing": {"by": "denden", "ordinary": ["docs/", "internal/"
 // pull request.
 func opened(t *testing.T, setting, command string, mayChange ...string) (office, *changev1.LandChangeRequest) {
 	t.Helper()
-	files := map[string]string{"docs/a.md": "a\n", "docs/roadmap.md": "r\n", "internal/publish/a.go": "package publish\n"}
+	files := map[string]string{
+		"internal/a/a_test.go": "package a\n\nfunc TestA(t *T) {}\n\nfunc TestB(t *T) {}\n",
+		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "internal/publish/a.go": "package publish\n"}
 	if setting != "" {
 		files[".denden/project.json"] = setting
 	}
 	o := publishingTo(t, files)
 	patch := o.patch(command)
 	patch.Request.MayChange = mayChange
+	o.request = patch.Request
 	head, err := o.publish("publish", patch)
 	if err != nil {
 		t.Fatal(err)
@@ -73,7 +78,7 @@ func (r reviewer) Ask(_ context.Context, question, _ string) (model.Answer, erro
 // landing that it asks for is a child of the same task as the reviews.
 func (o office) round(key, head string, then func(*work.Plan)) {
 	o.t.Helper()
-	o.begin(key, head, &changev1.DevelopChangeRequest{}, then)
+	o.begin(key, head, &changev1.DevelopChangeRequest{Request: o.request}, then)
 }
 
 func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, then func(*work.Plan)) {
@@ -162,6 +167,10 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		"a person lands":            {`{"landing": {"by": "person", "ordinary": ["docs/a.md"]}}`, edit, nil, leave, "the project has a person land every change"},
 		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a change to cmd/x is not ordinary"},
 		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a change to internal/publish/a.go is not ordinary"},
+		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "it deletes docs/a.md"},
+		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "it takes TestB out of internal/a/a_test.go"},
+		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "it takes TestB out of internal/a/a_test.go"},
+		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md", nil, leave, "it changes 401 lines, which is more than 400"},
 		"main moved":                {ordinary, edit, nil, func(o office) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
 		"main is open to all":       {ordinary, edit, nil, func(o office) { o.hub.Unguard(true) }, "no ruleset restricts updates of main"},
 		"a closed pull request":     {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), unready},
@@ -192,6 +201,65 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestWhatStillLandsByItself(t *testing.T) {
+	t.Parallel()
+	for name, command := range map[string]string{
+		"a change of just the size":  "seq 399 >docs/b.md",
+		"a test that moved":          "sed -i /TestB/d internal/a/a_test.go; printf 'package a\n\nfunc TestB(t *T) {}\n' >internal/a/b_test.go",
+		"a test that says otherwise": "sed -i 's/TestB(t .T) {/&\\n\\tt.Log()\\n/' internal/a/a_test.go",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, ordinary, "echo b >> docs/a.md; "+command, "internal/a/a_test.go")
+			if got, err := o.land(in, func() {}); err != nil || got.Commit == "" {
+				t.Errorf("got %v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestAPatchForAnotherRequestDoesNotLand(t *testing.T) {
+	t.Parallel()
+	const unanswered = "the patch does not answer the request that it began with"
+	for name, test := range map[string]struct {
+		change func(*changev1.ChangeRequest)
+		want   string
+	}{
+		"it may change more": {func(r *changev1.ChangeRequest) { r.MayChange = nil }, unanswered},
+		"it says otherwise":  {func(r *changev1.ChangeRequest) { r.Text = "Say c" }, unanswered},
+		"its base is newer":  {func(r *changev1.ChangeRequest) { r.Repository.Commit = strings.Repeat("0", 40) }, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, ordinary, "echo b >> docs/a.md", "internal/a/a_test.go")
+			o.request = proto.CloneOf(o.request)
+			test.change(o.request)
+			if got, err := o.land(in, func() {}); err != nil || strings.Join(got.Reasons, "; ") != test.want {
+				t.Errorf("got %v, %v, want %q", got, err, test.want)
+			}
+		})
+	}
+}
+
+func TestACommitIsReviewedOnlyOnce(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	commit := in.PullRequest.Head.Repository.Commit
+	in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
+	o.round("round", commit, func(p *work.Plan) {
+		// Reviews of another commit are part of the same work, and do not count.
+		for n, head := range []string{o.hub.Base, commit} {
+			change := &reviewv1.Change{Repository: githubtest.Name, Base: o.hub.Base, Head: head}
+			if _, err := work.Outcome(p, work.Step(p, fmt.Sprint("again", n), review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change})); err != nil && head == commit {
+				t.Error(err)
+			}
+		}
+		if got, err := landing(p, "land", in); err != nil || strings.Join(got.Reasons, "; ") != "this commit was reviewed 3 times, and not twice" {
+			t.Errorf("got %v, %v", got, err)
+		}
+	})
 }
 
 func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
@@ -322,6 +390,15 @@ func (forgetful) Get(context.Context, *connect.Request[taskv1.GetRequest]) (*con
 	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no answer"))
 }
 
+// unlisted cannot list tasks.
+type unlisted struct {
+	taskv1connect.TaskServiceClient
+}
+
+func (unlisted) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no answer"))
+}
+
 func TestLandingFailsIfItCannotLook(t *testing.T) {
 	t.Parallel()
 	moved := func(o office) { o.hub.Commit("docs/a.md", "c\n") }
@@ -338,6 +415,7 @@ func TestLandingFailsIfItCannotLook(t *testing.T) {
 		"moving main":      {failing{method: "PATCH", path: "/git/refs/"}, ordinary, leave},
 		"the setting":      {failing{}, ordinary + strings.Repeat(" ", 64<<10), leave},
 		"the tasks":        {failing{}, ordinary, leave},
+		"the whole tree":   {failing{}, ordinary, leave},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -346,8 +424,11 @@ func TestLandingFailsIfItCannotLook(t *testing.T) {
 			test.broken.under = http.DefaultTransport
 			client.HTTP = &http.Client{Transport: test.broken}
 			tasks := taskv1connect.TaskServiceClient(o.Tasks)
-			if name == "the tasks" {
+			switch name {
+			case "the tasks":
 				tasks = forgetful{tasks}
+			case "the whole tree":
+				tasks = unlisted{tasks}
 			}
 			o.replace(client, tasks)
 			if got, err := o.land(in, func() { test.between(o) }); err == nil {

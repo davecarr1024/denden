@@ -360,10 +360,10 @@ project, and a person, and only the project's is built now:
    stop it](design.md#landing-ordinary-changes).
 8. More becomes ordinary. Every folder that decides how Denden develops is closed by a list
    in the code, so [the goal](#the-goal) cannot be reached before one of them is open.
-   `internal/drift/` opens now. `internal/develop/` opens, without `write.go`, once
-   `LandChange` checks two things that it takes from there on trust today: that a commit was
-   reviewed only once, and that nobody widened what the request may change. By then a change
-   also waits for a person if it deletes a file, drops a test, or is over about 400 lines.
+   `internal/drift/` is open. `internal/develop/` opens next, without `write.go`, now that
+   `LandChange` checks two things that it took from there on trust: that a commit was
+   reviewed only once, and that nobody widened what the request may change. A change also
+   waits for a person if it deletes a file, drops a test, or is over 400 lines.
    The rest of the list stays closed until my approval in milestone 5, `internal/cli/` too,
    because it reads the cap and the permitted files of a request on GitHub.
 9. A finding ranked *should fix* gets a round before the change is opened, if one is left and

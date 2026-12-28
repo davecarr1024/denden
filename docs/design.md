@@ -726,11 +726,16 @@ all of this holds for exactly the opened head:
   ordinary, whatever the file lists.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
-  both reviews can use them, so nobody can pick the best ones. A finding that the fixer
-  disputed still blocks.
-- **Denden wrote it.** All of it began with a request to `DevelopChange`, from its first
-  round on. So nobody can hand in a patch of their own, or have the same one reviewed
-  again until two reviewers find nothing.
+  both reviews can use them, so nobody can pick the best ones. The whole work may hold no
+  other review of that commit. A finding that the fixer disputed still blocks.
+- **Denden wrote it, as it was asked.** All of it began with a request to `DevelopChange`,
+  from its first round on, and the patch answers that very request, at most on a newer
+  base. So nobody can hand in a patch of their own, have the same one reviewed again until
+  two reviewers find nothing, or widen on the way what the request may change.
+- **It takes nothing away, and is not large.** It deletes no file, and no test function
+  unless that moved to another file of its folder. It adds and deletes at most 400 lines,
+  because reviewers miss more in a large change. A row that is gone from a table of cases
+  is not noticed.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
   open, and is no draft.
