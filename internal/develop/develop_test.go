@@ -285,7 +285,17 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		},
 		"a head that passed is not lost to a repair that gives no patch": {
 			team:   &team{good: "d1", review: in("d1", all[0]), fix: func(string) string { return "" }},
-			rounds: 1, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
+			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
+		},
+		// Three rounds were begun, but the first one can only know of two.
+		"a repair that fails after a failed check counts as begun": {
+			team: &team{good: "d1", review: in("d1", all[0]), fix: func(diff string) string {
+				if diff == "d1" {
+					return "d2"
+				}
+				return ""
+			}},
+			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
 		},
 		"a head that passes late is reviewed": {
 			team: &team{good: "d1", late: "d1", fix: same, review: in("d1", all[1])}, rounds: 2, reviews: 1, head: "d1", open: "long",
