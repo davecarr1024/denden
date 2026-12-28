@@ -45,6 +45,8 @@ go_back=""
 #   after        what the new volume held when Den changed to it, in short
 #   public-name  if Den is behind a proxy, the host name that browsers use there
 #   logins/      the login of each private worker, which starts it with Den
+#   worker-secret  what Den's workers show its server. It is made here, and may be
+#                removed: the next up makes another and starts Den again with it
 #   monthly-budget  the dollars that Den may spend in a month, if any
 #   unfinished   a volume that was never Den's, and can be removed
 #   versions/    the Compose file of each commit
@@ -98,6 +100,13 @@ public_name=""
 [ ! -e "$dir/public-name" ] || public_name="$(cat "$dir/public-name")"
 monthly_budget=""
 [ ! -e "$dir/monthly-budget" ] || monthly_budget="$(cat "$dir/monthly-budget")"
+worker_secret=""
+[ ! -e "$dir/worker-secret" ] || worker_secret="$(cat "$dir/worker-secret")"
+if ! [[ "$worker_secret" =~ ^[0-9a-f]{64}$ ]]; then
+  # Never shown, and not in a backup. A version that knows no secret ignores it.
+  worker_secret="$(od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n')"
+  [ "${#worker_secret}" = 64 ] && write worker-secret "$worker_secret" || fail "cannot make a secret for the workers"
+fi
 rm -rf "$dir"/partial.* # Backups that were cut short.
 # The workers that get a login: whose login, and the service in compose.yaml. The stage
 # of the Dockerfile that has the program is named like the login.
@@ -124,6 +133,7 @@ publisher_login() {
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
+    DENDEN_WORKER_SECRET="$worker_secret" \
     DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
     DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
     DENDEN_PUBLISHER_IMAGE="denden:home-$home_commit-publisher" \
@@ -133,7 +143,8 @@ home() {
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_MONTHLY_BUDGET="$monthly_budget" compose "$project-copy" "$copy_commit" "$@"
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
+    DENDEN_WORKER_SECRET="$worker_secret" compose "$project-copy" "$copy_commit" "$@"
 }
 
 # has_volume VOLUME returns 1 if it is gone. If Docker does not answer, nobody knows:
@@ -622,12 +633,12 @@ ask_claude() {
 ask_codex() {
   local status
   docker volume create "$codex_volume" >/dev/null 8>&- || return 1
-  home --profile reviewer run --rm --no-deps --entrypoint codex reviewer login --device-auth >&2 || return 1
+  home --profile reviewer run --rm --no-deps --user node --entrypoint codex reviewer login --device-auth >&2 || return 1
   # A key for the API would bill money, and the plan could not be read.
-  status="$(home --profile reviewer run --rm --no-deps --entrypoint codex reviewer login status 2>&1)" || return 1
+  status="$(home --profile reviewer run --rm --no-deps --user node --entrypoint codex reviewer login status 2>&1)" || return 1
   if ! grep -q "using ChatGPT" <<<"$status"; then
     # A reviewer that runs already would use whatever the volume holds.
-    quietly home --profile reviewer run --rm --no-deps --entrypoint codex reviewer logout ||
+    quietly home --profile reviewer run --rm --no-deps --user node --entrypoint codex reviewer logout ||
       say "that login is still in the volume $codex_volume: scripts/den.sh logout codex"
     say "this is not a login of a ChatGPT plan"
     return 1

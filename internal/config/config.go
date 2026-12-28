@@ -36,6 +36,12 @@ const (
 	Lease = "DENDEN_LEASE"
 	// ServerURL names the address of a Denden server, for its clients.
 	ServerURL = "DENDEN_SERVER_URL"
+	// WorkerSecret holds the secret that a server's workers share. Whoever knows it
+	// can do a worker's job.
+	WorkerSecret = "DENDEN_WORKER_SECRET"
+	// RunAs names the user that a worker becomes once it has read its settings, if
+	// root started it, so that the programs it starts cannot read them.
+	RunAs = "DENDEN_RUN_AS"
 	// WorkerName names a worker. By default it is the name of its host.
 	WorkerName = "DENDEN_WORKER_NAME"
 	// Compare names how a worker compares claims with facts: rules or claude,
@@ -93,6 +99,13 @@ const (
 	// DenURL is where people's commands go unless told otherwise: Den, as
 	// scripts/den.sh starts it.
 	DenURL = "http://localhost:7373"
+
+	// DevelopmentSecret is what compose.yaml gives a copy for development. Everyone
+	// can read it there.
+	DevelopmentSecret = "development-only"
+	minSecret         = 16 // characters
+	// den is the Instance that compose.yaml gives to the copy that scripts/den.sh runs.
+	den = "Den"
 
 	defaultListenAddr = "127.0.0.1:8080"
 	defaultCommand    = "denden"
@@ -179,6 +192,20 @@ func LoadPublisher(getenv func(string) string) (Publisher, error) {
 	}
 	p.Key = []byte(key)
 	return p, nil
+}
+
+// LoadWorkerSecret reads the secret that a server shares with its workers. An error
+// never shows it.
+func LoadWorkerSecret(getenv func(string) string) (string, error) {
+	secret := getenv(WorkerSecret)
+	switch {
+	case len(secret) < minSecret:
+		return "", fmt.Errorf("set %s to at least %d characters, the same for the server and its workers", WorkerSecret, minSecret)
+	case secret == DevelopmentSecret && getenv(Instance) == den:
+		// An older scripts/den.sh does not know that Den needs one.
+		return "", fmt.Errorf("%s is the one for development, which everyone knows: start Den with the scripts/den.sh of this version", WorkerSecret)
+	}
+	return secret, nil
 }
 
 // Client holds the settings of someone who uses Denden from a command line.

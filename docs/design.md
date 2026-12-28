@@ -391,6 +391,30 @@ The following rules let workers and servers come and go.
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
+### The Workers' Secret
+
+The server and its workers share one secret, `DENDEN_WORKER_SECRET`, and neither starts
+without it. A client that does not show it may read, submit root tasks, cancel, answer
+questions, and retire a view. Everything else is a worker's job: claiming, renewing, and
+finishing tasks, reporting usage and readings of plans, submitting child tasks, and writing
+knowledge and views. A call that is added later needs the secret until
+`internal/authority` lists it as open.
+
+This stops a program from doing a worker's job by accident or for convenience, not a
+determined one: whoever may use Docker on the machine can read the secret, and so can
+whoever reads Den's data directory as its owner. The publisher takes requests from GitHub
+with it as well, although root tasks do not need it. The database has no such guard: its
+password is public, but only the containers of one Compose project reach it.
+
+**A model's program cannot find it out.** It gets an environment of its own without the
+secret. It runs as the same user as its worker, whose own environment Linux would let it
+read. So Compose starts these workers as root, with only the rights that this takes,
+and each becomes the ordinary user `node` for good before it does anything else. Linux keeps
+a process that has done so closed to its new user.
+
+Old and new workers do not mix here: a server that knows the secret refuses a worker that
+does not, which then does nothing. `den.sh` never runs two versions at once.
+
 ## Testing
 
 Tests are part of the product, not a check on it.
@@ -503,6 +527,11 @@ the [reviewer](#reviews). A backup holds neither. An upgrade first lets these
 workers finish what they were paid for while Den goes on, for up to 36 minutes. Each upgrade and restore builds
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
+
+`den.sh` makes [the workers' secret](#the-workers-secret) by itself and keeps it in Den's data
+directory too. It is in no backup. If the file is removed, the next `den.sh up` makes another
+and starts Den again with it. A server that is Den refuses the secret for development, which
+is what an older `den.sh` would give it.
 
 On [a server](hosting.md), Tailscale passes requests from the owner's devices to Den,
 which still listens only on its own machine. `den.sh` reads the host name that those

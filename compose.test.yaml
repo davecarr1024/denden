@@ -29,8 +29,11 @@ services:
     <<: *coverage
     pull_policy: never
     command: ["work"]
+    # As the workers that run a model's program do.
+    user: root
     environment:
       GOCOVERDIR: /coverage
+      DENDEN_RUN_AS: nonroot
       DENDEN_SERVER_URL: http://server:8080
     depends_on:
       server:

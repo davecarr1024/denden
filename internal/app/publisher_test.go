@@ -33,7 +33,7 @@ func TestPublisherRunsUntilItIsStopped(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	logs, done := &servertest.Logs{}, make(chan int, 1)
 	go func() {
-		done <- app.Run(ctx, []string{"publisher"}, func(key string) string { return settings[key] }, logs, logs)
+		done <- app.Run(ctx, []string{"publisher"}, environment(settings), logs, logs)
 	}()
 	logs.Wait(t, "publishing", servertest.Fields{"repository": "owner/name"})
 	stop()
@@ -42,9 +42,15 @@ func TestPublisherRunsUntilItIsStopped(t *testing.T) {
 	}
 }
 
-func TestPublisherNeedsAUsableKey(t *testing.T) {
+func TestPublisherNeedsAUsableKeyAndASecret(t *testing.T) {
 	t.Parallel()
-	for name, settings := range map[string]env{"no settings": {}, "no key": publisherSettings([]byte("nonsense"))} {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	withoutSecret := publisherSettings(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(key)}))
+	withoutSecret[config.WorkerSecret] = ""
+	for name, settings := range map[string]env{"no settings": {}, "no key": publisherSettings([]byte("nonsense")), "no secret": withoutSecret} {
 		t.Run(name, func(t *testing.T) {
 			if code, logs := run(t, settings, "publisher"); code != 1 {
 				t.Errorf("exit code %d: %s", code, logs)

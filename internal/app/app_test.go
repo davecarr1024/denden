@@ -27,7 +27,7 @@ type env map[string]string
 func run(t *testing.T, env env, args ...string) (int, *servertest.Logs) {
 	t.Helper()
 	logs := &servertest.Logs{}
-	code := app.Run(t.Context(), args, func(key string) string { return env[key] }, logs, logs)
+	code := app.Run(t.Context(), args, environment(env), logs, logs)
 	return code, logs
 }
 
@@ -79,7 +79,10 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 			env{config.DatabaseURL: unreachable, config.HumanContracts: "no.such.Contract"},
 			`read DENDEN_HUMAN_CONTRACTS: no contract named "no.such.Contract"`,
 		},
+		{"no secret for workers", "serve", env{config.DatabaseURL: unreachable, config.WorkerSecret: ""}, "set DENDEN_WORKER_SECRET"},
 		{"no settings", "work", nil, "set DENDEN_SERVER_URL"},
+		{"no secret", "work", env{config.ServerURL: "http://127.0.0.1:1", config.WorkerSecret: ""}, "set DENDEN_WORKER_SECRET"},
+		{"a user to run as that is not there", "work", env{config.ServerURL: "http://127.0.0.1:1", config.RunAs: "nobody-at-all"}, "find the user to run as"},
 		{"an unknown way to compare", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Compare: "magic"}, "not \"magic\""},
 		{"an unknown writer", "work", env{config.ServerURL: "http://127.0.0.1:1", config.Write: "magic"}, "not \"magic\""},
 		{"address without a port", "healthcheck", env{config.ListenAddr: "localhost"}, "read listen address"},
@@ -194,7 +197,14 @@ func TestJSONWithUnknownFieldsIsRefused(t *testing.T) {
 			source + `, "revison": "typo"`: http.StatusBadRequest,
 		} {
 			body := `{"item": "a", "value": {` + value + `}, "source": {"uri": "https://example.com"}}`
-			response, err := http.Post(server.URL+knowledgev1connect.KnowledgeServicePutVersionProcedure, contentType, strings.NewReader(body))
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
+				server.URL+knowledgev1connect.KnowledgeServicePutVersionProcedure, strings.NewReader(body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Header.Set("Content-Type", contentType)
+			request.Header.Set("Authorization", "Bearer "+servertest.Secret)
+			response, err := http.DefaultClient.Do(request)
 			if err != nil {
 				t.Fatal(err)
 			}
