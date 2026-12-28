@@ -42,14 +42,18 @@ type entry struct {
 	path   string
 }
 
+// tooManyFiles refuses a change of more files than the workspace takes.
+func (w *Workspace) tooManyFiles() error {
+	return &Refusal{Reason: fmt.Sprintf("more than %d files changed", w.limits.changes)}
+}
+
 // compare lists the files that differ between two trees. Renames are not
 // looked for, so that moving a file away is seen as a deletion.
 func (w *Workspace) compare(ctx context.Context, from, to string) ([]entry, error) {
 	out, err := w.git(ctx, nil, w.limits.changes*1024, "diff-tree", "-r", "-z", "--raw", "--no-abbrev",
 		"--ignore-submodules=none", "--no-renames", from, to)
-	tooMany := &Refusal{Reason: fmt.Sprintf("more than %d files changed", w.limits.changes)}
 	if errors.Is(err, errTooMuch) {
-		return nil, tooMany
+		return nil, w.tooManyFiles()
 	}
 	if err != nil {
 		return nil, err
@@ -63,7 +67,7 @@ func (w *Workspace) compare(ctx context.Context, from, to string) ([]entry, erro
 			status: head[4][0], path: fields[i+1]})
 	}
 	if len(entries) > w.limits.changes {
-		return nil, tooMany
+		return nil, w.tooManyFiles()
 	}
 	return entries, nil
 }

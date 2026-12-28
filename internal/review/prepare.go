@@ -90,12 +90,14 @@ func (r Repositories) gather(ctx context.Context, change *reviewv1.Change) (mate
 		return text, ok
 	}
 	for _, path := range paths {
-		text, ok := read(change.Head, path)
-		if !ok || strings.HasPrefix(path, "gen/") || generated.MatchString(text) {
-			material.Unshown = append(material.Unshown, path)
-			continue
+		// What is under gen/ is never shown, so it is not read either.
+		if !strings.HasPrefix(path, "gen/") {
+			if text, ok := read(change.Head, path); ok && !generated.MatchString(text) {
+				material.Files = append(material.Files, &reviewv1.File{Path: path, Text: text})
+				continue
+			}
 		}
-		material.Files = append(material.Files, &reviewv1.File{Path: path, Text: text})
+		material.Unshown = append(material.Unshown, path)
 	}
 	for _, path := range ruleFiles {
 		if text, ok := read(change.Base, path); ok {
