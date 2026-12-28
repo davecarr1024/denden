@@ -962,6 +962,57 @@ func TestEditStartsFromTheHead(t *testing.T) {
 	refused(t, err, "new", "protected")
 }
 
+func TestEditFormatsGo(t *testing.T) {
+	const (
+		bad    = "package a\n\nvar x   =   1\n"
+		broken = "package a\n\nvar x   =\n"
+		part   = "var x   =   2\n"
+	)
+	o := newOrigin(t)
+	files := map[string]string{"edited.go": "package a\n", "untouched.go": bad, "gen/a.go": "package a\n"}
+	base := o.commit(files)
+	// What the head changed and the editor does not touch stays as it is.
+	files["head.go"] = bad
+	head := o.commit(files)
+	script := `for f in edited.go new.go gen/a.go notes.txt; do printf 'package a\n\nvar x   =   2\n' > $f; done
+		printf 'package a\n\nvar x   =\n' > broken.go
+		printf 'var x   =   2\n' > part.go`
+	patch, err := o.open(base, head).Edit(t.Context(), shell(script), Rules{Allow: anything})
+	if err != nil || strings.Contains(string(patch), "untouched.go") {
+		t.Fatalf("%q %v", patch, err)
+	}
+	dir, err := o.open(base, base).Apply(t.Context(), patch, Rules{Allow: anything})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const good, kept = "package a\n\nvar x = 2\n", "package a\n\nvar x   =   2\n"
+	for name, want := range map[string]string{
+		"edited.go": good, "new.go": good, "gen/a.go": kept, "notes.txt": kept,
+		"broken.go": broken, "part.go": part, "head.go": bad, "untouched.go": bad,
+	} {
+		if got := read(t, filepath.Join(dir, name)); got != want {
+			t.Errorf("%s is %q, want %q", name, got, want)
+		}
+	}
+}
+
+// The rules and limits judge what is published, not what the editor wrote.
+func TestEditJudgesTheFormattedFile(t *testing.T) {
+	const good = "package a\n\nvar x = 1\n"
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "a\n"})
+	w := o.open(base, base)
+	w.limits.file = int64(len(good))
+	var judged string
+	_, err := w.Edit(t.Context(), shell(`printf 'package a\n\nvar x   =   1\n' > a.go`), Rules{Allow: func(c Changed) error {
+		judged = string(c.After)
+		return nil
+	}})
+	if err != nil || judged != good {
+		t.Fatalf("%q %v", judged, err)
+	}
+}
+
 func TestRulesMustSayWhatIsAllowed(t *testing.T) {
 	o := newOrigin(t)
 	base := o.commit(map[string]string{"a": "a\n"})

@@ -563,7 +563,9 @@ writer cannot widen what it may change.
 nothing else, one task at a time. For each it opens a workspace of its own and has
 Claude Code [change the files](#first-model-provider), from the base or from the head
 that failed. The patch is the whole difference from the base, judged by the write rules
-of `internal/workspace`. A refused or empty patch fails the task at once, because asking
+of `internal/workspace`. Before that, each `.go` file outside `gen/` that the model changed
+or added is formatted as `gofmt` does, if it parses, so that a slip in layout does not cost
+a round. A refused or empty patch fails the task at once, because asking
 the same again would most likely cost the same for the same answer.
 
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
