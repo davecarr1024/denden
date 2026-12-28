@@ -357,6 +357,12 @@ func TestDenKeepsEverything(t *testing.T) {
 		h := h.in(t)
 		addMigration(t, h.source, "CREATE TABLE more (a integer)")
 		next := commit(t, h.source)
+		// Den stays as it is while a private worker cannot finish.
+		h.stub("docker", `case "$*" in *" stop "*writer*) exit 1 ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+		h.refused("a private worker did not finish", "up", next)
+		h.expectVersion(first)
 		h.stub("docker", `echo "$*" >>"$DENDEN_HOME_DIR/calls"
 PATH="${PATH#*:}" exec docker "$@"
 `)

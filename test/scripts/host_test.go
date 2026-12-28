@@ -16,13 +16,16 @@ import (
 
 // A stand-in for den.sh, which says what it was asked and keeps what it runs. It
 // fails as long as the file "broken" holds what it should say, with the exit status
-// in "status".
+// in "status". What the file has under "den: " counts as said by den.sh itself, and
+// a line under "child: " as another program's.
 const fakeDen = `#!/usr/bin/env bash
 echo "$*" >>"$DENDEN_HOME_DIR/asked"
 [ "$1" != backup ] || echo "${DENDEN_HOME_WAIT:-0}" >"$DENDEN_HOME_DIR/waits"
 [ "$1" = up ] || exit 0
 [ ! -e "$DENDEN_HOME_DIR/broken" ] ||
-  { cat "$DENDEN_HOME_DIR/broken"; exit "$(cat "$DENDEN_HOME_DIR/status" 2>/dev/null || echo 1)"; }
+  { sed -n 's/^den: //p' "$DENDEN_HOME_DIR/broken" >>"$DENDEN_HOME_SAID"
+    [ "$DENDEN_HOME_GO_BACK" = 1 ] || exit 3
+    cat "$DENDEN_HOME_DIR/broken"; exit "$(cat "$DENDEN_HOME_DIR/status" 2>/dev/null || echo 1)"; }
 echo "$2 volume" >"$DENDEN_HOME_DIR/current"
 `
 
@@ -188,7 +191,7 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	// The next one waits its turn, and then removes what neither version uses.
 	after := s.commit()
 	s.expect("", true)
-	s.age("deployed")
+	s.age("attempted")
 	s.write(filepath.Join(s.dir, "images"), "home-old\nhome-old-claude\nhome-"+next+"\nhome-"+after+"\nhome-"+after+"-claude\ndev\n")
 	s.expect("up "+after, true)
 	if removed, err := os.ReadFile(filepath.Join(s.dir, "removed")); err != nil || string(removed) != "denden:home-old\ndenden:home-old-claude\n" {
@@ -212,7 +215,7 @@ func TestHostDeploysAgainAfterARestore(t *testing.T) {
 	next := s.commit()
 	s.expect("up "+next, true)
 	s.write(filepath.Join(s.dir, "current"), "older volume\n")
-	s.age("deployed")
+	s.age("attempted")
 
 	s.expect("up "+next, true)
 }
@@ -241,6 +244,21 @@ func TestHostTriesAFailedCommitAgainLater(t *testing.T) {
 	s.expect("", true)
 
 	s.age("failed")
+	s.age("attempted")
+	s.expect("up "+next, false)
+}
+
+// A failed deployment stopped Den too, so the next commit waits its turn.
+func TestHostSpacesDeploymentsAfterAFailure(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	s.write(filepath.Join(s.dir, "broken"), "den: the migration failed\n")
+	first := s.commit()
+	s.expect("up "+first, false)
+	next := s.commit()
+
+	s.expect("", true)
+	s.age("attempted")
 	s.expect("up "+next, false)
 }
 

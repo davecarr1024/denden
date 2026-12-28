@@ -32,6 +32,8 @@ program="${DENDEN_HOME_PROGRAM:-$HOME/.local/bin/denden}"
 # For scripts/host.sh, which nobody watches. DENDEN_HOME_WAIT is how many seconds to
 # wait for another den.sh. With DENDEN_HOME_GO_BACK, an up whose new version does not
 # start goes back by itself if that loses nothing, and then exits with 42.
+# DENDEN_HOME_SAID names a file that also gets what den.sh says, without what other
+# programs print.
 go_back=""
 
 # The dir holds:
@@ -64,7 +66,10 @@ END
 # Bash ignores a failing command in a function whose own result is tested. So the
 # functions below return explicitly wherever a failure matters.
 
-say() { echo "den: $*" >&2 || true; }
+say() {
+  echo "den: $*" >&2 || true
+  [ -z "${DENDEN_HOME_SAID:-}" ] || echo "$*" >>"$DENDEN_HOME_SAID" || true
+}
 fail() { say "$@"; exit 1; }
 
 # quietly COMMAND... shows what a command said only if it fails.
@@ -405,7 +410,12 @@ replace() {
   trap 'exit 130' INT TERM HUP
   if [ "$found" = 0 ]; then
     say "letting private workers finish"
-    finish_private || say "a private worker did not finish"
+    # What it does was paid for, and would be lost with the server. A restore
+    # replaces that anyway.
+    if ! finish_private; then
+      say "a private worker did not finish"
+      [ -n "$backup" ] || exit 1
+    fi
     say "stopping Den at ${home_commit:0:12}"
     # Without names, this would stop the database too.
     users="$(all_but_database)" && [ -n "$users" ] || exit 1

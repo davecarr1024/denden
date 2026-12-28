@@ -10,6 +10,8 @@
 #
 # Beside what den.sh keeps in Den's directory, this keeps:
 #   deployed       the commit that the last successful deployment brought
+#   attempted      written when a deployment starts, to space them out
+#   said           what den.sh said during the last one
 #   failed         the commit that the last deployment failed to bring, and "final"
 #                  if it must not be tried again
 #   github-token   if present, deployments are reported on GitHub with it
@@ -155,11 +157,12 @@ print(json.dumps({"state": sys.argv[1], "description": sys.argv[2][:140]}))' "$2
     echo "host: GitHub did not record the deployment's state" >&2
 }
 
-# why OUTPUT prints, in short, why den.sh failed. It is published, so it holds only
-# what den.sh itself said, never a line of another program.
+# why prints, in short, why den.sh failed. It is published, so it holds only what
+# den.sh itself said, never a line of another program.
 why() {
   local said
-  said="$(sed -n 's/^den: //p' <<<"$1" |
+  # What follows going back is about the restore.
+  said="$(content said | sed '/^going back to /,$d' |
     grep -vE '^(building|letting|stopping|trying|backed up|Den stays|to try again|to finish|its data|nothing was added)' |
     paste -sd ';' || true)"
   said="${said:-den.sh failed: see journalctl -u denden-deploy}"
@@ -184,7 +187,7 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit running out number status=0 reason
+  local commit running previous out number status=0 reason
   git fetch --quiet origin main || fail "cannot fetch main"
   commit="$(git rev-parse FETCH_HEAD)"
   running="$(den_commit)"
@@ -192,26 +195,31 @@ deploy() {
   # not start leaves it ahead.
   [ "$commit" != "$running" ] || [ "$commit" != "$(content deployed)" ] || return 0
   ! tried "$commit" || return 0
-  [ -z "$(find "$dir" -maxdepth 1 -name deployed -mmin "-$pause")" ] || return 0
+  [ -z "$(find "$dir" -maxdepth 1 -name attempted -mmin "-$pause")" ] || return 0
   checked "$commit" || { echo "host: ${commit:0:12} has not passed presubmit, so it waits"; return 0; }
   git merge --quiet --ff-only "$commit"
   number="$(announce "$commit")"
   report "$number" in_progress "upgrading"
-  out="$(DENDEN_HOME_GO_BACK=1 scripts/den.sh up "$commit" 2>&1)" || status=$?
+  touch "$dir/attempted"
+  : >"$dir/said"
+  out="$(DENDEN_HOME_SAID="$dir/said" DENDEN_HOME_GO_BACK=1 scripts/den.sh up "$commit" 2>&1)" || status=$?
   echo "$out"
   if [ "$status" = 0 ]; then
+    previous="$(content deployed)"
     echo "$commit" >"$dir/deployed"
     rm -f "$dir/failed"
     report "$number" success "running ${commit:0:12}"
+    # A retry after a failed switch finds Den there already.
+    [ "$running" != "$commit" ] || running="$previous"
     tidy "$commit" "$running" || echo "host: could not free disk space" >&2
     return 0
   fi
   if grep -qx "another den.sh is at work" <<<"$out"; then
+    rm -f "$dir/attempted" # Nothing was stopped.
     report "$number" inactive "another den.sh was at work"
     return 0
   fi
-  # What follows going back is about the restore.
-  reason="$(why "${out%%den: going back to *}")"
+  reason="$(why)"
   if [ "$status" = 42 ]; then
     echo "$commit final" >"$dir/failed"
     reason="went back: $reason"
@@ -224,17 +232,19 @@ deploy() {
 
 # tidy COMMIT PREVIOUS frees what earlier deployments left, so that the disk does
 # not fill up. The two versions stay, and den.sh builds any other again if needed.
+# Its caller looks at the result, so Bash ignores a command that fails here.
 tidy() {
-  local image
+  local image failed=0
   docker image ls --format '{{.Tag}}' denden | while IFS= read -r image; do
     case "$image" in
       "home-$1" | "home-$1-"* | "home-${2:-$1}" | "home-${2:-$1}-"*) ;; # Also of private workers.
       home-*) docker image rm "denden:$image" >/dev/null ;;
     esac
-  done
-  docker image prune --force >/dev/null
-  docker builder prune --force --filter until=24h >/dev/null
-  prune_backups
+  done || failed=1
+  docker image prune --force >/dev/null || failed=1
+  docker builder prune --force --filter until=24h >/dev/null || failed=1
+  prune_backups || failed=1
+  return "$failed"
 }
 
 # prune_backups keeps the newest backups.
