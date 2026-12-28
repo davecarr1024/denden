@@ -587,6 +587,8 @@ workflow runs. It offers five contracts:
   under the rules for what Denden may write, makes one commit of it, and pushes it
   to `presubmit/denden-<commit>`. The commit depends only on the base, the patch,
   and its words, so asking again gives the same head and starts no second check.
+  GitHub may show a pushed branch late, so the task ends only once GitHub shows it at
+  that commit, and is postponed until then.
 - `CheckChange` reads GitHub's `presubmit` check of that head. While it runs, the
   task is postponed and holds no worker. A run that could not judge the change is
   started again on another check branch, three times at most. A failed check is a
