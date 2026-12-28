@@ -439,6 +439,11 @@ backup holds the database dump, each table's row count and hash, the commit, and
 page's address. It stays on this machine. `den.sh` does not start the Claude worker,
 which is behind a Compose profile.
 
+On [a server](hosting.md), Tailscale passes requests from the owner's devices to Den,
+which still listens only on its own machine. `den.sh` reads the host name that those
+devices use from `public-name` in Den's data directory, and the server accepts it. The server also
+follows `main`, [deploying](hosting.md#deployments) each commit that passed `presubmit`.
+
 An upgrade stops Den and backs it up. It rehearses a restore and migration
 in a new volume, checks the old contents and starts the server there before
 switching. A failure before the switch leaves the old volume intact. After
