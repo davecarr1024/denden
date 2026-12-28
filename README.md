@@ -9,9 +9,13 @@ asked for the work cannot tell which one did.
 It is a personal, self-hosted distributed system written in Go. It runs locally
 in Docker, and is built so that it can move to Kubernetes later.
 
-**Status:** version 1 works. Its first use is finding *status drift*: claims in a
-written record of projects that the projects themselves contradict. Version 2,
-in which I can watch Denden work and it reviews its own changes, has begun.
+The first real use is finding status drift. A check compares a written record
+of projects with their public repositories at pinned commits. I decide which
+differences matter. [Den](#den) shows that work as it happens.
+
+**Status:** version 1 works. Version 2 has begun: Denden is to show its work as a
+[living world](docs/v2.md#the-world-view), and to
+[develop itself](docs/roadmap.md#the-goal).
 
 ## Run It
 
@@ -111,23 +115,14 @@ scripts/denden retire VIEW 'ask Claude instead'
 
 `scripts/install-tools.sh` installs the pinned lint and generator tools.
 
-## Layers
-
-Denden is built from the bottom up:
-
-1. **Platform:** PostgreSQL, API, containers, health checks, and logs.
-2. **Knowledge:** a versioned store of what the system knows.
-3. **Views:** typed values derived from knowledge and stored for reuse.
-4. **Tasks:** who does the work, when, and at what cost.
-
 ## Documents
 
-- [Philosophy](docs/philosophy.md): why Denden exists, and what it should stay.
-- [Visual identity](docs/visual-identity.md): the name, and how Denden should look and feel.
-- [Design](docs/design.md): the ideas, names, rules, and scope.
-- [V2 design](docs/v2.md): what comes next, and why.
-- [Roadmap](docs/roadmap.md): build order and progress, from v1 to v6.
-- [Ideas](docs/ideas.md): every distant idea, and where it stands.
-- [Long-term directions](docs/long-term-directions.md): where this could lead.
-- [Post-V1 concept](docs/post-v1-concept.md): bootstrapping, development workflows, and continuous improvement.
-- [Agent guide](AGENTS.md): how to work in this repository.
+| Document | Purpose |
+| --- | --- |
+| [Design](docs/design.md) | What runs today: names, rules, and why. |
+| [Roadmap](docs/roadmap.md) | The one plan: what comes next, in which order, and its proof. |
+| [Proposal](docs/v2.md) | How the planned parts should work and look. |
+| [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
+| [Ideas](docs/ideas.md) | Everything further away, and what was decided about it. |
+| [V1 retrospective](docs/retrospective-v1.md) | What building v1 showed. |
+| [Agent guide](AGENTS.md) | How to work here: invariants, checks, reviews, delivery. |

@@ -88,7 +88,7 @@ Measured against [the list](philosophy.md#what-i-do-not-want-denden-to-become):
   agent guide. They are checked while writing, and not only found in review.
 - They are also the first [known cases](roadmap.md#milestone-2-first-review) for
   testing Denden's reviewers, built on a base from before this page.
-- Reviews by hand get limits like [Denden's](v2.md#reviews): five rounds at
+- Reviews by hand get [limits](../AGENTS.md#delivery): five rounds at
   most, and fewer if the number of blocking findings does not fall in two rounds
   running. A fix for something blocking is still checked before it lands.
 - `make review` can now tell Codex what was found, fixed, and turned down
@@ -97,4 +97,6 @@ Measured against [the list](philosophy.md#what-i-do-not-want-denden-to-become):
 - Each pull request says, for every finding that matters, whether it was right and
   what was done. So that share will be known for v2.
 - The order of the v2 milestones stays. The rounds, the record, and small reviews of
-  single files in milestone 3 answer just what was slow here.
+  single files answer just what was slow here. *Changed later:* reviews and writing
+  now come before reports, and reviews of single files wait for evidence. The
+  [roadmap](roadmap.md) has the new order and numbers.

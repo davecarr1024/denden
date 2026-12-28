@@ -1,11 +1,11 @@
 # Denden Agent Guide
 
 Read the [README](README.md), [design](docs/design.md),
-[v2 design](docs/v2.md), and [roadmap](docs/roadmap.md) before changing anything.
-Work only on the milestone the roadmap marks as current.
+[roadmap](docs/roadmap.md), and the parts of the [proposal](docs/v2.md) that you need
+before changing anything. Work only on the milestones that the roadmap marks as open.
 
 The [philosophy](docs/philosophy.md) says what Denden is for. It changes no rule
-here and adds nothing to the current milestone. Where the rules, the design, and
+here and adds nothing to an open milestone. Where the rules, the design, and
 the milestone still leave a choice open, take the one that makes something
 useful and visible sooner with fewer new concepts, and check it against [what
 Denden must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
@@ -25,7 +25,7 @@ Use them where this repository is silent, and promote reusable lessons there.
   disk, or a fixed address.
 - **Use the names in the design.** In particular, do not call knowledge
   "context", because Go already uses that word.
-- **Build only what the current milestone needs.**
+- **Build only what an open milestone needs.**
 
 ## Known Traps
 
@@ -58,6 +58,12 @@ Combined unit and integration coverage of hand-written production code must be
 shared harnesses under `internal/testkit` so each test reads as set up, act,
 expect. Ordinary checks never spend money or call a model.
 
+## Documents
+
+Each subject has one home, and other places link to it. The design says only what runs.
+What is planned is in the roadmap and the proposal, and moves to the design when it ships.
+Check the claims about today against the code, and check the links.
+
 ## Safety
 
 This repository is public. Never commit credentials, private repository
@@ -65,12 +71,17 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
+**Nothing in Denden may move `main` before the owner can approve with a passkey,** and the
+rest of [milestone 5](docs/roadmap.md#milestone-5-my-approval-and-landing) holds. Until
+then whoever coordinates development for the owner lands each change.
+
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:
 
 1. Work on a branch, with one purpose for each pull request.
 2. Update the design and roadmap in the same change as the behavior.
-3. Run `make all`.
+3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
+   `main`: [another check](docs/roadmap.md#milestone-3-first-patch) takes the place of this.
 4. Stage the change and get two independent reviews of it: a fresh subagent that
    did not write it, and `make review`, which asks Codex with the Astra model.
    Both cover the whole pull request: every commit since `main` with its
@@ -84,6 +95,12 @@ content, or model transcripts that contain either.
    approach. Nothing lands with a known blocking problem, and a fix for one is
    checked by a fresh reviewer, for that fix alone. The pull request names
    smaller fixes that were not reviewed again.
+
+   A change to the design, the plan, or the documents also gets a third independent
+   review, by the `agy` command line in its read-only plan mode with its sandbox
+   (`agy --mode plan --sandbox`). There is no make target for it. It reviews code
+   only when its quota allows. A reviewer whose quota is used up is recorded as
+   *skipped*, never as completed, and is not asked again to get around the limit.
 5. Commit, push the branch, and open the pull request to `main`. Say why, how it
    was checked, and for each finding that matters whether it was right and
    what was done. Leave out anything private. Whoever coordinates development
@@ -103,3 +120,11 @@ content, or model transcripts that contain either.
    merged, unless the branch has moved on. If it was interrupted or could not,
    run it again from the same commit. Do not delete the branch there by hand,
    because it may hold newer work. Delete your local branch yourself.
+
+## Finishing A Milestone
+
+After each milestone and each major version, write a retrospective, and then update the
+design and the plan from what it shows. Ask whether Denden would be usable for a project
+like developing Denden, and what gets it bootstrapped sooner. The milestone is finished
+only when both are on `main`. The [roadmap](docs/roadmap.md#finishing-a-milestone) says what
+they contain.

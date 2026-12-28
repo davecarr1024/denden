@@ -1,11 +1,8 @@
 # Denden Design
 
-This is the canonical design for Denden as it runs today. See the
-[roadmap](roadmap.md) for progress, and the [v2 design](v2.md) for what comes
-next. The [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
-explains the long-range ideas that [ideas](ideas.md) lists; section numbers refer
-to it. Several
-names have changed since then; see [Names](#names).
+This describes what runs. What is planned is in the [roadmap](roadmap.md), and how it
+should work in the [proposal](v2.md). The [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
+uses some [older names](#names).
 
 ## Core Question
 
@@ -13,38 +10,14 @@ Can AI-assisted work run as durable, typed tasks, where any implementation of a
 task (a program, a model, a human, or a composition of other tasks) can stand
 in for any other without its caller knowing?
 
-## Point of View
+A **task** is a durable, typed request for an outcome. Its inputs stay pinned.
+After a restart I can see what it knew, who tried to answer, why it waited or
+stopped, and what it cost. The [philosophy](philosophy.md) explains why.
 
-The [philosophy](philosophy.md) says why Denden exists. This is the view that
-the design takes from it:
-
-Denden is a personal computation environment that keeps working on several
-projects at once. I can open it, see what is running, blocked, or waiting for
-me, make a decision, and walk away without keeping an agent session alive.
-
-The intelligence belongs in the execution plane. The intelligence *about*
-execution belongs in the control plane.
-
-## Goals
-
-- **Interesting and functional.** Denden should be a working system, not only
-  a model that teaches how schedulers work.
-- **V1 is the first slice of the real system.** It has the real shape at small
-  scale: a distributed system with real contracts, API, SDK, and store, run
-  locally in Docker. Work that later versions would throw away does not belong
-  in it.
-- **Everything is explainable.** Stored state can say why a task ran, stopped,
-  waited, or cost what it did, even after a crash.
-
-Existing workflow engines such as Temporal already provide durable execution
-and waiting for humans. Denden's own ground is interchangeable implementations
-behind one contract, with cost and cause recorded on every attempt.
-
-## Fundamental Object
-
-The **task**: a durable, typed request for an outcome, with pinned inputs that
-never change after submission. The layers beneath it exist so that a task can
-say exactly what it knew, what it was asked for, and what it produced.
+Workflow engines such as Temporal already provide durable execution and waiting for
+people. Denden's own ground is interchangeable implementations behind one contract, with
+cost and cause recorded on every attempt. What decides what to run is a program with
+plain rules. Intelligence belongs in the work, not in the scheduler.
 
 ## Names
 
@@ -97,6 +70,7 @@ These are code boundaries. They do not have to be separate services.
   first, the write is rejected instead of silently overwriting.
 - "Latest" is a question asked before work begins. Its answer is a ref, so a
   computation always knows which version it used.
+- A link says which items belong together, not which version was relied on.
 - Repositories stay in Git. Knowledge stores their URL, commit, and the facts
   and claims taken from them.
 
@@ -107,10 +81,11 @@ composition and automatic expansion wait for real need.
 
 A view answers: has this contract already been fulfilled for these inputs?
 
-- **Fingerprint.** It covers the contract, its version, and the exact inputs.
-  It leaves out the implementation, because the contract rule makes
-  implementations interchangeable. The view still records which one produced
-  it, and its version.
+- **Fingerprint.** It covers the contract, its version, and the exact inputs. It
+  leaves out the implementation, because the contract rule makes implementations
+  interchangeable. The view still records which one produced it, and its
+  version. Different assumptions that are written into the input give different
+  fingerprints. One that only an implementation makes is not seen.
 - **Exact matches only** in v1. Approximate reuse comes later.
 - **Reuse is opt-in per contract.** A deterministic fact extraction can be
   reused freely. A model or human judgment is reused only if its contract says
@@ -125,9 +100,8 @@ A view answers: has this contract already been fulfilled for these inputs?
 - **Every answer explains itself:** reused, or computed because no view matched
   or the match had been retired.
 
-Before the task layer exists, plain programs compute views in-process. Tasks
-later add slow, paid, and human work without changing stored views. Sharing
-work that is still unfinished is out of scope for v1.
+Programs can also call `view.Get` in process. The scheduler uses the same
+stored views. Two unfinished tasks can still do the same work.
 
 ## The Contract Rule
 
@@ -272,8 +246,9 @@ the scheduler stores the views in the same transaction. If two tasks answer the
 same question at the same time, each keeps its own value, because both fulfil the
 contract, and later tasks reuse the one that was stored first. A value is not
 stored if a matching view was retired after the attempt began, because the same
-fault may be in both. The transition that makes a task Ready names a
-retired view, if there was one.
+fault may be in both. This compares two recorded times, which leaves a
+[known gap](roadmap.md#milestone-0-watch-it-run). The transition that makes a task Ready
+names a retired view, if there was one.
 
 ## Tasks: Execution Rules
 
@@ -284,6 +259,9 @@ retired view, if there was one.
   and commands on one tree are serialized by a database lock on its root. Time
   comes from the database clock. Correctness never depends on there being only
   one scheduler process.
+- **Order.** A claim takes the oldest of the ready tasks that match the worker's
+  offers, and passes over one that is postponed or held back by its budget.
+  Among the matching offers that fit the remaining budget, the first wins.
 - **Leases.** Only the active attempt can finish a task, submit children, or
   renew, and only while `now < deadline`. Each attempt records which `Finish`
   ended it, so that repeating that request changes nothing and is accepted.
@@ -314,18 +292,17 @@ retired view, if there was one.
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
-- **Authority.** V1 workers cannot change repositories. Model implementations
+- **Authority.** Current workers cannot change repositories. Model implementations
   see only allow-listed files at pinned commits, in the work that a check plans.
   Whoever can reach the API can also submit a comparison of other text, so it is
   published only on the local machine. The exact text sent is not
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
-  V1 allows only repositories that are already public.
+  Denden allows only repositories that are already public.
 
-## V1 Shape
+## Services
 
-V1 is a distributed system from the start, run and tested locally with Docker
-Compose:
+Docker Compose runs the following parts locally.
 
 - a Go service that provides knowledge, views, and the scheduler, and keeps no
   authoritative state in memory;
@@ -335,13 +312,12 @@ Compose:
 - a CLI to browse knowledge and views, and to submit, answer, cancel, and
   inspect tasks.
 
-V1 configuration chooses which implementation of a contract each worker offers.
+Configuration chooses which implementation of a contract each worker offers.
 Scheduler-driven selection comes later without changing any caller.
 
-### Ready For Kubernetes Later
+### Restart And Recovery
 
-Moving to Kubernetes should need new deployment files, not new application
-code. V1 therefore follows these rules:
+The following rules let workers and servers come and go.
 
 - **Containers are disposable.** Any scheduler or worker can be stopped or
   replaced at any time. On a stop signal, a worker claims nothing new, gives its
@@ -366,35 +342,6 @@ code. V1 therefore follows these rules:
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
-## First Runnable Moments
-
-- **Knowledge:** two programs write to one item, and neither can silently
-  overwrite the other. Importing repositories and browsing arrive with the
-  end-to-end demo.
-- **Views:** derive values from facts once, reuse them, change one fact, and see
-  exactly what was rebuilt and why.
-- **Tasks:** `Analyze` submits two fact-finding tasks that run in parallel, then
-  hands off to a task that joins them. Replacing it with a single-step
-  implementation gives its caller the same typed value.
-
-## Build Order
-
-| Layer | Deliverable | Proof |
-| --- | --- | --- |
-| 1. Platform | Compose, PostgreSQL, migrations, API skeleton, health checks, logs, and a container test harness | A trivial service keeps its data when killed and restarted, and works with two copies running. |
-| 2. Knowledge | Items, versions, links, refs, and sources | Two racing writers cannot silently overwrite each other. |
-| 3. Views | Contracts, fingerprints, stored values, reuse, and invalidation | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
-| 4a. Task rules | `Apply`, child tasks, and handoffs, in memory | The task runnable moment, plus randomized crash and ordering tests. |
-| 4b. Distributed tasks | Scheduler, SDK, and worker containers | A worker is killed between submitting and handing off, without duplicated children. A paused worker's late outcome is rejected. Two schedulers run at once, and one is killed, without a lost or doubled transition. |
-| 4c. Models and humans | Model and human implementations, with a spending cap | One contract is fulfilled by a program, a model, me, and a composition, and all pass its conformance test. |
-| 4d. End-to-end demo | Status drift, from import to report, and CLI browsing | Facts and claims are imported from pinned repositories. I answer a question later, with no worker running, and get the report. **V1 ends here.** |
-
-The provisional thread through every layer is **status drift**: extract facts
-from several pinned repositories, compare them with the claims in my developer
-record, let me choose the real findings, and write a report. For example,
-`projects.md` still calls Go Forth and Spring Body Lab future designs. The demo
-exercises the system; it does not define it.
-
 ## Testing
 
 Tests are part of the product, not a check on it.
@@ -414,30 +361,70 @@ Tests are part of the product, not a check on it.
 - **Model implementations** are tested with recorded responses. Ordinary checks
   never spend money or call a model.
 
-## Later Directions
+## Watching
 
-The [v2 design](v2.md) comes next. The [roadmap](roadmap.md) orders what follows:
-scheduler-driven choice and escalation between implementations, project
-priorities and budgets, richer knowledge selection, approximate view reuse, a web
-UI that acts as well as shows, and deployment to Kubernetes. All of them build on
-v1 without replacing it. The full list, with everything further away, is in
-[ideas](ideas.md).
+The server also serves web pages, in light colors, which are a client of the public API.
+Whatever glows or moves on them stands for something recorded. The
+[world view](v2.md#the-world-view) will follow the same rule.
 
-## Out Of Scope For V1
+- **The overview** shows what waits for a person, the open requests with what they spent
+  and may spend, and the ten requests that ended last.
+- **A task's page** shows its place among the others of its request, its reasons, input,
+  outcome, attempts, cost, and transitions. A question shows the command that answers it.
+- **Signs.** A running attempt is lit while its lease holds by the database's clock. A
+  parent that handed off is not lit, but its child may be. A question pulses until it is
+  answered, unless the system asks for less motion. Every sign also has words.
+- **Reasons for waiting:** a value from another task, unfinished children, a person, a
+  postponement and its end, a price above what is left of the cap, or a contract version
+  that this server lacks. If the reason is not known, the page says so.
+- **Old facts.** A visible page asks again every two seconds. If no answer comes for a
+  few seconds, or the page was hidden, it says that its facts are old and puts out every
+  light until it has new ones.
+- **Safety.** Reading a page changes nothing. The server refuses requests for pages and
+  for the API that name another host than localhost, a numeric address, or one in
+  `DENDEN_SERVER_NAMES`. Pages escape text from outside, show its control characters,
+  cannot be framed, and load nothing from elsewhere.
 
-- The later directions above.
-- Speculative or quorum attempts, forecasts, and schedule optimization.
-- Running on Kubernetes, autoscaling, and self-hosted inference.
-- Multi-human workflows and changing repositories.
+## Den And Backup
 
-## Main Design Risk
+[Den](../README.md#den), originally Home, runs apart from development copies.
+Its Compose project, image tags and data directory keep their original names, so that an
+upgrade finds the same data. Its pages show the name in `DENDEN_INSTANCE`, which Compose
+sets to Den for a copy with a named database volume.
+With Linux and Docker running, Den stays up. Docker's `always` policy brings back the
+database, server and ordinary worker. The optional launcher starts the Linux
+environment when needed on ChromeOS. It waits up to a minute for `/readyz`,
+then opens the page even on failure. It never upgrades Den.
 
-Building a general computation platform before it performs any useful
-computation. The origin concept names this risk itself (Section 21).
+`scripts/den.sh` builds from a commit, and the old `scripts/home.sh` forwards to it. A
+backup holds the database dump, each table's row count and hash, the commit, and the
+page's address. It stays on this machine. `den.sh` does not start the Claude worker,
+which is behind a Compose profile.
 
-Building from the bottom up raises it, because the scheduler, the most
-distinctive part, arrives last. Layers 1-3 therefore build only what status
-drift needs, and each must end with something I can use on its own.
+An upgrade stops Den and backs it up. It rehearses a restore and migration
+in a new volume, checks the old contents and starts the server there before
+switching. A failure before the switch leaves the old volume intact. After
+the switch Den may have accepted new work, so going back needs an explicit
+restore. The previous volume survives to the next upgrade. Upgrades must
+descend from the installed commit. Complete or cancel any unfinished work
+whose contract the new version lacks. See [recovery](../README.md#den).
+
+## Pull Requests
+
+[Delivery](../AGENTS.md#delivery) has the rules for people and agents. This is what the
+scripts do for them:
+
+- `make review` shows Codex every commit since `main` and the whole difference, including
+  staged work. It keeps the report on this machine, and posts it only when told to.
+- `make submit` refuses a commit that is not the head of an open pull request to `main`.
+  It pushes the commit to a temporary `presubmit/` branch, waits for GitHub's check of
+  exactly that commit, looks at the pull request again, and moves `main` to it. Then it
+  deletes the pull request's branch, unless that has moved on.
+- GitHub does not check the pull request separately, because that would test a merge
+  instead of the exact commit.
+- GitHub refuses a commit on `main` that has not passed the check. It does
+  [not yet](roadmap.md#milestone-0-watch-it-run) refuse one without a pull request, and
+  the pull request can still change between the last look and the push.
 
 ## First Model Provider
 
@@ -467,14 +454,3 @@ should use API keys. Neither it nor the
 [page on running the program from scripts](https://code.claude.com/docs/en/headless)
 says whether unattended personal use is ordinary. I start every check by hand
 and cap it, and will move to an API key if that is ever ruled out.
-
-## Why V2 Starts Now
-
-While v1 was being built, the conditions for a v2 were that I keep running v1,
-that its contracts support substantially different work, and that real runs expose
-a specific limitation. V1 had only just been finished when I chose to start v2,
-so the first two were not met. The reason is the third: building Denden took many
-hand-run reviews and decisions that only a chat log records, and v1 can neither
-run those reviews nor prove who decided. It also shows its work only one command
-at a time. V2 tests the other two conditions, by using the same task model for
-that different work every day.

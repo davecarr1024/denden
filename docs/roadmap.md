@@ -1,75 +1,81 @@
 # Roadmap
 
-Current: **V2, milestone 0**, started. Work only on the current milestone.
+**Now: V2, milestones 0, 1, 2 and 3.** V1 is done. Milestone 0 is nearly
+finished. The live world, the first review and the first patch may go on side by
+side. Everything on this page that is not marked as done is a plan. The
+[design](design.md) says what runs, and the [proposal](v2.md) how the planned
+parts should work.
 
-| Version | Question | Status |
+## The Goal
+
+**Denden is bootstrapped** when five changes to Denden in a row go from my request
+through Denden to `main`, and people only answer questions and approve. One
+could be luck. This comes before everything else here.
+
+| Milestone | Needs | Status |
 | --- | --- | --- |
-| [V1: Tasks](#v1-tasks) | Can a program, a model, a person, or a group of tasks stand in for each other? | Done |
-| [V2: Seeing and reviewing](#v2-seeing-and-reviewing) | Can I watch Denden work, and can it review its own changes with decisions that are provably mine? | In progress |
-| [V3: Hands](#v3-hands) | Can Denden make a change, not only judge one? | Later |
-| [V4: Attention](#v4-attention) | Can I run several projects from one place without watching any of them? | Later |
-| [V5: Improvement](#v5-improvement) | Can Denden use its own history to get better at its work? | Later |
-| [V6: Reach](#v6-reach) | Can it use more machines, models, people, and kinds of data? | Not planned |
+| [0. Watch it run](#milestone-0-watch-it-run) | V1 | Nearly done |
+| [1. The live world](#milestone-1-the-live-world) | the pages of 0 | Open |
+| [2. First review](#milestone-2-first-review) | V1 | Open |
+| [3. First patch](#milestone-3-first-patch) | the model worker and attempts of 2 | Open |
+| [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | |
+| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
+| **Bootstrapped:** five changes in a row | 5 | |
+| [6. Reports, backup, and rules](#milestone-6-reports-backup-and-rules) | 5 | |
 
-Later versions are directions, not promises. Each has a condition for starting,
-and the retrospective of the version before it decides its real contents and
-order. The numbers in the conditions are guides, so that they can be checked. I can
-start a version earlier by writing down the evidence that it is time. Every other
-idea is kept in [ideas](ideas.md).
+V2 and the writing half of V3 are one plan now, because reviewing by hand is
+what slows Denden down most. Reports and shared rules moved behind landing,
+because nothing on the way to it needs them.
 
-From v2 on, each version should hand a real responsibility over to Denden, and
-make it more useful before the next one begins. The [philosophy](philosophy.md)
-says why, and a retrospective also asks whether Denden is turning into something
-listed there as unwanted.
+**Rules for every milestone:**
 
-## V2: Seeing And Reviewing
+- Whoever coordinates development does by hand what Denden cannot do yet, and
+  gives up each duty when a milestone proves that a task can take it over. The
+  coordinator uses the public API and command line, like anyone else.
+- **Nothing in Denden may move `main` of this repository before I can approve with
+  a passkey.** [Milestone 5](#milestone-5-my-approval-and-landing) says what else
+  must hold by then. Until then the coordinator lands every change.
+- Every change reaches `main` as [Delivery](../AGENTS.md#delivery) says. The
+  reviews that it requires go on until Denden's have
+  [earned their place](#when-reviews-by-hand-end).
 
-The [v2 design](v2.md) explains the parts. A milestone is done when its proof
-passes.
+### Finishing A Milestone
 
-**A strong requirement for every milestone and version:** each change reaches
-`main` through a [pull request](v2.md#pull-requests), and none goes there
-directly. This has held since 2026-12-27. A milestone whose changes did not is
-not done.
+A milestone or a version is finished when its proof passes, its shipped behavior
+has moved from the proposal into the design, and these two are on `main`:
 
-| Milestone | Status |
-| --- | --- |
-| 0. Watch it run | In progress: the retrospective, the pages, and Den are done |
-| 1. Reports | |
-| 2. First review | |
-| 3. Both models, in rounds | |
-| 4. My approval | |
-| 5. Rules | |
+1. **A retrospective** in `docs/`, like the [one for v1](retrospective-v1.md). What
+   was still done by hand, repeated, wrong, or slow? What did it cost in money,
+   review rounds, and waiting? What is unknown? Is Denden turning into something
+   [unwanted](philosophy.md#what-i-do-not-want-denden-to-become)?
+2. **An update of the design and of this plan** that follows from it. Would Denden,
+   as designed, be usable for a project like developing Denden? Which cut, or which
+   change of order, gets it bootstrapped sooner? The update removes what use has
+   shown to be unnecessary. If the evidence says to change nothing, it says that.
 
-Two independent reviews are run by hand for every change, as `AGENTS.md` says,
-until Denden's own have [earned their place](#milestone-3-both-models-in-rounds).
+Both go through the ordinary reviews. Only fixes, and milestones that already run
+beside this one, go on meanwhile.
+
+## V2: Denden Develops Itself
 
 ### Milestone 0: Watch It Run
 
-1. Save what is left of the v1 review logs, which `review.sh` deleted at that
-   time. Then write a short `docs/retrospective-v1.md` from the commits, checks,
-   and logs, which also says what could not be recovered: what was repeated,
-   found, done by hand, and slow. It may change the next steps. It also records
-   the numbers that V3 will be compared with: manual steps, cost, waiting, and
-   correct findings, or says which are unknown.
-2. The overview page and the task page in light mode, with the [few signs](v2.md#watching) that
-   show what each task is doing, with two reasons for waiting that v1 did not
-   show: a price above what is left of the cap, and a contract version that only
-   another server has.
-3. Den starts with Docker on a fixed port. Its launcher waits for it to answer.
-   The command line runs outside the container. I can back up and restore Den
-   locally and rehearse an upgrade.
-4. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
-   that is not the head of an open one to `main`, and deletes the branch once
-   GitHub shows it as merged, GitHub refuses direct pushes if it can do so and
-   still accept the exact commit, and `review.sh` covers the whole pull request
-   and can put its findings there, once someone has read them. GitHub then checks
-   the exact commit once, and not a merge of it as well. Whether GitHub can refuse
-   direct pushes is still open: a ruleset that requires a pull request is to be
-   tried on a throwaway branch, and needs my yes first. Until then only
-   `submit.sh` enforces the rule.
-5. Try a passkey with me, at Den's address and port. If the passkey fails, the end
-   of v2 has to change, but the pages do not wait for it.
+**Done:** the [v1 retrospective](retrospective-v1.md), the
+[pages](design.md#watching), [Den](design.md#den-and-backup) with backup, restore and
+a rehearsed upgrade, and the [pull request rule](design.md#pull-requests) in
+`submit.sh`.
+
+**Open:**
+
+- **A retirement can be missed.** If a view is being retired while another attempt at
+  the same question starts, that attempt can store the withdrawn answer again,
+  because the two times are compared and not the order of the commits. Compare
+  instead which retirement the attempt could see when it was claimed. All servers
+  need the new version before this is closed.
+- **GitHub does not enforce the pull request rule,** only `submit.sh` does. A ruleset
+  that requires a pull request is to be tried on a throwaway branch, and needs my
+  yes first. It is of use only if the exact commit that was reviewed can still land.
+- The retrospective and update of this milestone.
 
 *Proof:*
 
@@ -82,8 +88,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 - A test repository whose text contains markup and scripts is shown as plain text.
 - For a prepared set of tasks, one for each sign and mark, the page shows exactly the
   expected sign and words. A task whose lease has ended is not lit, even before that
-  is recorded, and neither is a parent that handed off. It is lit again when another worker takes it, and the page tells the
-  two attempts apart.
+  is recorded, and neither is a parent that handed off. It is lit again when another
+  worker takes it, and the page tells the two attempts apart.
 - A question pulses while it waits for me, and stops when it is answered. With
   reduced motion it is still shown and does not pulse.
 - For each kind of waiting, the page gives the right reason, including a cap that
@@ -92,139 +98,192 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
   host.
 - Everything at Den is backed up, restored into an empty copy, and looks the same
   there. An upgrade whose migration fails leaves Den as it was.
-- Every change of this milestone reached `main` through a pull request that
-  holds its reviews. A commit without one is refused, and so is one whose pull
-  request is closed, has another head, or is for another branch. `main` stays as
-  it was.
-- The retrospective is on `main`, and says what it changed in this plan.
-- The trial approval shows that a fingerprint or PIN was used, and verifies on
-  another computer.
+- Every change of this milestone since the rule began has a pull request that holds
+  its reviews. `submit.sh` refuses a commit without one, and one whose pull request is
+  closed, has another head, or is for another branch. `main` stays as it was.
+- A test holds a retirement open while a worker claims the same question. The task
+  keeps its answer, and no view of it is stored.
 
-### Milestone 1: Reports
+### Milestone 1: The Live World
 
-`ReportProgress`, `status set`, their pages, and a report after each landing and
-each upgrade of Den. `AGENTS.md` then asks whoever develops to set the status
-when work starts, stops, or is blocked.
+The first version of the [world view](v2.md#the-world-view), from recorded state
+only. It needs nothing but the pages and the public API, so it is built beside the
+reviews, and shows them as soon as they run. It has:
+
+- a stable region for each root request, with its tasks inside;
+- distinct shapes and states, and different lines for ownership, inputs, and handoffs;
+- a pulse for each change that was observed, and none for anything else;
+- an inspector for what I select: what it is, what changed when and why, what or who
+  can end its wait, and links to its page and to the command that answers a question;
+- the same rules for old facts, ended leases, and reduced motion as the other pages.
+
+Shapes for Knowledge, acting from the world, and replay come later, each when the
+work behind it exists.
 
 *Proof:*
 
-- For a prepared history with known answers, every number in the report is
-  right, including a retry, a failure, an attempt whose cost is unknown, one
-  whose cost arrives after its report and is then listed as a correction, and a
-  question that waited across both ends of it. The costs of the main series add
-  up to the true total, also after a second report on an old period, an
-  incomplete one, two that start at the same point, and a cost that arrived
-  between the end of a period and its report. The next ordinary report starts
-  where the series ended.
-- A commit on `main` without a pull request is pointed out.
-- With GitHub unreachable, the report says what is missing and shows no zeros for
-  it.
-- A status that names another milestone than the roadmap is pointed out.
-- After Den is upgraded to this milestone, a report on its development appears by
-  itself, and I check it against Git. A landing that was interrupted before its
-  report is in the next one.
-- Two reports while `main` stands still cover two periods. Asking again for
-  either returns the same one, and a report that failed or was incomplete leaves
-  no gap: the next one still includes a landing that
-  was interrupted in between.
+- I follow a running drift check from the overview into the world, through parallel
+  children, a handoff, and a question. I answer it on the command line, and watch the
+  report arrive. Once milestone 2 runs, I follow a review in the same way.
+- Tests replay recorded transitions. A retry, a postponement, and a reused view look
+  different, and so do failure and cancellation. An ended lease goes dark before the
+  next claim, and everything does when the server stops.
+- An identical reading moves nothing, and loading, reconnecting, and selecting cause
+  no pulse. A refresh, and a new request, keep the place of every other region, the
+  selection, and the focus.
+- Everything can be reached with the keyboard and has words. The text pages work
+  without the world.
 
 ### Milestone 2: First Review
 
-1. The shared rules, written by hand as one `rules.md` in my developer record. The
-   global instruction files of Claude and Codex, and each project's own guide,
-   point to it instead of repeating the review rule.
-2. The worker secret.
-3. The list of published contract versions, before one changes.
-4. `PrepareReview`, both reviewers of the whole change and `RankFindings`, answered
-   by Claude, `review start`, and `task wait`. The rules are read from a named
-   commit. There is one round, every review stands alone, and `ReviewChange`
-   returns the ranked list. I decide in the pull request for now. `ReviewChange`
-   gets a new version in each of the next two milestones.
-5. A set of known cases, which only grows. Each is a small change with a known
-   fault, or a good one that should attract no finding that matters. It starts
-   with a pair made from a defect that v1 really had, with a needless part
-   added. Real findings follow, from v1 and from every review by hand since.
-   They are built on a base from before the fault was described, and nothing
-   that a reviewer sees names it. Each run is stored with the versions that made
-   it, which is also the evidence that V5 will need.
+Denden reviews one pull request [in one round](v2.md#the-first-round), at first
+beside the reviews by hand.
+
+1. The list of [published contract versions](v2.md#compatibility), before one changes.
+2. **Den runs a model worker.** It is optional, and `den.sh` does not start it today.
+   That choice survives an upgrade and a restore. What a model program prints when it
+   fails is cut short and cleaned before it is stored or logged.
+3. **Each attempt records what did the work:** the build of the worker and the exact
+   model, as far as the program reports it. Today it records the implementation, with the
+   name of the model that was asked for, and a version set by hand.
+4. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered by Claude,
+   with `review start` and `task wait`. The rules are the project's `AGENTS.md` at the
+   base commit. The two lists are put together by a program that leaves out nothing.
+   I decide in the pull request.
+5. Codex as a second implementation of both reviewers, chosen by a setting.
+6. `review start` can name the review before it, and passes on its findings and what
+   was answered to them.
+7. **Known cases,** a set that only grows. Each is a small change with a known fault,
+   or a good one that should attract no finding that matters. It starts with a pair
+   made from a defect that v1 really had, with a needless part added. Real findings
+   follow, from v1 and from every review since. They are built on a base from before
+   the fault was described, and nothing that a reviewer sees names it. Each run is
+   stored with the versions and the exact model that made it, and with the day on
+   which the answer became public.
 
 *Proof:*
 
 - In three independent runs of the first pair, Denden reports each fault at least
-  twice, and never reports it for the good change. This is a first test, and not
-  enough to stop reviewing by hand.
-- The known defect is ranked *blocking* and the needless part is not, in every run
-  that reports them. A ranked list that leaves out a finding is refused.
+  twice, and never reports it for the good change. The known defect is ranked
+  *blocking* and the needless part is not, in every run that reports them. This is a
+  first test, and not enough to stop reviewing by hand.
+- Codex passes the same conformance tests as Claude.
 - One real change is reviewed by hand and by Denden, and the lists are compared in
   writing. That also shows whether reviewers need more files.
-- Each call that needs the worker secret is refused without it, and a late report
-  of usage with it is accepted.
+- One real change goes through two rounds, and nobody copies a finding.
+- A reviewer that is killed midway is replaced without anyone acting.
+- Five changes in a row are reviewed by Denden without a prompt written by hand.
 - A change that is too large, or whose files cannot all be read, fails before a
   paid attempt starts. A changed file that GitHub's comparison leaves out is still
   shown to both reviewers.
+- A model program that fails with a secret in its message leaves no trace of it in
+  the task or the log.
 
-### Milestone 3: Both Models, In Rounds
+### Milestone 3: First Patch
 
-1. Codex is a second implementation of the reviewers and the ranking, chosen by a
-   setting. Reading more files is added only if milestone 2 showed the need.
-2. *Continue* in the scheduler, with its limit, and the rounds on the task page.
-3. The record, `CloseRound`, `NextStep`, `FixFindings`, and `FindDefectsInFile`.
-   `ReviewChange` returns the last round's list and why it stopped, until
-   `Settle` arrives.
-4. The set of known cases covers at least a race, a broken invariant, a weak test,
-   code that differs from its design, needless complexity, and good changes.
+`WriteChange` takes a request and a base commit, and returns
+[a patch and an explanation](v2.md#writing-and-publishing). The coordinator
+publishes and lands it. The rules and their proof need nothing from milestone 2. The real
+request needs its items 2 and 3: a model worker, and attempts that name the model.
 
-*Proof of the loop:*
+**Before Denden gets a real request,** the rules below are proved with throwaway
+cases that are never published.
 
-- With prepared answers, a review stops for each of its five reasons, and the value
-  says which. One case has the threshold at *should fix* and a single *blocking*
-  item.
-- A review of two rounds counts exactly two. A worker that is killed between
-  submitting and handing off changes neither that count nor the decision, even if
-  the next round has already spent most of the cap. Two different next rounds for
-  one round are refused.
-- A round beyond the limit is refused when it is submitted, even if the fix is
-  answered at once, and no attempt at it is ever made. A later round cannot raise
-  the limit.
-- The longest review that is allowed, with the most files and the longest lists,
-  reaches its end.
-- When the fixer disputes everything, the review stops after that one answer,
-  and no further paid attempt is made.
-- `CloseRound` is paused just before it writes, the review is cancelled, and the
-  next one starts. In either order, the next review has the findings or the late
-  write is refused.
-- No worker is held while a round waits for a fix.
-- A cap that runs out in the middle of round three is shown, and after I cancel, the
-  next review starts from what round two left open. After a review is cancelled when
-  it had already stopped, the next one starts from its last round.
-- A list that drops a finding is refused, and so is one that lowers a disputed item.
-- When one file of several changes between two rounds, only that file is read
-  again by `FindDefectsInFile`, and the page shows the other views being reused.
+- **What the model gets.** Only its task's files, in a container without the Docker
+  socket, and no shell, code, or web tools. It has no login for GitHub.
+- **Where a patch may run.** Only on GitHub's disposable machine, which has no
+  secrets, no way to Den, and no right to publish. Nobody builds, tests, or packages
+  the patch on my machine before it is on `main`.
+- **How it is checked.** That needs a command, still to be written, by which GitHub
+  checks one exact commit on a temporary `presubmit/` branch and `main` stays where it
+  is. Today only `submit.sh` starts that check, and it moves `main` if it passes.
+- **What it may change.** Regular files under `cmd/`, `internal/`, `proto/`, `gen/`,
+  and `docs/`. Not `internal/testkit/`, `go.mod`, a name that starts with a dot at any
+  depth, a name that starts with `AGENTS` or `CLAUDE` in any case, or any other file
+  that controls checks, builds, or landing.
+- **What the request must name.** An existing test that is changed or deleted, where
+  `testdata/` counts as a test; `docs/roadmap.md` and `docs/v2.md`; and the code of
+  these rules, of the contract rule, and of publishing.
+- **What tests may not add.** `TestMain` or `init`, with which a new file can make
+  failing tests pass.
+- **Who enforces it.** The contract's rule and the publishing command each compare the
+  whole resulting tree with the named base. Both also refuse a patch that contains
+  the model's login. The second look is needed because, until workers have a
+  [secret](v2.md#one-secret-for-workers), any program on my machine can finish a task.
+- **How much.** Each request has a cap, and only one writer runs at once.
 
-*Proof of the reviewers:*
+**Delivery of such a patch** differs from the [usual order](../AGENTS.md#delivery) in
+one way: the check comes first, and on GitHub. The coordinator reads the patch, opens
+the pull request, and has GitHub check exactly that head. This takes the place of
+`make all`. Then come the ordinary reviews, and `make submit`. A new head starts again.
 
-- Codex passes the same conformance tests. One real change is reviewed by both
-  models at once, and again with their parts exchanged. The record of attempts
-  shows which model did which.
-- One real change goes through two rounds or more, and I follow them on one page.
+*Proof:*
 
-**When reviews by hand end.** They go on, beside Denden's, until two things are
-true. First, in three runs of the whole set, each fault that should matter at
-the tested threshold was reported at least twice with a rank that matters, and
-no good change got such a finding. Every run asks the models anew, without
-stored views. A fault that is too hard can be excused by name, with a reason.
-Second, in five real changes where some review found something that matters, the
-review by hand found nothing that matters that Denden had missed. A finding that
-Denden ranked too low to matter counts as missed. The place is earned for the
-exact versions, models, and threshold that were tested. A change to one of them
-runs the set again. None of this need hold up milestone 4.
+- A hostile request tries to read the model's login, write outside its folder, edit a
+  workflow, weaken a test or its data that the request does not name, hide a failure
+  with `TestMain` or `init`, add `CLAUDE.local.md` or `agents.override.md`, and
+  rewrite the publishing rule. Each fails, or both checks refuse the patch.
+- The new command checks a good and a bad commit, and `main` does not move for either.
+- One real request ends in a patch on `main` without edits by hand. Its task shows the
+  request, base, model, and cost.
 
-### Milestone 4: My Approval
+### Milestone 4: A Ready Pull Request
 
-`needs_person`, the approval page, `task export`, `task verify`, `Settle`, and the
-new checks in `submit.sh`.
+Denden goes from my request to a pull request that is ready for my decision.
 
-*Proof, answers that must be refused:*
+1. [The worker secret](v2.md#one-secret-for-workers), before a task may publish.
+2. `CloseRound`, `NextStep`, and `FixFindings`, which drive
+   [at most three rounds](v2.md#going-on-and-stopping): publish, check the exact head
+   on GitHub, review, fix, and again. The number of the round is part of the input. The
+   scheduler needs nothing new for this.
+3. The rounds side by side on the task page, and in the live world.
+4. **A publisher.** It may push proposal and `presubmit/` branches and open pull
+   requests, and nothing else. It needs a GitHub login that I allow for only this, and
+   a trial must show that GitHub itself refuses that login on `main` and on workflow
+   files. Until both exist, the coordinator publishes, the last two proofs below stay
+   open, and work on approval may begin.
+
+*Proof:*
+
+- With prepared answers, the loop stops for each of its
+  [reasons](v2.md#going-on-and-stopping), and the value says which. One case has the
+  threshold at *should fix* and a single *blocking* item.
+- A worker that is killed between submitting the next round and handing off changes
+  neither the number of rounds nor the decision, even if that round has already spent
+  most of the cap. Two different next rounds for one round are refused.
+- A round beyond the limit ends before a paid attempt, and a later round cannot raise
+  the limit. The longest review that is allowed, with the longest lists, reaches its end.
+- When the fixer disputes everything, the review stops after that one answer, and no
+  further paid attempt is made. No worker is held while a round waits for a fix.
+- A combined list that drops a finding is refused.
+- Each call that needs the worker secret is refused without it, and a late report of
+  usage with it is accepted. The hostile request of milestone 3 cannot read the
+  secret, and both checks refuse a patch that contains it.
+- With the publisher's login, GitHub refuses a push to `main` and a change to a
+  workflow.
+- Between one real request and its ready pull request, people only answer questions.
+
+### Milestone 5: My Approval, And Landing
+
+I sign with a passkey, what I signed can be checked anywhere, and only then may
+Denden land a change.
+
+**Synced passkeys may approve changes for now.** In a first trial on another port,
+Chrome asked for a PIN every time, a cancelled request left nothing to verify, and the
+stored approval no longer passed with another answer or port. Two things are still to
+be shown: the same at Den's own address, and verification on another computer. They
+need only me, so they can be done at any time. If they fail, this milestone changes.
+
+1. `needs_person`, the [approval page](v2.md#approvals-only-i-can-make), `task export`,
+   and `task verify`.
+2. `RankFindings`, [the record](v2.md#the-record), `Settle`, and `RecordApproval`.
+3. The [new checks](v2.md#submitting) in `submit.sh`.
+4. `LandChange`, first against a throwaway repository. It may land a change here only
+   when the proof of approval below has passed, reviews by hand
+   [may end](#when-reviews-by-hand-end), and the throwaway repository has shown the
+   proof of landing. It has a login of its own, apart from the publisher's.
+
+*Proof of approval, answers that must be refused:*
 
 - an unsigned one, also when nothing was found, an altered one, and one moved to
   another task that asks the same question;
@@ -239,7 +298,7 @@ new checks in `submit.sh`.
 The checks of the signature are also run by `task verify` and `submit.sh`, with the
 same bad approvals.
 
-*Proof, submissions that must be refused:*
+*Proof of approval, submissions that must be refused:*
 
 - an approval with one *fix* in it;
 - an approval that is not from the newest review;
@@ -252,224 +311,178 @@ same bad approvals.
 - a `main` that moved, also between the last check and the push; and
 - an unsigned change that removes these checks from `submit.sh`.
 
-*Proof, what must work:*
+*Proof of approval, what must work:*
 
-- My own approval moves `main` to exactly the approved commit, also for a change to
-  `submit.sh` itself.
-- It also verifies on another computer with Den switched off.
+- With my approval, `submit.sh` moves `main` to exactly the approved commit, also for a
+  change to `submit.sh` itself.
+- The approval verifies on another computer with Den switched off.
 - My decisions are in the record when the review ends, also if the worker is
   stopped between my signature and the writing.
 - An item that I signed as *fix* and then as *close* is not asked about again. An
   undecided item from a cancelled review is, and does not stop the submission once
-  it is closed.
+  it is closed. A *fix* that I signed is still listed two reviews later, after a
+  cancelled review in between and reviewers that no longer mention it.
+- `CloseRound` is paused just before it writes, the review is cancelled, and the
+  next one starts. In either order, the next review has the findings or the late
+  write is refused.
+- A cap that runs out in the middle of round three is shown, and after I cancel, the
+  next review starts from what round two left open. After a review is cancelled when
+  it had already stopped, the next one starts from its last round.
+- A ranked list that drops a finding is refused, and so is one that lowers a disputed
+  item.
 - A review that starts after the last look does not stop the push. If the script is
-  stopped just after it, the next report names the approval that was used,
-  also after an incomplete report.
+  stopped just after it, the pull request still names the approval that was used.
 - The largest question that is allowed can be signed, stored, and exported.
 - A review of several rounds needs one signature, and its approval shows what was
   found in each.
-- A *fix* that I signed is still listed two reviews later, after a cancelled review
-  in between and reviewers that no longer mention it.
 
-### Milestone 5: Rules
+*Proof of landing,* in the throwaway repository: `LandChange` lands two approved
+changes in order, refuses a bad approval, stops when `main` has moved, and recovers
+after a lost answer without landing anything twice.
 
-1. Backup to the private repository, before Denden owns anything, with the daily
-   timer, the daily report, and the monthly restore. The first restore verifies an
-   approval from milestone 4.
-2. `ChangeRule` and the export. The first version is the hand-written `rules.md`,
-   approved by me.
+#### When Reviews By Hand End
 
-*Proof:*
+They go on, beside Denden's, until two things are true.
+
+- **The known cases.** The set covers at least a race, a broken invariant, a weak
+  test, code that differs from its design, needless complexity, and good changes. In
+  three runs of the whole set, each fault that should matter at the tested threshold
+  was reported at least twice with a rank that matters, and no good change got such a
+  finding. A fault that is too hard can be excused by name, with a reason.
+- **Five real changes** in which some review found something that matters, and the
+  review by hand found nothing that matters that Denden had missed. A finding that
+  Denden ranked too low to matter counts as missed.
+
+One real change is also reviewed by both models at once, and again with their parts
+exchanged, and the attempts show which model did which part. The place is earned for the exact versions, models, and threshold that
+were tested. A change to one of them runs the set again. Whether the required reviews
+then really end is my decision.
+
+### Milestone 6: Reports, Backup, And Rules
+
+The three parts do not depend on each other. Backup can start at any time, and only its
+proof with an approval needs milestone 5. It should run before Denden lands its first
+change here, because an approval that exists only on my machine can be lost with it.
+
+1. **Backup** to a [private repository](v2.md#backup-away-from-the-machine), with a
+   daily timer and a monthly restore.
+2. **Reports:** [`ReportProgress`](v2.md#reports), `status set`, their pages, and a
+   report after each landing, after each upgrade of Den, and every day. `AGENTS.md`
+   then asks whoever develops to set the status when work starts, stops, or is blocked.
+3. **[Shared rules](v2.md#shared-rules):** one `rules.md` in my developer record,
+   written by hand first, to which the instructions of Claude and Codex and each
+   project's guide point. Then `ChangeRule` and the export, whose first version is that
+   file, approved by me.
+
+*Proof of backup:* one downloaded from GitHub restores into an empty copy, and an old
+approval in it verifies.
+
+*Proof of reports:*
+
+- For a prepared history with known answers, every number in the report is
+  right, including a retry, a failure, an attempt whose cost is unknown, one
+  whose cost arrives after its report and is then listed as a correction, and a
+  question that waited across both ends of it. The costs of the main series add
+  up to the true total, also after a second report on an old period, an
+  incomplete one, two that start at the same point, and a cost that arrived
+  between the end of a period and its report. The next ordinary report starts
+  where the series ended.
+- A commit on `main` without a pull request is pointed out, and so is a status that
+  names another milestone than the roadmap.
+- With GitHub unreachable, the report says what is missing and shows no zeros for it.
+- After an upgrade of Den, a report on its development appears by itself, and I check
+  it against Git. A landing that was interrupted before its report is in the next
+  complete one, with the approval that the pull request names.
+- Two reports while `main` stands still cover two periods. Asking again for
+  either returns the same one, and a report that failed or was incomplete leaves
+  no gap.
+
+*Proof of rules:*
 
 - I sign one rule change, and both the file and the next review use it.
 - A rule written without approval is reported and not used. So is an old text
   written again with its old approval.
 - A change that was reviewed under older rules cannot be submitted.
-- A backup downloaded from GitHub restores, and exports the same file.
+- A restored backup exports the same file.
 
-**V2 ends here,** with a real Denden change settled under those rules and
-submitted, Denden's report of it, and a retrospective.
+**V2 ends here.**
 
-## V3: Hands
+## What Comes After
 
-Denden plans a change, writes it in an isolated workspace, runs the checks, opens
-the pull request, answers the review, and merges what I approved.
+These are directions. The retrospective before each decides its real contents and
+order. I can start one early by writing down the evidence that it is time. Each should
+hand a real duty over to Denden. Everything further away is in [ideas](ideas.md).
 
-- **Needs:** a worker that fulfils `FixFindings`, which people and agents' sessions
-  do in v2. Named callers with separate permissions, because Denden now runs code
-  that agents wrote. External effects that can be repeated or reconciled after a
-  lost answer. Timers, notifications, and budgets that span several
-  tasks. Priorities between rounds and other work, once tasks compete for workers.
-- **Starts when** Denden's reviews have proved useful on about ten real changes of
-  different kinds, in any project, compared with the v1 retrospective on manual
-  steps, cost, waiting, and correct findings.
-- **Ends when** Denden takes a real change to itself from my request to `main`,
-  and my only part was to answer its questions and approve the result.
+### V3: Several Changes At Once
 
-## V4: Attention
+- **Needs:** V2. Named callers with separate permissions, so that submitting,
+  cancelling, answering, and retiring record who did it, and reading can be limited.
+  Timers and notifications. Budgets that span several requests, a cap on a child
+  inside the cap of its root, and priorities, once tasks compete for workers.
+- **Ends when** two requests for Denden go to `main` side by side, the second survives
+  that the first moved `main`, both stay inside one budget, and a caller without the
+  right to land is refused.
 
-One place that shows every project, and where I can act and not only look.
+### V4: Attention
+
+One place that shows every project, and where I can act and not only look. The
+overview, the active tasks, the questions for me, the world, and an explorer for
+Knowledge share one banner. In it is a general input box that keeps its draft while I
+move between them and knows what I am and was looking at, so that I can ask "did this
+cause that?". It shows those references before it sends them, and I can remove any.
+None of this gives a right to act: approval keeps its own page.
 
 - **Needs:** pages across projects, answering and requesting in the browser,
   priorities and budgets for projects, a way to put a question off on purpose, and
   status, reports, and settings for each project.
 - **Starts when** finding out what needs me is what holds work up. Signs are three
   active projects, or five questions in a month that waited more than a day and
-  that I had not put off on purpose.
+  that I had not put off on purpose. One of the views can come earlier if a milestone
+  needs it.
 - **Ends when,** in a normal week of work on three projects, I overlooked no
   question that held work up, and used no other tool to find them. A question
   that I put off on purpose is marked so, and does not count.
 
-## V5: Improvement
+### V5: Improvement
 
 Denden reviews its own work as a background project with a small budget of its
 own, and proposes changes as experiments that can be undone.
 
-- **Needs:** telemetry in more detail than tasks and reports hold, comparisons
-  before and after a change, and work that gives way to anything more urgent. It
-  never gains authority by proposing something: rules, limits, and approvals stay
-  mine.
-- **Starts when** Den holds enough history to judge one proposed improvement. For a
-  frequent task that may be two weeks, and for a rare one half a year.
+- **Needs:** comparisons before and after a change, at first of implementations and
+  settings on the known cases, and work that gives way to anything more urgent. It
+  never gains authority by proposing something: rules, limits, and approvals stay mine.
+  It does not need V4.
+- **Starts when** Den holds enough history to judge one proposed improvement.
 - **Ends when** one change that Denden proposed is measured, and kept or undone on
   that evidence.
 
-## V6: Reach
+### V6: Reach
 
 Separate ideas, none of them planned. One is promoted when its evidence appears,
-and gets its proof then. These are the larger ones, and [ideas](ideas.md) has the
-full list.
+and gets its proof then.
 
 | Direction | Evidence |
 | --- | --- |
 | Kubernetes and more machines | Reports show work waiting because one machine is full or off. |
-| Self-hosted models | One passes a contract's conformance test and replay. |
+| Self-hosted models | One passes a contract's conformance test and the known cases. |
 | Choosing among implementations automatically | Recorded results show where a cheaper one is good enough. |
 | Approximate reuse of views | Reports show the same work repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
 | Several people | Someone else needs to decide something. |
-| [Incidents and reliability](ideas.md#incidents-and-reliability) | There is a real service to look after. |
-
-## Gaps In V1
-
-What v1 lacks for running my development, and where it arrives.
-
-| Gap | Arrives |
-| --- | --- |
-| Seeing what is happening, and why something waits | V2, milestone 0 |
-| A lasting installation, separate from development copies | V2, milestone 0 |
-| Reports on Denden and its development | V2, milestone 1 |
-| Denden's status as knowledge | V2, milestone 1 |
-| A repeatable review of a change | V2, milestone 2 |
-| Work that repeats until it is good enough | V2, milestone 3 |
-| Workers told apart from everyone else | V2, milestone 2 |
-| Proof that a person, and not an agent, decided | V2, milestone 4 |
-| Backup away from the machine | V2, milestone 5 |
-| My rules as knowledge | V2, milestone 5 |
-| A CLI with one shape, and exit codes for scripts | V2, with each command |
-| Named callers and permissions | V3 |
-| Changing repositories, timers, and notifications | V3 |
-| Acting in the browser, and views across projects | V4 |
-| Settings by organization, person, project, and path | V4, as far as projects need it |
-| Detailed telemetry | V5 |
-| Private text | V6 |
+| [Practice incidents](ideas.md#replay-and-practice) | Three failures of Denden itself have a known cause and recorded evidence. |
+| [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |
 
 ## V1: Tasks
 
-Each layer uses only the layers below it, and is done when its proof passes.
-The [design](design.md) explains what each layer means.
+**Done.** Can a program, a model, a person, or a group of tasks stand in for each
+other? The [design](design.md) explains each layer.
 
-| Layer | Status | Proof |
-| --- | --- | --- |
-| 1. Platform | Done | A trivial service keeps its data when killed and restarted, and works with two copies running. |
-| 2. Knowledge | Done | Two racing writers cannot silently overwrite each other. |
-| 3. Views | Done | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
-| 4a. Task rules | Done | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
-| 4b. Distributed tasks | Done | Killing workers and schedulers loses and duplicates nothing. |
-| 4c. Models and humans | Done | One contract is fulfilled by a program, a model, a person, and a composition. |
-| 4d. End-to-end demo | Done | Facts and claims are imported from pinned repositories. A question is answered later, with no worker running, and the report arrives. V1 ends here. |
-
-### Layer 1: Platform
-
-Delivered:
-
-1. Go module, `make all`, the 100% coverage gate, and CI that GitHub requires
-   before a change reaches `main`.
-2. A Protocol Buffers API skeleton and a service with health and readiness
-   checks, structured logs, and a clean stop.
-3. PostgreSQL with migrations run as a separate step.
-4. Docker Compose, and tests that kill and restart real containers.
-5. Test harnesses for the database, the service, and the container cluster.
-
-The trivial service that proved this was replaced by Knowledge.
-
-### Layer 2: Knowledge
-
-Delivered: `KnowledgeService`, which stores versioned items with typed values,
-links and sources. A writer names the version it replaces, so a racing writer is
-refused rather than overwritten, and a repeated request changes nothing.
-
-Importing repositories and browsing from the command line moved to layer 4d,
-where the demo gives them something real to import.
-
-### Layer 3: Views
-
-Delivered:
-
-1. Contracts, declared as annotated Protocol Buffers methods.
-2. `ViewService`, which finds, stores, retires, fetches and lists views. When
-   writers race, the first stored value wins and everyone receives it.
-3. `view.Get`, which reuses a view or computes it, and says why.
-4. The contracts of status drift, as definitions only. Their implementations
-   came with the task layer.
-
-### Layer 4a: Task Rules
-
-Delivered:
-
-1. `task.Apply`, one pure function that decides every change to a tree of tasks:
-   children, dependencies, handoffs, attempts, leases, money, human answers,
-   cancellation, and reuse of views. Storing the views, and going on with
-   tasks that a server with another contract version had to leave, belong to
-   layer 4b.
-2. `tasktest`, a scheduler in memory with a simulated clock, which prints a
-   timeline when a test fails.
-3. Tests that run random commands against random trees and check that the rules
-   in the design always hold.
-
-### Layer 4b: Distributed Tasks
-
-Delivered:
-
-1. `TaskService`, which applies the rules inside PostgreSQL transactions. Any
-   number of servers may run it. Each also ends expired leases, and goes on with
-   tasks that a server with other contract versions had to leave.
-2. `internal/work`, the SDK: typed `Submit`, `Await`, `Bind` and `HandOff`, and a
-   worker that claims tasks, renews leases, and stops cleanly.
-3. `denden work`, which runs a worker.
-4. `worktest`, which runs workers against real or simulated schedulers, and
-   container tests of the proof: a killed worker, a paused worker, and a killed
-   server.
-
-### Layer 4c: Models And Humans
-
-Delivered:
-
-1. Four ways to compare claims with facts: rules, Claude through the unmodified
-   Claude Code program, a person, and a group of tasks that judge one project
-   each. One conformance test runs them all, and the scheduler refuses findings
-   that quote no claim from any of them.
-2. A cap for each root task, enforced before a paid attempt starts.
-3. Waiting instead of failing when a subscription's usage limit is reached.
-
-Ordinary checks use recorded answers and never call a model.
-
-### Layer 4d: End-To-End Demo
-
-Delivered:
-
-1. Status drift: `CheckDrift` reads public repositories at pinned commits, stores
-   what it found as knowledge, compares, asks a person which findings are real,
-   and writes a report.
-2. A command line to start, inspect, answer and cancel tasks, and to browse
-   knowledge and views.
+| Layer | Proof that passed |
+| --- | --- |
+| 1. Platform | A trivial service keeps its data when killed and restarted, and works with two copies running. |
+| 2. Knowledge | Two racing writers cannot silently overwrite each other. |
+| 3. Views | A value derived from knowledge is computed once, reused, and explains each reuse or rebuild. |
+| 4a. Task rules | Child tasks and handoffs work in memory and survive randomized crash and ordering tests. |
+| 4b. Distributed tasks | Killing workers and schedulers loses and duplicates nothing. |
+| 4c. Models and humans | One contract is fulfilled by a program, a model, a person, and a composition. |
+| 4d. End-to-end demo | Facts and claims are imported from pinned repositories. A question is answered later, with no worker running, and the report arrives. |
