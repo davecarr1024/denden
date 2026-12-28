@@ -101,9 +101,9 @@ three stages:
    | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
    | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
 
-   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
-   README comes next, for a request that names it, and generated code when a request
-   needs it.
+   A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
+   contract files that it names, with the code generated from them. The README comes next,
+   for a request that names it.
 
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden

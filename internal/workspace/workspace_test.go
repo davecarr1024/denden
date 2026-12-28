@@ -420,6 +420,27 @@ func added(name, mode, line string) string {
 
 const changeOfA = "diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1 @@\n-one\n+two\n"
 
+func TestAGeneratorRunsAfterTheEditor(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": "one\n", "made": "of one\n"})
+	edit := func(command string) ([]byte, error) {
+		return o.open(base, base).Edit(t.Context(), shell("echo two >a"), Rules{Allow: anything, Generate: func(string) *exec.Cmd {
+			return exec.Command("sh", "-c", command)
+		}})
+	}
+	if patch, err := edit("echo of $(cat a) >made"); err != nil || !strings.Contains(string(patch), "\n+of two\n") {
+		t.Errorf("got %s, %v, want what was made of the edited file", patch, err)
+	}
+	if patch, err := edit("exit 1"); err != nil || !strings.Contains(string(patch), "\n+two\n") {
+		t.Errorf("got %s, %v, want the edit, although nothing could be made of it", patch, err)
+	}
+	_, err := o.open(base, base).Edit(t.Context(), shell("echo two >a"), Rules{Allow: anything, Generate: func(string) *exec.Cmd {
+		return exec.Command(filepath.Join(t.TempDir(), "missing"))
+	}})
+	failed(t, err, "run the generator: ")
+}
+
 func TestRebase(t *testing.T) {
 	const lines = "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
 	o := newOrigin(t)

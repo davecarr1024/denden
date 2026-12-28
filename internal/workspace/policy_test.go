@@ -6,7 +6,7 @@ import (
 )
 
 func TestAllowedPaths(t *testing.T) {
-	named := []string{"internal/a/a_test.go", "docs/v2.md", "internal/workspace/git.go"}
+	named := []string{"internal/a/a_test.go", "docs/v2.md", "internal/workspace/git.go", "proto/denden/a/v1/a.proto", "proto/buf.lock"}
 	for name, test := range map[string]struct {
 		existed bool
 		reason  string
@@ -18,7 +18,7 @@ func TestAllowedPaths(t *testing.T) {
 		"internal/a/a_test.go": {true, ""}, "docs/v2.md": {true, ""}, "internal/workspace/git.go": {true, ""},
 
 		"README.md": {true, "not under"}, "cmd": {false, "not under"}, "docs": {false, "not under"},
-		"proto/a.proto": {true, "not under"}, "gen/a.go": {true, "not under"}, "scripts/submit.sh": {true, "not under"},
+		"scripts/submit.sh":       {true, "not under"},
 		".github/workflows/x.yml": {false, "not under"}, "Internal/a.go": {false, "not under"},
 		"internal/testkit/x.go":                     {false, "test harness"},
 		"internal/TestKit/x.go":                     {false, "test harness"},
@@ -28,23 +28,34 @@ func TestAllowedPaths(t *testing.T) {
 		"internal/a/agents.md":                      {false, "instructions"},
 		"cmd/Claude":                                {false, "instructions"},
 		"internal/a/go.mod":                         {false, "build"},
-		"internal/contract/published-contracts.txt": {true, "checks"},
-		"internal/publish/a.go":                     {false, "names it"},
-		"internal/ask/a.go":                         {false, "names it"},
-		"internal/github/a.go":                      {true, "names it"},
-		"internal/a/GO.MOD":                         {false, "build"},
-		"internal/a/old_test.go":                    {true, "names it"},
-		"internal/a/testdata/x":                     {true, "names it"},
-		"internal/a/TestData/x":                     {true, "names it"},
-		"docs/roadmap.md":                           {true, "names it"},
-		"docs/Roadmap.md":                           {false, "names it"},
-		"internal/workspace/a.go":                   {false, "names it"},
-		"internal/Workspace/a.go":                   {false, "names it"},
-		"internal/a/a_test.go/x":                    {true, ""},
-		"docs/testdata":                             {true, ""},
-		"internal/a/claude_x.go":                    {false, ""},
-		"internal/a/a_Test.go":                      {true, "names it"},
-		"internal/a/x/claude/y.md":                  {false, ""},
+		"internal/contract/published-contracts.txt": {true, "names it"},
+		// The first of these is named, and so is the last.
+		"proto/denden/a/v1/a.proto":       {false, ""},
+		"proto/denden/a/v1/b.proto":       {true, "names it"},
+		"proto/buf.yaml":                  {false, "no contract file"},
+		"proto/buf.lock":                  {false, "no contract file"},
+		"gen/denden/a/v1/a.pb.go":         {true, ""},
+		"gen/denden/a/v1/av1connect/a.go": {false, ""},
+		"gen/denden/a/v10/a.pb.go":        {true, "generated"},
+		"gen/denden/b/v1/b.pb.go":         {false, "generated"},
+		"gen/a.go":                        {true, "generated"},
+		"proto":                           {false, "no contract file"},
+		"internal/publish/a.go":           {false, "names it"},
+		"internal/ask/a.go":               {false, "names it"},
+		"internal/github/a.go":            {true, "names it"},
+		"internal/a/GO.MOD":               {false, "build"},
+		"internal/a/old_test.go":          {true, "names it"},
+		"internal/a/testdata/x":           {true, "names it"},
+		"internal/a/TestData/x":           {true, "names it"},
+		"docs/roadmap.md":                 {true, "names it"},
+		"docs/Roadmap.md":                 {false, "names it"},
+		"internal/workspace/a.go":         {false, "names it"},
+		"internal/Workspace/a.go":         {false, "names it"},
+		"internal/a/a_test.go/x":          {true, ""},
+		"docs/testdata":                   {true, ""},
+		"internal/a/claude_x.go":          {false, ""},
+		"internal/a/a_Test.go":            {true, "names it"},
+		"internal/a/x/claude/y.md":        {false, ""},
 	} {
 		err := checkWritable(name, test.existed, named)
 		if test.reason == "" {
@@ -62,6 +73,30 @@ func TestGuardedCannotBeUsedToChangeWhatIsRefused(t *testing.T) {
 	name := folders[0] + "new.go"
 	folders[0] = "elsewhere/"
 	refused(t, checkWritable(name, false, nil), name, "names it")
+}
+
+func TestPublishedContractsAreOnlyAddedTo(t *testing.T) {
+	allow := Allowed([]string{publishedContracts})
+	for name, test := range map[string]struct {
+		after string
+		fine  bool
+	}{
+		"a new line": {"a 1 x\nb 1 y\n", true}, "another hash": {"a 1 z\n", false}, "deleted": {"", false},
+	} {
+		err := allow(Changed{Path: publishedContracts, Before: []byte("a 1 x\n"), After: []byte(test.after)})
+		if test.fine != (err == nil) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestWhatNeedsAGenerator(t *testing.T) {
+	if Generates([]string{"internal/proto/a.go", "docs/a.proto", "proto/README.md"}) {
+		t.Error("no contract file is named")
+	}
+	if !Generates([]string{"internal/a.go", "proto/denden/a/v1/a.proto"}) {
+		t.Error("a contract file is named")
+	}
 }
 
 func TestAllowedRefusesNewTestSetup(t *testing.T) {

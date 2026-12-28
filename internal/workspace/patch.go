@@ -38,6 +38,11 @@ type Rules struct {
 	// Secret, if not empty, may not appear in the patch, in the name of a changed
 	// file, or in its contents before or after. Only the plain string is found.
 	Secret string
+	// Generate, if not nil, makes the command that Edit runs after the editor, in the
+	// same directory, to make files from those that the editor wrote. If it does not
+	// understand them it ends with an error, and what it left stays in the patch, for
+	// a check to find.
+	Generate func(dir string) *exec.Cmd
 }
 
 // Changed is one file that differs between the base and the result.
@@ -235,6 +240,14 @@ func (w *Workspace) Edit(ctx context.Context, editor func(dir string) *exec.Cmd,
 	command.Dir = dir
 	if err := runEditor(ctx, command, exitDelay); err != nil {
 		return nil, fmt.Errorf("run the editor: %w", err)
+	}
+	if rules.Generate != nil {
+		command := rules.Generate(dir)
+		command.Dir = dir
+		var ended *exec.ExitError
+		if err := runEditor(ctx, command, exitDelay); err != nil && !errors.As(err, &ended) {
+			return nil, fmt.Errorf("run the generator: %w", err)
+		}
 	}
 	patch, err := w.patch(ctx, rules)
 	return patch, rules.hide(err)

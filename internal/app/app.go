@@ -240,7 +240,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		// A second opinion is a question of its own, which knows nothing of the writing.
-		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}
+		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(writer.Implementations(), review.Second(model, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":

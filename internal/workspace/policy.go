@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -29,11 +30,33 @@ func Allowed(named []string) func(Changed) error {
 		if err := checkWritable(c.Path, !c.Added, named); err != nil {
 			return err
 		}
+		if folded(c.Path) == publishedContracts && !bytes.HasPrefix(c.After, c.Before) {
+			return &Refusal{c.Path, "may only be added to"}
+		}
 		if strings.HasSuffix(c.Path, "_test.go") && setups(c.After) > setups(c.Before) {
 			return &Refusal{c.Path, "adds a TestMain or init function to a test"}
 		}
 		return nil
 	}
+}
+
+// publishedContracts lists what each published version of a contract looks like. A
+// check compares them, so what is there stays.
+const publishedContracts = "internal/contract/published-contracts.txt"
+
+// Generates reports whether a request names a file that code in gen/ is made from.
+func Generates(named []string) bool { return slices.ContainsFunc(named, contractFile) }
+
+func contractFile(name string) bool {
+	return strings.HasPrefix(name, "proto/") && strings.HasSuffix(name, ".proto")
+}
+
+// generatedFrom reports whether a file in gen/ belongs to a contract file that the
+// request names. Whether it says what the generator writes is for the check to find.
+func generatedFrom(name string, named []string) bool {
+	return slices.ContainsFunc(named, func(from string) bool {
+		return contractFile(from) && strings.HasPrefix(name, "gen/"+strings.TrimPrefix(path.Dir(from), "proto/")+"/")
+	})
 }
 
 // checkWritable judges a path alone. existed says whether the base has the file.
@@ -45,8 +68,12 @@ func checkWritable(name string, existed bool, named []string) error {
 	last := parts[len(parts)-1]
 	top, _, below := strings.Cut(name, "/")
 	switch {
-	case !below || top != "cmd" && top != "internal" && top != "docs":
-		return refuse("is not under cmd/, internal/, or docs/")
+	case top == "gen" && !generatedFrom(name, named):
+		return refuse("is generated, and the request names no contract file that it is made from")
+	case top == "proto" && !contractFile(name):
+		return refuse("is no contract file")
+	case !below || !slices.Contains([]string{"cmd", "internal", "docs", "proto", "gen"}, top):
+		return refuse("is not under cmd/, internal/, docs/, or proto/")
 	case strings.HasPrefix(key, "internal/testkit/"):
 		return refuse("is part of the test harness")
 	case slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return strings.HasPrefix(part, ".") }):
@@ -56,11 +83,10 @@ func checkWritable(name string, existed bool, named []string) error {
 		return refuse("has the name of instructions for an agent")
 	case last == "go.mod":
 		return refuse("controls the build")
-	case key == "internal/contract/published-contracts.txt":
-		return refuse("controls the checks")
 	}
 	test := strings.HasSuffix(key, "_test.go") || slices.Contains(parts[:len(parts)-1], "testdata")
 	needsName := existed && test || key == "docs/roadmap.md" || key == "docs/v2.md" ||
+		top == "proto" || key == publishedContracts ||
 		slices.ContainsFunc(guardedCode, func(dir string) bool { return strings.HasPrefix(key, dir) })
 	if needsName && !slices.Contains(named, name) {
 		return refuse("may only be changed if the request names it")
