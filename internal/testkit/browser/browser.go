@@ -3,6 +3,7 @@ package browser
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -18,10 +19,14 @@ const URLVariable = "DENDEN_TEST_BROWSER_URL"
 // limit is how long one test may use the browser.
 const limit = time.Minute
 
+// describeLimit is how long reading a page may take after a failed wait.
+const describeLimit = 5 * time.Second
+
 // Tab is a browser tab of its own, which closes when its test ends.
 type Tab struct {
 	t   testing.TB
-	ctx context.Context
+	ctx context.Context // Ends when the test has used the browser for too long.
+	tab context.Context // The same tab, still usable to say what went wrong then.
 }
 
 // Open opens a tab at an address.
@@ -31,14 +36,23 @@ func Open(t testing.TB, url string) *Tab {
 	if address == "" {
 		t.Fatalf("%s is not set: run scripts/test.sh", URLVariable)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), limit)
-	t.Cleanup(cancel)
-	ctx, cancel = remote.NewAllocator(ctx, address)
+	deadline := time.Now().Add(limit)
+	allocator, cancel := remote.NewAllocator(context.Background(), address)
 	t.Cleanup(cancel)
 	// A browser context of its own keeps one test from affecting another's tab.
-	ctx, cancel = chromedp.NewContext(ctx, chromedp.WithNewBrowserContext())
+	page, cancel := chromedp.NewContext(allocator, chromedp.WithNewBrowserContext())
 	t.Cleanup(cancel)
-	tab := &Tab{t: t, ctx: ctx}
+	// The tab lives as long as the context of its first use, so that one has no
+	// deadline, only a timer until the tab is there.
+	late := time.AfterFunc(limit, cancel)
+	err := chromedp.Do(page)
+	late.Stop()
+	if err != nil {
+		t.Fatalf("open a tab: %v", err)
+	}
+	ctx, stop := context.WithDeadline(page, deadline)
+	t.Cleanup(stop)
+	tab := &Tab{t: t, ctx: ctx, tab: page}
 	run(tab, chromedp.Navigate(url))
 	return tab
 }
@@ -65,10 +79,35 @@ func Eval[V any](b *Tab, expression string) V {
 	return run(b, chromedp.Evaluate[V](expression))
 }
 
-// Wait waits until a JavaScript expression is true.
+// Wait waits until a JavaScript expression is true. If it cannot, it fails the
+// test and says what the page showed then.
 func (b *Tab) Wait(expression string) {
 	b.t.Helper()
-	run(b, chromedp.Poll[bool](expression))
+	if _, err := chromedp.Run(b.ctx, chromedp.Poll[bool](expression)); err != nil {
+		b.t.Fatalf("use the browser: %v\nwaiting for: %s\n%s", err, expression, b.describe(expression))
+	}
+}
+
+// describe says what the page shows, and whether an expression is true now,
+// which tells a page that was wrong from a wait that did not look.
+func (b *Tab) describe(expression string) string {
+	ctx, cancel := context.WithTimeout(b.tab, describeLimit)
+	defer cancel()
+	page, err := chromedp.Run(ctx, chromedp.Evaluate[struct {
+		Title, Class, Text string
+		Hidden             bool
+	}](`({title: document.title, class: document.body?.className ?? "", text: document.body?.innerText ?? "", hidden: !!document.hidden})`))
+	if err != nil {
+		return fmt.Sprintf("the page could not be read: %v", err)
+	}
+	holds := "no"
+	if is, err := chromedp.Run(ctx, chromedp.Evaluate[bool]("!!("+expression+")")); err != nil {
+		holds = fmt.Sprintf("unknown: %v", err)
+	} else if is {
+		holds = "yes"
+	}
+	return fmt.Sprintf("true now: %s\ntitle: %q\nbody class: %q\ndocument.hidden: %v\nvisible text:\n%s",
+		holds, page.Title, page.Class, page.Hidden, page.Text)
 }
 
 // ReduceMotion makes the browser say that its user wants less motion.
