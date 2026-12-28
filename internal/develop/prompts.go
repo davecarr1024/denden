@@ -26,6 +26,15 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
   check fails and its log says which lines to add, and only then add exactly those.
 `
 
+// compileRule names mistakes that cost a round each, because the model cannot
+// build what it writes.
+const compileRule = `- Before you finish, check the Go and proto files that the change adds or edits for two
+  mistakes. For each package-level name that the change adds or renames, search its
+  package, tests too, so that it is not declared twice. A method can only clash with the
+  methods and fields of its own type, and local names need no search. And see that each
+  of these files imports every package that it uses.
+`
+
 var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
@@ -33,7 +42,7 @@ var writePrompt = `Make the change to this repository that the request below ask
 - Change the tests and documents that belong to it as well.
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
-` + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
+` + compileRule + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
 
 The request, as JSON:
 `
@@ -48,7 +57,7 @@ reviewers found something. Repair it.
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
 - You cannot build or test. The check runs again afterwards.
-` + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
+` + compileRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.
 
