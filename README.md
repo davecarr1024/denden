@@ -27,35 +27,47 @@ Open the address in a browser to watch: what waits for you, what runs, what is
 held up and why, and what has ended. Each task has a page with its steps, attempts,
 and history.
 
-## Home
+## Den
 
-`make up` starts a copy for development. The one that I rely on is called Home. It
-runs only what is committed, shares nothing with the other copies, and starts again
-with the machine:
+**Den** is the copy of Denden I use every day. Open <http://localhost:7373> on
+this machine. Docker starts Den whenever it starts. The terminal can stay
+closed. `make up` starts a separate development copy.
+
+On Linux with systemd, enable Docker once with `sudo systemctl enable --now docker`.
+Run `scripts/den.sh up` once to install Den and again when you want an upgrade.
+
+On ChromeOS, Linux can be asleep until you open a Linux app. Install this
+shortcut once, then choose **Den** in the launcher. Opening it starts Linux if
+needed, waits up to a minute for the database and server, and opens the page
+in Chrome. It uses `curl` and `xdg-open` and also works on a Linux desktop.
 
 ```sh
-scripts/home.sh up               # start it, or upgrade it to the newest main
-scripts/home.sh backup           # store everything in it, and print where
-scripts/home.sh check            # prove that the newest backup can be restored
-scripts/home.sh restore BACKUP   # make Home what it was, or a new Home
+install -Dm644 scripts/den.desktop "${XDG_DATA_HOME:-$HOME/.local/share}/applications/denden-den.desktop"
 ```
 
-It is at <http://localhost:7373>, for this machine only. `up` also installs `denden`
-in `~/.local/bin`, which talks to Home unless `DENDEN_SERVER_URL` names another
-server, and says which one it used. Backups stay in `~/.local/share/denden/home`, so
-they do not survive the loss of the machine yet.
+```sh
+scripts/den.sh up               # start it, or upgrade it to the newest main
+scripts/den.sh backup           # store everything in it, and print where
+scripts/den.sh check            # prove that the newest backup can be restored
+scripts/den.sh restore BACKUP   # restore a saved copy of Den
+```
 
-An upgrade or a restore stops Home, backs it up, and makes a copy ready in a new
-Docker volume. If that fails, Home starts again with the old one, which was never
+`up` also installs `denden` in `~/.local/bin`. It talks to Den unless
+`DENDEN_SERVER_URL` names another server, and says which one it used.
+Backups stay in `~/.local/share/denden/home`, so they do not survive the loss of
+the machine yet.
+
+An upgrade or a restore stops Den, backs it up, and makes a copy ready in a new
+Docker volume. If that fails, Den starts again with the old one, which was never
 touched. Otherwise it changes to the new volume, and only a restore goes back. If the
 machine stops meanwhile, run the same command again. But if a restore had already
-changed Home, a second one would replace what Home has accepted since. If it shows
+changed Den, a second one would replace what Den has accepted since. If it shows
 what you restored, finish with `up` and the commit in
 `~/.local/share/denden/home/current`.
 
 ## Find Outdated Claims
 
-These commands ask the development copy. For Home, write `denden` in place of
+These commands ask the development copy. For Den, write `denden` in place of
 `scripts/denden`.
 
 ```sh

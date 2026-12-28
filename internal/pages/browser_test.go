@@ -52,7 +52,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	log := (&servertest.Logs{}).Logger()
 	tasks := scheduler.NewService(dbtest.New(t), log, scheduler.Options{Lease: lease, Human: func(name string) bool { return name == review }})
 	s := &site{t: t, tasks: tasks}
-	handler := pages.Handler(tasks, "scripts/denden", log)
+	handler := pages.Handler(tasks, "scripts/denden", "", log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -144,12 +144,20 @@ func has(id, look, words string) string {
 	return `(() => { const n = document.querySelector('[data-task="` + id + `"].` + look + `'); return !!n && n.innerText.includes("` + words + `") })()`
 }
 
+func checkLightMode(t *testing.T, tab *browser.Tab) {
+	t.Helper()
+	if got := browser.Eval[string](tab, "getComputedStyle(document.documentElement).colorScheme"); got != "light" {
+		t.Errorf("color scheme is %q, want light", got)
+	}
+}
+
 func TestAQuestionPulsesUntilItIsAnswered(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
 	tab := browser.Open(t, s.URL)
 
+	checkLightMode(t, tab)
 	tab.Wait(has("ask", "asks", "waits for you"))
 	if got := browser.Eval[string](tab, lamp("ask", "animationName")); got != "pulse" {
 		t.Errorf("the animation is %q, want it to pulse", got)
@@ -172,6 +180,7 @@ func TestAnotherWorkerTakesOverOnAnOpenPage(t *testing.T) {
 	s := newSite(t, 3*time.Second)
 	s.submit(nil, "job", tt.Look("rail"))
 	tab := browser.Open(t, s.URL+"/task?id=job")
+	checkLightMode(t, tab)
 	tab.Wait(has("job", "dim", "no worker has taken it"))
 
 	release := s.hold(s.claim("ann"))

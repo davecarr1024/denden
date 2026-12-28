@@ -34,7 +34,7 @@ not done.
 
 | Milestone | Status |
 | --- | --- |
-| 0. Watch it run | In progress: the retrospective, the pages, and Home are done |
+| 0. Watch it run | In progress: the retrospective, the pages, and Den are done |
 | 1. Reports | |
 | 2. First review | |
 | 3. Both models, in rounds | |
@@ -52,24 +52,25 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    found, done by hand, and slow. It may change the next steps. It also records
    the numbers that V3 will be compared with: manual steps, cost, waiting, and
    correct findings, or says which are unknown.
-2. The overview page and the task page, with the [few signs](v2.md#watching) that
+2. The overview page and the task page in light mode, with the [few signs](v2.md#watching) that
    show what each task is doing, with two reasons for waiting that v1 did not
    show: a price above what is left of the cap, and a contract version that only
    another server has.
-3. Home on a fixed port, with the command line outside the container, a local
-   backup and restore, and the rehearsed upgrade.
+3. Den starts with Docker on a fixed port. Its launcher waits for it to answer.
+   The command line runs outside the container. I can back up and restore Den
+   locally and rehearse an upgrade.
 4. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once
    GitHub shows it as merged, GitHub refuses direct pushes if it can do so and
    still accept the exact commit, and `review.sh` covers the whole pull request
    and puts its findings there. GitHub then checks the exact commit once, and
    not a merge of it as well.
-5. Try a passkey with me, at Home's address and port. If the passkey fails, the end
+5. Try a passkey with me, at Den's address and port. If the passkey fails, the end
    of v2 has to change, but the pages do not wait for it.
 
 *Proof:*
 
-- I start a drift check at Home and follow it in the browser from start to
+- I start a drift check at Den and follow it in the browser from start to
   question to result.
 - Automated tests stop a worker in the middle of a task, and see the lost attempt
   and its replacement appear on an open page. They stop the server while one
@@ -86,8 +87,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
   is not used up but too small for the next attempt.
 - The server refuses a request for a page, and one to the API, that names another
   host.
-- Everything at Home is backed up, restored into an empty copy, and looks the same
-  there. An upgrade whose migration fails leaves Home as it was.
+- Everything at Den is backed up, restored into an empty copy, and looks the same
+  there. An upgrade whose migration fails leaves Den as it was.
 - Every change of this milestone reached `main` through a pull request that
   holds its reviews. A commit without one is refused, and so is one whose pull
   request is closed, has another head, or is for another branch. `main` stays as
@@ -99,7 +100,7 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
 ### Milestone 1: Reports
 
 `ReportProgress`, `status set`, their pages, and a report after each landing and
-each upgrade of Home. `AGENTS.md` then asks whoever develops to set the status
+each upgrade of Den. `AGENTS.md` then asks whoever develops to set the status
 when work starts, stops, or is blocked.
 
 *Proof:*
@@ -116,7 +117,7 @@ when work starts, stops, or is blocked.
 - With GitHub unreachable, the report says what is missing and shows no zeros for
   it.
 - A status that names another milestone than the roadmap is pointed out.
-- After Home is upgraded to this milestone, a report on its development appears by
+- After Den is upgraded to this milestone, a report on its development appears by
   itself, and I check it against Git. A landing that was interrupted before its
   report is in the next one.
 - Two reports while `main` stands still cover two periods. Asking again for
@@ -252,7 +253,7 @@ same bad approvals.
 
 - My own approval moves `main` to exactly the approved commit, also for a change to
   `submit.sh` itself.
-- It also verifies on another computer with Home switched off.
+- It also verifies on another computer with Den switched off.
 - My decisions are in the record when the review ends, also if the worker is
   stopped between my signature and the writing.
 - An item that I signed as *fix* and then as *close* is not asked about again. An
@@ -325,7 +326,7 @@ own, and proposes changes as experiments that can be undone.
   before and after a change, and work that gives way to anything more urgent. It
   never gains authority by proposing something: rules, limits, and approvals stay
   mine.
-- **Starts when** Home holds enough history to judge one proposed improvement. For a
+- **Starts when** Den holds enough history to judge one proposed improvement. For a
   frequent task that may be two weeks, and for a rare one half a year.
 - **Ends when** one change that Denden proposed is measured, and kept or undone on
   that evidence.

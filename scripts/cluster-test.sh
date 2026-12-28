@@ -20,7 +20,7 @@ remove_leftovers() {
     while read -r project; do
       docker compose --project-name "$project" down --volumes --remove-orphans
     done || true
-  # The volumes of a Home belong to no project.
+  # The volumes of a Den belong to no project.
   docker volume ls --quiet --filter "name=^denden-test-$DENDEN_TEST_RUN-" | xargs --no-run-if-empty docker volume rm || true
 }
 # Twice, because Docker may still be creating something when it is first asked.
