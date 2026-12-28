@@ -118,12 +118,16 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 	}
 	// It was left to a person, who may land it at any time, also between these two looks.
 	head := pull.Head.GetRepository().GetCommit()
+	if d.landed[head] {
+		return "on main with " + pull.Url, true, nil
+	}
 	now, nowErr := d.Hub.Pull(ctx, int(pull.Number))
 	common, commonErr := d.Hub.MergeBase(ctx, mainBranch, head)
 	switch err := errors.Join(commonErr, nowErr); {
 	case err != nil:
 		return "", false, err
 	case common == head:
+		d.landed[head] = true
 		return "on main with " + pull.Url, true, nil
 	case now.State == "open":
 		return "", false, nil

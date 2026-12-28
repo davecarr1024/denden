@@ -5,6 +5,7 @@ package ask_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -433,6 +434,69 @@ func TestAStepWaitsForWhoeverLandsIt(t *testing.T) {
 	o.said(1)
 	o.hub.ChangePull(1, func(p *github.Pull) { p.State = "closed" })
 	expect(t, o.said(2), "https://github.test/pull/1 was closed")
+}
+
+// compared counts how often GitHub is asked how main and a commit compare.
+type compared struct {
+	next  http.RoundTripper
+	head  string
+	count atomic.Int32
+}
+
+func (c *compared) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.HasSuffix(r.URL.Path, "..."+c.head) {
+		c.count.Add(1)
+	}
+	return c.next.RoundTrip(r)
+}
+
+func TestAStepThatIsOnMainIsAskedAboutOnceByEachDesk(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	landed, aside := o.hub.Base, o.hub.Aside()
+	o.hub.Block("topic")
+	if _, err := o.hub.Client().CreatePull(t.Context(), "topic", "main", "t", "b"); err != nil {
+		t.Fatal(err)
+	}
+	// A person has landed the first step, and not yet the second.
+	o.decide(approved("Ring", "Stop"), func(text string) *changev1.Developed {
+		if strings.HasPrefix(text, "Stop") {
+			return opened(aside, false)
+		}
+		return opened(landed, false)
+	})
+	hub, app := o.hub.Client(), o.hub.App()
+	first := &compared{next: hub.HTTP.Transport, head: landed}
+	second := &compared{next: first, head: aside}
+	hub.HTTP = &http.Client{Transport: second}
+	start := func() (stop func()) {
+		desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() { defer close(done); desk.Run(ctx) }()
+		stop = func() { cancel(); <-done }
+		t.Cleanup(stop)
+		return stop
+	}
+	o.hub.Comment(1, "/denden propose -cap 2")
+	stop := start()
+	eventually.Within(t, 30*time.Second, "the desk to look at the second step again", func() error {
+		if second.count.Load() < 3 {
+			return errors.New("not yet")
+		}
+		return nil
+	})
+	stop()
+	if got := first.count.Load(); got != 1 {
+		t.Errorf("asked %d times about the step on main", got)
+	}
+
+	o.hub.ChangePull(1, func(p *github.Pull) { p.State = "closed" })
+	start()
+	expect(t, o.said(2), "1. Ring, ask-1-step-1: on main with https", "2. Stop, ask-1-step-2: https://github.test/pull/1 was closed")
+	if got := first.count.Load(); got != 2 {
+		t.Errorf("asked %d times about the step on main, by two desks", got)
+	}
 }
 
 // Nobody asked for these on GitHub in the last week.

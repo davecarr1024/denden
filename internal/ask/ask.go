@@ -58,8 +58,9 @@ var (
 	fences = regexp.MustCompile("`{3,}")
 )
 
-// Desk takes requests from comments, and answers them. It keeps nothing: what was
-// asked and answered is on GitHub, and what became of it is in the tasks.
+// Desk takes requests from comments, and answers them. It keeps nothing that it
+// could not find out again: what was asked and answered is on GitHub, and what
+// became of it is in the tasks.
 type Desk struct {
 	Hub github.Client
 	// Login returns the account that Hub comments as, by which the desk knows its own
@@ -70,6 +71,9 @@ type Desk struct {
 	// Every is how long to wait between two looks.
 	Every time.Duration
 	Now   func() time.Time
+	// landed holds the heads that were seen on main after they were left to a person.
+	// A commit stays there, so GitHub is not asked about it again. Run makes it.
+	landed map[string]bool
 }
 
 // errStranger means that the desk would not know its own answer again, and would
@@ -78,6 +82,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
+	d.landed = map[string]bool{}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
