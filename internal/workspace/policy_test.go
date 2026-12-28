@@ -6,7 +6,7 @@ import (
 )
 
 func TestAllowedPaths(t *testing.T) {
-	named := []string{"internal/a/a_test.go", "docs/v2.md", "internal/workspace/git.go"}
+	named := []string{"internal/a/a_test.go", "docs/v2.md", "internal/workspace/git.go", "proto/denden/a/v1/a.proto", "proto/buf.lock", "proto/top.proto"}
 	for name, test := range map[string]struct {
 		existed bool
 		reason  string
@@ -18,7 +18,7 @@ func TestAllowedPaths(t *testing.T) {
 		"internal/a/a_test.go": {true, ""}, "docs/v2.md": {true, ""}, "internal/workspace/git.go": {true, ""},
 
 		"README.md": {true, "not under"}, "cmd": {false, "not under"}, "docs": {false, "not under"},
-		"proto/a.proto": {true, "not under"}, "gen/a.go": {true, "not under"}, "scripts/submit.sh": {true, "not under"},
+		"scripts/submit.sh":       {true, "not under"},
 		".github/workflows/x.yml": {false, "not under"}, "Internal/a.go": {false, "not under"},
 		"internal/testkit/x.go":                     {false, "test harness"},
 		"internal/TestKit/x.go":                     {false, "test harness"},
@@ -28,7 +28,25 @@ func TestAllowedPaths(t *testing.T) {
 		"internal/a/agents.md":                      {false, "instructions"},
 		"cmd/Claude":                                {false, "instructions"},
 		"internal/a/go.mod":                         {false, "build"},
-		"internal/contract/published-contracts.txt": {true, "checks"},
+		"internal/contract/published-contracts.txt": {true, "names it"},
+		// The first of these is named, and so is the last.
+		"proto/denden/a/v1/a.proto":                 {false, ""},
+		"proto/denden/a/v1/b.proto":                 {true, "names it"},
+		"proto/buf.yaml":                            {false, "no contract file"},
+		"proto/buf.lock":                            {false, "no contract file"},
+		"gen/denden/a/v1/a.pb.go":                   {true, ""},
+		"gen/denden/a/v1/av1connect/a.connect.go":   {false, ""},
+		"gen/denden/a/v1/av1connect/b.connect.go":   {false, "generated"},
+		"gen/denden/a/v1/av1connect/x/a.connect.go": {false, "generated"},
+		"gen/denden/a/v1/other/a.connect.go":        {false, "generated"},
+		"gen/denden/a/v1/a.connect.go":              {false, "generated"},
+		"gen/denden/a/v1/b.pb.go":                   {true, "generated"},
+		"gen/denden/a/v1/notes.txt":                 {false, "generated"},
+		"gen/top.pb.go":                             {false, ""},
+		"gen/denden/a/v10/a.pb.go":                  {true, "generated"},
+		"gen/denden/b/v1/b.pb.go":                   {false, "generated"},
+		"gen/a.go":                                  {true, "generated"},
+		"proto":                                     {false, "no contract file"},
 		"internal/publish/a.go":                     {false, "names it"},
 		"internal/ask/a.go":                         {false, "names it"},
 		"internal/github/a.go":                      {true, "names it"},
@@ -62,6 +80,34 @@ func TestGuardedCannotBeUsedToChangeWhatIsRefused(t *testing.T) {
 	name := folders[0] + "new.go"
 	folders[0] = "elsewhere/"
 	refused(t, checkWritable(name, false, nil), name, "names it")
+}
+
+func TestPublishedContractsAreOnlyAddedTo(t *testing.T) {
+	allow := Allowed([]string{publishedContracts})
+	for name, test := range map[string]struct {
+		after string
+		fine  bool
+	}{
+		"a new line": {"a 1 x\nb 1 y\n", true}, "another hash": {"a 1 z\n", false}, "deleted": {"", false},
+	} {
+		err := allow(Changed{Path: publishedContracts, Before: []byte("a 1 x\n"), After: []byte(test.after)})
+		if test.fine != (err == nil) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestWhatNeedsAGenerator(t *testing.T) {
+	if Generates([]string{"internal/proto/a.go", "docs/a.proto", "proto/README.md"}) {
+		t.Error("no contract file is named")
+	}
+	if !Generates([]string{"internal/a.go", "proto/denden/a/v1/a.proto"}) {
+		t.Error("a contract file is named")
+	}
+	makes := Generated([]string{"proto/denden/a/v1/a.proto"})
+	if !makes("gen/denden/a/v1/a.pb.go") || makes("gen/denden/a/v1/b.pb.go") {
+		t.Error("only the code of the named file is made")
+	}
 }
 
 func TestAllowedRefusesNewTestSetup(t *testing.T) {

@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -233,5 +235,46 @@ func TestAWriterTriesAgainAfterAnAccident(t *testing.T) {
 				t.Errorf("the error is %v after %d attempts, want more than one", err, len(task.Attempts))
 			}
 		})
+	}
+}
+
+func TestCodeIsGeneratedForAContractFileThatTheRequestNames(t *testing.T) {
+	t.Parallel()
+	root, base, _ := repository(t)
+	// It stands in for buf, and shows what it was asked and told.
+	program := filepath.Join(t.TempDir(), "buf")
+	script := "#!/bin/sh\nmkdir -p \"$5/gen/denden/a/v1\"\n{ echo \"$1 $2 $4\"; echo \"$3\"; cat proto/denden/a/v1/a.proto; env; } >\"$5/gen/denden/a/v1/a.pb.go\"\n"
+	if err := os.WriteFile(program, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	request := asking(base)
+	request.MayChange = []string{"proto/denden/a/v1/a.proto"}
+	in := &changev1.WriteChangeRequest{Request: request}
+	e := &editor{script: "mkdir -p proto/denden/a/v1; echo a contract >proto/denden/a/v1/a.proto", title: "Add it", explanation: "Because."}
+
+	_, got, err := run(t, develop.Writer{Editor: e, Generator: program, LocalRepositories: root}, develop.WriteChange, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, generated, _ := strings.Cut(got.Diff, "gen/denden/a/v1/a.pb.go")
+	if !strings.Contains(generated, "\n+generate --template --output\n") || !strings.Contains(generated, "\n+a contract\n") ||
+		strings.Contains(generated, "DENDEN_") {
+		t.Errorf("the patch is %s", got.Diff)
+	}
+	// The worker has a list of plugins of its own, which has to be the one for people.
+	people, err := os.ReadFile("../../buf.gen.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, template, _ := strings.Cut(generated, "--output\n")
+	settings := regexp.MustCompile(`protoc-gen-[a-z-]+|paths=\w+|gen\b`)
+	if want, got := settings.FindAllString(string(people), -1), settings.FindAllString(template, -1); !slices.Equal(got, want) {
+		t.Errorf("the worker's template has %q, and buf.gen.yaml %q", got, want)
+	}
+
+	e.question = ""
+	_, _, err = run(t, develop.Writer{Editor: e, Generator: program + "-missing", LocalRepositories: root}, develop.WriteChange, in)
+	if err == nil || !strings.Contains(err.Error(), "no program that generates code") || e.question != "" {
+		t.Errorf("got %v, and the model was asked %q", err, e.question)
 	}
 }

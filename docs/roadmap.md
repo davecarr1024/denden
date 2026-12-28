@@ -109,9 +109,9 @@ three stages:
    | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
    | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
 
-   A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. Contracts
-   and generated code [come next](#milestone-2-write-check-fix), and then the README, for a
-   request that names it.
+   A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
+   contract files that it names, with the code generated from them. The README comes next,
+   for a request that names it.
 
 3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
@@ -256,9 +256,9 @@ fixes its own failures.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Today it is checked on the old base first, and then again.
 
-**The order from here:** first contracts, which most features need. Denden may change
+**The order from here:** contracts, which most features need, are done. Denden may change
 `proto/` if the request names it, and the code from it is generated, not written by the
-model. Then step 9, with the round for a finding ranked *should fix*, and the rest of what
+model. Next is step 9, with the round for a finding ranked *should fix*, and the rest of what
 [landing](#milestone-4-a-ready-pull-request) lacks. The next request that suits it is worded
 in a sentence or two, which needs nothing built. Step 8 is done beside all this, because
 every request waits for the check. The stop in step 5 comes when a cap is first reached.

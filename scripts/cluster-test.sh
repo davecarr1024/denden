@@ -40,6 +40,10 @@ images() {
   CGO_ENABLED=0 go test -c -tags claudecode -o coverage/claude.test ./internal/claude
   docker run --rm --network none --volume "$PWD/coverage/claude.test:/claude.test:ro" --entrypoint /claude.test \
     "$image" -test.v -test.run '^TestTheRealProgram'
+  # It also makes code from contract files, which needs programs of its own.
+  CGO_ENABLED=0 go test -c -tags claudecode -o coverage/develop.test ./internal/develop
+  docker run --rm --network none --volume "$PWD/coverage/develop.test:/develop.test:ro" --entrypoint /develop.test \
+    "$image" -test.v -test.run '^TestTheRealProgram'
   image="$(docker build --quiet --target codex .)"
   docker run --rm --entrypoint sh "$image" -c 'codex --version && git --version && test -w "$CODEX_HOME"'
 }

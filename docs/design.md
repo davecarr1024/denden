@@ -621,8 +621,12 @@ own and has Claude Code [change the files](#first-model-provider), from the base
 that failed. The patch is the whole difference from the base, judged by the write rules
 of `internal/workspace`. Before that, each `.go` file outside `gen/` that the model changed
 or added is formatted as `gofmt` does, if it parses, so that a slip in layout does not cost
-a round. A refused or empty patch fails the task at once, because asking
-the same again would most likely cost the same for the same answer.
+a round. If the request names a contract file under `proto/`, the worker also has `buf`
+make its code in `gen/` again, with its own list of plugins and not the repository's. If
+an edit breaks the rules, `buf` does not start. If the contract files are wrong, that
+code stays as it was, and the check says what is wrong. A refused or empty patch fails the
+task at once, because asking the same again would most likely cost the same for the same
+answer.
 
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against
@@ -713,7 +717,7 @@ all of this holds for exactly the opened head:
 - **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
   and lists the folders and files of an ordinary change. It is read at the commit that the
   change is based on, so no change brings its own, and Denden's writer cannot touch it.
-  This repository says `denden`, for the two folders that only show things. A
+  This repository says `denden`, for the pages, the words of the output, and the drift check. A
   path that it does not list waits for a person, so a new folder does too. Below that is
   a floor in the code: what decides, guards, or tells reviewers what is right is never
   ordinary, whatever the file lists.

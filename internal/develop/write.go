@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -26,6 +27,10 @@ type Writer struct {
 	Login string
 	// Quota names the plan that the model draws on, if it bills no money.
 	Quota string
+	// Generator is the program that makes gen/ from contract files, which is buf. It
+	// finds its plugins beside the other programs. Without one, a request that names
+	// a contract file is refused before anything is paid.
+	Generator string
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string
 }
@@ -63,6 +68,17 @@ var guardedRule = "- The guarded folders are " + strings.Join(workspace.Guarded(
   test there goes into a test file that may_change names.
 `
 
+// placeRule tells the model where it may write, and what happens around contract files.
+var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. A test that the base
+  commit has, the roadmap, docs/v2.md, and every contract file under proto/ can only be
+  written if may_change names it. New tests go in new files, except in the guarded folders.
+` + guardedRule + `- Leave gen/ alone. It is made again from the contract files after you finish, so write
+  the code that uses it as if that had happened.
+- internal/contract/published-contracts.txt can only be added to, and only if may_change
+  names it. It holds a hash for each version of a contract, which you cannot compute. The
+  check fails and its log says which lines to add, and only then add exactly those.
+`
+
 var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
@@ -70,11 +86,7 @@ var writePrompt = `Make the change to this repository that the request below ask
 - Change the tests and documents that belong to it as well.
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
-- You may only write under cmd/, internal/, and docs/. An existing test, the roadmap,
-  and docs/v2.md can only be changed if may_change names them. New tests go in new files,
-  except in the guarded folders.
-` + guardedRule + `- Generated files cannot be made again, so do not change what they are made from.
-- If it cannot be done like that, change nothing, and say why in the explanation.
+` + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
 
 The request, as JSON:
 `
@@ -89,9 +101,7 @@ reviewers found something. Repair it.
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
 - You cannot build or test. The check runs again afterwards.
-- You may only write under cmd/, internal/, and docs/. A test that was there before the
-  change, the roadmap, and docs/v2.md can only be changed if may_change names them.
-` + guardedRule + `- Give the title and explanation of the whole change, not of this repair. End the
+` + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.
 
@@ -150,6 +160,10 @@ func asked(request *changev1.ChangeRequest) map[string]any {
 func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt string, facts map[string]any) (
 	patch *changev1.Patch, err error,
 ) {
+	generator, err := w.generator(ctx, request.GetMayChange())
+	if err != nil {
+		return nil, err
+	}
 	question := bytes.NewBufferString(prompt)
 	encoder := json.NewEncoder(question)
 	encoder.SetEscapeHTML(false)
@@ -168,7 +182,9 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	answer, err := model.Edit[said](ctx, t, w.Editor, question.String(), saidSchema,
 		func(ctx context.Context, prepare func(string) *exec.Cmd) error {
 			var editErr error
-			diff, editErr = files.Edit(ctx, prepare, workspace.Rules{Allow: workspace.Allowed(request.GetMayChange()), Secret: w.Login})
+			diff, editErr = files.EditAndGenerate(ctx, prepare, generator, workspace.Rules{
+				Allow: workspace.Allowed(request.GetMayChange()), Secret: w.Login,
+			})
 			return editErr
 		})
 	// The same model would most likely do the same again, for the same price.
@@ -193,4 +209,31 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 		}
 	}
 	return patch, nil
+}
+
+// generation says what buf makes, as buf.gen.yaml does for people. It is said here
+// so that no file of a repository chooses which programs a worker runs.
+const generation = `{"version": "v2", "plugins": [
+	{"local": "protoc-gen-go", "out": "gen", "opt": "paths=source_relative"},
+	{"local": "protoc-gen-connect-go", "out": "gen", "opt": "paths=source_relative"}
+]}`
+
+// generator returns what makes gen/ again after an edit, or nil if the request names
+// no contract file. These are only read, and nothing of the repository runs.
+func (w Writer) generator(ctx context.Context, named []string) (*workspace.Generator, error) {
+	if !workspace.Generates(named) {
+		return nil, nil
+	}
+	program, err := exec.LookPath(w.Generator)
+	if err != nil {
+		return nil, &work.Failure{
+			Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "the request names a contract file, and this worker has no program that generates code",
+		}
+	}
+	return &workspace.Generator{Makes: workspace.Generated(named), Command: func(to string) *exec.Cmd {
+		command := exec.CommandContext(ctx, program, "generate", "--template", generation, "--output", to)
+		// Nothing else of the worker's settings, some of which are secret.
+		command.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + os.Getenv("HOME")}
+		return command
+	}}, nil
 }
