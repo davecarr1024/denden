@@ -40,6 +40,8 @@ type changeRow struct {
 	RepairFailed string
 	Rounds       int32
 	Findings     string
+	// Now is what an unfinished request is doing.
+	Now []activity
 }
 
 type changeTable struct {
@@ -56,9 +58,16 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	}
 	content := changeTable{More: len(listed.Tasks) > tableRows}
 	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
-		if t.Contract == develop.DevelopChange.Name {
-			content.Rows = append(content.Rows, changeOf(t, listed.ReadAt.AsTime()))
+		if t.Contract != develop.DevelopChange.Name {
+			continue
 		}
+		row := changeOf(t, listed.ReadAt.AsTime())
+		if !task.Final(t.State) {
+			if row.Now, err = p.doing(ctx, t.Id); err != nil {
+				return page{}, err
+			}
+		}
+		content.Rows = append(content.Rows, row)
 	}
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
