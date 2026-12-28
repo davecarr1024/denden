@@ -143,12 +143,15 @@ func findingsOf(reviewed *changev1.Reviewed) string {
 	if others > 0 {
 		said = append(said, fmt.Sprintf("%d of an unknown rank", others))
 	}
-	counts := strings.Join(said, ", ")
-	switch {
-	case reviewed.Skipped == "":
-		return cmp.Or(counts, "none")
-	case counts == "":
-		return reviewed.Skipped
+	var parts []string
+	if len(said) > 0 {
+		parts = append(parts, strings.Join(said, ", "))
 	}
-	return counts + "; " + reviewed.Skipped
+	// Each line of what was skipped is a reason.
+	for reason := range strings.SplitSeq(reviewed.Skipped, "\n") {
+		if reason != "" {
+			parts = append(parts, "review skipped: "+reason)
+		}
+	}
+	return cmp.Or(strings.Join(parts, "; "), "none")
 }
