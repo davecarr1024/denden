@@ -19,7 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/task"
 )
 
-// tableRows is how many tasks or views a table reads. A page asks again every
+// tableRows is how many tasks, items, or views a table reads. A page asks again every
 // two seconds, and a history only grows.
 const tableRows = 200
 
@@ -41,7 +41,7 @@ type stats struct {
 	Requests int
 	counts
 	Committed    int64
-	Items, Views int
+	Items, Views int64
 }
 
 // stat is one of them, with the page that shows what it counts.
@@ -55,29 +55,25 @@ func (s *stats) add(r request) {
 
 // Rows returns the numbers in the order in which they are shown.
 func (s stats) Rows() []stat {
-	views := strconv.Itoa(min(s.Views, tableRows))
-	if s.Views > tableRows {
-		views += "+"
-	}
 	return []stat{
 		{"Waiting for you", strconv.Itoa(s.Asking), "/#asks"},
 		{"Running", strconv.Itoa(s.Running), "/execution"},
 		{"Waiting", strconv.Itoa(s.Waiting), "/tasks"},
 		{"Open requests", strconv.Itoa(s.Requests), "/#unfinished"},
 		{"Spent or set aside in them", show.Dollars(s.Committed), "/tasks"},
-		{"Knowledge items", strconv.Itoa(s.Items), "/knowledge"},
-		{"Stored views", views, "/views"},
+		{"Knowledge items", strconv.FormatInt(s.Items, 10), "/knowledge"},
+		{"Stored views", strconv.FormatInt(s.Views, 10), "/views"},
 	}
 }
 
 // count adds what is stored besides tasks.
 func (p pages) count(ctx context.Context, s *stats) error {
-	items, err := p.items(ctx)
+	items, err := p.items(ctx, 1)
 	if err != nil {
 		return err
 	}
-	views, err := p.latestViews(ctx)
-	s.Items, s.Views = len(items), len(views)
+	views, err := p.latestViews(ctx, 1)
+	s.Items, s.Views = items.GetTotal(), views.GetTotal()
 	return err
 }
 
@@ -201,17 +197,17 @@ func (p pages) execution(ctx context.Context, _ *http.Request) (page, error) {
 	return page{Title: "Execution", ReadAt: readAt, Name: "execution", Content: content}, nil
 }
 
-func (p pages) items(ctx context.Context) ([]*knowledgev1.VersionSummary, error) {
-	response, err := p.Knowledge.ListItems(ctx, connect.NewRequest(&knowledgev1.ListItemsRequest{}))
+func (p pages) items(ctx context.Context, limit int32) (*knowledgev1.ListItemsResponse, error) {
+	response, err := p.Knowledge.ListItems(ctx, connect.NewRequest(&knowledgev1.ListItemsRequest{Limit: limit}))
 	if err != nil {
 		return nil, err
 	}
-	return response.Msg.Items, nil
+	return response.Msg, nil
 }
 
 func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
-	items, err := p.items(ctx)
-	return page{Title: "Knowledge", Name: "knowledge", Content: items}, err
+	items, err := p.items(ctx, tableRows)
+	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: items}, err
 }
 
 type itemPage struct {
@@ -236,7 +232,7 @@ func (p pages) item(ctx context.Context, r *http.Request) (page, error) {
 		return page{}, err
 	}
 	shown := found.Msg.Version
-	return page{Title: name, Name: "item", Content: itemPage{
+	return page{Title: name, ReadAt: versions.Msg.ReadAt, Name: "item", Content: itemPage{
 		Version: shown, Text: show.Value(shown.Value), Versions: versions.Msg.Versions,
 	}}, nil
 }
@@ -245,24 +241,17 @@ func itemLink(ref *knowledgev1.Ref) string {
 	return "/item?" + url.Values{"name": {ref.GetItem()}, "version": {strconv.Itoa(int(ref.GetVersion()))}}.Encode()
 }
 
-// latestViews returns one more than a table shows, if there are more.
-func (p pages) latestViews(ctx context.Context) ([]*viewv1.ViewSummary, error) {
-	response, err := p.Views.ListViews(ctx, connect.NewRequest(&viewv1.ListViewsRequest{Limit: tableRows + 1}))
+func (p pages) latestViews(ctx context.Context, limit int32) (*viewv1.ListViewsResponse, error) {
+	response, err := p.Views.ListViews(ctx, connect.NewRequest(&viewv1.ListViewsRequest{Limit: limit}))
 	if err != nil {
 		return nil, err
 	}
-	return response.Msg.Views, nil
-}
-
-type viewTable struct {
-	Views []*viewv1.ViewSummary
-	More  bool
+	return response.Msg, nil
 }
 
 func (p pages) views(ctx context.Context, _ *http.Request) (page, error) {
-	views, err := p.latestViews(ctx)
-	content := viewTable{Views: views[:min(len(views), tableRows)], More: len(views) > tableRows}
-	return page{Title: "Views", Name: "views", Content: content}, err
+	views, err := p.latestViews(ctx, tableRows)
+	return page{Title: "Views", ReadAt: views.GetReadAt(), Name: "views", Content: views}, err
 }
 
 type viewPage struct {
@@ -280,7 +269,7 @@ func (p pages) view(ctx context.Context, r *http.Request) (page, error) {
 		return page{}, err
 	}
 	v := found.Msg.View
-	return page{Title: "View " + strconv.FormatInt(id, 10), Name: "view", Content: viewPage{
+	return page{Title: "View " + strconv.FormatInt(id, 10), ReadAt: found.Msg.ReadAt, Name: "view", Content: viewPage{
 		View: v, InputText: show.Value(v.Input), ValueText: show.Value(v.Value),
 	}}, nil
 }

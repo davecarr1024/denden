@@ -110,6 +110,8 @@ message GetViewRequest {
 
 message GetViewResponse {
   View view = 1;
+  // The database's time when the view was read.
+  google.protobuf.Timestamp read_at = 2;
 }
 
 message ListViewsRequest {
@@ -121,6 +123,10 @@ message ListViewsRequest {
 
 message ListViewsResponse {
   repeated ViewSummary views = 1;
+  // How many views match, also beyond the limit.
+  int64 total = 2;
+  // The database's time when the views were read.
+  google.protobuf.Timestamp read_at = 3;
 }
 
 // ViewSummary is a view without its input and value.
