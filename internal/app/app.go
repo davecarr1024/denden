@@ -188,7 +188,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), strictjson.Handler(), authority.Require(secret))
+	// Compressing a small answer, such as that there is no work, costs more than it
+	// saves, and workers ask often.
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(secret))
 	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))

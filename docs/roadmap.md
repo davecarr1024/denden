@@ -260,10 +260,11 @@ fixes its own failures.
    model's program cannot read, and one dedicated writing worker with one slot. Both
    are built.
 8. **A faster check:** every round waits for it: it took 44 of the 58 minutes of the first
-   five landings. The tests of Den already run beside the other container tests. Building
-   the images of the model workers beside them too made the tests slower and the check no
-   faster, so the images are built first. What is left is to make the tests of Den, and the
-   unit and database tests, do less work or use more machines.
+   five landings. Much of it was waste, now cut: the simulated scheduler tried every task
+   at every claim, the server compressed even the smallest answers, and the tests of Den
+   upgraded one copy at a time while the machine mostly waited for Docker. The tests of
+   publishing are now the longest of the unit and database tests, and mostly wait between
+   polls.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Built.
 
