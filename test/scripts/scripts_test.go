@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -16,6 +17,18 @@ import (
 )
 
 const branch = "a-change"
+
+// Not parallel, because it changes this process's environment.
+func TestFixtureIgnoresInheritedGit(t *testing.T) {
+	index := filepath.Join(t.TempDir(), "index")
+	t.Setenv("GIT_INDEX_FILE", index)
+
+	newRepo(t)
+
+	if _, err := os.Stat(index); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the fixture wrote the caller's index: %v", err)
+	}
+}
 
 func TestSubmitRefuses(t *testing.T) {
 	t.Parallel()
@@ -294,6 +307,18 @@ func TestSubmitLands(t *testing.T) {
 		}
 	})
 
+	t.Run("in a clone that does not fetch main", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		r.fetchOnlyBranch()
+		r.git("update-ref", "-d", "refs/remotes/origin/main")
+
+		out, ok := r.submit()
+
+		expectSuccess(t, out, ok)
+		r.expectRefs(map[string]string{"main": r.commit})
+	})
+
 	t.Run("nothing when the commit on main has no pull request", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)
@@ -390,6 +415,24 @@ func TestReview(t *testing.T) {
 			t.Errorf("%d changes to files reviewed, want 3:\n%s", n, reviewed)
 		}
 		r.expectNotPosted()
+	})
+
+	t.Run("compares with main in a clone that does not fetch it", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		// main has the branch's commit, but the clone still remembers the old one.
+		r.git("push", "-q", "origin", r.commit+":refs/heads/main")
+		r.fetchOnlyBranch()
+		r.git("update-ref", "refs/remotes/origin/main", r.base)
+		r.write("staged.txt", "staged\n")
+		r.git("add", "staged.txt")
+
+		out, ok := r.review()
+
+		expectSuccess(t, out, ok)
+		if got := r.read("reviewed"); strings.Contains(got, "+changed") || !strings.Contains(got, "+staged") {
+			t.Errorf("want only what main does not have:\n%s", got)
+		}
 	})
 
 	t.Run("covers a change on main that a merge took out", func(t *testing.T) {
@@ -683,7 +726,12 @@ func (r *repo) command(name string, args ...string) *exec.Cmd {
 	}
 	cmd := exec.CommandContext(r.t.Context(), name, args...)
 	cmd.Dir = filepath.Join(r.dir, "work")
-	cmd.Env = append(os.Environ(),
+	// A hook's GIT_INDEX_FILE or GIT_DIR would point the fixture's Git at the
+	// caller's own repository.
+	cmd.Env = slices.DeleteFunc(os.Environ(), func(setting string) bool {
+		return strings.HasPrefix(setting, "GIT_")
+	})
+	cmd.Env = append(cmd.Env,
 		"PATH="+filepath.Join(r.dir, "bin")+":"+stubs+":"+os.Getenv("PATH"),
 		"GITHUB="+filepath.Join(r.dir, "github"),
 		"XDG_DATA_HOME="+filepath.Join(r.dir, "home"),
@@ -723,6 +771,12 @@ func (r *repo) git(args ...string) string {
 		r.t.Fatalf("git %v: %v\n%s", args, err, out)
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// fetchOnlyBranch narrows what the clone fetches to the branch.
+func (r *repo) fetchOnlyBranch() {
+	r.t.Helper()
+	r.git("config", "remote.origin.fetch", "+refs/heads/"+branch+":refs/remotes/origin/"+branch)
 }
 
 // commitOn makes a commit with this parent and the files of another commit.

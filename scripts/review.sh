@@ -21,7 +21,7 @@ if [ -n "$notes" ] && ! { [ -f "$notes" ] && [ -r "$notes" ]; }; then
   echo "NOTES must name a file that can be read, not $notes"
   exit 1
 fi
-git fetch -q origin main
+fetch_main
 # The review is of these, whatever is committed or staged while it runs.
 head="$(git rev-parse HEAD)"
 tree="$(git write-tree)"

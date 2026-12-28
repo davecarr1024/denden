@@ -42,7 +42,7 @@ finish() {
 }
 
 [ "$branch" != main ] || { echo "check out the pull request branch, not main"; exit 1; }
-git fetch -q origin main
+fetch_main
 if git merge-base --is-ancestor "$commit" origin/main; then
   # An earlier run may have been interrupted after it moved main.
   number="$(pulls all "[.[] | select(.head.sha == \"$commit\")][0].number // empty")"

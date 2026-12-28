@@ -21,6 +21,11 @@ fresh_cover_dir() {
   echo "$dir"
 }
 
+# Brings origin/main up to date, also in a clone that does not fetch every branch.
+fetch_main() {
+  git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+}
+
 # Finds the commit, its branch, and the repository on GitHub that origin pushes
 # to. Every later call of gh is about that repository, whatever GH_REPO said.
 use_github() {
