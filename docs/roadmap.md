@@ -27,13 +27,20 @@ everything else here.
 - At least one was asked for in a sentence or two, without naming files or tests, because
   otherwise somebody else has done the planning.
 
-**So far:** five of Denden's changes have landed with no step by hand, but they do
-[not show all of this](retrospective-first-landings.md#is-denden-bootstrapped). Since
-then #96, asked for in two sentences, improved how Denden develops, and Denden repaired it
-after a finding: its writer now looks for clashing names and missing imports. #99 was then
-written with it, and landed by itself too. What is left is any five of its changes in a row that
-show the whole list at once. A change of Denden's that a session lands, such as #95, starts the
-count again. A session's own change between them does not.
+**Reached on 28 December 2026,** with #105, #106, #107, #108, and #111, which landed one
+after another with no step by hand:
+
+- Each repairs or improves something that got in the way that day.
+- #105 told the writer to weigh a way that a request prescribes against its purpose. #108
+  and #111 were written with that rule.
+- #106 and #107 were begun before #105 landed. Both were brought up to it, checked, and
+  reviewed again.
+- Denden repaired #105, #107, and #108 itself after findings.
+- #106 was asked for in two sentences, without naming a file or a test.
+
+A session asked for all five. In the same hour it left one change of Denden's for a person,
+because it touches a closed file, and dropped two that were larger than their problem, so
+planning well is still work for a session.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -43,7 +50,7 @@ count again. A session's own change between them does not.
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| **Bootstrapped** | 4 | Five landed, [more to show](#the-goal) |
+| **Bootstrapped** | 4 | [Reached](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 One loop comes first: write, check, fix. Review joins it, then my approval, then
@@ -116,6 +123,10 @@ three stages:
    | The same, without that file | `ask-8164403491` | #95 | 2 | Landing, because publishing is closed, merged with #92 |
    | A finished step of a proposal costs no more calls to GitHub | `ask-8164887634` | #100 | 2 | Landing, because the desk that takes requests is closed |
    | A check waits for a branch that is missing | `ask-8164887928` | #101, closed | 3 | Dropped: the request measured the wait from when the task was made, and a check is made long before its head. #95 had mended the cause, so another try was not worth it |
+   | A request that permits a file which nothing opens is refused before it costs anything | `ask-8165893202` | #104 | 2 | Landing, because the writer's own code is closed |
+   | The page of changes keeps what it read | `ask-8166629969` | none | | Asked again: a test that the request did not name stood against it, and the writer said so |
+   | The same, with those tests named | `ask-8166665819` | #109, closed | 3 | Dropped: 575 lines for a small problem. A simpler wish became #111 |
+   | A fixer can say that a request cannot be done | `ask-8166480581` | #110, closed | 3 | Dropped: too much for a case that has not happened |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
