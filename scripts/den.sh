@@ -89,11 +89,11 @@ compose() {
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="$port" DENDEN_RESTART=always compose "$project" "$home_commit" "$@"
+    DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' compose "$project" "$home_commit" "$@"
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no compose "$project-copy" "$copy_commit" "$@"
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' compose "$project-copy" "$copy_commit" "$@"
 }
 
 # has_volume VOLUME returns 1 if it is gone. If Docker does not answer, nobody knows:
@@ -139,17 +139,31 @@ discard_copy() {
   rm "$dir/unfinished"
 }
 
-# build COMMIT makes its image and keeps its Compose file, unless both are there.
+# stamps COMMIT tells whether its Dockerfile can put the commit into the program.
+stamps() { grep -qs '^ARG DENDEN_COMMIT' <<<"$(git show "$1:Dockerfile" 2>/dev/null)"; }
+
+# build COMMIT makes its image and keeps its Compose file, unless both are there. An
+# image that an older script built of a version that names its commit does not know
+# it, and is built again, but serves if that fails. An image of an older version is
+# kept, label or not.
 build() {
-  local source built=0
-  if [ -s "$dir/versions/$1.yaml" ] && docker image inspect "denden:home-$1" >/dev/null 2>&1; then return 0; fi
+  local source built=0 label unstamped=""
+  if [ -s "$dir/versions/$1.yaml" ] &&
+    label="$(docker image inspect --format '{{index .Config.Labels "denden.commit"}}' "denden:home-$1" 2>/dev/null)"; then
+    [ "$label" != "$1" ] && stamps "$1" || return 0
+    unstamped=1
+  fi
   say "building ${1:0:12}"
   source="$(mktemp -d)" || return 1
   { git archive "$1" | tar -x -C "$source"; } &&
     { grep -q 'DENDEN_PORT' "$source/compose.yaml" || { say "${1:0:12} is too old to be Den"; false; }; } &&
-    quietly docker build --quiet --tag "denden:home-$1" "$source" 8>&- &&
+    quietly docker build --quiet --build-arg "DENDEN_COMMIT=$1" --label "denden.commit=$1" --tag "denden:home-$1" "$source" 8>&- &&
     write "versions/$1.yaml" "$(cat "$source/compose.yaml")" || built=1
   rm -rf "$source"
+  if [ "$built" != 0 ] && [ -n "$unstamped" ]; then
+    say "cannot build ${1:0:12} again, so its attempts will say that their commit is unknown"
+    return 0
+  fi
   return "$built"
 }
 

@@ -23,6 +23,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/claude"
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/config"
@@ -170,7 +171,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	implementations = slices.Concat(implementations, compare,
 		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
 	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
-	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address())
+	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
 	worker.Run(ctx)
 	log.InfoContext(ctx, "stopped")
 	return nil

@@ -8,10 +8,14 @@ RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 # Extra `go build` flags. The container tests use them to measure coverage.
 ARG GO_BUILD_FLAGS=""
+# The commit being built, which every attempt records. The build cannot see
+# .git, so whoever builds a copy to rely on says it with --build-arg.
+ARG DENDEN_COMMIT=""
 # GO_BUILD_FLAGS is unquoted because it holds several flags.
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 go build -trimpath ${GO_BUILD_FLAGS} -o /denden ./cmd/denden
+    CGO_ENABLED=0 go build -trimpath ${GO_BUILD_FLAGS} \
+    -ldflags "-X github.com/davecarr1024/denden/internal/build.commit=${DENDEN_COMMIT}" -o /denden ./cmd/denden
 
 # A worker that can also ask Claude, through an unmodified Claude Code.
 FROM node:22-slim AS claude

@@ -2,6 +2,8 @@ package task_test
 
 import (
 	"math"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -598,15 +600,20 @@ func TestAttemptsRecordWhoHowAndWhen(t *testing.T) {
 	s.Submit("job", tt.Study("rail").Cap(100))
 	s.Do(task.Claim{Task: "job", Worker: "ann", Offer: &taskv1.Offer{
 		Contract: writing + "Study", ContractVersion: 1, Implementation: "pen", ImplementationVersion: "v2", MaxMicrodollars: 60,
+		Build: "0123abc",
 	}})
+	s.Advance(time.Second)
+	reported := timestamppb.New(s.Now())
 	usage := &taskv1.Usage{Microdollars: 7, InputTokens: 8, OutputTokens: 9}
 	s.Do(task.ReportUsage{Lease: &taskv1.Lease{Task: "job", Attempt: 1}, Usage: usage})
 	s.Advance(tt.Lease)
+	s.Do(task.ReportUsage{Lease: &taskv1.Lease{Task: "job", Attempt: 1}, Usage: usage}) // The answer was lost.
 	s.Submit("job", tt.Study("rail").Cap(100))
 	expectAttempt(t, s.Task("job").Attempts[0], &taskv1.Attempt{
 		Number: 1, Worker: "ann", Implementation: "pen", ImplementationVersion: "v2", State: tt.AttemptExpired,
-		StartedAt: began, Deadline: timestamppb.New(s.Now()), EndedAt: timestamppb.New(s.Now()),
+		StartedAt: began, Deadline: timestamppb.New(began.AsTime().Add(tt.Lease)), EndedAt: timestamppb.New(s.Now()),
 		Explanation: "attempt 1 by ann ran out of time", ReservedMicrodollars: 60, Usage: usage,
+		Build: "0123abc", UsageReportedAt: reported,
 	})
 	if got := s.Task("job").SubmittedAt; !proto.Equal(got, began) {
 		t.Errorf("submitted at %v, want %v", got, began)
@@ -619,6 +626,58 @@ func TestAttemptsRecordWhoHowAndWhen(t *testing.T) {
 	expectAttempt(t, other.Task("ask").Attempts[0], &taskv1.Attempt{
 		Number: 1, Worker: "dave", Implementation: "person", ImplementationVersion: "1", State: tt.AttemptSucceeded, StartedAt: at, EndedAt: at,
 	})
+}
+
+// A worker from before commits were recorded offers none, and works as before.
+func TestAWorkerThatNamesNoCommitStillFinishes(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail"))
+	s.Claim("job").Return(tt.Note("done"))
+	if got := s.Task("job").Attempts[0].Build; got != "" {
+		t.Errorf("the attempt names the commit %q, want none", got)
+	}
+}
+
+// An answer is kept whatever its worker says about itself. What is too long or
+// too much is dropped, so that records stay small.
+func TestARecordOfAWorkerIsBounded(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	long, fits := strings.Repeat("a", 201), strings.Repeat("a", 200)
+	s.Do(task.Claim{Task: "job", Worker: "ann", Offer: &taskv1.Offer{
+		Contract: writing + "Study", ContractVersion: 1, Implementation: "pen", ImplementationVersion: "1",
+		Build: strings.Repeat("b", 101),
+	}})
+
+	many := append([]string{long, fits}, slices.Repeat([]string{"m"}, 20)...)
+	s.Do(task.Finish{Request: &taskv1.FinishRequest{
+		Lease:  &taskv1.Lease{Task: "job", Attempt: 1},
+		Result: &taskv1.FinishRequest_Value{Value: tt.Pack(tt.Note("done"))},
+		Models: many,
+	}})
+
+	attempt := s.Task("job").Attempts[0]
+	kept := append([]string{fits}, slices.Repeat([]string{"m"}, 15)...)
+	if attempt.State != tt.AttemptSucceeded || attempt.Build != "unknown" || !slices.Equal(attempt.Models, kept) {
+		t.Errorf("the attempt is %s, names the commit %q, and the models %q", attempt.State, attempt.Build, attempt.Models)
+	}
+}
+
+// A server from before this time was recorded stored usage without it. A
+// repeat of that report is not when the usage first arrived.
+func TestARepeatedReportDoesNotDateOlderUsage(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	job := s.ClaimCosting("job", 60)
+	job.Spent(10)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.Attempts[0].UsageReportedAt = nil })
+	job.Spent(10)
+	if at := s.Task("job").Attempts[0].UsageReportedAt; at != nil {
+		t.Errorf("the usage is dated %v, want no time", at.AsTime())
+	}
 }
 
 func expectAttempt(t *testing.T, got, want *taskv1.Attempt) {

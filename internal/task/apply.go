@@ -15,6 +15,7 @@ import (
 
 	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/contract"
 )
 
@@ -342,6 +343,7 @@ func (c Claim) apply(s *step) error {
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
 		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(), RetiredView: s.retiredView(task),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
+		Build: boundedBuild(c.Offer.Build),
 	}
 	task.Attempts = append(task.Attempts, attempt)
 	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
@@ -395,6 +397,7 @@ func (c Finish) apply(s *step) error {
 		}
 		return err
 	}
+	attempt.Models = boundedNames(r.Models) // Kept only if the result is accepted.
 	switch result := r.Result.(type) {
 	case *taskv1.FinishRequest_Value:
 		promised, err := contractOf(task)
@@ -608,11 +611,43 @@ func (c ReportUsage) apply(s *step) error {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]
-	if attempt.Usage != nil && !proto.Equal(attempt.Usage, c.Usage) {
-		return refuse(Conflict, "attempt %d of %s has already reported a different cost", c.Lease.Attempt, task.Id)
+	if attempt.Usage != nil {
+		// A repeat changes nothing. Usage that was stored without a time stays
+		// without one, because this is not when it first arrived.
+		if !proto.Equal(attempt.Usage, c.Usage) {
+			return refuse(Conflict, "attempt %d of %s has already reported a different cost", c.Lease.Attempt, task.Id)
+		}
+		return nil
 	}
-	attempt.Usage = proto.CloneOf(c.Usage)
+	attempt.Usage, attempt.UsageReportedAt = proto.CloneOf(c.Usage), s.now()
 	return nil
+}
+
+// Workers name their commit and models, and a record must stay small. What is
+// too much is dropped and not refused, so that no answer or cost is lost for it.
+const (
+	maxBuildLength = 100
+	maxModelLength = 200
+	maxModels      = 16
+)
+
+func boundedBuild(commit string) string {
+	if len(commit) > maxBuildLength {
+		return build.Unknown // A part of a hash would name something else.
+	}
+	return commit
+}
+
+// boundedNames drops names that are too long, rather than cutting them into
+// other names, and those beyond the most that are kept.
+func boundedNames(names []string) []string {
+	var kept []string
+	for _, name := range names {
+		if len(name) <= maxModelLength && len(kept) < maxModels {
+			kept = append(kept, name)
+		}
+	}
+	return kept
 }
 
 // contractOf returns the contract a stored task was submitted under. This

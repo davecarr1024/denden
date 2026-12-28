@@ -96,6 +96,7 @@ services:
   # with: claude setup-token
   claude-worker:
     profiles: [claude]
+    # No DENDEN_COMMIT: this builds the checkout, which can hold uncommitted changes.
     build:
       context: .
       target: claude

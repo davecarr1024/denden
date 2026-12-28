@@ -224,6 +224,7 @@ func (c CLI) task(ctx context.Context, args []string) error {
 		c.printf("\nSpent or set aside: %s of %s. A paid task that needs more than is left stays ready.\n",
 			show.Dollars(tree.Committed()), show.Dollars(tree.Task(root).CapMicrodollars))
 	}
+	c.attempts(listed.Msg.Tasks, below)
 	c.printf("\nHistory:\n")
 	rows = nil
 	for _, change := range history.Msg.Transitions {
@@ -239,6 +240,24 @@ func (c CLI) task(ctx context.Context, args []string) error {
 		c.printf("\nValue:\n%s\n", show.Value(value))
 	}
 	return nil
+}
+
+// attempts says what did the work, in the tasks that are shown.
+func (c CLI) attempts(tasks []*taskv1.Task, shown func(string) bool) {
+	rows := [][]string{{"TASK", "ATTEMPT", "IMPLEMENTATION", "COMMIT", "MODELS"}}
+	for _, t := range tasks {
+		if !shown(t.Id) {
+			continue
+		}
+		for _, a := range t.Attempts {
+			rows = append(rows, []string{t.Id, strconv.Itoa(int(a.Number)),
+				a.Implementation + " " + a.ImplementationVersion, show.Commit(a), show.Models(a)})
+		}
+	}
+	if len(rows) > 1 {
+		c.printf("\nAttempts:\n")
+		c.table(rows)
+	}
 }
 
 func (c CLI) questions(ctx context.Context, _ []string) error {
