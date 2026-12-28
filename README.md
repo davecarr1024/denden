@@ -29,7 +29,8 @@ make all     # run every check, as GitHub does
 
 Open the address in a browser to watch: what waits for you, what runs, what is
 held up and why, and what has ended. Tables list the tasks, attempts, workers,
-knowledge, and stored views. Each task has a page with its steps, attempts, and history.
+knowledge, and stored views, and the world draws the requests and their tasks as a live
+map. Each task has a page with its steps, attempts, and history.
 
 ## Den
 

@@ -140,14 +140,18 @@ It needs only the pages and the public API, so it is built beside everything els
 
 1. **Done:** [tables](design.md#watching) of tasks, execution, knowledge, and views, and
    counts on the overview. They come first because they show everything soonest.
-2. A stable region for each root request, with its tasks inside, distinct shapes
+2. **Done:** a stable region for each root request, with its tasks inside, distinct shapes
    and states, and different lines for ownership, inputs, and handoffs.
-3. A pulse for each change that was observed, and none for anything else.
-4. An inspector: what the selected thing is, what changed when and why, what can
+3. **Done:** a pulse for each change that was observed, and none for anything else.
+4. **Done:** an inspector: what the selected thing is, what changed when and why, what can
    end its wait, and links to its page and to the command that answers a question.
 
-The overview makes one list call for each root request today. The map must not
-make that worse.
+5. Knowledge on the map: the items that tasks wrote, and the tasks that take them in.
+   Writes are recorded in what `Remember` returns. Reads are not recorded yet.
+6. The retrospective and update.
+
+The overview makes one list call for each root request today, and the map as many.
+It must not get worse.
 
 *Proof:*
 

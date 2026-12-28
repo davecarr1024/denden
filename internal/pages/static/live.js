@@ -21,6 +21,7 @@ function old(is) {
   if (dark === is) return;
   dark = is;
   document.body.classList.toggle("old", is);
+  if (is) document.dispatchEvent(new Event("stale"));
   document.title = is ? `old: ${title}` : title;
   document.getElementById("old").textContent = is ? "These facts are old. Denden has not answered since." : "";
 }
@@ -42,7 +43,12 @@ function replace(html) {
   const href = main.contains(document.activeElement) && document.activeElement.getAttribute("href");
   const same = () => [...main.querySelectorAll("a")].filter((a) => a.getAttribute("href") === href);
   const index = same().indexOf(document.activeElement);
+  // The map and its inspector stay scrolled to where the reader had them.
+  const panes = () => [...main.querySelectorAll(".viewport, aside")];
+  const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
   main.innerHTML = shown = html;
+  document.dispatchEvent(new Event("pagechange"));
+  panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;
   // An answered question leaves one of the two places where it was.
   (same()[index] ?? same()[0])?.focus({ preventScroll: true });
