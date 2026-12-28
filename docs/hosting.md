@@ -90,7 +90,7 @@ GitHub's `presubmit` check of it has passed and Den does not run it yet, with
 [`den.sh up`](design.md#den-and-backup), which tries it on a copy of the data first.
 If the new version does not start after the switch and nothing was added since, the
 server restores what it had, and does not try that commit again. Another failure is
-tried again after an hour. Deployments are at least 30 minutes apart, because each
+tried again after an hour. Deployments start at least 30 minutes apart, because each
 stops Den for a moment, and after one only the images of the new and the previous
 version stay.
 
