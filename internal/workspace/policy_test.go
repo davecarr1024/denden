@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -94,6 +95,17 @@ func TestPublishedContractsAreOnlyAddedTo(t *testing.T) {
 		if test.fine != (err == nil) {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestPathsOfAPatch(t *testing.T) {
+	patch := "diff --git a/a b/a\nnew file mode 100644\n--- /dev/null\n+++ b/a\n@@ -0,0 +1 @@\n+x\n" +
+		"diff --git a/b/c d b/b/c d\n--- a/b/c d\n+++ b/b/c d\n@@ -1 +1 @@\n-x\n+y\n"
+	if got := Paths([]byte(patch)); !slices.Equal(got, []string{"a", "b/c d"}) {
+		t.Errorf("got %q", got)
+	}
+	if got := Paths([]byte(patch + "diff --git a/x b/y\n")); got != nil {
+		t.Errorf("got %q of what is no patch", got)
 	}
 }
 

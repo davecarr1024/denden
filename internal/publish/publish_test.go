@@ -25,6 +25,8 @@ type office struct {
 	hub *githubtest.GitHub
 	// first is the publisher that the office starts with.
 	first *worktest.Worker
+	// request is what the work that round begins was asked for.
+	request *changev1.ChangeRequest
 	// skip is how far ahead the publisher's clock is.
 	skip *atomic.Int64
 }

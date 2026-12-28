@@ -254,11 +254,11 @@ fixes its own failures.
    Those now run beside them too. Next are the tests of Den themselves, which take about
    three minutes, and the unit and database tests, which take about as long.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
-   to it before it is published. Today it is checked on the old base first, and then again.
+   to it before it is published. Built.
 
 **The order from here:** contracts, which most features need, are done. Denden may change
 `proto/` if the request names it, and the code from it is generated, not written by the
-model. Next is step 9, with the round for a finding ranked *should fix*, and the rest of what
+model. So are step 9 and the round for a finding ranked *should fix*. Next is the rest of what
 [landing](#milestone-4-a-ready-pull-request) lacks. The next request that suits it is worded
 in a sentence or two, which needs nothing built. Step 8 is done beside all this, because
 every request waits for the check. The stop in step 5 comes when a cap is first reached.
@@ -360,15 +360,15 @@ project, and a person, and only the project's is built now:
    stop it](design.md#landing-ordinary-changes).
 8. More becomes ordinary. Every folder that decides how Denden develops is closed by a list
    in the code, so [the goal](#the-goal) cannot be reached before one of them is open.
-   `internal/drift/` opens now. `internal/develop/` opens, without `write.go`, once
-   `LandChange` checks two things that it takes from there on trust today: that a commit was
-   reviewed only once, and that nobody widened what the request may change. By then a change
-   also waits for a person if it deletes a file, drops a test, or is over about 400 lines.
+   `internal/drift/` is open. `internal/develop/` opens next, without `write.go`, now that
+   `LandChange` checks two things that it took from there on trust: that a commit was
+   reviewed only once, and that nobody widened what the request may change. A change also
+   waits for a person if it deletes a file, drops a test, or is over 400 lines.
    The rest of the list stays closed until my approval in milestone 5, `internal/cli/` too,
    because it reads the cap and the permitted files of a request on GitHub.
 9. A finding ranked *should fix* gets a round before the change is opened, if one is left and
-   the finding names a file of the change. Today only a blocking one does, and in #70 that
-   cost a request of its own.
+   the finding names a file of the change. In #70 it cost a request of its own. Only the
+   first review starts such a round, so that a change comes to an end. Built.
 
 A finding that is only minor is no reason for a request of its own. It waits for the next
 change to the same place.
