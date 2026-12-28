@@ -576,6 +576,28 @@ func TestAnswerToAQuestionThatAViewAnswered(t *testing.T) {
 	}
 }
 
+// A person's answer records the retirement it came after, as a claim does.
+func TestAnAnswerRecordsTheRetiredView(t *testing.T) {
+	t.Parallel()
+	tree := task.NewTree()
+	env := task.Env{
+		Human:    func(string) bool { return true },
+		FindView: func(string, *anypb.Any) *task.View { return &task.View{ID: 7, Retired: true} },
+	}
+	if _, err := task.Apply(tree, task.Submit{Request: tt.Look("rail").Request("ask", nil)}, env); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := task.Apply(tree, task.Answer{Task: "ask", By: "dave", ContractVersion: 1, Value: tt.Pack(tt.Note("seen"))}, env)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen := tree.Task("ask").Attempts[0].RetiredView; seen != 7 {
+		t.Errorf("the answer records retired view %d, want 7", seen)
+	}
+}
+
 // A command must not overtake an outcome that already exists.
 func TestAnOutcomeThatHadToWaitComesBeforeACancellation(t *testing.T) {
 	t.Parallel()

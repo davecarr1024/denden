@@ -296,6 +296,49 @@ func TestAValueMadeBeforeARetirementIsNotReused(t *testing.T) {
 	}
 }
 
+func TestARetrySeesARetirementTheFirstAttemptMissed(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("first", tt.Look("rail"))
+	right.submit("second", tt.Look("rail"))
+	first := left.claim("first", offer(look))
+	right.hasty().claim("second", offer(look))
+	left.finish(first, note("wrong"))
+	if _, err := left.pool.Exec(t.Context(), "UPDATE views SET retired_at = '2099-01-01', retired_reason = 'wrong'"); err != nil {
+		t.Fatal(err)
+	}
+	right.expire()
+	rewrite(t, right.pool, "second", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+
+	left.finish(right.claim("second", offer(look)), note("right"))
+
+	left.expectViews(look, "wrong", "right")
+	right.submit("third", tt.Look("rail"))
+	right.expectNote("third", "right")
+}
+
+// Children do not stop reuse if the first attempt already saw the retirement.
+func TestARetryWithChildrenKeepsTheRetirementItSaw(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("first", tt.Look("rail"))
+	left.finish(left.claim("first", offer(look)), note("wrong"))
+	if _, err := left.pool.Exec(t.Context(), "UPDATE views SET retired_at = now(), retired_reason = 'wrong'"); err != nil {
+		t.Fatal(err)
+	}
+	left.submit("second", tt.Look("rail"))
+	left.submitChild(left.claim("second", offer(look)), "part", tt.Look("signal"))
+	rewrite(t, left.pool, "second", func(stored *taskv1.Task) { stored.Attempts[0].Deadline = stored.SubmittedAt })
+	left.expire()
+	rewrite(t, left.pool, "second", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+
+	left.finish(left.claim("second", offer(look)), note("right"))
+
+	left.expectViews(look, "wrong", "right")
+	left.submit("third", tt.Look("rail"))
+	left.expectNote("third", "right")
+}
+
 // A worker may offer several versions of a contract, or a cheap and a costly
 // way to fulfil one.
 func TestEveryOfferCounts(t *testing.T) {

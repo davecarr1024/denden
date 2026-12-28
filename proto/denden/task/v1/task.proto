@@ -116,6 +116,10 @@ message Attempt {
   // Identifies the FinishRequest that ended the attempt, so that a worker whose
   // answer was lost can repeat it.
   bytes finished_by = 12;
+  // The matching retirement this attempt saw when it started, or, if the task
+  // already had children, what the attempt before it recorded. Zero means it
+  // saw none, also for attempts recorded before this field existed.
+  int64 retired_view = 13;
 }
 
 enum AttemptState {
