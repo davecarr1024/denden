@@ -27,16 +27,28 @@ remove_leftovers() {
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
 trap 'exit 130' INT TERM
 
-# No other test builds the worker that asks Claude. It needs the program, git, and
-# certificates to download repositories.
-image="$(docker build --quiet --target claude .)"
-docker run --rm --entrypoint sh "$image" -c 'claude --version && git --version && test -s /etc/ssl/certs/ca-certificates.crt'
-# The program itself has to keep to the directory it is given. A stand-in for the
-# API plays the model, so this costs nothing and needs no login.
-CGO_ENABLED=0 go test -c -tags claudecode -o coverage/claude.test ./internal/claude
-docker run --rm --network none --volume "$PWD/coverage/claude.test:/claude.test:ro" --entrypoint /claude.test \
-  "$image" -test.v -test.run '^TestTheRealProgram'
-image="$(docker build --quiet --target codex .)"
-docker run --rm --entrypoint sh "$image" -c 'codex --version && git --version && test -w "$CODEX_HOME"'
+images() {
+  # No other test builds the worker that asks Claude. It needs the program, git, and
+  # certificates to download repositories.
+  image="$(docker build --quiet --target claude .)"
+  docker run --rm --entrypoint sh "$image" -c 'claude --version && git --version && test -s /etc/ssl/certs/ca-certificates.crt'
+  # The program itself has to keep to the directory it is given. A stand-in for the
+  # API plays the model, so this costs nothing and needs no login.
+  CGO_ENABLED=0 go test -c -tags claudecode -o coverage/claude.test ./internal/claude
+  docker run --rm --network none --volume "$PWD/coverage/claude.test:/claude.test:ro" --entrypoint /claude.test \
+    "$image" -test.v -test.run '^TestTheRealProgram'
+  image="$(docker build --quiet --target codex .)"
+  docker run --rm --entrypoint sh "$image" -c 'codex --version && git --version && test -w "$CODEX_HOME"'
+}
+# Beside the tests below, which take far longer, so that nothing waits for the
+# builds. What it says is shown after theirs.
+images >coverage/images.log 2>&1 &
+builds=$!
 
-go test -tags cluster -count=1 -timeout 15m ./test/... ./internal/testkit/cluster/...
+tested=0
+go test -tags cluster -count=1 -timeout 15m ./test/... ./internal/testkit/cluster/... || tested=$?
+built=0
+wait "$builds" || built=$?
+cat coverage/images.log
+[ "$tested" = 0 ] || { echo "the tests failed"; exit "$tested"; }
+[ "$built" = 0 ] || { echo "the worker images failed their checks, as shown above"; exit "$built"; }

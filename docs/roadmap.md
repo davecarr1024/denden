@@ -240,8 +240,11 @@ fixes its own failures.
 7. **Protect the authority:** the [workers' secret](design.md#the-workers-secret), which a
    model's program cannot read, and one dedicated writing worker with one slot. Both
    are built.
-8. **A faster check:** the tests of Den run beside the other container tests and not after
-   them. They take three of the check's five minutes, and every round waits for it.
+8. **A faster check:** every round waits for it. The tests of Den already ran beside the
+   other container tests, but all of them waited about a minute for the images of the model
+   workers to be built and tried. Those now run beside them too. Next are the tests of Den
+   themselves, which take about three minutes, and the unit and database tests, which take
+   about as long.
 
 **The order from here:** the publisher, my logins and keys, and the first real change,
 with nothing else before it. Then the stop in step 5 and
