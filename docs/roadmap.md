@@ -106,6 +106,8 @@ three stages:
    | A failed repair round is counted | `ask-8152857463` | #66 | 2, for a finding that the writer disputed | Landing, merged with others |
    | A page that lists Denden's changes, the trial for landing | `ask-8153364175` | #68 | 1 | Landing |
    | That page shows failed repairs and skipped reviews | `ask-8156397816` | #70 | 1 | None. The first that landed by itself |
+   | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
+   | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
