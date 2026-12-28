@@ -47,6 +47,11 @@ func (s *step) forgetPrices() {
 		if price > 0 && (task.State != taskv1.State_STATE_READY || price <= s.tree.Left()) {
 			task.UnaffordableMicrodollars = 0
 		}
+		// Whether the month has enough again takes every tree to say, so that
+		// is left to whoever reads the task.
+		if task.State != taskv1.State_STATE_READY {
+			task.MonthlyHeldMicrodollars = 0
+		}
 	}
 }
 
@@ -301,6 +306,9 @@ func (t *Tree) Claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) 
 		return refuse(Conflict, "%s is waiting for %s", task.Id, task.WaitingFor)
 	case offer.MaxMicrodollars < 0:
 		return refuse(Invalid, "a cost cannot be negative")
+	case len(offer.Quota) > maxQuotaLength:
+		// Cut or dropped, it would read as money or as another plan.
+		return refuse(Invalid, "the name of a quota has at most %d bytes", maxQuotaLength)
 	}
 	// While servers are being replaced, one that lacks this version of the
 	// contract leaves the task to another, because it could not check the value.
@@ -338,16 +346,49 @@ func (c Claim) apply(s *step) error {
 		}
 		return err
 	}
+	if err := s.withinMonth(task, c.Offer); err != nil {
+		return err
+	}
+	task.MonthlyHeldMicrodollars = 0
 	attempt := &taskv1.Attempt{
 		Number: int32(len(task.Attempts) + 1), Worker: c.Worker,
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
 		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(), RetiredView: s.retiredView(task),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
-		Build: boundedBuild(c.Offer.Build),
+		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota,
 	}
 	task.Attempts = append(task.Attempts, attempt)
 	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
 	return nil
+}
+
+// withinMonth refuses a billed attempt that the month's budget cannot cover,
+// and records on the task the lowest price that was refused.
+func (s *step) withinMonth(task *taskv1.Task, offer *taskv1.Offer) error {
+	price := offer.MaxMicrodollars
+	if price == 0 || offer.Quota != "" {
+		return nil
+	}
+	var left int64
+	if budget := s.env.MonthlyBudget; budget > 0 {
+		since := MonthStart(s.env.Now)
+		spent := CommittedSince(s.tree.Tasks(), since)
+		if s.env.SpentElsewhere != nil {
+			spent = add(spent, s.env.SpentElsewhere(since))
+		}
+		left = budget - spent
+	}
+	if price <= left {
+		return nil
+	}
+	if lowest := task.MonthlyHeldMicrodollars; lowest == 0 || price < lowest {
+		task.MonthlyHeldMicrodollars = price
+	}
+	return &Refusal{
+		Kind:    Conflict,
+		Message: fmt.Sprintf("%s is held by the monthly budget: an attempt may cost %d and %d is left", task.Id, price, max(left, 0)),
+		cause:   ErrOverMonthlyBudget,
+	}
 }
 
 // retiredView returns the retirement that a new attempt has seen. It looks
@@ -629,6 +670,7 @@ const (
 	maxBuildLength = 100
 	maxModelLength = 200
 	maxModels      = 16
+	maxQuotaLength = 100
 )
 
 func boundedBuild(commit string) string {

@@ -82,6 +82,9 @@ func readySign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(readAt):
 		return sign{Look: "dim", Words: "postponed", Why: "because of " + t.WaitingFor, When: "until", At: t.NotBefore}
 	}
+	if t.MonthlyHeldMicrodollars > 0 {
+		return sign{Look: "dim", Words: "held up", Why: "held by the monthly budget"}
+	}
 	if price := t.UnaffordableMicrodollars; price > 0 && price > tree.Left() {
 		return sign{Look: "dim", Words: "held up", Why: fmt.Sprintf(
 			"because an attempt may cost %s, and %s is left of the cap", show.Dollars(price), show.Dollars(max(tree.Left(), 0)))}

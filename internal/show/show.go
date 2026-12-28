@@ -47,6 +47,8 @@ func State(t *taskv1.Task) string {
 		return "waiting for another server"
 	case t.State == taskv1.State_STATE_READY && t.Human:
 		return "waiting for a person"
+	case t.MonthlyHeldMicrodollars > 0:
+		return "held by the monthly budget"
 	case t.UnaffordableMicrodollars > 0:
 		return "waiting for budget"
 	case t.State == taskv1.State_STATE_READY && t.WaitingFor != "":

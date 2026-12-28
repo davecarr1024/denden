@@ -122,19 +122,62 @@ func (t *Tree) Committed() int64 {
 	var total int64
 	for _, task := range t.tasks {
 		for _, attempt := range task.Attempts {
-			cost := attempt.ReservedMicrodollars
-			if attempt.Usage != nil {
-				cost = attempt.Usage.Microdollars
-				if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE {
-					cost = max(cost, attempt.ReservedMicrodollars)
-				}
-			}
-			// An absurd report must not overflow into an unlimited budget.
-			total += min(cost, math.MaxInt64-total)
+			total = add(total, charge(attempt))
 		}
 	}
 	return total
 }
+
+// MonthStart returns when the calendar month of a time began, in UTC.
+func MonthStart(at time.Time) time.Time {
+	year, month, _ := at.UTC().Date()
+	return time.Date(year, month, 1, 0, 0, 0, 0, time.UTC)
+}
+
+// CommittedSince returns what counts against the budget of the month that began
+// at since: every attempt that is still running, the costs reported since then,
+// and the reservations of attempts that ended since then without a report.
+// Attempts on a quota bill no money, so none of theirs counts.
+func CommittedSince(tasks []*taskv1.Task, since time.Time) int64 {
+	var total int64
+	for _, task := range tasks {
+		for _, attempt := range task.Attempts {
+			if attempt.Quota != "" {
+				continue
+			}
+			if attempt.State != taskv1.AttemptState_ATTEMPT_STATE_ACTIVE && chargedAt(attempt).Before(since) {
+				continue
+			}
+			total = add(total, charge(attempt))
+		}
+	}
+	return total
+}
+
+// charge is what an attempt has cost or may still turn out to have cost.
+func charge(attempt *taskv1.Attempt) int64 {
+	switch {
+	case attempt.Usage == nil:
+		return attempt.ReservedMicrodollars
+	case attempt.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE:
+		return max(attempt.Usage.Microdollars, attempt.ReservedMicrodollars)
+	default:
+		return attempt.Usage.Microdollars
+	}
+}
+
+// chargedAt is when the cost of an ended attempt became known. Until it is, or
+// if it was stored without a time, that is when the attempt ended.
+func chargedAt(attempt *taskv1.Attempt) time.Time {
+	if attempt.UsageReportedAt != nil {
+		return attempt.UsageReportedAt.AsTime()
+	}
+	return attempt.EndedAt.AsTime()
+}
+
+// add adds amounts that are not negative. An absurd report must not overflow
+// into an unlimited budget, so it stops at the largest number.
+func add(total, more int64) int64 { return total + min(more, math.MaxInt64-total) }
 
 // Env is everything outside the tree that a command may depend on.
 type Env struct {
@@ -146,6 +189,14 @@ type Env struct {
 	// FindView returns the view that may be reused, or else the latest retired
 	// one, or else nil.
 	FindView func(contract string, input *anypb.Any) *View
+	// MonthlyBudget is the most that all trees together may spend in a calendar
+	// month. Zero allows no paid attempt.
+	MonthlyBudget int64
+	// SpentElsewhere returns what counts against the month's budget in every
+	// other tree. It must keep others from starting paid attempts until this
+	// command is saved. It is only asked for a paid claim under a budget, and
+	// may be nil if there are no other trees.
+	SpentElsewhere func(since time.Time) int64
 }
 
 // View is a stored value that can stand in for doing the work.
@@ -189,6 +240,10 @@ func (r *Refusal) Unwrap() error { return r.cause }
 // what is left of the cap.
 var ErrUnaffordable = errors.New("more than what is left of the cap")
 
+// ErrOverMonthlyBudget is the cause of refusing an attempt whose price is more
+// than what is left of the month's budget.
+var ErrOverMonthlyBudget = errors.New("more than what is left of the monthly budget")
+
 func refuse(kind Kind, format string, args ...any) error {
 	return &Refusal{Kind: kind, Message: fmt.Sprintf(format, args...)}
 }
@@ -207,6 +262,7 @@ func (s *step) move(task *taskv1.Task, to taskv1.State, format string, args ...a
 		Task: task.Id, From: task.State, To: to, At: s.now(), Why: fmt.Sprintf(format, args...),
 	})
 	task.State, task.NotBefore, task.WaitingFor, task.UnaffordableMicrodollars = to, nil, "", 0
+	task.MonthlyHeldMicrodollars = 0
 }
 
 func (s *step) succeed(task *taskv1.Task, value *anypb.Any, format string, args ...any) {

@@ -60,6 +60,9 @@ services:
       DENDEN_PERSON: ${USER:-person}
       # Existing upgrade scripts already name Den's private volume.
       DENDEN_INSTANCE: ${DENDEN_INSTANCE:-${DENDEN_HOME_VOLUME:+Den}}
+      # The most that all requests together may spend in a calendar month, in
+      # dollars. Without it, nothing that costs money starts.
+      DENDEN_MONTHLY_BUDGET: ${DENDEN_MONTHLY_BUDGET:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
     ports:
@@ -107,7 +110,39 @@ services:
       DENDEN_COMPARE: ${DENDEN_CLAUDE_COMPARE:-claude}
       DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
       DENDEN_CLAUDE_BUDGET: ${DENDEN_CLAUDE_BUDGET:-0.50}
+      # claude-plan if the token is a subscription's, so that its answers do not
+      # count as money against DENDEN_MONTHLY_BUDGET.
+      DENDEN_CLAUDE_QUOTA: ${DENDEN_CLAUDE_QUOTA:-}
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    depends_on:
+      server:
+        condition: service_healthy
+    stop_grace_period: 15s
+
+  # Writes changes with Claude, using a subscription as above. It does nothing else,
+  # and only it gets this login. scripts/den.sh login claude starts it in Den.
+  writer:
+    profiles: [writer]
+    image: ${DENDEN_CLAUDE_IMAGE:-denden-claude:dev}
+    restart: *restart
+    build:
+      context: .
+      target: claude
+    command: ["work"]
+    environment:
+      DENDEN_SERVER_URL: http://server:8080
+      DENDEN_WRITE: claude
+      DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
+      # What one patch may cost at list prices. It draws on the plan all the same.
+      DENDEN_CLAUDE_BUDGET: ${DENDEN_WRITE_BUDGET:-4.00}
+      DENDEN_CLAUDE_QUOTA: claude-plan
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
+    # The files of strangers are unpacked here, so nothing may use up the machine.
+    init: true
+    mem_limit: 1500m
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     depends_on:
       server:
         condition: service_healthy

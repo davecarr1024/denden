@@ -306,7 +306,21 @@ view, if there was one.
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
   cap.
-- **No spending by default.** The cap is zero unless I set one.
+- **Monthly budget.** All root tasks also share a budget for each calendar month
+  in UTC, set on the server with `DENDEN_MONTHLY_BUDGET`. A claim of a billed
+  attempt must fit under it too. It counts what running attempts reserved or
+  have already reported, costs reported this month, and the reservations of
+  attempts that ended this month without a report. Such claims take turns across
+  all servers, so two cannot both take the last of it. A task over the budget
+  stays Ready, held by the monthly budget. A server that does not know the
+  budget does not enforce it.
+- **Plan quotas.** An attempt that draws on a plan with a fixed price names it.
+  It bills no money, so the monthly budget leaves it out, although its
+  provider's estimate still counts against the request's cap, as a limit on
+  effort. The server cannot verify this: it believes what the worker says, so
+  the monthly budget is only as firm as the workers' settings.
+- **No spending by default.** The cap is zero unless I set one, and without a
+  monthly budget no billed attempt starts.
 - **Subscription limits.** A subscription has usage limits instead of a price
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on
@@ -436,8 +450,13 @@ then opens the page even on failure. It never upgrades Den.
 
 `scripts/den.sh` builds from a commit, and the old `scripts/home.sh` forwards to it. A
 backup holds the database dump, each table's row count and hash, the commit, and the
-page's address. It stays on this machine. `den.sh` does not start the Claude worker,
-which is behind a Compose profile.
+page's address. It stays on this machine.
+
+**Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
+of a Claude plan in Den's data directory, readable by its owner alone, and starts the
+[writer](#developing-a-change). A backup does not hold it. Each upgrade and restore builds
+that worker's image and starts it again, if the version has one. Whoever may use Docker on
+the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
 
 On [a server](hosting.md), Tailscale passes requests from the owner's devices to Den,
 which still listens only on its own machine. `den.sh` reads the host name that those
@@ -505,7 +524,8 @@ newest commit. `-may-change` names an existing test or another protected file th
 request allows to change.
 
 **Not yet:** nothing publishes or checks a change, so a request waits after the first
-patch. Den does not run a writer, and no real model has written anything yet. A round that what is
+patch. No real model has written anything yet. An upgrade stops a writer in the middle of
+a patch, which is then paid for twice. A round that what is
 left of the cap does not cover is still started, and waits, *held by budget*, instead of
 ending with that reason.
 

@@ -172,7 +172,7 @@ fixes its own failures.
 
 1. The list of [published contract versions](v2.md#compatibility), before one
    changes.
-2. **Den runs a model worker.** It is optional, `den.sh` does not start it today,
+2. *Done:* **Den runs a model worker.** It is optional,
    and the choice survives an upgrade and a restore. Each attempt records the build
    of the worker and the exact model, as far as the program reports it. What a
    model program prints when it fails is cut short and cleaned before it is stored

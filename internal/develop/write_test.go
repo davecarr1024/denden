@@ -99,7 +99,7 @@ func TestAWriterTurnsARequestIntoAPatch(t *testing.T) {
 	root, base, _ := repository(t)
 	e := &editor{script: "echo more >>docs/old.md", title: " Say\n more ", explanation: "Because.\n"}
 
-	task, got, err := run(t, develop.Writer{Editor: e, LocalRepositories: root}, develop.WriteChange, &changev1.WriteChangeRequest{Request: asking(base)})
+	task, got, err := run(t, develop.Writer{Editor: e, Quota: "my-plan", LocalRepositories: root}, develop.WriteChange, &changev1.WriteChangeRequest{Request: asking(base)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +114,8 @@ func TestAWriterTurnsARequestIntoAPatch(t *testing.T) {
 			t.Errorf("the question does not have %s:\n%s", want, e.question)
 		}
 	}
-	if a := task.Attempts[0]; a.Usage.GetMicrodollars() != 10 {
-		t.Errorf("the attempt is %v, want what it cost", a)
+	if a := task.Attempts[0]; a.Usage.GetMicrodollars() != 10 || a.Quota != "my-plan" {
+		t.Errorf("the attempt is %v, want what it cost, and which plan it drew on", a)
 	}
 }
 

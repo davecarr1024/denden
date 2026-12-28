@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,7 +57,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	log := (&servertest.Logs{}).Logger()
 	pool := dbtest.New(t)
 	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
-	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, Human: func(name string) bool { return name == review }})
+	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(name string) bool { return name == review }})
 	s := &site{t: t, tasks: tasks, items: items, views: views}
 	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views}, "scripts/denden", "", log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

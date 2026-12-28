@@ -23,6 +23,8 @@ type Writer struct {
 	Editor model.Editor
 	// Login is what the model signs in with. A patch that holds it is refused.
 	Login string
+	// Quota names the plan that the model draws on, if it bills no money.
+	Quota string
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string
 }
@@ -30,8 +32,8 @@ type Writer struct {
 // Implementations returns what a worker with this writer can do.
 func (w Writer) Implementations() []work.Implementation {
 	return []work.Implementation{
-		work.Implement(WriteChange, w.Editor.Name(), version, w.writeChange).Costing(w.Editor.MaxMicrodollars()),
-		work.Implement(FixChange, w.Editor.Name(), version, w.fixChange).Costing(w.Editor.MaxMicrodollars()),
+		work.Implement(WriteChange, w.Editor.Name(), version, w.writeChange).Costing(w.Editor.MaxMicrodollars()).OnQuota(w.Quota),
+		work.Implement(FixChange, w.Editor.Name(), version, w.fixChange).Costing(w.Editor.MaxMicrodollars()).OnQuota(w.Quota),
 	}
 }
 

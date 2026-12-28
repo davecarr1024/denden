@@ -7,6 +7,7 @@ package tasktest
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -39,6 +40,13 @@ type Scheduler struct {
 	refusal *task.Refusal // what the next command must be refused with, if anything
 }
 
+// MonthlyBudget sets what all trees together may spend in a month. It is as
+// much as can be unless a test says otherwise.
+func (s *Scheduler) MonthlyBudget(microdollars int64) { s.monthly = microdollars }
+
+// SpentElsewhere sets what other trees count against every month's budget.
+func (s *Scheduler) SpentElsewhere(microdollars int64) { s.elsewhere = microdollars }
+
 type world struct {
 	t        T
 	now      time.Time
@@ -46,15 +54,17 @@ type world struct {
 	tasks    []*taskv1.Task
 	views    map[string]*task.View
 	lastView int64
-	workers  int
-	history  []*taskv1.Transition
-	timeline []func() string // Written out only if the test fails.
+	// The month's budget, and what other trees have taken of it.
+	monthly, elsewhere int64
+	workers            int
+	history            []*taskv1.Transition
+	timeline           []func() string // Written out only if the test fails.
 }
 
 // New returns a scheduler for an empty tree.
 func New(t T) *Scheduler {
 	start := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	w := &world{t: t, now: start, started: start, views: map[string]*task.View{}}
+	w := &world{t: t, now: start, started: start, views: map[string]*task.View{}, monthly: math.MaxInt64}
 	t.Cleanup(func() {
 		if t.Failed() {
 			lines := make([]string, len(w.timeline))
@@ -111,11 +121,17 @@ func (s *Scheduler) Claim(id string) *Attempt {
 // ClaimCosting starts an attempt that may cost up to the given amount.
 func (s *Scheduler) ClaimCosting(id string, most int64) *Attempt {
 	s.t.Helper()
+	return s.ClaimOnQuota(id, most, "")
+}
+
+// ClaimOnQuota starts an attempt that draws on a plan and bills no money.
+func (s *Scheduler) ClaimOnQuota(id string, most int64, plan string) *Attempt {
+	s.t.Helper()
 	s.workers++
 	stored := s.Task(id)
 	s.Do(task.Claim{Task: id, Worker: fmt.Sprintf("worker-%d", s.workers), Offer: &taskv1.Offer{
 		Contract: stored.GetContract(), ContractVersion: stored.GetContractVersion(),
-		Implementation: "test", ImplementationVersion: "1", MaxMicrodollars: most,
+		Implementation: "test", ImplementationVersion: "1", MaxMicrodollars: most, Quota: plan,
 	}})
 	return &Attempt{s: &Scheduler{world: s.world}, Lease: &taskv1.Lease{
 		Task: id, Attempt: int32(len(s.Task(id).GetAttempts())),
@@ -235,8 +251,9 @@ func (s *Scheduler) Try(command task.Command) error {
 
 func (s *Scheduler) env() task.Env {
 	return task.Env{
-		Now: s.now, Lease: Lease,
-		Human: func(contract string) bool { return contract == review },
+		Now: s.now, Lease: Lease, MonthlyBudget: s.monthly,
+		SpentElsewhere: func(time.Time) int64 { return s.elsewhere },
+		Human:          func(contract string) bool { return contract == review },
 		FindView: func(contract string, input *anypb.Any) *task.View {
 			return s.views[viewKey(contract, input)]
 		},
@@ -372,18 +389,26 @@ func (d description) String() string {
 }
 
 // withRefusedPrice returns the tasks that a refused command must leave. A claim
-// that is refused for its price, and only that, leaves the lowest such price.
+// that is refused for its price, and only that, leaves the lowest such price,
+// for the cap or for the month.
 func withRefusedPrice(command task.Command, refusal error, before *task.Tree) []*taskv1.Task {
 	tasks := before.Tasks()
 	claim, ok := command.(task.Claim)
-	if !ok || !errors.Is(refusal, task.ErrUnaffordable) {
+	month := errors.Is(refusal, task.ErrOverMonthlyBudget)
+	if !ok || !month && !errors.Is(refusal, task.ErrUnaffordable) {
 		return tasks
 	}
 	for i, t := range tasks {
-		price := claim.Offer.MaxMicrodollars
-		if t.Id == claim.Task && (t.UnaffordableMicrodollars == 0 || price < t.UnaffordableMicrodollars) {
-			tasks[i] = proto.CloneOf(t)
-			tasks[i].UnaffordableMicrodollars = price
+		if t.Id != claim.Task {
+			continue
+		}
+		t = proto.CloneOf(t)
+		field := &t.UnaffordableMicrodollars
+		if month {
+			field = &t.MonthlyHeldMicrodollars
+		}
+		if price := claim.Offer.MaxMicrodollars; *field == 0 || price < *field {
+			*field, tasks[i] = price, t
 		}
 	}
 	return tasks

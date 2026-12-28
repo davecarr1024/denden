@@ -135,8 +135,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		}
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
-		Lease: cfg.Lease,
-		Human: func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
+		MonthlyBudget: cfg.MonthlyBudget,
+		Lease:         cfg.Lease,
+		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
@@ -173,7 +174,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	case "claude":
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
-		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login()}.Implementations()...)
+		worker = work.NewWorker(cfg.Name, tasks, log, develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota}.Implementations()...)
 		worker.Slots = 1
 	case "none":
 		compare, err := comparing(cfg)
@@ -203,7 +204,7 @@ func comparing(cfg config.Worker) ([]work.Implementation, error) {
 	case "rules":
 		by = drift.ByRules()
 	case "claude":
-		by = drift.ByModel(claudeCode(cfg))
+		by = drift.ByModel(claudeCode(cfg)).OnQuota(cfg.ClaudeQuota)
 	default:
 		if cfg.Compare == "none" {
 			return nil, nil

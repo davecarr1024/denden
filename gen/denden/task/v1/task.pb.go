@@ -259,8 +259,13 @@ type Task struct {
 	// is left of the cap. Zero if there is none, if there is enough left again, or
 	// if the task is not ready.
 	UnaffordableMicrodollars int64 `protobuf:"varint,18,opt,name=unaffordable_microdollars,json=unaffordableMicrodollars,proto3" json:"unaffordable_microdollars,omitempty"`
-	unknownFields            protoimpl.UnknownFields
-	sizeCache                protoimpl.SizeCache
+	// The lowest price of an attempt that was refused because it was more than
+	// what is left of the budget that all tasks share for the calendar month.
+	// Zero if there is none, if there is enough left again, or if the task is not
+	// ready.
+	MonthlyHeldMicrodollars int64 `protobuf:"varint,19,opt,name=monthly_held_microdollars,json=monthlyHeldMicrodollars,proto3" json:"monthly_held_microdollars,omitempty"`
+	unknownFields           protoimpl.UnknownFields
+	sizeCache               protoimpl.SizeCache
 }
 
 func (x *Task) Reset() {
@@ -415,6 +420,13 @@ func (x *Task) GetStalled() bool {
 func (x *Task) GetUnaffordableMicrodollars() int64 {
 	if x != nil {
 		return x.UnaffordableMicrodollars
+	}
+	return 0
+}
+
+func (x *Task) GetMonthlyHeldMicrodollars() int64 {
+	if x != nil {
+		return x.MonthlyHeldMicrodollars
 	}
 	return 0
 }
@@ -653,7 +665,10 @@ type Attempt struct {
 	// The names of the models that answered, exactly as their provider reported
 	// them, whatever the outcome and the cost. A name that ends in a date
 	// identifies a snapshot of a model. Any other may be an alias.
-	Models        []string `protobuf:"bytes,16,rep,name=models,proto3" json:"models,omitempty"`
+	Models []string `protobuf:"bytes,16,rep,name=models,proto3" json:"models,omitempty"`
+	// What Offer.quota said when the attempt was claimed. Empty means that the
+	// attempt is billed in money.
+	Quota         string `protobuf:"bytes,17,opt,name=quota,proto3" json:"quota,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -798,6 +813,13 @@ func (x *Attempt) GetModels() []string {
 		return x.Models
 	}
 	return nil
+}
+
+func (x *Attempt) GetQuota() string {
+	if x != nil {
+		return x.Quota
+	}
+	return ""
 }
 
 type Usage struct {
@@ -999,7 +1021,12 @@ type Offer struct {
 	ImplementationVersion string                 `protobuf:"bytes,4,opt,name=implementation_version,json=implementationVersion,proto3" json:"implementation_version,omitempty"`
 	MaxMicrodollars       int64                  `protobuf:"varint,5,opt,name=max_microdollars,json=maxMicrodollars,proto3" json:"max_microdollars,omitempty"`
 	// What Attempt.build records.
-	Build         string `protobuf:"bytes,6,opt,name=build,proto3" json:"build,omitempty"`
+	Build string `protobuf:"bytes,6,opt,name=build,proto3" json:"build,omitempty"`
+	// Names the plan with a fixed price whose limits the attempt draws on, such
+	// as "claude-plan". Such an attempt bills no money, so it does not count
+	// against the monthly budget, although it counts against its request's cap.
+	// Empty means that the attempt is billed.
+	Quota         string `protobuf:"bytes,7,opt,name=quota,proto3" json:"quota,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1072,6 +1099,13 @@ func (x *Offer) GetMaxMicrodollars() int64 {
 func (x *Offer) GetBuild() string {
 	if x != nil {
 		return x.Build
+	}
+	return ""
+}
+
+func (x *Offer) GetQuota() string {
+	if x != nil {
+		return x.Quota
 	}
 	return ""
 }
@@ -1424,7 +1458,7 @@ var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\n" +
-	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x88\x06\n" +
+	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x06\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcontract\x18\x02 \x01(\tR\bcontract\x12)\n" +
@@ -1447,7 +1481,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\fsubmitted_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12)\n" +
 	"\x10cap_microdollars\x18\x10 \x01(\x03R\x0fcapMicrodollars\x12\x18\n" +
 	"\astalled\x18\x11 \x01(\bR\astalled\x12;\n" +
-	"\x19unaffordable_microdollars\x18\x12 \x01(\x03R\x18unaffordableMicrodollars\"3\n" +
+	"\x19unaffordable_microdollars\x18\x12 \x01(\x03R\x18unaffordableMicrodollars\x12:\n" +
+	"\x19monthly_held_microdollars\x18\x13 \x01(\x03R\x17monthlyHeldMicrodollars\"3\n" +
 	"\aBinding\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\"t\n" +
@@ -1458,7 +1493,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xb4\x05\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xca\x05\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1478,7 +1513,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\fretired_view\x18\r \x01(\x03R\vretiredView\x12\x14\n" +
 	"\x05build\x18\x0e \x01(\tR\x05build\x12F\n" +
 	"\x11usage_reported_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x0fusageReportedAt\x12\x16\n" +
-	"\x06models\x18\x10 \x03(\tR\x06models\"s\n" +
+	"\x06models\x18\x10 \x03(\tR\x06models\x12\x14\n" +
+	"\x05quota\x18\x11 \x01(\tR\x05quota\"s\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
@@ -1492,14 +1528,15 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x03why\x18\x05 \x01(\tR\x03why\"5\n" +
 	"\x05Lease\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x12\x18\n" +
-	"\aattempt\x18\x02 \x01(\x05R\aattempt\"\xee\x01\n" +
+	"\aattempt\x18\x02 \x01(\x05R\aattempt\"\x84\x02\n" +
 	"\x05Offer\x12\x1a\n" +
 	"\bcontract\x18\x01 \x01(\tR\bcontract\x12)\n" +
 	"\x10contract_version\x18\x02 \x01(\x05R\x0fcontractVersion\x12&\n" +
 	"\x0eimplementation\x18\x03 \x01(\tR\x0eimplementation\x125\n" +
 	"\x16implementation_version\x18\x04 \x01(\tR\x15implementationVersion\x12)\n" +
 	"\x10max_microdollars\x18\x05 \x01(\x03R\x0fmaxMicrodollars\x12\x14\n" +
-	"\x05build\x18\x06 \x01(\tR\x05build\"\xa1\x02\n" +
+	"\x05build\x18\x06 \x01(\tR\x05build\x12\x14\n" +
+	"\x05quota\x18\a \x01(\tR\x05quota\"\xa1\x02\n" +
 	"\rSubmitRequest\x12+\n" +
 	"\x05owner\x18\x01 \x01(\v2\x15.denden.task.v1.LeaseR\x05owner\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1a\n" +

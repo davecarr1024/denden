@@ -47,6 +47,23 @@ that is an `e2-medium` in a region near you:
    To get a terminal afterwards, run `ssh USER@den` from one of your devices:
    [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) signs you in.
 
+## Let Den Write Changes
+
+Den can write changes to code with your Claude plan, which bills nothing extra. In a
+terminal on the server:
+
+```sh
+denden/scripts/den.sh login claude
+```
+
+It prints a link. Open it on any device, sign in to Claude, and paste the code that you
+get. Claude Code then prints a token, which you paste once more. Copy it without a line
+break. It stays on the server, readable by your user alone, and only the worker that
+writes gets it. That worker comes back after every deployment. To stop it, run
+`denden/scripts/den.sh logout claude`.
+
+Without a monthly budget, Den can use the plan and spend no money.
+
 ## Deployments
 
 Every five minutes the server looks at `main`. It deploys a new commit once GitHub's

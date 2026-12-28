@@ -92,6 +92,14 @@ func TestLoadRejects(t *testing.T) {
 			"lease that is too short", map[string]string{config.DatabaseURL: "postgres://env", config.Lease: "99ms"},
 			`DENDEN_LEASE must be a duration of at least 100ms, not "99ms"`,
 		},
+		{
+			"monthly budget that is not a number", map[string]string{config.DatabaseURL: "postgres://env", config.MonthlyBudget: "$60"},
+			`DENDEN_MONTHLY_BUDGET must be a number of dollars from 0 to 1000000, not "$60"`,
+		},
+		{
+			"monthly budget below nothing", map[string]string{config.DatabaseURL: "postgres://env", config.MonthlyBudget: "-1"},
+			`DENDEN_MONTHLY_BUDGET must be a number of dollars`,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -131,8 +139,8 @@ func TestLoadWorker(t *testing.T) {
 		},
 		{
 			"chosen name",
-			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann"},
-			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", Write: "none", ClaudeModel: "sonnet", ClaudeBudget: 500_000},
+			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann", config.ClaudeQuota: "claude-plan"},
+			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", Write: "none", ClaudeModel: "sonnet", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan"},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -166,5 +174,15 @@ func TestAddressHidesSecrets(t *testing.T) {
 	}
 	if got, want := worker.Address(), "https://server:8080"; got != want {
 		t.Errorf("address is %q, want %q", got, want)
+	}
+}
+
+func TestTheMonthlyBudgetIsInDollars(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]int64{"": 0, "0": 0, "60": 60_000_000, "0.25": 250_000} {
+		got, err := config.Load(env(map[string]string{config.DatabaseURL: "postgres://env", config.MonthlyBudget: text}))
+		if err != nil || got.MonthlyBudget != want {
+			t.Errorf("%q allows %d, %v; want %d", text, got.MonthlyBudget, err, want)
+		}
 	}
 }

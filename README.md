@@ -57,6 +57,9 @@ scripts/den.sh up               # start it, or upgrade it to the newest main
 scripts/den.sh backup           # store everything in it, and print where
 scripts/den.sh check            # prove that the newest backup can be restored
 scripts/den.sh restore BACKUP   # make Den what it was, or a new Den
+scripts/den.sh login claude     # let Den write changes with your Claude plan
+scripts/den.sh logout claude    # stop that, and forget the login
+scripts/den.sh budget DOLLARS   # what Den may spend in a month, plans aside
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless
@@ -97,7 +100,8 @@ Code instead, using your own subscription, make a token and start its worker:
 
 ```sh
 export CLAUDE_CODE_OAUTH_TOKEN=...     # from: claude setup-token
-DENDEN_COMPARE=none docker compose --profile claude up --build --detach --wait
+DENDEN_CLAUDE_QUOTA=claude-plan DENDEN_COMPARE=none \
+  docker compose --profile claude up --build --detach --wait
 scripts/denden drift -cap 1 davecarr1024/davecarr1024 davecarr1024/go_forth
 ```
 
@@ -105,6 +109,11 @@ scripts/denden drift -cap 1 davecarr1024/davecarr1024 davecarr1024/go_forth
 would take the request past it, so without it the comparison waits. One answer
 can still cost more than was set aside for it: the
 [design](docs/design.md#first-model-provider) says how firm the cap is.
+
+`DENDEN_CLAUDE_QUOTA` says that the answers draw on a plan with a fixed price.
+Leave it out if the token is billed for each use. Nothing billed starts without
+`DENDEN_MONTHLY_BUDGET`, set where the server starts: the most in dollars that
+all requests together may spend in a calendar month.
 
 Denden does not compare the same claims and facts twice, whoever compared them
 first. To ask Claude about something that the rules have already compared, retire
