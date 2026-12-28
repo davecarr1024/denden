@@ -57,6 +57,13 @@ func TestAllowedPaths(t *testing.T) {
 	}
 }
 
+func TestGuardedCannotBeUsedToChangeWhatIsRefused(t *testing.T) {
+	folders := Guarded()
+	name := folders[0] + "new.go"
+	folders[0] = "elsewhere/"
+	refused(t, checkWritable(name, false, nil), name, "names it")
+}
+
 func TestAllowedRefusesNewTestSetup(t *testing.T) {
 	const plain = "package a\n\nfunc (x) init() {}\n\nfunc TestA() {}\n"
 	allow := Allowed([]string{"internal/a/a_test.go"})

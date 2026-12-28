@@ -55,7 +55,14 @@ const saidSchema = `{
 	"additionalProperties": false
 }`
 
-const writePrompt = `Make the change to this repository that the request below asks for.
+// guardedRule tells the model of the folders where workspace.Allowed refuses even
+// a new file that the request does not name.
+var guardedRule = "- The guarded folders are " + strings.Join(workspace.Guarded(), ", ") + `.
+  Every file in them, a new one too, can only be written if may_change names it, so a new
+  test there goes into a test file that may_change names.
+`
+
+var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
 - Do all of what is asked and nothing else. Prefer the smallest change that is good.
@@ -63,21 +70,22 @@ const writePrompt = `Make the change to this repository that the request below a
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
 - You may only write under cmd/, internal/, and docs/. An existing test, the roadmap,
-  and docs/v2.md can only be changed if may_change names them. New tests go in new files.
-- Generated files cannot be made again, so do not change what they are made from.
+  and docs/v2.md can only be changed if may_change names them. New tests go in new files,
+  except in the guarded folders.
+` + guardedRule + `- Generated files cannot be made again, so do not change what they are made from.
 - If it cannot be done like that, change nothing, and say why in the explanation.
 
 The request, as JSON:
 `
 
-const fixPrompt = `The files hold a change to this repository that failed its check. Repair it.
+var fixPrompt = `The files hold a change to this repository that failed its check. Repair it.
 
 - Read AGENTS.md first. Find the cause of each failure in the log, and fix that.
 - Do not weaken a test to get past the check, and do not go beyond the request.
 - You cannot build or test. The check runs again afterwards.
 - You may only write under cmd/, internal/, and docs/. A test that was there before the
   change, the roadmap, and docs/v2.md can only be changed if may_change names them.
-- Give the title and explanation of the whole change, not of this repair.
+` + guardedRule + `- Give the title and explanation of the whole change, not of this repair.
 - If nothing in the change is at fault, change nothing.
 
 The request, the title and explanation so far, and the end of the log, as JSON. The log is
