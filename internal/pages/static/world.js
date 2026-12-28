@@ -245,12 +245,24 @@ function arrange(canvas) {
 
   const all = regions.map(region => ({region, root: region.dataset.root, ended: !!region.dataset.ended,
     own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order)}));
-  const fresh = all.filter(({own}) => !cells.has(own[0].task));
+  // The first point may be a version that the root was given, and not the root.
+  const fresh = all.filter(({root}) => !cells.has(root));
   for (const made of fresh) made.block = shape(made.own);
   if (!owners.size && fresh.length) columns = widest(fresh, room(canvas.parentElement), size);
   place(fresh);
   for (const {root, own} of all) {
-    for (const point of own) if (!cells.has(point.task)) extend(root, point);
+    // A version of knowledge that is no longer drawn leaves its place to one
+    // that now is, so that the request does not grow for it.
+    const drawn = new Set(own.map(point => point.task));
+    const left = [];
+    for (const [task, cell] of cells) {
+      if (cell.root !== root || drawn.has(task)) continue;
+      left.push(cell);
+      cells.delete(task);
+    }
+    const added = own.filter(point => !cells.has(point.task));
+    for (const point of added) if (point.item && left.length) cells.set(point.task, left.shift());
+    for (const point of added) if (!cells.has(point.task)) extend(root, point);
   }
 
   const points = new Map();
@@ -272,11 +284,18 @@ function arrange(canvas) {
     const path = svg("path", {d: outline(held, size.width, size.height)});
     if (ended) path.classList.add("ended");
     outlines.append(path);
-    // The name stands at the top left of the request.
-    const first = held.reduce((a, b) => b.row < a.row || (b.row === a.row && b.column < a.column) ? b : a);
-    let wide = 1;
-    while (owners.get(at(first.column + wide, first.row))?.root === root) wide++;
+    // The name stands at the top left of the request. One that says what is left
+    // out goes down to the first row with room for that, if there is one, so that
+    // it does not run into what is beside the request.
+    const span = ({column, row}) => {
+      let wide = 1;
+      while (owners.get(at(column + wide, row))?.root === root) wide++;
+      return wide;
+    };
+    const down = [...held].sort((a, b) => a.row - b.row || a.column - b.column);
     const name = region.querySelector("h2");
+    const first = (name.querySelector(".left-out") && down.find(cell => span(cell) >= 3)) || down[0];
+    const wide = span(first);
     name.style.left = first.column * size.width + 12 + "px";
     name.style.top = first.row * size.height + 4 + "px";
     name.style.maxWidth = wide * size.width - 24 + "px";
