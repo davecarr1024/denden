@@ -280,6 +280,27 @@ func (h *home) expectCommit(commit string) {
 	}
 }
 
+// expectNames asks for the overview under each host name, as a proxy that passes
+// the name on would.
+func (h *home) expectNames(want map[string]int) {
+	h.t.Helper()
+	for name, status := range want {
+		request, err := http.NewRequestWithContext(h.t.Context(), http.MethodGet, "http://localhost:"+h.port+"/", nil)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		request.Host = name
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != status {
+			h.t.Errorf("asked for as %s, Den answered %d, want %d", name, response.StatusCode, status)
+		}
+	}
+}
+
 // Starting a Den takes long, so two of them go through everything: one that is
 // upgraded, and one made from its backup, whose upgrades all fail on the copy.
 func TestDenKeepsEverything(t *testing.T) {
@@ -288,9 +309,17 @@ func TestDenKeepsEverything(t *testing.T) {
 	first := strings.TrimSpace(run(t, source, nil, "git", "rev-parse", "HEAD"))
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
+	// As scripts/host.sh does for a Den behind a proxy.
+	if err := os.MkdirAll(filepath.Join(h.dir, "home"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if out := h.script("up", first); !strings.Contains(out, "http://localhost:"+h.port) {
 		t.Errorf("up does not say where Den is:\n%s", out)
 	}
+	h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
 	h.ask("asked")
 	// Restart the server while the database and worker keep running.
 	// The stored question must still be there when the server is ready.

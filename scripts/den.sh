@@ -32,6 +32,7 @@ program="${DENDEN_HOME_PROGRAM:-$HOME/.local/bin/denden}"
 #   replaced     the same, while that is not finished yet
 #   back         the backup to go back to, until Den has started with its new volume
 #   after        what the new volume held when Den changed to it, in short
+#   public-name  if Den is behind a proxy, the host name that browsers use there
 #   unfinished   a volume that was never Den's, and can be removed
 #   versions/    the Compose file of each commit
 #   backups/     each with the database, its contents in short, and settings
@@ -77,6 +78,8 @@ read_current() {
   read -r home_commit home_volume <"$dir/current" && [ -n "$home_volume" ] || { say "$dir/current is damaged"; return 1; }
 }
 read_current || exit 1
+public_name=""
+[ ! -e "$dir/public-name" ] || public_name="$(cat "$dir/public-name")"
 rm -rf "$dir"/partial.* # Backups that were cut short.
 copy_commit="" copy_volume=""
 prepared="" # What the copy holds once it is up to date, in short.
@@ -89,7 +92,7 @@ compose() {
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' compose "$project" "$home_commit" "$@"
+    DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" compose "$project" "$home_commit" "$@"
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \

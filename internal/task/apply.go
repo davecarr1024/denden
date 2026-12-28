@@ -438,7 +438,6 @@ func (c Finish) apply(s *step) error {
 		}
 		return err
 	}
-	attempt.Models = boundedNames(r.Models) // Kept only if the result is accepted.
 	switch result := r.Result.(type) {
 	case *taskv1.FinishRequest_Value:
 		promised, err := contractOf(task)
@@ -492,7 +491,8 @@ func (c Finish) apply(s *step) error {
 	default:
 		return refuse(Invalid, "finishing needs a result")
 	}
-	attempt.FinishedBy = fingerprint(r)
+	// Only here, because a refused result must leave no trace.
+	attempt.Models, attempt.FinishedBy = boundedNames(r.Models), fingerprint(r)
 	return nil
 }
 

@@ -28,6 +28,7 @@ type tab struct{ Name, Path, Title string }
 
 var tabs = []tab{
 	{"overview", "/", "Overview"},
+	{"world", "/world", "World"},
 	{"tasks", "/tasks", "Tasks"},
 	{"execution", "/execution", "Execution"},
 	{"knowledge", "/knowledge", "Knowledge"},
@@ -37,9 +38,10 @@ var tabs = []tab{
 // stats are the numbers at the top of the overview. The first five are about the
 // open requests.
 type stats struct {
-	Requests, Running, Waiting, Asking int
-	Committed                          int64
-	Items, Views                       int
+	Requests int
+	counts
+	Committed    int64
+	Items, Views int
 }
 
 // stat is one of them, with the page that shows what it counts.
@@ -48,16 +50,7 @@ type stat struct{ Name, Value, Path string }
 func (s *stats) add(r request) {
 	s.Requests++
 	s.Committed += r.Committed
-	for _, n := range r.All {
-		switch n.Sign.Look {
-		case "lit":
-			s.Running++
-		case "dim":
-			s.Waiting++
-		case "asks":
-			s.Asking++
-		}
-	}
+	s.counts.add(r.counts)
 }
 
 // Rows returns the numbers in the order in which they are shown.

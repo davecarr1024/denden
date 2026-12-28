@@ -135,12 +135,12 @@ func TestLoadWorker(t *testing.T) {
 		{
 			"named after its host",
 			map[string]string{config.ServerURL: "http://server:8080"},
-			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000},
+			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80},
 		},
 		{
 			"chosen name",
 			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann", config.ClaudeQuota: "claude-plan"},
-			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan"},
+			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan", CodexPlanCeiling: 80},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -183,6 +183,18 @@ func TestTheMonthlyBudgetIsInDollars(t *testing.T) {
 		got, err := config.Load(env(map[string]string{config.DatabaseURL: "postgres://env", config.MonthlyBudget: text}))
 		if err != nil || got.MonthlyBudget != want {
 			t.Errorf("%q allows %d, %v; want %d", text, got.MonthlyBudget, err, want)
+		}
+	}
+}
+
+func TestTheCodexPlanCeilingStaysUnderItsMost(t *testing.T) {
+	t.Parallel()
+	for value, want := range map[string]int{"": 80, "1": 1, "90": 90, "91": 0, "0": 0, "-5": 0, "80%": 0, "lots": 0} {
+		worker, err := config.LoadWorker(env(map[string]string{
+			config.ServerURL: "http://server", config.CodexPlanCeiling: value,
+		}))
+		if worker.CodexPlanCeiling != want || (err == nil) != (want != 0) {
+			t.Errorf("a ceiling of %q is %d, %v; want %d", value, worker.CodexPlanCeiling, err, want)
 		}
 	}
 }

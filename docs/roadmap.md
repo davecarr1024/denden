@@ -38,6 +38,21 @@ landing. More reviewers, many known cases, and rules for rounds grow after the
 loop works. This takes in the writing half of V3, because reviewing by hand is
 what slows Denden down most.
 
+**Low cost is a goal of the whole project,** for models and for machines: the least
+that gives a result I accept, by planning well and by running only what is needed.
+It must not slow the first loop. It is built in this order:
+
+1. *From the start:* every attempt records its model, tokens, and cost, and caps
+   hold for each request and each month. Later choices rest on these records.
+2. *Milestones 2 to 4:* failed checks are fixed before a review is paid for, and
+   the smallest model that passes the known cases is preferred.
+3. *Milestone 6:* reports show the cost of an accepted change, counting failed and
+   repeated work.
+4. *V3:* budgets across requests decide what starts. Workers run only while there is
+   work for them.
+5. *V5 and V6:* Denden proposes cheaper implementations and proves them on the known
+   cases, then chooses among them by itself.
+
 **Until a milestone takes a duty over,** whoever coordinates development does it
 by hand, through the public API and command line like anyone else. The
 [delivery rules](../AGENTS.md#delivery) hold for every change.
@@ -109,14 +124,18 @@ It needs only the pages and the public API, so it is built beside everything els
 
 1. **Done:** [tables](design.md#watching) of tasks, execution, knowledge, and views, and
    counts on the overview. They come first because they show everything soonest.
-2. A stable region for each root request, with its tasks inside, distinct shapes
+2. **Done:** a stable region for each root request, with its tasks inside, distinct shapes
    and states, and different lines for ownership, inputs, and handoffs.
-3. A pulse for each change that was observed, and none for anything else.
-4. An inspector: what the selected thing is, what changed when and why, what can
+3. **Done:** a pulse for each change that was observed, and none for anything else.
+4. **Done:** an inspector: what the selected thing is, what changed when and why, what can
    end its wait, and links to its page and to the command that answers a question.
 
-The overview makes one list call for each root request today. The map must not
-make that worse.
+5. Knowledge on the map: the items that tasks wrote, and the tasks that take them in.
+   Writes are recorded in what `Remember` returns. Reads are not recorded yet.
+6. The retrospective and update.
+
+The overview makes one list call for each root request today, and the map as many.
+It must not get worse.
 
 *Proof:*
 
@@ -146,22 +165,27 @@ fixes its own failures.
    of the worker and the exact model, as far as the program reports it. What a
    model program prints when it fails is cut short and cleaned before it is stored
    or logged.
-3. **Protect the authority:** the [worker secret](v2.md#one-secret-for-workers), the
-   model process as another user than its worker, and one dedicated writing worker
-   with one slot.
-4. **Denden's GitHub login:** a private GitHub App for this repository only. Before
+3. **Denden's GitHub login:** a private GitHub App for this repository only. Before
    Den gets its key, a trial shows that the App can neither push to `main` nor
    merge a pull request, and cannot change a workflow file.
-5. [`WriteChange`, `PublishChange`, and `CheckChange`](v2.md#writing-and-publishing):
+4. [`WriteChange`, `PublishChange`, and `CheckChange`](v2.md#writing-and-publishing):
    a model without a shell returns a patch, which is published to a check-only
-   branch, and GitHub checks it. A command `change check` does the same for any
-   commit, and `submit.sh` reuses a successful check of the exact head.
-6. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
+   branch, and GitHub checks it. Writing and publishing are separate workers, so
+   the model's worker never holds the key to GitHub. Denden opens the pull request.
+   A command `change check` does the same for any commit, and `submit.sh` reuses a
+   successful check of the exact head.
+5. [The loop](v2.md#the-loop), `DevelopChange`, driven by `CloseRound` and
    `NextStep`: a failed check returns its bounded, cleaned log to `FixFindings` as
    a blocking item, without paying for a review, and counts against the same cap
    and round limit.
+6. **A cap for each month** over all requests, which the server enforces before a
+   paid attempt starts. It comes before the first paid run.
+7. **Protect the authority:** the [worker secret](v2.md#one-secret-for-workers), the
+   model process as another user than its worker, and one dedicated writing worker
+   with one slot. The slot comes with step 4. The rest follows the first real
+   change, because until then only a person lands anything.
 
-The coordinator opens the pull request, gets it reviewed, and lands it.
+The coordinator gets the pull request reviewed, and lands it.
 
 *Proof:*
 
@@ -216,9 +240,13 @@ by hand, and then joins the loop. It is built beside milestone 2.
 that is [ready](v2.md#ready) for my decision.
 
 **Result:** the [loop](v2.md#the-loop) reviews each checked head and fixes what
-matters. A second provider reviews. Denden opens the pull request, describes it
+matters. A second provider reviews. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`. The rounds show on the
 task page and in the world. The known cases grow from real findings.
+
+**Brought forward,** for my ChatGPT plan: Codex [can already be
+asked](design.md#first-model-provider), and stops at a ceiling of the plan. No
+worker asks it yet.
 
 *Proof:*
 

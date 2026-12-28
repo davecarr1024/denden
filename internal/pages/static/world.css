@@ -1,0 +1,148 @@
+.world { --wire: #69728a; --input: #006d85; --handoff: #935325; --view: #5b4a9c; --ink: #2f3546; overflow-wrap: anywhere; }
+.map-title { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1.25rem; margin: 1rem 0; }
+.map-title h1 { font-size: 1.6rem; margin: 0; letter-spacing: -.04em; }
+.map-title p { margin: 0; }
+.feed { font-weight: 700; padding: .1rem .6rem; border: 1px solid currentColor; border-radius: 1rem; font-size: .85rem; }
+.fresh { color: var(--good); }
+.stale, .old .fresh { display: none; }
+.old .stale { display: inline; color: var(--bad); }
+/* The world takes the whole window. */
+body:has(.world) { max-width: none; }
+.map-layout { position: relative; }
+.map, .map-layout aside { border: 1px solid #ccc6be; background: var(--wall); }
+.map { position: relative; }
+.map-layout aside { position: absolute; top: .6rem; right: .6rem; z-index: 3; width: 19rem; max-height: calc(100% - 1.2rem); overflow: auto; border-radius: .6rem; box-shadow: 0 4px 18px #2925261f; background: #fffefaf2; }
+.map-layout.closed aside, [data-panel="open"] { display: none; }
+.map-layout.closed [data-panel="open"] { display: inline-block; }
+.map-layout aside h2 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: .5rem 1rem; border-bottom: 1px solid var(--edge); font-size: .9rem; }
+.map-layout aside h2 a { font-size: 1.3rem; text-decoration: none; padding: 0 .4rem; }
+.zoom { position: absolute; z-index: 2; top: .6rem; left: .6rem; display: flex; gap: .4rem; margin: 0; }
+.zoom a { min-width: 2.2rem; padding: .2rem .6rem; text-align: center; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
+.viewport { overflow: auto; padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
+.canvas { position: relative; }
+.outlines, .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }
+.outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
+.region h2 { position: absolute; z-index: 1; display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
+.region h2 a { overflow: hidden; text-overflow: ellipsis; }
+.region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
+.region.alone h2 { width: 1px; height: 1px; opacity: 0; }
+.region[data-ended] .point { filter: saturate(.45); opacity: .75; }
+.region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; opacity: 1; }
+.wires a { color: var(--wire); cursor: pointer; }
+.wires path { stroke: currentColor; stroke-width: 2; fill: none; }
+.wires .hit { stroke: transparent; pointer-events: stroke; }
+.wires .head { fill: currentColor; stroke: none; }
+.wires .input { color: var(--input); }
+.wires .input path:not(.head) { stroke-dasharray: 7 5; }
+.wires .handoff { color: var(--handoff); }
+.wires .handoff path { stroke-width: 5; }
+.wires .reuse { color: var(--view); }
+.wires .reuse path { stroke-dasharray: 2 3; }
+.wires .hit { stroke-dasharray: none !important; stroke-width: 14 !important; }
+.wires .waiting { opacity: .45; }
+.wires .implied { opacity: .2; }
+.wires :is(a:hover, a:focus-visible, .chosen, .held, .changed), .wires a:has(.pulse) { opacity: 1; }
+.wires :is(a:hover, a:focus-visible, .chosen, .changed) path:not(.hit, .head) { stroke-width: 3.5; }
+.wires .held { color: var(--asks); }
+.wires .held path:not(.hit, .head) { stroke-width: 4; }
+
+/* A point of light and what trails it. */
+.pulse, .trail { fill: #fffbe0; animation: transmit 1.15s ease-in-out both; pointer-events: none; }
+.pulse { stroke: currentColor; stroke-width: 2.5px; filter: drop-shadow(0 0 5px currentColor) drop-shadow(0 0 9px #ffd45c); }
+.trail { fill: currentColor; }
+@keyframes transmit { 0% { offset-distance: 0%; opacity: 0; } 8%, 85% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+.point.received .halo { animation: received 1.4s ease-out; }
+@keyframes received { 20% { filter: drop-shadow(0 0 7px #f0b800) drop-shadow(0 0 12px #f0b800); } }
+/* With less motion, what has changed since the last reading stays marked. */
+.point.changed .halo { filter: drop-shadow(0 0 4px #b08000) drop-shadow(0 0 3px #b08000); }
+
+/* A running task breathes, slowly, while its lease holds and the page is live. */
+.lit .halo { position: relative; }
+.lit .halo::after { content: ""; position: absolute; inset: -5px; border: 2px solid var(--lit); border-radius: 50%; opacity: .35; }
+body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .05; transform: scale(1.2); } }
+.old .lit .halo::after { display: none; }
+@media (prefers-reduced-motion: reduce) { body:not(.old) .lit .halo::after { animation: none; } }
+
+/* A shape for each state, so that none depends on color. */
+.shape { --line: #595e69; --fill: #ecece8; position: relative; display: grid; place-items: center; width: 46px; height: 46px; margin: auto; background: var(--line); clip-path: circle(50%); color: var(--ink); font: bold 22px/1 system-ui; font-style: normal; }
+.shape::before { content: ""; position: absolute; inset: 3px; background: var(--fill); clip-path: inherit; }
+.shape b { position: relative; }
+.shape[data-look="lit"] { --line: var(--lit); --fill: #bef3ef; }
+.shape[data-look="asks"] { --line: var(--asks); --fill: var(--asks-soft); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.shape[data-look="dim"] { clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+.shape[data-look="passed"] { --line: #715096; --fill: #eee1ff; clip-path: polygon(0 12%, 65% 12%, 100% 50%, 65% 88%, 0 88%); }
+.shape[data-look="succeeded"] { --line: var(--good); --fill: #dcf1d6; clip-path: inset(3% round 26%); }
+.shape[data-look="failed"] { --line: var(--bad); --fill: #fddcce; clip-path: polygon(20% 0, 50% 25%, 80% 0, 100% 20%, 75% 50%, 100% 80%, 80% 100%, 50% 75%, 20% 100%, 0 80%, 25% 50%, 0 20%); }
+.shape[data-look="cancelled"] { clip-path: inset(8%); }
+.shape[data-look="view"], .hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
+.shape[data-look="view"] { --line: var(--view); --fill: #e7e0ff; }
+.old .point .shape { --line: var(--quiet); --fill: var(--wall); color: var(--quiet); }
+.hex { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 30px; background: var(--view); color: white; font: bold 11px system-ui; text-decoration: none; }
+.old .hex { background: var(--quiet); }
+
+.point.placed { position: absolute; z-index: 1; width: 112px; transform: translate(-50%, -23px); text-align: center; pointer-events: none; }
+.select { display: block; text-decoration: none; }
+.point .select > * { pointer-events: auto; }
+.point strong, .point .sign { display: block; margin: 3px auto 0; width: fit-content; max-width: 100%; background: #f8f9eedd; line-height: 1.15; font-size: .8rem; }
+.point strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.point .sign { font-size: .7rem; margin-top: 0; }
+.lit .select .sign { color: var(--lit); }
+.asks .select .sign { color: var(--asks); }
+/* The halo is around the shape, because a clipped shape would clip its own. */
+.halo { display: block; width: fit-content; margin: auto; }
+.chosen .halo, .select:hover .halo { filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 2px var(--ink)); }
+.held .halo { filter: drop-shadow(0 0 4px var(--asks)) drop-shadow(0 0 3px var(--asks)); }
+.chosen .select strong { background: var(--ink); color: white; border-radius: .2rem; padding: 0 .25rem; }
+.held .select strong { background: var(--asks-soft); border-radius: .2rem; padding: 0 .25rem; }
+/* Old facts give no color of their own, also to what a question holds up. */
+.old .point .select .sign { color: var(--quiet); }
+.old .held .halo { filter: none; }
+.old .held .select strong { background: #f8f9ee; }
+.old .wires .held { color: var(--wire); }
+.world :focus-visible { outline: 3px solid #004aa0; }
+/* A clipped shape would clip its own outline. */
+.hex:focus-visible { filter: drop-shadow(0 0 3px #004aa0); }
+
+.key { position: absolute; z-index: 2; left: .6rem; bottom: .6rem; max-width: min(34rem, calc(100% - 1.2rem)); background: var(--wall); border: 1px solid var(--edge); border-radius: .4rem; font-size: .75rem; }
+.key summary { padding: .2rem .6rem; cursor: pointer; font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: .3rem .8rem; margin: 0; padding: .4rem .6rem .6rem; list-style: none; border-top: 1px solid var(--edge); }
+.legend li { display: flex; align-items: center; gap: .35rem; }
+.legend .shape { width: 18px; height: 18px; margin: 0; font-size: 10px; }
+.legend .shape::before { inset: 2px; }
+.line { display: inline-block; width: 1.6rem; border-top: 2px solid var(--wire); }
+.line.input { border-top: 2px dashed var(--input); }
+.line.handoff { border-top: 5px solid var(--handoff); }
+.line.reuse { border-top: 3px dotted var(--view); }
+
+#inspect { padding: .8rem 1rem; font-size: .9rem; }
+#inspect h3 { margin: 0; font-size: 1.05rem; }
+#inspect p { margin: .4rem 0; }
+#inspect h4 { margin: .9rem 0 .4rem; }
+#inspect [role="button"] { display: inline-block; margin: .18rem .3rem .18rem 0; padding: .25rem .45rem; background: var(--paper); border: 1px solid var(--edge); color: #173c66; text-decoration: none; }
+#inspect [role="button"]:hover { text-decoration: underline; }
+.details, .answer { display: inline-block; font-weight: 650; color: #174767; margin-top: .3rem; }
+.answer { color: var(--asks); }
+.guide { font-size: .85rem; color: var(--quiet); }
+
+.far .point .sign { display: none; }
+.far .point strong { font-size: 1.35rem; }
+.far .region h2 { font-size: 1.4rem; }
+.far .region .counts { display: none; }
+
+.compact .point.placed { width: 86px; transform: translate(-50%, -19px); }
+.compact .shape { width: 38px; height: 38px; font-size: 17px; }
+.compact .point strong { font-size: 11px; }
+.compact .point .sign { font-size: 10px; }
+.compact .hex { width: 26px; height: 23px; font-size: 10px; }
+
+/* On a narrow screen the inspector and the legend stand below the map. */
+@media (max-width: 49.99rem) {
+  .map-layout aside { position: static; width: auto; max-height: none; margin-top: 1rem; box-shadow: none; }
+  .map-layout.closed aside { display: block; }
+  [data-panel] { display: none !important; }
+  .viewport { height: 56vh; min-height: 0; }
+  .key { position: static; max-width: none; border: 0; border-top: 1px solid var(--edge); }
+  .map-title h1 { font-size: 1.35rem; }
+}
