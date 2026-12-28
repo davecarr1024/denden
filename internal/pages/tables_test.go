@@ -183,7 +183,7 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 			Landing: &changev1.Landing{Reasons: []string{"a guarded file", "main moved"}},
 			Reviewed: &changev1.Reviewed{
 				Findings: findings(minor, should, minor, minor, reviewv1.Rank_RANK_BLOCKING, reviewv1.Rank_RANK_UNSPECIFIED),
-				Skipped:  "no quota",
+				Skipped:  "no quota\n\ntoo large\n",
 			},
 		}),
 		developed(t, "repair", "Mend", &changev1.Developed{
@@ -221,13 +221,13 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 		"open": {
 			">" + strings.Repeat("é", 100) + "…</a>",
 			cell(`pull request <a href="https://github.com/a/b/pull/8">#8</a><br>a guarded file<br>main moved`), cell("3"),
-			cell("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; no quota"),
+			cell("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; review skipped: no quota; review skipped: too large"),
 		},
 		"repair": {
 			cell(`pull request <a href="https://github.com/a/b/pull/10">#10</a><br>held<br>a repair failed: no &lt;fix&gt;[U&#43;001B]`),
 			cell("at least 2"),
 		},
-		"unseen":  {cell("no &lt;review&gt;[U&#43;001B]")},
+		"unseen":  {cell("review skipped: no &lt;review&gt;[U&#43;001B]")},
 		"limit":   {cell("stopped: the last round that was allowed still failed the check"), cell("4"), cell("not reviewed")},
 		"same":    {cell("stopped: the fix of a failed check changed nothing")},
 		"newer":   {cell("stopped: for a reason that this program does not know")},
