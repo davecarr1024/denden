@@ -321,7 +321,7 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
-- **Files of a repository.** `internal/workspace`, fetches
+- **Files of a repository.** `internal/workspace` fetches
   exact commits without a credential and treats what they hold as hostile. An
   editor starts from the files of a head commit and only ever yields a patch
   against the base, which holds all that the head and the editor changed. The
