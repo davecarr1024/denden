@@ -363,6 +363,8 @@ type taskPage struct {
 	Input  string
 	Value  string
 	Answer string
+	// Paged says that the question has a page on which it can be answered too.
+	Paged  bool
 	Events []*taskv1.Transition
 }
 
@@ -391,6 +393,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 	}
 	if shown.Sign.Look == "asks" {
 		content.Answer = fmt.Sprintf("%s answer %s '{...}'   # %s", p.command, id, show.AnswerForm(shown.Task))
+		_, content.Paged = questionOf(shown.Task)
 	}
 	for _, change := range history.Msg.Transitions {
 		if change.At.AsTime().After(listed.ReadAt.AsTime()) {
