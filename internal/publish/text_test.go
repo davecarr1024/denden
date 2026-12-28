@@ -1,6 +1,7 @@
 package publish
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -31,12 +32,13 @@ func TestTextFromOutsideIsMadeSafe(t *testing.T) {
 func TestWhatReviewersFoundIsMadeSafe(t *testing.T) {
 	const heading = "\n## What the reviewers found\n\n"
 	in := &changev1.OpenChangeRequest{Review: "a/review", SecondOpinion: "a/second@"}
+	long := slices.Repeat([]*reviewv1.Finding{{Problem: strings.Repeat("a", maxText)}}, 3)
 	found := []*reviewv1.Finding{
 		{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "a.go", Problem: "ask @owner\n## about ghp_abcdefgh\x00ijklmnopqrstuvwx"},
 		{Rank: reviewv1.Rank_RANK_MINOR, File: "b.go", Problem: "long"},
 	}
 	for want, got := range map[string]string{
-		heading + "Nobody was asked to review it.\n": reviews(&changev1.OpenChangeRequest{}, opinion{}, opinion{}),
+		heading + "It was opened without a review.\n": reviews(&changev1.OpenChangeRequest{}, opinion{}, opinion{}),
 		heading + "codex, in task a/review, found:\n\n- **should fix**, a.go: ask @\u200bowner ## about [removed]\n- **minor**, b.go: long\n" +
 			"\nTask a/second@\u200b gave no review of this head.\n": reviews(in, opinion{provider: "codex", findings: found}, opinion{}),
 		heading + "codex, in task a/review, found nothing.\n\nclaude-code, in task a/second@\u200b, found nothing.\n": reviews(in, opinion{provider: "codex"}, opinion{provider: "claude-code"}),
@@ -44,6 +46,9 @@ func TestWhatReviewersFoundIsMadeSafe(t *testing.T) {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
+	}
+	if got := reviews(in, opinion{provider: "codex", findings: long}, opinion{}); !strings.Contains(got, "a\n- and 2 more\n") {
+		t.Errorf("a long review ends with %q", got[max(0, len(got)-200):])
 	}
 	task := &taskv1.Task{Attempts: []*taskv1.Attempt{{Implementation: "codex/a"}}}
 	if got := opinionOf(task, task); got.provider != "" {

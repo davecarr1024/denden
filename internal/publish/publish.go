@@ -343,7 +343,7 @@ func description(patch *changev1.Patch, run string) string {
 // reviews says who reviewed a head, and what they found.
 func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 	if in.GetReview() == "" && in.GetSecondOpinion() == "" {
-		return "\n## What the reviewers found\n\nNobody was asked to review it.\n"
+		return "\n## What the reviewers found\n\nIt was opened without a review.\n"
 	}
 	var text strings.Builder
 	text.WriteString("\n## What the reviewers found\n")
@@ -352,17 +352,22 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 		opinion
 	}{{in.GetReview(), first}, {in.GetSecondOpinion(), second}} {
 		var found strings.Builder
-		for _, f := range one.findings {
+		for i, f := range one.findings {
+			if found.Len() > maxText {
+				fmt.Fprintf(&found, "- and %d more\n", len(one.findings)-i)
+				break
+			}
 			rank := strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(f.Rank.String(), "RANK_")), "_", " ")
 			fmt.Fprintf(&found, "- **%s**, %s: %s\n", rank, f.File, strings.Join(strings.Fields(f.Problem), " "))
 		}
+		task := Public(one.task)
 		switch {
 		case one.provider == "":
-			fmt.Fprintf(&text, "\nTask %s gave no review of this head.\n", quiet(one.task))
+			fmt.Fprintf(&text, "\nTask %s gave no review of this head.\n", task)
 		case len(one.findings) == 0:
-			fmt.Fprintf(&text, "\n%s, in task %s, found nothing.\n", one.provider, quiet(one.task))
+			fmt.Fprintf(&text, "\n%s, in task %s, found nothing.\n", one.provider, task)
 		default:
-			fmt.Fprintf(&text, "\n%s, in task %s, found:\n\n%s", one.provider, quiet(one.task), quiet(clean([]byte(found.String()))))
+			fmt.Fprintf(&text, "\n%s, in task %s, found:\n\n%s", one.provider, task, Public(found.String()))
 		}
 	}
 	return text.String()

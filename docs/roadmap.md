@@ -1,8 +1,9 @@
 # Roadmap
 
-**Now: V2. Milestones 0 to 4 are worked on together.** V1 is done. Everything here
+**Now: V2. Milestones 0 to 3 are worked on together, and landing ordinary
+changes from milestone 4.** V1 is done. Everything here
 that is not marked as done is a plan. The [design](design.md) says what runs, and
-the [proposal](v2.md) how the planned parts work. Milestones 5 and 6 give results,
+the [proposal](v2.md) how the planned parts work. Milestones 4 to 6 give results,
 rules, and proofs; their mechanisms are settled when each starts, from the
 retrospectives so far.
 
