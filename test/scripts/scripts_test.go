@@ -66,6 +66,30 @@ func TestSubmitRefuses(t *testing.T) {
 		r.expectNotChecked()
 	})
 
+	t.Run("when origin has two push addresses", func(t *testing.T) {
+		t.Parallel()
+		r := newRepo(t)
+		first := r.git("remote", "get-url", "origin")
+		second := filepath.Join(r.dir, "other", "github.com", "dave", "denden.git")
+		r.git("clone", "--quiet", "--bare", first, second)
+		for _, address := range []string{first, second} {
+			r.git("remote", "set-url", "--add", "--push", "origin", address)
+		}
+
+		out, ok := r.submit()
+
+		r.expectRefused(out, ok, "origin must have one push URL")
+		if strings.Contains(out, first) || strings.Contains(out, second) {
+			t.Error("the refusal printed a push address")
+		}
+		if calls := r.read("calls"); calls != "" {
+			t.Errorf("called GitHub before checking the push addresses:\n%s", calls)
+		}
+		if r.git("ls-remote", "--heads", second) != r.git("ls-remote", "--heads", first) {
+			t.Error("the second repository has different branches")
+		}
+	})
+
 	t.Run("when GitHub does not answer", func(t *testing.T) {
 		t.Parallel()
 		r := newRepo(t)

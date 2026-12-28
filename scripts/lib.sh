@@ -28,8 +28,10 @@ use_github() {
   commit="$(git rev-parse HEAD)"
   branch="$(git symbolic-ref --quiet HEAD)" || { echo "check out the pull request's branch first"; exit 1; }
   branch="${branch#refs/heads/}"
-  url="$(git remote get-url --push origin)"
+  url="$(git remote get-url --push --all origin)"
   # The address is not shown, because it may hold a password.
+  # A single git push would update every destination, even one with no review.
+  [[ "$url" != *$'\n'* ]] || { echo "origin must have one push URL"; exit 1; }
   [[ "$url" =~ (^|[/@])github\.com[:/]([^/]+/[^/]+)$ ]] || { echo "origin is not a repository on GitHub"; exit 1; }
   export GH_HOST=github.com GH_REPO="${BASH_REMATCH[2]%.git}"
 }
