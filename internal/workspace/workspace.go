@@ -58,6 +58,8 @@ type Source struct {
 	Repository string
 	// Base and Head are full commit IDs. They may be the same.
 	Base, Head string
+	// History fetches every commit before the two as well, which Commits needs.
+	History bool
 	// LocalRepositories is for tests only. If set, the repository is fetched
 	// from the directory owner/name below it, and not from GitHub.
 	LocalRepositories string
@@ -91,6 +93,7 @@ type Workspace struct {
 	limits                     limits
 	// written is set once the workspace has held files, for Edit or Apply.
 	written bool
+	history bool
 }
 
 // Open fetches the two commits into a new workspace. It leaves nothing behind
@@ -104,7 +107,7 @@ func Open(ctx context.Context, source Source) (*Workspace, error) {
 	if err != nil {
 		return nil, fmt.Errorf("make a workspace: %w", err)
 	}
-	w := &Workspace{root: root, protocol: protocol, base: source.Base, head: source.Head, limits: defaults}
+	w := &Workspace{root: root, protocol: protocol, base: source.Base, head: source.Head, history: source.History, limits: defaults}
 	if source.limits != nil {
 		w.limits = *source.limits
 	}
@@ -162,8 +165,11 @@ func (w *Workspace) fetch(ctx context.Context, url string) error {
 		watch(during, w.root, w.limits.repository, w.limits.look, func() { cancel(tooLarge) })
 	}()
 	// git has no limit of its own on what it fetches.
-	_, err := w.git(during, nil, 4096, "fetch", "--quiet", "--depth=1", "--no-tags",
-		"--no-recurse-submodules", "--end-of-options", url, w.base, w.head)
+	arguments := []string{"fetch", "--quiet", "--no-tags", "--no-recurse-submodules"}
+	if !w.history {
+		arguments = append(arguments, "--depth=1")
+	}
+	_, err := w.git(during, nil, 4096, append(arguments, "--end-of-options", url, w.base, w.head)...)
 	if err == nil && size(w.root) > w.limits.repository {
 		err = tooLarge
 	}

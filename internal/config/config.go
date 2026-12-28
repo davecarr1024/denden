@@ -48,6 +48,14 @@ const (
 	// CodexPlanCeiling names how much of the ChatGPT plan Denden may use in each
 	// of its windows, in percent.
 	CodexPlanCeiling = "DENDEN_CODEX_PLAN_CEILING"
+	// Review names the model that a worker reviews changes with: codex, claude,
+	// or none, which leaves reviews to other workers.
+	Review = "DENDEN_REVIEW"
+	// CodexModel names the model that Codex uses.
+	CodexModel = "DENDEN_CODEX_MODEL"
+	// CodexCharge names what one answer of Codex counts against the cap of a
+	// request, in dollars. It is not money, because a plan pays for it.
+	CodexCharge = "DENDEN_CODEX_CHARGE"
 	// DefaultPlanCeiling is how much of a plan Denden uses in each of its windows
 	// unless told otherwise, in percent.
 	DefaultPlanCeiling = 80
@@ -73,8 +81,11 @@ const (
 	defaultCompare      = "rules"
 	defaultClaudeModel  = "sonnet"
 	defaultClaudeBudget = "0.50"
-	minClaudeBudget     = 0.01 // dollars; less than this does not buy one reply
-	maxClaudeBudget     = 100  // dollars
+	defaultReview       = "none"
+	defaultCodexModel   = "gpt-6.2-astra"
+	defaultCodexCharge  = "0.50"
+	minAnswer           = 0.01 // dollars; less than this does not buy one reply
+	maxAnswer           = 100  // dollars
 )
 
 // Config holds the settings of a Denden server.
@@ -98,6 +109,10 @@ type Worker struct {
 	ClaudeBudget int64
 	// CodexPlanCeiling is in percent.
 	CodexPlanCeiling int
+	Review           string
+	CodexModel       string
+	// CodexCharge is in millionths of a dollar.
+	CodexCharge int64
 }
 
 // Client holds the settings of someone who uses Denden from a command line.
@@ -158,10 +173,13 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	if err != nil {
 		return Worker{}, err
 	}
-	budget := cmp.Or(getenv(ClaudeBudget), defaultClaudeBudget)
-	dollars, err := strconv.ParseFloat(budget, 64)
-	if err != nil || !(dollars >= minClaudeBudget && dollars <= maxClaudeBudget) {
-		return Worker{}, fmt.Errorf("%s must be a number of dollars from %.2f to %d, not %q", ClaudeBudget, minClaudeBudget, maxClaudeBudget, budget)
+	budget, err := dollars(getenv, ClaudeBudget, defaultClaudeBudget)
+	if err != nil {
+		return Worker{}, err
+	}
+	charge, err := dollars(getenv, CodexCharge, defaultCodexCharge)
+	if err != nil {
+		return Worker{}, err
 	}
 	ceiling, err := planCeiling(getenv, CodexPlanCeiling)
 	if err != nil {
@@ -170,8 +188,11 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	w := Worker{
 		ServerURL: server, Name: getenv(WorkerName),
 		Compare:     cmp.Or(getenv(Compare), defaultCompare),
-		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: int64(math.Round(dollars * 1e6)),
+		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: budget,
 		CodexPlanCeiling: ceiling,
+		Review:           cmp.Or(getenv(Review), defaultReview),
+		CodexModel:       cmp.Or(getenv(CodexModel), defaultCodexModel),
+		CodexCharge:      charge,
 	}
 	if w.Name != "" {
 		return w, nil
@@ -179,6 +200,16 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 	host, err := os.Hostname()
 	w.Name = host
 	return w, err
+}
+
+// dollars reads what one answer counts, in millionths of a dollar.
+func dollars(getenv func(string) string, name, otherwise string) (int64, error) {
+	value := cmp.Or(getenv(name), otherwise)
+	amount, err := strconv.ParseFloat(value, 64)
+	if err != nil || !(amount >= minAnswer && amount <= maxAnswer) {
+		return 0, fmt.Errorf("%s must be a number of dollars from %.2f to %d, not %q", name, minAnswer, maxAnswer, value)
+	}
+	return int64(math.Round(amount * 1e6)), nil
 }
 
 // planCeiling reads how much of a plan may be used, in percent.

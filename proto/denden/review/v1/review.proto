@@ -1,0 +1,143 @@
+syntax = "proto3";
+
+package denden.review.v1;
+
+import "denden/contract/v1/contract.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
+
+// ReviewService holds the contracts of one review of one head.
+service ReviewService {
+  // ReviewChange reviews the commits from a base to a head once.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ReviewChange(ReviewChangeRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // PrepareReview gathers everything that the reviewers will see.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc PrepareReview(PrepareReviewRequest) returns (Material) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // FindDefects finds what does something wrong, loses data, breaks a rule, or
+  // cannot do what it is for. Every finding names a file of the material.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc FindDefects(FindDefectsRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // FindSimplifications finds what works and is more than it needs to be. Every
+  // finding names a file of the material.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc FindSimplifications(FindSimplificationsRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // CombineFindings puts two lists together and leaves out nothing.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc CombineFindings(CombineFindingsRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+    };
+  }
+}
+
+// Change is the commits from a base to a head of a public GitHub repository.
+message Change {
+  // Such as "davecarr1024/denden".
+  string repository = 1;
+  // Full commit IDs. The base is an ancestor of the head.
+  string base = 2;
+  string head = 3;
+}
+
+message ReviewChangeRequest {
+  Change change = 1;
+}
+
+message PrepareReviewRequest {
+  Change change = 1;
+}
+
+// Material is what a reviewer sees. Text that is too large to be shown whole is
+// never cut: the review fails instead.
+message Material {
+  Change change = 1;
+  // Every commit since the base, oldest first.
+  repeated Commit commits = 2;
+  // The difference between the trees of the base and the head.
+  string difference = 3;
+  // The changed files as they are at the head, in full.
+  repeated File files = 4;
+  // The project's rules and design as they are at the base.
+  repeated File rules = 5;
+  // Changed files that are not shown in full: they were deleted, a program wrote
+  // them, or they are not text.
+  repeated string unshown = 6;
+}
+
+message Commit {
+  string id = 1;
+  string message = 2;
+  string patch = 3;
+}
+
+message File {
+  string path = 1;
+  string text = 2;
+}
+
+message FindDefectsRequest {
+  Material material = 1;
+}
+
+message FindSimplificationsRequest {
+  Material material = 1;
+}
+
+message CombineFindingsRequest {
+  Findings defects = 1;
+  Findings simplifications = 2;
+}
+
+message Findings {
+  repeated Finding findings = 1;
+}
+
+enum Rank {
+  RANK_UNSPECIFIED = 0;
+  // It does something wrong, loses data, breaks a rule, or cannot do what it is
+  // for.
+  RANK_BLOCKING = 1;
+  // It works, and will cost more to repair later.
+  RANK_SHOULD_FIX = 2;
+  RANK_MINOR = 3;
+}
+
+message Finding {
+  Rank rank = 1;
+  // A file of the material.
+  string file = 2;
+  string problem = 3;
+  // Which kind of review found it: "defects" or "simplifications".
+  string source = 4;
+}

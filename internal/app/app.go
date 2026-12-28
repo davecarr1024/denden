@@ -27,13 +27,16 @@ import (
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/claude"
 	"github.com/davecarr1024/denden/internal/cli"
+	"github.com/davecarr1024/denden/internal/codex"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/knowledge"
+	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/strictjson"
 	"github.com/davecarr1024/denden/internal/view"
@@ -169,8 +172,12 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	if err != nil {
 		return err
 	}
+	reviews, err := reviewing(cfg)
+	if err != nil {
+		return err
+	}
 	client := &http.Client{Timeout: requestTimeout}
-	implementations = slices.Concat(implementations, compare,
+	implementations = slices.Concat(implementations, compare, reviews,
 		drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL)))
 	worker := work.NewWorker(cfg.Name, taskv1connect.NewTaskServiceClient(client, cfg.ServerURL), log, implementations...)
 	log.InfoContext(ctx, "working", "worker", cfg.Name, "server", cfg.Address(), "commit", build.Commit())
@@ -198,6 +205,22 @@ func comparing(cfg config.Worker) ([]work.Implementation, error) {
 		return by.PerProject(), nil
 	}
 	return by.Directly(), nil
+}
+
+// reviewing returns how a worker reviews changes, if it does.
+func reviewing(cfg config.Worker) ([]work.Implementation, error) {
+	var reviewer model.Model
+	switch cfg.Review {
+	case "none":
+		return nil, nil
+	case "claude":
+		reviewer = claude.CLI{Program: "claude", Model: cfg.ClaudeModel, Budget: cfg.ClaudeBudget}
+	case "codex":
+		reviewer = codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling}
+	default:
+		return nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
+	}
+	return review.Implementations(reviewer, review.Repositories{}), nil
 }
 
 func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) error {

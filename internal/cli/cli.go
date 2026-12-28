@@ -26,12 +26,14 @@ import (
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/drift"
+	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/work"
@@ -43,6 +45,10 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                a public GitHub repository such as owner/name;
                no paid work starts beyond the cap, which is 0 by default;
                the same request with the same key does not start a second check
+  review [-cap DOLLARS] [-key ID] REPOSITORY BASE HEAD
+               review the commits from a base to a head once; the repository is
+               a public one on GitHub, such as owner/name, and each commit is
+               given by its full ID
   tasks        list root tasks
   task ID      show a task: its children, attempts, cost, history, and outcome
   questions    list the tasks that wait for a person
@@ -88,6 +94,7 @@ type command struct {
 
 var commands = map[string]command{
 	"drift":     {2, math.MaxInt, CLI.drift},
+	"review":    {3, math.MaxInt, CLI.review},
 	"tasks":     {0, 0, CLI.tasks},
 	"task":      {1, 1, CLI.task},
 	"questions": {0, 0, CLI.questions},
@@ -142,41 +149,82 @@ func (c CLI) table(rows [][]string) {
 }
 
 func (c CLI) drift(ctx context.Context, args []string) error {
-	flags := flag.NewFlagSet("drift", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	dollars := flags.Float64("cap", 0, "")
-	// The random end keeps apart two checks that start in the same second.
-	key := flags.String("key", "drift-"+c.Now().UTC().Format("20060102-150405")+"-"+strings.ToLower(rand.Text()[:4]), "")
-	if err := flags.Parse(args); err != nil || flags.NArg() < 2 {
+	r, err := c.paid("drift", args)
+	if err != nil {
+		return err
+	}
+	if len(r.args) < 2 {
 		return ErrUsage
 	}
-	if !(*dollars >= 0 && *dollars <= maxCap) {
-		return fmt.Errorf("the cap must be from 0 to %d dollars", maxCap)
-	}
 	var repositories []*driftv1.Repository
-	for _, name := range flags.Args() {
-		r, err := c.GitHub.Resolve(ctx, name)
+	for _, name := range r.args {
+		repository, err := c.GitHub.Resolve(ctx, name)
 		if err != nil {
 			return err
 		}
-		repositories = append(repositories, r)
+		repositories = append(repositories, repository)
 	}
-	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(*dollars * 1e6))}
-	h, err := work.Submit(ctx, client, *key, drift.CheckDrift,
+	again := fmt.Sprintf("%s drift -key %s -cap %v", c.Command, r.key, r.dollars)
+	for _, repository := range repositories {
+		again += " " + repository.Name + "@" + repository.Commit
+	}
+	h, err := work.Submit(ctx, r.client(c), r.key, drift.CheckDrift,
 		&driftv1.CheckDriftRequest{Record: repositories[0], Projects: repositories[1:]})
+	return c.started(h.ID, err, again)
+}
+
+func (c CLI) review(ctx context.Context, args []string) error {
+	r, err := c.paid("review", args)
+	if err != nil {
+		return err
+	}
+	if len(r.args) != 3 {
+		return ErrUsage
+	}
+	change := &reviewv1.Change{Repository: r.args[0], Base: r.args[1], Head: r.args[2]}
+	h, err := work.Submit(ctx, r.client(c), r.key, review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change})
+	return c.started(h.ID, err, fmt.Sprintf("%s review -key %s -cap %v %s %s %s",
+		c.Command, r.key, r.dollars, change.Repository, change.Base, change.Head))
+}
+
+// paidRequest is a command that may start paid work.
+type paidRequest struct {
+	dollars float64
+	key     string
+	args    []string
+}
+
+func (c CLI) paid(name string, args []string) (paidRequest, error) {
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	dollars := flags.Float64("cap", 0, "")
+	// The random end keeps apart two requests that start in the same second.
+	key := flags.String("key", name+"-"+c.Now().UTC().Format("20060102-150405")+"-"+strings.ToLower(rand.Text()[:4]), "")
+	if err := flags.Parse(args); err != nil {
+		return paidRequest{}, ErrUsage
+	}
+	if !(*dollars >= 0 && *dollars <= maxCap) {
+		return paidRequest{}, fmt.Errorf("the cap must be from 0 to %d dollars", maxCap)
+	}
+	return paidRequest{*dollars, *key, flags.Args()}, nil
+}
+
+func (r paidRequest) client(c CLI) work.Client {
+	return work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(r.dollars * 1e6))}
+}
+
+// started says what became of a submission, and if that is not known, how to
+// try it again without starting it twice.
+func (c CLI) started(id string, err error, again string) error {
 	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
 		return err // The server refused it.
 	}
 	if err != nil {
-		// The check may have started although the answer was lost. The same
-		// request under the same key finds it instead of starting another.
-		again := fmt.Sprintf("%s drift -key %s -cap %v", c.Command, *key, *dollars)
-		for _, r := range repositories {
-			again += " " + r.Name + "@" + r.Commit
-		}
+		// The same request under the same key finds it instead of starting
+		// another.
 		return fmt.Errorf("%w\nit may have started all the same, so try again with:\n%s", err, again)
 	}
-	c.printf("started %s\n", h.ID)
+	c.printf("started %s\n", id)
 	return nil
 }
 

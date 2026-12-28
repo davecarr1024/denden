@@ -127,12 +127,12 @@ func TestLoadWorker(t *testing.T) {
 		{
 			"named after its host",
 			map[string]string{config.ServerURL: "http://server:8080"},
-			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80},
+			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80, Review: "none", CodexModel: "gpt-6.2-astra", CodexCharge: 500_000},
 		},
 		{
 			"chosen name",
 			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann"},
-			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80},
+			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80, Review: "none", CodexModel: "gpt-6.2-astra", CodexCharge: 500_000},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -178,5 +178,20 @@ func TestTheCodexPlanCeilingStaysUnderItsMost(t *testing.T) {
 		if worker.CodexPlanCeiling != want || (err == nil) != (want != 0) {
 			t.Errorf("a ceiling of %q is %d, %v; want %d", value, worker.CodexPlanCeiling, err, want)
 		}
+	}
+}
+
+func TestWhatAWorkerReviewsWith(t *testing.T) {
+	t.Parallel()
+	load := func(charge string) (config.Worker, error) {
+		return config.LoadWorker(env(map[string]string{
+			config.ServerURL: "http://server", config.Review: "codex", config.CodexModel: "made-up", config.CodexCharge: charge,
+		}))
+	}
+	if got, err := load("0.07"); err != nil || got.Review != "codex" || got.CodexModel != "made-up" || got.CodexCharge != 70_000 {
+		t.Errorf("the worker is %+v, %v", got, err)
+	}
+	if _, err := load("free"); err == nil {
+		t.Error("a charge that is no number was taken")
 	}
 }

@@ -130,3 +130,49 @@ func TestAWorkerRefusesAnUnknownWayToCompare(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsChooseHowAWorkerReviews(t *testing.T) {
+	t.Parallel()
+	for setting, want := range map[string]string{
+		"": "", "none": "", "claude": "claude-code/sonnet", "codex": "codex/gpt-6.2-astra",
+	} {
+		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			offers := make(chan []*taskv1.Offer, 1)
+			url := scheduler{offered: func(o []*taskv1.Offer) {
+				select {
+				case offers <- o:
+				default:
+				}
+				stop()
+			}}.start(t)
+
+			code := app.Run(ctx, []string{"work"}, environment(map[string]string{
+				config.ServerURL: url, config.Review: setting,
+			}), &bytes.Buffer{}, &bytes.Buffer{})
+
+			var defects string
+			for _, o := range <-offers {
+				if strings.HasSuffix(o.Contract, ".FindDefects") {
+					defects = o.Implementation
+				}
+			}
+			if code != 0 || defects != want {
+				t.Errorf("exit code %d, defects found by %q, want %q", code, defects, want)
+			}
+		})
+	}
+}
+
+func TestAWorkerRefusesAnUnknownReviewer(t *testing.T) {
+	t.Parallel()
+	out := &bytes.Buffer{}
+	code := app.Run(t.Context(), []string{"work"}, environment(map[string]string{
+		config.ServerURL: "http://127.0.0.1:1", config.Review: "guess",
+	}), out, out)
+	if code != 1 || !strings.Contains(out.String(), "DENDEN_REVIEW must be") {
+		t.Errorf("exit code %d and\n%s", code, out)
+	}
+}
