@@ -23,9 +23,9 @@ const (
 	version = "v1"
 
 	defaultRounds = 3
-	// maxRounds is how many rounds fit into a tree of tasks, which each round
+	// MaxRounds is how many rounds fit into a tree of tasks, which each round
 	// makes two levels deeper.
-	maxRounds = 7
+	MaxRounds = 7
 	// maxDiff is the most bytes of a patch, because the last step of a round
 	// holds two of them.
 	maxDiff = 256 << 10
@@ -126,8 +126,8 @@ func valid(in *changev1.DevelopChangeRequest) error {
 	switch {
 	case in.Request.GetRepository().GetName() == "" || in.Request.GetRepository().GetCommit() == "" || in.Request.GetText() == "":
 		return errors.New("a request needs a repository, a commit, and a text")
-	case in.MaxRounds < 0 || in.MaxRounds > maxRounds:
-		return fmt.Errorf("a change can have at most %d rounds", maxRounds)
+	case in.MaxRounds < 0 || in.MaxRounds > MaxRounds:
+		return fmt.Errorf("a change can have at most %d rounds", MaxRounds)
 	case in.FinishedRounds < 0 || in.FinishedRounds >= rounds(in):
 		return errors.New("no round is left")
 	case (in.FinishedRounds > 0) != (in.LastPatch != nil && in.LastChecked != nil):
