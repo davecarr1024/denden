@@ -49,16 +49,12 @@ type ChangeServiceClient interface {
 	// PublishChange makes one commit of a patch on its base, and has GitHub check
 	// it. The commit depends on the patch alone, so asking again gives the same
 	// head. A patch that does not apply, or changes what it may not, fails.
-	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
-	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-	PublishChange(context.Context, *connect.Request[v1.Patch]) (*connect.Response[v1.Head], error)
+	PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error)
 	// CheckChange says what GitHub's check found about exactly one head. A check
 	// that fails is a value, not a failure.
-	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
-	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-	CheckChange(context.Context, *connect.Request[v1.Head]) (*connect.Response[v1.Checked], error)
+	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
@@ -75,13 +71,13 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	changeServiceMethods := v1.File_denden_change_v1_change_proto.Services().ByName("ChangeService").Methods()
 	return &changeServiceClient{
-		publishChange: connect.NewClient[v1.Patch, v1.Head](
+		publishChange: connect.NewClient[v1.PublishChangeRequest, v1.Head](
 			httpClient,
 			baseURL+ChangeServicePublishChangeProcedure,
 			connect.WithSchema(changeServiceMethods.ByName("PublishChange")),
 			connect.WithClientOptions(opts...),
 		),
-		checkChange: connect.NewClient[v1.Head, v1.Checked](
+		checkChange: connect.NewClient[v1.CheckChangeRequest, v1.Checked](
 			httpClient,
 			baseURL+ChangeServiceCheckChangeProcedure,
 			connect.WithSchema(changeServiceMethods.ByName("CheckChange")),
@@ -98,18 +94,18 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // changeServiceClient implements ChangeServiceClient.
 type changeServiceClient struct {
-	publishChange *connect.Client[v1.Patch, v1.Head]
-	checkChange   *connect.Client[v1.Head, v1.Checked]
+	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
+	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
 }
 
 // PublishChange calls denden.change.v1.ChangeService.PublishChange.
-func (c *changeServiceClient) PublishChange(ctx context.Context, req *connect.Request[v1.Patch]) (*connect.Response[v1.Head], error) {
+func (c *changeServiceClient) PublishChange(ctx context.Context, req *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error) {
 	return c.publishChange.CallUnary(ctx, req)
 }
 
 // CheckChange calls denden.change.v1.ChangeService.CheckChange.
-func (c *changeServiceClient) CheckChange(ctx context.Context, req *connect.Request[v1.Head]) (*connect.Response[v1.Checked], error) {
+func (c *changeServiceClient) CheckChange(ctx context.Context, req *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error) {
 	return c.checkChange.CallUnary(ctx, req)
 }
 
@@ -123,16 +119,12 @@ type ChangeServiceHandler interface {
 	// PublishChange makes one commit of a patch on its base, and has GitHub check
 	// it. The commit depends on the patch alone, so asking again gives the same
 	// head. A patch that does not apply, or changes what it may not, fails.
-	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
-	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-	PublishChange(context.Context, *connect.Request[v1.Patch]) (*connect.Response[v1.Head], error)
+	PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error)
 	// CheckChange says what GitHub's check found about exactly one head. A check
 	// that fails is a value, not a failure.
-	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
-	// buf:lint:ignore RPC_REQUEST_STANDARD_NAME
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-	CheckChange(context.Context, *connect.Request[v1.Head]) (*connect.Response[v1.Checked], error)
+	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
@@ -180,11 +172,11 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 // UnimplementedChangeServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedChangeServiceHandler struct{}
 
-func (UnimplementedChangeServiceHandler) PublishChange(context.Context, *connect.Request[v1.Patch]) (*connect.Response[v1.Head], error) {
+func (UnimplementedChangeServiceHandler) PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.PublishChange is not implemented"))
 }
 
-func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.Request[v1.Head]) (*connect.Response[v1.Checked], error) {
+func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.CheckChange is not implemented"))
 }
 
