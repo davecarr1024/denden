@@ -357,7 +357,7 @@ func (c CLI) task(ctx context.Context, args []string) error {
 	c.attempts(listed.Msg.Tasks, below)
 	c.printf("\nHistory:\n")
 	rows = nil
-	for _, change := range history.Msg.Transitions {
+	for _, change := range summarized(history.Msg.Transitions) {
 		if below(change.Task) {
 			rows = append(rows, []string{"  " + clock(change.At), change.Task, show.StateName(change.To), change.Why})
 		}
@@ -379,8 +379,16 @@ func (c CLI) attempts(tasks []*taskv1.Task, shown func(string) bool) {
 		if !shown(t.Id) {
 			continue
 		}
-		for _, a := range t.Attempts {
-			rows = append(rows, []string{t.Id, strconv.Itoa(int(a.Number)),
+		for first, last := 0, 0; first < len(t.Attempts); first, last = last+1, last+1 {
+			for last+1 < len(t.Attempts) && sharesRow(t.Attempts[last], t.Attempts[last+1]) {
+				last++
+			}
+			a := t.Attempts[last]
+			numbers := strconv.Itoa(int(a.Number))
+			if first < last {
+				numbers = strconv.Itoa(int(t.Attempts[first].Number)) + "-" + numbers
+			}
+			rows = append(rows, []string{t.Id, numbers,
 				a.Implementation + " " + a.ImplementationVersion, show.Commit(a), show.Models(a)})
 		}
 	}
@@ -388,6 +396,53 @@ func (c CLI) attempts(tasks []*taskv1.Task, shown func(string) bool) {
 		c.printf("\nAttempts:\n")
 		c.table(rows)
 	}
+}
+
+// sharesRow reports whether an attempt and the next one at its task are shown
+// together: the first was only postponed, and the same did both.
+func sharesRow(a, next *taskv1.Attempt) bool {
+	return a.State == taskv1.AttemptState_ATTEMPT_STATE_POSTPONED &&
+		a.Implementation == next.Implementation && a.ImplementationVersion == next.ImplementationVersion &&
+		a.Build == next.Build && slices.Equal(a.Models, next.Models)
+}
+
+// summarized returns a history in which a task that was postponed several times
+// in a row, with only the starts of its attempts in between, shows the first
+// start and the last postponement, which says how often.
+func summarized(history []*taskv1.Transition) []*taskv1.Transition {
+	const postponed = "postponed: "
+	// row is what one task's latest postponements in a row have come to.
+	type row struct {
+		times, last int
+		starts      []int // Since the last postponement.
+	}
+	rows := map[string]row{}
+	shown := slices.Clone(history)
+	for i, change := range history {
+		r := rows[change.Task]
+		switch {
+		case change.From == taskv1.State_STATE_READY && change.To == taskv1.State_STATE_RUNNING:
+			if r.times > 0 {
+				r.starts = append(r.starts, i)
+			}
+		case change.From == taskv1.State_STATE_RUNNING && change.To == taskv1.State_STATE_READY &&
+			strings.HasPrefix(change.Why, postponed):
+			if r.times > 0 {
+				shown[r.last] = nil
+				for _, start := range r.starts {
+					shown[start] = nil
+				}
+				again := proto.CloneOf(change)
+				again.Why = fmt.Sprintf("postponed %d times: %s", r.times+1, strings.TrimPrefix(change.Why, postponed))
+				shown[i] = again
+			}
+			r = row{times: r.times + 1, last: i}
+		default:
+			r = row{}
+		}
+		rows[change.Task] = r
+	}
+	return slices.DeleteFunc(shown, func(change *taskv1.Transition) bool { return change == nil })
 }
 
 func (c CLI) questions(ctx context.Context, _ []string) error {
