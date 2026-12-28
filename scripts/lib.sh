@@ -1,7 +1,9 @@
 # Shared settings for the check scripts. Source it; do not run it.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-PATH="$PATH:$(go env GOPATH)/bin"
+# For the tools that scripts/install-tools.sh puts there. Den's host has no Go, and
+# den.sh needs none.
+if command -v go >/dev/null; then PATH="$PATH:$(go env GOPATH)/bin"; fi
 
 # Stops if another check is using this checkout, because each run replaces the
 # coverage data. The scripts that a check starts share its lock.

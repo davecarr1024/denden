@@ -71,6 +71,8 @@ Every five minutes the server looks at `main`. It deploys a new commit once GitH
 tries it on a copy of the data first. If the new version does not start after the
 switch and nothing was added since, the server restores what it had, and does not try
 that commit again. Another failure is tried again after an hour.
+Deployments are at least 30 minutes apart, because each stops Den for a moment, and
+after one only the images of the new and the previous version stay.
 
 With the token, each deployment appears under **Deployments** on GitHub, for the
 environment `den`, with the reason if it failed. The full log is

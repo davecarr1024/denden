@@ -23,6 +23,8 @@ dir="$(realpath --canonicalize-missing "$dir")"
 token="$dir/github-token"
 api="${DENDEN_GITHUB_API:-https://api.github.com}"
 kept=14
+# Every deployment stops Den for a moment, so this many minutes pass between two.
+pause=30
 USER="${USER:-$(id -un)}"
 
 fail() { echo "host: $*" >&2; exit 1; }
@@ -174,20 +176,23 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit out number back reason
+  local commit out number back reason previous
   git fetch --quiet origin main || fail "cannot fetch main"
   commit="$(git rev-parse FETCH_HEAD)"
   [ "$commit" != "$(content deployed)" ] || return 0
   ! tried "$commit" || return 0
+  [ -z "$(find "$dir" -maxdepth 1 -name deployed -mmin "-$pause")" ] || return 0
   checked "$commit" || { echo "host: ${commit:0:12} has not passed presubmit, so it waits"; return 0; }
   git merge --quiet --ff-only "$commit"
   number="$(announce "$commit")"
   report "$number" in_progress "upgrading"
   if out="$(scripts/den.sh up "$commit" 2>&1)"; then
     echo "$out"
+    previous="$(content deployed)"
     echo "$commit" >"$dir/deployed"
     rm -f "$dir/failed"
     report "$number" success "running ${commit:0:12}"
+    tidy "$commit" "$previous" || echo "host: could not free disk space" >&2
     return 0
   fi
   echo "$out"
@@ -208,14 +213,35 @@ deploy() {
   return 1
 }
 
-nightly() {
-  scripts/den.sh backup
+# tidy COMMIT PREVIOUS frees what earlier deployments left, so that the disk does
+# not fill up. The two versions stay, and den.sh builds any other again if needed.
+tidy() {
+  local image
+  docker image ls --format '{{.Tag}}' denden | while IFS= read -r image; do
+    case "$image" in
+      "home-$1" | "home-${2:-$1}") ;;
+      home-*) docker image rm "denden:$image" >/dev/null ;;
+    esac
+  done
+  docker image prune --force >/dev/null
+  docker builder prune --force --filter until=24h >/dev/null
+  prune_backups
+}
+
+# prune_backups keeps the newest backups.
+prune_backups() {
   local back old
+  [ -d "$dir/backups" ] || return 0
   back="$(content back)"
   find "$dir/backups" -mindepth 1 -maxdepth 1 | sort | head --lines="-$kept" | while IFS= read -r old; do
     # den.sh may still need the one to go back to.
     [ "$old" = "$back" ] || rm -rf -- "$old"
   done
+}
+
+nightly() {
+  scripts/den.sh backup
+  prune_backups
 }
 
 case "${1:-}" in
