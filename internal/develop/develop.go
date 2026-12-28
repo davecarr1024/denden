@@ -1,6 +1,6 @@
 // Package develop takes a change to a repository from a request to an open pull
 // request whose head passed the check. It works in rounds: write or fix, publish,
-// and check. Every step is a task, so nothing has to stay alive between them.
+// check, and review. Every step is a task, so nothing has to stay alive between them.
 package develop
 
 import (
@@ -12,23 +12,25 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 const (
-	version = "v1"
+	version = "v2"
 
 	defaultRounds = 3
 	// maxRounds is how many rounds fit into a tree of tasks, which each round
-	// makes two levels deeper.
+	// makes two levels deeper, and the review of the last one three more.
 	maxRounds = 7
 	// maxDiff is the most bytes of a patch, because the last step of a round
-	// holds two of them.
-	maxDiff = 256 << 10
+	// holds up to three of them.
+	maxDiff = 192 << 10
 )
 
 // The contracts of developing a change.
@@ -47,6 +49,7 @@ var (
 			Promising(func(in *changev1.NextStepRequest, out *changev1.Developed) error {
 			return ending(in.Develop, out)
 		})
+	ReviewHead = contract.Must[*changev1.ReviewHeadRequest, *changev1.Reviewed]("denden.change.v1.ChangeService.ReviewHead")
 )
 
 // answering checks that a patch is for the request that was made, so that a
@@ -99,6 +102,7 @@ func rounds(in *changev1.DevelopChangeRequest) int32 {
 func Implementations() []work.Implementation {
 	return []work.Implementation{
 		work.Implement(DevelopChange, "plan", version, developChange),
+		work.Implement(ReviewHead, "plan", version, reviewHead),
 		work.Implement(NextStep, "plan", version, nextStep),
 	}
 }
@@ -113,13 +117,55 @@ func developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChange
 	if in.FinishedRounds == 0 {
 		patch = work.Step(p, "write", WriteChange, &changev1.WriteChangeRequest{Request: in.Request})
 	} else {
-		patch = work.Step(p, "fix", FixChange, &changev1.FixChangeRequest{Patch: in.LastPatch, Checked: in.LastChecked})
+		patch = work.Step(p, "fix", FixChange, &changev1.FixChangeRequest{
+			Patch: in.LastPatch, Checked: in.LastChecked, Findings: atLeast(reviewv1.Rank_RANK_SHOULD_FIX, in.LastPassed.GetReviewed()),
+		})
 	}
 	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{}, work.Bind("patch", patch))
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
-	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: in},
-		work.Bind("patch", patch), work.Bind("checked", checked))
+	facts := []work.Binding{work.Bind("patch", patch), work.Bind("checked", checked)}
+	if !in.WithoutReview {
+		reviewed := work.Step(p, "review", ReviewHead, &changev1.ReviewHeadRequest{LastPassed: in.LastPassed}, work.Bind("checked", checked))
+		facts = append(facts, work.Bind("reviewed", reviewed))
+	}
+	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: in}, facts...)
 	return work.HandOff(next, p.Err)
+}
+
+// atLeast returns the findings of a rank or a more serious one.
+func atLeast(rank reviewv1.Rank, reviewed *changev1.Reviewed) []*reviewv1.Finding {
+	var found []*reviewv1.Finding
+	for _, f := range reviewed.GetFindings() {
+		if f.Rank <= rank { // The most serious rank is the lowest number.
+			found = append(found, f)
+		}
+	}
+	return found
+}
+
+// reviewHead waits for the review, because a change must not be lost if its
+// review fails, such as for its size.
+func reviewHead(ctx context.Context, t *work.Task, in *changev1.ReviewHeadRequest) (work.Result[*changev1.Reviewed], error) {
+	head := in.Checked.GetHead()
+	switch {
+	case in.Checked.GetResult() != changev1.Checked_RESULT_PASSED:
+		return work.Return(&changev1.Reviewed{Skipped: "the head did not pass the check"})
+	case in.LastPassed != nil && proto.Equal(head, in.LastPassed.Checked.GetHead()):
+		return work.Return(in.LastPassed.Reviewed)
+	}
+	p := work.NewPlan(ctx, t)
+	step := work.Step(p, "change", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: &reviewv1.Change{
+		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
+	}})
+	found, err := work.Outcome(p, step)
+	var failure *work.Failure
+	if errors.As(err, &failure) {
+		return work.Return(&changev1.Reviewed{Skipped: failure.Error()})
+	}
+	if err != nil {
+		return work.Result[*changev1.Reviewed]{}, err
+	}
+	return work.Return(&changev1.Reviewed{Findings: found.Findings})
 }
 
 func valid(in *changev1.DevelopChangeRequest) error {
@@ -140,25 +186,40 @@ func valid(in *changev1.DevelopChangeRequest) error {
 // decides the same.
 func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
 	finished := in.Develop.GetFinishedRounds() + 1
-	end := &changev1.Developed{Checked: in.Checked, Rounds: finished}
+	// passed is the latest round whose head can be opened.
+	passed := in.Develop.GetLastPassed()
+	good := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
+	if good {
+		passed = &changev1.Round{Patch: in.Patch, Checked: in.Checked, Reviewed: in.Reviewed}
+	}
+	unchanged := in.Develop.GetLastPatch() != nil && in.Develop.LastPatch.Diff == in.Patch.GetDiff()
+
 	switch {
-	case in.Checked.GetResult() == changev1.Checked_RESULT_PASSED:
-		p := work.NewPlan(ctx, t)
-		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: in.Patch, Checked: in.Checked})
-		pull, err := work.Outcome(p, opened)
-		if err != nil {
-			return work.Result[*changev1.Developed]{}, err
-		}
-		end.End = &changev1.Developed_PullRequest{PullRequest: pull}
-	case in.Develop.GetLastPatch() != nil && in.Develop.LastPatch.Diff == in.Patch.GetDiff():
-		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}
-	case finished >= rounds(in.Develop):
-		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
+	case good && len(atLeast(reviewv1.Rank_RANK_BLOCKING, in.Reviewed)) == 0:
+	case unchanged || finished >= rounds(in.Develop):
 	default:
 		return work.HandOff(work.Submit(ctx, t, "round", DevelopChange, &changev1.DevelopChangeRequest{
-			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(),
-			FinishedRounds: finished, LastPatch: in.Patch, LastChecked: in.Checked,
+			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
+			FinishedRounds: finished, LastPatch: in.Patch, LastChecked: in.Checked, LastPassed: passed,
 		}))
 	}
-	return work.Return(end)
+
+	if passed == nil {
+		end := &changev1.Developed{Checked: in.Checked, Reviewed: in.Reviewed, Rounds: finished}
+		stopped := changev1.Developed_STOPPED_ROUND_LIMIT
+		if unchanged {
+			stopped = changev1.Developed_STOPPED_NOTHING_CHANGED
+		}
+		end.End = &changev1.Developed_Stopped_{Stopped: stopped}
+		return work.Return(end)
+	}
+	p := work.NewPlan(ctx, t)
+	opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: passed.Patch, Checked: passed.Checked})
+	pull, err := work.Outcome(p, opened)
+	if err != nil {
+		return work.Result[*changev1.Developed]{}, err
+	}
+	return work.Return(&changev1.Developed{
+		Checked: passed.Checked, Reviewed: passed.Reviewed, Rounds: finished, End: &changev1.Developed_PullRequest{PullRequest: pull},
+	})
 }

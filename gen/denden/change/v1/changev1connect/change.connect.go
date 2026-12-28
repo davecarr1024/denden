@@ -49,6 +49,9 @@ const (
 	// ChangeServiceCheckChangeProcedure is the fully-qualified name of the ChangeService's CheckChange
 	// RPC.
 	ChangeServiceCheckChangeProcedure = "/denden.change.v1.ChangeService/CheckChange"
+	// ChangeServiceReviewHeadProcedure is the fully-qualified name of the ChangeService's ReviewHead
+	// RPC.
+	ChangeServiceReviewHeadProcedure = "/denden.change.v1.ChangeService/ReviewHead"
 	// ChangeServiceOpenChangeProcedure is the fully-qualified name of the ChangeService's OpenChange
 	// RPC.
 	ChangeServiceOpenChangeProcedure = "/denden.change.v1.ChangeService/OpenChange"
@@ -58,7 +61,7 @@ const (
 type ChangeServiceClient interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// and check.
+	// check, and review.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -66,9 +69,9 @@ type ChangeServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
-	// FixChange goes on from a patch whose head failed the check. It returns the
-	// whole change against the same base, and the same patch again if it found
-	// nothing to do.
+	// FixChange goes on from a patch whose head failed the check, or in which a
+	// review found something. It returns the whole change against the same base, and
+	// the same patch again if it found nothing to do.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -86,6 +89,11 @@ type ChangeServiceClient interface {
 	// that fails is a value, not a failure.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
+	// ReviewHead has a head reviewed if it passed the check, and only once: a head
+	// that did not change since it was reviewed gets the same review again. A review that
+	// cannot be made is a value, not a failure.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ReviewHead(context.Context, *connect.Request[v1.ReviewHeadRequest]) (*connect.Response[v1.Reviewed], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
@@ -138,6 +146,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("CheckChange")),
 			connect.WithClientOptions(opts...),
 		),
+		reviewHead: connect.NewClient[v1.ReviewHeadRequest, v1.Reviewed](
+			httpClient,
+			baseURL+ChangeServiceReviewHeadProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("ReviewHead")),
+			connect.WithClientOptions(opts...),
+		),
 		openChange: connect.NewClient[v1.OpenChangeRequest, v1.PullRequest](
 			httpClient,
 			baseURL+ChangeServiceOpenChangeProcedure,
@@ -155,6 +169,7 @@ type changeServiceClient struct {
 	nextStep      *connect.Client[v1.NextStepRequest, v1.Developed]
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
+	reviewHead    *connect.Client[v1.ReviewHeadRequest, v1.Reviewed]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
 }
 
@@ -188,6 +203,11 @@ func (c *changeServiceClient) CheckChange(ctx context.Context, req *connect.Requ
 	return c.checkChange.CallUnary(ctx, req)
 }
 
+// ReviewHead calls denden.change.v1.ChangeService.ReviewHead.
+func (c *changeServiceClient) ReviewHead(ctx context.Context, req *connect.Request[v1.ReviewHeadRequest]) (*connect.Response[v1.Reviewed], error) {
+	return c.reviewHead.CallUnary(ctx, req)
+}
+
 // OpenChange calls denden.change.v1.ChangeService.OpenChange.
 func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {
 	return c.openChange.CallUnary(ctx, req)
@@ -197,7 +217,7 @@ func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Reque
 type ChangeServiceHandler interface {
 	// DevelopChange goes from a request to an open pull request whose head passed
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
-	// and check.
+	// check, and review.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -205,9 +225,9 @@ type ChangeServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
-	// FixChange goes on from a patch whose head failed the check. It returns the
-	// whole change against the same base, and the same patch again if it found
-	// nothing to do.
+	// FixChange goes on from a patch whose head failed the check, or in which a
+	// review found something. It returns the whole change against the same base, and
+	// the same patch again if it found nothing to do.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -225,6 +245,11 @@ type ChangeServiceHandler interface {
 	// that fails is a value, not a failure.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
+	// ReviewHead has a head reviewed if it passed the check, and only once: a head
+	// that did not change since it was reviewed gets the same review again. A review that
+	// cannot be made is a value, not a failure.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ReviewHead(context.Context, *connect.Request[v1.ReviewHeadRequest]) (*connect.Response[v1.Reviewed], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
@@ -273,6 +298,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("CheckChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceReviewHeadHandler := connect.NewUnaryHandler(
+		ChangeServiceReviewHeadProcedure,
+		svc.ReviewHead,
+		connect.WithSchema(changeServiceMethods.ByName("ReviewHead")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceOpenChangeHandler := connect.NewUnaryHandler(
 		ChangeServiceOpenChangeProcedure,
 		svc.OpenChange,
@@ -293,6 +324,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServicePublishChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceCheckChangeProcedure:
 			changeServiceCheckChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceReviewHeadProcedure:
+			changeServiceReviewHeadHandler.ServeHTTP(w, r)
 		case ChangeServiceOpenChangeProcedure:
 			changeServiceOpenChangeHandler.ServeHTTP(w, r)
 		default:
@@ -326,6 +359,10 @@ func (UnimplementedChangeServiceHandler) PublishChange(context.Context, *connect
 
 func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.CheckChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) ReviewHead(context.Context, *connect.Request[v1.ReviewHeadRequest]) (*connect.Response[v1.Reviewed], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.ReviewHead is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {

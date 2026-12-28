@@ -37,7 +37,7 @@ const (
 
 const usage = `A comment that asks for something starts with one of these lines:
 
-/denden change -cap DOLLARS [-rounds N] [-may-change PATH]...
+/denden change -cap DOLLARS [-rounds N] [-may-change PATH]... [-no-review]
   have the change written that the lines below it describe
 /denden review -cap DOLLARS [BASE HEAD]
   review this pull request, or the commits between two full commit IDs

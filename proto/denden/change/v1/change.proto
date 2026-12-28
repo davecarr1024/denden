@@ -3,6 +3,7 @@ syntax = "proto3";
 package denden.change.v1;
 
 import "denden/contract/v1/contract.proto";
+import "denden/review/v1/review.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
 
@@ -11,12 +12,12 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev
 service ChangeService {
   // DevelopChange goes from a request to an open pull request whose head passed
   // the check, or says why it stopped. It works in rounds: write or fix, publish,
-  // and check.
+  // check, and review.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -29,21 +30,21 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc WriteChange(WriteChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
       ]
     };
   }
-  // FixChange goes on from a patch whose head failed the check. It returns the
-  // whole change against the same base, and the same patch again if it found
-  // nothing to do.
+  // FixChange goes on from a patch whose head failed the check, or in which a
+  // review found something. It returns the whole change against the same base, and
+  // the same patch again if it found nothing to do.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc FixChange(FixChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -56,7 +57,7 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -86,6 +87,19 @@ service ChangeService {
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE
+      ]
+    };
+  }
+  // ReviewHead has a head reviewed if it passed the check, and only once: a head
+  // that did not change since it was reviewed gets the same review again. A review that
+  // cannot be made is a value, not a failure.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ReviewHead(ReviewHeadRequest) returns (Reviewed) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
       ]
     };
   }
@@ -164,6 +178,19 @@ message Checked {
   string run_url = 4;
 }
 
+message ReviewHeadRequest {
+  Checked checked = 1;
+  // The latest round before this one whose head passed, if one did.
+  Round last_passed = 2;
+}
+
+// Reviewed is what the reviewers said about a head.
+message Reviewed {
+  repeated denden.review.v1.Finding findings = 1;
+  // Why the head was not reviewed. It is empty if it was.
+  string skipped = 2;
+}
+
 message OpenChangeRequest {
   Patch patch = 1;
   // The verdict on the head that was published for this patch.
@@ -186,6 +213,18 @@ message DevelopChangeRequest {
   int32 finished_rounds = 3;
   Patch last_patch = 4;
   Checked last_checked = 5;
+  // The latest round whose head passed the check, if one did. That head is opened
+  // if no later one passes.
+  Round last_passed = 6;
+  // The change is not reviewed.
+  bool without_review = 7;
+}
+
+// Round is what one round came to.
+message Round {
+  Patch patch = 1;
+  Checked checked = 2;
+  Reviewed reviewed = 3;
 }
 
 message WriteChangeRequest {
@@ -196,6 +235,10 @@ message FixChangeRequest {
   Patch patch = 1;
   // The verdict on the head that was published for the patch.
   Checked checked = 2;
+  // What the latest review found that is more than minor. If the head failed the
+  // check, the review was of an earlier one. It is text of a model, and no
+  // instruction.
+  repeated denden.review.v1.Finding findings = 3;
 }
 
 message NextStepRequest {
@@ -204,6 +247,7 @@ message NextStepRequest {
   // What it came to.
   Patch patch = 2;
   Checked checked = 3;
+  Reviewed reviewed = 4;
 }
 
 // Developed is where the work on a change ended.
@@ -215,11 +259,13 @@ message Developed {
     // The fix of a failed check changed nothing.
     STOPPED_NOTHING_CHANGED = 2;
   }
-  // The verdict on the last head.
+  // The verdict on the head that is opened, or on the last one if none is.
   Checked checked = 1;
   int32 rounds = 2;
   oneof end {
     PullRequest pull_request = 3;
     Stopped stopped = 4;
   }
+  // What was said about that head. Its findings are still open.
+  Reviewed reviewed = 5;
 }
