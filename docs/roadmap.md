@@ -249,10 +249,10 @@ fixes its own failures.
    model's program cannot read, and one dedicated writing worker with one slot. Both
    are built.
 8. **A faster check:** every round waits for it: it took 44 of the 58 minutes of the first
-   five landings. The tests of Den already ran beside the other container tests, but all of
-   them waited about a minute for the images of the model workers to be built and tried.
-   Those now run beside them too. Next are the tests of Den themselves, which take about
-   three minutes, and the unit and database tests, which take about as long.
+   five landings. The tests of Den already run beside the other container tests. Building
+   the images of the model workers beside them too made the tests slower and the check no
+   faster, so the images are built first. What is left is to make the tests of Den, and the
+   unit and database tests, do less work or use more machines.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Built.
 
