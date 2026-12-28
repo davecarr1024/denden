@@ -77,9 +77,13 @@ three stages:
    Requests are made [on GitHub](design.md#asking-on-github), so nobody has to be at
    Den's terminal to start one or to see how it ended.
 
-   | Asked for | Pull request | Rounds | Steps by hand after the request |
-   | --- | --- | --- | --- |
-   | `denden version` | #35 | 1 | Review and landing |
+   | Asked for | Task | Pull request | Rounds | Steps by hand after the request |
+   | --- | --- | --- | --- | --- |
+   | `denden version` | not noted | #35 | 1 | Review and landing |
+   | Plan use is not shown as money | `ask-8149176004` | #41 | 1 | Review and landing |
+   | Fixes that Codex's review of #38 asked for | `ask-8149238366` | #42 | 1 | Review and landing, merged with #40 |
+   | Reviewers see every file that a commit touched | `ask-8149426731` | none | | Asked again: the patch touched a guarded file that the request did not name |
+   | Two gaps in publishing | `ask-8149427071` | none | | Asked again, for the same reason |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
@@ -269,9 +273,9 @@ limit on a real large change:
    exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
    its number here, and its review by Codex takes it off:
    - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, and #36 to #40.
+   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, #39, and #40.
 
-   #23, #26, and #31 only merged others, apart from one resolved conflict in #26.
+   #23, #26, #31, and #43 only merged others, apart from one resolved conflict in #26.
 3. **Review joins the loop.** `DevelopChange` has its checked head reviewed by Codex and
    by Claude, and what matters goes to Denden's own fixer and not to a session.
 4. **First known cases:** small changes with a known fault, and good ones that
@@ -301,6 +305,9 @@ that is [ready](v2.md#ready) for my decision.
 matters. A second provider reviews. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`. The rounds show on the
 task page and in the world. The known cases grow from real findings.
+
+The next version of the writing contracts leaves the write policy to the publisher, which
+ends [the exception](design.md#developing-a-change) to immutable contracts.
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
