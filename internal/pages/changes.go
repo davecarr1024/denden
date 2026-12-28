@@ -82,12 +82,11 @@ func changeOf(t *taskv1.Task, readAt time.Time) changeRow {
 func (c *changeRow) read(developed *changev1.Developed) {
 	c.Rounds, c.Findings = developed.Rounds, findingsOf(developed.Reviewed)
 	c.RepairFailed = developed.RepairFailed
+	if commit := developed.Landing.GetCommit(); commit != "" {
+		c.Landed = fmt.Sprintf("%.12s", commit)
+	}
 	switch end := developed.End.(type) {
 	case *changev1.Developed_PullRequest:
-		if commit := developed.Landing.GetCommit(); commit != "" {
-			c.Landed = fmt.Sprintf("%.12s", commit)
-			return
-		}
 		c.Pull, c.Reasons = end.PullRequest, developed.Landing.GetReasons()
 		if url := end.PullRequest.GetUrl(); strings.HasPrefix(url, "https://github.com/") {
 			c.URL = url
@@ -149,7 +148,7 @@ func findingsOf(reviewed *changev1.Reviewed) string {
 	}
 	// Each line of what was skipped is a reason.
 	for reason := range strings.SplitSeq(reviewed.Skipped, "\n") {
-		if reason != "" {
+		if reason = strings.TrimSpace(reason); reason != "" {
 			parts = append(parts, "review skipped: "+reason)
 		}
 	}

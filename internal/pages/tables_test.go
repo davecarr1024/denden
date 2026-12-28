@@ -183,9 +183,18 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 			Landing: &changev1.Landing{Reasons: []string{"a guarded file", "main moved"}},
 			Reviewed: &changev1.Reviewed{
 				Findings: findings(minor, should, minor, minor, reviewv1.Rank_RANK_BLOCKING, reviewv1.Rank_RANK_UNSPECIFIED),
-				Skipped:  "no quota\n\ntoo large\n",
+				Skipped:  "no quota\r\n\r\n \t\n\t too large \n",
 			},
 		}),
+		developed(t, "mended", "Land late", &changev1.Developed{
+			Rounds: 2, End: pulled(11, "https://github.com/a/b/pull/11"),
+			Landing:      &changev1.Landing{Commit: "0123456789abcdef"},
+			RepairFailed: "no luck",
+		}),
+		developed(t, "elsewhere", "Land elsewhere", &changev1.Developed{
+			End: pulled(12, "javascript:alert(2)"), Landing: &changev1.Landing{Commit: "0123456789abcdef"},
+		}),
+		developed(t, "bare", "Land alone", &changev1.Developed{Landing: &changev1.Landing{Commit: "0123456789abcdef"}}),
 		developed(t, "repair", "Mend", &changev1.Developed{
 			Rounds: 2, End: pulled(10, "https://github.com/a/b/pull/10"),
 			Landing:      &changev1.Landing{Reasons: []string{"held"}},
@@ -209,15 +218,22 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 		id, rest, _ := strings.Cut(row, `"`)
 		rows[id], _, _ = strings.Cut(rest, "</tr>")
 	}
-	if len(rows) != 11 || rows["other"] != "" {
-		t.Fatalf("%d rows, want the 11 requests for a change:\n%s", len(rows), body)
+	if len(rows) != 14 || rows["other"] != "" {
+		t.Fatalf("%d rows, want the 14 requests for a change:\n%s", len(rows), body)
 	}
 	cell := func(text string) string { return "<td>" + text + "</td>" }
 	for id, wants := range map[string][]string{
 		"landed": {
 			`<a href="/task?id=landed">Land this</a>`, `<span class="sign succeeded">succeeded</span>`,
-			cell("landed as 0123456789ab"), cell("2"), cell("none"), `datetime="2026-12-27T12:00:00Z"`,
+			cell(`landed as 0123456789ab, pull request <a href="https://github.com/a/b/pull/7">#7</a>`),
+			cell("2"), cell("none"), `datetime="2026-12-27T12:00:00Z"`,
 		},
+		"mended": {
+			cell(`landed as 0123456789ab, pull request <a href="https://github.com/a/b/pull/11">#11</a><br>a repair failed: no luck`),
+			cell("at least 2"),
+		},
+		"elsewhere": {cell("landed as 0123456789ab, pull request #12")},
+		"bare":      {cell("landed as 0123456789ab")},
 		"open": {
 			">" + strings.Repeat("é", 100) + "…</a>",
 			cell(`pull request <a href="https://github.com/a/b/pull/8">#8</a><br>a guarded file<br>main moved`), cell("3"),
