@@ -462,7 +462,7 @@ Whatever glows or moves on them stands for something recorded.
   by it. A task was given a version if its complete input names it.
 - **The changes** are the requests for a change among the 200 requests that changed last:
   what was asked for, what came of it, with the pull request or the commit on `main`, the
-  rounds, and how many findings the reviewers had.
+  rounds, how many findings the reviewers had, and a repair or review that failed.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -593,10 +593,9 @@ elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 **It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
 head passed the check: the latest one that did is opened, whatever became of the repairs
 after it, because the `NextStep` that saw it pass waits for them. If a repair failed
-outright, the value says why in `repair_failed`. Its `rounds` then count the head that is
-opened and the one round after it. Rounds after that one are not counted, so
-`repair_failed` also tells that more may have been tried. There are three rounds unless I
-ask for up to seven, which is what a tree has room for.
+outright, the value says why in `repair_failed`. Its `rounds` then go up to the first one
+after the opened head, although later ones may have been tried. There are three rounds
+unless I ask for up to seven, which is what a tree has room for.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same

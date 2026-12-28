@@ -85,10 +85,10 @@ that file is such a change.
 
 1. Work on a branch, with one purpose for each pull request. Reviewed changes may land
    together, through a pull request that only merges them and is checked as one.
-2. Update the design and roadmap in the same change as the behavior. Denden cannot
-   touch either in an ordinary change, and the roadmap in any other only if its request
-   names it. So for a change that Denden wrote, whoever coordinates updates them afterwards
-   where that is needed, and their absence is no finding.
+2. Update the design and roadmap in the same change as the behavior. Denden may change
+   the roadmap only if its request names it, and an ordinary change cannot touch the design
+   either. What it leaves out for that reason is updated by whoever coordinates, soon after
+   it lands, and is no finding.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
    `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
    takes the place of this, and reviewers read the patch and do not run it.
