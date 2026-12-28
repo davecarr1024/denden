@@ -250,11 +250,13 @@ prepare() {
   copy run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
   if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
   prepared="$(summarize "$columns" | sql copy)" && [ -n "$prepared" ] || return 1
-  quietly copy up --detach --no-build --wait server || { say "the server does not start"; return 1; }
+  # The database is healthy and the migration and preflight both ran above.
+  # Asking for the server's dependencies again would run the migration again.
+  quietly copy up --detach --no-build --wait --no-deps server || { say "the server does not start"; return 1; }
   quietly copy down --volumes
 }
 
-# open_server and open_workers start Den.
+# open_server brings Den online before any worker can take a task.
 open_server() {
   has_volume "$home_volume" || return 1
   if ! quietly home up --detach --no-build --wait --remove-orphans server; then
@@ -262,7 +264,18 @@ open_server() {
     return 1
   fi
 }
-open_workers() { quietly home up --detach --no-build --wait; }
+
+# open_workers starts the worker once Den's server is healthy, without running
+# the migration again. Leave other services and profiles to Compose.
+open_workers() {
+  local services
+  services="$(home config --services)" || return 1
+  if grep -qvxE 'postgres|migrate|server|worker' <<<"$services"; then
+    quietly home up --detach --no-build --wait
+  else
+    quietly home up --detach --no-build --wait --no-deps worker
+  fi
+}
 
 # recover starts Den after replace failed or was interrupted. Den is whatever
 # current says.

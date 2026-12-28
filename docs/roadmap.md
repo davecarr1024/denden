@@ -58,7 +58,8 @@ until Denden's own have [earned their place](#milestone-3-both-models-in-rounds)
    another server has.
 3. Den starts with Docker on a fixed port. Its launcher waits for it to answer.
    The command line runs outside the container. I can back up and restore Den
-   locally and rehearse an upgrade.
+   locally and rehearse an upgrade. A rehearsal starts the server after it
+   checks the migrated database and its volume.
 4. Make pull requests a rule and not only a habit: `submit.sh` refuses a commit
    that is not the head of an open one to `main`, and deletes the branch once
    GitHub shows it as merged, GitHub refuses direct pushes if it can do so and

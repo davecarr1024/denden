@@ -291,12 +291,28 @@ func TestDenKeepsEverything(t *testing.T) {
 		t.Parallel()
 		h := h.in(t)
 		addMigration(t, h.source, "CREATE TABLE more (a integer)")
+		// Give a worker of the same image an optional profile. This exercises
+		// profile selection without a model or a credential.
+		run(t, h.source, nil, "sed", "-i", `/^volumes:$/i\
+  extra:\
+    extends: worker\
+    profiles: [extra]\
+`, "compose.yaml")
 		next := commit(t, h.source)
 		h.script("up", next)
 		h.expectVersion(next)
 		h.sql("SELECT * FROM more")
-		h.script("up", next) // Starting the same version again changes nothing.
+		h.stub("docker", `export COMPOSE_PROFILES=extra
+PATH="${PATH#*:}" exec docker "$@"
+`)
+		h.script("up", next) // Restart the same version with one more worker.
+		h.path = ""
 		h.expectVersion(next)
+		if state := strings.TrimSpace(h.docker("inspect", "--format", "{{.State.Status}}", h.project+"-extra-1")); state != "running" {
+			t.Errorf("the optional worker is %q, want running", state)
+		}
+		// The extra worker was enabled only for the preceding command.
+		h.docker("rm", "--force", h.project+"-extra-1")
 		h.failAtHome(next, backup)
 		h.expectVersion(first)
 	})
