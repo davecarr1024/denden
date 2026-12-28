@@ -1,0 +1,316 @@
+// Package push alerts browsers that asked for it about decisions that wait for a
+// person, by Web Push. An alert holds only a reference, which means something to
+// this server alone and gives nobody authority to answer.
+//
+// No error of this package or log line of it holds an endpoint, a key, or a
+// message, and what the network says about a delivery is not kept at all.
+package push
+
+import (
+	"context"
+	"crypto/cipher"
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+)
+
+const (
+	// Path is where the routes of this package are.
+	Path = "/push/"
+
+	// pushHost is where Chrome's subscriptions are. Nothing is sent anywhere else.
+	pushHost = "fcm.googleapis.com"
+
+	maxBody          = 4096
+	maxEndpoint      = 2048
+	maxReference     = 64
+	maxSubscriptions = 20
+)
+
+// errOtherSecret means that the signing key was sealed with another secret.
+var errOtherSecret = errors.New("the signing key was stored under another server secret: a browser that enrols again replaces it")
+
+// keyPurpose binds what is sealed to what it is.
+var keyPurpose = []byte("signing key")
+
+// Service keeps the subscriptions and sends the alerts. PostgreSQL holds all
+// that it knows, so that any number of them can run.
+type Service struct {
+	// Transport carries the messages to the push service. Nil is the usual one.
+	Transport http.RoundTripper
+
+	pool  *pgxpool.Pool
+	tasks taskv1connect.TaskServiceClient
+	log   *slog.Logger
+	// wrapping seals what is stored, and naming makes the ids of subscriptions.
+	wrapping cipher.AEAD
+	naming   []byte
+}
+
+// New returns a service that protects what it stores with keys made from the
+// server's secret.
+func New(pool *pgxpool.Pool, tasks taskv1connect.TaskServiceClient, secret string, log *slog.Logger) *Service {
+	return &Service{
+		pool: pool, tasks: tasks, log: log,
+		wrapping: gcm(derive([]byte(secret), nil, "denden web push wrapping v1", 32)),
+		naming:   derive([]byte(secret), nil, "denden web push subscription names v1", 32),
+	}
+}
+
+// seal encrypts what is stored, behind a nonce of its own.
+func (s *Service) seal(plaintext, purpose []byte) []byte {
+	nonce := make([]byte, s.wrapping.NonceSize())
+	_, _ = rand.Read(nonce) // It does not fail.
+	return s.wrapping.Seal(nonce, nonce, plaintext, purpose)
+}
+
+func (s *Service) open(sealed, purpose []byte) ([]byte, error) {
+	size := s.wrapping.NonceSize()
+	if len(sealed) < size {
+		return nil, errors.New("too short to be sealed")
+	}
+	return s.wrapping.Open(nil, sealed[:size], sealed[size:], purpose)
+}
+
+// name returns the id of the subscription with an endpoint.
+func (s *Service) name(endpoint string) []byte {
+	mac := hmac.New(sha256.New, s.naming)
+	_, _ = io.WriteString(mac, endpoint) // A hash takes everything.
+	return mac.Sum(nil)
+}
+
+// signingKey returns the key that signs messages, if one is stored.
+func (s *Service) signingKey(ctx context.Context) (*ecdsa.PrivateKey, error) {
+	var sealed []byte
+	if err := s.pool.QueryRow(ctx, "SELECT sealed FROM push_key").Scan(&sealed); err != nil {
+		return nil, fmt.Errorf("read the signing key: %w", err)
+	}
+	raw, err := s.open(sealed, keyPurpose)
+	if err != nil {
+		return nil, errOtherSecret
+	}
+	return ecdsa.ParseRawPrivateKey(elliptic.P256(), raw)
+}
+
+// enrolmentKey returns the signing key for a browser that enrols, and makes one
+// first if there is none that this server can open.
+func (s *Service) enrolmentKey(ctx context.Context) (*ecdsa.PrivateKey, error) {
+	key, err := s.signingKey(ctx)
+	if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, errOtherSecret) {
+		if err = s.makeKey(ctx); err == nil {
+			key, err = s.signingKey(ctx)
+		}
+	}
+	return key, err
+}
+
+// makeKey stores a new signing key, unless another server has just done so.
+// Subscriptions of an earlier key are of no more use, so they go with it.
+func (s *Service) makeKey(ctx context.Context) error {
+	// Neither of these fails.
+	made, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	raw, _ := made.Bytes()
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, "LOCK TABLE push_key IN EXCLUSIVE MODE")
+		var sealed []byte
+		if err == nil {
+			err = tx.QueryRow(ctx, "SELECT sealed FROM push_key").Scan(&sealed)
+		}
+		if err == nil {
+			if _, unopened := s.open(sealed, keyPurpose); unopened == nil {
+				return nil
+			}
+		}
+		if err == nil || errors.Is(err, pgx.ErrNoRows) {
+			_, err = tx.Exec(ctx, "DELETE FROM push_subscriptions")
+		}
+		if err == nil {
+			_, err = tx.Exec(ctx, `INSERT INTO push_key (sealed) VALUES ($1)
+				ON CONFLICT (only_one) DO UPDATE SET sealed = excluded.sealed`, s.seal(raw, keyPurpose))
+		}
+		return err
+	})
+}
+
+// subscription is what a browser says of itself, as PushSubscription.toJSON does.
+type subscription struct {
+	Endpoint       string   `json:"endpoint"`
+	ExpirationTime *float64 `json:"expirationTime"`
+	Keys           struct {
+		P256dh string `json:"p256dh"`
+		Auth   string `json:"auth"`
+	} `json:"keys"`
+}
+
+// keys returns what a message to the browser is encrypted with.
+func (s subscription) keys() (*ecdh.PublicKey, []byte, error) {
+	point, err := base64url.DecodeString(strings.TrimRight(s.Keys.P256dh, "="))
+	if err != nil {
+		return nil, nil, err
+	}
+	public, err := ecdh.P256().NewPublicKey(point)
+	if err != nil {
+		return nil, nil, err
+	}
+	auth, err := base64url.DecodeString(strings.TrimRight(s.Keys.Auth, "="))
+	if err == nil && len(auth) != 16 {
+		err = errors.New("the authentication secret has the wrong length")
+	}
+	return public, auth, err
+}
+
+// allowed reports whether a message may be sent to an endpoint.
+func allowed(endpoint string) bool {
+	at, err := url.Parse(endpoint)
+	return err == nil && len(endpoint) <= maxEndpoint && at.Scheme == "https" && at.Host == pushHost &&
+		at.User == nil && at.Fragment == "" && len(at.Path) > 1
+}
+
+// Handler serves the public key, the registration and removal of this browser's
+// subscription, and the way from an alert to its decision. Nothing lists the
+// subscriptions.
+func (s *Service) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+Path+"key", s.publicKey)
+	mux.HandleFunc("POST "+Path+"subscribe", s.register)
+	mux.HandleFunc("POST "+Path+"unsubscribe", s.remove)
+	mux.HandleFunc("GET "+Path+"decision", s.find)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// unavailable answers a request that the database could not serve.
+func (s *Service) unavailable(w http.ResponseWriter, r *http.Request, err error) {
+	s.log.WarnContext(r.Context(), "alerts: a request failed", "error", err)
+	http.Error(w, "Denden cannot do this now.", http.StatusServiceUnavailable)
+}
+
+func (s *Service) publicKey(w http.ResponseWriter, r *http.Request) {
+	key, err := s.enrolmentKey(r.Context())
+	if err != nil {
+		s.unavailable(w, r, err)
+		return
+	}
+	public, _ := key.PublicKey.Bytes() // The key was parsed, so it is sound.
+	w.Header().Set("Content-Type", "application/json")
+	// A failed write means the caller has gone, and there is nobody to tell.
+	_ = json.NewEncoder(w).Encode(map[string]string{"publicKey": base64url.EncodeToString(public)})
+}
+
+// ownOrigin reports whether a page of this server sent a request. A browser
+// says where a page is from, and no page can alter that. Push works only on
+// https and on the machine itself.
+func ownOrigin(r *http.Request) bool {
+	origin, err := url.Parse(r.Header.Get("Origin"))
+	if err != nil || origin.Host == "" || !strings.EqualFold(origin.Host, r.Host) {
+		return false
+	}
+	host := origin.Hostname()
+	return origin.Scheme == "https" || origin.Scheme == "http" && (host == "localhost" || net.ParseIP(host).IsLoopback())
+}
+
+// read takes the subscription that a page of this server sent, or refuses it.
+func read(w http.ResponseWriter, r *http.Request) (subscription, bool) {
+	var sent subscription
+	if !ownOrigin(r) {
+		http.Error(w, "Only Denden's own page may do this.", http.StatusForbidden)
+		return sent, false
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	decoder.DisallowUnknownFields()
+	// The cause is not shown, because it may quote what was sent.
+	if decoder.Decode(&sent) != nil || !errors.Is(decoder.Decode(&struct{}{}), io.EOF) || !allowed(sent.Endpoint) {
+		http.Error(w, "This is not a subscription that Denden can use.", http.StatusBadRequest)
+		return sent, false
+	}
+	return sent, true
+}
+
+func (s *Service) register(w http.ResponseWriter, r *http.Request) {
+	sent, ok := read(w, r)
+	if !ok {
+		return
+	}
+	if _, _, err := sent.keys(); err != nil {
+		http.Error(w, "This is not a subscription that Denden can use.", http.StatusBadRequest)
+		return
+	}
+	// First, because a new key removes the subscriptions of an old one.
+	if _, err := s.enrolmentKey(r.Context()); err != nil {
+		s.unavailable(w, r, err)
+		return
+	}
+	id := s.name(sent.Endpoint)
+	stored, _ := json.Marshal(sent) // It was decoded, so it can be encoded.
+	done, err := s.pool.Exec(r.Context(), `
+		INSERT INTO push_subscriptions (id, sealed)
+		SELECT $1, $2 WHERE (SELECT count(*) FROM push_subscriptions) < $3
+			OR EXISTS (SELECT FROM push_subscriptions WHERE id = $1)
+		ON CONFLICT (id) DO UPDATE SET sealed = excluded.sealed`,
+		id, s.seal(stored, id), maxSubscriptions)
+	switch {
+	case err != nil:
+		s.unavailable(w, r, err)
+	case done.RowsAffected() == 0:
+		http.Error(w, "Denden has as many subscriptions as it takes.", http.StatusConflict)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (s *Service) remove(w http.ResponseWriter, r *http.Request) {
+	sent, ok := read(w, r)
+	if !ok {
+		return
+	}
+	if _, err := s.pool.Exec(r.Context(), "DELETE FROM push_subscriptions WHERE id = $1", s.name(sent.Endpoint)); err != nil {
+		s.unavailable(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// find leads from the reference in an alert to the page of its decision.
+func (s *Service) find(w http.ResponseWriter, r *http.Request) {
+	// "none" is what a browser says when it opens a window itself.
+	if from := r.Header.Get("Sec-Fetch-Site"); from != "same-origin" && from != "none" {
+		http.Error(w, "Open this from Denden's alert, over https or on its machine.", http.StatusForbidden)
+		return
+	}
+	reference := r.URL.Query().Get("ref")
+	if len(reference) > maxReference {
+		http.NotFound(w, r)
+		return
+	}
+	var task string
+	err := s.pool.QueryRow(r.Context(), "SELECT task FROM push_decisions WHERE reference = $1", reference).Scan(&task)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		http.NotFound(w, r)
+	case err != nil:
+		s.unavailable(w, r, err)
+	default:
+		http.Redirect(w, r, "/decision?id="+url.QueryEscape(task), http.StatusSeeOther)
+	}
+}
