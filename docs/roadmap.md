@@ -24,6 +24,14 @@ everything else here.
   again.
 - At least one of the five was repaired by Denden itself, after a failed check or a
   finding.
+- At least one was asked for in a sentence or two, without naming files or tests, because
+  otherwise somebody else has done the planning.
+
+**So far:** #70, #73, #74, #76, and #77 landed one after another with no step by hand, `main`
+moved under two of them, and Denden repaired one. All of them are about Den's pages, so
+[what is missing](retrospective-first-landings.md#is-denden-bootstrapped) is a change that
+improves how Denden develops and is then used for a later one, and a request in my own words.
+Any five in a row that show all of this reach the goal.
 
 | Milestone | Needs | Status |
 | --- | --- | --- |
@@ -114,8 +122,9 @@ has moved from the proposal into the design, and these two are on `main`, review
 like any change:
 
 1. **A retrospective** in `docs/`, like those for [v1](retrospective-v1.md), the
-   [live world](retrospective-live-world.md), and the
-   [first change](retrospective-first-change.md): what was still done by hand,
+   [live world](retrospective-live-world.md), the
+   [first change](retrospective-first-change.md), and the
+   [first landings](retrospective-first-landings.md): what was still done by hand,
    repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
    is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
@@ -241,12 +250,15 @@ fixes its own failures.
    model's program cannot read, and one dedicated writing worker with one slot. Both
    are built.
 8. **A faster check:** the tests of Den run beside the other container tests and not after
-   them. They take three of the check's five minutes, and every round waits for it.
+   them. They take three of the check's five to six minutes, and every round waits for it:
+   it took 44 of the 58 minutes of the first five landings.
+9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
+   to it before it is published. Today it is checked on the old base first, and then again.
 
-**The order from here:** the publisher, my logins and keys, and the first real change,
-with nothing else before it. Then the stop in step 5 and
-[milestone 3](#milestone-3-first-review), then step 8. Step 7 is built, because Denden may
-not land anything while everyone who reaches its API can act as a worker.
+**The order from here:** steps 8 and 9, because every request waits for them. Then what
+[landing](#milestone-4-a-ready-pull-request) still lacks, then contracts: Denden may change
+`proto/` and the code generated from it, if the request names them. The stop in step 5 comes
+when a cap is first reached.
 
 The coordinator gets the pull request reviewed, and lands it.
 
@@ -343,6 +355,16 @@ project, and a person, and only the project's is built now:
 7. Whoever coordinates sets `denden`, and watches the first landing until Den runs it.
    *Done* with #70, which took eight minutes from the request. The design says [how to
    stop it](design.md#landing-ordinary-changes).
+8. More becomes ordinary. Every folder that decides how Denden develops is closed by a list
+   in the code, so the setting alone cannot open one, and [the goal](#the-goal) cannot be
+   reached before one is open or my approval in milestone 5 exists. Whoever lands changes for
+   me goes through that list and gives the reason for each folder that opens.
+9. A finding ranked *should fix* gets one round before the change is opened, if it is about
+   files that the request may touch. Today only a blocking one does, and one such finding
+   in #70 cost a request of its own.
+
+A finding that is only minor is no reason for a request of its own. It waits for the next
+change to the same place.
 
 **Brought forward,** for my ChatGPT plan: a worker [can ask
 Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
@@ -428,8 +450,8 @@ They go on, beside Denden's, until two things are true:
 
 The proof holds for the tested reviewer contracts, prompts, models, and threshold,
 and a change to any of them starts it again. Whether the reviews by hand then
-really end is my decision, and they must have ended before the five changes of
-[the goal](#the-goal) count.
+really end is my decision. An ordinary change lands without one already, so it counts for
+[the goal](#the-goal). Any other counts only once they have ended.
 
 ### Milestone 6: Reports, Backups, And Rules
 
