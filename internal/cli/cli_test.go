@@ -304,8 +304,9 @@ func TestAPersonAsksForAChange(t *testing.T) {
 	ask := []string{"-cap", "5", "-rounds", "2", "-may-change", "a_test.go", "-may-change", "b_test.go", "-key", "fold"}
 
 	_, err := c.try("change", append(ask, "dave/planes", "fold it better")...)
-	if want := "the same command with -key fold and dave/planes@" + newest; err == nil || !strings.Contains(err.Error(), want) {
-		t.Errorf("the error is %v, want %q", err, want)
+	want := "\nscripts/denden change -key fold -cap 5 -rounds 2 -may-change 'a_test.go' -may-change 'b_test.go' dave/planes@" + newest + " <the same text>"
+	if err == nil || !strings.HasSuffix(err.Error(), want) {
+		t.Errorf("the error is %v, want it to end with %q", err, want)
 	}
 	if out := c.run("change", append(ask, "dave/planes@"+newest, "fold it better")...); out != "started fold\n" {
 		t.Errorf("change said %q", out)

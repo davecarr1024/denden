@@ -166,7 +166,10 @@ func (c CLI) table(rows [][]string) {
 
 func (c CLI) drift(ctx context.Context, args []string) error {
 	flags, dollars, key := c.starting("drift")
-	if err := flags.Parse(args); err != nil || flags.NArg() < 2 {
+	if err := c.parse(flags, args, dollars); err != nil {
+		return err
+	}
+	if flags.NArg() < 2 {
 		return ErrUsage
 	}
 	var repositories []*driftv1.Repository
@@ -192,8 +195,14 @@ func (c CLI) change(ctx context.Context, args []string) error {
 		mayChange = append(mayChange, path)
 		return nil
 	})
-	if err := flags.Parse(args); err != nil || flags.NArg() != 2 || *rounds < 0 || *rounds > math.MaxInt32 {
+	if err := c.parse(flags, args, dollars); err != nil {
+		return err
+	}
+	if flags.NArg() != 2 || *rounds < 0 {
 		return ErrUsage
+	}
+	if *rounds > develop.MaxRounds {
+		return fmt.Errorf("a change can have at most %d rounds", develop.MaxRounds)
 	}
 	if *dollars == 0 {
 		return errors.New("writing costs money, so say with -cap how many dollars it may take")
@@ -202,6 +211,16 @@ func (c CLI) change(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// The text can be long, so the advice leaves it to the person to repeat.
+	again := fmt.Sprintf("%s change -key %s -cap %v", c.Command, *key, *dollars)
+	if *rounds != 0 {
+		again += fmt.Sprintf(" -rounds %d", *rounds)
+	}
+	for _, path := range mayChange {
+		again += " -may-change '" + strings.ReplaceAll(path, "'", `'\''`) + "'"
+	}
+	// A shell refuses the placeholder, so it cannot be sent as the text.
+	again += fmt.Sprintf(" %s@%s <the same text>", base.Name, base.Commit)
 	return start(ctx, c, *dollars, *key, develop.DevelopChange,
 		&changev1.DevelopChangeRequest{
 			Request: &changev1.ChangeRequest{
@@ -209,12 +228,15 @@ func (c CLI) change(ctx context.Context, args []string) error {
 			},
 			MaxRounds: int32(*rounds),
 		},
-		fmt.Sprintf("the same command with -key %s and %s@%s", *key, base.Name, base.Commit))
+		again)
 }
 
 func (c CLI) review(ctx context.Context, args []string) error {
 	flags, dollars, key := c.starting("review")
-	if err := flags.Parse(args); err != nil || flags.NArg() != 3 {
+	if err := c.parse(flags, args, dollars); err != nil {
+		return err
+	}
+	if flags.NArg() != 3 {
 		return ErrUsage
 	}
 	if *dollars == 0 {
@@ -235,14 +257,23 @@ func (c CLI) starting(name string) (flags *flag.FlagSet, dollars *float64, key *
 	return flags, dollars, key
 }
 
+// parse reads the flags of a command that starts work, and refuses a wrong cap
+// before anything is looked up.
+func (c CLI) parse(flags *flag.FlagSet, args []string, dollars *float64) error {
+	if err := flags.Parse(args); err != nil {
+		return ErrUsage
+	}
+	if !(*dollars >= 0 && *dollars <= c.MaxCap) {
+		return fmt.Errorf("the cap must be from 0 to %v dollars", c.MaxCap)
+	}
+	return nil
+}
+
 // start submits a root task. again is what to run if it is not known whether that
 // worked.
 func start[In, Out proto.Message](ctx context.Context, c CLI, dollars float64, key string,
 	contract contract.Contract[In, Out], input In, again string,
 ) error {
-	if !(dollars >= 0 && dollars <= c.MaxCap) {
-		return fmt.Errorf("the cap must be from 0 to %v dollars", c.MaxCap)
-	}
 	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6))}
 	h, err := work.Submit(ctx, client, key, contract, input)
 	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
