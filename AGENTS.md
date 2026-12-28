@@ -28,8 +28,9 @@ Use them where this repository is silent, and promote reusable lessons there.
 
 ## Known Traps
 
-Reviews of v1 found these [again and again](docs/retrospective-v1.md). Check each
-one while writing.
+Reviews of v1 found most of these [again and again](docs/retrospective-v1.md), and
+[a real server](docs/retrospective-live-world.md) the one about stand-ins. Check each one
+while writing.
 
 - **Secrets in logs.** An address or a setting can hold a password, also in the
   error of a parser. Never log or wrap one as it is.
@@ -39,6 +40,9 @@ one while writing.
   together. One that does not know a version leaves the work alone.
 - **Stricter contracts.** A contract whose rule or meaning changes gets a new
   version, because old values may still be stored.
+- **Stand-ins hide the real place.** What was tested only against a stand-in has not
+  run. Try it once where it will live, such as a bare server without Go, or say in the
+  pull request that nobody has.
 - **Lost answers.** A request may arrive twice. A task submitted again under its
   name is the same task, and different contents under that name are refused. A
   repeated `Finish` is accepted. `Claim` is the exception: a lost one expires.
@@ -77,7 +81,8 @@ then whoever coordinates development for the owner lands each change.
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:
 
-1. Work on a branch, with one purpose for each pull request.
+1. Work on a branch, with one purpose for each pull request. Reviewed changes may land
+   together, through a pull request that only merges them and is checked as one.
 2. Update the design and roadmap in the same change as the behavior.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
    `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
@@ -88,7 +93,8 @@ then whoever coordinates development for the owner lands each change.
    difference from the merge base to the staged tree. A change to the design, the
    plan, or the documents also gets a review by `agy --mode plan --sandbox` while its
    quota allows. A reviewer whose quota is used up is recorded as *skipped*, never
-   as completed, and is not asked again to get around the limit.
+   as completed, and is not asked again to get around the limit. So is one that cannot
+   run where the work is done, and it reviews the change later, once it can.
 
    From the second round on, `make review NOTES=file` tells Codex what was found
    before, and what was fixed or turned down and why. Fix what is right, and repeat
