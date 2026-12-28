@@ -269,7 +269,7 @@ limit on a real large change:
    exceptions to the [rule of two reviews](../AGENTS.md#delivery). Each later one adds
    its number here, and its review by Codex takes it off:
    - *No review before landing, and one by Claude afterwards:* #11.
-   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, and #36 to #38.
+   - *One review by Claude:* #12 to #22, #24, #25, #27 to #30, #32 to #34, and #36 to #39.
 
    #23, #26, and #31 only merged others, apart from one resolved conflict in #26.
 3. **Review joins the loop.** `DevelopChange` has its checked head reviewed by Codex and

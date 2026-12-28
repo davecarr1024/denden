@@ -117,7 +117,9 @@ then whoever coordinates development for the owner lands each change.
    lands exactly that commit, after its own `presubmit` run and every other one
    for that commit, such as one an interrupted submission left, has passed. If one
    failed by chance, run it again on GitHub.
-   GitHub checks only then, so a pull request shows no checks before. The pull request
+   GitHub checks only then, so a pull request shows no checks before. A change that
+   Denden published is the exception: GitHub checked that commit before the pull request
+   was opened, and the script takes that run in place of its own. The pull request
    can still change between the script's last look and its push, which only
    GitHub could prevent.
 7. `make submit` deletes the branch on GitHub once the pull request shows as
