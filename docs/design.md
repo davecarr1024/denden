@@ -460,6 +460,9 @@ Whatever glows or moves on them stands for something recorded.
   names the version, although it may have found it stored already. A server that does
   not know the task's version of the contract cannot tell, and shows nothing as stored
   by it. A task was given a version if its complete input names it.
+- **The changes** are the requests for a change among the 200 requests that changed last:
+  what was asked for, what came of it, with the pull request or the commit on `main`, the
+  rounds, and how many findings the reviewers had.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
