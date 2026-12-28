@@ -38,14 +38,10 @@ import (
 )
 
 const (
-	// The list is looked for on main by this name, wherever it is there.
 	listFile = "published-contracts.txt"
+	// The list has this one path, on main and in every proposed tree.
 	listPath = "internal/contract/" + listFile
 	mainRef  = "refs/remotes/origin/main"
-	// The tree of internal/contract on main before the list was first added. Only
-	// with that tree may main have no list: in the change that adds it. If the
-	// package changes on main before that change lands, write the new tree here.
-	treeBeforeList = "bb167559ebe65ead7fe88ff75b70e0ff0172f81c"
 	// Contracts in these packages are for tests, and are never published.
 	testingPrefix = "denden.testing."
 )
@@ -160,6 +156,10 @@ func messageShape(message protoreflect.MessageDescriptor) *descriptorpb.Descript
 	shape.NestedType, shape.EnumType, shape.Extension = nil, nil, nil
 	shape.ReservedRange, shape.ReservedName = nil, nil
 	for i, field := range shape.Field {
+		// Proto3 packs by default, so saying so changes nothing.
+		if field.GetOptions().GetPacked() {
+			field.Options.Packed = nil
+		}
 		// Set it always, whether or not the generator wrote it down.
 		field.JsonName = proto.String(message.Fields().Get(i).JSONName())
 	}
@@ -244,10 +244,12 @@ func brokenPromises(published, now, code map[string]string) []string {
 	return broken
 }
 
-// git runs a command in the repository that holds dir.
+// git runs a command in the repository that holds dir. Variables such as
+// GIT_DIR, which a hook sets, would point it at another one.
 func git(dir string, args ...string) (string, error) {
 	command := exec.Command("git", args...)
 	command.Dir = dir
+	command.Env = slices.DeleteFunc(os.Environ(), func(v string) bool { return strings.HasPrefix(v, "GIT_") })
 	out, err := command.Output()
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
@@ -259,65 +261,37 @@ func git(dir string, args ...string) (string, error) {
 	return string(out), err
 }
 
-// listOn returns the list as it is at a commit, wherever it is there. It may be
-// missing, and then is empty, only if internal/contract is still the tree that
-// it was before the list was first added.
-func listOn(dir, ref, before string) (string, error) {
-	files, err := git(dir, "ls-tree", "-r", "-z", "--full-tree", "--name-only", ref)
-	if err != nil {
+// listOn returns the list as it is at a commit.
+func listOn(dir, ref string) (string, error) {
+	found, err := git(dir, "ls-tree", "--full-tree", "--name-only", ref, "--", listPath)
+	// Every proposed tree must hold the list, so a commit without it can only be before its first landing.
+	if err != nil || found == "" {
 		return "", err
 	}
-	found := slices.DeleteFunc(strings.Split(files, "\x00"), func(path string) bool {
-		return filepath.Base(path) != listFile
-	})
-	switch len(found) {
-	case 0:
-		tree, err := git(dir, "rev-parse", ref+":internal/contract")
-		if err == nil && strings.TrimSpace(tree) != before {
-			err = fmt.Errorf("%s has no %s, which only the change that first adds it may see: restore it under that name, or, if the list never landed, update treeBeforeList",
-				ref, listFile)
-		}
-		return "", err
-	case 1:
-		return git(dir, "show", ref+":"+found[0])
-	default:
-		return "", fmt.Errorf("%s has more than one %s: %s", ref, listFile, strings.Join(found, ", "))
-	}
+	return git(dir, "show", ref+":"+listPath)
 }
 
-// oneListIn checks that what would be committed from the repository that holds
-// dir has exactly one list: the files that Git tracks or could add. With two on
-// main, not even the removal of one would pass.
-func oneListIn(dir string) error {
-	root, err := git(dir, "rev-parse", "--show-toplevel")
+// readList reads the list of the proposed tree. A symlink would read the same,
+// but then main would hold no list at listPath.
+func readList(path string) (string, error) {
+	info, err := os.Lstat(path)
 	if err != nil {
-		return err
+		return "", err
 	}
-	root = strings.TrimSuffix(root, "\n")
-	files, err := git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard",
-		"--deduplicate", "--", ":(glob)**/"+listFile)
-	if err != nil {
-		return err
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("%s must be a regular file, at %s", path, listPath)
 	}
-	// Git still tracks a file that was moved away and not yet staged.
-	found := slices.DeleteFunc(strings.Split(files, "\x00"), func(path string) bool {
-		_, err := os.Lstat(filepath.Join(root, path))
-		return path == "" || errors.Is(err, fs.ErrNotExist)
-	})
-	if len(found) != 1 {
-		return fmt.Errorf("want exactly one %s, at %s, not %d: %s",
-			listFile, listPath, len(found), strings.Join(found, ", "))
-	}
-	return nil
+	text, err := os.ReadFile(path)
+	return string(text), err
 }
 
 func listInTree(t *testing.T) map[string]string {
 	t.Helper()
-	text, err := os.ReadFile(listFile)
+	text, err := readList(listFile)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries, err := parseList(string(text))
+	entries, err := parseList(text)
 	if err != nil {
 		t.Fatalf("%s: %v", listPath, err)
 	}
@@ -394,10 +368,7 @@ func TestEveryProtoFileIsLinked(t *testing.T) {
 
 func TestPublishedVersionsAreAsOnMain(t *testing.T) {
 	t.Parallel()
-	if err := oneListIn("."); err != nil {
-		t.Error(err)
-	}
-	text, err := listOn(".", mainRef, treeBeforeList)
+	text, err := listOn(".", mainRef)
 	if err != nil {
 		t.Fatalf("cannot read the list on main, so cannot tell whether a published version "+
 			"changed. If main is missing or old, run \"git fetch origin +refs/heads/main:%s\".\n%v",
@@ -447,87 +418,54 @@ func TestListRejects(t *testing.T) {
 	}
 }
 
-// The list is read from a repository made here, one commit after another.
+// The list is read from a repository made here.
 func TestListOnMain(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	run := func(args ...string) string {
+	run := func(args ...string) {
 		t.Helper()
 		args = append([]string{"-c", "user.name=test", "-c", "user.email=test@localhost",
 			"-c", "commit.gpgsign=false"}, args...)
-		out, err := git(dir, args...)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
-	write := func(path string) {
-		t.Helper()
-		full := filepath.Join(dir, path)
-		if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(full, []byte("a.B 1 x\n"), 0o600); err != nil {
+		if _, err := git(dir, args...); err != nil {
 			t.Fatal(err)
 		}
 	}
-	commit := func(path string) {
-		t.Helper()
-		write(path)
-		run("add", "--all")
-		run("commit", "--quiet", "--message", path)
-	}
-	before := ""
 	expectList := func(want string) {
 		t.Helper()
-		if got, err := listOn(dir, "HEAD", before); err != nil || got != want {
+		if got, err := listOn(dir, "HEAD"); err != nil || got != want {
 			t.Errorf("got %q, %v; want %q", got, err, want)
 		}
 	}
-	// oneListIn is asked from below the top, as the test of this package asks.
-	expectLists := func(want string) {
-		t.Helper()
-		err := oneListIn(filepath.Join(dir, "internal/contract"))
-		if want == "" {
-			if err != nil {
-				t.Error(err)
-			}
-			return
-		}
-		expectError(t, err, want)
-	}
 
 	run("init", "--quiet")
-	commit("internal/contract/other")
-	before = strings.TrimSpace(run("rev-parse", "HEAD:internal/contract"))
+	run("commit", "--quiet", "--allow-empty", "--message", "before the list")
 	expectList("")
-	expectLists("not 0")
-	commit("old/" + listFile)
-	expectList("a.B 1 x\n")
-	expectLists("")
-	write("testdata/" + listFile)
-	expectLists("not 2")
-	run("add", "--all")
-	expectLists("not 2")
-	run("rm", "--quiet", "--force", "testdata/"+listFile)
-	run("mv", "old", "new")
-	run("commit", "--quiet", "--message", "moved")
-	expectList("a.B 1 x\n")
-	if err := os.Rename(filepath.Join(dir, "new", listFile), filepath.Join(dir, listFile)); err != nil {
+	full := filepath.Join(dir, listPath)
+	if err := os.MkdirAll(filepath.Dir(full), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	expectLists("")
-	commit("new/" + listFile)
-	_, err := listOn(dir, "HEAD", before)
-	expectError(t, err, "more than one")
-	// Under another name, as after a change that renames both the list and listFile.
-	run("rm", "--quiet", listFile)
-	run("mv", "new/"+listFile, "internal/contract/renamed.txt")
-	run("commit", "--quiet", "--message", "renamed")
-	_, err = listOn(dir, "HEAD", before)
-	expectError(t, err, "only the change that first adds it")
-	_, err = listOn(dir, "refs/remotes/origin/main", before)
-	expectError(t, err, "refs/remotes/origin/main")
+	if err := os.WriteFile(full, []byte("a.B 1 x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run("add", "--all")
+	run("commit", "--quiet", "--message", "the list")
+	expectList("a.B 1 x\n")
+	_, err := listOn(dir, mainRef)
+	expectError(t, err, mainRef)
+
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(full, link); err != nil {
+		t.Fatal(err)
+	}
+	_, err = readList(link)
+	expectError(t, err, "must be a regular file")
+}
+
+func TestGitIgnoresGitVariables(t *testing.T) {
+	t.Setenv("GIT_DIR", t.TempDir())
+	if _, err := git(".", "rev-parse", "--git-dir"); err != nil {
+		t.Error(err)
+	}
 }
 
 // The hash is tried on changed copies of a test contract, which has a nested
@@ -550,7 +488,7 @@ func TestHash(t *testing.T) {
 		change(declared)
 		proto.SetExtension(options, contractv1.E_Contract, declared)
 	}
-	// Adds an enum, a field of it to the nested type, and returns the enum.
+	// Adds an enum, and to the nested type a field of it and a list of numbers.
 	withMood := func(file *descriptorpb.FileDescriptorProto) {
 		value := func(name string, number int32) *descriptorpb.EnumValueDescriptorProto {
 			return &descriptorpb.EnumValueDescriptorProto{Name: proto.String(name), Number: proto.Int32(number)}
@@ -564,6 +502,10 @@ func TestHash(t *testing.T) {
 			Name: proto.String("mood"), Number: proto.Int32(2), TypeName: proto.String(".denden.testing.v1.Mood"),
 			Label: descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
 			Type:  descriptorpb.FieldDescriptorProto_TYPE_ENUM.Enum(),
+		}, &descriptorpb.FieldDescriptorProto{
+			Name: proto.String("counts"), Number: proto.Int32(4),
+			Label: descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(),
+			Type:  descriptorpb.FieldDescriptorProto_TYPE_INT32.Enum(),
 		})
 	}
 	hashCopy := func(t *testing.T, change func(*descriptorpb.FileDescriptorProto)) (string, error) {
@@ -636,6 +578,12 @@ func TestHash(t *testing.T) {
 			option(f, func(c *contractv1.Contract) {
 				c.Effects = []contractv1.Effect{c.Effects[1], c.Effects[0], c.Effects[1]}
 			})
+		}},
+		{"the default packing, written out", false, func(f *descriptorpb.FileDescriptorProto) {
+			message(f, "Note").Field[2].Options = &descriptorpb.FieldOptions{Packed: proto.Bool(true)}
+		}},
+		{"packing turned off", true, func(f *descriptorpb.FileDescriptorProto) {
+			message(f, "Note").Field[2].Options = &descriptorpb.FieldOptions{Packed: proto.Bool(false)}
 		}},
 		{"deprecation", false, func(f *descriptorpb.FileDescriptorProto) {
 			yes := proto.Bool(true)

@@ -4,7 +4,7 @@ all: ## Run every check, as GitHub does
 	@scripts/check.sh
 
 unit: ## Run only the tests that need neither Docker nor a database
-	go test ./...
+	go test -count=1 ./...
 
 test: ## Run the unit, database, and browser tests
 	@scripts/test.sh
