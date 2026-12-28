@@ -93,6 +93,7 @@ three stages:
    | Wrong flags are refused early | `ask-8150395627` | #57 | 2 | None: `main` moved under it, and a merge had a conflict. Asked again |
    | Two small faults that reviews of older changes found | `ask-8150411872` | #56 | 1 | Review and landing, merged with others |
    | The same wrong flags, on the current `main` | `ask-8151752191` | #61 | 2, for a failed check | Landing. The first that both providers reviewed before it opened |
+   | A model's error is not lost if its usage cannot be reported | `ask-8152267676` | #63 | 1 | Landing |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, and `docs/`. The
    README comes next, for a request that names it, and generated code when a request
