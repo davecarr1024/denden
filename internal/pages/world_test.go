@@ -391,6 +391,32 @@ func TestTheWorldShowsKnowledgeStoredAndGiven(t *testing.T) {
 	}
 }
 
+// A browser encodes a space and text that is not ASCII in an address. A percent
+// sign it leaves as it is, so one in a name must not be taken for an encoding.
+func TestTheWorldReadsBackWhatTheAddressNames(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "plan", tt.Any("denden.drift.v1.DriftService.WriteReport", &driftv1.WriteReportRequest{
+		Evidence: &driftv1.Remembered{Refs: []*knowledgev1.Ref{{Item: "notes/café au lait 100%25", Version: 1}}},
+	}))
+	w := watch(t, s.URL+"/world")
+	w.Wait(`!!document.querySelector(".point.known.placed") && !!document.querySelector(".wires a.given")`)
+
+	w.click(".point.known .select")
+	w.Wait(`location.hash.startsWith("#known:")`)
+	again := watch(t, browser.Eval[string](w.Tab, "location.href"))
+	again.Wait(`!!document.querySelector(".point.known.chosen")`)
+	again.inspects("notes/café au lait 100%25", "Version 1")
+
+	// The address of a line, as it is opened in another tab.
+	line := watch(t, browser.Eval[string](w.Tab, `new URL(document.querySelector(".wires a.given").getAttribute("href"), location).href`))
+	line.inspects("The input of plan names notes/café au lait 100%25 v1")
+
+	// One that cannot be decoded names nothing, and the map is drawn all the same.
+	broken := watch(t, s.URL+"/world#%")
+	broken.Wait(`!!document.querySelector(".point.placed.chosen") && location.hash === "#%"`)
+}
+
 func TestTheWorldStopsWhenItsFactsAreOld(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)

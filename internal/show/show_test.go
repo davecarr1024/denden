@@ -25,6 +25,17 @@ func TestAStateSaysWhatATaskWaitsFor(t *testing.T) {
 	}
 }
 
+// The effects of a contract can differ between its versions.
+func TestAnEffectIsClaimedOnlyForAKnownVersion(t *testing.T) {
+	t.Parallel()
+	for version, want := range map[int32]bool{0: false, 1: true, 2: false} {
+		given := &taskv1.Task{Contract: "denden.drift.v1.DriftService.CheckDrift", ContractVersion: version}
+		if spend, store := show.MaySpend(given), show.MayStore(given); spend != want || store != want {
+			t.Errorf("version %d may spend: %t, may store: %t, want %t", version, spend, store, want)
+		}
+	}
+}
+
 // Workers say what is shown here, so it is kept short and on one line.
 func TestAnAttemptSaysWhatDidTheWork(t *testing.T) {
 	t.Parallel()
