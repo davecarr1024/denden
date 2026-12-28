@@ -168,9 +168,9 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a change to cmd/x is not ordinary"},
 		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a change to internal/publish/a.go is not ordinary"},
 		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "it deletes docs/a.md"},
-		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "it takes TestB out of internal/a/a_test.go"},
-		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "it takes TestB out of internal/a/a_test.go"},
-		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md", nil, leave, "it changes 401 lines, which is more than 400"},
+		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
+		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
+		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "it changes 401 lines, which is more than 400"},
 		"main moved":                {ordinary, edit, nil, func(o office) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
 		"main is open to all":       {ordinary, edit, nil, func(o office) { o.hub.Unguard(true) }, "no ruleset restricts updates of main"},
 		"a closed pull request":     {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), unready},
@@ -206,7 +206,7 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 func TestWhatStillLandsByItself(t *testing.T) {
 	t.Parallel()
 	for name, command := range map[string]string{
-		"a change of just the size":  "seq 399 >docs/b.md",
+		"a change of just the size":  "seq 399 >docs/b.md; touch docs/empty.md",
 		"a test that moved":          "sed -i /TestB/d internal/a/a_test.go; printf 'package a\n\nfunc TestB(t *T) {}\n' >internal/a/b_test.go",
 		"a test that says otherwise": "sed -i 's/TestB(t .T) {/&\\n\\tt.Log()\\n/' internal/a/a_test.go",
 	} {
@@ -227,9 +227,9 @@ func TestAPatchForAnotherRequestDoesNotLand(t *testing.T) {
 		change func(*changev1.ChangeRequest)
 		want   string
 	}{
-		"it may change more": {func(r *changev1.ChangeRequest) { r.MayChange = nil }, unanswered},
-		"it says otherwise":  {func(r *changev1.ChangeRequest) { r.Text = "Say c" }, unanswered},
-		"its base is newer":  {func(r *changev1.ChangeRequest) { r.Repository.Commit = strings.Repeat("0", 40) }, ""},
+		"it may change more":  {func(r *changev1.ChangeRequest) { r.MayChange = nil }, unanswered},
+		"it says otherwise":   {func(r *changev1.ChangeRequest) { r.Text = "Say c" }, unanswered},
+		"its base is another": {func(r *changev1.ChangeRequest) { r.Repository.Commit = strings.Repeat("0", 40) }, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

@@ -170,17 +170,17 @@ func onNewest(p *work.Plan, in *changev1.DevelopChangeRequest, fixed work.Handle
 	return in, updated, nil
 }
 
-// worthARound reports whether what the reviewers found is to be repaired. What
-// blocks always is. What should be fixed is only once, after the first review, and
-// only in a file of the change: a review rarely finds nothing at all.
+// worthARound reports whether what should be fixed is to be repaired although
+// nothing blocks. It is only after the first review, and only in a file of the
+// change: a review rarely finds nothing at all.
 func worthARound(in *changev1.NextStepRequest, reviewed *changev1.Reviewed) bool {
-	if len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) > 0 {
-		return true
+	if in.Develop.GetLastReviewed() != nil {
+		return false
 	}
-	return in.Develop.GetLastReviewed() == nil &&
-		slices.ContainsFunc(atLeast(reviewv1.Rank_RANK_SHOULD_FIX, reviewed), func(f *reviewv1.Finding) bool {
-			return slices.Contains(workspace.Paths([]byte(in.Patch.GetDiff())), f.File)
-		})
+	paths := workspace.Paths([]byte(in.Patch.GetDiff()))
+	return slices.ContainsFunc(atLeast(reviewv1.Rank_RANK_SHOULD_FIX, reviewed), func(f *reviewv1.Finding) bool {
+		return slices.Contains(paths, f.File)
+	})
 }
 
 // atLeast returns the findings of a rank or a more serious one.
@@ -227,7 +227,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, "update", in, reviewed); err != nil {
+		if behind, err = keepUp(p, "update", in, reviewed, end.Rounds); err != nil {
 			return none, err
 		}
 		if behind.GetPullRequest() != nil {
@@ -239,7 +239,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
 
-	if (!passed || worthARound(in, reviewed)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
+	if (!good || worthARound(in, reviewed)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
 			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),
@@ -270,7 +270,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		// reviewed until nobody finds the fault.
 		if good && behind == nil {
 			var err error
-			if behind, err = keepUp(p, "update-reviewed", in, reviewed); err != nil {
+			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end.Rounds); err != nil {
 				return none, err
 			}
 			if behind.GetPullRequest() != nil {
@@ -308,12 +308,12 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 }
 
 // keepUp brings a head that passed up to main, if that has moved. The new head is
-// checked and reviewed like any other, in the same round. It returns how that
-// ended, or nil if the head is not behind or does not fit onto main.
+// checked and reviewed like any other, in the latest round that was begun. It returns
+// how that ended, or nil if the head is not behind or does not fit onto main.
 //
 // The head that passed is not lost if the new one comes to nothing: then what is
 // returned has no pull request.
-func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed) (*changev1.Developed, error) {
+func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, begun int32) (*changev1.Developed, error) {
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return nil, nil
 	}
@@ -326,6 +326,7 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 	}
 	develop := proto.CloneOf(in.Develop)
 	develop.Request, develop.Updates, develop.LastReviewed = newer.Request, develop.Updates+1, reviewed
+	develop.FinishedRounds = begun - 1
 	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: newer})
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer}, work.Bind("checked", checked))

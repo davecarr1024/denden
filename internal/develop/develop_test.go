@@ -414,6 +414,9 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		}
 		return nil, nil
 	}
+	longer := func(string) ([]*reviewv1.Finding, error) {
+		return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_SHOULD_FIX, "long")}, nil
+	}
 	for name, test := range map[string]struct {
 		team                   *team
 		head, base             string
@@ -425,6 +428,7 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
 		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
 		"a repair before its check":   {&team{good: "c1", newer: moving("c1")}, "c1", first, 2, 1, 1},
+		"in no round of its own":      {&team{good: "d1 c4", newer: moving("", "", "", "c4"), review: longer}, "c4", full("b4"), 3, 2, 2},
 		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 1},
 		"but not if that conflicts":   {&team{good: "d2", newer: conflict}, "d2", base, 2, 1, 1},
 		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},

@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"net/http"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -211,15 +213,21 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 // Whoever has one reviewed until nobody finds anything leaves more than two.
 func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
 	for _, one := range tasks {
-		input, _ := cmp.Or(one.CompleteInput, one.Input).UnmarshalNew()
 		var change *reviewv1.Change
-		switch asked := input.(type) {
-		case *reviewv1.ReviewChangeRequest:
-			change = asked.Change
-		case *reviewv1.SecondOpinionRequest:
-			change = asked.GetMaterial().GetChange()
+		var err error
+		input := cmp.Or(one.CompleteInput, one.Input)
+		switch one.Contract {
+		case review.ReviewChange.Name:
+			asked := &reviewv1.ReviewChangeRequest{}
+			err, change = input.UnmarshalTo(asked), asked.GetChange()
+		case review.SecondOpinion.Name:
+			asked := &reviewv1.SecondOpinionRequest{}
+			err, change = input.UnmarshalTo(asked), asked.GetMaterial().GetChange()
+		default:
+			continue
 		}
-		if change.GetHead() == commit {
+		// One that cannot be read may be of this commit.
+		if err != nil || change.GetHead() == commit {
 			count++
 		}
 	}
@@ -356,14 +364,18 @@ const maxLines = 400
 // tooMuch finds what reviewers and a check easily miss: a change that is large, or that
 // takes away a file or a test. A test may move to another file of its folder.
 func (p Publisher) tooMuch(_ context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
-	lines := 0
+	lines, inside := 0, false
 	for line := range strings.Lines(in.GetPatch().GetDiff()) {
-		if strings.HasPrefix(line, "+") || strings.HasPrefix(line, "-") {
+		switch {
+		case strings.HasPrefix(line, "diff "):
+			inside = false
+		case strings.HasPrefix(line, "@@ "):
+			inside = true
+		case inside && (line[0] == '+' || line[0] == '-'):
 			lines++
 		}
 	}
-	// Two of them name each file.
-	if lines -= 2 * len(made.changes); lines > maxLines {
+	if lines > maxLines {
 		reasons = append(reasons, fmt.Sprintf("it changes %d lines, which is more than %d", lines, maxLines))
 	}
 	left := map[string]bool{}
@@ -385,14 +397,18 @@ func (p Publisher) tooMuch(_ context.Context, _ *work.Task, made commit, in *cha
 	return reasons, nil
 }
 
-var testFunction = regexp.MustCompile(`(?m)^func ((?:Test|Fuzz|Example|Benchmark)\w*)\(`)
-
-// tests returns the names of the test functions of a file.
-func tests(name string, content []byte) (names []string) {
-	if strings.HasSuffix(name, "_test.go") {
-		for _, match := range testFunction.FindAllSubmatch(content, -1) {
-			names = append(names, string(match[1]))
+// tests returns the test functions of a file, as package.name. Of a file that does not
+// parse it returns what comes before the fault, as the parser does.
+func tests(name string, content []byte) (found []string) {
+	if !strings.HasSuffix(name, "_test.go") || len(content) == 0 {
+		return nil
+	}
+	file, _ := parser.ParseFile(token.NewFileSet(), "", content, parser.SkipObjectResolution)
+	for _, declaration := range file.Decls {
+		if f, ok := declaration.(*ast.FuncDecl); ok && f.Recv == nil && slices.ContainsFunc(
+			[]string{"Test", "Fuzz", "Example", "Benchmark"}, func(kind string) bool { return strings.HasPrefix(f.Name.Name, kind) }) {
+			found = append(found, file.Name.Name+"."+f.Name.Name)
 		}
 	}
-	return names
+	return found
 }
