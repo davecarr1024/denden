@@ -157,4 +157,5 @@ yet been run against OpenAI.
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
 | [Ideas](docs/ideas.md) | Everything further away, and what was decided about it. |
 | [V1 retrospective](docs/retrospective-v1.md) | What building v1 showed. |
+| [Live world retrospective](docs/retrospective-live-world.md) | What building the map and moving to the cloud showed. |
 | [Agent guide](AGENTS.md) | How to work here: invariants, checks, reviews, delivery. |
