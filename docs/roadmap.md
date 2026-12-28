@@ -30,8 +30,9 @@ everything else here.
 **So far:** five of Denden's changes have landed with no step by hand, but they do
 [not show all of this](retrospective-first-landings.md#is-denden-bootstrapped). Since
 then #96, asked for in two sentences, improved how Denden develops, and Denden repaired it
-after a finding: its writer now looks for clashing names and missing imports. What is left
-to show is a later change that is made with it. Any five of its changes in a row that show
+after a finding: its writer now looks for clashing names and missing imports. #99
+was then written with it, and landed by itself too. A session landed #95 between them, so what
+is left is five in a row that show the whole list at once. Any five of its changes in a row that show
 the whole list reach the goal, also if a session lands a change of its own between them.
 
 | Milestone | Needs | Status |
