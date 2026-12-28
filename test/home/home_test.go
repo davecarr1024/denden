@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -368,9 +369,10 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Fatal(err)
 		}
 		// What the writer does was paid for, and it needs the server to finish.
-		_, after, found := strings.Cut(string(calls), " stop writer\n")
-		if before, _, _ := strings.Cut(string(calls), " stop writer\n"); !found || strings.Contains(before, " stop ") || !strings.Contains(after, " stop ") {
-			t.Errorf("the writer is not stopped first:\n%s", calls)
+		stops := stopped(string(calls))
+		if len(stops) < 2 || !slices.Contains(stops[0], "writer") || slices.Contains(stops[0], "server") ||
+			!slices.Contains(slices.Concat(stops[1:]...), "server") {
+			t.Errorf("the private workers are not stopped first, and the rest after:\n%s", calls)
 		}
 		h.expectVersion(next)
 		h.sql("SELECT * FROM more")
@@ -387,6 +389,17 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Errorf("a writer is left without a login: %s", left)
 		}
 	})
+}
+
+// stopped returns the services of each call that stops some, in their order.
+func stopped(calls string) [][]string {
+	var stops [][]string
+	for line := range strings.Lines(calls) {
+		if _, services, found := strings.Cut(line, " stop "); found {
+			stops = append(stops, strings.Fields(services))
+		}
+	}
+	return stops
 }
 
 const login = "sk-ant-oat01-test-only"
