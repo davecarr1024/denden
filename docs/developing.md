@@ -58,6 +58,13 @@ code stays as it was, and the check says what is wrong. A refused or empty patch
 task at once, because asking the same again would most likely cost the same for the same
 answer.
 
+**A prescribed way is weighed against its purpose.** If the way that a request prescribes
+would not do what the request is for, the writer or fixer is told to choose one that does,
+and to say in its explanation, which the commit and the pull request carry, what was
+prescribed, why it does not fit, and what it did instead. A limit that the request sets,
+such as what not to add or change, still binds it: if nothing within the limits would do,
+it is told to change nothing, and say why.
+
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against
 the [contract rule](design.md#the-contract-rule). Two servers of different age can then judge one patch
