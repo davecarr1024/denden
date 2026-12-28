@@ -416,19 +416,25 @@ Whatever glows or moves on them stands for something recorded.
   and may spend, and the ten requests that ended last.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
-  Lines differ for a submitted child, an input from a sibling, a handoff, and a reused
-  view. A pulse runs along a line once, only for a change seen between two fresh
-  readings: a new child, a handoff, an input that became complete, or a reused view.
+  Each knowledge version that these tasks name has a shape too, once in each request.
+  Lines differ for a submitted child, an input from a sibling, a handoff, a reused
+  view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
+  readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
+  stored or given.
   With less motion, what changed is marked instead. Selecting a shape or line shows its
   record, and for a question what it holds up. No shape moves while the page is open;
-  *Fit* and reloading arrange the map anew. It does not show knowledge yet.
+  *Fit* and reloading arrange the map anew.
+  A task stored a version if its contract permits storing knowledge and its value
+  names the version, although it may have found it stored already. A task was given a
+  version if its complete input names it.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
   and *Views* the stored values, also retired ones. An item and a view have pages with
   their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
   first items by name.
-  Which knowledge a task read is not recorded, so no page shows it.
+  Which knowledge a task read is not recorded, so no page shows it: the map shows
+  only what a task was given.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it.
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
