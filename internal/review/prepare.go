@@ -20,7 +20,7 @@ import (
 const materialLimit = 768 << 10
 
 // ruleFiles are the documents that hold a project's rules and design.
-var ruleFiles = []string{"AGENTS.md", "CLAUDE.md", "docs/design.md"}
+var ruleFiles = []string{"AGENTS.md", "CLAUDE.md", "docs/design.md", "docs/developing.md", "docs/watching.md"}
 
 var generated = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.$`)
 

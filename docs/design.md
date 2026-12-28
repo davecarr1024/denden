@@ -335,7 +335,7 @@ view, if there was one.
   stored, but can be made again from the task's pinned input and the version of
   the implementation, which both are.
   Denden allows only repositories that are already public.
-- **Files of a repository.** `internal/workspace`, which [writing](#developing-a-change)
+- **Files of a repository.** `internal/workspace`, which [writing](developing.md)
   and [publishing](#publishing) use, fetches
   exact commits without a credential and treats what they hold as hostile. An
   editor starts from the files of a head commit and only ever yields a patch
@@ -478,7 +478,7 @@ page's address. It stays on this machine.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the
-[writer](#developing-a-change). `den.sh login codex` signs in to a ChatGPT plan with a
+[writer](developing.md). `den.sh login codex` signs in to a ChatGPT plan with a
 code, keeps that login in a volume of Docker, because Codex renews it there, and starts
 the [reviewer](#reviews). A backup holds neither. An upgrade first lets these
 workers finish what they were paid for while Den goes on, for up to 36 minutes. Each upgrade and restore builds
@@ -556,9 +556,9 @@ are recorded as drawing on that provider's plan, so they do not count against th
 monthly budget. If a person asked for the review, that person decides what to do about
 it.
 
-**A second opinion.** [The loop](#developing-a-change) acts on the findings itself, so it
+**A second opinion.** [The loop](developing.md) acts on the findings itself, so it
 also asks for a `SecondOpinion` on the same material. Only the
-[writer's worker](#developing-a-change) offers that one, as a question of its own that
+[writer's worker](developing.md) offers that one, as a question of its own that
 knows nothing of the writing. So Codex and Claude both look, if the reviewer is Codex.
 If one of them fails, what the other found still counts, and the result says what is
 missing. `denden review` asks for no second opinion.
@@ -711,7 +711,7 @@ any other failure.
 
 **Changing files.** The program can also be asked to change the files of one
 directory. It then has tools to read, search, and write there, in its restricted
-mode, and none that runs a program or reaches the network. [Writing](#developing-a-change)
+mode, and none that runs a program or reaches the network. [Writing](developing.md)
 uses this. The container tests have the real program, in the version that the image pins,
 obey a scripted model that tries to read, search, and write outside its directory, also
 through a link, and to run a command. Each is refused. What the program prints is limited, and what it says went wrong is cut short and
