@@ -462,7 +462,10 @@ Whatever glows or moves on them stands for something recorded.
   by it. A task was given a version if its complete input names it.
 - **The changes** are the requests for a change among the 200 requests that changed last:
   what was asked for, what came of it, with the pull request or the commit on `main`, the
-  rounds, how many findings the reviewers had, and a repair or review that failed.
+  rounds, how many findings the reviewers had, and a repair or review that failed. An
+  unfinished one also says what it is doing, such as writing, waiting for the check, or
+  being reviewed, since when that step no longer waited for another, and why nobody works
+  on it if nobody does.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
