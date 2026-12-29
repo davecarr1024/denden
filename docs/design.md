@@ -512,7 +512,8 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) does.
+- Reading a page changes nothing. Only the form of a [decision](#decisions) and
+  the buttons for [alerts](#alerts) do.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -521,9 +522,9 @@ keeps them safe is a rule, and stays here:
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
-Push for Chrome on Android. This is the server's side only. **The pages have no button and
-no service worker yet, so no browser enrols by itself,** and nothing has been tried against
-a real push service or phone.
+Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. **Automated
+checks use stand-ins for the push service and the notifications, and no trial with a real
+push service or phone has been recorded.**
 
 | Route | Does |
 | --- | --- |
@@ -566,6 +567,14 @@ each alert for each subscription and decision, so that several servers send it o
 A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
 has the same reference, with which a browser can show one notification. Its `Topic` is the
 same too, but differs for each subscription, and does not give the reference away.
+
+**The browser.** Loading a page only reads what the browser has. A tap on *Enable* asks for
+permission, fetches the key, registers a service worker, subscribes, and sends the
+subscription. The page says that alerts are on only after the server took it, which it
+remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
+none, and it caches nothing. It shows only *Den needs a decision*, tagged by the reference. A
+tap opens `/push/decision`. If Den has tabs open, it first asks for the headers of that route
+to learn which page it is, and focuses a tab that shows it. It opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
