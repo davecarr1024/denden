@@ -36,6 +36,28 @@ For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
 
+### What Sessions Still Do
+
+This is what is left to build, in the order of how much each part takes off a session:
+
+| | What a session does today | What takes it over | State |
+| --- | --- | --- | --- |
+| 1 | Chooses the next piece of work from this plan, cuts it to size, and words the request | A planner. It reads this plan, `main`, and how the last requests ended, and words the next one, or says that nothing planned is left. It names the part of the plan that decides the work. What the plan does not decide becomes a [proposal](design.md#proposals) | Next. Wording steps is there, for proposals |
+| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes) | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use | Next, beside 1 |
+| 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
+| 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
+| 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
+| 6 | Keeps this plan and the design true after a change lands | The change itself, since 2 can then land those files, or a request of its own | After 2 |
+| 7 | Notices that a landing, a deployment, or Den itself is stuck | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
+| 8 | Tells me what happened and what needs me | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
+| 9 | Writes the [retrospectives](#finishing-a-milestone) | A request of its own, from the records of the requests | Open |
+| 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
+
+Rows 1 to 4 turn this plan into a stream of work without a session. The rest makes each
+request smoother. A session that has to do something for Denden says which row it was, in the
+pull request. If it fits none, the table gets a new row. So the comparison above finds its
+interventions already sorted.
+
 ### The First Five Landings
 
 Keep the earlier test as evidence of what one delivery loop could already do.
@@ -172,8 +194,9 @@ three stages:
 - **What this plan has already decided** goes ahead without asking me again.
 - **A new feature** starts as a [proposal](design.md#proposals) that I approve in Den. It
   is one page, with what I gain, what speaks against it, and what may be used for it.
-- **Pull requests are not for me to read.** If a change is not ordinary, a session lands it
-  until my approval can be [proven](#milestone-5-my-approval-and-landing).
+- **Pull requests are not for me to read,** except for the few that
+  [only I may decide](v2.md#settling-a-decision), as a short brief in Den. Until that is built,
+  a session lands what is not ordinary.
 
 Only I answer a proposal, never a session. The first one is to be about being told on my
 phone that a decision waits.
@@ -435,7 +458,8 @@ project, and a person, and only the project's is built now:
    waits for a person if it deletes a file, drops a test, or is over 400 lines.
    The pages and the steps of a change have documents of their own, which are open too:
    #85 could not land by itself because of three lines in the design.
-   The rest of the list stays closed until my approval in milestone 5, `internal/cli/` too,
+   The rest of the list stays closed until [a decision about it can be
+   settled](v2.md#settling-a-decision), `internal/cli/` too,
    because it reads the cap and the permitted files of a request on GitHub.
 9. A finding ranked *should fix* gets a round before the change is opened, if one is left and
    the finding names a file of the change. In #70 it cost a request of its own. Only the
@@ -467,8 +491,7 @@ Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
 ### Milestone 5: My Approval, And Landing
 
 **Goal:** I sign with a passkey, what I signed can be checked anywhere, and Denden lands
-even a change that is not [ordinary](design.md#landing-ordinary-changes), but only with
-that.
+even a change that [only I may decide](v2.md#settling-a-decision), but only with that.
 
 **First, two passkey checks.** A trial on another port, on the branch
 `passkey-trial`, worked: Chrome asked for a PIN, a cancelled
