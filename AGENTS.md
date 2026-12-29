@@ -83,13 +83,10 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
-**Denden may land two kinds of its own changes,** and no others:
-[ordinary ones](docs/design.md#landing-ordinary-changes), as the owner decided on 2026-12-28,
-and one that [the owner approved with a passkey](docs/design.md#the-owners-approval), as the
-owner decided on 2026-12-29. It asks
-the owner only about a change that touches what is left to the owner. Whoever coordinates
-development for the owner lands every other change. `.denden/project.json` turns it on and
-names the passkey. Denden cannot change that file.
+**Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes),** and
+those left to the owner that [the owner approved with a passkey](docs/design.md#the-owners-approval).
+Whoever coordinates development for the owner lands every other change.
+`.denden/project.json` turns it on and names the passkey. Denden cannot change that file.
 
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:

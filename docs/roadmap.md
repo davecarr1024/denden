@@ -1,8 +1,8 @@
 # Roadmap
 
-**Now: V2. Milestones 0 to 3 are worked on together, and landing ordinary
-changes from milestone 4.** V1 is done. Everything here
-that is not marked as done is a plan. The [design](design.md) says what runs, and
+**Now: V2. Milestones 0 to 3 are worked on together, with landing ordinary
+changes from milestone 4 and landing with my signed yes from milestone 5.** V1 is done.
+Everything here that is not marked as done is a plan. The [design](design.md) says what runs, and
 the [proposal](v2.md) how the planned parts work. Milestones 4 to 6 give results,
 rules, and proofs; their mechanisms are settled when each starts, from the
 retrospectives so far.
@@ -252,7 +252,7 @@ another with no step by hand, and show the list:
 | [2. Write, check, fix](#milestone-2-write-check-fix) | V1 | Open |
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
-| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
+| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | Landing with my signed yes is brought forward |
 | **Bootstrapped** | 4 | Open. [Sustained development and recovery of project knowledge](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
@@ -650,36 +650,36 @@ computer. If they fail, this milestone changes. Synced passkeys may approve chan
 for now.
 
 *Built:* a change of Denden's own that only I may approve
-[waits for my signed yes](design.md#the-owners-approval) and then lands. My public key is in
-the standards since 2026-12-29. I [decided](decisions.md#who-decides) that such changes may land
-while proofs below are open. The first one is watched.
-
-Shown so far, in tests with a simulated passkey: the refused answers, but for an unknown list of
-findings and a second open question; the refused landings, but for the copy off the machine; and
-one signature for a change that `main` moved under. Everything else below is open.
+[waits for my signed yes](design.md#the-owners-approval) and then lands. I
+[decided](decisions.md#who-decides) that this may happen while proofs below are open, and my
+public key is in the standards. The first such change is a small one to a document, and whoever
+lands changes by hand reads its patch before I sign.
 
 **Result:** [approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
 [copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
 anything, and [Den upgrading itself](v2.md#upgrading-den). `LandChange` is tried in
-a throwaway repository first, and may land such changes here only when these proofs pass
-and reviews by hand [have ended](#when-reviews-by-hand-end), except with my signed yes.
+a throwaway repository first. The milestone is done when these proofs pass and reviews by hand
+[have ended](#when-reviews-by-hand-end).
 
 None of this holds up ordinary changes. They have no approval that a copy off the machine
 would have to keep, two reviewers stand in for the reviews by hand, and their first
 landing is watched. A trial elsewhere would need a second Den, because a publisher serves
 one repository.
 
-*Proof of approval:*
+*Proof of approval,* where *tested* means with a simulated passkey, and what has no mark is open:
 
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
-  unknown or replaced key. A second open question for a head is refused.
+  unknown or replaced key. *Tested.*
+- A second open question for a head is refused.
 - **Landing refused:** no approval; another change (the same change on a newer `main` is
   checked and reviewed again, and keeps its approval); a blocking finding not
-  judged wrong; no pull request; a failed check; a moved `main`; no copy off the
-  machine; a second attempt after a recorded one that names another approval; and
-  an unsigned change that removes these checks.
+  judged wrong; no pull request; a failed check; a moved `main`; and an unsigned change that
+  removes these checks. *Tested.*
+- Landing is also refused without a copy off the machine, and on a second attempt after a
+  recorded one that names another approval.
+- I sign at Den's own address, and the change lands.
 - A change made by hand is reviewed, approved, and landed. So is a change to
   `submit.sh` itself, and `main` moves to exactly the approved commit.
 - The approval verifies on another computer with Den switched off.
