@@ -10,7 +10,7 @@ Treat unmarked work as planned. Revisit the mechanisms at each retrospective.
 
 **Denden is bootstrapped when it can sustain its own development dependably,
 with me and without a development session.** I set priorities, answer questions
-and approve what needs my decision. That is part of its normal work. Denden must be able to take over from there, including
+and approve what needs my decision. Denden must be able to take over from there, including
 planning, repair, review, delivery, documentation and recovery. This remains
 open. First prove a [repeatable development loop](#a-repeatable-development-loop)
 under human direction. Then show [sustained operation](#the-proof-run).
