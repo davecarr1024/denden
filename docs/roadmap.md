@@ -79,11 +79,11 @@ keeps the two apart, in this order:
 
 1. **Codex could not add a file.** *Built, and not used on Den yet.* It may add
    files where the request may write, under the rules that already hold for Claude's.
-2. **Codex cannot look around.** It sees the files that the request names, the tests beside
-   them, and the names that their packages declare. With that it wrote #138 and #142, which
+2. **Codex cannot look around.** It sees the files that the request names and, [as far as they
+   fit](developing.md), the tests beside them and the names that their packages declare. With that it wrote #138 and #142, which
    landed by themselves on 29 December 2026. Both change tests, and #142 also a document. It
-   has not written a change to the program from the start yet: it handed those back to Claude,
-   most recently because it needed code of another package. So it keeps
+   has not written a change to the program from the start yet: it said what
+   it was missing, most recently code of another package, and the scheduler gave those to Claude. So it keeps
    answering without tools, but one answer may be to ask for more: a search, or files by
    name, a bounded number of times and within the cap. The lookup is a task of its own, done
    by a program, and so is the next question. No worker runs that loop inside itself.
