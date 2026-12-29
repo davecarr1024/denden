@@ -36,7 +36,7 @@ func opened(t *testing.T, setting, command string, mayChange ...string) (office,
 	t.Helper()
 	files := map[string]string{
 		"internal/a/a_test.go": "package a\n\nfunc TestA(t *T) {}\n\nfunc TestB(t *T) {}\n",
-		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "internal/publish/a.go": "package publish\n"}
+		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "docs/decisions.md": "d\n", "internal/publish/a.go": "package publish\n"}
 	if setting != "" {
 		files[".denden/project.json"] = setting
 	}
@@ -114,7 +114,9 @@ func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, 
 	if err != nil {
 		o.t.Fatal(err)
 	}
-	if _, err := worktest.Await(o.Office, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
+	// Two reviews and several landings, one after the other, take a busy machine longer than
+	// the one step that worktest.Await waits for.
+	if _, err := worktest.AwaitWithin(o.Office, 6*worktest.Limit, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
 		o.t.Fatal(err)
 	}
 	worker.Stop()

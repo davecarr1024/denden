@@ -80,7 +80,8 @@ What keeps the pages safe is [in the design](design.md#watching).
 [For you](#watching-denden) can have this device alerted when a decision is ready. It takes
 Chrome on Android, and Den under its public name over `https`, with
 [private access](hosting.md) connected. [How alerts work](design.md#alerts) is in the design.
-The list and the answers need neither alerts nor JavaScript.
+The list and the answers need neither alerts nor JavaScript, except a yes that needs your
+passkey: that needs JavaScript.
 
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
   *Alerts are on for this device*.

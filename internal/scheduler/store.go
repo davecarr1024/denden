@@ -50,9 +50,12 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 		}
 		tree = task.NewTree(tasks...)
 		if claim, ok := command.(task.Claim); ok && claim.Routed {
-			if err := s.choose(ctx, tx, tree, claim, now); err != nil {
+			why, err := s.choose(ctx, tx, tree, claim, now)
+			if err != nil {
 				return err
 			}
+			claim.Why = why
+			command = claim
 		}
 
 		var viewErr, spendErr error

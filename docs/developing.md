@@ -35,6 +35,13 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
+A first head that fails the check is brought up too, if `main` has moved, and checked again
+before a fixer is asked. A request that waited for quota keeps its old base, on which the
+check can fail for a reason that no repair fixes, such as a contract that `main` published
+meanwhile. This is one of the two times. If `main` has not moved or the patch does not fit
+onto it, the head is repaired if another round remains. A failed head has nothing to fall
+back on, so if the new one ends without a value, so does the change.
+
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
 head is not reviewed again. The value of `DevelopChange` holds the last review of the head
@@ -66,7 +73,13 @@ repair, and the agent guide, README, decisions, design and roadmap where present
 the earlier patch, check log and findings. At most 32 named files fit, and the question
 and answer each have a limit of 512 KiB. A named file that does not fit defers the
 attempt without asking a model. An answer reporting insufficient material also defers it,
-keeping the reported cost. A repair with nothing to fix can return the incoming patch.
+keeping the reported cost and what the writer said was missing. A repair with nothing to fix can return the incoming patch.
+
+Beside the Go files among them it is given the tests in the same directories, as far as
+they fit and hold nothing like a credential, to read and not to change. It is told which
+were left out. It also gets, as far as they fit, the names that the other Go files of those
+directories declare, so that a new name does not clash with one. That list may be
+incomplete, and GitHub's check still decides.
 
 It can replace the files that the request, its permissions, or the patch name, and add new
 ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges

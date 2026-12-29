@@ -4,7 +4,9 @@ Everything that might come one day, and what was decided about it. Nothing here 
 planned: an idea needs evidence from use, and a proof in the [roadmap](roadmap.md),
 before it becomes work. A rejected idea stays, with the reason.
 
-One question runs through many of them: what does a result that I trust cost?
+What does a result I trust cost? The [proposed hierarchy](v2.md#from-knowledge-to-work)
+and [experiments after bootstrap](roadmap.md#experiments-after-bootstrap)
+now give that question a first workload. This page keeps the wider possibilities.
 
 These are condensed from the
 [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
@@ -28,8 +30,8 @@ and two later concept texts, which the history of this directory keeps.
 - **More processors:** SDKs in other languages, short-lived and serverless workers,
   and large values in object storage.
 - **Contract conversions** as ordinary work.
-- **Independence as part of a contract,** shown by the scheduler, for reviews and
-  research. It must fit the contract rule.
+- Extend the [review independence tests](v2.md#ready) to research. Two
+  reviewers may have reasoned separately from the very same bad source.
 - **Values that carry their evidence:** checked, observed, claimed, or decided.
   *Not now: contract rules, refs, and approvals cover it.*
 
@@ -55,17 +57,15 @@ and two later concept texts, which the history of this directory keeps.
 - **Preparing ahead** with idle capacity. *Not now: one machine gains little, and it
   can use up a limit that real work needs.*
 - **A chart of time** and the price of speed: what the same work costs slow or fast.
-- **Optimization as a task** that proposes a schedule or plan with the same meaning
-  and rights, beside the requested one. A simple policy always works without it.
-- **Explaining the schedule:** why this ran and that did not.
+- **How far to search** beyond [a few competing offers](v2.md#a-joint-offer).
+  Would forecasts across projects justify the cost of planning them together?
 
 ## Money And Quality
 
-- **Cheapest sufficient model,** escalating on evidence, under the
-  [model rule](v2.md#models-and-quota), with my time counted.
+- **What my attention is worth** when [comparing implementations](v2.md#learning-which-offer-to-take).
+  Can a measured delay tell us when to ask and when to spend another attempt?
 - **Budgets in levels:** month, project, request, resource, or provider, with soft
   limits that ask me.
-- **Cost of an accepted result,** counting failed and repeated work.
 - **A monthly budget for machines,** shared among projects.
 - **Other resources:** processor time, storage, network, and my attention.
 
@@ -89,9 +89,9 @@ and two later concept texts, which the history of this directory keeps.
   requirements cannot be weakened.
 - **Selecting knowledge** by expressions over links, versions, relevance, freshness,
   and access, and preparing it for a model or a person with its sources.
-- **Getting more when it is not enough,** within limits.
-- **Knowing itself:** contracts, results, and costs as knowledge that tasks can read.
-  The scheduler stays the authority.
+- **Knowing itself.** Let tasks query historical capabilities, choices and
+  costs across projects within their rights. Keep [operational authority](v2.md#who-owns-what)
+  with the component responsible for each fact.
 - **What rested on this:** a value names what it rests on, and a change offers its
   users for another look. Nothing is reversed by itself, and Denden does not compute
   belief.
@@ -108,7 +108,8 @@ and two later concept texts, which the history of this directory keeps.
 - **Small pieces,** so that most of a repeated job is reused.
 - **Retiring in groups,** by contract, with a preview of what depends on it.
 - **Asking for a fresh result,** or checking whether an old one still holds.
-- **What reuse saved.**
+- **Prefetching.** When would the [measured savings](v2.md#what-two-tasks-can-share)
+  justify reserving resources for material that might go unused?
 
 ## People
 
@@ -158,8 +159,9 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 
 ## Developing With Denden
 
-- **One policy for the actual files:** settings resolved as typed work, explaining
-  each choice, refusing any weakening, and rechecked when acting.
+- **Previewing policy changes** across all projects. Extend [resolution for
+  one change](v2.md#resolving-policy) to show which queued work would wait,
+  what it would cost and which decisions would need to be made again.
 - **Administration** through pages and the command line with the same permissions.
 - **Other projects of mine,** each with its own process, and review rules as their
   settings.

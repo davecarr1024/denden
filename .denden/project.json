@@ -40,7 +40,8 @@
         "internal/knowledge/",
         "internal/pages/decisions.go",
         "internal/pages/decisions.html",
-        "internal/pages/static/live.js",
+        "internal/pages/pages.html",
+        "internal/pages/static/",
         "internal/value/",
         "proto/"
       ]

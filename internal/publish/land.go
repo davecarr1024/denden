@@ -373,32 +373,51 @@ func provider(task *taskv1.Task) (name string) {
 	return name
 }
 
-// unapproved reads the project's standards where the change began, so that no change
-// brings its own. What needs more than a rule waits for a person.
-func (p Publisher) unapproved(ctx context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+// standards reads who has to approve the change, where it began, so that no change brings
+// its own. The reasons are those that no approval removes.
+func (p Publisher) standards(ctx context.Context, made commit, patch *changev1.Patch) (standards approval.Standards, needs []approval.Need, reasons []string, err error) {
 	text, found, err := made.files.File(ctx, made.source.Base, approval.File, 64<<10)
+	if err != nil {
+		return standards, nil, nil, err
+	}
+	standards, valid := approval.Parse(text)
+	needs = takesAway(made.changes, patch.GetDiff())
+	switch {
+	case !found:
+		return standards, needs, []string{"the project has no " + approval.File}, nil
+	case !valid:
+		return standards, needs, []string{approval.File + " is not a valid setting"}, nil
+	case standards.Landing.By != "denden":
+		reasons = append(reasons, "the project has a person land every change")
+	}
+	for _, c := range made.changes {
+		need := standards.ForFile(c.Path)
+		needs = append(needs, approval.Need{Step: need.Step, Why: c.Path + ": " + need.Why})
+	}
+	return standards, needs, reasons, nil
+}
+
+// unapproved finds what nobody has approved who may.
+func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+	standards, needs, reasons, err := p.standards(ctx, made, in.GetPatch())
 	if err != nil {
 		return nil, err
 	}
-	standards, valid := approval.Parse(text)
-	needs := takesAway(made.changes, in.GetPatch().GetDiff())
-	switch {
-	case !found:
-		reasons = append(reasons, "the project has no "+approval.File)
-	case !valid:
-		reasons = append(reasons, approval.File+" is not a valid setting")
-	default:
-		if standards.Landing.By != "denden" {
-			reasons = append(reasons, "the project has a person land every change")
-		}
-		for _, c := range made.changes {
-			need := standards.ForFile(c.Path)
-			needs = append(needs, approval.Need{Step: need.Step, Why: c.Path + ": " + need.Why})
+	approved := approval.Rule
+	if in.Approved != "" {
+		refusal, err := p.disapproved(ctx, t, ownerOf(standards), permits(needs), in)
+		switch {
+		case err != nil:
+			return nil, err
+		case refusal == "":
+			approved = approval.Owner
+		default:
+			reasons = append(reasons, refusal)
 		}
 	}
 	for _, need := range needs {
-		if need.Step > approval.Rule {
-			reasons = append(reasons, fmt.Sprintf("a %s has to approve it: %s", need.Step, need.Why))
+		if need.Step > approved {
+			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
 		}
 	}
 	return reasons, nil
@@ -414,18 +433,8 @@ func takesAway(changes []workspace.Changed, diff string) (found []approval.Need)
 	add := func(format string, args ...any) {
 		found = append(found, approval.Need{Step: approval.Model, Why: fmt.Sprintf(format, args...)})
 	}
-	lines, inside := 0, false
-	for line := range strings.Lines(diff) {
-		switch {
-		case strings.HasPrefix(line, "diff "):
-			inside = false
-		case strings.HasPrefix(line, "@@ "):
-			inside = true
-		case inside && (line[0] == '+' || line[0] == '-'):
-			lines++
-		}
-	}
-	if lines > maxLines {
+	added, removed := linesIn(diff)
+	if lines := added + removed; lines > maxLines {
 		add("it changes %d lines, which is more than %d", lines, maxLines)
 	}
 	left := map[string]bool{}
@@ -445,6 +454,24 @@ func takesAway(changes []workspace.Changed, diff string) (found []approval.Need)
 		}
 	}
 	return found
+}
+
+// linesIn counts the lines that a difference adds and removes.
+func linesIn(diff string) (added, removed int) {
+	inside := false
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "diff "):
+			inside = false
+		case strings.HasPrefix(line, "@@ "):
+			inside = true
+		case inside && line[0] == '+':
+			added++
+		case inside && line[0] == '-':
+			removed++
+		}
+	}
+	return added, removed
 }
 
 // tests returns the test functions of a file, as package.name. Of a file that does not

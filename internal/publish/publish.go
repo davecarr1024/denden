@@ -34,6 +34,9 @@ var (
 	// UpdateChange gives a change that fits onto the newest main.
 	UpdateChange = contract.Must[*changev1.UpdateChangeRequest, *changev1.Patch]("denden.change.v1.ChangeService.UpdateChange").
 			Promising(sameChange)
+	// AskOwner makes the question whether a change may land.
+	AskOwner = contract.Must[*changev1.AskOwnerRequest, *changev1.Asked]("denden.change.v1.ChangeService.AskOwner").
+			Promising(aboutThatChange)
 	// LandChange moves main to a change that needs no person for that.
 	LandChange = contract.Must[*changev1.LandChangeRequest, *changev1.Landing]("denden.change.v1.ChangeService.LandChange").
 			Promising(landedOrNot)
@@ -112,13 +115,14 @@ type Publisher struct {
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the five contracts.
+// Implementations returns a way to fulfil the six contracts.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
 		work.Implement(UpdateChange, "github", version, p.update),
 		work.Implement(PublishChange, "github", version, p.publish),
 		work.Implement(CheckChange, "github", version, p.check),
 		work.Implement(OpenChange, "github", version, p.open),
+		work.Implement(AskOwner, "github", version, p.askOwner),
 		work.Implement(LandChange, "github", version, p.land),
 	}
 }

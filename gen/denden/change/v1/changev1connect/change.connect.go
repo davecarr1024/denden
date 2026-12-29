@@ -55,6 +55,10 @@ const (
 	// ChangeServiceOpenChangeProcedure is the fully-qualified name of the ChangeService's OpenChange
 	// RPC.
 	ChangeServiceOpenChangeProcedure = "/denden.change.v1.ChangeService/OpenChange"
+	// ChangeServiceAskOwnerProcedure is the fully-qualified name of the ChangeService's AskOwner RPC.
+	ChangeServiceAskOwnerProcedure = "/denden.change.v1.ChangeService/AskOwner"
+	// ChangeServiceAnsweredProcedure is the fully-qualified name of the ChangeService's Answered RPC.
+	ChangeServiceAnsweredProcedure = "/denden.change.v1.ChangeService/Answered"
 	// ChangeServiceLandChangeProcedure is the fully-qualified name of the ChangeService's LandChange
 	// RPC.
 	ChangeServiceLandChangeProcedure = "/denden.change.v1.ChangeService/LandChange"
@@ -102,10 +106,22 @@ type ChangeServiceClient interface {
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
+	// AskOwner makes the question whether a head may land, if the project's standards
+	// leave that to its owner. It asks nothing if anything else keeps the head from
+	// landing.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
+	// Answered goes on after the owner has answered: a change that was put off is
+	// asked about again, after everything else that waits. Otherwise the next step
+	// opens the pull request, and LandChange reads the answer.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
 	// LandChange moves main to the head of an open pull request, if the project's
 	// setting on main allows that for every file of the change and nothing else is in
 	// the way. Otherwise it leaves the pull request to a person, and says why.
 	// Version 2 requires a matching passing invariant report where configured.
+	// Version 3 takes a signed approval where the standards leave it to the owner.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -169,6 +185,18 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("OpenChange")),
 			connect.WithClientOptions(opts...),
 		),
+		askOwner: connect.NewClient[v1.AskOwnerRequest, v1.Asked](
+			httpClient,
+			baseURL+ChangeServiceAskOwnerProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("AskOwner")),
+			connect.WithClientOptions(opts...),
+		),
+		answered: connect.NewClient[v1.AnsweredRequest, v1.Developed](
+			httpClient,
+			baseURL+ChangeServiceAnsweredProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("Answered")),
+			connect.WithClientOptions(opts...),
+		),
 		landChange: connect.NewClient[v1.LandChangeRequest, v1.Landing](
 			httpClient,
 			baseURL+ChangeServiceLandChangeProcedure,
@@ -188,6 +216,8 @@ type changeServiceClient struct {
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
+	askOwner      *connect.Client[v1.AskOwnerRequest, v1.Asked]
+	answered      *connect.Client[v1.AnsweredRequest, v1.Developed]
 	landChange    *connect.Client[v1.LandChangeRequest, v1.Landing]
 }
 
@@ -229,6 +259,16 @@ func (c *changeServiceClient) CheckChange(ctx context.Context, req *connect.Requ
 // OpenChange calls denden.change.v1.ChangeService.OpenChange.
 func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {
 	return c.openChange.CallUnary(ctx, req)
+}
+
+// AskOwner calls denden.change.v1.ChangeService.AskOwner.
+func (c *changeServiceClient) AskOwner(ctx context.Context, req *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error) {
+	return c.askOwner.CallUnary(ctx, req)
+}
+
+// Answered calls denden.change.v1.ChangeService.Answered.
+func (c *changeServiceClient) Answered(ctx context.Context, req *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error) {
+	return c.answered.CallUnary(ctx, req)
 }
 
 // LandChange calls denden.change.v1.ChangeService.LandChange.
@@ -278,10 +318,22 @@ type ChangeServiceHandler interface {
 	// OpenChange opens the pull request for a head that passed the check.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
+	// AskOwner makes the question whether a head may land, if the project's standards
+	// leave that to its owner. It asks nothing if anything else keeps the head from
+	// landing.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
+	// Answered goes on after the owner has answered: a change that was put off is
+	// asked about again, after everything else that waits. Otherwise the next step
+	// opens the pull request, and LandChange reads the answer.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
 	// LandChange moves main to the head of an open pull request, if the project's
 	// setting on main allows that for every file of the change and nothing else is in
 	// the way. Otherwise it leaves the pull request to a person, and says why.
 	// Version 2 requires a matching passing invariant report where configured.
+	// Version 3 takes a signed approval where the standards leave it to the owner.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -341,6 +393,18 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("OpenChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceAskOwnerHandler := connect.NewUnaryHandler(
+		ChangeServiceAskOwnerProcedure,
+		svc.AskOwner,
+		connect.WithSchema(changeServiceMethods.ByName("AskOwner")),
+		connect.WithHandlerOptions(opts...),
+	)
+	changeServiceAnsweredHandler := connect.NewUnaryHandler(
+		ChangeServiceAnsweredProcedure,
+		svc.Answered,
+		connect.WithSchema(changeServiceMethods.ByName("Answered")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceLandChangeHandler := connect.NewUnaryHandler(
 		ChangeServiceLandChangeProcedure,
 		svc.LandChange,
@@ -365,6 +429,10 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceCheckChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceOpenChangeProcedure:
 			changeServiceOpenChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceAskOwnerProcedure:
+			changeServiceAskOwnerHandler.ServeHTTP(w, r)
+		case ChangeServiceAnsweredProcedure:
+			changeServiceAnsweredHandler.ServeHTTP(w, r)
 		case ChangeServiceLandChangeProcedure:
 			changeServiceLandChangeHandler.ServeHTTP(w, r)
 		default:
@@ -406,6 +474,14 @@ func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.R
 
 func (UnimplementedChangeServiceHandler) OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.OpenChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.AskOwner is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.Answered is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error) {
