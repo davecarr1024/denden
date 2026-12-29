@@ -355,7 +355,10 @@ func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head s
 	}
 	all, tests := slices.Concat(first, rest), map[string]string{}
 	// The room is what the question leaves with every name among the omitted.
+	// What the files declare comes first: it is small, and matters most where the
+	// tests do not fit.
 	facts["tests"], facts["tests_left_out"] = tests, all
+	addDeclared(ctx, files, head, paths, dirs, shown, prompt, facts)
 	room := materialLimit - len(question(prompt, facts))
 	leftOut := []string{}
 	for _, name := range all {
@@ -375,22 +378,20 @@ func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head s
 		tests[name], room = content, room-size
 	}
 	facts["tests_left_out"] = leftOut
-	addDeclared(ctx, files, head, paths, dirs, shown, tests, prompt, facts)
 }
 
 // addDeclared names what the other Go files of those packages declare, as far as
 // the question has room, because a model that sees only some of a package cannot
 // check that a new name is free.
 func addDeclared(ctx context.Context, files *workspace.Workspace, head string, paths []string,
-	dirs map[string]bool, shown, tests map[string]string, prompt string, facts map[string]any,
+	dirs map[string]bool, shown map[string]string, prompt string, facts map[string]any,
 ) {
 	declared := map[string]string{}
 	facts["declared"] = declared
 	room := materialLimit - len(question(prompt, facts))
 	for _, name := range paths {
 		_, whole := shown[name]
-		_, test := tests[name]
-		if whole || test || !dirs[path.Dir(name)] || !strings.HasSuffix(name, ".go") {
+		if whole || !dirs[path.Dir(name)] || !strings.HasSuffix(name, ".go") {
 			continue
 		}
 		content, ok, err := files.File(ctx, head, name, materialLimit)

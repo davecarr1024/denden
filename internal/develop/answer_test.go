@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -336,7 +337,7 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 		"internal/a/token_test.go": "package a // ghp_abcdefghijklmnopqrstuvwx",
 		"internal/a/login_test.go": "package a // my-login",
 		// It fits as it is, and not as the question would write it.
-		"internal/a/slashes_test.go": "package a // " + strings.Repeat(`\`, 300<<10),
+		"internal/a/slashes_test.go": "package a\nfunc leftOut() {}\n// " + strings.Repeat(`\`, 300<<10),
 	})
 	req := namedRequest(hub.Base)
 	req.Text, req.Repository.Name = "Change internal/a/a.go", githubtest.Name
@@ -352,7 +353,34 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 	if !strings.Contains(a.question, `"tests_left_out":["internal/a/huge_test.go","internal/a/login_test.go","internal/a/slashes_test.go","internal/a/token_test.go"]`) {
 		t.Error("the writer was not told what was left out")
 	}
-	if !strings.Contains(a.question, `"declared":{"internal/a/more.go":"one two three four five"}`) {
+	if !strings.Contains(a.question, `"declared":{"internal/a/more.go":"one two three four five","internal/a/slashes_test.go":"leftOut"}`) {
 		t.Error("the writer was not told which names the package already has")
+	}
+}
+
+func TestTheDeclaredNamesKeepTheirRoomWhereTheTestsFillTheQuestion(t *testing.T) {
+	t.Parallel()
+	long := "taken" + strings.Repeat("y", 8<<10)
+	seed := map[string]string{"internal/a/a.go": "package a\n", "internal/a/more.go": "package a\nfunc " + long + "() {}\n"}
+	test := func(i, size int) {
+		seed[fmt.Sprintf("internal/a/t%02d_test.go", i)] = "package a // " + strings.Repeat("x", size)
+	}
+	// Large tests and then ever smaller ones leave less room than the name takes.
+	for i := range 40 {
+		test(i, 16<<10)
+	}
+	for i, size := 40, 8<<10; size > 0; i, size = i+1, size/2 {
+		test(i, size)
+	}
+	hub := githubtest.New(t, seed)
+	req := namedRequest(hub.Base)
+	req.Text, req.Repository.Name = "Change internal/a/a.go", githubtest.Name
+	a := &answerer{answer: strings.Replace(replacement, "docs/old.md", "internal/a/a.go", 1)}
+	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+	if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(a.question, `"declared":{"internal/a/more.go":"`+long+`"}`) {
+		t.Error("the tests took the room of the names")
 	}
 }
