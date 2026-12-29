@@ -37,7 +37,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
-| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. This is not built yet: until it is, every change needs both reviews. | 2026-12-29 |
+| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. Not built yet, so [the rules for landing](design.md#landing-ordinary-changes) stay. | 2026-12-29 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
 | Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
