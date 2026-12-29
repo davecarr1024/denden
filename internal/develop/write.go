@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	strict "github.com/go-json-experiment/json"
@@ -346,9 +347,11 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		// The answer cost something. Keep its usage, and let the editor
 		// with the full repository try the same task when it can. What it
 		// said is kept, to show why it could not do this one.
-		if w.Login == "" || !strings.Contains(answer.Explanation, w.Login) {
-			why := []rune(strings.Join(strings.Fields(answer.Explanation), " "))
-			unavailable.WaitingFor += "; the writer that answers says: " + string(why[:min(len(why), 600)])
+		why := []rune(strings.Join(strings.Fields(strings.Map(printable, answer.Explanation)), " "))
+		told := string(why[:min(len(why), 600)])
+		// Judged as it will be stored.
+		if w.Login == "" || !strings.Contains(told, w.Login) {
+			unavailable.WaitingFor += "; the writer that answers says: " + told
 		}
 		return said{}, nil, unavailable
 	}
@@ -365,6 +368,14 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	defer cancel()
 	diff, err := files.Replace(ctx, edits, generator, rules)
 	return answer, diff, err
+}
+
+// printable replaces what cannot be stored or shown, such as a NUL, with a space.
+func printable(r rune) rune {
+	if unicode.IsControl(r) {
+		return ' '
+	}
+	return r
 }
 
 // replacements checks the answer independently of the schema. Never quote an
@@ -391,12 +402,14 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 	if list == nil {
 		return answer.said, nil, nil
 	}
-	edits, unseen := map[string]string{}, false
+	edits, unseen := map[string]string{}, ""
 	for _, edit := range list {
 		_, seen := edits[edit.Path]
 		_, ok := shown[edit.Path]
 		_, exists := slices.BinarySearch(tree, edit.Path)
-		unseen = unseen || !ok && exists
+		if !ok && exists {
+			unseen = edit.Path
+		}
 		if seen || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(edit.Path) || publish.HoldsSecret(*edit.Contents) {
 			return said{}, nil, bad
 		}
@@ -404,8 +417,9 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 	}
 	// Changing a file that it was not shown would lose what is in it. An editor
 	// that has the repository can do it, so this counts as missing material.
-	if unseen {
-		return answer.said, nil, nil
+	if unseen != "" {
+		// What it said is about its change, which is not used.
+		return said{Explanation: "it would have changed " + unseen + ", which it was not shown"}, nil, nil
 	}
 	return answer.said, edits, nil
 }

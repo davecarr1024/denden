@@ -93,7 +93,7 @@ func TestAQuestionProducesACompletePatchEvenForARepair(t *testing.T) {
 		t.Errorf("unchanged repair = %v, %v", got, err)
 	}
 	a.answer = `{"title":"No edit","explanation":"I need another file.","edits":null}`
-	if reason := postponed(t, w, develop.FixChange, in, 25); !strings.Contains(reason, "full repository; the writer that answers says: I need another file.") {
+	if reason := postponed(t, w, develop.FixChange, in, 25); !strings.Contains(reason, "full repository") || !strings.Contains(reason, "I need another file.") {
 		t.Errorf("wait = %q", reason)
 	}
 	a.answer = replacement
@@ -216,7 +216,7 @@ func TestTheWriterReadsGuidesWithoutOfferingThemForEdits(t *testing.T) {
 	a := &answerer{answer: strings.Replace(replacement, "docs/old.md", "docs/design.md", 1)}
 	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
 	// Editing a file that was not shown leaves the request for an editor.
-	if reason := waiting(t, w, req, 25); !strings.Contains(reason, "full repository") {
+	if reason := waiting(t, w, req, 25); !strings.Contains(reason, "changed docs/design.md") {
 		t.Errorf("editing a guide: %q", reason)
 	}
 	for _, want := range []string{
@@ -302,6 +302,20 @@ touch "` + called + `"
 		}
 		if _, err := os.Stat(called); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("model invoked, stat = %v", err)
+		}
+	}
+}
+
+// What is stored is judged, not what was answered: a NUL cannot be stored, and
+// joining words with single spaces can spell the login.
+func TestAWaitKeepsOnlyWhatCanBeStored(t *testing.T) {
+	t.Parallel()
+	root, base, _ := repository(t)
+	for explanation, want := range map[string]string{`need\u0000this`: "need this", `my\tlogin`: "full repository"} {
+		a := &answerer{answer: `{"title":"No edit","explanation":"` + explanation + `","edits":null}`}
+		w := develop.Writer{Answerer: a, LocalRepositories: root, Login: "my login"}
+		if reason := waiting(t, w, namedRequest(base), 25); !strings.Contains(reason, want) || strings.Contains(reason, "my login") {
+			t.Errorf("wait = %q, want %q", reason, want)
 		}
 	}
 }
