@@ -1,6 +1,7 @@
 package show_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -27,9 +28,9 @@ func TestPlansSayThatAReadingOverAnHourOldIsTooOld(t *testing.T) {
 			Windows: []*planv1.Window{{Name: "weekly", UsedPercent: 7}},
 		}}})
 
-		// The first row is the plan that was never read.
-		if len(got) != 2 || got[1].Read != test.want {
-			t.Errorf("rows of a reading %v old = %q, want it read %q", test.age, got, test.want)
+		i := slices.IndexFunc(got, func(row show.PlanRow) bool { return row.Plan == "codex-plan" })
+		if i < 0 || got[i].Read != test.want {
+			t.Errorf("rows of a reading %v old = %q, want codex-plan read %q", test.age, got, test.want)
 		}
 	}
 }
