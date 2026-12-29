@@ -83,8 +83,9 @@ keeps the two apart, in this order:
    answering without tools, but one answer may be to ask for more: a search, or files by
    name, a bounded number of times and within the cap. The lookup is a task of its own, done
    by a program, and so is the next question. No worker runs that loop inside itself.
-3. **The scheduler does not weigh what is left of each plan.** With equal bids it prefers
-   Claude. It should compare the readings of both plans, and record why it chose.
+3. **The scheduler did not weigh what is left of each plan.** *Built for writing, and waiting
+   for its first use on Den:* it [compares the readings](design.md#choosing-an-implementation).
+   What it records does not yet give every reason, such as a cap that ruled a plan out.
 4. **Only Codex drafts proposals,** and only the worker's setting says who reviews. Every
    contract that asks a model gets an implementation of both.
 5. **Two providers review each change,** so one that is used up holds up landing. For an
@@ -112,7 +113,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
-| 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. With [a schema for the documents](v2.md#pieces-from-documents) that takes no model. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
+| 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. [One idea](v2.md#pieces-from-documents) for that takes no model. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
 | 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are built, and wait for a trial on my phone |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
