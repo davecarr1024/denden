@@ -193,6 +193,8 @@ func Value(value *anypb.Any) string {
 		return m.Text
 	case *decisionv1.DecideRequest:
 		return briefText(m.Brief)
+	case *decisionv1.ApproveRequest:
+		return briefText(m.Brief) + "\n\nOnly the owner can say yes, on the page of this decision."
 	case *driftv1.ChooseRequest:
 		var b strings.Builder
 		for i, f := range m.Findings.GetFindings() {

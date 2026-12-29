@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package denden.decision.v1;
+
+import "denden/contract/v1/contract.proto";
+import "denden/decision/v1/decision.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1";
+
+// ApprovalService holds the contract of what only a project's owner decides.
+service ApprovalService {
+  // Approve asks the owner. A yes counts only with a signature of one of the owner's
+  // passkeys over exactly this question. Every other response needs none,
+  // because it permits nothing.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Approve(ApproveRequest) returns (Approval) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+}
+
+message ApproveRequest {
+  // What the owner is shown. Its options are "yes" and "no".
+  Brief brief = 1;
+  // What exactly a yes permits. Whoever acts on it compares this.
+  Subject subject = 2;
+  Owner owner = 3;
+}
+
+message Subject {
+  // The one action, such as "land a change in owner/repository".
+  string action = 1;
+  // A hash of all that the action depends on.
+  bytes digest = 2;
+  // The request that the action is for, so that a yes given once is not used again.
+  string request = 3;
+}
+
+// Owner is how an owner is recognized. It is a claim here: whoever acts on an approval
+// takes it from the project's own standards.
+message Owner {
+  // The address of the page that a yes is signed on, such as "https://den.example".
+  string origin = 1;
+  // The public keys of the owner's passkeys, in the DER form that browsers give.
+  repeated bytes keys = 2;
+}
+
+message Approval {
+  Response response = 1;
+  Signature signature = 2;
+}
+
+// Signature is what a browser returns when a passkey is used.
+message Signature {
+  bytes client_data = 1;
+  bytes authenticator_data = 2;
+  bytes signature = 3;
+}

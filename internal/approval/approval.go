@@ -4,11 +4,13 @@
 package approval
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/go-json-experiment/json"
 
+	"github.com/davecarr1024/denden/internal/passkey"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
 
@@ -27,10 +29,13 @@ const (
 	Rule Step = iota + 1
 	Model
 	StrongerModel
+	// Person is whoever coordinates the project's development.
 	Person
+	// Owner is the one whom the project belongs to, by a signature.
+	Owner
 )
 
-var names = map[string]Step{"rule": Rule, "model": Model, "stronger model": StrongerModel, "person": Person}
+var names = map[string]Step{"rule": Rule, "model": Model, "stronger model": StrongerModel, "person": Person, "owner": Owner}
 
 func (s Step) String() string {
 	for name, step := range names {
@@ -49,6 +54,14 @@ type Standards struct {
 		// waits for one.
 		By string `json:"by"`
 	} `json:"landing"`
+	// Owner is how the owner's signature is recognized. Without it, what is left to the
+	// owner waits like what is left to a person.
+	Owner struct {
+		// Origin is the address of the pages, such as "https://den.example".
+		Origin string `json:"origin"`
+		// Keys are the public keys of the owner's passkeys.
+		Keys [][]byte `json:"keys"`
+	} `json:"owner"`
 	Policies []Policy `json:"approval"`
 }
 
@@ -67,9 +80,17 @@ func Parse(text string) (s Standards, valid bool) {
 	// A name that is there twice is refused too, because the later value would win.
 	err := json.Unmarshal([]byte(text), &s, json.RejectUnknownMembers(true))
 	return s, err == nil && (s.Landing.By == "denden" || s.Landing.By == "person") &&
+		(len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
+		!slices.ContainsFunc(s.Owner.Keys, func(key []byte) bool { _, err := passkey.Key(key); return err != nil }) &&
 		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
 			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0
 		})
+}
+
+// isOrigin reports whether a text is an address as a browser names it when a passkey is used.
+func isOrigin(text string) bool {
+	at, err := url.Parse(text)
+	return err == nil && at.Hostname() != "" && text == "https://"+at.Host
 }
 
 // Need is a step that something needs, and why.
@@ -113,13 +134,15 @@ var floor = []struct {
 	Need
 	files []string
 }{
+	{Need{Owner, "it says who has to approve what"}, []string{".denden/", "internal/approval/"}},
+	{Need{Owner, "it holds what the owner has decided"}, []string{"docs/decisions.md"}},
 	{Need{Person, "it holds the rules of approval, or what enforces them"}, append(workspace.Guarded(),
-		".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "docs/decisions.md", "compose.yaml", "scripts/", "cmd/",
+		".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/",
 		"internal/app/", "internal/cli/", "internal/contract/", "internal/decision/",
 		"internal/project/", "internal/propose/", "internal/review/",
 	)},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
-		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/program/", "internal/push/", "internal/runas/",
+		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/",
 	}},
 	{Need{Person, "it holds a limit on spending"}, []string{
 		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/task/", "internal/work/",

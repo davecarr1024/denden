@@ -13,6 +13,7 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/task"
@@ -23,6 +24,8 @@ type question struct {
 	Task    *taskv1.Task
 	Request string
 	Brief   *decisionv1.Brief
+	// Statement is what a yes signs, if only the owner may say it.
+	Statement string
 	// Said is what the person answered, or nothing yet.
 	Said string
 }
@@ -103,14 +106,23 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 
 // questionOf reports whether a task asks for a decision, and which.
 func questionOf(t *taskv1.Task) (question, bool) {
-	asked, response := &decisionv1.DecideRequest{}, &decisionv1.Response{}
-	if t.CompleteInput.UnmarshalTo(asked) != nil {
+	q := question{Task: t, Request: task.Root(t.Id)}
+	asked, ofOwner := &decisionv1.DecideRequest{}, &decisionv1.ApproveRequest{}
+	response, approval := &decisionv1.Response{}, &decisionv1.Approval{}
+	switch {
+	case t.CompleteInput.UnmarshalTo(asked) == nil:
+		q.Brief = asked.Brief
+	case t.CompleteInput.UnmarshalTo(ofOwner) == nil:
+		q.Brief, q.Statement = ofOwner.Brief, decision.Statement(ofOwner)
+	default:
 		return question{}, false
 	}
-	q := question{Task: t, Request: task.Root(t.Id), Brief: asked.Brief}
-	if t.Outcome.GetValue().UnmarshalTo(response) == nil {
-		q.Said = saidIn(asked.Brief, response)
+	if t.Outcome.GetValue().UnmarshalTo(approval) == nil {
+		response = approval.Response
+	} else if t.Outcome.GetValue().UnmarshalTo(response) != nil {
+		return q, true
 	}
+	q.Said = saidIn(q.Brief, response)
 	return q, true
 }
 
@@ -147,6 +159,12 @@ func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 		return page{}, connect.NewError(connect.CodeNotFound, errors.New("the task asks for no decision"))
 	}
 	return page{Title: q.Brief.GetTitle(), Name: "decision", Content: q}, nil
+}
+
+// passkey is where the owner makes a passkey. Its public key goes into the project's
+// standards by hand, so that whoever reaches this page gains nothing by it.
+func (p pages) passkey(context.Context, *http.Request) (page, error) {
+	return page{Title: "Your passkey", Name: "passkey"}, nil
 }
 
 func decisionLink(id string) string { return "/decision?id=" + url.QueryEscape(id) }

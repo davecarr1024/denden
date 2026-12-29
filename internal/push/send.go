@@ -107,10 +107,14 @@ func (s *Service) Round(ctx context.Context) error {
 // answerable reports whether a task asks a person for a decision now, with a
 // brief, in a version that this server can take the answer to.
 func answerable(t *taskv1.Task) bool {
-	asked := &decisionv1.DecideRequest{}
-	return t.Human && t.State == taskv1.State_STATE_READY &&
-		t.Contract == decision.Decide.Name && t.ContractVersion == decision.Decide.Version &&
-		t.CompleteInput.UnmarshalTo(asked) == nil && asked.Brief != nil
+	if !t.Human || t.State != taskv1.State_STATE_READY {
+		return false
+	}
+	asked, ofOwner := &decisionv1.DecideRequest{}, &decisionv1.ApproveRequest{}
+	return t.Contract == decision.Decide.Name && t.ContractVersion == decision.Decide.Version &&
+		t.CompleteInput.UnmarshalTo(asked) == nil && asked.Brief != nil ||
+		t.Contract == decision.Approve.Name && t.ContractVersion == decision.Approve.Version &&
+			t.CompleteInput.UnmarshalTo(ofOwner) == nil && ofOwner.Brief != nil
 }
 
 // waiting returns the decisions that can be answered now.

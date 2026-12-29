@@ -18,10 +18,12 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 )
 
+// MaxDepth is how many levels a tree of tasks may have.
+const MaxDepth = 16
+
 // Limits that keep a mistaken program from growing a tree forever.
 const (
 	maxAttempts  = 3
-	maxDepth     = 16
 	maxTasks     = 1000
 	maxKeyLength = 60
 )
