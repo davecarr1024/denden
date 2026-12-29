@@ -536,9 +536,9 @@ keeps them safe is a rule, and stays here:
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
-Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. **Automated
-checks use stand-ins for the push service and the notifications, and no trial with a real
-push service or phone has been recorded.**
+Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. Automated
+checks use stand-ins for the push service and the notifications. [One phone received the alert](watching.md#acceptance-on-a-phone).
+The full trial is still open.
 
 | Route | Does |
 | --- | --- |
