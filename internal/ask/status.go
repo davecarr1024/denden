@@ -20,13 +20,10 @@ func statusText(list *taskv1.ListResponse) string {
 	var retry time.Time
 	tasks := list.Tasks[:min(len(list.Tasks), statusLimit)]
 	for _, t := range tasks {
-		label := statusLabel(t, now)
+		label, at := statusLabel(t, now)
 		counts[label]++
-		if label == "Claude quota" || label == "Codex quota" {
-			at := t.NotBefore.AsTime()
-			if retry.IsZero() || at.Before(retry) {
-				retry = at
-			}
+		if !at.IsZero() && (retry.IsZero() || at.Before(retry)) {
+			retry = at
 		}
 	}
 	var out strings.Builder
@@ -44,39 +41,39 @@ func statusText(list *taskv1.ListResponse) string {
 	return out.String()
 }
 
-func statusLabel(t *taskv1.Task, now time.Time) string {
+func statusLabel(t *taskv1.Task, now time.Time) (string, time.Time) {
 	if t.Stalled {
-		return "contract unavailable"
+		return "contract unavailable", time.Time{}
 	}
 	switch t.State {
 	case taskv1.State_STATE_BLOCKED:
-		return "blocked"
+		return "blocked", time.Time{}
 	case taskv1.State_STATE_HANDED_OFF:
-		return "handed off"
+		return "handed off", time.Time{}
 	case taskv1.State_STATE_RUNNING:
 		if n := len(t.Attempts); n > 0 && t.Attempts[n-1].Deadline.AsTime().After(now) {
-			return "running"
+			return "running", time.Time{}
 		}
-		return "lease expired"
+		return "lease expired", time.Time{}
 	case taskv1.State_STATE_READY:
 		switch {
 		case t.Human:
-			return "waiting for person"
+			return "waiting for person", time.Time{}
 		case t.MonthlyHeldMicrodollars > 0 || t.UnaffordableMicrodollars > 0:
-			return "budget"
+			return "budget", time.Time{}
 		case t.NotBefore != nil && t.NotBefore.AsTime().After(now):
 			switch {
 			case t.WaitingFor == "the Claude usage limit to reset":
-				return "Claude quota"
+				return "Claude quota", t.NotBefore.AsTime()
 			case t.WaitingFor == "the Codex usage limit to reset", strings.HasPrefix(t.WaitingFor, "the ChatGPT plan to refresh, because Denden stops at "):
-				return "Codex quota"
+				return "Codex quota", t.NotBefore.AsTime()
 			default:
-				return "postponed"
+				return "postponed", time.Time{}
 			}
 		default:
-			return "ready"
+			return "ready", time.Time{}
 		}
 	default:
-		return "other"
+		return "other", time.Time{}
 	}
 }

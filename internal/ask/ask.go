@@ -47,7 +47,7 @@ const usage = `A comment that asks for something starts with one of these lines:
   have a new feature proposed, about what the lines below it say, if there are any;
   what is approved in Den is then carried out
 /denden status
-  count unfinished tasks by state, including waits for quota
+  count unfinished tasks by activity or reason for waiting
 /denden task ID
   show a task
 /denden cancel ID
