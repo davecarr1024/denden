@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	version = "v6"
+	version = "v7"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -233,6 +233,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	unchanged := last.GetResult() == in.Checked.GetResult() && proto.Equal(last.GetHead(), in.Checked.GetHead())
 	reviewed := in.Develop.GetLastReviewed()
 	p := work.NewPlan(ctx, t)
+	// The first check can fail because main has moved since the request was made,
+	// which no repair can fix.
+	if !passed && in.Develop.GetFinishedRounds() == 0 && in.Develop.GetUpdates() == 0 {
+		newer, err := keepUp(p, "update", in, reviewed, end)
+		if err != nil {
+			return none, err
+		}
+		if newer != nil {
+			return work.Return(newer)
+		}
+	}
 	// behind is how the head did after it was brought up to main, if it was.
 	var behind *changev1.Developed
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
@@ -372,12 +383,13 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 	return work.HandOff(work.Step(p, "next", NextStep, step), p.Err)
 }
 
-// keepUp brings a head that passed up to main, if that has moved. The new head is
-// checked and reviewed like any other, in the latest round that was begun. It returns
-// how that ended, or nil if the head is not behind or does not fit onto main.
+// keepUp brings a head up to main, if that has moved. The new head is checked and
+// reviewed like any other, in the latest round that was begun. It returns how that
+// ended, or nil if the head is not behind or does not fit onto main.
 //
-// The head that passed is not lost if the new one comes to nothing: then what is
-// returned has no pull request.
+// A head that passed is not lost if the new one comes to nothing: then what is
+// returned has no pull request. A head that failed has nothing to lose, so then
+// the failure is returned.
 func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (*changev1.Developed, error) {
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return nil, nil
@@ -396,7 +408,7 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer, RepairFailed: end.RepairFailed}, work.Bind("checked", checked))
 	later, err := work.Outcome(p, next)
-	if failed(err) {
+	if failed(err) && in.Checked.GetResult() == changev1.Checked_RESULT_PASSED {
 		return &changev1.Developed{RepairFailed: err.Error()}, nil
 	}
 	return later, err

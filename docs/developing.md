@@ -30,7 +30,12 @@ unless I ask for up to six, which is what a tree has room for.
 **It keeps up with `main`.** If `main` has moved, `NextStep` has the patch brought up to it
 before a head is reviewed, and again before a head without a blocking finding is opened.
 The new head is another commit, so it is checked and reviewed like any other, in the same
-round. That happens twice at most. After that, or if both changed the same lines, the head
+round. A first head that failed the check is brought up too, before it is repaired, because
+a request that waited, such as for quota, still has its old base, and no repair can fix a check
+that fails for that. If `main` has not moved, or the patch does not fit onto it, the head is
+repaired. If the new head gets no verdict, or fails the check and its repair fails, the change
+fails. Later failed heads go straight to a repair. A change is brought up, for either reason,
+twice at most. After that, or if both changed the same lines, the head
 is opened as it is, on its old base, and a person decides. The same happens if the new head
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.

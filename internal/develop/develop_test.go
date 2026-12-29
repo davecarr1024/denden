@@ -239,7 +239,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
 		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
-		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
+		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
 			team: &team{fix: func(diff string) string { return diff }}, rounds: 2, head: "d1", stopped: nothingChanged,
 		},
@@ -445,9 +445,11 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 1},
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
 		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
-		"a repair before its check":   {&team{good: "c1", newer: moving("c1")}, "c1", first, 2, 1, 1},
+		"a repair before its check":   {&team{good: "c1", newer: moving("", "c1")}, "c1", second, 2, 1, 1},
 		"in no round of its own":      {&team{good: "d1 c4", newer: moving("", "", "", "c4"), review: longer}, "c4", full("b4"), 3, 2, 2},
-		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 1},
+		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("", "c1", "c2", "c3")}, "c3", full("b4"), 2, 1, 1},
+		"a first head that failed":    {&team{good: "c1", newer: moving("c1")}, "c1", first, 1, 0, 1},
+		"but not one that is current": {&team{good: "d2"}, "d2", base, 2, 1, 1},
 		"but not if that conflicts":   {&team{good: "d2", newer: conflict}, "d2", base, 2, 1, 1},
 		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
 		"and back if that fails":      {&team{good: "d1", newer: moving("c1"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
@@ -475,6 +477,20 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAFirstHeadThatFailsOnANewerMainCanFailTheChange(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		s := &team{newer: moving("c1"), fix: func(string) string { return "" }}
+		o.Worker("w", s.implementations()...).Start()
+		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+		if err == nil || !strings.Contains(err.Error(), "refused") {
+			t.Errorf("it ended with %v, %v, want the refusal of the repair", got, err)
+		}
+		if s.fixes.Load() != 1 || s.opens.Load() != 0 {
+			t.Errorf("there were %d fixes and %d pull requests, want 1 and none", s.fixes.Load(), s.opens.Load())
+		}
+	})
 }
 
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
