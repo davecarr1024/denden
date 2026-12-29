@@ -346,7 +346,7 @@ func TestEachWaitingDecisionIsAlertedOnceAndLeadsToItsOwnPage(t *testing.T) {
 	for _, m := range messages {
 		d.signedBy(m, public)
 		reference := d.read(p, m)
-		if m.endpoint != p.endpoint || m.header.Get("Topic") == "" || m.header.Get("Topic") == reference || m.header.Get("TTL") == "" || m.header.Get("Content-Encoding") != "aes128gcm" {
+		if m.endpoint != p.endpoint || m.header.Get("Topic") == "" || m.header.Get("Topic") == reference || m.header.Get("TTL") == "" || m.header.Get("Urgency") != "high" || m.header.Get("Content-Encoding") != "aes128gcm" {
 			t.Errorf("the message went to %s with %v", m.endpoint, m.header)
 		}
 		got := d.call(alerts, http.MethodGet, "/push/decision?ref="+reference, "")

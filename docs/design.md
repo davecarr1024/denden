@@ -555,7 +555,8 @@ reaches the server, so an alert gives no authority.
 A message holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
 and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
 random: no brief, project, task name, or address is in it. The push service keeps it for a
-day if the phone is away.
+day if the phone is away. It is sent with `Urgency: high` (RFC 8030), so that the push service
+need not hold it back while the phone is idle.
 
 Every 10 seconds, and apart from all other work, each server looks at the 500 oldest tasks
 that wait for a person, and alerts those that are decisions with a brief, also ones that
