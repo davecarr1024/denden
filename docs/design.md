@@ -709,10 +709,10 @@ finding for fail or unknown. Ordinary landing also requires the matching pass
 for this change and version. Changes to `internal/project/` require a person.
 
 This changes the meaning of `ReviewChange` and `LandChange`. Both now use
-version 2. Upgrade preflight waits for older tasks to finish, including any
+version 2. Upgrade preflight refuses to proceed with unfinished older tasks, including any
 ready or running parent that could resubmit an older child. Keep the old
-workers available to drain those tasks. A completed v1 review has no
-invariant verdict and cannot authorize v2 landing.
+workers available to drain those tasks, then retry preflight. A completed
+v1 review cannot authorize v2 landing.
 
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
 [proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts

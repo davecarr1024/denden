@@ -63,15 +63,21 @@ func TestInvariantRequiredToLand(t *testing.T) {
 		"another head":    func(r *reviewv1.ProjectReport) { r.Change.Head = "c" },
 		"older reviewer":  nil,
 		"absent reviewer": nil,
+		"old contract":    func(*reviewv1.ProjectReport) {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := &reviewv1.ProjectReport{Change: proto.CloneOf(change), Ref: project.Composition(repo), Verdict: reviewv1.Verdict_VERDICT_PASS,
 				File: "worker.go", Quote: "work.HandOff", Evidence: "The scheduler takes over.", Defects: &reviewv1.Findings{}}
-			if name == "absent reviewer" {
+			tasks["round/r"].ContractVersion = review.ReviewChange.Version
+			if name == "old contract" {
+				tasks["round/r"].ContractVersion = 1
+			}
+			switch {
+			case name == "absent reviewer":
 				delete(tasks, "round/r/defects")
-			} else if alter == nil {
+			case alter == nil:
 				tasks["round/r/defects"] = done(review.FindDefects.Name, &reviewv1.FindDefectsRequest{}, &reviewv1.Findings{}, "codex/a")
-			} else {
+			default:
 				alter(r)
 				tasks["round/r/defects"] = done(review.FindProjectDefects.Name, &reviewv1.FindProjectDefectsRequest{}, r, "codex/a")
 			}

@@ -9,7 +9,7 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv
 // ReviewService holds the contracts of one review of one head.
 service ReviewService {
   // ReviewChange reviews the commits from a base to a head once.
-  // Version 2 requires a pinned invariant assessment for configured projects.
+  // Version 2 requires a pinned invariant assessment for nonempty changes in configured projects.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc ReviewChange(ReviewChangeRequest) returns (Findings) {

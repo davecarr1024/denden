@@ -326,7 +326,7 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
 		first = opinionOf(defects, review1)
-		first.passed = passed
+		first.passed = passed && review1.ContractVersion == review.ReviewChange.Version
 	}
 	if material != nil {
 		second = opinionOf(review2, review2)
