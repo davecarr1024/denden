@@ -1,0 +1,134 @@
+package approval_test
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/davecarr1024/denden/internal/approval"
+)
+
+func TestWhatHoldsStandards(t *testing.T) {
+	t.Parallel()
+	const good = `{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule", "files": ["docs/"]}]}`
+	for text, want := range map[string]bool{
+		good:                            true,
+		`{"landing": {"by": "person"}}`: true,
+		`{"landing": {"by": "robot"}}`:  false,
+		`{"land": {}}`:                  false,
+		`{}`:                            false,
+		strings.Replace(good, "None", strings.Repeat("x", 201), 1): false,
+		"":          false,
+		good + good: false,
+		strings.Replace(good, `"step": "rule"`, `"step": "person", "step": "rule"`, 1):      false,
+		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "robot"}]}`:  false,
+		`{"landing": {"by": "denden"}, "approval": [{"step": "rule", "files": ["docs/"]}]}`: false,
+		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule"}]}`:   false,
+	} {
+		if _, valid := approval.Parse(text); valid != want {
+			t.Errorf("%s is valid: %t, want %t", text, valid, want)
+		}
+	}
+}
+
+func TestTheHighestStepOfAFileCounts(t *testing.T) {
+	t.Parallel()
+	s, valid := approval.Parse(`{"landing": {"by": "denden"}, "approval": [
+		{"effect": "all", "step": "rule", "files": ["docs/", "internal/", "README.md", "cm", ".denden/"]},
+		{"effect": "some", "step": "model", "files": ["internal/drift/"]},
+		{"effect": "mine", "step": "person", "files": ["internal/drift/own.go", "internal/publish/"]}]}`)
+	if !valid {
+		t.Fatal("the standards are not valid")
+	}
+	const (
+		rules  = "it holds the rules of approval, or what enforces them"
+		unseen = "a mistake in it could pass unseen, or last"
+	)
+	for name, want := range map[string]approval.Need{
+		"docs/a.md":             {Step: approval.Rule},
+		"README.md":             {Step: approval.Rule},
+		"internal/drift/a.go":   {Step: approval.Model, Why: "some"},
+		"internal/drift/own.go": {Step: approval.Person, Why: "mine"},
+		// Nobody has said what these can do.
+		"README.md.go":    {Step: approval.Person, Why: "no policy names it"},
+		"cmd/a.go":        {Step: approval.Person, Why: rules},
+		"other/docs/a.md": {Step: approval.Person, Why: "no policy names it"},
+		// Whatever the standards say, these stay.
+		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen},
+		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen},
+		".denden/project.json":           {Step: approval.Person, Why: rules},
+		"internal/approval/approval.go":  {Step: approval.Person, Why: rules},
+		"internal/publish/land.go":       {Step: approval.Person, Why: rules},
+		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending"},
+		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
+		"internal/develop/write.go":      {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
+		"internal/develop/write_test.go": {Step: approval.Rule},
+	} {
+		if got := s.ForFile(name); got != want {
+			t.Errorf("%s needs %v, want %v", name, got, want)
+		}
+	}
+}
+
+// Standards that open everything open none of these, so each line of the floor is here.
+func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
+	t.Parallel()
+	open := approval.Standards{Policies: []approval.Policy{{Effect: "all", Step: "rule"}}}
+	floor := map[approval.Step][]string{
+		approval.Person: {
+			".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "docs/decisions.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/approval/",
+			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
+			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
+			"internal/model/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
+			"internal/publish/", "internal/push/", "internal/review/", "internal/runas/", "internal/scheduler/", "internal/task/",
+			"internal/work/", "internal/workspace/",
+		},
+		approval.StrongerModel: {
+			"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md", "internal/knowledge/",
+			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/static/live.js", "internal/testkit/", "internal/value/",
+		},
+	}
+	for want, paths := range floor {
+		for _, path := range paths {
+			if strings.HasSuffix(path, "/") {
+				path += "a.go"
+			}
+			open.Policies[0].Files = []string{path}
+			if got := open.ForFile(path); got.Step != want {
+				t.Errorf("%s needs a %s, want a %s", path, got.Step, want)
+			}
+		}
+	}
+	if got := approval.StrongerModel.String() + ", " + approval.Step(0).String(); got != "stronger model, nobody" {
+		t.Errorf("the steps are called %q", got)
+	}
+}
+
+func TestThisProjectsStandards(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile("../../" + approval.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, valid := approval.Parse(string(text))
+	if !valid {
+		t.Fatalf("%s is not valid", approval.File)
+	}
+	// A name with a slip in it would guard nothing.
+	for _, p := range s.Policies {
+		for _, name := range p.Files {
+			if info, err := os.Stat("../../" + name); err != nil || info.IsDir() != strings.HasSuffix(name, "/") {
+				t.Errorf("%q is no file, or no folder with a slash at its end: %v", name, err)
+			}
+		}
+	}
+	for name, want := range map[string]approval.Step{
+		"docs/watching.md": approval.Rule, "internal/pages/pages.go": approval.Rule, "internal/develop/develop.go": approval.Rule,
+		"internal/view/service.go": approval.Model, "internal/knowledge/service.go": approval.StrongerModel,
+		"docs/roadmap.md": approval.StrongerModel, "internal/app/app.go": approval.Person, "internal/new/a.go": approval.Person,
+	} {
+		if got := s.ForFile(name); got.Step != want {
+			t.Errorf("a change to %s needs a %s, want a %s", name, got.Step, want)
+		}
+	}
+}

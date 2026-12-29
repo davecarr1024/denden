@@ -28,7 +28,7 @@ import (
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-const ordinary = `{"landing": {"by": "denden", "ordinary": ["docs/", "internal/"]}}`
+const ordinary = `{"landing": {"by": "denden"}, "approval": [{"effect": "none", "step": "rule", "files": ["docs/", "internal/"]}]}`
 
 // opened starts with a project that has a setting, and brings a change to an open
 // pull request.
@@ -170,15 +170,16 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		want             string
 	}{
 		"no setting":                {"", edit, nil, leave, "the project has no .denden/project.json"},
+		"a file lost, no setting":   {"", "rm docs/a.md", nil, leave, "the project has no .denden/project.json; a model has to approve it: it deletes docs/a.md"},
 		"no valid setting":          {`{}`, edit, nil, leave, ".denden/project.json is not a valid setting"},
-		"a person lands":            {`{"landing": {"by": "person", "ordinary": ["docs/a.md"]}}`, edit, nil, leave, "the project has a person land every change"},
-		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a change to cmd/x is not ordinary"},
-		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a change to internal/publish/a.go is not ordinary"},
-		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a change to internal/develop/write.go is not ordinary"},
-		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "it deletes docs/a.md"},
-		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
-		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
-		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "it changes 401 lines, which is more than 400"},
+		"a person lands":            {strings.Replace(ordinary, "denden", "person", 1), edit, nil, leave, "the project has a person land every change"},
+		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them"},
+		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a person has to approve it: internal/publish/a.go: it holds the rules of approval, or what enforces them"},
+		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a person has to approve it: internal/develop/write.go: it holds logins, secrets, or what confines a program"},
+		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "a model has to approve it: it deletes docs/a.md"},
+		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go"},
+		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go"},
+		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "a model has to approve it: it changes 401 lines, which is more than 400"},
 		"main moved":                {ordinary, edit, nil, func(o office) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
 		"main is open to all":       {ordinary, edit, nil, func(o office) { o.hub.Unguard(true) }, "no ruleset restricts updates of main"},
 		"a closed pull request":     {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), unready},

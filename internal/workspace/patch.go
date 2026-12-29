@@ -134,7 +134,7 @@ func checkPath(name string) error {
 	case len(name) > longest,
 		slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return len(part) > longestPart }):
 		return &Refusal{Reason: "a path is too long"}
-	case !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
+	case name == "." || strings.ContainsRune(name, 0) || !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
 		return &Refusal{name, "is not a path inside a repository"}
 	}
 	return nil
@@ -262,8 +262,9 @@ func (w *Workspace) EditAndGenerate(
 	return w.finishEdit(ctx, generator, rules)
 }
 
-// Replace applies complete file contents supplied as data. Only ordinary files
-// in the pinned head are eligible. No path from an answer is opened directly.
+// Replace applies complete file contents supplied as data. A path names an
+// ordinary file of the pinned head, or a new file that the head has nothing in
+// the way of. No path from an answer is opened before it was checked so.
 // The whole result, including changes already in the head, passes the same
 // checks and generation as an edit made by a program.
 func (w *Workspace) Replace(ctx context.Context, files map[string]string, generator *Generator, rules Rules) ([]byte, error) {
@@ -400,11 +401,9 @@ func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[s
 	if err != nil {
 		return "", err
 	}
-	for name := range files {
-		b, ok := blobs[name]
-		if !ok || (b.mode != regularMode && b.mode != programMode) {
-			return "", &Refusal{Path: name, Reason: "replacement needs an existing regular file"}
-		}
+	added, err := w.newFiles(blobs, files)
+	if err != nil {
+		return "", err
 	}
 	var names []string
 	var ids strings.Builder
@@ -430,7 +429,38 @@ func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[s
 			return "", fmt.Errorf("write the files: %w", withoutPath(err))
 		}
 	}
-	return dir, nil
+	for _, name := range added {
+		target := filepath.Join(dir, name)
+		err = errors.Join(err, os.MkdirAll(filepath.Dir(target), 0o700), os.WriteFile(target, []byte(files[name]), 0o600))
+	}
+	return dir, withoutPath(err)
+}
+
+// newFiles returns which of the files the tree does not have, and refuses one
+// that cannot be written beside what it has.
+func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]string, error) {
+	var added []string
+	all := maps.Clone(blobs)
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		b, ok := blobs[name]
+		switch {
+		case !ok:
+			if err := checkPath(name); err != nil {
+				return nil, err
+			}
+			added, all[name] = append(added, name), blob{mode: regularMode}
+		case b.mode != regularMode && b.mode != programMode:
+			return nil, &Refusal{Path: name, Reason: "replacement needs a regular file"}
+		}
+	}
+	if len(added) == 0 {
+		return nil, nil
+	}
+	if len(all) > w.limits.files {
+		return nil, &Refusal{Reason: "the new files are too many"}
+	}
+	// A link or a submodule counts as a file, so nothing can be added below one.
+	return added, distinct(all)
 }
 
 // writeNext writes the next file of git's batch of contents.

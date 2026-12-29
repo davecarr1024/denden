@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -111,21 +112,21 @@ func TestAnAnswerCannotWidenTheChange(t *testing.T) {
 		"missing edits":            `{"title":"No edit","explanation":"I need another file."}`,
 		"duplicate field":          strings.Replace(replacement, `"contents":`, `"contents":"x","contents":`, 1),
 		"token in a file":          strings.Replace(replacement, `"more\n"`, `"ghp_abcdefghijklmnopqrstuvwx"`, 1),
+		"token in a path":          strings.Replace(replacement, "docs/old.md", "docs/ghp_abcdefghijklmnopqrstuvwx", 1),
 		"token in the title":       strings.Replace(replacement, "Say more", "ghp_abcdefghijklmnopqrstuvwx", 1),
 		"token in the explanation": strings.Replace(replacement, "Because.", "ghp_abcdefghijklmnopqrstuvwx", 1),
 		"outside":                  strings.Replace(replacement, "docs/old.md", "../a", 1),
-		"not shown":                strings.Replace(replacement, "docs/old.md", "docs/new.md", 1),
 		"no contents":              strings.Replace(replacement, `,"contents":"more\n"`, "", 1),
 		"wrong shape":              strings.Replace(replacement, `"contents"`, `"command"`, 1),
 		"twice":                    strings.Replace(replacement, `[{`, `[{"path":"docs/old.md","contents":"x"},{`, 1),
 		"login":                    strings.Replace(replacement, `"more\n"`, `"my-login"`, 1),
-		"too large":                strings.Replace(replacement, `"more\n"`, `"`+strings.Repeat("a", 256<<10)+`"`, 1),
+		"too large":                strings.Replace(replacement, `"more\n"`, `"`+strings.Repeat("a", 512<<10)+`"`, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := develop.Writer{Answerer: &answerer{answer: reply}, LocalRepositories: root, Login: "my-login"}
 			task, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: namedRequest(head)})
 			var failure *work.Failure
-			if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED || strings.Contains(err.Error(), "my-login") {
+			if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED || strings.Contains(err.Error(), "my-login") || strings.Contains(err.Error(), "ghp_") {
 				t.Errorf("unsafe answer gave %v", err)
 			}
 			if len(task.Attempts) != 1 || task.Attempts[0].Usage.GetMicrodollars() != 25 {
@@ -158,12 +159,15 @@ func postponed[In proto.Message](t *testing.T, w develop.Writer, c contract.Cont
 
 func TestIncompleteMaterialWaitsWithoutAsking(t *testing.T) {
 	t.Parallel()
-	hub := githubtest.New(t, map[string]string{"AGENTS.md": "guide", "docs/old.md": "old", "Makefile": "target:", "docs/huge.md": strings.Repeat("a", 256<<10+1)})
+	files := map[string]string{"AGENTS.md": "guide", "docs/huge.md": strings.Repeat("a", 512<<10+1)}
+	var many []string
+	for i := range 33 {
+		name := "docs/" + strconv.Itoa(i) + ".md"
+		files[name], many = "x", append(many, name)
+	}
+	hub := githubtest.New(t, files)
 	for _, text := range []string{
-		"Improve the pages", "Fix docs/old.md and docs/missing.md",
-		"Change docs/../old.md", "Fix docs//old.md",
-		"Fix docs/old.md and scripts/test.sh", "Fix docs/old.md and Makefile",
-		"Fix docs/huge.md", "Fix docs/old.md " + strings.Repeat("a", 256<<10),
+		"Fix docs/huge.md", "Fix these: " + strings.Join(many, " "), strings.Repeat("a", 512<<10),
 	} {
 		a := &answerer{answer: replacement}
 		req := namedRequest(hub.Base)
@@ -174,10 +178,36 @@ func TestIncompleteMaterialWaitsWithoutAsking(t *testing.T) {
 	}
 }
 
+func TestAnAnswerCanAddFiles(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n", "gen/made.go": "package gen\n"})
+	// Words that only look like paths do not keep the model from being asked.
+	req := namedRequest(hub.Base)
+	req.Text, req.Repository.Name = "Add a page, e.g. docs/sub/new.md.", githubtest.Name
+	a := &answerer{answer: strings.Replace(replacement, "docs/old.md", "docs/sub/new.md", 1)}
+	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+	_, patch, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(patch.Diff, "new file mode") || !strings.Contains(patch.Diff, "+more\n") {
+		t.Errorf("patch = %s", patch.Diff)
+	}
+	if !strings.Contains(a.question, `"tree":["docs/old.md"]`) {
+		t.Errorf("question = %s", a.question)
+	}
+
+	// The rules for what may be written hold for a new file too.
+	a.answer = strings.Replace(replacement, "docs/old.md", "scripts/new.sh", 1)
+	if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req}); err == nil || !strings.Contains(err.Error(), "not under") {
+		t.Errorf("adding outside: %v", err)
+	}
+}
+
 func TestTheWriterReadsGuidesWithoutOfferingThemForEdits(t *testing.T) {
 	t.Parallel()
 	hub := githubtest.New(t, map[string]string{
-		"AGENTS.md": "guide", "README.md": "read me", "docs/design.md": "design",
+		"AGENTS.md": "guide", "README.md": "read me", "docs/decisions.md": "decided", "docs/design.md": "design",
 		"docs/roadmap.md": "roadmap", "docs/old.md": "old",
 	})
 	req := namedRequest(hub.Base)
@@ -185,22 +215,24 @@ func TestTheWriterReadsGuidesWithoutOfferingThemForEdits(t *testing.T) {
 	req.Text += " Mention Go 1.26."
 	a := &answerer{answer: strings.Replace(replacement, "docs/old.md", "docs/design.md", 1)}
 	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
-	if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req}); err == nil || !strings.Contains(err.Error(), "complete replacements") {
-		t.Errorf("editing guide: %v", err)
+	// Editing a file that was not shown leaves the request for an editor.
+	if reason := waiting(t, w, req, 25); !strings.Contains(reason, "full repository") {
+		t.Errorf("editing a guide: %q", reason)
 	}
 	for _, want := range []string{
 		`"files":{"docs/old.md":"old"}`,
-		`"guides":{"AGENTS.md":"guide","README.md":"read me","docs/design.md":"design","docs/roadmap.md":"roadmap"}`,
-		"Read AGENTS.md, README.md, docs/design.md and docs/roadmap.md",
+		`"guides":{"AGENTS.md":"guide","README.md":"read me","docs/decisions.md":"decided","docs/design.md":"design","docs/roadmap.md":"roadmap"}`,
+		"Read AGENTS.md, README.md, docs/decisions.md, docs/design.md and docs/roadmap.md",
 	} {
 		if !strings.Contains(a.question, want) {
 			t.Errorf("missing %s: %s", want, a.question)
 		}
 	}
-	req.Text += " Also fix README.md."
-	a.question = ""
-	if reason := waiting(t, w, req, 0); !strings.Contains(reason, "full repository") || a.question != "" {
-		t.Errorf("partial request: %q, question = %s", reason, a.question)
+	// A file that is only named to be read is shown, and may still not be written.
+	req.Text += " Follow README.md."
+	a.answer = strings.Replace(replacement, "docs/old.md", "README.md", 1)
+	if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req}); err == nil || !strings.Contains(err.Error(), "not under") {
+		t.Errorf("editing a file outside: %v", err)
 	}
 }
 

@@ -159,6 +159,7 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Design](docs/design.md) | What runs today: names, rules, and why. |
 | [Hosting](docs/hosting.md) | How to run Den on a server that only you reach. |
 | [Roadmap](docs/roadmap.md) | The one plan: what comes next, in which order, and its proof. |
+| [Decisions](docs/decisions.md) | What I decided that holds for all work. |
 | [Bootstrap review](docs/alignment.md) | Evidence, dependencies and incremental planning. |
 | [Claude handoff](docs/handoff-claude.md) | December 28, 2026 rollout checks and remaining work. |
 | [Proposal](docs/v2.md) | How the planned parts should work and look. |

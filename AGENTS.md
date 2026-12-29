@@ -7,7 +7,9 @@ before changing anything. Work only on the milestones that the roadmap marks as 
 The [philosophy](docs/philosophy.md) says what Denden is for and changes no rule. Where
 the rules, design, and milestone leave a choice open, take the one that makes something
 useful and visible sooner with fewer new concepts, and check it against [what Denden
-must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become).
+must not become](docs/philosophy.md#what-i-do-not-want-denden-to-become). The owner's
+[decisions](docs/decisions.md) hold for all work: look there before asking the owner, and
+add a new one in the words of its limits.
 
 `~/projects/davecarr1024` holds the cross-project guide and coding standards.
 Use them where this repository is silent, and promote reusable lessons there.

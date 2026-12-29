@@ -212,7 +212,7 @@ func draft(ctx context.Context, t *work.Task, m model.Model, in *proposalv1.Draf
 // documents say what a project is for, what is decided, and what Denden may land.
 var documents = []string{
 	"README.md", "AGENTS.md", ".denden/project.json",
-	"docs/philosophy.md", "docs/roadmap.md", "docs/v2.md", "docs/ideas.md", "docs/design.md", "docs/developing.md", "docs/watching.md",
+	"docs/decisions.md", "docs/philosophy.md", "docs/roadmap.md", "docs/v2.md", "docs/ideas.md", "docs/design.md", "docs/developing.md", "docs/watching.md",
 }
 
 func (r Repositories) gather(ctx context.Context, _ *work.Task, in *proposalv1.GatherProjectRequest) (work.Result[*proposalv1.Project], error) {

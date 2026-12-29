@@ -517,7 +517,8 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) does.
+- Reading a page changes nothing. Only the form of a [decision](#decisions) and
+  the buttons for [alerts](#alerts) do.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -526,9 +527,9 @@ keeps them safe is a rule, and stays here:
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
-Push for Chrome on Android. This is the server's side only. **The pages have no button and
-no service worker yet, so no browser enrols by itself,** and nothing has been tried against
-a real push service or phone.
+Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. **Automated
+checks use stand-ins for the push service and the notifications, and no trial with a real
+push service or phone has been recorded.**
 
 | Route | Does |
 | --- | --- |
@@ -571,6 +572,14 @@ each alert for each subscription and decision, so that several servers send it o
 A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
 has the same reference, with which a browser can show one notification. Its `Topic` is the
 same too, but differs for each subscription, and does not give the reference away.
+
+**The browser.** Loading a page only reads what the browser has. A tap on *Enable* asks for
+permission, fetches the key, registers a service worker, subscribes, and sends the
+subscription. The page says that alerts are on only after the server took it, which it
+remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
+none, and it caches nothing. It shows only *Den needs a decision*, tagged by the reference. A
+tap opens `/push/decision`. If Den has tabs open, it first asks for the headers of that route
+to learn which page it is, and focuses a tab that shows it. It opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
@@ -684,7 +693,7 @@ and hands off to the last.
    with its message and patch; the difference between the two trees; in full, as
    they are at the head, the files that differ or that some commit touched, also
    if the change as a whole does not keep that; and `AGENTS.md`, `CLAUDE.md`,
-   this design, and the documents on [developing](developing.md) and
+   the [decisions](decisions.md), this design, and the documents on [developing](developing.md) and
    [watching](watching.md) as they are at the base, so that a change cannot relax
    the rules of its own review. Files that the head does not have, and generated and binary
    files, are named but not shown in full. A change that does not fit in a stored
@@ -773,17 +782,9 @@ who may bypass that rule. Check branches are kept.
 `NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
 all of this holds for exactly the opened head:
 
-- **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
-  and lists the folders and files of an ordinary change. It is read at the commit that the
-  change is based on, so no change brings its own, and Denden's writer cannot touch it.
-  This repository says `denden`, for the pages, the words of the output, the drift check, and
-  the steps of a change, without the program that runs the writer's model, and for what
-  [watching](watching.md) and [developing](developing.md) say about them. A path that it does
-  not list waits for a person, so a new folder does too. Below that is a floor in the
-  code: what decides, guards, or tells reviewers what is right is never ordinary, whatever
-  the file lists. The documents on watching and developing are shown to reviewers and are
-  ordinary all the same: they describe what is built and may change with it, while the rules
-  for reviewing, publishing, and landing stay here.
+- **A rule may approve it.** `.denden/project.json` says who lands, `denden` or `person`,
+  and holds the [standards of approval](#standards-of-approval). Everything that the change
+  does has to need no more than the lowest step.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
@@ -795,10 +796,6 @@ all of this holds for exactly the opened head:
   the patch it repairs. So nobody can hand in a patch of their own, have the same one
   reviewed again until two reviewers find nothing, or widen on the way what the request may
   change.
-- **It takes nothing away, and is not large.** It deletes no file, and no test function
-  unless that moved to another file of its folder. It adds and deletes at most 400 lines,
-  because reviewers miss more in a large change. A row that is gone from a table of cases
-  is not noticed.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
   open, and is no draft.
@@ -809,6 +806,32 @@ all of this holds for exactly the opened head:
 If something does not hold, the value lists every reason, and the pull request stays open
 for a person. A failure of `LandChange` does the same. If the file says `person`, that is
 one of the reasons, so the others show what Denden would have done.
+
+#### Standards Of Approval
+
+A project says in `.denden/project.json` who has to approve what. Each policy names an
+effect, the files whose change can have it, and the lowest step that may approve it: a
+`rule`, a `model`, a `stronger model`, or a `person`. If several policies name a file, or a
+change touches several files, the highest step counts. The file is read at the commit that
+the change is based on, so no change brings its own, and Denden's writer cannot touch it.
+
+- **What nobody assigned goes to a person,** so a new folder does too. A project without
+  valid standards has a person land everything.
+- **Below that is a floor in the code** (`internal/approval`), which no setting lowers. The
+  rules of approval and what enforces them, logins, secrets, what confines a program, and
+  limits on spending need a person. So do migrations, because a trigger in the database
+  keeps the monthly budget. Contracts, stored data, the page for decisions, and the
+  documents that say what is planned and how landing works need at least a stronger model.
+- **A large change, or one that takes something away, needs a model at least:** over 400
+  lines added and deleted, a deleted file, or a test function that is gone and not moved to
+  another file of its folder. Reviewers and the check easily miss these. A row that is gone
+  from a table of cases is not noticed.
+
+[Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
+a rule all the same: they describe what is built and may change with it.
+
+**Only the rule is built.** What needs a higher step waits as an open pull request, and the
+reasons name the step and the effect.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
