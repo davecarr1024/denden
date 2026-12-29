@@ -35,6 +35,12 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
+A first head that failed the check is brought up the same way, before a fixer is asked,
+because what `main` published since the base can fail a check that no repair can fix. It
+counts as one of the two times. If `main` has not moved or the patch does not fit onto it,
+the failure is repaired. There is no passed head to fall back on, so if the new head comes to
+nothing, the change fails as it does when a repair of a failed check does.
+
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
 head is not reviewed again. The value of `DevelopChange` holds the last review of the head
