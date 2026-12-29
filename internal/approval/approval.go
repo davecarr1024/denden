@@ -61,6 +61,9 @@ type Standards struct {
 		Origin string `json:"origin"`
 		// Keys are the public keys of the owner's passkeys.
 		Keys [][]byte `json:"keys"`
+		// Files lists, as in a policy, everything that a change may touch for a signed yes to
+		// land it. A key without them is not valid.
+		Files []string `json:"files"`
 	} `json:"owner"`
 	Policies []Policy `json:"approval"`
 }
@@ -80,7 +83,7 @@ func Parse(text string) (s Standards, valid bool) {
 	// A name that is there twice is refused too, because the later value would win.
 	err := json.Unmarshal([]byte(text), &s, json.RejectUnknownMembers(true))
 	return s, err == nil && (s.Landing.By == "denden" || s.Landing.By == "person") &&
-		(len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
+		(len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin) && len(s.Owner.Files) > 0) &&
 		!slices.ContainsFunc(s.Owner.Keys, func(key []byte) bool { _, err := passkey.Key(key); return err != nil }) &&
 		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
 			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0
@@ -122,6 +125,9 @@ func (s Standards) ForFile(name string) Need {
 	}
 	return need
 }
+
+// Signable reports whether a signed yes may cover a change to a file.
+func (s Standards) Signable(name string) bool { return lists(s.Owner.Files, name) }
 
 func lists(files []string, name string) bool {
 	return slices.ContainsFunc(files, func(listed string) bool {

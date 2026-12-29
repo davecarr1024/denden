@@ -84,9 +84,11 @@ content, or model transcripts that contain either.
 ## Delivery
 
 **Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes),** and
-those left to the owner that [the owner approved with a passkey](docs/design.md#the-owners-approval).
-Whoever coordinates development for the owner lands every other change.
-`.denden/project.json` turns it on and names the passkey. Denden cannot change that file.
+what the owner [signed within the limits of the trial](docs/roadmap.md#the-first-signed-change).
+Whoever coordinates development for the owner lands every other change, and always one that
+touches what guards security, budgets, plan ceilings, or landing itself.
+`.denden/project.json` turns it on, and names the passkey and the files that a signature may
+cover. Denden cannot change that file.
 
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:

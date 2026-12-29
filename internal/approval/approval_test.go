@@ -20,16 +20,17 @@ func TestWhatHoldsStandards(t *testing.T) {
 		`{"landing": {"by": "robot"}}`:  false,
 		`{"land": {}}`:                  false,
 		`{}`:                            false,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["` + key + `"]}}`:      true,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["bm9uZQ=="]}}`:         false,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example/", "keys": ["` + key + `"]}}`:     false,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:443", "keys": ["` + key + `"]}}`:  false,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:0443", "keys": ["` + key + `"]}}`: false,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:", "keys": ["` + key + `"]}}`:     false,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:8443", "keys": ["` + key + `"]}}`: true,
-		`{"landing": {"by": "denden"}, "owner": {"origin": "https://Den.example", "keys": ["` + key + `"]}}`:      false,
-		`{"landing": {"by": "denden"}, "owner": {"keys": ["` + key + `"]}}`:                                       false,
-		strings.Replace(good, "None", strings.Repeat("x", 201), 1):                                                false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["` + key + `"], "files": ["docs/"]}}`:      true,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["bm9uZQ=="], "files": ["docs/"]}}`:         false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example/", "keys": ["` + key + `"], "files": ["docs/"]}}`:     false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:443", "keys": ["` + key + `"], "files": ["docs/"]}}`:  false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:0443", "keys": ["` + key + `"], "files": ["docs/"]}}`: false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:", "keys": ["` + key + `"], "files": ["docs/"]}}`:     false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example:8443", "keys": ["` + key + `"], "files": ["docs/"]}}`: true,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://Den.example", "keys": ["` + key + `"], "files": ["docs/"]}}`:      false,
+		`{"landing": {"by": "denden"}, "owner": {"keys": ["` + key + `"], "files": ["docs/"]}}`:                                       false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["` + key + `"]}}`:                          false,
+		strings.Replace(good, "None", strings.Repeat("x", 201), 1):                                                                    false,
 		"":          false,
 		good + good: false,
 		strings.Replace(good, `"step": "rule"`, `"step": "person", "step": "rule"`, 1):      false,
@@ -134,6 +135,12 @@ func TestThisProjectsStandards(t *testing.T) {
 			if info, err := os.Stat("../../" + name); err != nil || info.IsDir() != strings.HasSuffix(name, "/") {
 				t.Errorf("%q is no file, or no folder with a slash at its end: %v", name, err)
 			}
+		}
+	}
+	// The owner tries the signature on this one first.
+	for name, want := range map[string]bool{"docs/decisions.md": true, ".denden/project.json": false, "internal/approval/approval.go": false, "internal/publish/land.go": false, "docs/roadmap.md": false} {
+		if s.Signable(name) != want {
+			t.Errorf("a signed yes may cover %s: %t, want %t", name, !want, want)
 		}
 	}
 	for name, want := range map[string]approval.Step{

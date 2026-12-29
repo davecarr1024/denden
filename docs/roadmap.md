@@ -355,7 +355,7 @@ another with no step by hand, and show the list:
 | [2. Write, check, fix](#milestone-2-write-check-fix) | V1 | Open |
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
-| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | Landing with my signed yes is brought forward |
+| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) is brought forward |
 | [Repeatable loop](#a-repeatable-development-loop) | Native planning, 4, required decisions and safe recovery | Open |
 | [Bootstrapped](#the-proof-run) | Repeatable loop, protected delivery from 5, required backups and all proof entry conditions | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
@@ -752,14 +752,24 @@ computer. If they fail, this milestone changes. Synced passkeys may approve chan
 for now.
 
 *Built:* a change of Denden's own that only I may approve
-[waits for my signed yes](design.md#the-owners-approval) and then lands. I
-[decided](decisions.md#who-decides) that this may happen while proofs below are open, and my
-public key is in the standards. **One** such change comes first: a small one to a document,
-whose patch the coordinator reads before I sign. After it, Denden is asked for no other change
-that only I may approve until the rehearsal on an isolated copy and the proofs below are done.
-Those who send the requests keep to that. No program enforces it. The rollout below still holds
-for the rest: for landing by the stricter version, and for moving the coordinator's part to
-Denden.
+[waits for my signed yes](design.md#the-owners-approval) and then lands, if it touches only
+files that the standards list for it.
+
+#### The First Signed Change
+
+I [decided](decisions.md#who-decides) to try this on Den before the rehearsal below.
+
+- **What limits it:** the standards let my signature cover `docs/decisions.md` and nothing else.
+  A change left to me that touches any other file is not put to me, and waits as a pull request.
+- **What we do:** Denden is asked for one small change to that document. The coordinator reads
+  its patch before I sign. It shows that I can sign at Den's own address and that the change
+  lands. The program limits the files, not the number: nobody asks for a second before the
+  rehearsal, and those who send the requests keep that count.
+- **What comes next:** the rehearsal, step 1 of the rollout below. Then a change that the
+  coordinator lands may let my signature cover more, for the two landings of step 3. Those two
+  are the live evidence at the end, so they are no condition for the list to grow.
+
+#### Landing What I Signed
 
 **Result.** Use [signed approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`,
@@ -794,8 +804,8 @@ proof. It grants no authority over protected work.
 
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
-  unknown or replaced key. *Tested,* with a simulated passkey, but for a second open question
-  for a head, which is also to be refused.
+  unknown or replaced key. *Tested* with a simulated passkey, but for another list of findings.
+  A second open question for a head is to be refused too, which is open.
 - **Landing refused** for missing or mismatched approval, unresolved
   blocking findings, no pull request, a failed check, moved `main`, missing
   off-machine copy, a conflicting approval in the same decision round
@@ -804,7 +814,6 @@ proof. It grants no authority over protected work.
   Both require fresh checks and reviews on a new head. The stricter version
   also needs a fresh signature. Refuse a stale tab after deferral or a key
   revoked between admission and landing.
-- I sign at Den's own address, and the change lands.
 - Move `main` after posting approval A but before pushing. Confirm the
   push failed. On that pull request update the head, check and review
   again, then obtain B in a new round. Keep A visible as superseded.

@@ -25,7 +25,7 @@ import (
 
 // ownedBy are the ordinary standards with an owner.
 func ownedBy(key passkeytest.Key) string {
-	return strings.Replace(ordinary, "{", `{"owner": {"origin": "`+passkeytest.Origin+`", "keys": ["`+base64.StdEncoding.EncodeToString(key.Public())+`"]}, `, 1)
+	return strings.Replace(ordinary, "{", `{"owner": {"origin": "`+passkeytest.Origin+`", "keys": ["`+base64.StdEncoding.EncodeToString(key.Public())+`"], "files": ["docs/", "cmd/"]}, `, 1)
 }
 
 // askingOwner has a change reviewed, and the owner asked for it.
@@ -165,6 +165,7 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 		before func(office, *changev1.Head)
 	}{
 		"it is":                  {setting: owned, command: decided, asked: true},
+		"a file beyond a yes":    {setting: owned, command: decided + "; echo b > internal/b"},
 		"a rule will do":         {setting: owned, command: "echo b >> docs/a.md"},
 		"a person will do":       {setting: owned, command: "echo b >> docs/a.md; mkdir cmd; echo b > cmd/b"},
 		"no owner is known":      {setting: ordinary, command: decided},
@@ -277,20 +278,24 @@ func TestAYesHoldsOnceMainHasMovedUnlessItWouldPermitMore(t *testing.T) {
 	t.Parallel()
 	mine := passkeytest.New(t)
 	owned := ownedBy(mine)
-	for name, test := range map[string]struct{ file, text, want string }{
-		"the same is permitted": {"docs/roadmap.md", "n\n", ""},
-		"a policy has changed":  {".denden/project.json", strings.Replace(owned, `"files"`, `"files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it"},
-		"the key was replaced":  {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since"},
+	for name, test := range map[string]struct {
+		file, text, want string
+		again            bool
+	}{
+		"the same is permitted": {"docs/roadmap.md", "n\n", "", false},
+		"a policy has changed":  {".denden/project.json", strings.Replace(owned, `"rule", "files"`, `"rule", "files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it", true},
+		"a yes covers less now": {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/decisions.md"]`, 1), "no signed yes may cover docs/a.md", false},
+		"the key was replaced":  {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			yesThenMoved(t, mine, test.file, test.text, test.want)
+			yesThenMoved(t, mine, test.file, test.text, test.want, test.again)
 		})
 	}
 }
 
-// yesThenMoved has the owner approve a change, and then moves main.
-func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string) {
+// yesThenMoved has the owner approve a change, and then moves main. The owner may be asked again.
+func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string, again bool) {
 	t.Helper()
 	o, in := opened(t, ownedBy(mine), decided)
 	o.askingOwner(in, func(p *work.Plan, question *decisionv1.ApproveRequest) {
@@ -318,17 +323,17 @@ func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string) {
 		pull := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: newer, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}})
 		_, firstErr := work.Outcome(p, first)
 		_, secondErr := work.Outcome(p, second)
-		again, pullErr := work.Outcome(p, pull)
+		opened, pullErr := work.Outcome(p, pull)
 		if err := errors.Join(firstErr, secondErr, pullErr); err != nil {
 			t.Error(err)
 			return
 		}
 		askAgain := work.Step(p, "ask-again", publish.AskOwner, &changev1.AskOwnerRequest{Patch: newer, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID})
-		if asked, err := work.Outcome(p, askAgain); err != nil || (asked.Question != nil) != (want != "") {
+		if asked, err := work.Outcome(p, askAgain); err != nil || (asked.Question != nil) != again {
 			t.Errorf("the owner is asked %v, %v", asked, err)
 		}
 		got, err := landing(p, "land", &changev1.LandChangeRequest{
-			Patch: newer, PullRequest: again, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID,
+			Patch: newer, PullRequest: opened, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID,
 		})
 		if err != nil || !strings.HasPrefix(strings.Join(got.Reasons, "; "), want) || (got.Commit != "") != (want == "") {
 			t.Errorf("got %v, %v, want %q", got, err, want)
