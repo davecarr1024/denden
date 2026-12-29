@@ -754,9 +754,12 @@ for now.
 *Built:* a change of Denden's own that only I may approve
 [waits for my signed yes](design.md#the-owners-approval) and then lands. I
 [decided](decisions.md#who-decides) that this may happen while proofs below are open, and my
-public key is in the standards. The first such change is a small one to a document, and the
-coordinator reads its patch before I sign. The rollout below still holds for the rest: for
-landing by the stricter version, and for moving the coordinator's part to Denden.
+public key is in the standards. **One** such change comes first: a small one to a document,
+whose patch the coordinator reads before I sign. After it, Denden is asked for no other change
+that only I may approve until the rehearsal on an isolated copy and the proofs below are done.
+Those who send the requests keep to that. No program enforces it. The rollout below still holds
+for the rest: for landing by the stricter version, and for moving the coordinator's part to
+Denden.
 
 **Result.** Use [signed approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`,
