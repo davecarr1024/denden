@@ -386,8 +386,10 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   reset since its reading counts as empty. A plan without a reading of the last
   hour counts as having nothing left, and an attempt that was only turned away
   by a full plan counts as no failure. The history of the attempt says how the
-  chosen plan stood against the other, without numbers, because histories are
-  posted on GitHub. Either plan can go first when alone.
+  chosen plan stood against the other. If the remaining cap ruled out every
+  recent offer from another plan, the history says so. It leaves out the
+  amounts because histories are posted on GitHub. Either plan can go first
+  when alone.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a

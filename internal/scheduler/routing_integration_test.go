@@ -70,10 +70,55 @@ func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
 	read := readings(t, pool)
 	read("claude-plan", 100, 10, time.Hour)
 	s.registered("", a)
+	// A worker from an older configuration must not affect the choice or
+	// the public record of it.
+	if _, err := pool.Exec(t.Context(), `INSERT INTO implementations
+		(contract,contract_version,plan,implementation,version,cost,seen_at)
+		VALUES ($1,1,'old-plan','other','v1',1,clock_timestamp())`, study); err != nil {
+		t.Fatal(err)
+	}
 	s.submit("job", tt.Study("rail").Cap(150))
 	s.registered("job", b)
-	if history := s.history("job"); !strings.Contains(fmt.Sprint(history), "(codex-plan had no recent reading, codex-plan was taken although another had more left)") {
-		t.Errorf("history = %v", history)
+	history := s.history("job")
+	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading, codex-plan was taken although another had more left)"
+	if got := history[len(history)-1].Why; !strings.HasSuffix(got, want) {
+		t.Errorf("history = %q, want suffix %q", got, want)
+	}
+}
+
+func TestOneOfferWithinTheCapKeepsItsPlanInTheRunning(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	s := writing(t, pool)
+	cheap, costly := writer("claude-plan"), writer("claude-plan")
+	cheap.Implementation, cheap.MaxMicrodollars = "pencil", 150
+	other := writer("codex-plan")
+	other.MaxMicrodollars = 100
+	s.registered("", cheap)
+	s.registered("", costly)
+	s.submit("job", tt.Study("rail").Cap(150))
+	s.registered("job", other)
+	history := s.history("job")
+	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
+		t.Errorf("the cheaper offer fits exactly, history = %q", got)
+	}
+}
+
+func TestAPlanWaitIsNotReportedAsARefusalForCost(t *testing.T) {
+	t.Parallel()
+	s := writing(t, dbtest.New(t))
+	a, b := writer("claude-plan"), writer("codex-plan")
+	a.MaxMicrodollars, b.MaxMicrodollars = 400, 100
+	s.submit("job", tt.Study("rail").Cap(500))
+	s.finish(s.registered("job", a), quotaPause())
+
+	// Only 100 remains, but the scheduler ruled out the first plan
+	// because it was waiting, before it checked the cost.
+	s.registered("", a)
+	s.registered("job", b)
+	history := s.history("job")
+	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
+		t.Errorf("the other plan is waiting, history = %q", got)
 	}
 }
 

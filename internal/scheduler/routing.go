@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -52,21 +53,33 @@ func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 	if err != nil {
 		return "", err
 	}
+	// A plan can have several implementations. Attribute its absence to the
+	// cap only when every recent offer was refused for that reason.
+	overCap := make(map[string]bool)
 	for _, e := range entries {
 		alt := &taskv1.Offer{Contract: o.Contract, ContractVersion: o.ContractVersion, Quota: e.Plan, Implementation: e.Implementation, ImplementationVersion: e.Version, MaxMicrodollars: e.Cost}
-		if s.routed(o.Contract, e.Plan) && tree.Routable(t, alt, now) == nil && prefer(t, s.routes[o.Contract], left, alt, o) {
+		if !s.routed(o.Contract, e.Plan) {
+			continue
+		}
+		refusal := tree.Routable(t, alt, now)
+		over, seen := overCap[e.Plan]
+		overCap[e.Plan] = (!seen || over) && errors.Is(refusal, task.ErrUnaffordable)
+		if refusal == nil && prefer(t, s.routes[o.Contract], left, alt, o) {
 			return "", &task.Refusal{Kind: task.Conflict, Message: "another registered implementation is preferred"}
 		}
 	}
-	return why(s.routes[o.Contract], o.Quota, left), nil
+	return why(s.routes[o.Contract], o.Quota, left, overCap), nil
 }
 
 // why says how the chosen plan stood against the others. It gives no numbers,
 // because histories are posted where anyone can read them.
-func why(routes []string, chosen string, left map[string]int32) string {
+func why(routes []string, chosen string, left map[string]int32, overCap map[string]bool) string {
 	var said []string
 	more, less := true, false
 	for _, plan := range routes {
+		if plan != chosen && overCap[plan] {
+			said = append(said, plan+" had no offer within the remaining cap")
+		}
 		if _, ok := left[plan]; !ok {
 			said = append(said, plan+" had no recent reading")
 		}
