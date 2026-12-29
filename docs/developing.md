@@ -35,6 +35,13 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
+A first head that fails the check is brought up too, if `main` has moved, and checked again
+before a fixer is asked. A request that waited for quota keeps its old base, on which the
+check can fail for a reason that no repair fixes, such as a contract that `main` published
+meanwhile. This is one of the two times. If `main` has not moved or the patch does not fit
+onto it, the head is repaired. A failed head has nothing to fall back on, so if the new one
+ends without a value, so does the change.
+
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
 head is not reviewed again. The value of `DevelopChange` holds the last review of the head

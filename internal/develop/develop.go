@@ -25,7 +25,7 @@ import (
 )
 
 const (
-	version = "v6"
+	version = "v7"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -235,10 +235,21 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	p := work.NewPlan(ctx, t)
 	// behind is how the head did after it was brought up to main, if it was.
 	var behind *changev1.Developed
+	// A head on an old base can fail for a reason that no repair fixes. Later
+	// rounds are brought up before their check.
+	if !passed && in.Develop.GetFinishedRounds() == 0 && in.Develop.GetUpdates() == 0 {
+		newer, err := keepUp(p, "update", in, reviewed, end)
+		switch {
+		case err != nil: // A failed head has nothing to fall back on.
+			return none, err
+		case newer != nil:
+			return work.Return(newer)
+		}
+	}
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, "update", in, reviewed, end); err != nil {
+		if behind, err = keepUp(p, "update", in, reviewed, end); err != nil && behind == nil {
 			return none, err
 		}
 		if behind.GetPullRequest() != nil {
@@ -281,7 +292,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		// reviewed until nobody finds the fault.
 		if good && behind == nil {
 			var err error
-			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end); err != nil {
+			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end); err != nil && behind == nil {
 				return none, err
 			}
 			if behind.GetPullRequest() != nil {
@@ -372,12 +383,13 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 	return work.HandOff(work.Step(p, "next", NextStep, step), p.Err)
 }
 
-// keepUp brings a head that passed up to main, if that has moved. The new head is
-// checked and reviewed like any other, in the latest round that was begun. It returns
-// how that ended, or nil if the head is not behind or does not fit onto main.
+// keepUp brings a head up to main, if that has moved. The new head is checked and
+// reviewed like any other, in the latest round that was begun. It returns how that
+// ended, or nil if the head is not behind or does not fit onto main.
 //
-// The head that passed is not lost if the new one comes to nothing: then what is
-// returned has no pull request.
+// A head that passed is not lost if the new one comes to nothing: then what is
+// returned has no pull request and no head. The failure is returned beside it, for
+// a caller whose head failed and so has nothing else to end with.
 func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (*changev1.Developed, error) {
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return nil, nil
@@ -397,7 +409,7 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer, RepairFailed: end.RepairFailed}, work.Bind("checked", checked))
 	later, err := work.Outcome(p, next)
 	if failed(err) {
-		return &changev1.Developed{RepairFailed: err.Error()}, nil
+		return &changev1.Developed{RepairFailed: err.Error()}, err
 	}
 	return later, err
 }
