@@ -88,7 +88,7 @@ func (c CLI) Quota(ctx context.Context) ([]model.Window, error) {
 	}
 	// Why it failed is not part of what a task waits for.
 	return nil, fmt.Errorf("read the plan's usage: %w: %w", err,
-		&work.Postponement{Delay: limitDelay, WaitingFor: "Codex to say how full the ChatGPT plan is"})
+		&work.Postponement{Unavailable: true, Delay: limitDelay, WaitingFor: "Codex to say how full the ChatGPT plan is"})
 }
 
 // askAppServer runs the program's app server for one request.

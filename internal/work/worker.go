@@ -36,8 +36,9 @@ var (
 
 // Implementation is one way to fulfil a contract.
 type Implementation struct {
-	offer *taskv1.Offer
-	run   func(context.Context, *Task, *anypb.Any) (*taskv1.FinishRequest, error)
+	offer      *taskv1.Offer
+	registered bool
+	run        func(context.Context, *Task, *anypb.Any) (*taskv1.FinishRequest, error)
 }
 
 // Implement declares how a worker fulfils a contract. The context ends when the
@@ -83,6 +84,13 @@ func (i Implementation) OnQuota(plan string) Implementation {
 	return i
 }
 
+// Registered asks the scheduler to choose among implementations of a
+// contract. An older server ignores the registration during upgrades.
+func (i Implementation) Registered() Implementation {
+	i.registered = true
+	return i
+}
+
 // Worker fulfils tasks until it is told to stop.
 type Worker struct {
 	Name  string
@@ -96,9 +104,10 @@ type Worker struct {
 	// Grace is how long running attempts may continue after a stop.
 	Grace time.Duration
 
-	offers []*taskv1.Offer
-	runs   map[string]Implementation
-	slots  chan struct{}
+	offers        []*taskv1.Offer
+	registrations []*taskv1.Offer
+	runs          map[string]Implementation
+	slots         chan struct{}
 }
 
 // NewWorker returns a worker with the usual settings. It panics if it is given
@@ -113,7 +122,12 @@ func NewWorker(name string, tasks taskv1connect.TaskServiceClient, log *slog.Log
 		if _, twice := w.runs[i.offer.Contract]; twice {
 			panic("two implementations of " + i.offer.Contract)
 		}
-		w.offers, w.runs[i.offer.Contract] = append(w.offers, i.offer), i
+		w.runs[i.offer.Contract] = i
+		if i.registered {
+			w.registrations = append(w.registrations, i.offer)
+		} else {
+			w.offers = append(w.offers, i.offer)
+		}
 	}
 	return w
 }
@@ -139,7 +153,7 @@ func (w *Worker) Run(ctx context.Context) {
 		asked := time.Now()
 		// A stop does not interrupt a claim, because the scheduler may already
 		// have started the attempt.
-		claimed, err := w.Tasks.Claim(attempts, connect.NewRequest(&taskv1.ClaimRequest{Worker: w.Name, Offers: w.offers}))
+		claimed, err := w.Tasks.Claim(attempts, connect.NewRequest(&taskv1.ClaimRequest{Worker: w.Name, Offers: w.offers, Registrations: w.registrations}))
 		if err != nil || claimed.Msg.Task == nil {
 			<-w.slots
 			if err != nil {

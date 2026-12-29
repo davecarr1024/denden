@@ -35,6 +35,8 @@ type Service struct {
 	human func(contract string) bool
 	// monthlyBudget is what all trees together may spend in a calendar month.
 	monthlyBudget int64
+	routes        map[string][]string
+	disabled      []string
 }
 
 // Options are the scheduler's settings.
@@ -46,11 +48,20 @@ type Options struct {
 	// MonthlyBudget is the most that all tasks together may spend in a calendar
 	// month, in millionths of a dollar. Zero allows no paid attempt.
 	MonthlyBudget int64
+	// Disabled lists plans whose registrations are turned off. Ordinary
+	// offers such as review still run. Unlisted custom quotas keep working.
+	Disabled []string
+	// Routes lists the plans compared for each shared contract, in tie-break
+	// order. With just one plan, normal postponement applies.
+	Routes map[string][]string
 }
 
 // NewService returns a scheduler that stores its tasks through pool.
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
-	return &Service{pool: pool, log: log, lease: options.Lease, human: options.Human, monthlyBudget: options.MonthlyBudget}
+	return &Service{
+		pool: pool, log: log, lease: options.Lease, human: options.Human,
+		monthlyBudget: options.MonthlyBudget, routes: options.Routes, disabled: options.Disabled,
+	}
 }
 
 // do applies a command and turns failures into errors for the caller.
@@ -222,12 +233,23 @@ func (s *Service) Answer(ctx context.Context, req *connect.Request[taskv1.Answer
 	return connect.NewResponse(&taskv1.AnswerResponse{Task: tree.Task(req.Msg.Id)}), nil
 }
 
-// Claim starts an attempt at the oldest task that matches one of the offers.
+// Claim first considers ordinary work. A registration also advertises
+// availability to other schedulers, even when there are no tasks yet.
 func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
 	contracts, versions := []string{}, []int32{}
 	texts := []string{req.Msg.Worker}
-	for _, offer := range req.Msg.Offers {
+	offers := slices.Clone(req.Msg.Offers)
+	for _, offer := range req.Msg.Registrations {
+		if plans := s.routes[offer.GetContract()]; len(plans) > 0 && !slices.Contains(s.disabled, offer.Quota) {
+			offers = append(offers, offer)
+		}
+	}
+	var routed []bool
+	var quotas []string
+	for _, offer := range offers {
 		contracts, versions = append(contracts, offer.Contract), append(versions, offer.ContractVersion)
+		quotas = append(quotas, offer.Quota)
+		routed = append(routed, s.routed(offer.Contract, offer.Quota))
 		// A view of the value will name the implementation.
 		texts = append(texts, offer.Contract, offer.Implementation, offer.ImplementationVersion, offer.Quota)
 	}
@@ -238,11 +260,13 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	// may be held by its budget, which the rules decide under the tree's lock.
 	// Query reports its own failure through the rows it returns.
 	rows, _ := s.pool.Query(ctx, `
-		SELECT id, number FROM tasks JOIN unnest($2::text[], $3::integer[])
-			WITH ORDINALITY AS offers (contract, contract_version, number) USING (contract, contract_version)
-		WHERE state = $1 AND NOT human AND coalesce(not_before <= clock_timestamp(), true)
-		ORDER BY position, number`,
-		int32(taskv1.State_STATE_READY), contracts, versions)
+		SELECT id, number FROM tasks JOIN unnest($2::text[], $3::integer[], $4::boolean[], $5::text[])
+		WITH ORDINALITY AS offers (contract, contract_version, routed, quota, number) USING (contract, contract_version)
+		WHERE state=$1 AND NOT human AND CASE WHEN routed AND plan_wait IS NOT NULL
+            THEN coalesce((plan_wait ->> quota)::timestamptz <= clock_timestamp(), true)
+            ELSE coalesce(not_before <= clock_timestamp(), true) END
+		ORDER BY routed, position, number`,
+		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas)
 	type candidate struct {
 		ID    string
 		Offer int // Counted from 1.
@@ -254,7 +278,8 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	var failure error // One tree that cannot be read must not hold up the others.
 	var seen monthSeen
 	for _, c := range candidates {
-		tree, err := s.doSeeing(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: req.Msg.Offers[c.Offer-1]}, &seen)
+		offer := offers[c.Offer-1]
+		tree, err := s.doSeeing(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: offer, Routed: routed[c.Offer-1]}, &seen)
 		switch connect.CodeOf(err) {
 		case connect.CodeUnavailable:
 			failure = err
@@ -275,6 +300,15 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	if failure != nil {
 		return nil, failure
 	}
+	// Only an idle worker advertises capacity. A busy reviewer must not
+	// repeatedly win work it cannot take.
+	for i, offer := range offers {
+		if routed[i] {
+			if err := s.register(ctx, offer); err != nil {
+				return nil, rpcerr.Storage(ctx, s.log, "register implementation", err)
+			}
+		}
+	}
 	return connect.NewResponse(&taskv1.ClaimResponse{}), nil
 }
 
@@ -289,7 +323,7 @@ func (s *Service) Renew(ctx context.Context, req *connect.Request[taskv1.RenewRe
 // Finish ends an attempt with its result.
 func (s *Service) Finish(ctx context.Context, req *connect.Request[taskv1.FinishRequest]) (*connect.Response[taskv1.FinishResponse], error) {
 	id := req.Msg.GetLease().GetTask()
-	tree, err := s.do(ctx, "finish", id, task.Finish{Request: req.Msg})
+	tree, err := s.do(ctx, "finish", id, task.Finish{Request: req.Msg, Routed: s.routed})
 	if err != nil {
 		return nil, err
 	}

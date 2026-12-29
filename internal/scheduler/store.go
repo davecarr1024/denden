@@ -49,6 +49,11 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			before[t.Id] = encode(t)
 		}
 		tree = task.NewTree(tasks...)
+		if claim, ok := command.(task.Claim); ok && claim.Routed {
+			if err := s.choose(ctx, tx, tree, claim, now); err != nil {
+				return err
+			}
+		}
 
 		var viewErr, spendErr error
 		var transitions []*taskv1.Transition
@@ -157,12 +162,12 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
 			continue
 		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 			ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
-				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record`,
+				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`,
 			t.Id, root, int32(t.State), t.Contract, t.ContractVersion, t.Human,
-			optionalTime(t.NotBefore), deadline(t), stalled, record)
+			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t))
 		if err != nil {
 			return fmt.Errorf("save task %s: %w", t.Id, err)
 		}
@@ -256,4 +261,13 @@ func deadline(t *taskv1.Task) *time.Time {
 		return nil
 	}
 	return optionalTime(t.Attempts[len(t.Attempts)-1].Deadline)
+}
+
+// planWait is a candidate filter only. Avoid locking and decoding each
+// postponed tree on every poll from every waiting plan.
+func planWait(t *taskv1.Task) any {
+	if !task.PlanWindow(t) {
+		return nil
+	}
+	return task.PlanWaits(t)
 }

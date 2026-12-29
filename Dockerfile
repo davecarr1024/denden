@@ -46,7 +46,9 @@ CMD ["work"]
 FROM node:22-slim AS codex
 RUN apt-get update && apt-get install --yes --no-install-recommends git ca-certificates && \
     rm -rf /var/lib/apt/lists/*
-RUN npm install --global @openai/codex@0.180.0 && npm cache clean --force
+RUN npm install --global @openai/codex@0.180.0 @bufbuild/buf@1.76.0 && npm cache clean --force
+# The fallback writer uses the same controlled generators as the primary.
+COPY --from=generators /generators/ /usr/local/bin/
 # The login lives here, in a volume, which takes this owner when it is new.
 ENV CODEX_HOME=/codex-home
 RUN mkdir /codex-home && chown node:node /codex-home && chmod 700 /codex-home

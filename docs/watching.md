@@ -61,7 +61,9 @@ Whatever glows or moves on them stands for something recorded.
   answered, unless the system asks for less motion. Every sign also has words.
 - **Reasons for waiting:** a value from another task, unfinished children, a person, a
   postponement and its end, a price above what is left of the cap, or a contract version
-  that this server lacks. If the reason is not known, the page says so.
+  that this server lacks. A *plan wait* lists the affected plans and their
+  retry times. The scheduler can still try another eligible plan.
+  If the reason is not known, the page says so.
 - **Old facts.** A visible page asks again every two seconds. If no answer comes for a
   few seconds, or the page was hidden, it says that its facts are old and puts out every
   light until it has new ones.

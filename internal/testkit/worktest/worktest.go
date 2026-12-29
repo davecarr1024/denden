@@ -55,9 +55,9 @@ type Office struct {
 }
 
 // Real returns an office with a real server and its own database.
-func Real(t testing.TB, lease time.Duration) *Office {
+func Real(t testing.TB, lease time.Duration, settings ...map[string]string) *Office {
 	t.Helper()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.Lease: lease.String()})
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), append(settings, map[string]string{config.Lease: lease.String()})...)
 	office := newOffice(t, server.Tasks)
 	office.URL = server.URL
 	return office
@@ -127,7 +127,12 @@ func (o *Office) Until(id, what string, holds func(*taskv1.Task) bool) *taskv1.T
 	o.t.Helper()
 	var found *taskv1.Task
 	eventually.Within(o.t, Limit, id+" to be "+what, func() error {
-		if found = o.Task(id); !holds(found) {
+		response, err := o.Tasks.TaskServiceClient.Get(o.t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+		if err != nil {
+			return err
+		}
+		found = response.Msg.Task
+		if !holds(found) {
 			return fmt.Errorf("%v", found)
 		}
 		return nil

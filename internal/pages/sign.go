@@ -80,6 +80,9 @@ func readySign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 	case t.Human:
 		return sign{Look: "asks", Words: "waits for you", Why: "to answer " + show.ShortName(t.Contract)}
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(readAt):
+		if task.PlanWindow(t) {
+			return sign{Look: "dim", Words: "plan wait", Why: show.State(t)}
+		}
 		return sign{Look: "dim", Words: "postponed", Why: "because of " + t.WaitingFor, When: "until", At: t.NotBefore}
 	}
 	if t.MonthlyHeldMicrodollars > 0 {

@@ -59,6 +59,7 @@ services:
       # How the workers below call it, and the name of the proxy in front of it,
       # if there is one.
       DENDEN_SERVER_NAMES: server,${DENDEN_PUBLIC_NAME:-}
+      DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-0}
       # Only with this name does it send alerts to phones.
       DENDEN_PUBLIC_NAME: ${DENDEN_PUBLIC_NAME:-}
       DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide
@@ -196,7 +197,7 @@ services:
     # It finishes the patch that it is writing. Its server has to run until then.
     stop_grace_period: 36m
 
-  # Reviews changes by asking Codex, using a ChatGPT plan. It does nothing else,
+  # Reviews and writes changes with the same ChatGPT plan,
   # and only it gets this login. scripts/den.sh login codex starts it in Den. By
   # hand, make the volume and sign in first:
   #   docker volume create denden-codex-login

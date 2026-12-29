@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"google.golang.org/protobuf/encoding/protojson"
@@ -51,6 +52,8 @@ func State(t *taskv1.Task) string {
 		return "waiting for another server"
 	case t.State == taskv1.State_STATE_READY && t.Human:
 		return "waiting for a person"
+	case task.PlanWindow(t):
+		return planWaits(t)
 	case t.MonthlyHeldMicrodollars > 0:
 		return "held by the monthly budget"
 	case t.UnaffordableMicrodollars > 0:
@@ -60,6 +63,21 @@ func State(t *taskv1.Task) string {
 	default:
 		return StateName(t.State)
 	}
+}
+
+// planWaits shows the retry times outstanding at the last postponement.
+func planWaits(t *taskv1.Task) string {
+	waits := task.PlanWaits(t)
+	var parts []string
+	for _, plan := range slices.Sorted(maps.Keys(waits)) {
+		if at := waits[plan]; !at.Before(t.NotBefore.AsTime()) {
+			parts = append(parts, plan+" retry from "+at.Format(time.RFC3339Nano))
+		}
+	}
+	if t.UnaffordableMicrodollars > 0 {
+		parts = append(parts, "waiting for budget")
+	}
+	return drift.OneLine(strings.Join(parts, " · "))
 }
 
 // StateName is the word for a state.

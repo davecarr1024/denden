@@ -183,7 +183,15 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			return fmt.Errorf("read %s: %w", config.HumanContracts, err)
 		}
 	}
+	writers := []string{"claude-plan"}
+	disabled := []string{codex.PlanName}
+	if cfg.RouteWrites {
+		writers = append(writers, codex.PlanName)
+		disabled = nil
+	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
+		Disabled:      disabled,
+		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
@@ -259,7 +267,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(writer.Implementations(), review.Second(model, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -409,6 +417,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 // its plan fresh meanwhile.
 func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
 	var reviewer model.Model
+	var writes []work.Implementation
 	var plan string
 	watch := func(context.Context) {}
 	switch cfg.Review {
@@ -424,11 +433,21 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		}
 		reviewer = asked
 		plan = codex.PlanName
+		writes = registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"})
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return append(review.Implementations(reviewer, plan, review.Repositories{}),
-		propose.Implementations(reviewer, plan, propose.Repositories{})...), watch, nil
+	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
+		propose.Implementations(reviewer, plan, propose.Repositories{}), writes), watch, nil
+}
+
+// Both writers register the same contracts. The scheduler owns selection.
+func registered(w develop.Writer) []work.Implementation {
+	offers := w.Implementations()
+	for i := range offers {
+		offers[i] = offers[i].Registered()
+	}
+	return offers
 }
 
 func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) error {

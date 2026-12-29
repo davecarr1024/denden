@@ -31,7 +31,7 @@ message Task {
   // The view that was reused instead of doing the work, if there is one.
   int64 reused_view = 11;
   repeated Attempt attempts = 12;
-  // No attempt may start before this time.
+  // A scheduler may try a different plan earlier only during a plan wait.
   google.protobuf.Timestamp not_before = 13;
   // Why the task is waiting until not_before.
   string waiting_for = 14;
@@ -138,6 +138,8 @@ message Attempt {
   // What Offer.quota said when the attempt was claimed. Empty means that the
   // attempt is billed in money.
   string quota = 17;
+  // The earliest this plan can be tried again for this task.
+  google.protobuf.Timestamp plan_retry_at = 18;
 }
 
 enum AttemptState {
@@ -227,4 +229,8 @@ message FinishRequest {
 message Postponement {
   google.protobuf.Duration delay = 1;
   string waiting_for = 2;
+  // The provider confirmed a quota refusal. A diagnostic alone never suffices.
+  bool quota_limited = 3;
+  // This implementation lacks the required material or plan capacity.
+  bool unavailable = 4;
 }

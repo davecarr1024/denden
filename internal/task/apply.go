@@ -291,10 +291,22 @@ type Claim struct {
 	Task   string
 	Worker string
 	Offer  *taskv1.Offer
+	// Routed permits the scheduler to try this plan during a plan wait.
+	Routed bool
 }
 
 // Claimable reports whether an offer may start a task now, and if not, why.
 func (t *Tree) Claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) error {
+	return t.claimable(task, offer, now, false)
+}
+
+// Routable checks an offer selected by the scheduler's routing policy.
+func (t *Tree) Routable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) error {
+	return t.claimable(task, offer, now, true)
+}
+
+func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, routed bool) error {
+	waiting := task.NotBefore != nil && now.Before(task.NotBefore.AsTime())
 	switch {
 	case offer.GetImplementation() == "" || offer.ImplementationVersion == "":
 		return refuse(Invalid, "an offer needs the name and version of an implementation")
@@ -302,8 +314,10 @@ func (t *Tree) Claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time) 
 		return refuse(Conflict, "%s is not waiting for a worker", task.Id)
 	case task.Contract != offer.Contract || task.ContractVersion != offer.ContractVersion:
 		return refuse(Conflict, "%s needs %s version %d", task.Id, task.Contract, task.ContractVersion)
-	case task.NotBefore != nil && now.Before(task.NotBefore.AsTime()):
+	case waiting && (!routed || offer.Quota == "" || !PlanWindow(task)):
 		return refuse(Conflict, "%s is waiting for %s", task.Id, task.WaitingFor)
+	case offer.Quota != "" && now.Before(PlanWaits(task)[offer.Quota]):
+		return refuse(Conflict, "%s is waiting for plan %s", task.Id, offer.Quota)
 	case offer.MaxMicrodollars < 0:
 		return refuse(Invalid, "a cost cannot be negative")
 	case len(offer.Quota) > maxQuotaLength:
@@ -339,7 +353,7 @@ func (c Claim) apply(s *step) error {
 	if c.Worker == "" {
 		return refuse(Invalid, "a claim needs the name of the worker")
 	}
-	if err := s.tree.Claimable(task, c.Offer, s.env.Now); err != nil {
+	if err := s.tree.claimable(task, c.Offer, s.env.Now, c.Routed); err != nil {
 		lowest := task.UnaffordableMicrodollars
 		if errors.Is(err, ErrUnaffordable) && (lowest == 0 || c.Offer.MaxMicrodollars < lowest) {
 			task.UnaffordableMicrodollars = c.Offer.MaxMicrodollars
@@ -427,7 +441,11 @@ func (c Renew) apply(s *step) error {
 }
 
 // Finish ends an active attempt with its result.
-type Finish struct{ Request *taskv1.FinishRequest }
+type Finish struct {
+	Request *taskv1.FinishRequest
+	// Routed identifies the plans allowed to postpone independently.
+	Routed func(contract, plan string) bool
+}
 
 func (c Finish) apply(s *step) error {
 	r := c.Request
@@ -487,7 +505,14 @@ func (c Finish) apply(s *step) error {
 			return refuse(Invalid, "postponing needs a delay and a reason")
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
-		s.postpone(task, delay, waitingFor, "postponed: "+waitingFor)
+		why := "postponed: " + waitingFor
+		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable) &&
+			attempt.Quota != "" && c.Routed != nil && c.Routed(task.Contract, attempt.Quota) {
+			attempt.PlanRetryAt = timestamppb.New(s.env.Now.Add(delay))
+			first := firstRetry(task)
+			delay, waitingFor = first.PlanRetryAt.AsTime().Sub(s.env.Now), first.Explanation
+		}
+		s.postpone(task, delay, waitingFor, why)
 	default:
 		return refuse(Invalid, "finishing needs a result")
 	}

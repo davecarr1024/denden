@@ -189,7 +189,7 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 			OutputTokens: out.Usage.OutputTokens,
 		}
 	}
-	return answer, runErr, out.failure()
+	return answer, runErr, out.failure(stdout.rejected)
 }
 
 var credential = regexp.MustCompile(`sk-ant-[\w-]+`)
@@ -209,7 +209,7 @@ var noLogin = regexp.MustCompile(`(?i)not logged in|run /login`)
 var usageLimit = regexp.MustCompile(`(?i)(usage|session|weekly|5-hour) limit|limit reached|hit your .*limit`)
 
 // failure turns an unsuccessful answer into the error that a task needs.
-func (o output) failure() error {
+func (o output) failure(rejected bool) error {
 	switch {
 	case !o.IsError && len(o.StructuredOutput) > 0:
 		return nil
@@ -218,12 +218,15 @@ func (o output) failure() error {
 	case o.APIErrorStatus == 401 || o.APIErrorStatus == 403 || noLogin.MatchString(o.Result):
 		// Trying again cannot help, but another worker may be logged in.
 		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Claude login works"}
-	case o.APIErrorStatus == 429 || usageLimit.MatchString(o.Result):
-		return &work.Postponement{Delay: limitDelay, WaitingFor: "the Claude usage limit to reset"}
 	case o.Subtype == "error_max_budget_usd":
 		return &work.Failure{
 			Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
 			Explanation: "the answer would cost more than one attempt may spend",
+		}
+	case o.APIErrorStatus == 429 || usageLimit.MatchString(o.Result):
+		return &work.Postponement{
+			Delay: limitDelay, WaitingFor: "the Claude usage limit to reset",
+			QuotaLimited: rejected && o.APIErrorStatus == 429,
 		}
 	default:
 		return fmt.Errorf("the program failed: %s", clean(o.Subtype+" "+o.Result))

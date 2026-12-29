@@ -244,7 +244,7 @@ type Task struct {
 	// The view that was reused instead of doing the work, if there is one.
 	ReusedView int64      `protobuf:"varint,11,opt,name=reused_view,json=reusedView,proto3" json:"reused_view,omitempty"`
 	Attempts   []*Attempt `protobuf:"bytes,12,rep,name=attempts,proto3" json:"attempts,omitempty"`
-	// No attempt may start before this time.
+	// A scheduler may try a different plan earlier only during a plan wait.
 	NotBefore *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=not_before,json=notBefore,proto3" json:"not_before,omitempty"`
 	// Why the task is waiting until not_before.
 	WaitingFor  string                 `protobuf:"bytes,14,opt,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
@@ -668,7 +668,9 @@ type Attempt struct {
 	Models []string `protobuf:"bytes,16,rep,name=models,proto3" json:"models,omitempty"`
 	// What Offer.quota said when the attempt was claimed. Empty means that the
 	// attempt is billed in money.
-	Quota         string `protobuf:"bytes,17,opt,name=quota,proto3" json:"quota,omitempty"`
+	Quota string `protobuf:"bytes,17,opt,name=quota,proto3" json:"quota,omitempty"`
+	// The earliest this plan can be tried again for this task.
+	PlanRetryAt   *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=plan_retry_at,json=planRetryAt,proto3" json:"plan_retry_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -820,6 +822,13 @@ func (x *Attempt) GetQuota() string {
 		return x.Quota
 	}
 	return ""
+}
+
+func (x *Attempt) GetPlanRetryAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PlanRetryAt
+	}
+	return nil
 }
 
 type Usage struct {
@@ -1403,9 +1412,13 @@ func (*FinishRequest_RetryBecause) isFinishRequest_Result() {}
 func (*FinishRequest_Postpone) isFinishRequest_Result() {}
 
 type Postponement struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Delay         *durationpb.Duration   `protobuf:"bytes,1,opt,name=delay,proto3" json:"delay,omitempty"`
-	WaitingFor    string                 `protobuf:"bytes,2,opt,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Delay      *durationpb.Duration   `protobuf:"bytes,1,opt,name=delay,proto3" json:"delay,omitempty"`
+	WaitingFor string                 `protobuf:"bytes,2,opt,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
+	// The provider confirmed a quota refusal. A diagnostic alone never suffices.
+	QuotaLimited bool `protobuf:"varint,3,opt,name=quota_limited,json=quotaLimited,proto3" json:"quota_limited,omitempty"`
+	// This implementation lacks the required material or plan capacity.
+	Unavailable   bool `protobuf:"varint,4,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1454,6 +1467,20 @@ func (x *Postponement) GetWaitingFor() string {
 	return ""
 }
 
+func (x *Postponement) GetQuotaLimited() bool {
+	if x != nil {
+		return x.QuotaLimited
+	}
+	return false
+}
+
+func (x *Postponement) GetUnavailable() bool {
+	if x != nil {
+		return x.Unavailable
+	}
+	return false
+}
+
 var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
@@ -1493,7 +1520,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xca\x05\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\x8a\x06\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1514,7 +1541,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x05build\x18\x0e \x01(\tR\x05build\x12F\n" +
 	"\x11usage_reported_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x0fusageReportedAt\x12\x16\n" +
 	"\x06models\x18\x10 \x03(\tR\x06models\x12\x14\n" +
-	"\x05quota\x18\x11 \x01(\tR\x05quota\"s\n" +
+	"\x05quota\x18\x11 \x01(\tR\x05quota\x12>\n" +
+	"\rplan_retry_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vplanRetryAt\"s\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
@@ -1555,11 +1583,13 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\rretry_because\x18\x05 \x01(\tH\x00R\fretryBecause\x12:\n" +
 	"\bpostpone\x18\x06 \x01(\v2\x1c.denden.task.v1.PostponementH\x00R\bpostpone\x12\x16\n" +
 	"\x06models\x18\a \x03(\tR\x06modelsB\b\n" +
-	"\x06result\"`\n" +
+	"\x06result\"\xa7\x01\n" +
 	"\fPostponement\x12/\n" +
 	"\x05delay\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05delay\x12\x1f\n" +
 	"\vwaiting_for\x18\x02 \x01(\tR\n" +
-	"waitingFor*\xa7\x01\n" +
+	"waitingFor\x12#\n" +
+	"\rquota_limited\x18\x03 \x01(\bR\fquotaLimited\x12 \n" +
+	"\vunavailable\x18\x04 \x01(\bR\vunavailable*\xa7\x01\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSTATE_BLOCKED\x10\x01\x12\x0f\n" +
@@ -1642,23 +1672,24 @@ var file_denden_task_v1_task_proto_depIdxs = []int32{
 	17, // 14: denden.task.v1.Attempt.ended_at:type_name -> google.protobuf.Timestamp
 	8,  // 15: denden.task.v1.Attempt.usage:type_name -> denden.task.v1.Usage
 	17, // 16: denden.task.v1.Attempt.usage_reported_at:type_name -> google.protobuf.Timestamp
-	0,  // 17: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
-	0,  // 18: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
-	17, // 19: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
-	10, // 20: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
-	16, // 21: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
-	4,  // 22: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
-	3,  // 23: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
-	10, // 24: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
-	16, // 25: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
-	6,  // 26: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
-	15, // 27: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
-	18, // 28: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
-	29, // [29:29] is the sub-list for method output_type
-	29, // [29:29] is the sub-list for method input_type
-	29, // [29:29] is the sub-list for extension type_name
-	29, // [29:29] is the sub-list for extension extendee
-	0,  // [0:29] is the sub-list for field type_name
+	17, // 17: denden.task.v1.Attempt.plan_retry_at:type_name -> google.protobuf.Timestamp
+	0,  // 18: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
+	0,  // 19: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
+	17, // 20: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
+	10, // 21: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
+	16, // 22: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
+	4,  // 23: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
+	3,  // 24: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
+	10, // 25: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
+	16, // 26: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
+	6,  // 27: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
+	15, // 28: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
+	18, // 29: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
+	30, // [30:30] is the sub-list for method output_type
+	30, // [30:30] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_denden_task_v1_task_proto_init() }

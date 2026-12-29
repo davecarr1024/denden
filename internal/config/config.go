@@ -51,6 +51,8 @@ const (
 	// Compare names how a worker compares claims with facts: rules or claude,
 	// either of them with -per-project, or none to leave it to other workers.
 	Compare = "DENDEN_COMPARE"
+	// RouteWrites lets the server choose between registered subscription writers.
+	RouteWrites = "DENDEN_ROUTE_WRITES"
 	// Write names who writes changes in a worker: claude, or none, which is the
 	// default. A worker that writes does nothing else, one task at a time.
 	Write = "DENDEN_WRITE"
@@ -130,6 +132,7 @@ const (
 
 // Config holds the settings of a Denden server.
 type Config struct {
+	RouteWrites    bool
 	Instance       string
 	DatabaseURL    string
 	ListenAddr     string
@@ -343,6 +346,7 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	return Config{
+		RouteWrites:   getenv(RouteWrites) == "1",
 		MonthlyBudget: monthly,
 		Instance:      getenv(Instance),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),

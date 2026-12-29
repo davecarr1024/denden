@@ -284,6 +284,7 @@ view, if there was one.
 - **Order.** A claim takes the oldest of the ready tasks that match the worker's
   offers, and passes over one that is postponed or held back by its budget.
   Among the matching offers that fit the remaining budget, the first wins.
+  [Registered plans](#choosing-an-implementation) come after ordinary work.
 - **Leases.** Only the active attempt can finish a task, submit children, or
   renew, and only while `now < deadline`. Each attempt records which `Finish`
   ended it, so that repeating that request changes nothing and is accepted.
@@ -345,6 +346,40 @@ view, if there was one.
   for byte what git writes for its result, so that a reader sees all it does. The
   worker still has to confine the editor to its directory and end every process
   it leaves.
+
+### Choosing An Implementation
+
+Both writers register the same version of `WriteChange` and `FixChange`.
+Each tells the server its implementation, plan and maximum cost. A worker
+neither selects its replacement nor needs to know what else can do the work.
+Only the scheduler chooses. The two reviews stay separate contracts.
+
+- The server admits the existing writer by default. Set
+  `DENDEN_ROUTE_WRITES=1` on the **server** to admit both subscriptions.
+  Upgrade and migrate the servers before replacing the workers. Old
+  servers ignore registrations, and old workers can still offer work.
+  Turn the server setting off to stop taking new Codex writes. Existing
+  leases and ordinary review offers are unchanged.
+- Workers ask for work while free. Ordinary work, including reviews, takes
+  priority. If nothing starts, the server records the available implementations
+  in PostgreSQL. It refreshes unchanged entries at most once a second and
+  ignores them after four seconds of silence. A registration reserves nothing.
+- Under the task tree lock the server checks contract, version, per-plan
+  retry times and remaining cap using database time. Among eligible plans it
+  prefers fewer previous attempts on that task, then a smaller reservation.
+  With equal bids it prefers the Claude plan. Either can go first when alone.
+  Only the polling worker can take a lease. Different tasks can run in
+  parallel, and each signed-in worker still has one slot.
+- A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
+  verified refusal. A bare 429 or text about a limit alone does not. A plan
+  ceiling or missing material can also make an implementation unavailable.
+  These delays attach to the plan on its attempt. A different eligible
+  plan can take the same task with its original input, round and cap.
+  An old unclassified wait keeps its deadline. Each attempt keeps its own
+  reservation and usage. No new login or paid API is used.
+- A provider still checks its own limits before spending. A checked patch
+  written by Codex still needs the separate Claude review under the
+  [landing rules](#landing-ordinary-changes).
 
 ## Preparing Material
 
@@ -773,7 +808,8 @@ Say here, in as many lines as it takes, what to change.
   database's time. It takes up to 200, starting with the requests that changed last,
   and says when the count is partial. The public reply gives fixed labels, counts and times.
   It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
-  time is the earliest any of the quota waits counted may end. A plan may still be full then.
+  time includes the earliest plan retry. A plan wait may still permit another
+  implementation to take the task.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 

@@ -128,6 +128,10 @@ func (f *Failure) Error() string {
 type Postponement struct {
 	Delay      time.Duration
 	WaitingFor string
+	// QuotaLimited requires a confirmed provider signal, never free text.
+	QuotaLimited bool
+	// Unavailable means this implementation lacks the material or capacity.
+	Unavailable bool
 }
 
 func (p *Postponement) Error() string {
@@ -178,6 +182,7 @@ func finishError(err error) *taskv1.FinishRequest {
 	if errors.As(err, &postponement) {
 		return &taskv1.FinishRequest{Result: &taskv1.FinishRequest_Postpone{Postpone: &taskv1.Postponement{
 			Delay: durationpb.New(postponement.Delay), WaitingFor: text(postponement.WaitingFor),
+			QuotaLimited: postponement.QuotaLimited, Unavailable: postponement.Unavailable,
 		}}}
 	}
 	var failure *Failure

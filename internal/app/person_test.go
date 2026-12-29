@@ -24,7 +24,7 @@ type scheduler struct {
 }
 
 func (s scheduler) Claim(_ context.Context, req *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
-	s.offered(req.Msg.Offers)
+	s.offered(slices.Concat(req.Msg.Offers, req.Msg.Registrations))
 	return connect.NewResponse(&taskv1.ClaimResponse{}), nil
 }
 

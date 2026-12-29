@@ -58,6 +58,23 @@ code stays as it was, and the check says what is wrong. A refused or empty patch
 task at once, because asking the same again would most likely cost the same for the same
 answer.
 
+**Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
+the Codex worker can answer a question with replacement files. It has no
+editing tools. The question includes complete files named by path in the
+request or its permissions, the files of a patch under repair, and
+the agent guide, README, design and roadmap where present. A repair includes the earlier patch, check log and
+findings. At most 32 selected paths fit, and the question and answer each
+have a limit of 256 KiB. A request that names no files and has no earlier
+patch needs an editor with the full repository. Missing or oversized material defers the
+attempt without asking a model. An answer reporting insufficient material also
+defers it, keeping the reported cost. A repair with nothing to fix can return
+the incoming patch.
+
+Only existing regular files shown in the question can be replaced. A worker
+writes their contents as data and judges the whole patch by the same rules
+as for Claude, including formatting and generation. It refuses duplicate
+edits and known credential patterns. It never runs the returned code.
+
 **A prescribed way is weighed against its purpose.** If the way that a request prescribes
 would not do what the request is for, the writer or fixer is told to choose one that does,
 and to say in its explanation, which the commit and the pull request carry, what was
@@ -81,3 +98,23 @@ and why.
 nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
 A head that passed waits with them, and cancelling the request gives it up; cancelling only
 the round or the review that waits has it opened.
+
+## Rehearsing The Second Writer
+
+Run `make test` with Docker and the [development tools](../AGENTS.md#checks).
+For a shorter run against a disposable PostgreSQL database, set
+`DENDEN_TEST_DATABASE_URL` to its connection URL and run
+
+```sh
+go test -count=1 -tags integration -run 'TestPhoneEnrollmentWaitsForBothReviewsAfterFallback|TestOneWriteSurvivesAClaudeQuotaRefusal|TestReviewerRegistersWritesIndependentlyOfServerPolicy' ./internal/develop ./internal/app
+```
+
+The phone example tries both a first write and a repair. It changes workers
+after the refusal, repeats a finish whose reply was lost, and checks the
+resulting commit. Codex reviews it afresh. That is still the same provider.
+Landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
+a local repository, scripted answers and a stand-in for GitHub. They neither
+use a subscription nor resume the live phone request.
+
+See [server configuration and rollback](design.md#choosing-an-implementation)
+before trying this with live subscriptions.

@@ -106,6 +106,9 @@ message AnswerResponse {
 message ClaimRequest {
   string worker = 1;
   repeated Offer offers = 2;
+  // Interchangeable implementations for the scheduler to choose among.
+  // Older servers ignore these offers instead of racing to assign them.
+  repeated Offer registrations = 3;
 }
 
 message ClaimResponse {

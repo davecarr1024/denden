@@ -8,6 +8,7 @@ import (
 	"time"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/task"
 )
 
 const statusLimit = 200
@@ -36,7 +37,7 @@ func statusText(list *taskv1.ListResponse) string {
 		fmt.Fprintf(&out, "%s: %d\n", label, counts[label])
 	}
 	if !retry.IsZero() {
-		fmt.Fprintf(&out, "Earliest quota retry shown: %s\n", retry.Format(time.RFC3339Nano))
+		fmt.Fprintf(&out, "Earliest plan retry shown: %s\n", retry.Format(time.RFC3339Nano))
 	}
 	return out.String()
 }
@@ -63,6 +64,8 @@ func statusLabel(t *taskv1.Task, now time.Time) (string, time.Time) {
 			return "budget", time.Time{}
 		case t.NotBefore != nil && t.NotBefore.AsTime().After(now):
 			switch {
+			case task.PlanWindow(t):
+				return "plan wait", t.NotBefore.AsTime()
 			case t.WaitingFor == "the Claude usage limit to reset":
 				return "Claude quota", t.NotBefore.AsTime()
 			case t.WaitingFor == "the Codex usage limit to reset", strings.HasPrefix(t.WaitingFor, "the ChatGPT plan to refresh, because Denden stops at "):

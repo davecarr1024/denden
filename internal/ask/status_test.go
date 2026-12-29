@@ -46,7 +46,7 @@ postponed: 1
 ready: 2
 running: 1
 waiting for person: 1
-Earliest quota retry shown: 2026-01-02T03:04:05.001Z`
+Earliest plan retry shown: 2026-01-02T03:04:05.001Z`
 	if got := strings.TrimSpace(statusText(list)); got != want {
 		t.Errorf("status = %q, want %q", got, want)
 	}
@@ -66,5 +66,23 @@ func TestStatusDoesNotCountTheTaskThatShowsThereAreMore(t *testing.T) {
 	const partial = "Unfinished tasks: 200 (partial)\nRead at 1970-01-01T00:00:00Z\nready: 200"
 	if got := strings.TrimSpace(statusText(list)); got != partial {
 		t.Errorf("status = %q, want %q", got, partial)
+	}
+}
+
+func TestStatusCountsTheEarlierPlanRetry(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	later := timestamppb.New(now.Add(time.Hour))
+	earlier := timestamppb.New(now.Add(time.Minute))
+	item := &taskv1.Task{State: taskv1.State_STATE_READY, NotBefore: earlier, WaitingFor: "private explanation",
+		Attempts: []*taskv1.Attempt{
+			{Quota: "private plan", EndedAt: timestamppb.New(now), PlanRetryAt: later},
+			{Quota: "another plan", EndedAt: timestamppb.New(now), PlanRetryAt: earlier, Explanation: "private reason"},
+		}}
+	if label, retry := statusLabel(item, now); label != "plan wait" || !retry.Equal(earlier.AsTime()) {
+		t.Fatalf("before retry: %q, %s", label, retry)
+	}
+	if label, retry := statusLabel(item, earlier.AsTime()); label != "ready" || !retry.IsZero() {
+		t.Fatalf("at retry: %q, %s", label, retry)
 	}
 }

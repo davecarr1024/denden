@@ -259,6 +259,24 @@ func (w *Workspace) EditAndGenerate(
 	if err := runEditor(ctx, command, exitDelay); err != nil {
 		return nil, fmt.Errorf("run the editor: %w", err)
 	}
+	return w.finishEdit(ctx, generator, rules)
+}
+
+// Replace applies complete file contents supplied as data. Only ordinary files
+// in the pinned head are eligible. No path from an answer is opened directly.
+// The whole result, including changes already in the head, passes the same
+// checks and generation as an edit made by a program.
+func (w *Workspace) Replace(ctx context.Context, files map[string]string, generator *Generator, rules Rules) ([]byte, error) {
+	if err := w.unused(rules); err != nil {
+		return nil, err
+	}
+	if _, err := w.writeReplacing(ctx, w.head, files); err != nil {
+		return nil, rules.hide(err)
+	}
+	return w.finishEdit(ctx, generator, rules)
+}
+
+func (w *Workspace) finishEdit(ctx context.Context, generator *Generator, rules Rules) ([]byte, error) {
 	patch, err := w.patch(ctx, rules)
 	if err == nil && generator != nil {
 		if err = w.generate(ctx, *generator); err == nil {
@@ -373,10 +391,20 @@ func groupEnded(command *exec.Cmd, patience time.Duration) bool {
 
 // write replaces the workspace's files with those of a tree.
 func (w *Workspace) write(ctx context.Context, tree string) (string, error) {
+	return w.writeReplacing(ctx, tree, nil)
+}
+
+func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[string]string) (string, error) {
 	w.written = true
 	blobs, err := w.list(ctx, tree)
 	if err != nil {
 		return "", err
+	}
+	for name := range files {
+		b, ok := blobs[name]
+		if !ok || (b.mode != regularMode && b.mode != programMode) {
+			return "", &Refusal{Path: name, Reason: "replacement needs an existing regular file"}
+		}
 	}
 	var names []string
 	var ids strings.Builder
@@ -397,7 +425,8 @@ func (w *Workspace) write(ctx context.Context, tree string) (string, error) {
 	}
 	contents := bufio.NewReader(bytes.NewReader(out))
 	for _, name := range names {
-		if err := writeNext(contents, filepath.Join(dir, name), blobs[name].mode); err != nil {
+		replacement, replace := files[name]
+		if err := writeNext(contents, filepath.Join(dir, name), blobs[name].mode, replacement, replace); err != nil {
 			return "", fmt.Errorf("write the files: %w", withoutPath(err))
 		}
 	}
@@ -405,7 +434,7 @@ func (w *Workspace) write(ctx context.Context, tree string) (string, error) {
 }
 
 // writeNext writes the next file of git's batch of contents.
-func writeNext(batch *bufio.Reader, target, mode string) error {
+func writeNext(batch *bufio.Reader, target, mode, replacement string, replace bool) error {
 	header, err := batch.ReadString('\n')
 	if err != nil {
 		return err
@@ -420,13 +449,17 @@ func writeNext(batch *bufio.Reader, target, mode string) error {
 	if _, err := io.ReadFull(batch, content); err != nil {
 		return err
 	}
+	content = content[:size]
+	if replace {
+		content = []byte(replacement)
+	}
 	permissions := os.FileMode(0o600)
 	if mode == programMode {
 		permissions = 0o700
 	}
 	return errors.Join(
 		os.MkdirAll(filepath.Dir(target), 0o700),
-		os.WriteFile(target, content[:size], permissions),
+		os.WriteFile(target, content, permissions),
 	)
 }
 

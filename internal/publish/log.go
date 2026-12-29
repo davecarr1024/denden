@@ -111,3 +111,6 @@ func failureLog(ctx context.Context, hub github.Client, run github.Run, failed [
 	}
 	return all.String(), nil
 }
+
+// HoldsSecret reports whether text matches a credential format known to the publisher.
+func HoldsSecret(text string) bool { return secrets.MatchString(text) }

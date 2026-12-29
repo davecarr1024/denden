@@ -36,7 +36,7 @@ type Window struct {
 // known, and that is not room.
 func Room(plan string, windows []Window, ceiling int, now time.Time) error {
 	if len(windows) == 0 || slices.ContainsFunc(windows, func(w Window) bool { return w.UsedPercent < 0 }) {
-		return &work.Postponement{Delay: windowDelay, WaitingFor: "the " + plan + " to say how full it is"}
+		return &work.Postponement{Unavailable: true, Delay: windowDelay, WaitingFor: "the " + plan + " to say how full it is"}
 	}
 	full := slices.DeleteFunc(slices.Clone(windows), func(w Window) bool { return w.UsedPercent < ceiling })
 	if len(full) == 0 {
@@ -51,7 +51,7 @@ func Room(plan string, windows []Window, ceiling int, now time.Time) error {
 		delay = max(delay, wait)
 	}
 	return &work.Postponement{
-		Delay:      min(delay, longestDelay),
+		Delay: min(delay, longestDelay), Unavailable: true,
 		WaitingFor: fmt.Sprintf("the %s to refresh, because Denden stops at %d%%", plan, ceiling),
 	}
 }
