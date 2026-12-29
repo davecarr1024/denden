@@ -372,8 +372,14 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   ignores them after four seconds of silence. A registration reserves nothing.
 - Under the task tree lock the server checks contract, version, per-plan
   retry times and remaining cap using database time. Among eligible plans it
-  prefers fewer previous attempts on that task, then a smaller reservation.
-  With equal bids it prefers the Claude plan. Either can go first when alone.
+  takes one that has not failed at this task, then the one with the larger
+  share of its allowance [left](#plan-readings) below where Denden stops, then
+  the smaller reservation, and last the configured order. A window that has
+  reset since its reading counts as empty. A plan without a reading of the last
+  hour counts as having nothing left, and an attempt that was only turned away
+  by a full plan counts as no failure. The history of the attempt says how the
+  chosen plan stood against the other, without numbers, because histories are
+  posted on GitHub. Either plan can go first when alone.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
@@ -598,7 +604,8 @@ windows, the percent used and when it resets, when it was read, and the percent 
 which Denden stops asking. It counts everything that uses the plan. Workers that
 hold a login report it to the server, which never lets an older reading replace a
 newer one. A report that fails stops no work. The overview and `denden plans` show
-it. Nothing acts on it yet, and no model is ever asked only to read it.
+it. The scheduler [chooses a writer](#choosing-an-implementation) by it, and no model is
+ever asked only to read it.
 
 - **ChatGPT:** the reviewer reads it from Codex's program before each question, and
   every 15 minutes, which uses none of the plan.
