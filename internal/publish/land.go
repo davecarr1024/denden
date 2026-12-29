@@ -3,13 +3,11 @@ package publish
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io"
 	"net/http"
 	"path"
 	"slices"
@@ -22,57 +20,13 @@ import (
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
-
-// settingFile is where a project says what Denden may do in it. Denden cannot
-// write a name that starts with a dot.
-const settingFile = ".denden/project.json"
-
-// setting is a project's answer to who lands a change. The settings of an
-// organization and of a person can join it, and then the strictest one counts.
-type setting struct {
-	Landing struct {
-		// By is "denden" if it may land ordinary changes, or "person" if every
-		// change waits for one.
-		By string `json:"by"`
-		// Ordinary lists the files, and the folders with a slash at the end, that
-		// an ordinary change stays in.
-		Ordinary []string `json:"ordinary"`
-	} `json:"landing"`
-}
-
-// parseSetting reports whether the text is a setting. It does not say what is wrong,
-// because whatever it is would be repeated in a task.
-func parseSetting(text string) (s setting, valid bool) {
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&s)
-	_, after := decoder.Token()
-	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person")
-}
-
-// neverOrdinary is what decides, guards, or tells reviewers what is right. A line
-// too many in the setting does not open it.
-var neverOrdinary = append(workspace.Guarded(),
-	".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "cmd/", "gen/", "proto/", "scripts/",
-	"docs/design.md", "docs/roadmap.md", "docs/v2.md",
-	"internal/app/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
-	"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/httpserver/", "internal/model/", "internal/pages/decisions.go", "internal/pages/decisions.html",
-	"internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/", "internal/push/", "internal/review/",
-	"internal/runas/", "internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
-
-// ordinary reports whether a change to a file needs no person.
-func (s setting) ordinary(name string) bool {
-	under := func(listed string) bool {
-		return name == listed || strings.HasSuffix(listed, "/") && strings.HasPrefix(name, listed)
-	}
-	return slices.ContainsFunc(s.Landing.Ordinary, under) && !slices.ContainsFunc(neverOrdinary, under)
-}
 
 func landedOrNot(in *changev1.LandChangeRequest, out *changev1.Landing) error {
 	return Landed(in.GetPullRequest().GetHead(), out)
@@ -119,7 +73,7 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	}
 	// The pull request comes last, so that closing it helps for as long as it can.
 	for _, look := range []func(context.Context, *work.Task, commit, *changev1.LandChangeRequest) ([]string, error){
-		p.unordinary, p.tooMuch, p.undeveloped, p.unreviewed, p.unchecked, p.unready,
+		p.unapproved, p.undeveloped, p.unreviewed, p.unchecked, p.unready,
 	} {
 		more, err := look(ctx, t, made, in)
 		if err != nil {
@@ -419,40 +373,48 @@ func provider(task *taskv1.Task) (name string) {
 	return name
 }
 
-// unordinary reads the setting where the change began, so that no change brings its
-// own.
-func (p Publisher) unordinary(ctx context.Context, _ *work.Task, made commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
-	text, found, err := made.files.File(ctx, made.source.Base, settingFile, 64<<10)
+// unapproved reads the project's standards where the change began, so that no change
+// brings its own. What needs more than a rule waits for a person.
+func (p Publisher) unapproved(ctx context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+	text, found, err := made.files.File(ctx, made.source.Base, approval.File, 64<<10)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
-		return []string{"the project has no " + settingFile}, nil
+		return []string{"the project has no " + approval.File}, nil
 	}
-	s, valid := parseSetting(text)
+	standards, valid := approval.Parse(text)
 	if !valid {
-		return []string{settingFile + " is not a valid setting"}, nil
+		return []string{approval.File + " is not a valid setting"}, nil
 	}
-	if s.Landing.By != "denden" {
+	if standards.Landing.By != "denden" {
 		reasons = append(reasons, "the project has a person land every change")
 	}
-	for _, c := range made.changes {
-		if !s.ordinary(c.Path) {
-			reasons = append(reasons, "a change to "+c.Path+" is not ordinary")
+	for _, need := range needs(standards, made.changes, in.GetPatch().GetDiff()) {
+		if need.Step > approval.Rule {
+			reasons = append(reasons, fmt.Sprintf("a %s has to approve it: %s", need.Step, need.Why))
 		}
 	}
 	return reasons, nil
 }
 
-// maxLines is how many lines an ordinary change adds and deletes at most. Reviewers
-// miss more in a large one.
+// maxLines is how many lines a rule approves at most, added and deleted. Reviewers miss
+// more in a large change.
 const maxLines = 400
 
-// tooMuch finds what reviewers and a check easily miss: a change that is large, or that
-// takes away a file or a test. A test may move to another file of its folder.
-func (p Publisher) tooMuch(_ context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+// needs finds who has to approve a change, from its files and from what reviewers and a
+// check easily miss: that it is large, or takes away a file or a test. A test may move to
+// another file of its folder.
+func needs(standards approval.Standards, changes []workspace.Changed, diff string) (found []approval.Need) {
+	add := func(step approval.Step, format string, args ...any) {
+		found = append(found, approval.Need{Step: step, Why: fmt.Sprintf(format, args...)})
+	}
+	for _, c := range changes {
+		need := standards.ForFile(c.Path)
+		add(need.Step, "%s: %s", c.Path, need.Why)
+	}
 	lines, inside := 0, false
-	for line := range strings.Lines(in.GetPatch().GetDiff()) {
+	for line := range strings.Lines(diff) {
 		switch {
 		case strings.HasPrefix(line, "diff "):
 			inside = false
@@ -463,25 +425,25 @@ func (p Publisher) tooMuch(_ context.Context, _ *work.Task, made commit, in *cha
 		}
 	}
 	if lines > maxLines {
-		reasons = append(reasons, fmt.Sprintf("it changes %d lines, which is more than %d", lines, maxLines))
+		add(approval.Model, "it changes %d lines, which is more than %d", lines, maxLines)
 	}
 	left := map[string]bool{}
-	for _, c := range made.changes {
+	for _, c := range changes {
 		for _, test := range tests(c.Path, c.After) {
 			left[path.Join(path.Dir(c.Path), test)] = true
 		}
 	}
-	for _, c := range made.changes {
+	for _, c := range changes {
 		if c.Deleted {
-			reasons = append(reasons, "it deletes "+c.Path)
+			add(approval.Model, "it deletes %s", c.Path)
 		}
 		for _, test := range tests(c.Path, c.Before) {
 			if !left[path.Join(path.Dir(c.Path), test)] {
-				reasons = append(reasons, "it takes "+test+" out of "+c.Path)
+				add(approval.Model, "it takes %s out of %s", test, c.Path)
 			}
 		}
 	}
-	return reasons, nil
+	return found
 }
 
 // tests returns the test functions of a file, as package.name. Of a file that does not
