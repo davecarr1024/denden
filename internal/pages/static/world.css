@@ -6,6 +6,12 @@
 .fresh { color: var(--good); }
 .stale, .old .fresh { display: none; }
 .old .stale { display: inline; color: var(--bad); }
+/* What the map knows of its reading, in words. Old facts never say that nothing runs. */
+.world.drawn .loading, .world .outdated, .world:not(.drawn) .nothing, .old .world .nothing { display: none; }
+.old .world.drawn .outdated { display: inline; }
+/* A finished shape fades for as long as it stays. */
+.point.finished .shape { animation: fade 60s linear both; }
+@keyframes fade { to { opacity: .2; } }
 /* The world takes the whole window. */
 body:has(.world) { max-width: none; }
 .map-layout { position: relative; }

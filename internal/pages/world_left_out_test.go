@@ -33,6 +33,8 @@ func TestTheWorldDrawsOnlySoMuchKnowledgeInEachRequest(t *testing.T) {
 	}
 	s.submit(nil, "fits", given(20))
 	s.submit(nil, "given", given(23))
+	s.takeUnder("ann", report)
+	s.takeUnder("ann", report)
 	s.submit(nil, "stored", tt.Any(remember, &driftv1.RememberRequest{}))
 	s.gives(s.takeUnder("ann", remember), &driftv1.Remembered{Refs: manyRefs(21)})
 	w := watch(t, s.URL+"/world")
@@ -63,12 +65,14 @@ func TestTheWorldPulsesNoOldLineOfKnowledgeThatItComesToDraw(t *testing.T) {
 	s.submit(plan, "remember", tt.Any(remember, &driftv1.RememberRequest{}))
 	refs := manyRefs(21)
 	s.submit(plan, "report", tt.Any(report, &driftv1.WriteReportRequest{Evidence: &driftv1.Remembered{Refs: refs}}))
+	storing := s.takeUnder("bob", remember)
+	s.takeUnder("cat", report)
 	w := watch(t, s.URL+"/world")
 	last := `.point.known.placed[data-task="known:plan:facts/item-20@1"]`
 	w.Wait(fmt.Sprintf(`document.querySelectorAll(".wires a.given").length === 20 && !document.querySelector('%s')`, last))
 
 	// The earlier task stores what the later one was given all along.
-	s.gives(s.takeUnder("bob", remember), &driftv1.Remembered{Refs: refs[20:]})
+	s.gives(storing, &driftv1.Remembered{Refs: refs[20:]})
 	w.Wait(fmt.Sprintf(`!!document.querySelector('%s') && !!document.querySelector(".wires a.stored")`, last))
 	w.Wait(`!!document.querySelector('.wires a.given[aria-label="facts/item-20 v1 was given to plan/report"]')`)
 	w.expectPulses("plan/remember stored facts/item-20 v1")

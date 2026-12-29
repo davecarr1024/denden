@@ -46,6 +46,7 @@ function replace(html) {
   // The map and its inspector stay scrolled to where the reader had them.
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
+  document.dispatchEvent(new Event("beforepagechange"));
   main.innerHTML = shown = html;
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
@@ -171,12 +172,13 @@ function display(next, asked, confirmed = false, stale = false) {
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
   } else {
+    // First, so that what is drawn anew takes its ages from this reading.
+    document.getElementById("read").innerHTML = read;
     if (html !== shown) {
       replace(html);
       restore();
     }
     document.title = title = next.title;
-    document.getElementById("read").innerHTML = read;
     localize();
     current = asked;
     old(stale);

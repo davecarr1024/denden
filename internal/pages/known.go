@@ -2,6 +2,7 @@ package pages
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"google.golang.org/protobuf/reflect/protopath"
@@ -49,12 +50,16 @@ func (k *known) Kind() string {
 // versions, in the order of the tasks that name them, are drawn. The others are
 // counted, and each task only notes which of them it was given or stored. One
 // may be drawn at a later reading, and what was recorded before is not news.
+// Only tasks that the map draws bring knowledge to it. The others note theirs.
 func (r *request) findKnown() {
 	seen := map[string]*known{}
 	order := 0
 	next := func() int { order++; return order - 1 }
+	name := func(ref *knowledgev1.Ref) string {
+		return fmt.Sprintf("known:%s:%s@%d", r.ID, ref.Item, ref.Version)
+	}
 	add := func(ref *knowledgev1.Ref, beside string) *known {
-		id := fmt.Sprintf("known:%s:%s@%d", r.ID, ref.Item, ref.Version)
+		id := name(ref)
 		k, named := seen[id]
 		if !named {
 			k = &known{Ref: ref, ID: id}
@@ -69,6 +74,18 @@ func (r *request) findKnown() {
 		return k
 	}
 	for _, n := range r.All {
+		// The value of a task that handed off is that of another task, and one
+		// that may not store only repeats what it was told.
+		var stored []*knowledgev1.Ref
+		if n.HandedOffTo == "" && show.MayStore(n.Task) {
+			stored = refs(n.Outcome.GetValue())
+		}
+		if !n.OnMap {
+			for _, ref := range slices.Concat(refs(n.CompleteInput), stored) {
+				n.Undrawn = append(n.Undrawn, name(ref))
+			}
+			continue
+		}
 		given := map[*known]bool{}
 		// join records once that the task was given or stored a version.
 		join := func(k *known, lines *[]*known) {
@@ -85,10 +102,7 @@ func (r *request) findKnown() {
 			join(add(ref, task.Owner(n.Id)), &n.Given)
 		}
 		n.Order = next()
-		if n.HandedOffTo != "" || !show.MayStore(n.Task) {
-			continue // Its value is that of another task, or only repeats what it was told.
-		}
-		for _, ref := range refs(n.Outcome.GetValue()) {
+		for _, ref := range stored {
 			join(add(ref, n.Id), &n.Stored)
 		}
 	}

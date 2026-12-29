@@ -20,10 +20,24 @@ Whatever glows or moves on them stands for something recorded.
   once the answer is confirmed, or once the tab sees that the decision no longer waits.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
-- **The world** draws the requests of the overview as a map, with as many list calls.
+- **The world** draws what is live in the requests of the overview, as a map, with as many
+  list calls. It shows a task while a worker runs it and its lease holds, a question while it
+  waits for a person, also when nothing runs, and an ended task for less than 60 seconds
+  after it ended. Ages are by the database's clock, so reloading changes nothing. An ended
+  shape fades with age. Other waiting tasks, one whose lease has ended, and a parent that
+  only handed off are not drawn. A request with nothing to draw has no region. Lines join
+  only what is drawn, and *Holds up* links to the pages of the tasks that are not.
+  A task ended when the attempt that ended it did. One that ended without an attempt takes
+  the latest end among what caused it, or its submission if that is later. One cancelled
+  while it waited has no such time, so it leaves at once.
+  *Nothing running* is said only of a fresh, complete reading with nothing to draw. Before
+  the map is drawn it says that it is loading, and with old facts that what runs is not
+  known. Of the ended requests only ten are read: if all ten are there and the last may
+  have changed within 60 seconds, the map says that it may be incomplete. When what was
+  selected leaves the map, the inspector is cleared.
   Each request is a region, and each task in it a shape that differs for each sign.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
-  the request's tasks name, in the order in which those tasks were submitted.
+  the request's drawn tasks name, in the order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.
   While the page is open, an earlier task may come to name a new version, which then takes the
   place of another.
