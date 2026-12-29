@@ -104,7 +104,7 @@ func TestOnlyThePieceThatChangedGetsANewVersion(t *testing.T) {
 	}
 	s.store.ExpectVersions(ruleSection+"/one-job", 2)
 	s.store.ExpectVersions(ruleSection+"/layers", 1)
-	s.store.ExpectVersions(outline, 2)
+	s.store.ExpectVersions(Outline, 2)
 	for i, ref := range two.Pieces {
 		if changed := !proto.Equal(ref, one.Pieces[i]); changed != strings.HasSuffix(ref.Item, "one-job") {
 			t.Errorf("%v follows %v", ref, one.Pieces[i])
@@ -120,7 +120,7 @@ func TestOnlyThePieceThatChangedGetsANewVersion(t *testing.T) {
 
 func TestAnEditFromElsewhereStays(t *testing.T) {
 	t.Parallel()
-	for name, item := range map[string]string{"piece": ruleSection, "outline": outline} {
+	for name, item := range map[string]string{"piece": ruleSection, "outline": Outline} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			s := newShelf(t)
@@ -137,7 +137,7 @@ func TestPiecesNeedAnEditionFromMain(t *testing.T) {
 	t.Parallel()
 	s := newShelf(t)
 	s.store.Put(knowledgetest.Request(documents, 0, "by hand"))
-	for _, ref := range []*knowledgev1.Ref{nil, {Item: outline, Version: 1}, {Item: documents, Version: 1}, {Item: documents, Version: 9}} {
+	for _, ref := range []*knowledgev1.Ref{nil, {Item: Outline, Version: 1}, {Item: documents, Version: 1}, {Item: documents, Version: 9}} {
 		if _, err := s.record(s.items, ref); !errors.Is(err, errConflict) {
 			t.Errorf("%v: %v", ref, err)
 		}

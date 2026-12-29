@@ -27,15 +27,19 @@ import (
 )
 
 const (
-	pieces  = prefix + "pieces/"
-	outline = prefix + "outline"
+	pieces = prefix + "pieces/"
+	// Outline is the item that names the pieces of the latest edition.
+	Outline = prefix + "outline"
+	// Review is the item that says which commits the last review of the project covered,
+	// and what it found.
+	Review = prefix + "review"
 	// ruleSection is the section whose rules are pieces of their own, so that each can
 	// be checked, and its check reused, apart from the others.
 	ruleSection = pieces + "agents.md/invariants"
-	// The relations of a piece: to the one that it is a part of, and to those that its
-	// text links to.
-	partOf   = "part-of"
-	refersTo = "refers-to"
+	// partOf relates a piece to the one above it.
+	partOf = "part-of"
+	// RefersTo relates a piece to those that its text links to.
+	RefersTo = "refers-to"
 	// maxAnchor keeps the names of items short enough to store.
 	maxAnchor = 80
 )
@@ -48,6 +52,20 @@ type piece struct {
 	item  string
 	value *reviewv1.Piece
 	links []*knowledgev1.Link
+}
+
+// Goals returns the pieces that say what the project is for.
+func Goals() []string {
+	return []string{itemOf("docs/roadmap.md", "the-goal"), itemOf("docs/philosophy.md", "what-i-do-not-want-denden-to-become")}
+}
+
+// IsInvariant reports whether an item is the piece of an invariant.
+func IsInvariant(item string) bool { return strings.HasPrefix(item, ruleSection+"/") }
+
+// AssessmentOf names the item that holds the judgments about a piece.
+func AssessmentOf(item string) (string, bool) {
+	about, ok := strings.CutPrefix(item, pieces)
+	return prefix + "assessments/" + about, ok && about != ""
 }
 
 var (
@@ -177,7 +195,7 @@ func (p *piece) refer(known map[string]bool) {
 		if !known[item] || item == p.item {
 			continue
 		}
-		link := &knowledgev1.Link{Relation: refersTo, Item: item}
+		link := &knowledgev1.Link{Relation: RefersTo, Item: item}
 		if !slices.ContainsFunc(p.links, func(l *knowledgev1.Link) bool { return proto.Equal(l, link) }) {
 			p.links = append(p.links, link)
 		}
@@ -222,7 +240,7 @@ func (r recorder) record(ctx context.Context, edition *knowledgev1.Ref) (*review
 	if source == nil || source.GetSource().GetUri() != origin || source.GetValue().UnmarshalTo(texts) != nil {
 		return nil, errConflict
 	}
-	before, err := latest(ctx, r.items, outline, 0)
+	before, err := latest(ctx, r.items, Outline, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +266,7 @@ func (r recorder) record(ctx context.Context, edition *knowledgev1.Ref) (*review
 		}
 		made.Pieces = append(made.Pieces, ref)
 	}
-	if _, err := r.keep(ctx, outline, made, nil, source.Source); err != nil {
+	if _, err := r.keep(ctx, Outline, made, nil, source.Source); err != nil {
 		return nil, err
 	}
 	r.log.InfoContext(ctx, "project pieces recorded", "documents", edition.Version, "pieces", len(made.Pieces))

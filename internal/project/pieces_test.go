@@ -79,7 +79,7 @@ func TestALongTitleStillNamesAnItem(t *testing.T) {
 
 func TestLinksAreTheSameInAnyOrder(t *testing.T) {
 	t.Parallel()
-	a, b := &knowledgev1.Link{Relation: partOf, Item: "a"}, &knowledgev1.Link{Relation: refersTo, Item: "b"}
+	a, b := &knowledgev1.Link{Relation: partOf, Item: "a"}, &knowledgev1.Link{Relation: RefersTo, Item: "b"}
 	if !sameLinks([]*knowledgev1.Link{a, b}, []*knowledgev1.Link{b, a}) || sameLinks([]*knowledgev1.Link{a}, []*knowledgev1.Link{b}) {
 		t.Error("links are compared by their order")
 	}

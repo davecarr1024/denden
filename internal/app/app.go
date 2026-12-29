@@ -28,6 +28,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/ask"
+	"github.com/davecarr1024/denden/internal/assess"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/claude"
@@ -444,7 +445,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), writes), watch, nil
+		propose.Implementations(reviewer, plan, propose.Repositories{}), assess.Implementations(reviewer, plan, items), writes), watch, nil
 }
 
 // Both writers register the same contracts. The scheduler owns selection.
