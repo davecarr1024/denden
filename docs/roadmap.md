@@ -646,7 +646,8 @@ for now.
 
 *Built:* a change of Denden's own that only I may approve
 [waits for my signed yes](design.md#the-owners-approval) and then lands. My public key is not in
-the standards yet, so this has not run on Den.
+the standards yet, so this has not run on Den. Adding it is a change of its own, which says
+which of the proofs below are still open.
 
 **Result:** [approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a

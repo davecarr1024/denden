@@ -752,7 +752,7 @@ A publisher is a worker of its own, started with `denden publisher`. It alone ho
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
 workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
-Its six publishing contracts are listed below.
+Its publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all
@@ -885,7 +885,8 @@ have it signed. Only the two reviews and the check would see that.
 **A question that waits can hold up an upgrade.** Its request stays unfinished until the owner
 answers. If a new version of Denden no longer knows a contract that the request still needs,
 such as `NextStep`, the upgrade's preflight refuses. Then the question has to be answered, or its
-request cancelled, first.
+request cancelled, first. And a version that words the question otherwise does not take a yes
+to the old words: the change then waits as a pull request.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a

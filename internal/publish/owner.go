@@ -195,7 +195,7 @@ func permitsIn(question *decisionv1.ApproveRequest) *decisionv1.Section {
 }
 
 // withRequest is where the page links to what is recorded of the request.
-const withRequest = "with the whole request, which is linked above"
+const withRequest = "in the records of the request, which are linked below"
 
 func shown(text, rest string) string {
 	if len(text) > maxShown {

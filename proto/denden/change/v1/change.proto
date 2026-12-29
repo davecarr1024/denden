@@ -315,8 +315,6 @@ message DevelopChangeRequest {
   int32 updates = 8;
   // The task in which the owner answered whether this change may land.
   string approved = 9;
-  // Why a repair failed, if one did before the owner was asked.
-  string repair_failed = 10;
 }
 
 message WriteChangeRequest {
@@ -339,6 +337,8 @@ message NextStepRequest {
   // What it came to.
   Patch patch = 2;
   Checked checked = 3;
+  // Why a repair of this head failed, if one did before this step.
+  string repair_failed = 4;
 }
 
 // Developed is where the work on a change ended.

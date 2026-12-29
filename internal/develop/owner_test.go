@@ -153,28 +153,33 @@ func TestARequestCancelledAfterTheYesDoesNotLand(t *testing.T) {
 
 // A repair that failed before the owner was asked is still reported after the answer.
 func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
-	simulate(t, func(t *testing.T, o *worktest.Office) {
-		key := passkeytest.New(t)
-		o.Worker("w", (&team{
-			good: "d1", question: asksOwner(key), fix: func(string) string { return "" },
-			review: func(string) ([]*reviewv1.Finding, error) {
-				return []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "docs/a.md", Problem: "slow"}}, nil
-			},
-		}).implementations()...).Start()
-		asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
-		if err := o.Answer("change/next/approve", decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
-			question := &decisionv1.ApproveRequest{}
-			if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
-				t.Error(err)
+	for asks, newer := range map[string]func(*changev1.Patch) (*changev1.Patch, error){
+		"change/next/approve":      nil,
+		"change/next/next/approve": moving("", "c2"), // Main moved after the repair.
+	} {
+		simulate(t, func(t *testing.T, o *worktest.Office) {
+			key := passkeytest.New(t)
+			o.Worker("w", (&team{
+				good: "d1 c2", newer: newer, question: asksOwner(key), fix: func(string) string { return "" },
+				review: func(string) ([]*reviewv1.Finding, error) {
+					return []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "docs/a.md", Problem: "slow"}}, nil
+				},
+			}).implementations()...).Start()
+			asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+			if err := o.Answer(asks, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+				question := &decisionv1.ApproveRequest{}
+				if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+					t.Error(err)
+				}
+				return key.Yes(question)
+			}); err != nil {
+				t.Fatal(err)
 			}
-			return key.Yes(question)
-		}); err != nil {
-			t.Fatal(err)
-		}
-		if got, err := worktest.Await(o, asked); err != nil || !strings.HasSuffix(got.GetRepairFailed(), "refused") || got.GetRounds() != 2 {
-			t.Errorf("it ended with %v, %v, want the failed repair of round 2", got, err)
-		}
-	})
+			if got, err := worktest.Await(o, asked); err != nil || !strings.HasSuffix(got.GetRepairFailed(), "refused") || got.GetRounds() != 2 {
+				t.Errorf("it ended with %v, %v, want the failed repair of round 2", got, err)
+			}
+		})
+	}
 }
 
 func TestAnAnswerNeedsItsStep(t *testing.T) {

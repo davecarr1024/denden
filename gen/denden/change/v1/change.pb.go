@@ -1123,9 +1123,7 @@ type DevelopChangeRequest struct {
 	// How often the change was brought up to a newer main.
 	Updates int32 `protobuf:"varint,8,opt,name=updates,proto3" json:"updates,omitempty"`
 	// The task in which the owner answered whether this change may land.
-	Approved string `protobuf:"bytes,9,opt,name=approved,proto3" json:"approved,omitempty"`
-	// Why a repair failed, if one did before the owner was asked.
-	RepairFailed  string `protobuf:"bytes,10,opt,name=repair_failed,json=repairFailed,proto3" json:"repair_failed,omitempty"`
+	Approved      string `protobuf:"bytes,9,opt,name=approved,proto3" json:"approved,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1219,13 +1217,6 @@ func (x *DevelopChangeRequest) GetUpdates() int32 {
 func (x *DevelopChangeRequest) GetApproved() string {
 	if x != nil {
 		return x.Approved
-	}
-	return ""
-}
-
-func (x *DevelopChangeRequest) GetRepairFailed() string {
-	if x != nil {
-		return x.RepairFailed
 	}
 	return ""
 }
@@ -1343,8 +1334,10 @@ type NextStepRequest struct {
 	// What this round began with.
 	Develop *DevelopChangeRequest `protobuf:"bytes,1,opt,name=develop,proto3" json:"develop,omitempty"`
 	// What it came to.
-	Patch         *Patch   `protobuf:"bytes,2,opt,name=patch,proto3" json:"patch,omitempty"`
-	Checked       *Checked `protobuf:"bytes,3,opt,name=checked,proto3" json:"checked,omitempty"`
+	Patch   *Patch   `protobuf:"bytes,2,opt,name=patch,proto3" json:"patch,omitempty"`
+	Checked *Checked `protobuf:"bytes,3,opt,name=checked,proto3" json:"checked,omitempty"`
+	// Why a repair of this head failed, if one did before this step.
+	RepairFailed  string `protobuf:"bytes,4,opt,name=repair_failed,json=repairFailed,proto3" json:"repair_failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1398,6 +1391,13 @@ func (x *NextStepRequest) GetChecked() *Checked {
 		return x.Checked
 	}
 	return nil
+}
+
+func (x *NextStepRequest) GetRepairFailed() string {
+	if x != nil {
+		return x.RepairFailed
+	}
+	return ""
 }
 
 // Developed is where the work on a change ended.
@@ -1604,7 +1604,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\bapproved\x18\x04 \x01(\tR\bapproved\";\n" +
 	"\aLanding\x12\x16\n" +
 	"\x06commit\x18\x01 \x01(\tR\x06commit\x12\x18\n" +
-	"\areasons\x18\x02 \x03(\tR\areasons\"\xd2\x03\n" +
+	"\areasons\x18\x02 \x03(\tR\areasons\"\xad\x03\n" +
 	"\x14DevelopChangeRequest\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x1d\n" +
 	"\n" +
@@ -1616,19 +1616,18 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\rlast_reviewed\x18\x06 \x01(\v2\x1a.denden.change.v1.ReviewedR\flastReviewed\x12%\n" +
 	"\x0ewithout_review\x18\a \x01(\bR\rwithoutReview\x12\x18\n" +
 	"\aupdates\x18\b \x01(\x05R\aupdates\x12\x1a\n" +
-	"\bapproved\x18\t \x01(\tR\bapproved\x12#\n" +
-	"\rrepair_failed\x18\n" +
-	" \x01(\tR\frepairFailed\"O\n" +
+	"\bapproved\x18\t \x01(\tR\bapproved\"O\n" +
 	"\x12WriteChangeRequest\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\"\xad\x01\n" +
 	"\x10FixChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
 	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x125\n" +
-	"\bfindings\x18\x03 \x03(\v2\x19.denden.review.v1.FindingR\bfindings\"\xb7\x01\n" +
+	"\bfindings\x18\x03 \x03(\v2\x19.denden.review.v1.FindingR\bfindings\"\xdc\x01\n" +
 	"\x0fNextStepRequest\x12@\n" +
 	"\adevelop\x18\x01 \x01(\v2&.denden.change.v1.DevelopChangeRequestR\adevelop\x12-\n" +
 	"\x05patch\x18\x02 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
-	"\achecked\x18\x03 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\"\xd0\x03\n" +
+	"\achecked\x18\x03 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12#\n" +
+	"\rrepair_failed\x18\x04 \x01(\tR\frepairFailed\"\xd0\x03\n" +
 	"\tDeveloped\x123\n" +
 	"\achecked\x18\x01 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12\x16\n" +
 	"\x06rounds\x18\x02 \x01(\x05R\x06rounds\x12B\n" +

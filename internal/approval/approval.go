@@ -4,7 +4,7 @@
 package approval
 
 import (
-	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -87,12 +87,11 @@ func Parse(text string) (s Standards, valid bool) {
 		})
 }
 
-// isOrigin reports whether a text is an address as a browser names it when a passkey is
-// used: in small letters, and without the usual port.
-func isOrigin(text string) bool {
-	at, err := url.Parse(text)
-	return err == nil && at.Hostname() != "" && at.Port() != "443" && text == "https://"+strings.ToLower(at.Host)
-}
+// origin is an address as a browser names it when a passkey is used: in small letters, and
+// without the usual port.
+var origin = regexp.MustCompile(`^https://[a-z0-9-]+(\.[a-z0-9-]+)*(:[1-9][0-9]*)?$`)
+
+func isOrigin(text string) bool { return origin.MatchString(text) && !strings.HasSuffix(text, ":443") }
 
 // Need is a step that something needs, and why.
 type Need struct {

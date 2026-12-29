@@ -225,7 +225,7 @@ func valid(in *changev1.DevelopChangeRequest) error {
 // decides the same.
 func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
 	none := work.Result[*changev1.Developed]{}
-	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1, RepairFailed: in.Develop.GetRepairFailed()}
+	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1, RepairFailed: in.GetRepairFailed()}
 	passed := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
 	// A head can pass after it failed, such as if its check was run again. Then
 	// nobody has reviewed it, although the fixer changed nothing.
@@ -238,7 +238,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, "update", in, reviewed, end.Rounds); err != nil {
+		if behind, err = keepUp(p, "update", in, reviewed, end); err != nil {
 			return none, err
 		}
 		if behind.GetPullRequest() != nil {
@@ -281,7 +281,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		// reviewed until nobody finds the fault.
 		if good && behind == nil {
 			var err error
-			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end.Rounds); err != nil {
+			if behind, err = keepUp(p, "update-reviewed", in, reviewed, end); err != nil {
 				return none, err
 			}
 			if behind.GetPullRequest() != nil {
@@ -342,7 +342,7 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 	// The next step takes this head for the one that was reviewed, so nobody reviews it again.
 	step := proto.CloneOf(in)
 	step.Develop.LastPatch, step.Develop.LastChecked, step.Develop.LastReviewed = in.Patch, in.Checked, reviewed
-	step.Develop.FinishedRounds, step.Develop.RepairFailed = end.Rounds-1, end.RepairFailed
+	step.Develop.FinishedRounds, step.RepairFailed = end.Rounds-1, end.RepairFailed
 	step.Develop.Updates = 0 // It can take the owner days, in which main moves again.
 	return put(p, &changev1.AnsweredRequest{Step: step, Question: asked.Question})
 }
@@ -378,7 +378,7 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 //
 // The head that passed is not lost if the new one comes to nothing: then what is
 // returned has no pull request.
-func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, begun int32) (*changev1.Developed, error) {
+func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (*changev1.Developed, error) {
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return nil, nil
 	}
@@ -391,10 +391,10 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 	}
 	develop := proto.CloneOf(in.Develop)
 	develop.Request, develop.Updates, develop.LastReviewed = newer.Request, develop.Updates+1, reviewed
-	develop.FinishedRounds = begun - 1
+	develop.FinishedRounds = end.Rounds - 1
 	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: newer})
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
-	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer}, work.Bind("checked", checked))
+	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer, RepairFailed: end.RepairFailed}, work.Bind("checked", checked))
 	later, err := work.Outcome(p, next)
 	if failed(err) {
 		return &changev1.Developed{RepairFailed: err.Error()}, nil
