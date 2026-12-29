@@ -58,6 +58,29 @@ request smoother. A session that has to do something for Denden says which row i
 pull request. If it fits none, the table gets a new row. So the comparison above finds its
 interventions already sorted.
 
+### Den Stays Reachable
+
+I lost an answer to a proposal on 29 December 2026 because Den was unavailable when I sent
+it. That fits the upgrade that ran from 01:00:39 to 01:03:08 UTC: the next answer to that
+proposal was recorded at 01:03:36. Den stops at every upgrade, for part of the two to three
+minutes that one takes, and there can be two an hour. In this order:
+
+1. **An answer is never lost.** It is recorded, or the page says that it may not be, and
+   sending it again is safe. #119 built that for a page that stays open. A draft is still
+   lost if the page is loaded again or closed.
+2. **Upgrades without a stop,** for versions that can work side by side: a second server
+   starts on the same database, gets the requests once it is ready, and then the first one
+   finishes its own and stops. Both run on the machine that Den has. A second machine would
+   cost more and is not planned.
+   - *It changes how Den upgrades.* Today the new version starts on a copy of the data, and
+     that copy becomes Den. The rehearsal stays, but its copy is thrown away, because two
+     copies must never both take answers. The way back is then the older server on the same
+     data, so a migration may only add.
+   - *Proof:* answers sent all through an upgrade are each recorded once, no page fails, and
+     a new version that does not get ready changes nothing.
+3. **A short stop remains** for a change to the data that both versions cannot use. The page
+   says that Den is being upgraded, instead of only failing.
+
 ### The First Five Landings
 
 Keep the earlier test as evidence of what one delivery loop could already do.
