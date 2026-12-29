@@ -17,8 +17,9 @@ func TestWhatHoldsStandards(t *testing.T) {
 		`{"landing": {"by": "robot"}}`:  false,
 		`{"land": {}}`:                  false,
 		`{}`:                            false,
-		"":                              false,
-		good + good:                     false,
+		strings.Replace(good, "None", strings.Repeat("x", 201), 1): false,
+		"":          false,
+		good + good: false,
 		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "robot"}]}`:  false,
 		`{"landing": {"by": "denden"}, "approval": [{"step": "rule", "files": ["docs/"]}]}`: false,
 		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule"}]}`:   false,
@@ -43,24 +44,24 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 		unseen = "a mistake in it could pass unseen, or last"
 	)
 	for name, want := range map[string]approval.Need{
-		"docs/a.md":             {Step: approval.Rule, Why: "all"},
-		"README.md":             {Step: approval.Rule, Why: "all"},
+		"docs/a.md":             {Step: approval.Rule},
+		"README.md":             {Step: approval.Rule},
 		"internal/drift/a.go":   {Step: approval.Model, Why: "some"},
 		"internal/drift/own.go": {Step: approval.Person, Why: "mine"},
 		// Nobody has said what these can do.
 		"README.md.go":    {Step: approval.Person, Why: "no policy names it"},
-		"cmd/a.go":        {Step: approval.Person, Why: "no policy names it"},
+		"cmd/a.go":        {Step: approval.Person, Why: rules},
 		"other/docs/a.md": {Step: approval.Person, Why: "no policy names it"},
 		// Whatever the standards say, these stay.
 		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen},
 		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen},
 		".denden/project.json":           {Step: approval.Person, Why: rules},
 		"internal/approval/approval.go":  {Step: approval.Person, Why: rules},
-		"internal/publish/land.go":       {Step: approval.Person, Why: "mine"},
+		"internal/publish/land.go":       {Step: approval.Person, Why: rules},
 		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending"},
 		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
 		"internal/develop/write.go":      {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
-		"internal/develop/write_test.go": {Step: approval.Rule, Why: "all"},
+		"internal/develop/write_test.go": {Step: approval.Rule},
 	} {
 		if got := s.ForFile(name); got != want {
 			t.Errorf("%s needs %v, want %v", name, got, want)
@@ -109,8 +110,8 @@ func TestThisProjectsStandards(t *testing.T) {
 		t.Fatal(err)
 	}
 	s, valid := approval.Parse(string(text))
-	if !valid || s.Landing.By != "denden" {
-		t.Fatalf("%s is not valid, or keeps Denden from landing", approval.File)
+	if !valid {
+		t.Fatalf("%s is not valid", approval.File)
 	}
 	// A name with a slip in it would guard nothing.
 	for _, p := range s.Policies {

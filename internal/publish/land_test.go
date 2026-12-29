@@ -173,7 +173,7 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		"a file lost, no setting":   {"", "rm docs/a.md", nil, leave, "the project has no .denden/project.json; a model has to approve it: it deletes docs/a.md"},
 		"no valid setting":          {`{}`, edit, nil, leave, ".denden/project.json is not a valid setting"},
 		"a person lands":            {strings.Replace(ordinary, "denden", "person", 1), edit, nil, leave, "the project has a person land every change"},
-		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: no policy names it"},
+		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them"},
 		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a person has to approve it: internal/publish/a.go: it holds the rules of approval, or what enforces them"},
 		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a person has to approve it: internal/develop/write.go: it holds logins, secrets, or what confines a program"},
 		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "a model has to approve it: it deletes docs/a.md"},

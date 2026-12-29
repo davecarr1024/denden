@@ -4,7 +4,6 @@
 package approval
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"io"
@@ -17,6 +16,9 @@ import (
 // File is where a project keeps its standards. Denden cannot write a name that starts
 // with a dot.
 const File = ".denden/project.json"
+
+// maxEffect is the most bytes of an effect, because the reasons for each file repeat it.
+const maxEffect = 200
 
 // Step is who can say yes. A higher one may decide whatever a lower one may.
 type Step int
@@ -68,7 +70,9 @@ func Parse(text string) (s Standards, valid bool) {
 	err := decoder.Decode(&s)
 	_, after := decoder.Token()
 	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person") &&
-		!slices.ContainsFunc(s.Policies, func(p Policy) bool { return names[p.Step] == 0 || p.Effect == "" || len(p.Files) == 0 })
+		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
+			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0
+		})
 }
 
 // Need is a step that something needs, and why.
@@ -77,25 +81,28 @@ type Need struct {
 	Why  string
 }
 
-// ForFile returns what a change to a file needs: the highest step of the policies that
-// name it and of the floor. A file that no policy names could have any effect.
+// ForFile returns what a change to a file needs: the highest step of the floor and of the
+// policies that name it. A file that no policy names could have any effect.
 func (s Standards) ForFile(name string) Need {
-	var needs []Need
-	for _, p := range s.Policies {
-		if lists(p.Files, name) {
-			needs = append(needs, Need{names[p.Step], p.Effect})
+	need, named := Need{Rule, ""}, false
+	for _, p := range floor {
+		if lists(p.files, name) && p.Step > need.Step {
+			need = p.Need
 		}
 	}
-	if len(needs) == 0 {
+	for _, p := range s.Policies {
+		if !lists(p.Files, name) {
+			continue
+		}
+		named = true
+		if step := names[p.Step]; step > need.Step {
+			need = Need{step, p.Effect}
+		}
+	}
+	if !named && need.Step < Person {
 		return Need{Person, "no policy names it"}
 	}
-	for _, p := range floor {
-		if lists(p.files, name) {
-			needs = append(needs, p.Need)
-		}
-	}
-	// The project's own words come first, so they are kept if the floor says the same.
-	return slices.MaxFunc(needs, func(a, b Need) int { return cmp.Compare(a.Step, b.Step) })
+	return need
 }
 
 func lists(files []string, name string) bool {
