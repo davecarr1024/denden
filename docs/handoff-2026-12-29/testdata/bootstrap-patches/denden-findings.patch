@@ -1,0 +1,47 @@
+diff --git a/internal/decision/decision_test.go b/internal/decision/decision_test.go
+index 7c72378..537a66f 100644
+--- a/internal/decision/decision_test.go
++++ b/internal/decision/decision_test.go
+@@ -53,8 +53,14 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
+ 	if got := decision.Statement(question); !strings.HasPrefix(got, "Yes to: Go\uFFFDon\nAll of it.\nThe whole question: ") {
+ 		t.Errorf("the statement is %q", got)
+ 	}
++	question.Brief.Sections = []*decisionv1.Section{{
++		Heading: "What the reviewers found",
++		Details: []*decisionv1.Detail{{Title: "minor: docs/a.md", Text: "A link is broken."}},
++	}}
+ 	another := proto.CloneOf(question)
+ 	another.Subject = &decisionv1.Subject{Digest: []byte("other")}
++	otherFindings := proto.CloneOf(question)
++	otherFindings.Brief.Sections[0].Details[0].Text = "A date is wrong."
+ 	yes := key.Yes(question)
+ 	said := func(r *decisionv1.Response) *decisionv1.Approval { return &decisionv1.Approval{Response: r} }
+ 	for name, test := range map[string]struct {
+@@ -64,6 +70,7 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
+ 		"a signed yes":     {yes, ""},
+ 		"an unsigned yes":  {said(yes.Response), "needs the owner's passkey"},
+ 		"to another":       {key.Yes(another), "something else was signed"},
++		"other findings":   {key.Yes(otherFindings), "something else was signed"},
+ 		"by someone else":  {passkeytest.New(t).Yes(question), "none of the owner's passkeys"},
+ 		"with a condition": {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "yes", Text: "if"}, Signature: yes.Signature}, "exactly what was asked"},
+ 		"no":               {said(&decisionv1.Response{Choice: "no", Text: "never"}), ""},
+diff --git a/internal/publish/owner_test.go b/internal/publish/owner_test.go
+index 470752f..d77683b 100644
+--- a/internal/publish/owner_test.go
++++ b/internal/publish/owner_test.go
+@@ -95,6 +95,15 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
+ 			{key: "other-work", alter: func(q *decisionv1.ApproveRequest) { q.Subject.Request = "earlier" }, want: "the change is no longer the one that the owner approved"},
+ 		},
+ 		"a yes": {
++			{key: "other-findings", alter: func(q *decisionv1.ApproveRequest) {
++				for _, section := range q.Brief.Sections {
++					if section.Heading == "What the reviewers found" && len(section.Details) > 0 {
++						section.Details[0].Text = "A different problem in the same file."
++						return
++					}
++				}
++				t.Error("the question has no review finding to change")
++			}, want: "the owner was shown something else than this change"},
+ 			{key: "misled", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Title = "Fix a typo" }, want: "the owner was shown something else than this change"},
+ 			{key: "less-told", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Sections = nil }, want: "the change needs something else than when the owner approved it"},
+ 			{key: "unchecked", lies: unsigned, want: "the owner's signature does not count"},

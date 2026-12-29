@@ -1,0 +1,51 @@
+diff --git a/docs/roadmap.md b/docs/roadmap.md
+index a36faf5..5b393ce 100644
+--- a/docs/roadmap.md
++++ b/docs/roadmap.md
+@@ -357,2 +357 @@ three stages:
+-Only I answer a proposal, never a session. The first one is to be about being told on my
+-phone that a decision waits.
++Only I answer a proposal, never a session.
+@@ -659,3 +658,3 @@ for now.
+-[waits for my signed yes](design.md#the-owners-approval) and then lands. My public key is in
+-the standards since 2026-12-29. I [decided](decisions.md#who-decides) that such changes may land
+-while proofs below are open. The first one is watched.
++[waits for my signed yes](design.md#the-owners-approval) and then lands. The standards name
++my public key. On 2026-12-29 I [decided](decisions.md#who-decides) that such changes
++may land while proofs below are open. Watch the first live landing.
+@@ -685,0 +685,4 @@ Tests with a simulated passkey have shown the following.
++- Den refuses a signature for a different list of findings. The publisher checks the
++  findings against the review records before landing.
++- Two schedulers sharing PostgreSQL refuse a [second open question](design.md#the-owners-approval)
++  for the same repository and commit.
+@@ -689,2 +691,0 @@ The following proofs remain open.
+-- Den refuses an answer for a different list of findings and a second open question
+-  for the same head.
+diff --git a/internal/decision/decision_test.go b/internal/decision/decision_test.go
+index b407d9f..63a4ebb 100644
+--- a/internal/decision/decision_test.go
++++ b/internal/decision/decision_test.go
+@@ -85,0 +86,4 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
++	question.Brief.Sections = []*decisionv1.Section{{
++		Heading: "What the reviewers found",
++		Details: []*decisionv1.Detail{{Title: "minor: docs/a.md", Text: "A link is broken."}},
++	}}
+@@ -91,0 +96,2 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
++	otherFindings := proto.CloneOf(question)
++	otherFindings.Brief.Sections[0].Details[0].Text = "A date is wrong."
+@@ -102,0 +109 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
++		"other findings":   {key.Yes(otherFindings), "something else was signed"},
+diff --git a/internal/publish/owner_test.go b/internal/publish/owner_test.go
+index 9265ef0..22f9260 100644
+--- a/internal/publish/owner_test.go
++++ b/internal/publish/owner_test.go
+@@ -113,0 +114,9 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
++			{key: "other-findings", alter: func(q *decisionv1.ApproveRequest) {
++				for _, section := range q.Brief.Sections {
++					if section.Heading == "What the reviewers found" && len(section.Details) > 0 {
++						section.Details[0].Text = "A different problem in the same file."
++						return
++					}
++				}
++				t.Error("the question has no review finding to change")
++			}, want: "the owner was shown something else than this change"},

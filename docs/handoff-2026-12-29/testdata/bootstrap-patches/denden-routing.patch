@@ -1,0 +1,144 @@
+diff --git a/docs/design.md b/docs/design.md
+index 8a32ea7..13978a9 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -378,8 +378,10 @@ Only the scheduler chooses. The two reviews stay separate contracts.
+   reset since its reading counts as empty. A plan without a reading of the last
+   hour counts as having nothing left, and an attempt that was only turned away
+   by a full plan counts as no failure. The history of the attempt says how the
+-  chosen plan stood against the other, without numbers, because histories are
+-  posted on GitHub. Either plan can go first when alone.
++  chosen plan stood against the other. If the remaining cap ruled out every
++  recent offer from another plan, the history says so. It leaves out the
++  amounts because histories are posted on GitHub. Either plan can go first
++  when alone.
+   Only the polling worker can take a lease. Different tasks can run in
+   parallel, and each signed-in worker still has one slot.
+ - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
+diff --git a/docs/roadmap.md b/docs/roadmap.md
+index a13cfe5..205f704 100644
+--- a/docs/roadmap.md
++++ b/docs/roadmap.md
+@@ -89,8 +89,9 @@ keeps the two apart, in this order:
+    by a program, and so is the next question. No worker runs that loop inside itself.
+ 3. **The scheduler did not weigh what is left of each plan.** *In use on Den for writing:* it
+    [compares the readings](design.md#choosing-an-implementation) and picked Codex first each
+-   time so far. What it records does not yet give every reason, such as a cap that ruled a
+-   plan out.
++   time so far. The [history](design.md#choosing-an-implementation) also records when the
++   remaining cap rules out a plan. It still leaves out some reasons, such as a tie
++   settled by the configured order.
+ 4. **Only Codex drafts proposals,** and only the worker's setting says who reviews. Every
+    contract that asks a model gets an implementation of both.
+ 5. **Two providers review each change,** so one that is used up holds up landing. For an
+diff --git a/internal/scheduler/routing.go b/internal/scheduler/routing.go
+index a416194..d78743d 100644
+--- a/internal/scheduler/routing.go
++++ b/internal/scheduler/routing.go
+@@ -2,6 +2,7 @@ package scheduler
+ 
+ import (
+ 	"context"
++	"errors"
+ 	"fmt"
+ 	"slices"
+ 	"strings"
+@@ -52,21 +53,33 @@ func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
+ 	if err != nil {
+ 		return "", err
+ 	}
++	// A plan can have several implementations. Attribute its absence to the
++	// cap only when every recent offer was refused for that reason.
++	overCap := make(map[string]bool)
+ 	for _, e := range entries {
+ 		alt := &taskv1.Offer{Contract: o.Contract, ContractVersion: o.ContractVersion, Quota: e.Plan, Implementation: e.Implementation, ImplementationVersion: e.Version, MaxMicrodollars: e.Cost}
+-		if s.routed(o.Contract, e.Plan) && tree.Routable(t, alt, now) == nil && prefer(t, s.routes[o.Contract], left, alt, o) {
++		if !s.routed(o.Contract, e.Plan) {
++			continue
++		}
++		refusal := tree.Routable(t, alt, now)
++		over, seen := overCap[e.Plan]
++		overCap[e.Plan] = (!seen || over) && errors.Is(refusal, task.ErrUnaffordable)
++		if refusal == nil && prefer(t, s.routes[o.Contract], left, alt, o) {
+ 			return "", &task.Refusal{Kind: task.Conflict, Message: "another registered implementation is preferred"}
+ 		}
+ 	}
+-	return why(s.routes[o.Contract], o.Quota, left), nil
++	return why(s.routes[o.Contract], o.Quota, left, overCap), nil
+ }
+ 
+ // why says how the chosen plan stood against the others. It gives no numbers,
+ // because histories are posted where anyone can read them.
+-func why(routes []string, chosen string, left map[string]int32) string {
++func why(routes []string, chosen string, left map[string]int32, overCap map[string]bool) string {
+ 	var said []string
+ 	more, less := true, false
+ 	for _, plan := range routes {
++		if plan != chosen && overCap[plan] {
++			said = append(said, plan+" had no offer within the remaining cap")
++		}
+ 		if _, ok := left[plan]; !ok {
+ 			said = append(said, plan+" had no recent reading")
+ 		}
+diff --git a/internal/scheduler/routing_integration_test.go b/internal/scheduler/routing_integration_test.go
+index 09c990e..27e6107 100644
+--- a/internal/scheduler/routing_integration_test.go
++++ b/internal/scheduler/routing_integration_test.go
+@@ -70,10 +70,55 @@ func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
+ 	read := readings(t, pool)
+ 	read("claude-plan", 100, 10, time.Hour)
+ 	s.registered("", a)
++	// A worker from an older configuration must not affect the choice or
++	// the public record of it.
++	if _, err := pool.Exec(t.Context(), `INSERT INTO implementations
++		(contract,contract_version,plan,implementation,version,cost,seen_at)
++		VALUES ($1,1,'old-plan','other','v1',1,clock_timestamp())`, study); err != nil {
++		t.Fatal(err)
++	}
+ 	s.submit("job", tt.Study("rail").Cap(150))
+ 	s.registered("job", b)
+-	if history := s.history("job"); !strings.Contains(fmt.Sprint(history), "(codex-plan had no recent reading, codex-plan was taken although another had more left)") {
+-		t.Errorf("history = %v", history)
++	history := s.history("job")
++	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading, codex-plan was taken although another had more left)"
++	if got := history[len(history)-1].Why; !strings.HasSuffix(got, want) {
++		t.Errorf("history = %q, want suffix %q", got, want)
++	}
++}
++
++func TestOneOfferWithinTheCapKeepsItsPlanInTheRunning(t *testing.T) {
++	t.Parallel()
++	pool := dbtest.New(t)
++	s := writing(t, pool)
++	cheap, costly := writer("claude-plan"), writer("claude-plan")
++	cheap.Implementation, cheap.MaxMicrodollars = "pencil", 150
++	other := writer("codex-plan")
++	other.MaxMicrodollars = 100
++	s.registered("", cheap)
++	s.registered("", costly)
++	s.submit("job", tt.Study("rail").Cap(150))
++	s.registered("job", other)
++	history := s.history("job")
++	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
++		t.Errorf("the cheaper offer fits exactly, history = %q", got)
++	}
++}
++
++func TestAPlanWaitIsNotReportedAsARefusalForCost(t *testing.T) {
++	t.Parallel()
++	s := writing(t, dbtest.New(t))
++	a, b := writer("claude-plan"), writer("codex-plan")
++	a.MaxMicrodollars, b.MaxMicrodollars = 400, 100
++	s.submit("job", tt.Study("rail").Cap(500))
++	s.finish(s.registered("job", a), quotaPause())
++
++	// Only 100 remains, but the scheduler ruled out the first plan
++	// because it was waiting, before it checked the cost.
++	s.registered("", a)
++	s.registered("job", b)
++	history := s.history("job")
++	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
++		t.Errorf("the other plan is waiting, history = %q", got)
+ 	}
+ }
+ 
