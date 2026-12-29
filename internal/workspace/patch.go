@@ -431,11 +431,9 @@ func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[s
 	}
 	for _, name := range added {
 		target := filepath.Join(dir, name)
-		if err := errors.Join(os.MkdirAll(filepath.Dir(target), 0o700), os.WriteFile(target, []byte(files[name]), 0o600)); err != nil {
-			return "", fmt.Errorf("write the files: %w", withoutPath(err))
-		}
+		err = errors.Join(err, os.MkdirAll(filepath.Dir(target), 0o700), os.WriteFile(target, []byte(files[name]), 0o600))
 	}
-	return dir, nil
+	return dir, withoutPath(err)
 }
 
 // newFiles returns which of the files the tree does not have, and refuses one
