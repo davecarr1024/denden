@@ -357,8 +357,9 @@ Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts.
 
-- The server admits the existing writer by default. Set
-  `DENDEN_ROUTE_WRITES=1` on the **server** to admit both subscriptions.
+- The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
+  `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
+  `scripts/den.sh` sets it, so on Den a change of `compose.yaml` turns it off.
   Upgrade and migrate every server before replacing workers. Drain old
   servers before enabling routing. They could overwrite a plan wait when
   expiring a lease. Reverse that order and drain routed work on rollback. Old
@@ -702,7 +703,8 @@ It asks whether workers still do one bounded operation each and the execution
 layer records how those operations compose. Its report records the base, head,
 Knowledge reference, verdict and explanation. Run `denden task ID/defects`
 with the review task ID to see the report. A pass or fail needs a literal
-quotation from a file shown at the head. This checks the citation, but the
+quotation from a file shown at the head. The reviewer is told to pass a change
+that has no bearing on the invariant. This checks the citation, but the
 judgment still depends on the reviewer. Missing or unverifiable evidence
 counts as unknown. `ProjectFindings` keeps every defect and adds a blocking
 finding for fail or unknown. Ordinary landing also requires the matching pass
