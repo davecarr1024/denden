@@ -70,8 +70,8 @@ over is no reason to start one. What guards authorization and checks stays as it
 
 ### Claude And Codex Are Interchangeable
 
-Every other step is paid from these two plans. Any task that one of
-them does, the other can do. The [scheduler chooses](design.md#choosing-an-implementation) from
+Every other step is paid from these two plans. Any task that one of them does, the other can
+do. The [scheduler chooses](design.md#choosing-an-implementation) from
 how much of each plan is left under its ceiling and when it resets. Today the ChatGPT plan has
 far more room, so Codex should get most of the work. When a plan runs out, work falls back to
 the other instead of stopping, by the [rules for fallbacks](v2.md#falling-back). What still
@@ -115,7 +115,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
 | 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
-| 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
+| 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are built, and wait for a trial on my phone |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
 | 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | Open. It needs 1 |
