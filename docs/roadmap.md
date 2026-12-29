@@ -642,6 +642,10 @@ request left nothing to verify, and another answer or port was refused. Still to
 computer. If they fail, this milestone changes. Synced passkeys may approve changes
 for now.
 
+*Built:* a change of Denden's own that only I may approve
+[waits for my signed yes](design.md#the-owners-approval) and then lands. My public key is not in
+the standards yet, so this has not run on Den.
+
 **Result:** [approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
 [copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
