@@ -64,6 +64,10 @@ Step 6 begins with the pieces, then the reviews of invariants, design, and goal 
 what starts them, then retrospectives, and last the settings, once Knowledge refuses a write
 that nobody approved.
 
+**Later, after approvals:** A button on [For you](watching.md#phone-alerts) could send a
+test alert to this device alone, clearly marked as a test. A [real decision](watching.md#acceptance-on-a-phone)
+already showed that alerts arrive, so the button can wait.
+
 Steps 4 to 7 are finished one after another, each as a slice that works from end to end on
 Den, before the next one begins. Several half-built systems help nobody, and quota that is left
 over is no reason to start one. What guards authorization and checks stays as it is meanwhile.
