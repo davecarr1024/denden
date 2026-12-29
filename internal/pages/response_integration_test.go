@@ -59,7 +59,8 @@ func TestDecisionDraftSurvivesRateLimits(t *testing.T) {
 				yes.click();
 			})()`)
 			tab.Wait(`document.querySelector('#send-status[role="status"]')?.innerText.includes("429") &&
-				document.querySelector('#check-answer[target="_blank"]')?.href === location.href`)
+				document.getElementById("check-answer").checkVisibility() &&
+                document.querySelector('#check-answer[target="_blank"]')?.href === location.href`)
 			// Allow another refresh to see the accepted answer if it was only
 			// the follow-up GET that failed. No refresh may send another POST.
 			tab.NextRead()

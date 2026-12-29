@@ -23,7 +23,7 @@ function old(is) {
   document.body.classList.toggle("old", is);
   if (is) document.dispatchEvent(new Event("stale"));
   document.title = is ? `old: ${title}` : title;
-  document.getElementById("old").textContent = is ? "These facts are old. Denden has not answered since." : "";
+  document.getElementById("old").textContent = is ? "These facts are old." : "";
 }
 
 function checkAge() {
@@ -80,6 +80,8 @@ main.addEventListener("submit", async (event) => {
   const body = new URLSearchParams(new FormData(form, event.submitter));
   const check = form.querySelector("#check-answer");
   const controls = form.querySelectorAll("button, textarea");
+  const asked = Date.now();
+  const before = hidings;
   sending = true;
   controls.forEach((control) => control.disabled = true);
   check.hidden = true;
@@ -94,10 +96,11 @@ main.addEventListener("submit", async (event) => {
       const next = new DOMParser().parseFromString(await answer.text(), "text/html");
       if (!next.querySelector("nav") || !next.querySelector("main #open") || !next.getElementById("read")) throw new Error();
       history.replaceState(null, "", "/for-you");
+      const stale = hidings !== before || document.hidden || Date.now() - asked > patience;
       hidings++; // Ignore an outstanding read of the decision.
       sending = false;
       document.querySelector("nav").replaceWith(next.querySelector("nav"));
-      display(next, Date.now(), true);
+      display(next, asked, true, stale);
       window.scrollTo(0, 0);
       return;
     }
@@ -111,19 +114,18 @@ main.addEventListener("submit", async (event) => {
   check.hidden = false;
 });
 
-function display(next, asked, confirmed = false) {
+function display(next, asked, confirmed = false, stale = false) {
   const html = next.querySelector("main").innerHTML;
   const read = next.getElementById("read").innerHTML;
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
-    document.getElementById("old").textContent = "These facts are old. Your draft is still here.";
   } else {
     if (html !== shown) replace(html);
     document.title = title = next.title;
     document.getElementById("read").innerHTML = read;
     localize();
     current = asked;
-    old(false);
+    old(stale);
   }
 }
 

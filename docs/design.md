@@ -849,7 +849,8 @@ or answer in a person's name. Only the two reviews and the check would see that.
 
 - **What was seen is what is decided.** The form names a task, whose question never
   changes. Another version of a proposal is another task.
-- **Once.** A task takes one answer. Repeating it starts nothing.
+- **Once.** A task takes one answer. An identical reply from the same
+  respondent is accepted again and starts nothing. A conflicting answer is refused.
 - **Not from another website.** The server takes the form only if the browser says that
   a page of the same origin sent it. Browsers say so only over https, as on Den, and on
   the machine itself, so the form does not work elsewhere.
