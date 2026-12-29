@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/task"
 )
 
 func TestStatusShowsOnlyCountsAtTheTimeOfTheRead(t *testing.T) {
@@ -74,7 +75,7 @@ func TestStatusCountsTheEarlierPlanRetry(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	later := timestamppb.New(now.Add(time.Hour))
 	earlier := timestamppb.New(now.Add(time.Minute))
-	item := &taskv1.Task{State: taskv1.State_STATE_READY, NotBefore: earlier, WaitingFor: "private explanation",
+	item := &taskv1.Task{State: taskv1.State_STATE_READY, NotBefore: later, WaitingFor: "private explanation",
 		Attempts: []*taskv1.Attempt{
 			{Quota: "private plan", EndedAt: timestamppb.New(now), PlanRetryAt: later},
 			{Quota: "another plan", EndedAt: timestamppb.New(now), PlanRetryAt: earlier, Explanation: "private reason"},
@@ -84,5 +85,10 @@ func TestStatusCountsTheEarlierPlanRetry(t *testing.T) {
 	}
 	if label, retry := statusLabel(item, earlier.AsTime()); label != "ready" || !retry.IsZero() {
 		t.Fatalf("at retry: %q, %s", label, retry)
+	}
+	item.Attempts = item.Attempts[:1]
+	item.Attempts[0].PlanRetryAt = timestamppb.New(task.IncompatibleUntil())
+	if label, retry := statusLabel(item, now); label != "needs another plan" || !retry.IsZero() {
+		t.Fatalf("unsupported: %q, %s", label, retry)
 	}
 }

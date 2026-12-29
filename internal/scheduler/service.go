@@ -238,7 +238,10 @@ func (s *Service) Answer(ctx context.Context, req *connect.Request[taskv1.Answer
 func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
 	contracts, versions := []string{}, []int32{}
 	texts := []string{req.Msg.Worker}
-	offers := slices.Clone(req.Msg.Offers)
+	offers := slices.DeleteFunc(slices.Clone(req.Msg.Offers), func(o *taskv1.Offer) bool {
+		return len(s.routes[o.GetContract()]) > 0 && slices.Contains(s.disabled, o.Quota)
+	})
+	ordinary := len(offers)
 	for _, offer := range req.Msg.Registrations {
 		if plans := s.routes[offer.GetContract()]; len(plans) > 0 && !slices.Contains(s.disabled, offer.Quota) {
 			offers = append(offers, offer)
@@ -265,8 +268,8 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		WHERE state=$1 AND NOT human AND CASE WHEN routed AND plan_wait IS NOT NULL
             THEN coalesce((plan_wait ->> quota)::timestamptz <= clock_timestamp(), true)
             ELSE coalesce(not_before <= clock_timestamp(), true) END
-		ORDER BY routed, position, number`,
-		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas)
+		ORDER BY (number > $6), position, number`,
+		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas, ordinary)
 	type candidate struct {
 		ID    string
 		Offer int // Counted from 1.

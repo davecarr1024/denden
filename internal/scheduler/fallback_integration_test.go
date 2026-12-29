@@ -152,6 +152,11 @@ func TestSchedulingCanBeDisabledWithoutDroppingCustomPlans(t *testing.T) {
 	})
 	s.submit("a", tt.Study("first").Cap(1000))
 	s.registered("", writer("codex-plan"))
+	s.claim("", writer("codex-plan"))
+	s.submit("review", tt.Look("review"))
+	review := offer(look)
+	review.Quota = "codex-plan"
+	s.finish(s.registered("review", writer("claude-plan"), review), note("reviewed"))
 	s.finish(s.registered("a", writer("custom")), quotaPause())
 	s.registered("", writer("claude-plan"))
 }

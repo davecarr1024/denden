@@ -62,10 +62,17 @@ func statusLabel(t *taskv1.Task, now time.Time) (string, time.Time) {
 			return "waiting for person", time.Time{}
 		case t.MonthlyHeldMicrodollars > 0 || t.UnaffordableMicrodollars > 0:
 			return "budget", time.Time{}
+		case task.PlanWindow(t):
+			at := task.FirstPlanRetry(t)
+			if at.IsZero() {
+				return "needs another plan", time.Time{}
+			}
+			if !at.After(now) {
+				return "ready", time.Time{}
+			}
+			return "plan wait", at
 		case t.NotBefore != nil && t.NotBefore.AsTime().After(now):
 			switch {
-			case task.PlanWindow(t):
-				return "plan wait", t.NotBefore.AsTime()
 			case t.WaitingFor == "the Claude usage limit to reset":
 				return "Claude quota", t.NotBefore.AsTime()
 			case t.WaitingFor == "the Codex usage limit to reset", strings.HasPrefix(t.WaitingFor, "the ChatGPT plan to refresh, because Denden stops at "):

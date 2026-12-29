@@ -99,7 +99,10 @@ func TestBothPlansWaitAndRecoverIndependently(t *testing.T) {
 	s.Refused(task.Conflict, "waiting for").ClaimOnQuota("job", 10, firstPlan)
 	s.Advance(time.Nanosecond)
 	s.Refused(task.Conflict, "waiting for").Do(other)
-	s.ClaimOnQuota("job", 10, firstPlan)
+	s.Refused(task.Conflict, "waiting for").ClaimOnQuota("job", 10, firstPlan)
+	first := otherClaim(s)
+	first.Offer.Quota, first.Offer.MaxMicrodollars = firstPlan, 10
+	s.Do(first)
 	s.Do(holdPlan(s, time.Hour))
 	s.Advance(30*time.Minute - time.Nanosecond)
 	s.Refused(task.Conflict, "waiting for").Do(other)
@@ -157,8 +160,9 @@ func TestAnyRoutedPlanCanGoFirstAndKeepItsOwnDeadline(t *testing.T) {
 	s.Do(first)
 	s.Do(holdPlan(s, time.Minute))
 	job = s.Task("job")
-	if !job.NotBefore.AsTime().Equal(s.Now().Add(time.Minute)) || !task.PlanWindow(job) {
-		t.Fatalf("expected earlier plan retry, got %v", job.NotBefore)
+	if !job.NotBefore.AsTime().Equal(s.Now().Add(time.Hour)) || !task.PlanWindow(job) ||
+		!task.FirstPlanRetry(job).Equal(s.Now().Add(time.Minute)) {
+		t.Fatalf("expected latest global delay and earlier plan retry, got %v", job.NotBefore)
 	}
 	third := otherClaim(s)
 	third.Offer.Quota = "third"
@@ -169,6 +173,8 @@ func TestAnyRoutedPlanCanGoFirstAndKeepItsOwnDeadline(t *testing.T) {
 	s.Refused(task.Conflict, "waiting for").Do(third)
 	s.Advance(time.Minute)
 	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
+	s.Refused(task.Conflict, "waiting for").Do(first)
+	s.Advance(59 * time.Minute)
 	s.Do(first)
 }
 
@@ -183,4 +189,31 @@ func TestAnAttemptWithoutAPlanCanOnlyPostponeTheWholeTask(t *testing.T) {
 		t.Fatalf("unexpected plan waits: %v", waits)
 	}
 	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
+}
+
+func TestIncompatiblePlanDoesNotChargeAgainOrBlockAnotherPlan(t *testing.T) {
+	t.Parallel()
+	s := monthly(t, 0)
+	s.Do(otherClaim(s))
+	hold := holdPlan(s, time.Hour)
+	hold.Request.GetPostpone().QuotaLimited = false
+	hold.Request.GetPostpone().Incompatible = true
+	s.Do(hold)
+	job := s.Task("job")
+	if !task.PlanWindow(job) || !task.FirstPlanRetry(job).IsZero() ||
+		!job.NotBefore.AsTime().Equal(s.Now().Add(time.Hour)) {
+		t.Fatal("incompatible plan must leave a finite delay for older servers")
+	}
+	first := otherClaim(s)
+	first.Offer.Quota, first.Offer.MaxMicrodollars = firstPlan, 10
+	s.Do(first)
+	s.Do(holdPlan(s, 5*time.Minute))
+	job = s.Task("job")
+	if !job.NotBefore.AsTime().Equal(s.Now().Add(5*time.Minute)) ||
+		!task.FirstPlanRetry(job).Equal(job.NotBefore.AsTime()) {
+		t.Fatal("the real retry should be visible")
+	}
+	s.Advance(24 * time.Hour)
+	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
+	s.ClaimOnQuota("job", 10, firstPlan).Return(tt.Note("done"))
 }

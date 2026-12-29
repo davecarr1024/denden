@@ -233,4 +233,6 @@ message Postponement {
   bool quota_limited = 3;
   // This implementation lacks the required material or plan capacity.
   bool unavailable = 4;
+  // This plan cannot complete the pinned input even after its quota resets.
+  bool incompatible = 5;
 }

@@ -70,7 +70,9 @@ func planWaits(t *taskv1.Task) string {
 	waits := task.PlanWaits(t)
 	var parts []string
 	for _, plan := range slices.Sorted(maps.Keys(waits)) {
-		if at := waits[plan]; !at.Before(t.NotBefore.AsTime()) {
+		if at := waits[plan]; at.Equal(task.IncompatibleUntil()) {
+			parts = append(parts, plan+" unsupported for this task")
+		} else if at.After(t.Attempts[len(t.Attempts)-1].EndedAt.AsTime()) {
 			parts = append(parts, plan+" retry from "+at.Format(time.RFC3339Nano))
 		}
 	}

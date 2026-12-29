@@ -132,6 +132,8 @@ type Postponement struct {
 	QuotaLimited bool
 	// Unavailable means this implementation lacks the material or capacity.
 	Unavailable bool
+	// Incompatible means the same material cannot fulfill the request.
+	Incompatible bool
 }
 
 func (p *Postponement) Error() string {
@@ -182,7 +184,7 @@ func finishError(err error) *taskv1.FinishRequest {
 	if errors.As(err, &postponement) {
 		return &taskv1.FinishRequest{Result: &taskv1.FinishRequest_Postpone{Postpone: &taskv1.Postponement{
 			Delay: durationpb.New(postponement.Delay), WaitingFor: text(postponement.WaitingFor),
-			QuotaLimited: postponement.QuotaLimited, Unavailable: postponement.Unavailable,
+			QuotaLimited: postponement.QuotaLimited, Unavailable: postponement.Unavailable, Incompatible: postponement.Incompatible,
 		}}}
 	}
 	var failure *Failure

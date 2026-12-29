@@ -1418,7 +1418,9 @@ type Postponement struct {
 	// The provider confirmed a quota refusal. A diagnostic alone never suffices.
 	QuotaLimited bool `protobuf:"varint,3,opt,name=quota_limited,json=quotaLimited,proto3" json:"quota_limited,omitempty"`
 	// This implementation lacks the required material or plan capacity.
-	Unavailable   bool `protobuf:"varint,4,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
+	Unavailable bool `protobuf:"varint,4,opt,name=unavailable,proto3" json:"unavailable,omitempty"`
+	// This plan cannot complete the pinned input even after its quota resets.
+	Incompatible  bool `protobuf:"varint,5,opt,name=incompatible,proto3" json:"incompatible,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1477,6 +1479,13 @@ func (x *Postponement) GetQuotaLimited() bool {
 func (x *Postponement) GetUnavailable() bool {
 	if x != nil {
 		return x.Unavailable
+	}
+	return false
+}
+
+func (x *Postponement) GetIncompatible() bool {
+	if x != nil {
+		return x.Incompatible
 	}
 	return false
 }
@@ -1583,13 +1592,14 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\rretry_because\x18\x05 \x01(\tH\x00R\fretryBecause\x12:\n" +
 	"\bpostpone\x18\x06 \x01(\v2\x1c.denden.task.v1.PostponementH\x00R\bpostpone\x12\x16\n" +
 	"\x06models\x18\a \x03(\tR\x06modelsB\b\n" +
-	"\x06result\"\xa7\x01\n" +
+	"\x06result\"\xcb\x01\n" +
 	"\fPostponement\x12/\n" +
 	"\x05delay\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x05delay\x12\x1f\n" +
 	"\vwaiting_for\x18\x02 \x01(\tR\n" +
 	"waitingFor\x12#\n" +
 	"\rquota_limited\x18\x03 \x01(\bR\fquotaLimited\x12 \n" +
-	"\vunavailable\x18\x04 \x01(\bR\vunavailable*\xa7\x01\n" +
+	"\vunavailable\x18\x04 \x01(\bR\vunavailable\x12\"\n" +
+	"\fincompatible\x18\x05 \x01(\bR\fincompatible*\xa7\x01\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSTATE_BLOCKED\x10\x01\x12\x0f\n" +

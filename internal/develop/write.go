@@ -329,7 +329,7 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspace, head string,
 	request *changev1.ChangeRequest, prompt string, facts map[string]any, generator *workspace.Generator, rules workspace.Rules,
 ) (said, []byte, error) {
-	unavailable := &work.Postponement{Delay: time.Hour, WaitingFor: "an editor with the full repository", Unavailable: true}
+	unavailable := &work.Postponement{Delay: time.Hour, WaitingFor: "an editor with the full repository", Incompatible: true}
 	shown, err := material(ctx, files, head, request, facts)
 	facts["files"], facts["commit"] = shown, head
 	input := question(answerInstructions+prompt, facts)
@@ -361,6 +361,8 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		}
 		return allow(c)
 	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
 	diff, err := files.Replace(ctx, edits, generator, rules)
 	return answer, diff, err
 }
