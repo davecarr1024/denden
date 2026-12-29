@@ -13,7 +13,17 @@ retrospectives so far.
 development session.** I set priorities, answer questions and approve what
 needs my decision. Denden must be able to take over from there, including
 planning, repair, review, delivery, documentation and recovery. This remains
-open. Two things matter equally.
+open.
+
+**What the sessions had to do to get here defines what is required.** Everything that they
+did to build Denden, up to that point, has to be something that Denden does. That is more
+than writing changes. It is also what keeps a project on track: checking its invariants,
+keeping its rules and its design in Knowledge, reviewing the design and whether the work
+still fits the goal, holding retrospectives, and improving the plan from what they find.
+[The table below](#what-sessions-still-do) lists what is left, and the history of this
+repository is the test that nothing is missing from it.
+
+Two things matter equally.
 
 1. **Doing the work.** Follow every request over a declared period spanning
    multiple releases and ordinary interruptions. Include failures, abandoned
@@ -79,11 +89,12 @@ This is what is left to build, in the order of how much each part takes off a se
 | 6 | Keeps this plan and the design true after a change lands | The change itself, since 2 can then land those files, or a request of its own | After 2 |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
 | 8 | Tells me what happened and what needs me | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
-| 9 | Writes the [retrospectives](#finishing-a-milestone) | A request of its own, from the records of the requests | Open |
+| 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
 | 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which | Open. It needs 1 |
 | 12 | Changes what no request can open today: `scripts/`, `internal/testkit/`, the workflow, `compose.yaml`, and the README | The same writers. A request may open such a file, and [the approval path](v2.md#settling-a-decision) decides about it like any other | After 2 |
-| 13 | Knows what was decided and learned, and why | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | Documents are stored. Decisions and lessons are not |
+| 13 | Knows what was decided and learned, and why | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | Documents and one invariant are stored. Decisions and lessons are not |
+| 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the invariants, the design, and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is open |
 
 Rows 1 to 4 turn this plan into a stream of work without a session. The rest makes each
 request smoother. A session that has to do something for Denden says which row it was, in the
@@ -104,7 +115,7 @@ decided by the scheduler, [never by a worker](v2.md#falling-back).
 The goal is shown by a stretch in which no session does anything for Denden. It starts when all
 of this is true:
 
-- Rows 1 to 4, 7, 8, and 12 are in use on Den, and each has done its job at least once on real
+- Rows 1 to 4, 6 to 9, and 12 to 14 are in use on Den, and each has done its job at least once on real
   work, with the record to show it.
 - Work goes on when either plan is used up.
 - An upgrade that fails goes back by itself, and Den says so.
