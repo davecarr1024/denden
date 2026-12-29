@@ -36,6 +36,35 @@ For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
 
+### Claude And Codex Are Interchangeable
+
+This comes first, because every other step is paid from these two plans. Any task that one of
+them does, the other can do. The [scheduler chooses](design.md#choosing-an-implementation) from
+how much of each plan is left under its ceiling and when it resets. Today the ChatGPT plan has
+far more room, so Codex should get most of the work. When a plan runs out, work falls back to
+the other instead of stopping, by the [rules for fallbacks](v2.md#falling-back). What still
+keeps the two apart, in this order:
+
+1. **Codex cannot add a file.** So it cannot add a test where none is, which nearly all of
+   Denden's recent changes did. It may add files where the request may write, under the rules
+   that already hold for Claude's.
+2. **Codex cannot look around.** It sees only files that the request names, whole. It keeps
+   answering without tools, but one answer may be to ask for more: a search, or files by
+   name, a bounded number of times and within the cap. The lookup is a task of its own, done
+   by a program, and so is the next question. No worker runs that loop inside itself.
+3. **The scheduler does not weigh what is left of each plan.** With equal bids it prefers
+   Claude. It should compare the readings of both plans, and record why it chose.
+4. **Only Codex drafts proposals,** and only the worker's setting says who reviews. Every
+   contract that asks a model gets an implementation of both.
+5. **Two providers review each change,** so one that is used up holds up landing. For an
+   [ordinary change](design.md#landing-ordinary-changes), a second and independent review by
+   Codex may stand in while Claude is out. Every other change waits for both.
+
+*Proof:* the same set of past requests is given to each of them alone, and the share that ends
+in a passed check is close. Then one real request is refused by the plan of the first and
+finished by the other, and its task shows both attempts and why each was chosen. An ordinary
+change lands while Claude is out, and its record names the review that stood in.
+
 ### What Sessions Still Do
 
 This is what is left to build, in the order of how much each part takes off a session:
@@ -65,6 +94,10 @@ interventions already sorted.
 Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
 taken out again. What only a later step needs comes with that step. What the next step would
 replace is not built.
+
+**Every step keeps the two planes apart.** Workers stay small, atomic, and interchangeable.
+What runs next, who runs it, and what happens when a plan is used up is said by contracts and
+decided by the scheduler, [never by a worker](v2.md#falling-back).
 
 ### The Proof Run
 
@@ -97,29 +130,6 @@ row, is repaired as a missing feature, and starts the seven days again.
 
 Seven days and five releases are a first guess. The retrospective after the run says whether
 they were enough.
-
-### Claude And Codex Are Interchangeable
-
-Any task that one of them does, the other can do, so that work goes on when one plan is used
-up, and goes to the cheaper one otherwise. Both offer the same contracts for writing, fixing,
-and reviewing, and the [scheduler chooses](design.md#choosing-an-implementation). What still
-keeps them apart, in this order:
-
-1. **Codex cannot add a file.** So it cannot add a test where none is, which nearly all of
-   Denden's recent changes did. It may add files where the request may write, under the rules
-   that already hold for Claude's.
-2. **Codex cannot look around.** It sees only files that the request names, whole. It keeps
-   answering without tools, but one answer may be to ask for more: a search, or files by
-   name, a bounded number of times and within its share of the cap. A program looks them up.
-3. **Only Codex drafts proposals,** and only the worker's setting says who reviews. Every
-   contract that asks a model gets an implementation of both.
-4. **Two providers still review each change,** so one that is used up holds up landing.
-   Writing goes on meanwhile. Whether a second model of the same provider may stand in
-   is for [the standards of approval](v2.md#settling-a-decision), and not before.
-
-*Proof:* the same set of past requests is given to each of them alone, and the share that ends
-in a passed check is close. Then one real request is refused by the plan of the first and
-finished by the other, and its task shows both attempts.
 
 ### Den Stays Reachable
 
