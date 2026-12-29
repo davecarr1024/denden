@@ -207,7 +207,7 @@ func TestAnAnswerCanAddFiles(t *testing.T) {
 func TestTheWriterReadsGuidesWithoutOfferingThemForEdits(t *testing.T) {
 	t.Parallel()
 	hub := githubtest.New(t, map[string]string{
-		"AGENTS.md": "guide", "README.md": "read me", "docs/design.md": "design",
+		"AGENTS.md": "guide", "README.md": "read me", "docs/decisions.md": "decided", "docs/design.md": "design",
 		"docs/roadmap.md": "roadmap", "docs/old.md": "old",
 	})
 	req := namedRequest(hub.Base)
@@ -221,8 +221,8 @@ func TestTheWriterReadsGuidesWithoutOfferingThemForEdits(t *testing.T) {
 	}
 	for _, want := range []string{
 		`"files":{"docs/old.md":"old"}`,
-		`"guides":{"AGENTS.md":"guide","README.md":"read me","docs/design.md":"design","docs/roadmap.md":"roadmap"}`,
-		"Read AGENTS.md, README.md, docs/design.md and docs/roadmap.md",
+		`"guides":{"AGENTS.md":"guide","README.md":"read me","docs/decisions.md":"decided","docs/design.md":"design","docs/roadmap.md":"roadmap"}`,
+		"Read AGENTS.md, README.md, docs/decisions.md, docs/design.md and docs/roadmap.md",
 	} {
 		if !strings.Contains(a.question, want) {
 			t.Errorf("missing %s: %s", want, a.question)

@@ -62,7 +62,7 @@ answer.
 the Codex worker can answer a question with replacement files. It has no
 editing tools. The question lists the files of the commit, without `gen/`, and includes
 complete those that the request or its permissions name by path, those of a patch under
-repair, and the agent guide, README, design and roadmap where present. A repair includes
+repair, and the agent guide, README, decisions, design and roadmap where present. A repair includes
 the earlier patch, check log and findings. At most 32 named files fit, and the question
 and answer each have a limit of 512 KiB. A named file that does not fit defers the
 attempt without asking a model. An answer reporting insufficient material also defers it,

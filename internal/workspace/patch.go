@@ -134,7 +134,7 @@ func checkPath(name string) error {
 	case len(name) > longest,
 		slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return len(part) > longestPart }):
 		return &Refusal{Reason: "a path is too long"}
-	case name == "." || !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
+	case name == "." || strings.ContainsRune(name, 0) || !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
 		return &Refusal{name, "is not a path inside a repository"}
 	}
 	return nil
@@ -454,6 +454,9 @@ func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]
 		case b.mode != regularMode && b.mode != programMode:
 			return nil, &Refusal{Path: name, Reason: "replacement needs a regular file"}
 		}
+	}
+	if len(added) == 0 {
+		return nil, nil
 	}
 	if len(all) > w.limits.files {
 		return nil, &Refusal{Reason: "the new files are too many"}

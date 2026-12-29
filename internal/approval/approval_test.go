@@ -20,6 +20,7 @@ func TestWhatHoldsStandards(t *testing.T) {
 		strings.Replace(good, "None", strings.Repeat("x", 201), 1): false,
 		"":          false,
 		good + good: false,
+		strings.Replace(good, `"step": "rule"`, `"step": "person", "step": "rule"`, 1):      false,
 		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "robot"}]}`:  false,
 		`{"landing": {"by": "denden"}, "approval": [{"step": "rule", "files": ["docs/"]}]}`: false,
 		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule"}]}`:   false,

@@ -4,11 +4,10 @@
 package approval
 
 import (
-	"encoding/json"
-	"errors"
-	"io"
 	"slices"
 	"strings"
+
+	"github.com/go-json-experiment/json"
 
 	"github.com/davecarr1024/denden/internal/workspace"
 )
@@ -65,11 +64,9 @@ type Policy struct {
 // Parse reports whether the text holds standards. It does not say what is wrong,
 // because whatever it is would be repeated in a task.
 func Parse(text string) (s Standards, valid bool) {
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&s)
-	_, after := decoder.Token()
-	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person") &&
+	// A name that is there twice is refused too, because the later value would win.
+	err := json.Unmarshal([]byte(text), &s, json.RejectUnknownMembers(true))
+	return s, err == nil && (s.Landing.By == "denden" || s.Landing.By == "person") &&
 		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
 			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0
 		})

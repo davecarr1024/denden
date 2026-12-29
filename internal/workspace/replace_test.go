@@ -33,7 +33,7 @@ func TestReplaceRefusesOtherNamesBeforeOpeningThem(t *testing.T) {
 	t.Parallel()
 	o := newOrigin(t)
 	base := o.commit(map[string]string{"docs/x": "safe", linkMode + " docs/link": "x"})
-	for _, name := range []string{"docs/link", "docs/link/below", "docs/x/below", "Docs/X", "docs/.git/config", "docs/../docs/x", "../outside", "/absolute", "."} {
+	for _, name := range []string{"docs/link", "docs/link/below", "docs/x/below", "Docs/X", "docs/.git/config", "docs/../docs/x", "../outside", "/absolute", ".", "docs/a\x00b"} {
 		_, err := o.open(base, base).Replace(t.Context(), map[string]string{name: "bad"}, nil, Rules{Allow: anything})
 		if refusal := (*Refusal)(nil); !errors.As(err, &refusal) {
 			t.Errorf("%s: %v", name, err)
