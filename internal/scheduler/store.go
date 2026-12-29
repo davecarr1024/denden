@@ -26,11 +26,10 @@ import (
 // commands on the same tree take turns, whichever server handles them, and
 // everything the command causes is saved together or not at all.
 //
-// A refused command returns a *task.Refusal. If the task rules refuse it,
-// earlier changes such as an expired lease are saved. Without any, even a
-// new tree's row is rolled back. A conflicting open question is refused by
-// PostgreSQL at insert, rolling back the whole command. The next command
-// or the watcher will discover any expired lease again.
+// A refused command returns a *task.Refusal. Earlier changes such as expired
+// leases are saved. A conflicting open question rolls back only its insert,
+// so other time-based changes in the tree remain durable. Without changes,
+// even a new tree's row is rolled back.
 func (s *Service) change(ctx context.Context, root string, command task.Command, seen *monthSeen) (*task.Tree, error) {
 	var tree *task.Tree
 	var refusal error
@@ -98,8 +97,15 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 		if refusal != nil && !slices.ContainsFunc(tree.Tasks(), func(t *taskv1.Task) bool { return !bytes.Equal(encode(t), before[t.Id]) }) {
 			return refusal
 		}
-		if err := saveTasks(ctx, tx, root, tree, before); err != nil {
+		collided, err := saveTasks(ctx, tx, root, tree, before)
+		if err != nil {
 			return err
+		}
+		if collided != "" {
+			refusal = &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
+			transitions = slices.DeleteFunc(transitions, func(transition *taskv1.Transition) bool {
+				return transition.Task == collided
+			})
 		}
 		if err := saveTransitions(ctx, tx, root, transitions); err != nil {
 			return err
@@ -161,7 +167,8 @@ func committedSince(ctx context.Context, tx pgx.Tx, but string, since time.Time)
 	return task.CommittedSince(tasks, since), nil
 }
 
-func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, before map[string][]byte) error {
+func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, before map[string][]byte) (string, error) {
+	var collided string
 	for _, t := range tree.Tasks() {
 		record, stalled := encode(t), tree.Stalled(t)
 		if bytes.Equal(record, before[t.Id]) && !stalled {
@@ -170,6 +177,11 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
 		// Only submission supplies an open key. Keep it through an update
 		// even on a server that does not know this version of the contract.
 		key := tree.OpenKey(t.Id)
+		if key != "" {
+			if _, err := tx.Exec(ctx, "SAVEPOINT open_question"); err != nil {
+				return "", fmt.Errorf("save open-question savepoint: %w", err)
+			}
+		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait, open_key)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))
@@ -180,12 +192,24 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
 		if err != nil {
 			var pg *pgconn.PgError
 			if key != "" && errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "tasks_one_open_question" {
-				return &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
+				if _, rollbackErr := tx.Exec(ctx, "ROLLBACK TO SAVEPOINT open_question"); rollbackErr != nil {
+					return "", fmt.Errorf("recover open-question conflict: %w", rollbackErr)
+				}
+				if _, releaseErr := tx.Exec(ctx, "RELEASE SAVEPOINT open_question"); releaseErr != nil {
+					return "", fmt.Errorf("release open-question savepoint: %w", releaseErr)
+				}
+				collided = t.Id
+				continue
 			}
-			return fmt.Errorf("save task %s: %w", t.Id, err)
+			return "", fmt.Errorf("save task %s: %w", t.Id, err)
+		}
+		if key != "" {
+			if _, err := tx.Exec(ctx, "RELEASE SAVEPOINT open_question"); err != nil {
+				return "", fmt.Errorf("release open-question savepoint: %w", err)
+			}
 		}
 	}
-	return nil
+	return collided, nil
 }
 
 func saveTransitions(ctx context.Context, tx pgx.Tx, root string, transitions []*taskv1.Transition) error {

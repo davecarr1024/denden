@@ -89,6 +89,42 @@ func TestOnlyOneOpenQuestionAcrossTrees(t *testing.T) {
 	left.submitChild(owner, "finally", ask)
 }
 
+func TestOpenQuestionConflictKeepsExpiredSibling(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left, right = approvals(left), approvals(right)
+	ask := question("owner/project", strings.Repeat("a", 40))
+
+	left.submit("alpha", tt.Study("first"))
+	firstOwner := left.claim("alpha", offer(study))
+	left.submitChild(firstOwner, "approve", ask)
+
+	left.submit("beta", tt.Study("second"))
+	owner := left.claim("beta", offer(study))
+	left.submitChild(owner, "expiring", tt.Study("sibling"))
+	short := left.hasty()
+	short.Service = scheduler.NewService(short.pool, short.logs.Logger(), scheduler.Options{
+		Human: func(name string) bool { return name == decision.Approve.Name },
+	})
+	short.claim("beta/expiring", offer(study))
+
+	_, err := right.trySubmit(ask.Request("approve", owner))
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "open question") {
+		t.Fatalf("duplicate question gave %v, want an open-question conflict", err)
+	}
+
+	got := right.get("beta/expiring")
+	if got.State != tt.Ready || len(got.Attempts) != 1 || got.Attempts[0].State != taskv1.AttemptState_ATTEMPT_STATE_EXPIRED {
+		t.Fatalf("expired sibling was not saved: state=%s attempts=%v", got.State, got.Attempts)
+	}
+	var count int
+	if err := right.pool.QueryRow(t.Context(), "SELECT count(*) FROM tasks WHERE id = $1", "beta/approve").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("colliding question rows = %d, %v, want none", count, err)
+	}
+	left.expectHistory("beta", "beta blocked", "beta ready", "beta running",
+		"beta/expiring blocked", "beta/expiring ready", "beta/expiring running", "beta/expiring ready")
+}
+
 func TestAnExclusiveQuestionNeedsAnOwnerAndCompleteInput(t *testing.T) {
 	t.Parallel()
 	left, right := start(t)
