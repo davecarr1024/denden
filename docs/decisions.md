@@ -17,8 +17,11 @@ UTC. How it works is in the document that it links to.
 | --- | --- |
 | Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design and invariants in Knowledge, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
 | The proof is a week and at least five releases in which no session does anything for Denden. | 2026-12-29 |
+| Several sessions, of Claude and of Codex, may develop Denden side by side until then. They agree on GitHub who does what. | 2026-12-29 |
+| The architecture is a [hierarchy](v2.md#from-knowledge-to-work): policy goes down, and costs, abilities, and results come up. It is adopted now, in small additions to work that has a use already. A rewrite, a split into services, and a general planner wait until Denden is bootstrapped, and Denden then does that work. | 2026-12-29 |
+| What each attempt used and led to is measured first, even while the rest is simple, because it cannot be recorded later. What a provider does not report stays unknown. | 2026-12-29 |
 | The order is: Codex and the choice between models, one plan, alerts on the phone, then approvals, planning, Knowledge of the project, and upgrades without a stop. Each of the last four works from end to end before the next begins. | 2026-12-29 |
-| Denden is bootstrapped when no session is needed to run its development. | 2026-12-28 |
+| Denden is bootstrapped when it works dependably with me and without a development agent. My requests, judgment, and approvals are part of its normal work. | 2026-12-29 |
 | Bootstrapping comes first, and being able to look inside comes second. | 2026-12-28 |
 | Low cost of models and machines is a main goal, through planning and scaling. | 2026-12-28 |
 
