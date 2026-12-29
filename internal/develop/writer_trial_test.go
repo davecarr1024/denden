@@ -14,17 +14,16 @@ import (
 
 func TestBoundedWriterDistinguishesMissingMaterialFromOversizedAnswer(t *testing.T) {
 	t.Parallel()
-	root, base, _ := repository(t)
+	hub := githubtest.New(t, map[string]string{
+		"docs/old.md":              "old\n",
+		"internal/other/source.go": "package other\n\nfunc Needed() {}\n",
+	})
+	request := namedRequest(hub.Base)
+	request.Repository.Name = githubtest.Name
 
 	t.Run("missing source waits for the full repository editor", func(t *testing.T) {
-		hub := githubtest.New(t, map[string]string{
-			"docs/old.md":              "old\n",
-			"internal/other/source.go": "package other\n\nfunc Needed() {}\n",
-		})
 		a := &answerer{answer: `{"title":"Need source","explanation":"I need internal/other/source.go to finish this change.","edits":null}`}
 		w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
-		request := namedRequest(hub.Base)
-		request.Repository.Name = githubtest.Name
 		reason := waiting(t, w, request, 25)
 		if !strings.Contains(reason, "full repository") || !strings.Contains(reason, "internal/other/source.go") {
 			t.Fatalf("wait = %q", reason)
@@ -39,17 +38,18 @@ func TestBoundedWriterDistinguishesMissingMaterialFromOversizedAnswer(t *testing
 		prefix := `{"title":"At limit","explanation":"PRIVATE-ANSWER-MARKER"`
 		suffix := `,"edits":[{"path":"docs/old.md","contents":"small edit"}]}`
 		atLimit := prefix + strings.Repeat(" ", limit-len(prefix)-len(suffix)) + suffix
-		if len(atLimit) != limit {
-			t.Fatalf("control answer is %d bytes, want %d", len(atLimit), limit)
-		}
-		w := develop.Writer{Answerer: &answerer{answer: atLimit}, LocalRepositories: root}
-		if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: namedRequest(base)}); err != nil {
+		w := develop.Writer{Answerer: &answerer{answer: atLimit}, LocalRepositories: hub.Repositories}
+		in := &changev1.WriteChangeRequest{Request: request}
+		if _, _, err := run(t, w, develop.WriteChange, in); err != nil {
 			t.Fatalf("valid answer at limit: %v", err)
 		}
 
-		a := &answerer{answer: prefix + strings.Repeat(" ", limit-len(prefix)-len(suffix)+1) + suffix}
-		w = develop.Writer{Answerer: a, LocalRepositories: root}
-		task, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: namedRequest(base)})
+		// Keep the extra byte inside JSON; decoding drops trailing whitespace.
+		overLimit := atLimit[:len(atLimit)-1] + " " + atLimit[len(atLimit)-1:]
+		a := &answerer{answer: overLimit}
+		w = develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+		in = &changev1.WriteChangeRequest{Request: request}
+		task, _, err := run(t, w, develop.WriteChange, in)
 		var failure *work.Failure
 		if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED {
 			t.Fatalf("oversized answer error = %v", err)

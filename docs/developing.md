@@ -136,14 +136,11 @@ use a subscription nor resume the live phone request.
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
 
-The offline regression in `internal/develop/writer_trial_test.go` exercises the
-bounded writer with scripted answers: missing source material waits for the full
-repository editor, while an answer over 512 KiB fails without exposing its
-contents and keeps its reported usage. A valid edit exactly at the limit is the
-control. These tests make no model calls. Public PR [#140](https://github.com/davecarr1024/denden/pull/140)
-records two earlier handoffs for missing package material: `ask-8178692946`,
+The offline regression in `internal/develop/writer_trial_test.go` uses scripted
+answers. Missing source material postpones work for an editor with the full
+repository. A 512 KiB answer is accepted; one byte over fails without exposing
+its contents and keeps its reported usage. PR [#140](https://github.com/davecarr1024/denden/pull/140)
+records two earlier postponements for missing package material: `ask-8178692946`,
 pinned at `f825781cc31a49ae1f91f2eecdc9f8097bcb0736`, and `ask-8179672043`, pinned
-at `b7a1e2ecc46a8c119a8ffb098f4799dfc40ae296`. Both targeted
-`internal/develop/develop.go` and `internal/develop/develop_test.go`. The public
-record supports those as missing-material cases; it does not expose a historical
-oversized-answer case, so the size boundary uses a synthetic answer.
+at `b7a1e2ecc46a8c119a8ffb098f4799dfc40ae296`. The size-boundary answer is
+synthetic; the public record has no historical oversized-answer case.
