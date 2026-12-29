@@ -59,7 +59,8 @@ type approving struct {
 	want     string
 }
 
-// Several cases share one change, because reviewing one takes a while. Only the last lands it.
+// Some cases share one change, because reviewing one takes a while. More than these few would
+// take longer than a test may wait on a busy machine. Only the last lands it.
 func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 	t.Parallel()
 	const none = "no answer of the owner about this change is recorded for the work that asks"
@@ -82,15 +83,19 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 		"no yes": {
 			{key: "no", answer: said(&decisionv1.Response{Choice: decision.No, Text: "Too\nearly."}), want: "the owner did not say yes. Too early."},
 			{key: "not-now", answer: said(&decisionv1.Response{Defer: true}), want: "the owner did not say yes."},
+		},
+		"no yes of the owner": {
 			{key: "other-keys", alter: func(q *decisionv1.ApproveRequest) {
 				q.Owner.Keys = [][]byte{passkeytest.New(t).Public(), mine.Public()}
 			}, want: "the owner's passkeys have changed since"},
 			{key: "no-question", approved: "round/next/review", want: none},
 			{key: "elsewhere", approved: "other/approve", want: none},
 		},
-		"a yes": {
+		"a yes to something else": {
 			{key: "another-change", alter: func(q *decisionv1.ApproveRequest) { q.Subject.Digest = []byte("other") }, want: "the change is no longer the one that the owner approved"},
 			{key: "other-work", alter: func(q *decisionv1.ApproveRequest) { q.Subject.Request = "earlier" }, want: "the change is no longer the one that the owner approved"},
+		},
+		"a yes": {
 			{key: "misled", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Title = "Fix a typo" }, want: "the owner was shown something else than this change"},
 			{key: "less-told", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Sections = nil }, want: "the change needs something else than when the owner approved it"},
 			{key: "unchecked", lies: unsigned, want: "the owner's signature does not count"},
