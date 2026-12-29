@@ -44,9 +44,10 @@ version cannot switch that review to a different rule.
    `denden task ID` with that name to inspect attempts, waits and the
    resulting Knowledge ref. The commit is the full observed main SHA and
    the version is the one observed before starting, zero for a missing item.
-   If a successful task refers to a missing item, the observer checks again
+   If the same commit has a successful version-zero task but no item, the observer checks again
    in case the task just finished. A second miss raises a database consistency
-   warning. Investigate the database before attempting recovery.
+   warning. This check cannot detect loss after every later task. Restore
+   tasks and Knowledge together and verify their refs before restarting.
 3. Each attempt has two minutes. The worker verifies the pin against main,
    checks the old revision is an ancestor, and reproduces the old value from
    Git. It reads the new files by commit and checks main again before writing.

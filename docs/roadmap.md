@@ -27,6 +27,8 @@ open. Two things matter equally.
    that the next review uses the right versions. [Track the sources and
    remaining gaps](bootstrap-knowledge.md).
 
+See the [worked alignment review](alignment.md) for a pinned baseline and a way to split the next review.
+
 Compare the live period with the development history from a pinned revision.
 Use the whole range and also a recent range. Include protected changes,
 scheduler and contract changes, upgrades, testing, documentation and recovery.
