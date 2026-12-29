@@ -246,8 +246,8 @@ func (c Submit) apply(s *step) error {
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
-	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= maxDepth {
-		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, maxDepth)
+	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
+		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
 	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
 	s.tree.tasks[task.Id] = task

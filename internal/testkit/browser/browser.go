@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
 )
@@ -144,6 +145,22 @@ func (b *Tab) Follow(selector string) {
 func (b *Tab) Press(key string) {
 	b.t.Helper()
 	run(b, chromedp.KeyEvent(key))
+}
+
+// AddPasskeys gives the browser a place that makes passkeys, and uses them without asking.
+func (b *Tab) AddPasskeys() {
+	b.t.Helper()
+	if _, err := chromedp.Call(b.ctx, webauthn.Enable, webauthn.EnableParams{}); err != nil {
+		b.t.Fatalf("permit passkeys: %v", err)
+	}
+	if _, err := chromedp.Call(b.ctx, webauthn.AddVirtualAuthenticator, webauthn.AddVirtualAuthenticatorParams{
+		Options: &webauthn.VirtualAuthenticatorOptions{
+			Protocol: webauthn.AuthenticatorProtocolCtap2, Transport: webauthn.AuthenticatorTransportInternal,
+			HasResidentKey: true, HasUserVerification: true, IsUserVerified: true, AutomaticPresenceSimulation: true,
+		},
+	}); err != nil {
+		b.t.Fatalf("add passkeys: %v", err)
+	}
 }
 
 // ReduceMotion makes the browser say that its user wants less motion.

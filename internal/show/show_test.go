@@ -95,4 +95,10 @@ func TestABriefCanBeReadAtATerminal(t *testing.T) {
 	if got := show.Value(value); got != want {
 		t.Errorf("got %q", got)
 	}
+	if value, err = anypb.New(&decisionv1.ApproveRequest{Brief: brief}); err != nil {
+		t.Fatal(err)
+	}
+	if got := show.Value(value); got != want+"\n\nOnly the owner can say yes, on the page of this decision." {
+		t.Errorf("got %q", got)
+	}
 }

@@ -14,6 +14,8 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/davecarr1024/denden/internal/config"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
@@ -45,7 +47,7 @@ func publishing(t *testing.T) office {
 func publishingTo(t *testing.T, files map[string]string) office {
 	t.Helper()
 	hub := githubtest.New(t, files)
-	o := office{Office: worktest.Real(t, time.Minute), t: t, hub: hub, skip: &atomic.Int64{}}
+	o := office{Office: worktest.Real(t, time.Minute, map[string]string{config.HumanContracts: decision.Approve.Name}), t: t, hub: hub, skip: &atomic.Int64{}}
 	o.first = o.Worker("publisher", publish.Publisher{
 		Hub: hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: func() time.Time { return time.Now().Add(o.later()) },
 	}.Implementations()...).Start()

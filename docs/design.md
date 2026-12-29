@@ -726,8 +726,7 @@ counts as unknown. `ProjectFindings` keeps every defect and adds a blocking
 finding for fail or unknown. Ordinary landing also requires the matching pass
 for this change and version. Changes to `internal/project/` require a person.
 
-This changes the meaning of `ReviewChange` and `LandChange`. Both now use
-version 2. Upgrade preflight refuses to proceed with unfinished older tasks, including any
+This changed the meaning of `ReviewChange` and `LandChange`, which got new versions for it. Upgrade preflight refuses to proceed with unfinished older tasks, including any
 ready or running parent that could resubmit an older child. Keep the old
 workers available to drain those tasks, then retry preflight. For projects with a configured invariant, a completed
 v1 review cannot authorize v2 landing.
@@ -753,7 +752,7 @@ A publisher is a worker of its own, started with `denden publisher`. It alone ho
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
 workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
-Its five publishing contracts are listed below.
+Its publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all
@@ -772,7 +771,10 @@ Its five publishing contracts are listed below.
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit. The pull request says who reviewed
   the head and what they found, as the server has it on record, or that nobody did.
-- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes).
+- `AskOwner` makes the question that [the owner](#the-owners-approval) has to answer before a
+  change may land, if there is one.
+- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
+  of one that the owner approved.
 
 It refuses a patch whose added lines or words, as they came or as they would be
 published, look like a key or token. It pushes
@@ -784,9 +786,10 @@ who may bypass that rule. Check branches are kept.
 `NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
 all of this holds for exactly the opened head:
 
-- **A rule may approve it.** `.denden/project.json` says who lands, `denden` or `person`,
+- **Who may approve it has.** `.denden/project.json` says who lands, `denden` or `person`,
   and holds the [standards of approval](#standards-of-approval). Everything that the change
-  does has to need no more than the lowest step.
+  does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
+  approved it.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
@@ -813,14 +816,17 @@ one of the reasons, so the others show what Denden would have done.
 
 A project says in `.denden/project.json` who has to approve what. Each policy names an
 effect, the files whose change can have it, and the lowest step that may approve it: a
-`rule`, a `model`, a `stronger model`, or a `person`. If several policies name a file, or a
+`rule`, a `model`, a `stronger model`, a `person`, or the `owner`. A higher step may say yes to
+whatever a lower one may. If several policies name a file, or a
 change touches several files, the highest step counts. The file is read at the commit that
 the change is based on, so no change brings its own, and Denden's writer cannot touch it.
 
 - **What nobody assigned goes to a person,** so a new folder does too. A project without
   valid standards has a person land everything.
 - **Below that is a floor in the code** (`internal/approval`), which no setting lowers. The
-  rules of approval and what enforces them, logins, secrets, what confines a program, and
+  standards, that floor, and `docs/decisions.md`, which is
+  reserved for what the owner has decided, need the owner.
+  What else holds the rules of approval, what enforces them, logins, secrets, what confines a program, and
   limits on spending need a person. So do migrations, because a trigger in the database
   keeps the monthly budget. Contracts, stored data, the page for decisions, and the
   documents that say what is planned and how landing works need at least a stronger model.
@@ -832,8 +838,55 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 [Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
 a rule all the same: they describe what is built and may change with it.
 
-**Only the rule is built.** What needs a higher step waits as an open pull request, and the
-reasons name the step and the effect.
+**The rule and the owner are built.** What needs a step in between waits as an open pull
+request, and the reasons name the step and the effect.
+
+#### The Owner's Approval
+
+Some changes only the project's owner may approve. `NextStep` gives a head that passed the
+check and both reviews to `AskOwner`, which reads the standards and returns a question if
+the owner's yes is all that is missing: `main` has not moved away, and GitHub's check passed
+each time that it ran. `Approve` puts it on [the page for
+decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
+and there is no pull request yet.
+
+- **A yes is signed.** The standards hold the address of the pages and the public keys of
+  the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
+  that the page shows: the title, the summary, and a hash of the whole question. The server
+  refuses a yes without a valid signature (`internal/passkey`). Every other answer needs none,
+  because it permits nothing.
+- **It is checked again where it counts.** `LandChange` looks the answer up in the same work,
+  verifies the signature itself, and takes the keys from the standards on `main`, never from
+  the question. It makes the question again from the records and compares all of it, so a
+  yes to a question that told something else about the change does not count.
+- **It is for one change in one request.** The question holds a hash of the request, the
+  title, the explanation, and the patch. A newer `main` does not alter that, as long as the
+  lines in and around the change stay the same, but the new head is checked and reviewed
+  again. Line numbers do not count, so the same lines at a like place would pass. Anything
+  else needs another request.
+- **It permits what the page listed.** If the standards on a newer `main` ask for something
+  else for this change, or name another key, the yes no longer counts and the question is put
+  again. Cancelling the request takes a yes back, until the change lands.
+- **It covers the whole change,** also what a person or a model could have approved. The page
+  lists all of it.
+- **A yes has no conditions.** Words can only go with another answer, and the pull request then
+  waits with them as a reason. *Not now* asks again, at the end of the list, for as long as the
+  tree of tasks has room.
+
+The owner makes a passkey on `/passkey`. Its public key is not sent anywhere: it goes into
+`.denden/project.json` by hand, in a change that Denden cannot make. Until then, what is left
+to the owner waits as an open pull request.
+
+Every script and style sheet runs on this page too, so all of them and the frame of the pages
+need at least a stronger model. **What this does not guard against:** the Go code and the
+other templates of the pages need only a rule, and could still show a question wrongly to
+have it signed. Only the two reviews and the check would see that.
+
+**A question that waits can hold up an upgrade.** Its request stays unfinished until the owner
+answers. If a new version of Denden no longer knows a contract that the request still needs,
+such as `NextStep`, the upgrade's preflight refuses. Then the question has to be answered, or its
+request cancelled, first. And a version that words the question otherwise does not take a yes
+to the old words: the change then waits as a pull request.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
@@ -956,14 +1009,14 @@ or answer in a person's name. Only the two reviews and the check would see that.
   a page of the same origin sent it. Browsers say so only over https, as on Den, and on
   the machine itself, so the form does not work elsewhere.
 
-**Who may answer: whoever reaches the server.** No sign-in tells a person from a program.
+**Who may answer: whoever reaches the server,** except for a yes that is left to [the
+owner](#the-owners-approval). No sign-in tells a person from a program.
 For Den that is every device in its Tailscale network, whoever has a shell on its
 machine, and each of its workers, because answering needs no secret. The programs of the
 models are given no way to do it: Claude Code gets only tools for files, and Codex only
 answers. But nothing would stop a worker that is taken over, or a program that breaks out
 of its limits, from saying yes, and the record would not show it. It only says that the
-answer came from a page. Until [passkeys](roadmap.md#milestone-5-my-approval-and-landing) prove
-who approved, a yes therefore must not open more than whoever reaches the server has
+answer came from a page. Without a signature, a yes therefore must not open more than whoever reaches the server has
 already. It does not: they can ask for the same changes, with a higher cap, without any
 proposal.
 

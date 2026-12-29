@@ -124,7 +124,9 @@ func newDen(t *testing.T) *den {
 	d := &den{t: t, pool: dbtest.New(t), push: &service{}, logs: &servertest.Logs{}}
 	review := tt.Review("x").Request("x", nil).Contract
 	d.tasks = scheduler.NewService(d.pool, d.logs.Logger(), scheduler.Options{
-		Lease: time.Hour, Human: func(name string) bool { return name == decision.Decide.Name || name == review },
+		Lease: time.Hour, Human: func(name string) bool {
+			return name == decision.Decide.Name || name == decision.Approve.Name || name == review
+		},
 	})
 	return d
 }
@@ -361,6 +363,23 @@ func TestEachWaitingDecisionIsAlertedOnceAndLeadsToItsOwnPage(t *testing.T) {
 	d.must(d.pool.QueryRow(t.Context(), "SELECT sealed FROM push_subscriptions").Scan(&stored))
 	if strings.Contains(string(stored), "fcm.googleapis.com") || strings.Contains(string(stored), b64.EncodeToString(p.auth)) {
 		t.Error("the subscription is stored as it is")
+	}
+}
+
+func TestTheOwnersQuestionsAreAlertedToo(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	alerts := d.alerts()
+	d.publicKey(alerts)
+	d.enrol(alerts, "one")
+	brief := &decisionv1.Brief{Title: "A change", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}}}
+	for id, question := range map[string]*decisionv1.ApproveRequest{"whole": {Brief: brief}, "empty": {}} {
+		_, err := d.tasks.Submit(t.Context(), connect.NewRequest(tt.Any(decision.Approve.Name, question).Request(id, nil)))
+		d.must(err)
+	}
+	d.round(alerts)
+	if n := len(d.push.received()); n != 1 {
+		t.Errorf("%d alerts were sent, want one for the question that has a brief", n)
 	}
 }
 

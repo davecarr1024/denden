@@ -1,0 +1,200 @@
+package develop_test
+
+import (
+	"cmp"
+	"strings"
+	"testing"
+	"testing/synctest"
+
+	"google.golang.org/protobuf/proto"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
+	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/work"
+)
+
+func asksOwner(key passkeytest.Key) *decisionv1.ApproveRequest {
+	return &decisionv1.ApproveRequest{
+		Brief: &decisionv1.Brief{Title: "Do it", Summary: "Because.", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}, {Key: decision.No, Label: "No"}}},
+		Owner: &decisionv1.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}},
+	}
+}
+
+func TestWhatIsLeftToTheOwnerGoesOnWithTheirAnswer(t *testing.T) {
+	later := &decisionv1.Approval{Response: &decisionv1.Response{Defer: true}}
+	no := &decisionv1.Approval{Response: &decisionv1.Response{Choice: decision.No}}
+	for name, test := range map[string]struct {
+		// first is the first question, if it is not that of the first step.
+		first string
+		// then is the second question, if it is not the same one put off.
+		then     string
+		askAgain bool
+		newer    func(*changev1.Patch) (*changev1.Patch, error)
+		// answers come before a yes. Nil is that yes.
+		answers  []*decisionv1.Approval
+		head     string
+		approved string
+		reviews  int32
+	}{
+		"yes":                   {answers: []*decisionv1.Approval{nil}, head: "d1", approved: "change/next/approve", reviews: 1},
+		"no":                    {answers: []*decisionv1.Approval{no}, head: "d1", approved: "change/next/approve", reviews: 1},
+		"not now, and then yes": {answers: []*decisionv1.Approval{later, nil}, head: "d1", approved: "change/next/answered/approve", reviews: 1},
+		// A change that is always put off waits for a person like any other in the end.
+		"never": {
+			answers: []*decisionv1.Approval{later, later, later, later, later, later, later, later, later}, head: "d1", reviews: 1,
+			approved: "change/next/answered/answered/answered/answered/answered/answered/answered/answered/approve",
+		},
+		"no, and main has moved meanwhile": {
+			newer: moving("", "", "c3"), answers: []*decisionv1.Approval{no}, head: "d1", approved: "change/next/approve", reviews: 1,
+		},
+		"yes, and main has moved a third time": {
+			first: "change/next/next/next/approve", newer: moving("c1", "c2", "c4"), answers: []*decisionv1.Approval{nil}, head: "c4", approved: "change/next/next/next/approve", reviews: 2,
+		},
+		"yes, and yes again for a main that changes what it permits": {
+			first: "change/next/approve", then: "change/next/answered/next/next/approve", newer: moving("", "", "c3"), askAgain: true,
+			answers: []*decisionv1.Approval{nil, nil}, head: "c3", approved: "change/next/answered/next/next/approve", reviews: 2,
+		},
+		"yes, and main has moved meanwhile": {
+			newer: moving("", "", "c3"), answers: []*decisionv1.Approval{nil}, head: "c3", approved: "change/next/approve", reviews: 2,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				key := passkeytest.New(t)
+				var landed *changev1.LandChangeRequest
+				s := &team{good: "d1 c1 c2 c3 c4", newer: test.newer, question: asksOwner(key), askAgain: test.askAgain, land: func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+					landed = in
+					return &changev1.Landing{Commit: in.PullRequest.Head.Repository.Commit}, nil
+				}}
+				w := o.Worker("w", s.implementations()...).Start()
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+				id := cmp.Or(test.first, "change/next/approve")
+				for i, answer := range test.answers {
+					if i == 0 { // Nothing stays alive while the owner thinks.
+						o.Until(id, "waiting", func(t *taskv1.Task) bool { return t.State == taskv1.State_STATE_READY })
+						w.Stop()
+						w.Wait()
+						w = o.Worker("next", s.implementations()...)
+					}
+					if err := o.Answer(id, decision.Approve.Version, func(t *taskv1.Task) proto.Message {
+						question := &decisionv1.ApproveRequest{}
+						if err := t.CompleteInput.UnmarshalTo(question); err != nil || answer != nil {
+							return answer
+						}
+						return key.Yes(question)
+					}); err != nil {
+						t.Fatal(err)
+					}
+					if i == 0 {
+						w.Start()
+					}
+					id = cmp.Or(test.then, id[:len(id)-len("/approve")]+"/answered/approve")
+				}
+				got, err := worktest.Await(o, asked)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Landing.GetCommit() != full(test.head) || got.Rounds != 1 || landed.GetApproved() != test.approved {
+					t.Errorf("it ended with %v, approved by %q, want %s and %q", got, landed.GetApproved(), test.head, test.approved)
+				}
+				if s.reviews.Load() != test.reviews || s.opens.Load() != 1 {
+					t.Errorf("there were %d reviews and %d pull requests, want %d and 1", s.reviews.Load(), s.opens.Load(), test.reviews)
+				}
+			})
+		})
+	}
+}
+
+func TestAQuestionThatCannotBeMadeLosesNoChange(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		s := &team{good: "d1", question: &decisionv1.ApproveRequest{}}
+		o.Worker("w", s.implementations()...).Start()
+		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+		if err != nil || got.GetPullRequest() == nil || s.lands.Load() != 1 {
+			t.Errorf("it ended with %v, %v, want an open pull request", got, err)
+		}
+	})
+}
+
+func TestARequestCancelledAfterTheYesDoesNotLand(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		key := passkeytest.New(t)
+		s := &team{good: "d1", question: asksOwner(key)}
+		w := o.Worker("w", s.implementations()...).Start()
+		asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+		if err := o.Answer("change/next/approve", decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+			w.Stop()
+			w.Wait()
+			question := &decisionv1.ApproveRequest{}
+			if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+				t.Error(err)
+			}
+			return key.Yes(question)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		o.Cancel("change")
+		o.Worker("next", s.implementations()...).Start()
+		if got, err := worktest.Await(o, asked); err == nil || s.lands.Load() != 0 || s.opens.Load() != 0 {
+			t.Errorf("it ended with %v, %v after %d landings", got, err, s.lands.Load())
+		}
+		synctest.Wait()
+		if s.lands.Load() != 0 {
+			t.Error("a cancelled request landed")
+		}
+	})
+}
+
+// A repair that failed before the owner was asked is still reported after the answer.
+func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
+	for asks, newer := range map[string]func(*changev1.Patch) (*changev1.Patch, error){
+		"change/next/approve":      nil,
+		"change/next/next/approve": moving("", "c2"), // Main moved after the repair.
+	} {
+		t.Run(asks, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				key := passkeytest.New(t)
+				o.Worker("w", (&team{
+					good: "d1 c2", newer: newer, question: asksOwner(key), fix: func(string) string { return "" },
+					review: func(string) ([]*reviewv1.Finding, error) {
+						return []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "docs/a.md", Problem: "slow"}}, nil
+					},
+				}).implementations()...).Start()
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+				if err := o.Answer(asks, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+					question := &decisionv1.ApproveRequest{}
+					if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+						t.Error(err)
+					}
+					return key.Yes(question)
+				}); err != nil {
+					t.Fatal(err)
+				}
+				if got, err := worktest.Await(o, asked); err != nil || !strings.HasSuffix(got.GetRepairFailed(), "refused") || got.GetRounds() != 2 {
+					t.Errorf("it ended with %v, %v, want the failed repair of round 2", got, err)
+				}
+			})
+		})
+	}
+}
+
+func TestAnAnswerNeedsItsStep(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		o.Worker("w", (&team{}).implementations()...).Start()
+		for name, in := range map[string]*changev1.AnsweredRequest{"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}}} {
+			id, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, name, develop.Answered, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := worktest.Await(o, id); err == nil || !strings.Contains(err.Error(), "needs the step") {
+				t.Errorf("it ended with %v, %v", got, err)
+			}
+		}
+	})
+}

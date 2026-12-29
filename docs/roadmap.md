@@ -198,6 +198,8 @@ minutes that one takes, and there can be two an hour. In this order:
      data, so a migration may only add.
    - *Proof:* answers sent all through an upgrade are each recorded once, no page fails, and
      a new version that does not get ready changes nothing.
+   A question that waits for days must not hold one up either, as [it can
+   today](design.md#the-owners-approval).
 3. **A short stop remains** for a change to the data that both versions cannot use. The page
    says that Den is being upgraded, instead of only failing, and nothing that I typed is lost.
 
@@ -642,6 +644,12 @@ request left nothing to verify, and another answer or port was refused. Still to
 computer. If they fail, this milestone changes. Synced passkeys may approve changes
 for now.
 
+*Built:* a change of Denden's own that only I may approve
+[waits for my signed yes](design.md#the-owners-approval) and then lands. My public key is not in
+the standards yet, so this has not run on Den. Adding it is a change of its own, which
+says which of the proofs below are still open, and changes the rule in `AGENTS.md` about who
+lands what.
+
 **Result:** [approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
 [copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
@@ -659,7 +667,8 @@ one repository.
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
   unknown or replaced key. A second open question for a head is refused.
-- **Landing refused:** no approval; another head or base; a blocking finding not
+- **Landing refused:** no approval; another change (the same change on a newer `main` is
+  checked and reviewed again, and keeps its approval); a blocking finding not
   judged wrong; no pull request; a failed check; a moved `main`; no copy off the
   machine; a second attempt after a recorded one that names another approval; and
   an unsigned change that removes these checks.
