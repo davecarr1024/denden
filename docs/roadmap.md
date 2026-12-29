@@ -64,10 +64,6 @@ Step 6 begins with the pieces, then the reviews of invariants, design, and goal 
 what starts them, then retrospectives, and last the settings, once Knowledge refuses a write
 that nobody approved.
 
-**Later, after approvals:** A button on [For you](watching.md#phone-alerts) could send a
-test alert to this device alone, clearly marked as a test. A [real decision](watching.md#acceptance-on-a-phone)
-already showed that alerts arrive, so the button can wait.
-
 Steps 4 to 7 are finished one after another, each as a slice that works from end to end on
 Den, before the next one begins. Several half-built systems help nobody, and quota that is left
 over is no reason to start one. What guards authorization and checks stays as it is meanwhile.
@@ -124,7 +120,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
 | 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. [One idea](v2.md#pieces-from-documents) for that takes no model. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
-| 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts work on my phone. Reports are open |
+| 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | [One alert arrived on the phone](watching.md#acceptance-on-a-phone). The full phone trial and reports are open |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
 | 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | Open. It needs 1 |
