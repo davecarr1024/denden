@@ -77,8 +77,7 @@ main.addEventListener("submit", async (event) => {
   if (!form.matches('form[action="/decide"]') || !status || !event.submitter) return;
   event.preventDefault();
   if (sending) return;
-  const body = new URLSearchParams(new FormData(form));
-  body.append(event.submitter.name, event.submitter.value);
+  const body = new URLSearchParams(new FormData(form, event.submitter));
   const check = form.querySelector("#check-answer");
   const controls = form.querySelectorAll("button, textarea");
   sending = true;
@@ -91,7 +90,15 @@ main.addEventListener("submit", async (event) => {
       method: "POST", mode: "same-origin", body, signal: AbortSignal.timeout(15000),
     });
     if (answer.ok && answer.redirected && new URL(answer.url).pathname === "/for-you") {
-      location.assign("/for-you");
+      // Use the confirmed page. A second navigation could itself fail.
+      const next = new DOMParser().parseFromString(await answer.text(), "text/html");
+      if (!next.querySelector("nav") || !next.querySelector("main #open") || !next.getElementById("read")) throw new Error();
+      history.replaceState(null, "", "/for-you");
+      hidings++; // Ignore an outstanding read of the decision.
+      sending = false;
+      document.querySelector("nav").replaceWith(next.querySelector("nav"));
+      display(next, Date.now(), true);
+      window.scrollTo(0, 0);
       return;
     }
     if (!answer.ok) problem = " (HTTP " + answer.status + ")";
@@ -103,6 +110,22 @@ main.addEventListener("submit", async (event) => {
   status.textContent = "Could not confirm your answer" + problem + ". Check the decision before trying again.";
   check.hidden = false;
 });
+
+function display(next, asked, confirmed = false) {
+  const html = next.querySelector("main").innerHTML;
+  const read = next.getElementById("read").innerHTML;
+  if (!confirmed && html !== shown && keepDraft()) {
+    old(true);
+    document.getElementById("old").textContent = "These facts are old. Your draft is still here.";
+  } else {
+    if (html !== shown) replace(html);
+    document.title = title = next.title;
+    document.getElementById("read").innerHTML = read;
+    localize();
+    current = asked;
+    old(false);
+  }
+}
 
 async function refresh() {
   clearTimeout(timer);
@@ -121,18 +144,7 @@ async function refresh() {
       old(true);
       pause = 0;
     } else {
-      const html = next.querySelector("main").innerHTML;
-      const read = next.getElementById("read").innerHTML;
-      if (html !== shown && keepDraft()) {
-        old(true);
-      } else {
-        if (html !== shown) replace(html);
-        document.title = title = next.title;
-        document.getElementById("read").innerHTML = read;
-        localize();
-        current = asked;
-        old(false);
-      }
+      display(next, asked);
     }
   } catch {
     old(true);

@@ -3,10 +3,7 @@
 package pages_test
 
 import (
-	"io"
 	"net/http"
-	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 
 	"github.com/davecarr1024/denden/internal/testkit/browser"
@@ -30,27 +27,11 @@ func expectDraft(t *testing.T, tab *browser.Tab) {
 	}
 }
 
-// The error page has the same landmarks as a real page. It must never replace
-// a form, even if the request started before the person typed anything.
-func rateLimited(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "text/html")
-	w.WriteHeader(http.StatusTooManyRequests)
-	_, _ = io.WriteString(w, `<p id="read"></p><main>Too many requests</main>`)
-}
-
 func TestDecisionDraftSurvivesARefresh(t *testing.T) {
 	t.Parallel()
 	s := asked(t, "ask")
-	var reads atomic.Int32
-	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/decision" && reads.Add(1) == 2 {
-			rateLimited(w)
-			return
-		}
-		s.Config.Handler.ServeHTTP(w, r)
-	}))
-	t.Cleanup(proxy.Close)
-	tab := browser.Open(t, proxy.URL+"/decision?id=ask")
+	url, _ := browser.Interrupted(t, s.Config.Handler, "/decision", 2)
+	tab := browser.Open(t, url+"/decision?id=ask")
 	tab.Wait(`!document.body.classList.contains("old")`)
 	browser.Eval[any](tab, writeDraft)
 	tab.Wait(`document.body.classList.contains("old")`)
@@ -60,8 +41,7 @@ func TestDecisionDraftSurvivesARefresh(t *testing.T) {
 	if got := s.post("same-origin", "id=ask&choice=no"); got != http.StatusSeeOther {
 		t.Fatalf("answer in another tab returned %d", got)
 	}
-	tab.Wait(`document.querySelector('#check-answer[target="_blank"]')?.checkVisibility() &&
-		performance.getEntriesByType("resource").filter(r => r.initiatorType === "fetch" && r.name === location.href).length >= 2`)
+	tab.Wait(`document.querySelector('#check-answer[target="_blank"]')?.checkVisibility()`)
 	expectDraft(t, tab)
 }
 
@@ -70,20 +50,8 @@ func TestDecisionDraftSurvivesRateLimits(t *testing.T) {
 		t.Run(failedPath, func(t *testing.T) {
 			t.Parallel()
 			s := asked(t, "ask")
-			var posts atomic.Int32
-			var refused atomic.Bool
-			proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.Method == http.MethodPost && r.URL.Path == "/decide" {
-					posts.Add(1)
-				}
-				if r.URL.Path == failedPath && !refused.Swap(true) {
-					rateLimited(w)
-					return
-				}
-				s.Config.Handler.ServeHTTP(w, r)
-			}))
-			t.Cleanup(proxy.Close)
-			tab := browser.Open(t, proxy.URL+"/decision?id=ask")
+			url, posts := browser.Interrupted(t, s.Config.Handler, failedPath, 1)
+			tab := browser.Open(t, url+"/decision?id=ask")
 			browser.Eval[any](tab, writeDraft)
 			browser.Eval[any](tab, `(() => {
 				const yes = document.querySelector('[value="yes"]');
@@ -94,21 +62,25 @@ func TestDecisionDraftSurvivesRateLimits(t *testing.T) {
 				document.querySelector('#check-answer[target="_blank"]')?.href === location.href`)
 			// Allow another refresh to see the accepted answer if it was only
 			// the follow-up GET that failed. No refresh may send another POST.
-			browser.Eval[any](tab, "window.failedAt = performance.now()")
-			tab.Wait(`performance.getEntriesByType("resource").some(r =>
-				r.initiatorType === "fetch" && r.name === location.href && r.startTime > window.failedAt)`)
+			tab.NextRead()
 			expectDraft(t, tab)
-			if got := posts.Load(); got != 1 {
+			if got := posts(); got != 1 {
 				t.Fatalf("a double click and refresh made %d submissions", got)
 			}
 			if got := s.response("ask"); (got.Choice == "yes") != (failedPath == "/for-you") {
 				t.Fatalf("unexpected answer after refusal: %v", got)
 			}
 
+			if failedPath == "/for-you" {
+				return // Already answered. Do not submit again.
+			}
 			tab.Follow(`[value="yes"]`)
-			tab.Wait(`location.pathname === "/for-you"`)
-			if got := s.response("ask"); posts.Load() != 2 || got.Choice != "yes" || got.Text != "Only by day & on weekends." {
-				t.Errorf("after retry got %v with %d posts", got, posts.Load())
+			tab.Wait(`location.pathname === "/for-you" && !!document.getElementById("open")`)
+			if browser.Eval[string](tab, "performance.getEntriesByType('navigation')[0].name") != url+"/decision?id=ask" {
+				t.Fatal("navigated a second time after the redirect")
+			}
+			if got := s.response("ask"); posts() != 2 || got.Choice != "yes" || got.Text != "Only by day & on weekends." {
+				t.Errorf("after retry got %v with %d posts", got, posts())
 			}
 		})
 	}
