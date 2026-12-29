@@ -147,7 +147,7 @@ func TestOneCompleteEditionFromMainAndNoOtherFiles(t *testing.T) {
 	if records.put.Replaces != 1 || records.latest.Source.Revision != hub.Base || proto.Equal(first.Value, records.latest.Value) {
 		t.Errorf("missing update: %v", records.put)
 	}
-	for _, line := range []string{"missing", "behind main", "recorded"} {
+	for _, line := range []string{"missing", "newer main", "recorded"} {
 		if !strings.Contains(lines.String(), line) {
 			t.Errorf("missing %s: %s", line, lines.String())
 		}
@@ -236,6 +236,18 @@ func TestRacesAndReadFailuresLeaveKnowledgeAlone(t *testing.T) {
 	run(&answers{latest: old}, hub.Repositories, errConflict)
 }
 
+// afterFirstRead models a worker completing between the two observer reads.
+type afterFirstRead struct {
+	*answers
+	next *answers
+}
+
+func (a *afterFirstRead) GetVersion(ctx context.Context, req *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
+	first := a.answers
+	a.answers = a.next
+	return first.GetVersion(ctx, req)
+}
+
 type monitorTasks struct {
 	taskv1connect.TaskServiceClient
 	task              *taskv1.Task
@@ -274,7 +286,7 @@ func TestTheObserverNeverRunsAnAttempt(t *testing.T) {
 	}
 }
 
-func TestRestoringAnItemWhoseTaskAlreadySucceeded(t *testing.T) {
+func TestMissingDocumentsAfterASuccessAreReported(t *testing.T) {
 	t.Parallel()
 	head := strings.Repeat("a", 40)
 	result, err := anypb.New(&reviewv1.ReconcileDocumentsResponse{Ref: &knowledgev1.Ref{Item: documents, Version: 1}})
@@ -283,8 +295,16 @@ func TestRestoringAnItemWhoseTaskAlreadySucceeded(t *testing.T) {
 	}
 	var key string
 	m := monitorTasks{task: &taskv1.Task{Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: result}}}, submitted: &key}
-	if err := requestDocuments(t.Context(), &answers{}, m, head); err != nil || key != "docs-"+head+"-restore" {
-		t.Errorf("restore task %q: %v", key, err)
+	if err := requestDocuments(t.Context(), &answers{}, m, head); !errors.Is(err, errInconsistent) || key != "" {
+		t.Errorf("unexpected task %q or missing consistency warning: %v", key, err)
+	}
+	complete := &answers{latest: &knowledgev1.Version{Ref: &knowledgev1.Ref{Item: documents, Version: 1}}}
+	if err := requestDocuments(t.Context(), &afterFirstRead{&answers{}, complete}, m, head); err != nil || key != "" {
+		t.Errorf("completion between reads: %q, %v", key, err)
+	}
+	failed := &answers{readErr: errors.New("connection lost")}
+	if err := requestDocuments(t.Context(), &afterFirstRead{&answers{}, failed}, m, head); !errors.Is(err, errUnavailable) || key != "" {
+		t.Errorf("failed second read: %q, %v", key, err)
 	}
 }
 

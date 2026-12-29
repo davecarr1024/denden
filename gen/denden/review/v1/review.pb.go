@@ -786,7 +786,7 @@ const file_denden_review_v1_review_proto_rawDesc = "" +
 	"RANK_MINOR\x10\x032\xdb\x04\n" +
 	"\rReviewService\x12]\n" +
 	"\fReviewChange\x12%.denden.review.v1.ReviewChangeRequest\x1a\x1a.denden.review.v1.Findings\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12`\n" +
+	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12`\n" +
 	"\rPrepareReview\x12&.denden.review.v1.PrepareReviewRequest\x1a\x1a.denden.review.v1.Material\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12Z\n" +
 	"\vFindDefects\x12$.denden.review.v1.FindDefectsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12j\n" +
 	"\x13FindSimplifications\x12,.denden.review.v1.FindSimplificationsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12^\n" +

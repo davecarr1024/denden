@@ -3,6 +3,7 @@ package review
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -19,9 +20,10 @@ func sample() *reviewv1.FindProjectDefectsRequest {
 	const name = "davecarr1024/denden"
 	return &reviewv1.FindProjectDefectsRequest{
 		Material: &reviewv1.Material{
-			Change: &reviewv1.Change{Repository: name, Base: "base", Head: "head"},
-			Files:  []*reviewv1.File{{Path: "workflow.go", Text: "return work.HandOff(step, err)"}},
-			Rules:  []*reviewv1.File{{Path: "AGENTS.md", Text: "The old rules"}},
+			Change:  &reviewv1.Change{Repository: name, Base: "base", Head: "head"},
+			Commits: []*reviewv1.Commit{{Id: "head"}},
+			Files:   []*reviewv1.File{{Path: "workflow.go", Text: "return work.HandOff(step, err)"}},
+			Rules:   []*reviewv1.File{{Path: "AGENTS.md", Text: "The old rules"}},
 		},
 		Invariant: project.Definition(), Ref: project.Composition(name),
 	}
@@ -109,12 +111,14 @@ func TestInvariantReadCannotUseLatestOrMissingKnowledge(t *testing.T) {
 		err error
 	}{
 		{&knowledgev1.Ref{Item: "a"}, nil},
-		{sample().Ref, errors.New("not there")},
+		{&knowledgev1.Ref{Item: "private-item", Version: 1}, errors.New("private-address")},
 		{sample().Ref, nil},
 	} {
 		r := Repositories{Knowledge: noInvariant{err: input.err}}
 		if _, err := r.readInvariant(t.Context(), nil, &reviewv1.ReadInvariantRequest{Ref: input.ref}); err == nil {
 			t.Error("read an unavailable or unpinned rule")
+		} else if strings.Contains(err.Error(), "private-") {
+			t.Fatal("failure exposed the item or transport error")
 		}
 	}
 }

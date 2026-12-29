@@ -818,3 +818,28 @@ func TestPreflightNamesUnfinishedTasksThatThisProgramCannotFinish(t *testing.T) 
 		t.Errorf("preflight = %v, want %q", err, want)
 	}
 }
+
+func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("job", tt.Study("rail"))
+	job := left.claim("job", offer(study))
+	left.submitChild(job, "facts", tt.Look("rail"))
+	left.finish(left.claim("job/facts", offer(look)), note("fact"))
+	left.submitChild(job, "report", tt.Draft("plain").Fill("sources", "facts"))
+	rewrite(t, left.pool, "job/facts", otherVersion)
+	check := func() {
+		t.Helper()
+		err := scheduler.Preflight(t.Context(), left.pool)
+		if want := "finish or cancel these first: job needs version 7 of " + look; err == nil || err.Error() != want {
+			t.Errorf("preflight = %v, want %q", err, want)
+		}
+	}
+	check()
+	left.finish(job, postpone(time.Nanosecond))
+	check()
+	left.finish(left.claim("job", offer(study)), handOff("report"))
+	if err := scheduler.Preflight(t.Context(), left.pool); err != nil {
+		t.Errorf("handed off parent cannot replay its finished child: %v", err)
+	}
+}

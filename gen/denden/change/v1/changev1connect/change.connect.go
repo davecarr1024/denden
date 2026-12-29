@@ -105,6 +105,7 @@ type ChangeServiceClient interface {
 	// LandChange moves main to the head of an open pull request, if the project's
 	// setting on main allows that for every file of the change and nothing else is in
 	// the way. Otherwise it leaves the pull request to a person, and says why.
+	// Version 2 requires a matching passing invariant report where configured.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -280,6 +281,7 @@ type ChangeServiceHandler interface {
 	// LandChange moves main to the head of an open pull request, if the project's
 	// setting on main allows that for every file of the change and nothing else is in
 	// the way. Otherwise it leaves the pull request to a person, and says why.
+	// Version 2 requires a matching passing invariant report where configured.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }

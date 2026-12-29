@@ -61,7 +61,7 @@ func (r Repositories) readInvariant(ctx context.Context, _ *work.Task, in *revie
 		Item: in.Ref.Item, Version: in.Ref.Version,
 	}))
 	if err != nil {
-		return none, fmt.Errorf("read project invariant %s@%d: %w", in.Ref.Item, in.Ref.Version, err)
+		return none, errors.New("cannot read the pinned project invariant")
 	}
 	v := got.Msg.Version
 	rule := &reviewv1.ProjectInvariant{}
@@ -99,7 +99,9 @@ func invariantQuestion(rule *reviewv1.ProjectInvariant) string {
 }
 
 func trusted(in *reviewv1.FindProjectDefectsRequest) bool {
-	return in.Ref != nil && proto.Equal(in.Ref, project.Composition(in.Material.GetChange().GetRepository())) &&
+	change := in.Material.GetChange()
+	return len(in.Material.GetCommits()) > 0 && change.GetBase() != change.GetHead() &&
+		in.Ref != nil && proto.Equal(in.Ref, project.Composition(change.GetRepository())) &&
 		proto.Equal(in.Invariant, project.Definition()) && len(files(in.Material)) > 0
 }
 

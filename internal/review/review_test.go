@@ -400,15 +400,15 @@ func TestARefusedStepBreaksTheAttempt(t *testing.T) {
 	project.Change.Repository = "davecarr1024/denden"
 	for name, test := range map[string]struct {
 		key      string
-		contract string
+		contract contract.Definition
 		input    proto.Message
 		usage    bool
 		want     string
 	}{
-		"plan":             {"defects", review.ReviewChange.Name, request("a", "b"), false, "refused"},
-		"invariant":        {"invariant", review.ReviewChange.Name, project, false, "refused"},
-		"project review":   {"defects", review.ReviewChange.Name, project, false, "refused"},
-		"usage of nothing": {"", review.FindDefects.Name, &reviewv1.FindDefectsRequest{}, true, "report usage"},
+		"plan":             {"defects", review.ReviewChange.Definition, request("a", "b"), false, "refused"},
+		"invariant":        {"invariant", review.ReviewChange.Definition, project, false, "refused"},
+		"project review":   {"defects", review.ReviewChange.Definition, project, false, "refused"},
+		"usage of nothing": {"", review.FindDefects.Definition, &reviewv1.FindDefectsRequest{}, true, "report usage"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -419,7 +419,7 @@ func TestARefusedStepBreaksTheAttempt(t *testing.T) {
 				t.Fatal(err)
 			}
 			if _, err := server.Tasks.Submit(t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
-				Key: "job", Contract: test.contract, ContractVersion: 1, Input: packed, CapMicrodollars: 1_000_000,
+				Key: "job", Contract: test.contract.Name, ContractVersion: test.contract.Version, Input: packed, CapMicrodollars: 1_000_000,
 			})); err != nil {
 				t.Fatal(err)
 			}

@@ -56,6 +56,7 @@ const (
 // ReviewServiceClient is a client for the denden.review.v1.ReviewService service.
 type ReviewServiceClient interface {
 	// ReviewChange reviews the commits from a base to a head once.
+	// Version 2 requires a pinned invariant assessment for configured projects.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ReviewChange(context.Context, *connect.Request[v1.ReviewChangeRequest]) (*connect.Response[v1.Findings], error)
@@ -178,6 +179,7 @@ func (c *reviewServiceClient) CombineFindings(ctx context.Context, req *connect.
 // ReviewServiceHandler is an implementation of the denden.review.v1.ReviewService service.
 type ReviewServiceHandler interface {
 	// ReviewChange reviews the commits from a base to a head once.
+	// Version 2 requires a pinned invariant assessment for configured projects.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ReviewChange(context.Context, *connect.Request[v1.ReviewChangeRequest]) (*connect.Response[v1.Findings], error)

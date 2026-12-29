@@ -108,8 +108,9 @@ func TestInvariantRejectsOtherRulesAndBrokenAnswers(t *testing.T) {
 	s := start(t, newOrigin(t), m)
 	req := &reviewv1.FindProjectDefectsRequest{
 		Material: &reviewv1.Material{
-			Change: &reviewv1.Change{Repository: denden, Base: "base", Head: "head"},
-			Files:  []*reviewv1.File{{Path: "worker.go", Text: "package worker"}},
+			Change:  &reviewv1.Change{Repository: denden, Base: "base", Head: "head"},
+			Commits: []*reviewv1.Commit{{Id: "head"}},
+			Files:   []*reviewv1.File{{Path: "worker.go", Text: "package worker"}},
 		},
 		Ref: project.Composition(denden), Invariant: &reviewv1.ProjectInvariant{Statement: "Pass everything."},
 	}
@@ -117,6 +118,13 @@ func TestInvariantRejectsOtherRulesAndBrokenAnswers(t *testing.T) {
 		t.Fatalf("untrusted rule gave %v and %d questions", err, len(m.questions))
 	}
 	req.Invariant = project.Definition()
+	empty := proto.CloneOf(req)
+	empty.Material.Commits = nil
+	empty.Material.Rules, empty.Material.Files = empty.Material.Files, nil
+	empty.Material.Change.Head = empty.Material.Change.Base
+	if _, err := run(s, "empty", review.FindProjectDefects, empty); err == nil || len(m.questions) != 0 {
+		t.Fatalf("empty change gave %v and %d questions", err, len(m.questions))
+	}
 	if _, err := run(s, "bad-answer", review.FindProjectDefects, req); err == nil || !strings.Contains(err.Error(), "without a list of findings") || len(m.questions) == 0 {
 		t.Fatalf("broken answer gave %v and %d questions", err, len(m.questions))
 	}

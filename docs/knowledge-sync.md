@@ -44,14 +44,16 @@ version cannot switch that review to a different rule.
    `denden task ID` with that name to inspect attempts, waits and the
    resulting Knowledge ref. The commit is the full observed main SHA and
    the version is the one observed before starting, zero for a missing item.
-   If the store lost an item the scheduler remembers writing, the task name
-   ends in `-restore`.
+   If a successful task refers to a missing item, the observer checks again
+   in case the task just finished. A second miss raises a database consistency
+   warning. Investigate the database before attempting recovery.
 3. Each attempt has two minutes. The worker verifies the pin against main,
    checks the old revision is an ancestor, and reproduces the old value from
    Git. It reads the new files by commit and checks main again before writing.
    The write names the exact version it replaces. A replay adds nothing.
-   A new main revision can add an edition even if its text is unchanged.
-   Polls can skip intermediate commits. Git retains that history.
+   If the documents are identical, the task records the checked commit and
+   returns the existing Knowledge ref. Its source remains the revision that
+   supplied those contents. Polls can skip commits. Git retains that history.
 4. A failed observation logs `project sync paused`. If an attempt cannot
    reach Git or Knowledge, the scheduler waits 15 minutes before another
    attempt. An outdated pin, unsafe input or conflicting edit stops that

@@ -62,11 +62,14 @@ func TestInvariantRequiredToLand(t *testing.T) {
 		"another version": func(r *reviewv1.ProjectReport) { r.Ref.Version++ },
 		"another head":    func(r *reviewv1.ProjectReport) { r.Change.Head = "c" },
 		"older reviewer":  nil,
+		"absent reviewer": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := &reviewv1.ProjectReport{Change: proto.CloneOf(change), Ref: project.Composition(repo), Verdict: reviewv1.Verdict_VERDICT_PASS,
 				File: "worker.go", Quote: "work.HandOff", Evidence: "The scheduler takes over.", Defects: &reviewv1.Findings{}}
-			if alter == nil {
+			if name == "absent reviewer" {
+				delete(tasks, "round/r/defects")
+			} else if alter == nil {
 				tasks["round/r/defects"] = done(review.FindDefects.Name, &reviewv1.FindDefectsRequest{}, &reviewv1.Findings{}, "codex/a")
 			} else {
 				alter(r)
@@ -74,6 +77,9 @@ func TestInvariantRequiredToLand(t *testing.T) {
 			}
 			reasons, err := p.unreviewed(t.Context(), &work.Task{ID: "round/land"}, commit{id: "b", source: workspace.Source{Base: "a"}},
 				&changev1.LandChangeRequest{Review: "round/r", SecondOpinion: "round/s"})
+			if name == "older reviewer" && len(reasons) != 1 {
+				t.Errorf("legacy provider did review the change: %v", reasons)
+			}
 			if err != nil || (name == "pass" && len(reasons) != 0) || (name != "pass" && !strings.Contains(strings.Join(reasons, " "), "project invariant")) {
 				t.Errorf("reasons = %v, error = %v", reasons, err)
 			}

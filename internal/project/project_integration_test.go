@@ -71,7 +71,9 @@ func TestOnlyTheSchedulerRunsReconciliationAndAnEditGetsAnotherCheck(t *testing.
 	items := knowledge.NewService(pool, log)
 	store := knowledgetest.In(t, items)
 	tasks := scheduler.NewService(pool, log, scheduler.Options{Lease: 10 * time.Second, Human: func(string) bool { return false }})
-	hub := githubtest.New(t, publicFiles())
+	files := publicFiles()
+	files["code.go"] = "package example"
+	hub := githubtest.New(t, files)
 	client := hub.Client()
 	check := func() {
 		t.Helper()
@@ -112,6 +114,17 @@ func TestOnlyTheSchedulerRunsReconciliationAndAnEditGetsAnotherCheck(t *testing.
 		t.Fatalf("attempts = %v, %v", recorded, err)
 	}
 	original := store.Get(documents, 1)
+	hub.Commit("code.go", "package changed")
+	key = "docs-" + hub.Base + "-"
+	check()
+	if unchanged, err := await("1"); err != nil || !proto.Equal(unchanged.GetRef(), original.Ref) {
+		t.Fatalf("unchanged documents: %v, %v", unchanged, err)
+	}
+	check()
+	store.ExpectVersions(documents, 1)
+	if recorded, err := get("1"); err != nil || len(recorded.Attempts) != 1 {
+		t.Fatalf("repeated code-only change = %v, %v", recorded, err)
+	}
 	store.Put(knowledgetest.Request(documents, 1, "owner edit"))
 	check()
 	var failure *work.Failure

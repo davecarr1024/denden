@@ -433,7 +433,7 @@ The following rules let workers and servers come and go.
   replaced at any time. On a stop signal, a worker claims nothing new, gives its
   current attempts a few seconds to finish, and returns the others at once.
 - **Workers connect out.** They call the scheduler to claim work, so nothing
-  needs to know a worker's address, and adding workers needs no registration.
+  needs to know a worker's address, and workers register their capabilities when they ask for work.
 - **No shared disk.** Workers fetch repositories by URL and commit, not from
   mounted folders. Values are small enough to live in PostgreSQL. Larger blobs,
   which could move to object storage, are not needed yet.
@@ -702,6 +702,12 @@ counts as unknown. `ProjectFindings` keeps every defect and adds a blocking
 finding for fail or unknown. Ordinary landing also requires the matching pass
 for this change and version. Changes to `internal/project/` require a person.
 
+This changes the meaning of `ReviewChange` and `LandChange`. Both now use
+version 2. Upgrade preflight waits for older tasks to finish, including any
+ready or running parent that could resubmit an older child. Keep the old
+workers available to drain those tasks. A completed v1 review has no
+invariant verdict and cannot authorize v2 landing.
+
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
 [proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts
 are recorded as drawing on that provider's plan, so they do not count against the
@@ -722,7 +728,8 @@ No known cases yet show what such reviews find or miss.
 A publisher is a worker of its own, started with `denden publisher`. It alone holds
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
-workflow runs. It offers five contracts:
+workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
+Its five publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all

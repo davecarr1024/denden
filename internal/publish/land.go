@@ -341,7 +341,13 @@ func (l *lookup) defects(id string, change *reviewv1.Change) (*taskv1.Task, bool
 	if ref == nil {
 		return l.succeeded(id, review.FindDefects.Name, nil), false
 	}
-	task := l.succeeded(id, review.FindProjectDefects.Name, nil)
+	task := l.task(id, review.FindProjectDefects.Name, review.FindDefects.Name)
+	if task.GetState() != taskv1.State_STATE_SUCCEEDED {
+		return nil, false
+	}
+	if task.Contract == review.FindDefects.Name {
+		return task, false
+	}
 	report := &reviewv1.ProjectReport{}
 	return task, task.GetOutcome().GetValue().UnmarshalTo(report) == nil &&
 		proto.Equal(report.Change, change) && proto.Equal(report.Ref, ref) &&
@@ -365,7 +371,7 @@ type lookup struct {
 }
 
 // task returns a task for the given contract, or nothing.
-func (l *lookup) task(id, contract string) *taskv1.Task {
+func (l *lookup) task(id string, contracts ...string) *taskv1.Task {
 	if l.err != nil || id == "" {
 		return nil
 	}
@@ -376,7 +382,7 @@ func (l *lookup) task(id, contract string) *taskv1.Task {
 		}
 		return nil
 	}
-	if task := response.Msg.Task; task.Contract == contract {
+	if task := response.Msg.Task; slices.Contains(contracts, task.GetContract()) {
 		return task
 	}
 	return nil

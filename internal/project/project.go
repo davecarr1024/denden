@@ -52,13 +52,14 @@ func Definition() *reviewv1.ProjectInvariant {
 }
 
 var (
-	errStale       = errors.New("the requested commit is no longer main")
-	errConflict    = errors.New("project knowledge differs from its source")
-	errUnavailable = errors.New("cannot read project knowledge or main")
-	errUnsafe      = errors.New("project documents are incomplete, too large or may contain a credential")
-	commit         = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	document       = regexp.MustCompile(`^(AGENTS\.md|README\.md|\.denden/project\.json|docs/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.md)$`)
-	secret         = regexp.MustCompile(credential.Pattern + `|(?i)(password|secret|token|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9_/-]+`)
+	errInconsistent = errors.New("project documents missing after a successful task, check database consistency")
+	errStale        = errors.New("the requested commit is no longer main")
+	errConflict     = errors.New("project knowledge differs from its source")
+	errUnavailable  = errors.New("cannot read project knowledge or main")
+	errUnsafe       = errors.New("project documents are incomplete, too large or may contain a credential")
+	commit          = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	document        = regexp.MustCompile(`^(AGENTS\.md|README\.md|\.denden/project\.json|docs/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.md)$`)
+	secret          = regexp.MustCompile(credential.Pattern + `|(?i)(password|secret|token|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9_/-]+`)
 )
 
 // ReconcileDocuments records one edition at a verified main commit.
@@ -113,21 +114,28 @@ func requestDocuments(ctx context.Context, items knowledgev1connect.KnowledgeSer
 		version = got.Msg.GetVersion().GetRef().GetVersion()
 	}
 	key := func(n int32) string { return "docs-" + head + "-" + strconv.Itoa(int(n)) }
-	id := key(version)
 	last, err := tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: key(max(0, version-1))}))
 	if err != nil && connect.CodeOf(err) != connect.CodeNotFound {
 		return errUnavailable
 	}
 	if err == nil && last.Msg.GetTask().GetOutcome().GetValue() != nil {
-		result := &reviewv1.ReconcileDocumentsResponse{}
 		if version == 0 {
-			// A restored scheduler can remember a write the store has lost.
-			id = "docs-" + head + "-restore"
-		} else if last.Msg.Task.Outcome.GetValue().UnmarshalTo(result) == nil && proto.Equal(result.Ref, got.Msg.Version.Ref) {
+			// The task may have finished between the two reads.
+			got, err = items.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: documents}))
+			if connect.CodeOf(err) == connect.CodeNotFound {
+				return errInconsistent
+			}
+			if err != nil {
+				return errUnavailable
+			}
+			version = got.Msg.GetVersion().GetRef().GetVersion()
+		}
+		result := &reviewv1.ReconcileDocumentsResponse{}
+		if last.Msg.Task.Outcome.GetValue().UnmarshalTo(result) == nil && proto.Equal(result.Ref, got.Msg.Version.Ref) {
 			return nil
 		}
 	}
-	_, err = work.Submit(ctx, work.Client{Tasks: tasks}, id, ReconcileDocuments, &reviewv1.ReconcileDocumentsRequest{Commit: head})
+	_, err = work.Submit(ctx, work.Client{Tasks: tasks}, key(version), ReconcileDocuments, &reviewv1.ReconcileDocumentsRequest{Commit: head})
 	if err != nil {
 		return errUnavailable
 	}
@@ -211,7 +219,7 @@ func (r reconciler) reconcile(ctx context.Context, pin string) (*knowledgev1.Ref
 			if ancestor != base {
 				return nil, errConflict
 			}
-			log.InfoContext(ctx, "project documents behind main", "version", old.GetRef().GetVersion(), "main", head)
+			log.InfoContext(ctx, "checking project documents against a newer main", "version", old.GetRef().GetVersion(), "main", head)
 		}
 	}
 	files, err := workspace.Open(ctx, workspace.Source{Repository: hub.Repository, Base: base, Head: head, LocalRepositories: r.local})
@@ -242,6 +250,11 @@ func (r reconciler) reconcile(ctx context.Context, pin string) (*knowledgev1.Ref
 	}
 	if now != head {
 		return nil, errStale
+	}
+	// The task records the verified commit. A document edition keeps the
+	// revision at which its contents were first recorded.
+	if old != nil && proto.Equal(current, old.Value) {
+		return old.Ref, nil
 	}
 	request := &knowledgev1.PutVersionRequest{
 		Item: documents, Replaces: old.GetRef().GetVersion(), Value: current,

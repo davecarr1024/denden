@@ -79,7 +79,7 @@ another with no step by hand, and show the list:
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| **Bootstrapped** | 4 | Five in a row, [for me to judge](#the-goal) |
+| **Bootstrapped** | 4 | Open. [Sustained development and recovery of project knowledge](#the-goal) |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 One loop comes first: write, check, fix. Review joins it, then my approval, then
@@ -360,7 +360,7 @@ by hand, and then joins the loop. It is built beside milestone 2.
 limit on a real large change:
 
 1. `PrepareReview`, `FindDefects`, and `FindSimplifications`, answered first by Codex,
-   because Claude writes, on a pinned repository, base, and head, with `review start`
+   on a pinned repository, base, and head, with `review start`
    and `task wait`. Try the size limit first, with a real large change. An unfinished
    `PrepareReview` is on the branch `wip/prepare-review`.
 2. **The first real job,** *done:* the changes that landed without Codex, from #11 to #39,
