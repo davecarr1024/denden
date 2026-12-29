@@ -127,7 +127,7 @@ func (d *alertDen) phone() *browser.Tab {
 
 // tapAlerts taps a button of the alerts, and waits for what they say then.
 func tapAlerts(tab *browser.Tab, button, words string) {
-	tab.Wait(`!document.querySelector("[` + button + `]").disabled`)
+	tab.Wait(`!!document.querySelector("[` + button + `]:not([hidden]):not([disabled])")`)
 	browser.Eval[any](tab, `document.querySelector("[`+button+`]").click()`)
 	tab.Wait(`document.querySelector("#alerts [data-state]").textContent.includes("` + words + `") && !document.querySelector("[` + button + `]").disabled`)
 }
@@ -271,6 +271,11 @@ func TestATapOpensItsOwnDecisionAndAnswersNothing(t *testing.T) {
 		browser.Eval[any](tab, `window.tabs = [{ url: location.origin + "/decision?id=ask", focus: async () => { window.focused.push(1) } }]`)
 		tab.Wait(tap)
 		tab.Wait(`window.opened.length === 1 && window.focused.length === 1`)
+
+		// If that tab was just closed, the decision still opens.
+		browser.Eval[any](tab, `window.tabs[0].focus = async () => { throw new Error("closed") }`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 2`)
 
 		browser.Eval[any](tab, `location.href = "`+way+`"`)
 		shows := `!!document.querySelector('form [value="yes"]')`

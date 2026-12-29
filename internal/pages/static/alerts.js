@@ -13,6 +13,23 @@
   const taken = "denden-alerts";
   const blocked = "Notifications are blocked for this site. Allow them in the browser's settings for this site, then tap Enable.";
 
+  // A browser may refuse storage. That must not stop anybody from turning alerts off,
+  // and at worst the page offers Enable again.
+  function remember(endpoint) {
+    try {
+      if (endpoint) localStorage.setItem(taken, endpoint);
+      else localStorage.removeItem(taken);
+    } catch {}
+  }
+
+  function remembered() {
+    try {
+      return localStorage.getItem(taken);
+    } catch {
+      return null;
+    }
+  }
+
   function show(words, canEnable, canDisable) {
     state.textContent = words;
     enable.hidden = !canEnable;
@@ -30,7 +47,7 @@
       show(blocked, true, !!subscription);
     } else if (!subscription) {
       show("Alerts are off for this device.", true, false);
-    } else if (Notification.permission === "granted" && localStorage.getItem(taken) === subscription.endpoint) {
+    } else if (Notification.permission === "granted" && remembered() === subscription.endpoint) {
       show("Alerts are on for this device.", false, true);
     } else {
       show("Alerts are not fully set up. Tap Enable to try again.", true, true);
@@ -82,7 +99,7 @@
       show(words, true, !!(await current()));
       return;
     }
-    localStorage.removeItem(taken);
+    remember(null);
     const answer = await post("/push/key");
     expect(answer);
     const { publicKey } = await answer.json();
@@ -96,12 +113,12 @@
     }
     subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: publicKey });
     expect(await post("/push/subscribe", { ...subscription.toJSON(), publicKey }));
-    localStorage.setItem(taken, subscription.endpoint);
+    remember(subscription.endpoint);
     show("Alerts are on for this device.", false, true);
   }
 
   async function turnOff() {
-    localStorage.removeItem(taken);
+    remember(null);
     const subscription = await current();
     let told = true;
     if (subscription) {

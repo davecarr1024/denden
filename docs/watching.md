@@ -85,14 +85,15 @@ The list and the answers need neither alerts nor JavaScript.
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
   *Alerts are on for this device*.
 - **Disable.** Tap *Turn off alerts*. If Denden cannot be reached, the device is off all the
-  same, and the server drops it when it next tries to alert it.
+  same, and the server drops it once the push service says that it is gone.
 - **Recover.**
   - After a failed or partial setup, tap *Enable alerts* again.
   - If notifications are blocked, allow them in Chrome's settings for the site, then tap
     *Enable alerts*.
   - If alerts stop although the page says they are on, turn them off and enable them again.
     The server may have dropped this device, for example after its secret changed.
-  - A decision that was already alerted is not sent again to a device that stays enrolled.
+  - A decision that was already alerted is normally not sent again to a device that stays
+    enrolled.
     Look at *For you* for what still waits.
 
 ### Acceptance On A Phone

@@ -512,7 +512,8 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) does.
+- Reading a page changes nothing. Only the form of a [decision](#decisions) and
+  the buttons for [alerts](#alerts) do.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -572,8 +573,8 @@ permission, fetches the key, registers a service worker, subscribes, and sends t
 subscription. The page says that alerts are on only after the server took it, which it
 remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
 none, and it caches nothing. It shows only *Den needs a decision*, tagged by the reference. A
-tap asks for the headers of `/push/decision` to learn which page that is, and focuses a tab
-that shows it, or else opens that route. It opens no address that a message holds.
+tap opens `/push/decision`. If Den has tabs open, it first asks for the headers of that route
+to learn which page it is, and focuses a tab that shows it. It opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for

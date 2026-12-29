@@ -24,18 +24,16 @@ self.addEventListener("push", (event) => {
 // Focuses the tab that shows the decision of a reference, or opens one.
 async function lead(decision) {
   const way = `/push/decision?ref=${decision}`;
-  let there;
-  try {
-    // Only the headers, to learn where the way ends. No brief is fetched.
-    const answer = await fetch(way, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(3000) });
-    if (answer.ok && answer.redirected) there = answer.url;
-  } catch {
-    // Without an answer the browser opens the way, and says what is wrong.
-  }
-  if (there) {
-    const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    const tab = tabs.find((one) => one.url === there);
-    if (tab) return tab.focus();
+  const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (tabs.length > 0) {
+    try {
+      // Only the headers, to learn where the way ends. No brief is fetched.
+      const answer = await fetch(way, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(3000) });
+      const tab = answer.ok && answer.redirected && tabs.find((one) => one.url === answer.url);
+      if (tab) return await tab.focus();
+    } catch {
+      // Without an answer, or if that tab was just closed, a new one opens.
+    }
   }
   return self.clients.openWindow(way);
 }
