@@ -116,9 +116,7 @@ func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, 
 	}
 	// Two reviews and several landings, one after the other, take a busy machine longer than
 	// the one step that worktest.Await waits for.
-	ctx, cancel := context.WithTimeout(o.t.Context(), 6*worktest.Limit)
-	defer cancel()
-	if _, err := work.Await(ctx, o.Client(), h); err == nil || !strings.HasSuffix(err.Error(), "done") {
+	if _, err := worktest.AwaitWithin(o.Office, 6*worktest.Limit, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
 		o.t.Fatal(err)
 	}
 	worker.Stop()

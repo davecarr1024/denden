@@ -97,7 +97,12 @@ func Ask[In, Out proto.Message](o *Office, key string, c contract.Contract[In, O
 
 // Await returns the value of a task, or the error its caller would see.
 func Await[Out proto.Message](o *Office, handle work.Handle[Out]) (Out, error) {
-	ctx, cancel := context.WithTimeout(o.t.Context(), Limit)
+	return AwaitWithin(o, Limit, handle)
+}
+
+// AwaitWithin is Await for a task whose many steps take longer than one may.
+func AwaitWithin[Out proto.Message](o *Office, limit time.Duration, handle work.Handle[Out]) (Out, error) {
+	ctx, cancel := context.WithTimeout(o.t.Context(), limit)
 	defer cancel()
 	return work.Await(ctx, o.Client(), handle)
 }
