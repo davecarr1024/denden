@@ -60,20 +60,18 @@ answer.
 
 **Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
 the Codex worker can answer a question with replacement files. It has no
-editing tools. The question includes complete files named by path in the
-request or its permissions, the files of a patch under repair, and
-the agent guide, README, design and roadmap where present. A repair includes the earlier patch, check log and
-findings. At most 32 selected paths fit, and the question and answer each
-have a limit of 256 KiB. A request that names no files and has no earlier
-patch needs an editor with the full repository. Missing or oversized material defers the
-attempt without asking a model. An answer reporting insufficient material also
-defers it, keeping the reported cost. A repair with nothing to fix can return
-the incoming patch.
+editing tools. The question lists the files of the commit, without `gen/`, and includes
+complete those that the request or its permissions name by path, those of a patch under
+repair, and the agent guide, README, design and roadmap where present. A repair includes
+the earlier patch, check log and findings. At most 32 named files fit, and the question
+and answer each have a limit of 512 KiB. A named file that does not fit defers the
+attempt without asking a model. An answer reporting insufficient material also defers it,
+keeping the reported cost. A repair with nothing to fix can return the incoming patch.
 
-Only existing regular files shown in the question can be replaced. A worker
-writes their contents as data and judges the whole patch by the same rules
-as for Claude, including formatting and generation. It refuses duplicate
-edits and known credential patterns. It never runs the returned code.
+It can replace the files that it was shown in full, and add new ones. It cannot delete or
+rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
+the whole patch by the same rules as for Claude, including formatting and generation. It
+refuses duplicate edits and known credential patterns. It never runs the returned code.
 
 **A prescribed way is weighed against its purpose.** If the way that a request prescribes
 would not do what the request is for, the writer or fixer is told to choose one that does,
