@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -258,6 +259,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		}
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
+	approved := in.Develop.GetApproved()
 
 	if (!good || worthARound(in, reviewed)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
@@ -299,9 +301,12 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			// The answer that this step goes on from was about this very head.
 			answered := unchanged && in.Develop.GetApproved() != ""
 			if behind == nil && !answered && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
-				asked, err := askOwner(p, in, reviewed, end)
+				asked, collision, err := askOwner(p, in, reviewed, end)
 				if err != nil || asked.ID != "" {
 					return work.HandOff(asked, err)
+				}
+				if collision {
+					approved = ""
 				}
 			}
 		}
@@ -318,7 +323,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		end.Reviewed, end.End = reviewed, &changev1.Developed_PullRequest{PullRequest: pull}
 		land := work.Step(p, "land", publish.LandChange, &changev1.LandChangeRequest{
 			Patch: in.Patch, PullRequest: pull,
-			Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
+			Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: approved,
 		})
 		end.Landing, err = work.Outcome(p, land)
 		switch {
@@ -338,7 +343,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 // askOwner asks the project's owner whether a head may land, if that is theirs to say. It
 // returns the task that goes on with the answer, or none if there is nothing to ask.
 // Nothing stays alive while the owner thinks.
-func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
+func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], bool, error) {
 	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
 		Patch: in.Patch, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
 	}))
@@ -346,14 +351,26 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 		if failed(err) { // Then the pull request waits for a person, as it does without an owner.
 			err = nil
 		}
-		return work.Handle[*changev1.Developed]{}, err
+		return work.Handle[*changev1.Developed]{}, false, err
 	}
 	// The next step takes this head for the one that was reviewed, so nobody reviews it again.
 	step := proto.CloneOf(in)
 	step.Develop.LastPatch, step.Develop.LastChecked, step.Develop.LastReviewed = in.Patch, in.Checked, reviewed
 	step.Develop.FinishedRounds, step.RepairFailed = end.Rounds-1, end.RepairFailed
 	step.Develop.Updates = 0 // It can take the owner days, in which main moves again.
-	return put(p, &changev1.AnsweredRequest{Step: step, Question: asked.Question})
+	next, err := put(p, &changev1.AnsweredRequest{Step: step, Question: asked.Question})
+	if openQuestionConflict(err) {
+		// This head already has a question under another request. Keep the
+		// checked result and open its pull request without an approval.
+		p.Err = nil
+		return work.Handle[*changev1.Developed]{}, true, nil
+	}
+	return next, false, err
+}
+
+func openQuestionConflict(err error) bool {
+	return err != nil && connect.CodeOf(err) == connect.CodeFailedPrecondition &&
+		strings.Contains(err.Error(), "there is already an open question for this key")
 }
 
 // put asks the owner, and hands the answer to what follows.

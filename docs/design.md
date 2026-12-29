@@ -868,9 +868,10 @@ and there is no pull request yet.
 - **One open question per head.** The publisher puts the repository and full
   commit ID in the question. Together they are its exclusive key, even across
   requests or different findings. A competing submission is refused. It
-  cannot borrow the first answer. Only a child task can resume a deferred
-  question. A new head has a different key, while the rules for carrying
-  an approval across a rebase still apply.
+  cannot borrow the first answer; `NextStep` still opens a checked pull request
+  and leaves landing blocked until this request has its own approval. Only a
+  child task can resume a deferred question. A new head has a different key,
+  while the rules for carrying an approval across a rebase still apply.
 - **A yes is signed.** The standards hold the address of the pages and the public keys of
   the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
   that the page shows: the title, the summary, and a hash of the whole question. The server
