@@ -16,6 +16,8 @@ UTC. How it works is in the document that it links to.
 | Decided | On |
 | --- | --- |
 | Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design and invariants in Knowledge, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
+| The proof is a week and at least five releases in which no session does anything for Denden. | 2026-12-29 |
+| The order is: Codex and the choice between models, one plan, alerts on the phone, then approvals, planning, Knowledge of the project, and upgrades without a stop. Each of the last four works from end to end before the next begins. | 2026-12-29 |
 | Denden is bootstrapped when no session is needed to run its development. | 2026-12-28 |
 | Bootstrapping comes first, and being able to look inside comes second. | 2026-12-28 |
 | Low cost of models and machines is a main goal, through planning and scaling. | 2026-12-28 |
@@ -24,6 +26,11 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
+| Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
+| The documents are kept up to date with what I decide and suggest. | 2026-12-29 |
+| Knowledge is copied to a private repository, at intervals or when measurements call for it, as work of Denden's own. | 2026-12-29 |
+| Den may pause for a short time in an upgrade, best shown on the page, and without losing what somebody entered. | 2026-12-29 |
 | Workers are small, atomic, and interchangeable. The execution plane and the processor plane stay apart. | 2026-12-29 |
 | When a plan is used up, work falls back to another way instead of stopping. Definitions of tasks and the scheduler hold that logic, and never a worker. | 2026-12-29 |
 | Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and picks Codex as long as it has far more. | 2026-12-29 |
@@ -37,6 +44,9 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
+| Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
+| What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
 | While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. Not built yet, so [the rules for landing](design.md#landing-ordinary-changes) stay. | 2026-12-29 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
@@ -61,4 +71,20 @@ Taken for now, until I say otherwise:
 - Until Knowledge has reviews of its own, the files on `main` stay the original of whatever
   gives or limits rights.
 - Raising a limit on spending, and changing the rules of approval, always reach me.
-- The [proof run](roadmap.md#the-goal) lasts seven days and at least five releases.
+- While Claude is out of quota: for a low impact, a second review by Codex. For more, waiting if
+  Claude is back within a few hours, and otherwise asking me.
+- A person is one more way to do a task. The scheduler never loosens what a task needs, and
+  falls back only as the policy says.
+- A task states what it needs, a worker what it offers, and no task names a provider.
+- Which kinds of Knowledge need a person: invariants, and my own decisions.
+
+## Ideas Of Mine
+
+Suggested, and not decided:
+
+- **Documents that follow a schema,** which the check enforces, so that a program can take what
+  changed into Knowledge without a model. For the [pieces of Knowledge](v2.md#pieces-from-documents).
+- **The plan for the reviews made by a program,** if policy and risk lead straight to it.
+- **A file of the design on GitHub that Denden watches,** to keep design and Knowledge the same,
+  if that is not too expensive.
+- **A person's review while a plan is used up,** as a fallback.
