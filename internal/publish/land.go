@@ -29,9 +29,9 @@ import (
 	"github.com/davecarr1024/denden/internal/workspace"
 )
 
-// settingFile is where a project says what Denden may do in it. Denden cannot
+// SettingFile is where a project says what Denden may do in it. Denden cannot
 // write a name that starts with a dot.
-const settingFile = ".denden/project.json"
+const SettingFile = ".denden/project.json"
 
 // setting is a project's answer to who lands a change. The settings of an
 // organization and of a person can join it, and then the strictest one counts.
@@ -44,6 +44,11 @@ type setting struct {
 		// an ordinary change stays in.
 		Ordinary []string `json:"ordinary"`
 	} `json:"landing"`
+	Planning struct {
+		// By is "denden" if it may choose and start what the project's plan has
+		// decided on, or "person" or nothing if only a person starts work.
+		By string `json:"by"`
+	} `json:"planning"`
 }
 
 // parseSetting reports whether the text is a setting. It does not say what is wrong,
@@ -53,7 +58,15 @@ func parseSetting(text string) (s setting, valid bool) {
 	decoder.DisallowUnknownFields()
 	err := decoder.Decode(&s)
 	_, after := decoder.Token()
-	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person")
+	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person") &&
+		slices.Contains([]string{"", "denden", "person"}, s.Planning.By)
+}
+
+// MayPlan reports whether a project lets Denden choose and start its next piece of work.
+// text is what its file SettingFile holds.
+func MayPlan(text string) bool {
+	s, valid := parseSetting(text)
+	return valid && s.Planning.By == "denden"
 }
 
 // neverOrdinary is what decides, guards, or tells reviewers what is right. A line
@@ -63,7 +76,7 @@ var neverOrdinary = append(workspace.Guarded(),
 	"docs/design.md", "docs/roadmap.md", "docs/v2.md",
 	"internal/app/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 	"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/httpserver/", "internal/model/", "internal/pages/decisions.go", "internal/pages/decisions.html",
-	"internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/", "internal/push/", "internal/review/",
+	"internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/", "internal/push/", "internal/review/",
 	"internal/runas/", "internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
 
 // ordinary reports whether a change to a file needs no person.
@@ -422,16 +435,16 @@ func provider(task *taskv1.Task) (name string) {
 // unordinary reads the setting where the change began, so that no change brings its
 // own.
 func (p Publisher) unordinary(ctx context.Context, _ *work.Task, made commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
-	text, found, err := made.files.File(ctx, made.source.Base, settingFile, 64<<10)
+	text, found, err := made.files.File(ctx, made.source.Base, SettingFile, 64<<10)
 	if err != nil {
 		return nil, err
 	}
 	if !found {
-		return []string{"the project has no " + settingFile}, nil
+		return []string{"the project has no " + SettingFile}, nil
 	}
 	s, valid := parseSetting(text)
 	if !valid {
-		return []string{settingFile + " is not a valid setting"}, nil
+		return []string{SettingFile + " is not a valid setting"}, nil
 	}
 	if s.Landing.By != "denden" {
 		reasons = append(reasons, "the project has a person land every change")

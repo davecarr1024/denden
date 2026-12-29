@@ -71,6 +71,7 @@ type Step struct {
 type Pull struct {
 	Number int    `json:"number"`
 	URL    string `json:"html_url"`
+	Title  string `json:"title"`
 	State  string `json:"state"`
 	Draft  bool   `json:"draft"`
 	Head   struct {
@@ -239,6 +240,25 @@ func (c Client) OpenPull(ctx context.Context, branch, base string) (Pull, bool, 
 		return Pull{}, false, err
 	}
 	return pulls[0], true, nil
+}
+
+// OpenPulls returns the open pull requests that changed last, whoever made them, at
+// most a page of them.
+func (c Client) OpenPulls(ctx context.Context) (pulls []Pull, err error) {
+	return pulls, c.call(ctx, http.MethodGet, "/pulls?state=open&sort=updated&direction=desc&per_page=30", nil, &pulls)
+}
+
+// PullFiles returns the paths that a pull request changes, at most a page of them.
+func (c Client) PullFiles(ctx context.Context, number int) ([]string, error) {
+	var files []struct {
+		Filename string `json:"filename"`
+	}
+	err := c.call(ctx, http.MethodGet, "/pulls/"+strconv.Itoa(number)+"/files?per_page=100", nil, &files)
+	names := make([]string, len(files))
+	for i, f := range files {
+		names[i] = f.Filename
+	}
+	return names, err
 }
 
 // CreatePull opens a pull request.

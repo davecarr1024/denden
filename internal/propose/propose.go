@@ -34,10 +34,10 @@ const (
 	// its tree, which has 16.
 	maxAsked = 12
 	yes, no  = "yes", "no" // The keys of the options.
-	// maxPart is the most bytes of a part that a person has to read, and maxText of
+	// maxPart is the most bytes of a part that a person has to read, and MaxText of
 	// what a step tells its writer.
 	maxPart = 700
-	maxText = 6000
+	MaxText = 6000
 	// maxProject is the most bytes of all documents of a project. A stored value is at
 	// most 1 MiB as JSON.
 	maxProject = 600 << 10
@@ -90,8 +90,8 @@ func Complete(p *proposalv1.Proposal) error {
 	}
 	for i, step := range p.Steps {
 		titles = append(titles, step.Title)
-		if strings.TrimSpace(step.Text) == "" || len(step.Text) > maxText {
-			return fmt.Errorf("the text of step %d must have from 1 to %d bytes", i+1, maxText)
+		if strings.TrimSpace(step.Text) == "" || len(step.Text) > MaxText {
+			return fmt.Errorf("the text of step %d must have from 1 to %d bytes", i+1, MaxText)
 		}
 	}
 	for _, title := range titles {
@@ -143,7 +143,7 @@ func propose(ctx context.Context, t *work.Task, in *proposalv1.ProposeRequest) (
 
 // discuss has a proposal written, after what was said so far, and asks about it.
 func discuss(p *work.Plan, so *proposalv1.FollowUpRequest) (work.Result[*proposalv1.Decided], error) {
-	project := work.Step(p, "gather", GatherProject, &proposalv1.GatherProjectRequest{Repository: so.Request.GetRepository(), Documents: documents})
+	project := work.Step(p, "gather", GatherProject, &proposalv1.GatherProjectRequest{Repository: so.Request.GetRepository(), Documents: Documents})
 	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
 		work.Bind("project", project))
 	return askAbout(p, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1}, work.Bind("proposal", drafted))
@@ -209,8 +209,8 @@ func draft(ctx context.Context, t *work.Task, m model.Model, in *proposalv1.Draf
 	return work.Return(drafted)
 }
 
-// documents say what a project is for, what is decided, and what Denden may land.
-var documents = []string{
+// Documents say what a project is for, what is decided, and what Denden may land.
+var Documents = []string{
 	"README.md", "AGENTS.md", ".denden/project.json",
 	"docs/philosophy.md", "docs/roadmap.md", "docs/v2.md", "docs/ideas.md", "docs/design.md", "docs/developing.md", "docs/watching.md",
 }

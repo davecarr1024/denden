@@ -43,6 +43,7 @@ import (
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/project"
@@ -191,8 +192,12 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		disabled = nil
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
-		Disabled:      disabled,
-		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers},
+		Disabled: disabled,
+		Routes: map[string][]string{
+			develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
+			planning.PickNext.Name:   {codex.PlanName, "claude-plan"},
+			planning.WordChange.Name: {codex.PlanName, "claude-plan"},
+		},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
@@ -268,7 +273,8 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(registered(writer), planning.Thinking(model, cfg.ClaudeQuota),
+			[]work.Implementation{review.Second(model, cfg.ClaudeQuota)})...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -286,7 +292,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		if err != nil {
 			return err
 		}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(), []work.Implementation{planning.Choose()},
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -314,7 +320,8 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	client := &http.Client{Timeout: requestTimeout}
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
-	offers := publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()
+	offers := append(publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations(),
+		planning.Recorder{Hub: hub, Tasks: tasks}.Implementation())
 	if project.Composition(hub.Repository) != nil {
 		offers = append(offers, project.Reconciler(items, hub, log))
 	}
@@ -444,7 +451,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), writes), watch, nil
+		propose.Implementations(reviewer, plan, propose.Repositories{}), planning.Thinking(reviewer, plan), writes), watch, nil
 }
 
 // Both writers register the same contracts. The scheduler owns selection.

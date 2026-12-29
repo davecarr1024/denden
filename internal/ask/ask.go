@@ -1,5 +1,6 @@
 // Package ask lets the owner of the repository use Denden from GitHub: a comment
-// on a pull request is a command, and Denden answers there.
+// on a pull request is a command, and Denden answers there. If a project allows it, the
+// desk also starts the next piece of work itself when nothing else goes on.
 package ask
 
 import (
@@ -76,6 +77,10 @@ type Desk struct {
 	// landed holds the heads that were seen on main after they were left to a person.
 	// A commit stays there, so GitHub is not asked about it again. Run makes it.
 	landed map[string]bool
+	// settings holds whether the project lets Denden plan, at the newest main.
+	settings map[string]bool
+	// Local is for tests only, as in workspace.Source.
+	Local string
 }
 
 // errStranger means that the desk would not know its own answer again, and would
@@ -84,8 +89,8 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
-	d.landed = map[string]bool{}
-	for {
+	d.landed, d.settings = map[string]bool{}, map[string]bool{}
+	for looks := 0; ; looks++ {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
 			d.Log.ErrorContext(ctx, "takes no more requests from GitHub", "error", err)
@@ -93,6 +98,11 @@ func (d Desk) Run(ctx context.Context) {
 		}
 		if err != nil && ctx.Err() == nil {
 			d.Log.WarnContext(ctx, "could not serve every request on GitHub, and will try again", "error", err)
+		}
+		if looks%planEvery == 0 {
+			if err := d.planNext(ctx); err != nil && ctx.Err() == nil {
+				d.Log.WarnContext(ctx, "could not plan the next piece of work, and will try again", "error", err)
+			}
 		}
 		select {
 		case <-ctx.Done():

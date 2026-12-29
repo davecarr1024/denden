@@ -48,8 +48,9 @@ type Options struct {
 	// MonthlyBudget is the most that all tasks together may spend in a calendar
 	// month, in millionths of a dollar. Zero allows no paid attempt.
 	MonthlyBudget int64
-	// Disabled lists plans whose registrations are turned off. Ordinary
-	// offers such as review still run. Unlisted custom quotas keep working.
+	// Disabled lists plans that are turned off for the shared contracts whose
+	// route does not name them. Ordinary offers such as review still run. Unlisted
+	// custom quotas keep working.
 	Disabled []string
 	// Routes lists the plans compared for each shared contract, in tie-break
 	// order. With just one plan, normal postponement applies.
@@ -238,12 +239,15 @@ func (s *Service) Answer(ctx context.Context, req *connect.Request[taskv1.Answer
 func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {
 	contracts, versions := []string{}, []int32{}
 	texts := []string{req.Msg.Worker}
+	off := func(o *taskv1.Offer) bool {
+		return slices.Contains(s.disabled, o.GetQuota()) && !slices.Contains(s.routes[o.GetContract()], o.GetQuota())
+	}
 	offers := slices.DeleteFunc(slices.Clone(req.Msg.Offers), func(o *taskv1.Offer) bool {
-		return len(s.routes[o.GetContract()]) > 0 && slices.Contains(s.disabled, o.Quota)
+		return len(s.routes[o.GetContract()]) > 0 && off(o)
 	})
 	ordinary := len(offers)
 	for _, offer := range req.Msg.Registrations {
-		if plans := s.routes[offer.GetContract()]; len(plans) > 0 && !slices.Contains(s.disabled, offer.Quota) {
+		if len(s.routes[offer.GetContract()]) > 0 && !off(offer) {
 			offers = append(offers, offer)
 		}
 	}

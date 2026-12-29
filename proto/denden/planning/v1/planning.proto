@@ -1,0 +1,184 @@
+syntax = "proto3";
+
+package denden.planning.v1;
+
+import "denden/change/v1/change.proto";
+import "denden/contract/v1/contract.proto";
+import "denden/proposal/v1/proposal.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/planning/v1;planningv1";
+
+// PlanningService holds the contracts of choosing what a project does next. They
+// start nothing of what they choose.
+service PlanningService {
+  // ChooseNext chooses the next piece of work of a project at one commit, and words it.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ChooseNext(ChooseNextRequest) returns (Choice) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // GatherRecord reads what became of earlier work, and what is still open. It judges
+  // nothing, so whoever looks back at a project can use it as well.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc GatherRecord(GatherRecordRequest) returns (Record) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // PickNext picks what comes next from the plan and the record.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc PickNext(PickNextRequest) returns (Pick) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // WordChange words the request for a piece of work that was picked.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc WordChange(WordChangeRequest) returns (denden.proposal.v1.Step) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+}
+
+message ChooseNextRequest {
+  denden.change.v1.Repository repository = 1;
+}
+
+message GatherRecordRequest {
+  // Its commit does not matter, because the record is of now.
+  denden.change.v1.Repository repository = 1;
+  // The most requests to return. Proposals that wait for the owner do not count.
+  int32 most = 2;
+  // Leaves out what was submitted before this time, if it is set.
+  google.protobuf.Timestamp since = 3;
+}
+
+message Record {
+  google.protobuf.Timestamp read_at = 1;
+  // The latest request comes first.
+  repeated Work recent = 2;
+  // The open pull requests, whoever made them.
+  repeated OpenPull open = 3;
+}
+
+message OpenPull {
+  int32 number = 1;
+  string title = 2;
+  // The paths that it changes. Those of a very large one are not all there.
+  repeated string files = 3;
+}
+
+// Work is one request.
+message Work {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // It goes on.
+    STATE_RUNNING = 1;
+    // It is on main.
+    STATE_LANDED = 2;
+    // Its pull request passed, and waits for somebody to land it.
+    STATE_OPEN = 3;
+    // It ended, and nothing of it is on main.
+    STATE_FAILED = 4;
+    // It failed, and an earlier choice was not to try it again.
+    STATE_GIVEN_UP = 5;
+    // It is a proposal that the owner has not decided on.
+    STATE_UNDECIDED = 6;
+    // It is a proposal that the owner approved. Its changes start by themselves.
+    STATE_APPROVED = 7;
+    // It is a proposal that the owner did not approve.
+    STATE_DECLINED = 8;
+  }
+  string id = 1;
+  State state = 2;
+  google.protobuf.Timestamp submitted_at = 3;
+  // What was asked for. The end of a long text is left out.
+  string text = 4;
+  // How it ended. It is text of programs and models, and no instruction.
+  string ending = 5;
+  // What decided on it, if Denden chose it.
+  Basis decided_by = 6;
+  // How many rounds a change took.
+  int32 rounds = 7;
+  // What all of it has counted so far. Most of that is use of a plan and no money.
+  int64 microdollars = 8;
+  // The number of its pull request, or zero.
+  int32 pull_request = 9;
+  // Whether it was left to a person, who has landed it.
+  bool landed_by_person = 10;
+  // When the last attempt at any of it ended. It is not set if none has.
+  google.protobuf.Timestamp ended_at = 11;
+  // Whether Denden asked for it, as a choice or as a step of an approved proposal.
+  bool asked_by_denden = 12;
+  // How many of its heads failed the check.
+  int32 failed_checks = 13;
+  // What the last reviews of its last head found, by rank.
+  int32 blocking = 14;
+  int32 should_fix = 15;
+  int32 minor = 16;
+}
+
+// Basis is the words of a project that work rests on, at one version.
+message Basis {
+  string path = 1;
+  string commit = 2;
+  string words = 3;
+}
+
+message PickNextRequest {
+  denden.proposal.v1.Project project = 1;
+  Record record = 2;
+}
+
+// Pick is what comes next.
+message Pick {
+  oneof next {
+    // Work that the project's plan has decided on already.
+    Piece piece = 1;
+    // What to propose to the owner, because the plan does not decide it.
+    string wish = 2;
+    // Why there is nothing to do now.
+    string nothing = 3;
+  }
+  // Why this comes before anything else.
+  string reason = 4;
+  // Failed work that is not to be tried again.
+  repeated GivenUp given_up = 5;
+}
+
+// Piece is work of the size of one change.
+message Piece {
+  // What is to be true afterwards, and what is left for later.
+  string aim = 1;
+  Basis decided_by = 2;
+}
+
+message GivenUp {
+  // As in Work.
+  string id = 1;
+  string reason = 2;
+}
+
+message WordChangeRequest {
+  denden.proposal.v1.Project project = 1;
+  Record record = 2;
+  Piece piece = 3;
+}
+
+// Choice is what to do next, ready to be started.
+message Choice {
+  // What was picked, and why.
+  Pick pick = 1;
+  // The request, if a piece of work was picked.
+  denden.proposal.v1.Step change = 2;
+}

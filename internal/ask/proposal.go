@@ -13,6 +13,7 @@ import (
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -156,6 +157,4 @@ func asksFor(t *taskv1.Task, wanted *changev1.ChangeRequest) bool {
 }
 
 // returned reads what a task returned, if it did.
-func returned(t *taskv1.Task, value proto.Message) bool {
-	return t.State == taskv1.State_STATE_SUCCEEDED && t.Outcome.GetValue().UnmarshalTo(value) == nil
-}
+func returned(t *taskv1.Task, value proto.Message) bool { return planning.Returned(t, value) }
