@@ -115,7 +115,6 @@ func TestAnAnswerCannotWidenTheChange(t *testing.T) {
 		"token in the title":       strings.Replace(replacement, "Say more", "ghp_abcdefghijklmnopqrstuvwx", 1),
 		"token in the explanation": strings.Replace(replacement, "Because.", "ghp_abcdefghijklmnopqrstuvwx", 1),
 		"outside":                  strings.Replace(replacement, "docs/old.md", "../a", 1),
-		"not shown":                strings.Replace(replacement, "docs/old.md", "docs/new.md", 1),
 		"no contents":              strings.Replace(replacement, `,"contents":"more\n"`, "", 1),
 		"wrong shape":              strings.Replace(replacement, `"contents"`, `"command"`, 1),
 		"twice":                    strings.Replace(replacement, `[{`, `[{"path":"docs/old.md","contents":"x"},{`, 1),
@@ -215,8 +214,9 @@ func TestTheWriterReadsGuidesWithoutOfferingThemForEdits(t *testing.T) {
 	req.Text += " Mention Go 1.26."
 	a := &answerer{answer: strings.Replace(replacement, "docs/old.md", "docs/design.md", 1)}
 	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
-	if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req}); err == nil || !strings.Contains(err.Error(), "files shown") {
-		t.Errorf("editing guide: %v", err)
+	// Editing a file that was not shown leaves the request for an editor.
+	if reason := waiting(t, w, req, 25); !strings.Contains(reason, "full repository") {
+		t.Errorf("editing a guide: %q", reason)
 	}
 	for _, want := range []string{
 		`"files":{"docs/old.md":"old"}`,

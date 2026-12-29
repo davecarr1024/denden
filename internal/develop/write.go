@@ -386,15 +386,21 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 	if list == nil {
 		return said{}, nil, nil
 	}
-	edits := map[string]string{}
+	edits, unseen := map[string]string{}, false
 	for _, edit := range list {
 		_, seen := edits[edit.Path]
 		_, ok := shown[edit.Path]
 		_, exists := slices.BinarySearch(tree, edit.Path)
-		if seen || !ok && exists || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(*edit.Contents) {
+		unseen = unseen || !ok && exists
+		if seen || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(*edit.Contents) {
 			return said{}, nil, bad
 		}
 		edits[edit.Path] = *edit.Contents
+	}
+	// Changing a file that it was not shown would lose what is in it. An editor
+	// that has the repository can do it, so this counts as missing material.
+	if unseen {
+		return answer.said, nil, nil
 	}
 	return answer.said, edits, nil
 }
