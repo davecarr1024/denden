@@ -52,11 +52,51 @@ This is what is left to build, in the order of how much each part takes off a se
 | 8 | Tells me what happened and what needs me | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
 | 9 | Writes the [retrospectives](#finishing-a-milestone) | A request of its own, from the records of the requests | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
+| 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which | Open. It needs 1 |
+| 12 | Changes what no request can open today: `scripts/`, `internal/testkit/`, the workflow, `compose.yaml`, and the README | The same writers. A request may open such a file, and [the approval path](v2.md#settling-a-decision) decides about it like any other | After 2 |
+| 13 | Knows what was decided and learned, and why | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | Documents are stored. Decisions and lessons are not |
 
 Rows 1 to 4 turn this plan into a stream of work without a session. The rest makes each
 request smoother. A session that has to do something for Denden says which row it was, in the
 pull request. If it fits none, the table gets a new row. So the comparison above finds its
 interventions already sorted.
+
+**Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
+Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
+taken out again. What only a later step needs comes with that step. What the next step would
+replace is not built.
+
+### The Proof Run
+
+The goal is shown by a stretch in which no session does anything for Denden. It starts when all
+of this is true:
+
+- Rows 1 to 4, 7, 8, and 12 are in use on Den, and each has done its job at least once on real
+  work, with the record to show it.
+- Work goes on when either plan is used up.
+- An upgrade that fails goes back by itself, and Den says so.
+- I can stop all of it from my phone, and spending stays inside its limits without a session.
+- The sessions have handed over: nothing that they know and Denden needs is only with them.
+
+It lasts seven days and at least five releases, with one planned failure among them, such as a
+worker that is stopped or a version that does not start. I may ask, answer, and approve. The
+sessions may look, and write down what they see. Whatever a session has to do is noted with its
+row, is repaired as a missing feature, and starts the seven days again.
+
+*Measured from Denden's own records,* for every request in that time, also the dropped ones:
+
+| Measure | Reached when |
+| --- | --- |
+| What a session did | Nothing |
+| Requests that ended well, of all that began | Reported. No request waits without a reason that Den shows |
+| Work that Denden chose, of all that landed | More than half |
+| Kinds of work, against [the history](#the-goal) | Also protected files, a migration, and a repair of Denden itself |
+| How often I was asked, and how often without need | Reported |
+| Use of both plans for each accepted change | Reported, beside that of the five landings |
+| Promises to me that were missed | Within their budget, and no answer lost |
+
+Seven days and five releases are a first guess. The retrospective after the run says whether
+they were enough.
 
 ### Claude And Codex Are Interchangeable
 
