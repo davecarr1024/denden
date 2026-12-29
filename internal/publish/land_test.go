@@ -114,7 +114,11 @@ func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, 
 	if err != nil {
 		o.t.Fatal(err)
 	}
-	if _, err := worktest.Await(o.Office, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
+	// Two reviews and several landings, one after the other, take a busy machine longer than
+	// the one step that worktest.Await waits for.
+	ctx, cancel := context.WithTimeout(o.t.Context(), 6*worktest.Limit)
+	defer cancel()
+	if _, err := work.Await(ctx, o.Client(), h); err == nil || !strings.HasSuffix(err.Error(), "done") {
 		o.t.Fatal(err)
 	}
 	worker.Stop()

@@ -59,8 +59,7 @@ type approving struct {
 	want     string
 }
 
-// Some cases share one change, because reviewing one takes a while. More than these few would
-// take longer than a test may wait on a busy machine. Only the last lands it.
+// Some cases share one change, because reviewing one takes a while. Only the last lands it.
 func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 	t.Parallel()
 	const none = "no answer of the owner about this change is recorded for the work that asks"
