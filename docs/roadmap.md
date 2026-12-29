@@ -46,9 +46,31 @@ For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
 
+### The Order
+
+Each step takes over something for which Denden still depends on a session:
+
+| | Step | What Denden no longer depends on |
+| --- | --- | --- |
+| 1 | [Claude and Codex are interchangeable](#claude-and-codex-are-interchangeable), and the scheduler picks | One provider's quota |
+| 2 | This plan is the one that everybody works from | What a session remembers |
+| 3 | Alerts on my phone | My looking at Den again and again |
+| 4 | [Decisions are settled](v2.md#settling-a-decision) with the authority that they need | A session that lands changes |
+| 5 | A planner chooses and words the work | A session that cuts it up |
+| 6 | Knowledge of the project, in small linked pieces | A session that explains the context each time |
+| 7 | [Upgrades without a stop](#den-stays-reachable) | Somebody who watches over each release. It moves up if restarts disrupt work often |
+
+Step 6 begins with the pieces, then the reviews of invariants, design, and goal together with
+what starts them, then retrospectives, and last the settings, once Knowledge refuses a write
+that nobody approved.
+
+Steps 4 to 7 are finished one after another, each as a slice that works from end to end on
+Den, before the next one begins. Several half-built systems help nobody, and quota that is left
+over is no reason to start one. What guards authorization and checks stays as it is meanwhile.
+
 ### Claude And Codex Are Interchangeable
 
-This comes first, because every other step is paid from these two plans. Any task that one of
+Every other step is paid from these two plans. Any task that one of
 them does, the other can do. The [scheduler chooses](design.md#choosing-an-implementation) from
 how much of each plan is left under its ceiling and when it resets. Today the ChatGPT plan has
 far more room, so Codex should get most of the work. When a plan runs out, work falls back to
@@ -68,7 +90,8 @@ keeps the two apart, in this order:
    contract that asks a model gets an implementation of both.
 5. **Two providers review each change,** so one that is used up holds up landing. For an
    [ordinary change](design.md#landing-ordinary-changes), a second and independent review by
-   Codex may stand in while Claude is out. Every other change waits for both.
+   Codex may stand in while Claude is out. Every other change waits for both, so what Codex
+   wrote still gets Claude's independent review.
 
 *Proof:* the same set of past requests is given to each of them alone, and the share that ends
 in a passed check is close. Then one real request is refused by the plan of the first and
@@ -77,7 +100,7 @@ change lands while Claude is out, and its record names the review that stood in.
 
 ### What Sessions Still Do
 
-This is what is left to build, in the order of how much each part takes off a session:
+This is what is left to build. The [order](#the-order) of the large steps is above:
 
 | | What a session does today | What takes it over | State |
 | --- | --- | --- | --- |
@@ -86,15 +109,15 @@ This is what is left to build, in the order of how much each part takes off a se
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
-| 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. The rest is open |
+| 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
 | 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
 | 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | Open. It needs 1 |
 | 12 | Changes what no request can open today: `scripts/`, `internal/testkit/`, the workflow, the Dockerfile, `compose.yaml`, `go.mod`, `.denden/project.json`, `AGENTS.md`, and the README | The same writers. A request may open such a file, and [the approval path](v2.md#settling-a-decision) decides about it like any other | After 2 |
-| 13 | Knows what was decided and learned, and why, and looks there before asking me. A newer decision replaces an older one | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | All documents are stored as one item, and one invariant as its own. They are to become [small linked items](v2.md#what-the-design-rests-on). Decisions and lessons are not stored |
-| 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the invariants, the design, and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is open |
+| 13 | Knows what was decided and learned, and why, and looks there before asking me. A newer decision replaces an older one | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | All documents are stored as one item, and one invariant as its own. They are to become [small linked items](v2.md#what-the-design-rests-on). Decisions are being written down on a page (#124). Lessons are not stored |
+| 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the invariants, the design, and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is begun and not on `main`. It lands with what starts it |
 | 15 | Checks, before work starts, that it is not done or under way, and which open changes touch the same files | A program that compares a new request with the open ones, the open pull requests, and `main`. The planner drops, joins, or orders them | Open. With 1. A proposal of 29 December asked for what #118 had built |
 | 16 | Carries a new decision to all the work that it affects | Recording a decision lists the unfinished requests it bears on, and the planner settles each | Open. After 1 and 13 |
 | 17 | Corrects what was believed or reported wrongly | A claim keeps its evidence. A review that refutes it changes the document, and tells whoever was told | Open. With 14 |
@@ -106,8 +129,7 @@ This is what is left to build, in the order of how much each part takes off a se
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
 
-Rows 1 to 4 turn this plan into a stream of work without a session. The rest makes each
-request smoother. A session that has to do something for Denden says which row it was, in the
+Rows 1 to 4 turn this plan into a stream of work without a session. A session that has to do something for Denden says which row it was, in the
 pull request. If it fits none, the table gets a new row. So the comparison above finds its
 interventions already sorted.
 
