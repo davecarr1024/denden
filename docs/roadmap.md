@@ -93,6 +93,10 @@ keeps the two apart, in this order:
    Codex may stand in while Claude is out. Every other change waits for both, so what Codex
    wrote still gets Claude's independent review.
 
+After that, writing, reviewing, planning, and judging risk all work alike: a task says
+[what it needs](v2.md#any-model-can-do-any-work), a worker says what it offers, and no task
+names a provider.
+
 *Proof:* the same set of past requests is given to each of them alone, and the share that ends
 in a passed check is close. Then one real request is refused by the plan of the first and
 finished by the other, and its task shows both attempts and why each was chosen. An ordinary
