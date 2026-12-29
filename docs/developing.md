@@ -68,8 +68,8 @@ and answer each have a limit of 512 KiB. A named file that does not fit defers t
 attempt without asking a model. An answer reporting insufficient material also defers it,
 keeping the reported cost. A repair with nothing to fix can return the incoming patch.
 
-It can replace the files that it was shown in full, and add new ones. It cannot delete or
-rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
+It can replace the files that the request, its permissions, or the patch name, and add new
+ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
 the whole patch by the same rules as for Claude, including formatting and generation. It
 refuses duplicate edits and known credential patterns. It never runs the returned code.
 

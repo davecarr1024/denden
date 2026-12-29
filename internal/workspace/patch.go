@@ -134,7 +134,7 @@ func checkPath(name string) error {
 	case len(name) > longest,
 		slices.ContainsFunc(strings.Split(name, "/"), func(part string) bool { return len(part) > longestPart }):
 		return &Refusal{Reason: "a path is too long"}
-	case !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
+	case name == "." || !filepath.IsLocal(name) || path.Clean(name) != name || hasGit(name):
 		return &Refusal{name, "is not a path inside a repository"}
 	}
 	return nil
@@ -401,7 +401,7 @@ func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[s
 	if err != nil {
 		return "", err
 	}
-	added, err := newFiles(blobs, files)
+	added, err := w.newFiles(blobs, files)
 	if err != nil {
 		return "", err
 	}
@@ -440,7 +440,7 @@ func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[s
 
 // newFiles returns which of the files the tree does not have, and refuses one
 // that cannot be written beside what it has.
-func newFiles(blobs map[string]blob, files map[string]string) ([]string, error) {
+func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]string, error) {
 	var added []string
 	all := maps.Clone(blobs)
 	for _, name := range slices.Sorted(maps.Keys(files)) {
@@ -454,6 +454,9 @@ func newFiles(blobs map[string]blob, files map[string]string) ([]string, error) 
 		case b.mode != regularMode && b.mode != programMode:
 			return nil, &Refusal{Path: name, Reason: "replacement needs a regular file"}
 		}
+	}
+	if len(all) > w.limits.files {
+		return nil, &Refusal{Reason: "the new files are too many"}
 	}
 	// A link or a submodule counts as a file, so nothing can be added below one.
 	return added, distinct(all)

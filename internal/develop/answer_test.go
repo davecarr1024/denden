@@ -112,6 +112,7 @@ func TestAnAnswerCannotWidenTheChange(t *testing.T) {
 		"missing edits":            `{"title":"No edit","explanation":"I need another file."}`,
 		"duplicate field":          strings.Replace(replacement, `"contents":`, `"contents":"x","contents":`, 1),
 		"token in a file":          strings.Replace(replacement, `"more\n"`, `"ghp_abcdefghijklmnopqrstuvwx"`, 1),
+		"token in a path":          strings.Replace(replacement, "docs/old.md", "docs/ghp_abcdefghijklmnopqrstuvwx", 1),
 		"token in the title":       strings.Replace(replacement, "Say more", "ghp_abcdefghijklmnopqrstuvwx", 1),
 		"token in the explanation": strings.Replace(replacement, "Because.", "ghp_abcdefghijklmnopqrstuvwx", 1),
 		"outside":                  strings.Replace(replacement, "docs/old.md", "../a", 1),
@@ -125,7 +126,7 @@ func TestAnAnswerCannotWidenTheChange(t *testing.T) {
 			w := develop.Writer{Answerer: &answerer{answer: reply}, LocalRepositories: root, Login: "my-login"}
 			task, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: namedRequest(head)})
 			var failure *work.Failure
-			if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED || strings.Contains(err.Error(), "my-login") {
+			if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED || strings.Contains(err.Error(), "my-login") || strings.Contains(err.Error(), "ghp_") {
 				t.Errorf("unsafe answer gave %v", err)
 			}
 			if len(task.Attempts) != 1 || task.Attempts[0].Usage.GetMicrodollars() != 25 {

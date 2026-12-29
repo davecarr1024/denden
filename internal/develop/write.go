@@ -392,7 +392,7 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		_, ok := shown[edit.Path]
 		_, exists := slices.BinarySearch(tree, edit.Path)
 		unseen = unseen || !ok && exists
-		if seen || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(*edit.Contents) {
+		if seen || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(edit.Path) || publish.HoldsSecret(*edit.Contents) {
 			return said{}, nil, bad
 		}
 		edits[edit.Path] = *edit.Contents
