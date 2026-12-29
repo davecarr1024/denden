@@ -83,6 +83,35 @@ func (c Contract[In, Out]) Promising(rule func(In, Out) error) Contract[In, Out]
 	return c
 }
 
+// Like rules, these functions are registered during initialization.
+var openKeys = map[string]func(*anypb.Any) (string, error){}
+
+// Exclusive limits a contract to one open question per key across all requests.
+// The key comes from the complete, immutable input of a worker's human child.
+func (c Contract[In, Out]) Exclusive(key func(In) (string, error)) Contract[In, Out] {
+	openKeys[c.Name] = func(input *anypb.Any) (string, error) {
+		in, err := input.UnmarshalNew()
+		if err != nil {
+			return "", err
+		}
+		k, err := key(in.(In))
+		if err == nil && k == "" {
+			return "", errors.New("an exclusive question needs a key")
+		}
+		return k, err
+	}
+	return c
+}
+
+// OpenKey takes a checked input. An empty key means that the contract has no
+// limit on questions open together.
+func (d Definition) OpenKey(input *anypb.Any) (string, error) {
+	if key := openKeys[d.Name]; key != nil {
+		return key(input)
+	}
+	return "", nil
+}
+
 func check(role string, want protoreflect.FullName, v *anypb.Any) (*anypb.Any, error) {
 	if got := v.MessageName(); got != want {
 		return nil, fmt.Errorf("the %s is %q, but the contract needs %q", role, got, want)

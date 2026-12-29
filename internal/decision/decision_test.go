@@ -43,10 +43,40 @@ func TestAResponseSaysOneThing(t *testing.T) {
 	}
 }
 
+func TestAnOpenApprovalIsForOneRepositoryAndHead(t *testing.T) {
+	t.Parallel()
+	const repository = "a-team/.github"
+	head := strings.Repeat("ab", 20)
+	for _, test := range []struct {
+		repo, commit, want string
+	}{
+		{repository, head, repository + "/" + head},
+		{"other/repo", head, "other/repo/" + head},
+		{"A-Team/.github", head, ""},
+		{"a/.", head, ""},
+		{"a/..", head, ""},
+		{"a/b/c", head, ""},
+		{"", head, ""},
+		{repository, strings.ToUpper(head), ""},
+		{repository, head[:12], ""},
+		{repository, "", ""},
+	} {
+		in, err := anypb.New(&decisionv1.ApproveRequest{Repository: test.repo, Head: test.commit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := decision.Approve.OpenKey(in)
+		if got != test.want || (err == nil) != (test.want != "") {
+			t.Errorf("approval for %q at %q gave %q, %v, want %q", test.repo, test.commit, got, err, test.want)
+		}
+	}
+}
+
 func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
 	t.Parallel()
 	key := passkeytest.New(t)
 	question := &decisionv1.ApproveRequest{
+		Repository: "owner/project", Head: strings.Repeat("a", 40),
 		Brief: &decisionv1.Brief{Title: "Go\u202eon", Summary: "All of it.", Options: []*decisionv1.Option{{Key: "yes"}, {Key: "no"}}},
 		Owner: &decisionv1.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}},
 	}
@@ -55,6 +85,10 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
 	}
 	another := proto.CloneOf(question)
 	another.Subject = &decisionv1.Subject{Digest: []byte("other")}
+	otherHead := proto.CloneOf(question)
+	otherHead.Head = strings.Repeat("b", 40)
+	otherRepo := proto.CloneOf(question)
+	otherRepo.Repository = "owner/other"
 	yes := key.Yes(question)
 	said := func(r *decisionv1.Response) *decisionv1.Approval { return &decisionv1.Approval{Response: r} }
 	for name, test := range map[string]struct {
@@ -64,6 +98,8 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
 		"a signed yes":     {yes, ""},
 		"an unsigned yes":  {said(yes.Response), "needs the owner's passkey"},
 		"to another":       {key.Yes(another), "something else was signed"},
+		"another head":     {key.Yes(otherHead), "something else was signed"},
+		"another project":  {key.Yes(otherRepo), "something else was signed"},
 		"by someone else":  {passkeytest.New(t).Yes(question), "none of the owner's passkeys"},
 		"with a condition": {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "yes", Text: "if"}, Signature: yes.Signature}, "exactly what was asked"},
 		"no":               {said(&decisionv1.Response{Choice: "no", Text: "never"}), ""},

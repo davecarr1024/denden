@@ -243,13 +243,29 @@ func (c Submit) apply(s *step) error {
 		}
 		return nil
 	}
+	// A question must reserve its key at submission. Bindings would defer
+	// that decision until another task finished, when refusing is too late.
+	openKey, err := wanted.OpenKey(input)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
+	}
+	task.Human = s.env.Human(task.Contract)
+	if openKey != "" && (r.Owner == nil || !task.Human || len(task.Bindings) != 0) {
+		return refuse(Invalid, "an exclusive question must be a human child with no bindings")
+	}
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
 		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
-	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
+	if openKey != "" {
+		if s.tree.openKeys == nil {
+			s.tree.openKeys = make(map[string]string)
+		}
+		s.tree.openKeys[task.Id] = openKey
+	}
+	task.SubmittedAt = s.now()
 	s.tree.tasks[task.Id] = task
 	s.move(task, taskv1.State_STATE_BLOCKED, "submitted")
 	return nil

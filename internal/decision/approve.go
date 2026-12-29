@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -23,7 +24,26 @@ const (
 // Approve is fulfilled by the owner of a project. The server checks the signature when the
 // answer arrives, so a yes that the owner did not sign is no answer.
 var Approve = contract.Must[*decisionv1.ApproveRequest, *decisionv1.Approval]("denden.decision.v1.ApprovalService.Approve").
-	Promising(approves)
+	Promising(approves).
+	Exclusive(approvalKey)
+
+var (
+	repositoryName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.][a-z0-9_.-]{0,99}$`)
+	commitID       = regexp.MustCompile(`^[0-9a-f]{40}$`)
+)
+
+// approvalKey distinguishes open questions by the reviewed head. The request
+// and findings still belong to the signed question but cannot open a second one.
+func approvalKey(in *decisionv1.ApproveRequest) (string, error) {
+	_, name, _ := strings.Cut(in.Repository, "/")
+	if !repositoryName.MatchString(in.Repository) || name == "." || name == ".." {
+		return "", errors.New("an approval needs a lowercase repository as owner/name")
+	}
+	if !commitID.MatchString(in.Head) {
+		return "", errors.New("an approval needs a full lowercase commit ID")
+	}
+	return in.Repository + "/" + in.Head, nil
+}
 
 func approves(in *decisionv1.ApproveRequest, out *decisionv1.Approval) error {
 	r := out.Response

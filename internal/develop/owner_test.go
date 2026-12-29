@@ -187,7 +187,14 @@ func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
 func TestAnAnswerNeedsItsStep(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		o.Worker("w", (&team{}).implementations()...).Start()
-		for name, in := range map[string]*changev1.AnsweredRequest{"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}}} {
+		for name, in := range map[string]*changev1.AnsweredRequest{
+			"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}},
+			"root-defer": {
+				Step:     &changev1.NextStepRequest{Develop: &changev1.DevelopChangeRequest{}},
+				Question: asksOwner(passkeytest.New(t)),
+				Approval: &decisionv1.Approval{Response: &decisionv1.Response{Defer: true}},
+			},
+		} {
 			id, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, name, develop.Answered, in)
 			if err != nil {
 				t.Fatal(err)
@@ -195,6 +202,19 @@ func TestAnAnswerNeedsItsStep(t *testing.T) {
 			if got, err := worktest.Await(o, id); err == nil || !strings.Contains(err.Error(), "needs the step") {
 				t.Errorf("it ended with %v, %v", got, err)
 			}
+		}
+	})
+}
+
+func TestTheOwnerQuestionMustNameTheCheckedHead(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		q := asksOwner(passkeytest.New(t))
+		q.Head = full("aa")
+		s := &team{good: "d1", question: q}
+		o.Worker("w", s.implementations()...).Start()
+		_, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+		if err == nil || !strings.Contains(err.Error(), "different head") || s.opens.Load() != 0 || s.lands.Load() != 0 {
+			t.Fatalf("wrong head: %v, opened %d, landed %d", err, s.opens.Load(), s.lands.Load())
 		}
 	})
 }

@@ -358,6 +358,10 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 
 // put asks the owner, and hands the answer to what follows.
 func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.Developed], error) {
+	checked := next.Step.GetChecked().GetHead().GetRepository()
+	if next.Question.GetRepository() != strings.ToLower(checked.GetName()) || next.Question.GetHead() != checked.GetCommit() {
+		return work.Handle[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the owner question is for a different head than the one checked"}
+	}
 	approve := work.Step(p, "approve", decision.Approve, next.Question)
 	next.Approved = approve.ID
 	return work.Step(p, "answered", Answered, next, work.Bind("approval", approve)), p.Err
@@ -366,8 +370,10 @@ func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.De
 // answered goes on once the owner has said something. What it means for landing is for
 // LandChange to read.
 func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (work.Result[*changev1.Developed], error) {
-	if in.Step.GetDevelop() == nil {
-		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that it is for"}
+	// A public root must not be able to supply a deferred question for a
+	// worker to put to the owner.
+	if in.Step.GetDevelop() == nil || task.Owner(t.ID) == "" {
+		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that asked the question as an ancestor"}
 	}
 	p := work.NewPlan(ctx, t)
 	if in.Approval.GetResponse().GetDefer() && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {

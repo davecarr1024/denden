@@ -1,0 +1,128 @@
+//go:build integration
+
+package scheduler_test
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/scheduler"
+	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+)
+
+func approvals(s server) server {
+	s.Service = scheduler.NewService(s.pool, s.logs.Logger(), scheduler.Options{
+		Lease: lease, Human: func(name string) bool { return name == decision.Approve.Name },
+	})
+	return s
+}
+
+func question(repository, head string) tt.Work {
+	return tt.Any(decision.Approve.Name, &decisionv1.ApproveRequest{
+		Repository: repository, Head: head,
+		Brief: &decisionv1.Brief{Options: []*decisionv1.Option{{Key: decision.No, Label: "No"}}},
+	})
+}
+
+func TestOnlyOneOpenQuestionAcrossTrees(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left, right = approvals(left), approvals(right)
+	head := strings.Repeat("a", 40)
+	ask := question("owner/project", head)
+	var owners [racers]*taskv1.Lease
+	for i := range owners {
+		id := fmt.Sprintf("job%d", i)
+		left.submit(id, tt.Study(id))
+		owners[i] = left.claim(id, offer(study))
+	}
+
+	results := race(left, right, func(s server, i int) (int, error) {
+		_, err := s.trySubmit(ask.Request("approve", owners[i]))
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition && strings.Contains(err.Error(), "open question") {
+			return -1, nil
+		}
+		return i, err
+	})
+	winner := -1
+	for _, i := range results {
+		if i != -1 {
+			if winner != -1 {
+				t.Fatalf("both %d and %d opened the same question", winner, i)
+			}
+			winner = i
+		}
+	}
+	if winner == -1 {
+		t.Fatal("no question opened")
+	}
+
+	// A lost reply may be retried. Another repository or head need not wait.
+	owner := owners[winner]
+	open := right.submitChild(owner, "approve", ask)
+	if !proto.Equal(open, left.get(owner.Task+"/approve")) || open.State != tt.Ready {
+		t.Fatalf("retry returned %v", open)
+	}
+	right.submitChild(owner, "elsewhere", question("owner/other", head))
+	left.submitChild(owner, "newer", question("owner/project", strings.Repeat("b", 40)))
+
+	other := owners[(winner+1)%racers]
+	left.expectHistory(other.Task, other.Task+" blocked", other.Task+" ready", other.Task+" running")
+	_, err := right.Answer(t.Context(), connect.NewRequest(&taskv1.AnswerRequest{
+		Id: open.Id, ContractVersion: decision.Approve.Version, By: "owner",
+		Value: tt.Pack(&decisionv1.Approval{Response: &decisionv1.Response{Choice: decision.No}}),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	again := left.submitChild(other, "approve", ask)
+	if err := right.tryCancel(again.Id); err != nil {
+		t.Fatal(err)
+	}
+	left.submitChild(owner, "finally", ask)
+}
+
+func TestAnExclusiveQuestionNeedsAnOwnerAndCompleteInput(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left = approvals(left)
+	left.submit("job", tt.Study("one"))
+	owner := left.claim("job", offer(study))
+	ask := question("owner/project", strings.Repeat("a", 40))
+	for _, test := range []struct {
+		s       server
+		request *taskv1.SubmitRequest
+		want    string
+	}{
+		{left, ask.Request("root", nil), "human child"},
+		{right, ask.Request("machine", owner), "human child"},
+		{left, ask.Fill("brief", "later").Request("bound", owner), "no bindings"},
+		{left, question("", "").Request("missing", owner), "repository"},
+		{left, question("owner/project", "abc").Request("short", owner), "commit ID"},
+	} {
+		if _, err := test.s.trySubmit(test.request); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s gave %v, want an invalid request mentioning %q", test.request.Key, err, test.want)
+		}
+	}
+}
+
+func TestAnUnrelatedUniqueViolationIsStillAStorageFailure(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left = approvals(left)
+	if _, err := left.pool.Exec(t.Context(), "CREATE UNIQUE INDEX unrelated ON tasks (contract)"); err != nil {
+		t.Fatal(err)
+	}
+	left.submit("job", tt.Study("one"))
+	owner := left.claim("job", offer(study))
+	left.submitChild(owner, "one", question("owner/project", strings.Repeat("a", 40)))
+	_, err := left.trySubmit(question("owner/project", strings.Repeat("b", 40)).Request("two", owner))
+	left.expectHiddenFailure("submit", err, "unrelated")
+}

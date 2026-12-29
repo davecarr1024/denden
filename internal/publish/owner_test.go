@@ -87,6 +87,20 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 			{key: "other-keys", alter: func(q *decisionv1.ApproveRequest) {
 				q.Owner.Keys = [][]byte{passkeytest.New(t).Public(), mine.Public()}
 			}, want: "the owner's passkeys have changed since"},
+			{key: "old-approval", lies: func(response any) {
+				if got, ok := response.(*taskv1.GetResponse); ok && got.Task.GetContract() == decision.Approve.Name {
+					got.Task.ContractVersion = 1
+				}
+			}, want: none},
+			{key: "old-question", lies: func(response any) {
+				if got, ok := response.(*taskv1.ListResponse); ok {
+					for _, one := range got.Tasks {
+						if one.Contract == publish.AskOwner.Name {
+							one.ContractVersion = 1
+						}
+					}
+				}
+			}, want: "the owner was shown something else than this change"},
 			{key: "no-question", approved: "round/next/review", want: none},
 			{key: "elsewhere", approved: "other/approve", want: none},
 		},
@@ -95,6 +109,8 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 			{key: "other-work", alter: func(q *decisionv1.ApproveRequest) { q.Subject.Request = "earlier" }, want: "the change is no longer the one that the owner approved"},
 		},
 		"a yes": {
+			{key: "other-head", alter: func(q *decisionv1.ApproveRequest) { q.Head = strings.Repeat("a", 40) }, want: "the owner was shown something else than this change"},
+			{key: "other-repository", alter: func(q *decisionv1.ApproveRequest) { q.Repository = "owner/other" }, want: "the owner was shown something else than this change"},
 			{key: "misled", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Title = "Fix a typo" }, want: "the owner was shown something else than this change"},
 			{key: "less-told", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Sections = nil }, want: "the change needs something else than when the owner approved it"},
 			{key: "unchecked", lies: unsigned, want: "the owner's signature does not count"},
@@ -187,6 +203,9 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 				if !test.asked {
 					return
 				}
+				if question.Repository != githubtest.Name || question.Head != in.PullRequest.Head.Repository.Commit {
+					t.Errorf("the question is for %s at %s, want %v", question.Repository, question.Head, in.PullRequest.Head.Repository)
+				}
 				facts := question.Brief.Facts
 				if facts[0].Value != "2" || facts[1].Value != "2 added, 0 removed" || facts[2].Value != "codex and claude-code" || facts[3].Value != "3" || question.Brief.Options[0].Label != "Yes, let it go live" {
 					t.Errorf("the brief is %v", question.Brief)
@@ -242,6 +261,34 @@ func TestAQuestionAboutAnotherChangeIsRefused(t *testing.T) {
 	}
 	if _, err := publish.AskOwner.CheckOutput(in, other); err == nil || !strings.Contains(err.Error(), "about another change") {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestTheQuestionNamesTheRepositoryAndHead(t *testing.T) {
+	t.Parallel()
+	patch := &changev1.Patch{Request: &changev1.ChangeRequest{Repository: &changev1.Repository{Name: "Owner/Project"}}}
+	in, err := anypb.New(&changev1.AskOwnerRequest{Patch: patch})
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := strings.Repeat("a", 40)
+	for _, test := range []struct {
+		repository, commit string
+		valid              bool
+	}{
+		{"owner/project", head, true},
+		{"other/project", head, false},
+		{"Owner/Project", head, false},
+		{"owner/project", head[:12], false},
+	} {
+		q := &decisionv1.ApproveRequest{Subject: publish.Subject("work", patch), Repository: test.repository, Head: test.commit}
+		out, err := anypb.New(&changev1.Asked{Question: q})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := publish.AskOwner.CheckOutput(in, out); (err == nil) != test.valid {
+			t.Errorf("question for %s at %s gave %v", q.Repository, q.Head, err)
+		}
 	}
 }
 

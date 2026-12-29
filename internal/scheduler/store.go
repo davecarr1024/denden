@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -25,9 +26,11 @@ import (
 // commands on the same tree take turns, whichever server handles them, and
 // everything the command causes is saved together or not at all.
 //
-// A refused command returns a *task.Refusal. What happened before the refusal,
-// such as an expired lease, is saved all the same. If nothing did, nothing is
-// saved, not even a row for a tree that a refused request would have started.
+// A refused command returns a *task.Refusal. If the task rules refuse it,
+// earlier changes such as an expired lease are saved. Without any, even a
+// new tree's row is rolled back. A conflicting open question is refused by
+// PostgreSQL at insert, rolling back the whole command. The next command
+// or the watcher will discover any expired lease again.
 func (s *Service) change(ctx context.Context, root string, command task.Command, seen *monthSeen) (*task.Tree, error) {
 	var tree *task.Tree
 	var refusal error
@@ -164,14 +167,21 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
 		if bytes.Equal(record, before[t.Id]) && !stalled {
 			continue
 		}
+		// Only submission supplies an open key. Keep it through an update
+		// even on a server that does not know this version of the contract.
+		key := tree.OpenKey(t.Id)
 		_, err := tx.Exec(ctx, `
-			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait, open_key)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))
 			ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
 				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`,
 			t.Id, root, int32(t.State), t.Contract, t.ContractVersion, t.Human,
-			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t))
+			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t), key)
 		if err != nil {
+			var pg *pgconn.PgError
+			if key != "" && errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "tasks_one_open_question" {
+				return &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
+			}
 			return fmt.Errorf("save task %s: %w", t.Id, err)
 		}
 	}

@@ -13,9 +13,10 @@ service ApprovalService {
   // passkeys over exactly this question: over the text that
   // Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
   // because it permits nothing.
+  // Version 2 allows one open question per repository and head across requests.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Approve(ApproveRequest) returns (Approval) {
-    option (denden.contract.v1.contract) = {version: 1};
+    option (denden.contract.v1.contract) = {version: 2};
   }
 }
 
@@ -25,6 +26,11 @@ message ApproveRequest {
   // What exactly a yes permits. Whoever acts on it compares this.
   Subject subject = 2;
   Owner owner = 3;
+  // The GitHub owner/name in lowercase and the full lowercase commit ID of
+  // the reviewed head. Both are part of the signed question. A later rebase
+  // can keep the approval if the publisher verifies the same change.
+  string repository = 4;
+  string head = 5;
 }
 
 message Subject {

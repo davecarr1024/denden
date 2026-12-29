@@ -15,7 +15,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
-	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
 )
 
 // asksOwner puts a question to the owner of a passkey, and returns it.
@@ -24,7 +24,7 @@ func (s *site) asksOwner(id, origin, key string) *decisionv1.ApproveRequest {
 	der, err := base64.StdEncoding.DecodeString(key)
 	s.must(err)
 	question := &decisionv1.ApproveRequest{Brief: ringing(), Owner: &decisionv1.Owner{Origin: origin, Keys: [][]byte{der}}}
-	s.submit(nil, id, tt.Any(decision.Approve.Name, question))
+	passkeytest.Ask(s.t, s.tasks, id, question)
 	return question
 }
 
@@ -46,9 +46,9 @@ func TestTheOwnerSaysYesWithAPasskey(t *testing.T) {
 	browser.Eval[any](tab, `delete navigator.credentials.create`)
 	browser.Eval[any](tab, `document.getElementById("make-passkey").click()`)
 	tab.Wait(status + ` === "Your passkey is ready."`)
-	question := s.asksOwner("ask", origin, tab.Text("#passkey-key"))
+	question := s.asksOwner("a", origin, tab.Text("#passkey-key"))
 
-	load(tab, `location.assign("/decision?id=ask")`)
+	load(tab, `location.assign("/decision?id=a%2Fapprove")`)
 	if wide := browser.Eval[bool](tab, `document.documentElement.scrollWidth > innerWidth`); wide {
 		t.Error("the page is wider than the phone")
 	}
@@ -77,14 +77,14 @@ func TestTheOwnerSaysYesWithAPasskey(t *testing.T) {
 
 	browser.Eval[any](tab, press)
 	tab.Wait(`location.pathname === "/for-you" && !document.querySelector("#open article")`)
-	got, err := s.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "ask"}))
+	got, err := s.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "a/approve"}))
 	s.must(err)
 	approval := &decisionv1.Approval{}
 	s.must(got.Msg.Task.Outcome.GetValue().UnmarshalTo(approval))
 	if approval.Response.Choice != decision.Yes || len(approval.Signature.GetSignature()) == 0 {
 		t.Errorf("the approval is %v", approval)
 	}
-	s.expect("/decision?id=ask", http.StatusOK, `<p class="said">Yes, build it</p>`)
+	s.expect("/decision?id=a%2Fapprove", http.StatusOK, `<p class="said">Yes, build it</p>`)
 }
 
 func TestNobodyElseSaysYesForTheOwner(t *testing.T) {
@@ -94,20 +94,20 @@ func TestNobodyElseSaysYesForTheOwner(t *testing.T) {
 	for _, id := range []string{"a", "b"} {
 		s.asksOwner(id, "https://den.example", "")
 	}
-	s.expect("/for-you", http.StatusOK, `href="/decision?id=a"`, "Hear about &lt;decisions&gt;")
-	s.expect("/decision?id=a", http.StatusOK, `name="asks" value="owner"`, `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
-	s.lacks("/decision?id=a", "Tell me more")
+	s.expect("/for-you", http.StatusOK, `href="/decision?id=a%2Fapprove"`, "Hear about &lt;decisions&gt;")
+	s.expect("/decision?id=a%2Fapprove", http.StatusOK, `name="asks" value="owner"`, `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
+	s.lacks("/decision?id=a%2Fapprove", "Tell me more")
 	for form, want := range map[string]int{
-		"id=a&choice=yes":                         http.StatusConflict,
-		"id=a&choice=yes&asks=owner":              http.StatusConflict,
-		"id=a&choice=yes&asks=owner&signature=AA": http.StatusConflict,
-		"id=a&choice=yes&asks=owner&signature=AAAA&client_data=e30%3D&authenticator_data=AAAA": http.StatusConflict,
-		"id=b&choice=no&asks=owner&signature=AAAA&text=Rather+not.":                            http.StatusSeeOther,
+		"id=a%2Fapprove&choice=yes":                         http.StatusConflict,
+		"id=a%2Fapprove&choice=yes&asks=owner":              http.StatusConflict,
+		"id=a%2Fapprove&choice=yes&asks=owner&signature=AA": http.StatusConflict,
+		"id=a%2Fapprove&choice=yes&asks=owner&signature=AAAA&client_data=e30%3D&authenticator_data=AAAA": http.StatusConflict,
+		"id=b%2Fapprove&choice=no&asks=owner&signature=AAAA&text=Rather+not.":                            http.StatusSeeOther,
 	} {
 		if got := s.post("same-origin", form); got != want {
 			t.Errorf("%s gave %d, want %d", form, got, want)
 		}
 	}
-	s.expect("/decision?id=a", http.StatusOK, "<form")
-	s.expect("/decision?id=b", http.StatusOK, `<p class="said">No. Rather not.</p>`)
+	s.expect("/decision?id=a%2Fapprove", http.StatusOK, "<form")
+	s.expect("/decision?id=b%2Fapprove", http.StatusOK, `<p class="said">No. Rather not.</p>`)
 }
