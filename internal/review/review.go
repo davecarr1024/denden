@@ -99,7 +99,7 @@ const enumLimit = 250
 // answerSchema returns the form of an answer about files with those names. It is
 // strict, as some providers require, and it leaves a model no other name to give,
 // so that one slip does not cost the whole answer.
-func answerSchema(names []string) string {
+func answerSchema(names []string, assess bool) string {
 	file := `{"type": "string"}`
 	slices.Sort(names)
 	// A list of no names would be no valid schema.
@@ -107,7 +107,12 @@ func answerSchema(names []string) string {
 		list, _ := json.Marshal(names) // A list of strings can always be written.
 		file = `{"type": "string", "enum": ` + string(list) + `}`
 	}
-	return fmt.Sprintf(answerForm, file)
+	var extra, required string
+	if assess {
+		extra = fmt.Sprintf(invariantForm, file)
+		required = `, "invariant"`
+	}
+	return fmt.Sprintf(answerForm, file, extra, required)
 }
 
 const answerForm = `{
@@ -125,14 +130,15 @@ const answerForm = `{
         "required": ["rank", "file", "problem"],
         "additionalProperties": false
       }
-    }
+    }%s
   },
-  "required": ["findings"],
+  "required": ["findings"%s],
   "additionalProperties": false
 }`
 
 type answer struct {
-	Findings []struct {
+	Invariant judgment `json:"invariant"`
+	Findings  []struct {
 		Rank    string `json:"rank"`
 		File    string `json:"file"`
 		Problem string `json:"problem"`
@@ -155,12 +161,22 @@ func ask(ctx context.Context, t *work.Task, m model.Model, k kind, material *rev
 		}
 		return work.Return(&reviewv1.Findings{})
 	}
-	a, err := model.Ask[answer](ctx, t, m, question(k, material), answerSchema(files(material)))
+	found, _, err := inspect(ctx, t, m, k, material, nil)
 	if err != nil {
 		return none, err
 	}
+	return work.Return(found)
+}
+
+func inspect(ctx context.Context, t *work.Task, m model.Model, k kind, material *reviewv1.Material,
+	rule *reviewv1.ProjectInvariant,
+) (*reviewv1.Findings, judgment, error) {
+	a, err := model.Ask[answer](ctx, t, m, question(k, material, rule), answerSchema(files(material), rule != nil))
+	if err != nil {
+		return nil, judgment{}, err
+	}
 	if a.Findings == nil { // An empty list is not nil.
-		return none, fmt.Errorf("%s gave an answer without a list of findings", m.Name())
+		return nil, judgment{}, fmt.Errorf("%s gave an answer without a list of findings", m.Name())
 	}
 	found := &reviewv1.Findings{}
 	for _, f := range a.Findings {
@@ -170,13 +186,16 @@ func ask(ctx context.Context, t *work.Task, m model.Model, k kind, material *rev
 	}
 	// Caught here, so that the failure says which model it was.
 	if err := grounded(material, found); err != nil {
-		return none, fmt.Errorf("%s: %w", m.Name(), err)
+		return nil, judgment{}, fmt.Errorf("%s: %w", m.Name(), err)
 	}
-	return work.Return(found)
+	return found, a.Invariant, nil
 }
 
 // question writes out everything that the model is shown.
-func question(k kind, m *reviewv1.Material) string {
+func question(k kind, m *reviewv1.Material, rule *reviewv1.ProjectInvariant) string {
+	if rule != nil {
+		k.task += invariantQuestion(rule)
+	}
 	var b strings.Builder
 	b.WriteString("You review a change to a project. " + k.task + "\n\n" +
 		"Rank each finding blocking, should_fix, or minor, and name the one file it is about, " +
@@ -214,7 +233,7 @@ func both(in *reviewv1.CombineFindingsRequest) *reviewv1.Findings {
 func submitReview(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
 	// Every step is submitted, and one that cannot be breaks the attempt.
 	material, materialErr := work.Submit(ctx, t, "prepare", Prepare, &reviewv1.PrepareReviewRequest{Change: in.Change})
-	found, foundErr := work.Submit(ctx, t, "defects", FindDefects, &reviewv1.FindDefectsRequest{}, work.Bind("material", material))
+	found, foundErr := submitDefects(ctx, t, in.Change, material)
 	needless, needlessErr := work.Submit(ctx, t, "simplifications", FindSimplifications,
 		&reviewv1.FindSimplificationsRequest{}, work.Bind("material", material))
 	combined, combinedErr := work.Submit(ctx, t, "combine", Combine, &reviewv1.CombineFindingsRequest{},
@@ -238,6 +257,9 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 	return []work.Implementation{
 		work.Implement(ReviewChange, "plan", version, submitReview),
 		work.Implement(Prepare, "git", version, repositories.prepare),
+		work.Implement(ReadInvariant, "knowledge", version, repositories.readInvariant),
+		projectReviewer(m, plan),
+		work.Implement(ProjectFindings, "invariant", version, projectFindings),
 		work.Implement(FindDefects, m.Name(), version,
 			func(ctx context.Context, t *work.Task, in *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {
 				return ask(ctx, t, m, defects, in.Material)

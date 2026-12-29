@@ -23,6 +23,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
@@ -62,7 +63,7 @@ var neverOrdinary = append(workspace.Guarded(),
 	"docs/design.md", "docs/roadmap.md", "docs/v2.md",
 	"internal/app/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 	"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/httpserver/", "internal/model/", "internal/pages/decisions.go", "internal/pages/decisions.html",
-	"internal/plans/", "internal/postgres/", "internal/program/", "internal/propose/", "internal/push/", "internal/review/",
+	"internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/", "internal/push/", "internal/review/",
 	"internal/runas/", "internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
 
 // ordinary reports whether a change to a file needs no person.
@@ -255,6 +256,9 @@ func (p Publisher) tree(ctx context.Context, t *work.Task) ([]*taskv1.Task, erro
 // unreviewed looks up what the reviewers found.
 func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
 	first, second, err := p.opinions(ctx, t, made, in)
+	if project.Composition(p.Hub.Repository) != nil && !first.passed {
+		reasons = append(reasons, "no passing assessment of the pinned project invariant for this commit")
+	}
 	if first.provider == "" || second.provider == "" || first.provider == second.provider {
 		reasons = append(reasons, "no reviews of this commit by two providers are recorded for the work that asks")
 	}
@@ -297,6 +301,7 @@ func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
 
 // opinion is what a reviewer found. Without a provider there is no review.
 type opinion struct {
+	passed   bool // The project invariant, if required.
 	provider string
 	findings []*reviewv1.Finding
 }
@@ -315,17 +320,32 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	change := &reviewv1.Change{Repository: p.Hub.Repository, Base: made.source.Base, Head: made.id}
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
-	defects := look.succeeded(in.GetReview()+"/defects", review.FindDefects.Name, nil)
+	defects, passed := look.defects(in.GetReview()+"/defects", change)
 	review2 := look.succeeded(in.GetSecondOpinion(), review.SecondOpinion.Name, nil)
 	// It was given material and no commit, so whoever gathered that says which.
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
 		first = opinionOf(defects, review1)
+		first.passed = passed
 	}
 	if material != nil {
 		second = opinionOf(review2, review2)
 	}
 	return first, second, look.err
+}
+
+// defects keeps the actual provider of the paid review, never the program
+// that turned its judgment into findings. An older review has no assessment.
+func (l *lookup) defects(id string, change *reviewv1.Change) (*taskv1.Task, bool) {
+	ref := project.Composition(change.Repository)
+	if ref == nil {
+		return l.succeeded(id, review.FindDefects.Name, nil), false
+	}
+	task := l.succeeded(id, review.FindProjectDefects.Name, nil)
+	report := &reviewv1.ProjectReport{}
+	return task, task.GetOutcome().GetValue().UnmarshalTo(report) == nil &&
+		proto.Equal(report.Change, change) && proto.Equal(report.Ref, ref) &&
+		report.Verdict == reviewv1.Verdict_VERDICT_PASS
 }
 
 // opinionOf reads what a review found. Another task may have asked the model.

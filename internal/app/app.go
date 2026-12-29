@@ -45,6 +45,7 @@ import (
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/push"
@@ -272,7 +273,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	case "none":
 		if cfg.Review != "none" {
 			// Apart too: it holds a login, and one login serves one task at a time.
-			reviews, watching, err := reviewing(cfg, readings, log)
+			reviews, watching, err := reviewing(cfg, readings, log, knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL))
 			if err != nil {
 				return err
 			}
@@ -312,11 +313,16 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	}
 	client := &http.Client{Timeout: requestTimeout}
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, authority.Show(secret))
-	worker := work.NewWorker(cfg.Name, tasks, log,
-		publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()...)
+	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
+	offers := publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()
+	if project.Composition(hub.Repository) != nil {
+		offers = append(offers, project.Reconciler(items, hub, log))
+	}
+	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
 	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
 	var asked sync.WaitGroup
+	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
 	worker.Run(ctx)
 	asked.Wait()
@@ -415,7 +421,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
-func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
+func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items knowledgev1connect.KnowledgeServiceClient) ([]work.Implementation, func(context.Context), error) {
 	var reviewer model.Model
 	var writes []work.Implementation
 	var plan string
@@ -437,7 +443,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
+	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
 		propose.Implementations(reviewer, plan, propose.Repositories{}), writes), watch, nil
 }
 

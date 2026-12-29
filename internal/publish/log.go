@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/publish/credential"
 )
 
 const (
@@ -24,10 +25,7 @@ const (
 var (
 	timestamp = regexp.MustCompile(`(?m)^\x{FEFF}?\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z ?`)
 	escape    = regexp.MustCompile(`\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)?|.)?`)
-	// secrets are the forms that keys and tokens are known to have.
-	secrets = regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?(-----END [A-Z ]*PRIVATE KEY-----|\z)` +
-		`|\b(gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})` +
-		`|(://)[^/\s:@]+:[^/\s@]+@`)
+	secrets   = regexp.MustCompile(credential.Pattern)
 )
 
 // clean turns the bytes of a log into plain text without known secrets.

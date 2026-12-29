@@ -7,8 +7,10 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"maps"
+	"slices"
 	"testing"
 
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/app"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
@@ -84,5 +86,35 @@ func TestPublisherCheckTriesTheKeyAndLooksAtMain(t *testing.T) {
 		if code, logs := run(t, wrong, "publisher-check"); code != 1 {
 			t.Errorf("%s: exit code %d: %s", name, code, logs)
 		}
+	}
+}
+
+func TestPublisherReconcilesOnlyItsOwnProject(t *testing.T) {
+	t.Parallel()
+	for repository, want := range map[string]bool{"owner/name": false, "davecarr1024/denden": true} {
+		t.Run(repository, func(t *testing.T) {
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			got := make(chan bool, 1)
+			url := scheduler{offered: func(offers []*taskv1.Offer) {
+				reconciles := slices.ContainsFunc(offers, func(o *taskv1.Offer) bool {
+					return o.Contract == "denden.review.v1.ProjectService.ReconcileDocuments"
+				})
+				select {
+				case got <- reconciles:
+				default:
+				}
+				stop()
+			}}.start(t)
+			settings := usableSettings(t)
+			settings[config.GitHubAPI], settings[config.ServerURL], settings[config.GitHubRepository] = url, url, repository
+			logs := &servertest.Logs{}
+			if code := app.Run(ctx, []string{"publisher"}, environment(settings), logs, logs); code != 0 {
+				t.Fatalf("exit code %d: %s", code, logs)
+			}
+			if offered := <-got; offered != want {
+				t.Errorf("offered reconciliation = %t, want %t", offered, want)
+			}
+		})
 	}
 }

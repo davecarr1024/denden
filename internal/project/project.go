@@ -1,0 +1,301 @@
+// Package project keeps Denden's own public project knowledge in step with main.
+package project
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/structpb"
+
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/publish/credential"
+	"github.com/davecarr1024/denden/internal/work"
+	"github.com/davecarr1024/denden/internal/workspace"
+)
+
+const (
+	repository = "davecarr1024/denden"
+	prefix     = "project/" + repository + "/"
+	documents  = prefix + "documents"
+	origin     = "https://github.com/" + repository
+)
+
+// Composition names the immutable version that this program knows how to test.
+func Composition(name string) *knowledgev1.Ref {
+	if !strings.EqualFold(name, repository) {
+		return nil
+	}
+	return &knowledgev1.Ref{Item: prefix + "invariants/atomic-workers", Version: 1}
+}
+
+// Definition is version one. Neither a proposed change nor a later version
+// in Knowledge can choose the rule that judges a change.
+func Definition() *reviewv1.ProjectInvariant {
+	return &reviewv1.ProjectInvariant{
+		Statement: "Each worker performs one bounded operation under its contract. Complex behavior comes from composing tasks through the execution layer.",
+		Test:      "Trace a workflow from its request through its tasks. Check that orchestration, waiting, retries and handoffs are recorded by the execution layer. Look for a worker privately running a workflow or keeping progress only in memory.",
+	}
+}
+
+var (
+	errStale       = errors.New("the requested commit is no longer main")
+	errConflict    = errors.New("project knowledge differs from its source")
+	errUnavailable = errors.New("cannot read project knowledge or main")
+	errUnsafe      = errors.New("project documents are incomplete, too large or may contain a credential")
+	commit         = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	document       = regexp.MustCompile(`^(AGENTS\.md|README\.md|\.denden/project\.json|docs/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.md)$`)
+	secret         = regexp.MustCompile(credential.Pattern + `|(?i)(password|secret|token|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9_/-]+`)
+)
+
+// ReconcileDocuments records one edition at a verified main commit.
+var ReconcileDocuments = contract.Must[*reviewv1.ReconcileDocumentsRequest, *reviewv1.ReconcileDocumentsResponse]("denden.review.v1.ProjectService.ReconcileDocuments")
+
+// Watch installs the immutable rule and asks for one task per observed main and Knowledge version.
+// It never fetches files or runs a task itself.
+func Watch(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client, log *slog.Logger) {
+	ref := Composition(hub.Repository)
+	if ref == nil {
+		return
+	}
+	for {
+		if err := observe(ctx, items, tasks, hub, ref); err != nil && ctx.Err() == nil {
+			log.WarnContext(ctx, "project sync paused", "reason", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(15 * time.Minute):
+		}
+	}
+}
+
+func observe(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client, ref *knowledgev1.Ref) error {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	rule, _ := anypb.New(Definition()) // only constant strings
+	if err := put(ctx, items, &knowledgev1.PutVersionRequest{
+		Item: ref.Item, Value: rule,
+		Source: &knowledgev1.Source{Uri: "denden:" + ref.Item, Revision: "v1"},
+	}); err != nil {
+		return err
+	}
+	head, found, err := hub.Branch(ctx, "main")
+	if err != nil || !found || !commit.MatchString(head) {
+		return errUnavailable
+	}
+	return requestDocuments(ctx, items, tasks, head)
+}
+
+// The previous task can prove that it wrote the exact immutable version we
+// now see. A manual edit has another version and gets its own check.
+func requestDocuments(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, head string) error {
+	got, err := items.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: documents}))
+	var version int32
+	switch {
+	case connect.CodeOf(err) == connect.CodeNotFound:
+	case err != nil:
+		return errUnavailable
+	default:
+		version = got.Msg.GetVersion().GetRef().GetVersion()
+	}
+	key := func(n int32) string { return "docs-" + head + "-" + strconv.Itoa(int(n)) }
+	id := key(version)
+	last, err := tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: key(max(0, version-1))}))
+	if err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+		return errUnavailable
+	}
+	if err == nil && last.Msg.GetTask().GetOutcome().GetValue() != nil {
+		result := &reviewv1.ReconcileDocumentsResponse{}
+		if version == 0 {
+			// A restored scheduler can remember a write the store has lost.
+			id = "docs-" + head + "-restore"
+		} else if last.Msg.Task.Outcome.GetValue().UnmarshalTo(result) == nil && proto.Equal(result.Ref, got.Msg.Version.Ref) {
+			return nil
+		}
+	}
+	_, err = work.Submit(ctx, work.Client{Tasks: tasks}, id, ReconcileDocuments, &reviewv1.ReconcileDocumentsRequest{Commit: head})
+	if err != nil {
+		return errUnavailable
+	}
+	return nil
+}
+
+// Reconciler is offered only by Denden's publisher.
+func Reconciler(items knowledgev1connect.KnowledgeServiceClient, hub github.Client, log *slog.Logger) work.Implementation {
+	return reconciler{items: items, hub: hub, log: log}.offer()
+}
+
+type reconciler struct {
+	items knowledgev1connect.KnowledgeServiceClient
+	hub   github.Client
+	log   *slog.Logger
+	local string // only for tests, as in workspace.Source
+}
+
+func (r reconciler) offer() work.Implementation {
+	return work.Implement(ReconcileDocuments, "main", "v1", r.record)
+}
+
+func (r reconciler) record(ctx context.Context, _ *work.Task, in *reviewv1.ReconcileDocumentsRequest) (work.Result[*reviewv1.ReconcileDocumentsResponse], error) {
+	var none work.Result[*reviewv1.ReconcileDocumentsResponse]
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	ref, err := r.reconcile(ctx, in.GetCommit())
+	switch {
+	case errors.Is(err, errUnavailable):
+		return none, &work.Postponement{Delay: 15 * time.Minute, WaitingFor: "access to project knowledge and main"}
+	case err != nil:
+		return none, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: err.Error()}
+	default:
+		return work.Return(&reviewv1.ReconcileDocumentsResponse{Ref: ref})
+	}
+}
+
+func put(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, request *knowledgev1.PutVersionRequest) error {
+	_, err := items.PutVersion(ctx, connect.NewRequest(request))
+	if connect.CodeOf(err) == connect.CodeAborted {
+		return errConflict
+	}
+	if err != nil {
+		return errUnavailable
+	}
+	return nil
+}
+
+// reconcile compares the old value with its own pinned source before advancing.
+func (r reconciler) reconcile(ctx context.Context, pin string) (*knowledgev1.Ref, error) {
+	if !commit.MatchString(pin) || r.local == "" && Composition(r.hub.Repository) == nil {
+		return nil, errConflict
+	}
+	items, hub, log := r.items, r.hub, r.log
+	head, found, err := hub.Branch(ctx, "main")
+	if err != nil || !found || !commit.MatchString(head) {
+		return nil, errUnavailable
+	}
+	if head != pin {
+		return nil, errStale
+	}
+	var old *knowledgev1.Version
+	base := head
+	got, err := items.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: documents}))
+	switch {
+	case connect.CodeOf(err) == connect.CodeNotFound:
+		log.InfoContext(ctx, "project documents missing", "main", head)
+	case err != nil:
+		return nil, errUnavailable
+	default:
+		old = got.Msg.Version
+		base = old.GetSource().GetRevision()
+		if old.GetSource().GetUri() != origin || !commit.MatchString(base) || len(old.GetLinks()) != 0 {
+			return nil, errConflict
+		}
+		if base != head {
+			ancestor, err := hub.MergeBase(ctx, base, head)
+			if err != nil {
+				return nil, errUnavailable
+			}
+			if ancestor != base {
+				return nil, errConflict
+			}
+			log.InfoContext(ctx, "project documents behind main", "version", old.GetRef().GetVersion(), "main", head)
+		}
+	}
+	files, err := workspace.Open(ctx, workspace.Source{Repository: hub.Repository, Base: base, Head: head, LocalRepositories: r.local})
+	if err != nil {
+		return nil, errUnavailable
+	}
+	defer func() { _ = files.Close() }()
+	if old != nil {
+		previous, err := read(ctx, files, base)
+		if err != nil {
+			return nil, err
+		}
+		if !proto.Equal(previous, old.Value) {
+			return nil, errConflict
+		}
+		if base == head {
+			return old.Ref, nil
+		}
+	}
+	current, err := read(ctx, files, head)
+	if err != nil {
+		return nil, err
+	}
+	// A later poll will take the new head if main moved meanwhile.
+	now, ok, err := hub.Branch(ctx, "main")
+	if err != nil || !ok {
+		return nil, errUnavailable
+	}
+	if now != head {
+		return nil, errStale
+	}
+	request := &knowledgev1.PutVersionRequest{
+		Item: documents, Replaces: old.GetRef().GetVersion(), Value: current,
+		Source: &knowledgev1.Source{Uri: origin, Revision: head},
+	}
+	if err := put(ctx, items, request); err != nil {
+		return nil, err
+	}
+	log.InfoContext(ctx, "project documents recorded", "main", head, "version", request.Replaces+1)
+	return &knowledgev1.Ref{Item: documents, Version: request.Replaces + 1}, nil
+}
+
+// read keeps one complete set per revision. Missing required documents, unsafe
+// paths, non-text, excessive size and likely credentials stop the whole update.
+func read(ctx context.Context, files *workspace.Workspace, revision string) (*anypb.Any, error) {
+	paths, err := files.Files(ctx, revision)
+	if err != nil {
+		return nil, readError(err)
+	}
+	snapshot := &structpb.Struct{Fields: map[string]*structpb.Value{}}
+	left := 512 << 10
+	for _, name := range paths {
+		if !document.MatchString(name) {
+			if strings.HasPrefix(name, "docs/") && strings.HasSuffix(name, ".md") {
+				return nil, errUnsafe
+			}
+			continue
+		}
+		text, ok, err := files.File(ctx, revision, name, left)
+		if err != nil {
+			return nil, readError(err)
+		}
+		if !ok || len(snapshot.Fields) >= 64 || secret.MatchString(name) || secret.MatchString(text) {
+			return nil, errUnsafe
+		}
+		left -= len(text)
+		snapshot.Fields[name] = structpb.NewStringValue(text)
+	}
+	for _, name := range []string{"AGENTS.md", "README.md", ".denden/project.json", "docs/design.md", "docs/roadmap.md"} {
+		if snapshot.Fields[name].GetStringValue() == "" {
+			return nil, errUnsafe
+		}
+	}
+	// Knowledge stores a deterministic encoding, including the order of map keys.
+	value := &anypb.Any{}
+	err = anypb.MarshalFrom(value, snapshot, proto.MarshalOptions{Deterministic: true})
+	return value, err
+}
+
+// A failed read says nothing about whether an existing version was edited.
+func readError(err error) error {
+	var refusal *workspace.Refusal
+	if errors.As(err, &refusal) {
+		return errUnsafe
+	}
+	return errUnavailable
+}

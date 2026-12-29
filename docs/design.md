@@ -72,7 +72,10 @@ These are code boundaries. They do not have to be separate services.
   computation always knows which version it used.
 - A link says which items belong together, not which version was relied on.
 - Repositories stay in Git. Knowledge stores their URL, commit, and the facts
-  and claims taken from them.
+  and claims taken from them. For Denden it also holds a [snapshot of public
+  project documents and a versioned invariant](knowledge-sync.md). Only
+  Denden's publisher offers `ReconcileDocuments`. Each task names one commit,
+  checks it against `main` and returns the recorded Knowledge reference.
 
 V1 selects knowledge by explicit refs and simple link lookups. Richer
 composition and automatic expansion wait for real need.
@@ -662,8 +665,8 @@ publishing, and landing.
 ## Reviews
 
 `ReviewChange` reviews the commits from a base to a head of a public GitHub
-repository once; the base must be an ancestor of the head. It submits four tasks
-and hands off to the last:
+repository once; the base must be an ancestor of the head. It submits the following tasks
+and hands off to the last.
 
 1. `PrepareReview` gathers what the reviewers see: every commit since the base,
    with its message and patch; the difference between the two trees; in full, as
@@ -681,6 +684,23 @@ and hands off to the last:
    rank (blocking, should fix, or minor), a file of the material, and the
    problem.
 3. `CombineFindings` puts both lists together and leaves out nothing.
+
+**Project invariants.** For a nonempty change to `davecarr1024/denden`,
+`ReadInvariant` reads version 1 of
+`project/davecarr1024/denden/invariants/atomic-workers`. The deployed reviewer
+requires that exact definition, even if the proposed change edits the policy or
+Knowledge has a newer version. A missing or mismatched rule stops the review.
+
+`FindProjectDefects` takes the place of `FindDefects` in the same model call.
+It asks whether workers still do one bounded operation each and the execution
+layer records how those operations compose. Its report records the base, head,
+Knowledge reference, verdict and explanation. Run `denden task ID/defects`
+with the review task ID to see the report. A pass or fail needs a literal
+quotation from a file shown at the head. This checks the citation, but the
+judgment still depends on the reviewer. Missing or unverifiable evidence
+counts as unknown. `ProjectFindings` keeps every defect and adds a blocking
+finding for fail or unknown. Ordinary landing also requires the matching pass
+for this change and version. Changes to `internal/project/` require a person.
 
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
 [proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts

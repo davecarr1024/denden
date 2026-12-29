@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package denden.review.v1;
+
+import "denden/contract/v1/contract.proto";
+import "denden/knowledge/v1/knowledge.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
+
+// Only the publisher for the configured project offers this contract.
+service ProjectService {
+  // Reconcile the public project documents for one observed main commit.
+  // The publisher verifies the commit against main before recording it.
+  rpc ReconcileDocuments(ReconcileDocumentsRequest) returns (ReconcileDocumentsResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_WRITE_KNOWLEDGE
+      ]
+    };
+  }
+}
+
+message ReconcileDocumentsRequest {
+  string commit = 1;
+}
+
+message ReconcileDocumentsResponse {
+  denden.knowledge.v1.Ref ref = 1;
+}

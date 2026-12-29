@@ -377,10 +377,11 @@ func TestAFindingSaysWhichReviewFoundIt(t *testing.T) {
 type refusing struct {
 	taskv1connect.TaskServiceClient
 	usage bool
+	key   string
 }
 
 func (r refusing) Submit(ctx context.Context, request *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
-	if request.Msg.Key == "defects" {
+	if request.Msg.Key == r.key {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("refused"))
 	}
 	return r.TaskServiceClient.Submit(ctx, request)
@@ -395,19 +396,24 @@ func (r refusing) ReportUsage(ctx context.Context, request *connect.Request[task
 
 func TestARefusedStepBreaksTheAttempt(t *testing.T) {
 	t.Parallel()
+	project := request("a", "b")
+	project.Change.Repository = "davecarr1024/denden"
 	for name, test := range map[string]struct {
+		key      string
 		contract string
 		input    proto.Message
 		usage    bool
 		want     string
 	}{
-		"plan":             {review.ReviewChange.Name, request("a", "b"), false, "refused"},
-		"usage of nothing": {review.FindDefects.Name, &reviewv1.FindDefectsRequest{}, true, "report usage"},
+		"plan":             {"defects", review.ReviewChange.Name, request("a", "b"), false, "refused"},
+		"invariant":        {"invariant", review.ReviewChange.Name, project, false, "refused"},
+		"project review":   {"defects", review.ReviewChange.Name, project, false, "refused"},
+		"usage of nothing": {"", review.FindDefects.Name, &reviewv1.FindDefectsRequest{}, true, "report usage"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			server := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
-			startWorker(t, refusing{server.Tasks, test.usage}, server, review.Implementations(reviewer{}, "made-up-plan", review.Repositories{})...)
+			startWorker(t, refusing{server.Tasks, test.usage, test.key}, server, review.Implementations(reviewer{}, "made-up-plan", review.Repositories{Local: t.TempDir()})...)
 			packed, err := anypb.New(test.input)
 			if err != nil {
 				t.Fatal(err)

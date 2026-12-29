@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package denden.review.v1;
+
+import "denden/contract/v1/contract.proto";
+import "denden/knowledge/v1/knowledge.proto";
+import "denden/review/v1/review.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
+
+// InvariantService adds a project rule to a defect review. No second model
+// call is needed and the evidence survives separately from the findings.
+service InvariantService {
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ReadInvariant(ReadInvariantRequest) returns (ProjectInvariant) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc FindProjectDefects(FindProjectDefectsRequest) returns (ProjectReport) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ProjectFindings(ProjectFindingsRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
+}
+
+// The knowledge value at a pinned project item and version.
+message ProjectInvariant {
+  string statement = 1;
+  string test = 2;
+}
+
+message ReadInvariantRequest {
+  denden.knowledge.v1.Ref ref = 1;
+}
+
+message FindProjectDefectsRequest {
+  Material material = 1;
+  denden.knowledge.v1.Ref ref = 2;
+  ProjectInvariant invariant = 3;
+}
+
+enum Verdict {
+  VERDICT_UNSPECIFIED = 0;
+  VERDICT_PASS = 1;
+  VERDICT_FAIL = 2;
+  VERDICT_UNKNOWN = 3;
+}
+
+// The program supplies the identity of the change and the knowledge ref.
+// The model names a file and explains its judgment from the material.
+message ProjectReport {
+  Change change = 1;
+  denden.knowledge.v1.Ref ref = 2;
+  Verdict verdict = 3;
+  string file = 4;
+  string evidence = 5;
+  Findings defects = 6;
+  // Text from the named file at the reviewed head.
+  string quote = 7;
+}
+
+message ProjectFindingsRequest {
+  ProjectReport report = 1;
+}

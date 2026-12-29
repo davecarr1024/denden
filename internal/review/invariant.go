@@ -1,0 +1,185 @@
+package review
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/model"
+	"github.com/davecarr1024/denden/internal/project"
+	"github.com/davecarr1024/denden/internal/work"
+)
+
+// The three steps have different authority. Only the middle one asks a model.
+var (
+	ReadInvariant      = contract.Must[*reviewv1.ReadInvariantRequest, *reviewv1.ProjectInvariant]("denden.review.v1.InvariantService.ReadInvariant")
+	FindProjectDefects = contract.Must[*reviewv1.FindProjectDefectsRequest, *reviewv1.ProjectReport]("denden.review.v1.InvariantService.FindProjectDefects").
+				Promising(checkReport)
+	ProjectFindings = contract.Must[*reviewv1.ProjectFindingsRequest, *reviewv1.Findings]("denden.review.v1.InvariantService.ProjectFindings").
+			Promising(func(in *reviewv1.ProjectFindingsRequest, out *reviewv1.Findings) error {
+			if !proto.Equal(out, findingsFor(in.Report)) {
+				return errors.New("keep every defect and block unless the invariant passed")
+			}
+			return nil
+		})
+)
+
+// The trusted deployment, never the proposed patch, chooses the knowledge version.
+// Bind both inputs separately so a reused PrepareReview cannot skip the rule.
+func submitDefects(ctx context.Context, t *work.Task, change *reviewv1.Change, material work.Handle[*reviewv1.Material]) (work.Handle[*reviewv1.Findings], error) {
+	ref := project.Composition(change.GetRepository())
+	if ref == nil || change.Base == change.Head {
+		return work.Submit(ctx, t, "defects", FindDefects, &reviewv1.FindDefectsRequest{}, work.Bind("material", material))
+	}
+	rule, err := work.Submit(ctx, t, "invariant", ReadInvariant, &reviewv1.ReadInvariantRequest{Ref: ref})
+	if err != nil {
+		return work.Handle[*reviewv1.Findings]{}, err
+	}
+	report, err := work.Submit(ctx, t, "defects", FindProjectDefects, &reviewv1.FindProjectDefectsRequest{Ref: ref},
+		work.Bind("material", material), work.Bind("invariant", rule))
+	if err != nil {
+		return work.Handle[*reviewv1.Findings]{}, err
+	}
+	return work.Submit(ctx, t, "findings", ProjectFindings, &reviewv1.ProjectFindingsRequest{}, work.Bind("report", report))
+}
+
+func (r Repositories) readInvariant(ctx context.Context, _ *work.Task, in *reviewv1.ReadInvariantRequest) (work.Result[*reviewv1.ProjectInvariant], error) {
+	none := work.Result[*reviewv1.ProjectInvariant]{}
+	if r.Knowledge == nil || in.Ref.GetVersion() < 1 {
+		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an invariant needs a knowledge store and a pinned version"}
+	}
+	got, err := r.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{
+		Item: in.Ref.Item, Version: in.Ref.Version,
+	}))
+	if err != nil {
+		return none, fmt.Errorf("read project invariant %s@%d: %w", in.Ref.Item, in.Ref.Version, err)
+	}
+	v := got.Msg.Version
+	rule := &reviewv1.ProjectInvariant{}
+	if !proto.Equal(v.GetRef(), in.Ref) || v.GetValue().UnmarshalTo(rule) != nil {
+		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "knowledge did not return the requested project invariant"}
+	}
+	return work.Return(rule)
+}
+
+const invariantForm = `,
+    "invariant": {
+      "type": "object",
+      "properties": {
+        "verdict": {"type": "string", "enum": ["pass", "fail", "unknown"]},
+        "file": %s,
+        "quote": {"type": "string"},
+        "evidence": {"type": "string"}
+      },
+      "required": ["verdict", "file", "quote", "evidence"],
+      "additionalProperties": false
+    }`
+
+type judgment struct {
+	Verdict  string `json:"verdict"`
+	File     string `json:"file"`
+	Quote    string `json:"quote"`
+	Evidence string `json:"evidence"`
+}
+
+func invariantQuestion(rule *reviewv1.ProjectInvariant) string {
+	return "\n\nAlso assess this project invariant for this change: " + rule.Statement + "\n" + rule.Test +
+		" Give pass, fail or unknown. Name one file shown in full after the change, quote the relevant text exactly, " +
+		"and explain how it supports the verdict. If the change has no bearing on the invariant, explain why with evidence. " +
+		"If you cannot tell, give unknown and explain what is missing. Keep reporting all other defects."
+}
+
+func trusted(in *reviewv1.FindProjectDefectsRequest) bool {
+	return in.Ref != nil && proto.Equal(in.Ref, project.Composition(in.Material.GetChange().GetRepository())) &&
+		proto.Equal(in.Invariant, project.Definition()) && len(files(in.Material)) > 0
+}
+
+func projectReviewer(m model.Model, plan string) work.Implementation {
+	return work.Implement(FindProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
+		in *reviewv1.FindProjectDefectsRequest,
+	) (work.Result[*reviewv1.ProjectReport], error) {
+		none := work.Result[*reviewv1.ProjectReport]{}
+		if !trusted(in) {
+			return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the project review lacks its trusted invariant or material"}
+		}
+		found, judgment, err := inspect(ctx, t, m, defects, in.Material, in.Invariant)
+		if err != nil {
+			return none, err
+		}
+		return work.Return(judgment.report(in, found))
+	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
+}
+
+func (j judgment) report(in *reviewv1.FindProjectDefectsRequest, found *reviewv1.Findings) *reviewv1.ProjectReport {
+	out := &reviewv1.ProjectReport{
+		Change: in.Material.Change, Ref: in.Ref, File: j.File, Quote: j.Quote, Evidence: j.Evidence, Defects: found,
+	}
+	switch j.Verdict {
+	case "pass":
+		out.Verdict = reviewv1.Verdict_VERDICT_PASS
+	case "fail":
+		out.Verdict = reviewv1.Verdict_VERDICT_FAIL
+	case "unknown":
+		out.Verdict = reviewv1.Verdict_VERDICT_UNKNOWN
+		out.Quote = ""
+	}
+	// Preserve every other defect even when the model omitted the assessment
+	// or quoted something absent from the head.
+	if checkReport(in, out) != nil {
+		out.Verdict = reviewv1.Verdict_VERDICT_UNKNOWN
+		out.File, out.Quote = files(in.Material)[0], ""
+		out.Evidence = "The review did not supply a verdict with verifiable evidence."
+	}
+	return out
+}
+
+func checkReport(in *reviewv1.FindProjectDefectsRequest, out *reviewv1.ProjectReport) error {
+	if !trusted(in) || !proto.Equal(out.Ref, in.Ref) || out.Change == nil ||
+		!proto.Equal(out.Change, in.Material.GetChange()) || out.Defects == nil {
+		return errors.New("a report needs its exact change, knowledge version and defects")
+	}
+	if err := grounded(in.Material, out.Defects); err != nil {
+		return err
+	}
+	if strings.TrimSpace(out.Evidence) == "" || !slices.Contains(files(in.Material), out.File) {
+		return errors.New("an invariant assessment needs evidence about a file of the material")
+	}
+	switch out.Verdict {
+	case reviewv1.Verdict_VERDICT_UNKNOWN:
+		if out.Quote == "" {
+			return nil
+		}
+	case reviewv1.Verdict_VERDICT_PASS, reviewv1.Verdict_VERDICT_FAIL:
+		for _, f := range in.Material.Files {
+			if f.Path == out.File && strings.TrimSpace(out.Quote) != "" && strings.Contains(f.Text, out.Quote) {
+				return nil
+			}
+		}
+	}
+	return errors.New("give a verdict with a quote from the file at the head, or say unknown")
+}
+
+func projectFindings(_ context.Context, _ *work.Task, in *reviewv1.ProjectFindingsRequest) (work.Result[*reviewv1.Findings], error) {
+	return work.Return(findingsFor(in.Report))
+}
+
+func findingsFor(report *reviewv1.ProjectReport) *reviewv1.Findings {
+	found := &reviewv1.Findings{Findings: slices.Clone(report.GetDefects().GetFindings())}
+	if report.GetVerdict() != reviewv1.Verdict_VERDICT_PASS {
+		ref := report.GetRef()
+		found.Findings = append(found.Findings, &reviewv1.Finding{
+			Source: "project invariant", Rank: reviewv1.Rank_RANK_BLOCKING, File: report.GetFile(),
+			Problem: fmt.Sprintf("%s@%d %s: %s", ref.GetItem(), ref.GetVersion(), report.GetVerdict(), report.GetEvidence()),
+		})
+	}
+	return found
+}

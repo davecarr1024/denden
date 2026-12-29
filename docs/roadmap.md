@@ -9,12 +9,35 @@ retrospectives so far.
 
 ## The Goal
 
-**Denden is bootstrapped** when five real changes to its code, one after another,
-go from my request through Denden to `main`, and no person or coordinating session
-does any step of them except asking, answering, and approving. This comes before
-everything else here.
+**Denden is bootstrapped when it can sustain its own development without a
+development session.** I set priorities, answer questions and approve what
+needs my decision. Denden must be able to take over from there, including
+planning, repair, review, delivery, documentation and recovery. This remains
+open. Two things matter equally.
 
-*Proof:*
+1. **Doing the work.** Follow every request over a declared period spanning
+   multiple releases and ordinary interruptions. Include failures, abandoned
+   work, retries, time waiting, cost and every intervention, including work a
+   session chose, narrowed or held back. Count outcomes per original request.
+   Record start and end revisions and dates. An intervention shows a gap.
+2. **Knowing how to do it.** From a fresh installation with restored
+   Knowledge, recover the project's policies, configuration, decisions,
+   current state and open work without a developer's memory. Demonstrate
+   that a change also updates its dependent documents and rules. Check
+   that the next review uses the right versions. [Track the sources and
+   remaining gaps](bootstrap-knowledge.md).
+
+Compare the live period with the development history from a pinned revision.
+Use the whole range and also a recent range. Include protected changes,
+scheduler and contract changes, upgrades, testing, documentation and recovery.
+For each kind, distinguish a static permission check, a rehearsal, and a
+delivered live request. Report what was omitted and why. Repeat the comparison
+at each retrospective. A short run of easy changes cannot establish autonomy.
+
+### The First Five Landings
+
+Keep the earlier test as evidence of what one delivery loop could already do.
+Its conditions were as follows.
 
 - Each is a change that I wanted for its own sake, not a throwaway case.
 - Denden uses the behavior that an earlier one shipped to make a later one.
@@ -40,8 +63,7 @@ another with no step by hand, and show the list:
 
 **What speaks against it:**
 
-- A session asked for all five, and the goal says that the request is mine. Whether they
-  count is for me to say, and until then the goal is not called reached.
+- A session asked for all five. The earlier test required my own requests.
 - They took nine requests. [The table](#moving-development-onto-denden) says what became of
   the other four.
 - #104, one of those, was ready before #105 landed. A session held it back until the five
@@ -139,7 +161,7 @@ three stages:
    contract files that it names, with the code generated from them. The README comes next,
    for a request that names it.
 
-3. **Denden by default.** After the five changes of [the goal](#the-goal), all work
+3. **Denden by default.** As we work toward [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.
 
@@ -164,6 +186,13 @@ like any change:
    what was still done by hand, repeated, wrong, or slow; what it cost in money, review rounds, and waiting; what
    is unknown; and whether Denden is turning into
    something [unwanted](philosophy.md#what-i-do-not-want-denden-to-become).
+   Check each project invariant against the versions in force during the
+   period. For each, record supporting and contrary evidence, a verdict
+   (holds, violated, or unverified), and follow-up work. For worker
+   composition, trace a real handoff and a failure from task submission to
+   completion. Name which code chose the implementation and handled retry,
+   and which code performed the work. Exchange one implementation and
+   repeat. Missing evidence stays unverified.
 2. **An update of the design and this plan:** would Denden, as designed, be usable
    for a project like developing Denden, and what gets it bootstrapped sooner? It
    removes what use has shown to be unnecessary, or says that nothing changes.

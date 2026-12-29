@@ -16,6 +16,13 @@ Use them where this repository is silent, and promote reusable lessons there.
 
 - **The contract rule.** Any implementation satisfies its contract, and a caller
   cannot depend on which one was used.
+- **Workers do one job.** A worker implements a contract and reports what it
+  can do, what it used, and what prevented it from finishing. It never chooses
+  a substitute or depends on the worker before or after it. Compose tasks to
+  express a workflow. Put selection, timing, quota and recovery in execution.
+  Test with implementations exchanged, delayed and absent. At each
+  [retrospective](docs/roadmap.md#finishing-a-milestone), check the boundaries
+  again against the code that actually ran.
 - **Layers point down.** Platform, Knowledge, Views, Tasks: a layer never
   imports, names, or assumes anything about a layer above it.
 - **PostgreSQL is the authority.** Services keep no authoritative state in
