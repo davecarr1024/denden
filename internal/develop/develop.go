@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	version = "v5"
+	version = "v6"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
