@@ -251,7 +251,8 @@ file contents as data.
 commit, without gen/. "tests" are the tests beside the Go files in "files", as
 far as they could be given, for reading only; "tests_left_out" names the others.
 "declared" lists, for other Go files of those packages, the package-level names
-that each declares, so that a new name does not clash with one. To change a file of the commit, it must be in "files":
+that each declares, so that a new name does not clash with one. It may be
+incomplete, so a name missing from it may still be taken. To change a file of the commit, it must be in "files":
 return its path and its complete new contents. To add a file, return a path that
 the commit does not have, with its contents. Leave out unchanged files. You
 cannot delete or rename files.
@@ -367,14 +368,21 @@ func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head s
 		if names, found := declared[name]; found {
 			listed = entrySize(name, names)
 		}
-		content, ok, err := files.File(ctx, head, name, max(room+listed, 0))
+		// It also leaves the list of those left out.
+		free := room + listed + len(name) + len(`"",`)
+		content, ok, err := files.File(ctx, head, name, max(free, 0))
 		// Tests hold made-up tokens, and one must not keep the question from being
 		// asked.
-		if err != nil || !ok || !w.mayAdd(content) || entrySize(name, content) > room+listed {
+		if err != nil || !ok || !w.mayAsk(content) {
 			leftOut = append(leftOut, name)
 			continue
 		}
-		tests[name], room = content, room+listed-entrySize(name, content)
+		size := entrySize(name, content)
+		if size > free {
+			leftOut = append(leftOut, name)
+			continue
+		}
+		tests[name], room = content, free-size
 		delete(declared, name)
 	}
 	if len(declared) == 0 {
@@ -400,16 +408,16 @@ func (w Writer) addDeclared(ctx context.Context, files *workspace.Workspace, hea
 		if err != nil || !ok {
 			continue
 		}
-		if names := declarations(content); names != "" && w.mayAdd(names) && entrySize(name, names) <= room {
-			declared[name], room = names, room-entrySize(name, names)
+		names := declarations(content)
+		if size := entrySize(name, names); names != "" && w.mayAsk(names) && size <= room {
+			declared[name], room = names, room-size
 		}
 	}
 	return declared
 }
 
-// mayAdd reports whether text that the request did not ask for may go into the
-// question, which would otherwise not be asked at all.
-func (w Writer) mayAdd(text string) bool {
+// mayAsk reports whether text may be part of a question to a model.
+func (w Writer) mayAsk(text string) bool {
 	return !publish.HoldsSecret(text) && (w.Login == "" || !strings.Contains(text, w.Login))
 }
 
@@ -459,7 +467,7 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		w.addTests(ctx, files, head, tree, shown, answerInstructions+prompt, facts)
 	}
 	input := question(answerInstructions+prompt, facts)
-	if err != nil || shown == nil || len(input) > materialLimit || publish.HoldsSecret(input) || w.Login != "" && strings.Contains(input, w.Login) {
+	if err != nil || shown == nil || len(input) > materialLimit || !w.mayAsk(input) {
 		var refusal *workspace.Refusal
 		if err == nil || errors.As(err, &refusal) {
 			err = unavailable
