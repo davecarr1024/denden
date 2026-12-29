@@ -604,8 +604,9 @@ windows, the percent used and when it resets, when it was read, and the percent 
 which Denden stops asking. It counts everything that uses the plan. Workers that
 hold a login report it to the server, which never lets an older reading replace a
 newer one. A report that fails stops no work. The overview and `denden plans` show
-it. The scheduler [chooses a writer](#choosing-an-implementation) by it, and no model is
-ever asked only to read it.
+it, and say when a reading over an hour old is too old to choose by. The scheduler
+[chooses a writer](#choosing-an-implementation) by it, and no model is ever asked
+only to read it.
 
 - **ChatGPT:** the reviewer reads it from Codex's program before each question, and
   every 15 minutes, which uses none of the plan.

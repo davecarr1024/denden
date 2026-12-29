@@ -6,11 +6,9 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-)
 
-// recent is how old a reading may be and still say what is left. Others draw on
-// the same plans, so an older one may be far from the truth.
-const recent = time.Hour
+	"github.com/davecarr1024/denden/internal/plans/readingage"
+)
 
 // Left returns, for each plan with a recent reading, the percent of its
 // allowance that is left below where Denden stops, in the window that has the
@@ -19,7 +17,7 @@ func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, erro
 	// Query reports its own failure through the rows it returns.
 	rows, _ := tx.Query(ctx, `
 		SELECT plan, read_at, stop_percent, jsonb_build_object('windows', windows)::text
-		FROM plan_readings WHERE read_at > $1 AND read_at <= $2`, now.Add(-recent), now)
+		FROM plan_readings WHERE read_at > $1 AND read_at <= $2`, now.Add(-readingage.Limit), now)
 	readings, err := pgx.CollectRows(rows, reading)
 	if err != nil {
 		return nil, fmt.Errorf("read the plans' readings: %w", err)
