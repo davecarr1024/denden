@@ -68,6 +68,10 @@ and answer each have a limit of 512 KiB. A named file that does not fit defers t
 attempt without asking a model. An answer reporting insufficient material also defers it,
 keeping the reported cost and what the writer said was missing. A repair with nothing to fix can return the incoming patch.
 
+Beside the Go files among them it is given the tests in the same directories, as far as
+they fit and hold nothing like a credential, to read and not to change. It is told which
+were left out.
+
 It can replace the files that the request, its permissions, or the patch name, and add new
 ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
 the whole patch by the same rules as for Claude, including formatting and generation. It
