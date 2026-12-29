@@ -1,7 +1,7 @@
 # Runs Denden locally: docker compose up --build
 #
-# The server gets a free port on this machine, so that it can be scaled and
-# several projects can run at once. Find it with: docker compose port server 8080
+# A router in front of the server gets a free port on this machine, so that
+# several projects can run at once. Find it with: docker compose port router 8080
 #
 # scripts/den.sh runs the same file as Den, the copy that I rely on, with a
 # fixed port and an image of its own, and starts it again with the machine.
@@ -73,8 +73,6 @@ services:
       DENDEN_MONTHLY_BUDGET: ${DENDEN_MONTHLY_BUDGET:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
-    ports:
-      - "127.0.0.1:${DENDEN_PORT:-}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -88,6 +86,24 @@ services:
       start_interval: 250ms
     # Longer than the 10s that the server gives running requests.
     stop_grace_period: 15s
+
+  # Passes requests on to whichever servers answer. It stays while scripts/den.sh
+  # replaces the server, so that an upgrade stops nothing. A change to it or to
+  # postgres does stop Den for a moment.
+  router:
+    image: caddy:2.10-alpine
+    restart: *restart
+    configs:
+      - source: routes
+        target: /etc/caddy/Caddyfile
+    ports:
+      - "127.0.0.1:${DENDEN_PORT:-}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8081"]
+      interval: 10s
+      timeout: 3s
+      start_period: 10s
+      start_interval: 250ms
 
   # Fulfils tasks. Run more with: docker compose up --scale worker=3
   worker:
@@ -236,6 +252,43 @@ services:
         condition: service_healthy
     # It finishes the question that it asked. Its server has to run until then.
     stop_grace_period: 12m
+
+configs:
+  routes:
+    content: |
+      {
+        admin off
+        auto_https off
+        servers {
+          protocols h1 h2c
+        }
+      }
+      :8080 {
+        reverse_proxy {
+          # Every container of the service, also one that is about to replace another.
+          dynamic a server 8080 {
+            refresh 250ms
+          }
+          lb_policy round_robin
+          # A request that reached no server waits for one.
+          lb_try_duration 10s
+          lb_try_interval 100ms
+          transport http {
+            dial_timeout 500ms
+            # A connection kept open could be closed by a stopping server just as a
+            # request goes out on it.
+            keepalive off
+          }
+        }
+        handle_errors {
+          header Content-Type "text/html; charset=utf-8"
+          header Refresh 5
+          respond "<!doctype html><title>Den is being upgraded</title><p>Den is being upgraded or is not running. This page asks again by itself." 503
+        }
+      }
+      :8081 {
+        respond "ok"
+      }
 
 volumes:
   postgres-data:

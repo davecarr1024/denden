@@ -6,14 +6,17 @@ package home_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -219,6 +222,156 @@ func (h *home) ask(key string) {
 	}
 }
 
+// server returns the one container of Den's server. An upgrade without a stop
+// gives it another number.
+func (h *home) server() string {
+	h.t.Helper()
+	ids := strings.Fields(h.docker("ps", "--all", "--quiet",
+		"--filter", "label=com.docker.compose.project="+h.project, "--filter", "label=com.docker.compose.service=server"))
+	if len(ids) != 1 {
+		h.t.Fatalf("there are servers %q, want one", ids)
+	}
+	return ids[0]
+}
+
+func (h *home) calls() string {
+	h.t.Helper()
+	calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return string(calls)
+}
+
+// changeRouter changes how the router is run, so that the next upgrade to this
+// checkout stops Den.
+func changeRouter(t *testing.T, dir string) {
+	t.Helper()
+	path := filepath.Join(dir, "compose.yaml")
+	file, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := regexp.MustCompile(`start_period: (1\d)s`).FindSubmatch(file)
+	if found == nil {
+		t.Fatal("compose.yaml gives the router no start period of 10s or a little more")
+	}
+	period, _ := strconv.Atoi(string(found[1]))
+	changed := bytes.Replace(file, found[0], fmt.Appendf(nil, "start_period: %ds", period+1), 1)
+	if err := os.WriteFile(path, changed, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// uses asks for a page and sends a request, again and again, until stopped. It
+// returns what went wrong, and how many requests were accepted.
+func (h *home) uses() (stop func() (accepted int, problems []string)) {
+	h.t.Helper()
+	ctx, cancel := context.WithCancel(h.t.Context())
+	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	input, err := anypb.New(&driftv1.CheckDriftRequest{
+		Record:   &driftv1.Repository{Name: "nobody/record", Commit: strings.Repeat("a", 40)},
+		Projects: []*driftv1.Repository{{Name: "nobody/project", Commit: strings.Repeat("b", 40)}},
+	})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	var accepted int
+	var problems []string
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		run := strings.ToLower(rand.Text()[:8])
+		for i := 0; ctx.Err() == nil; i++ {
+			// Not ctx, because a request that was sent must be answered.
+			_, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
+				Key: fmt.Sprintf("used-%s-%d", run, i), Contract: "denden.drift.v1.DriftService.CheckDrift", ContractVersion: 1, Input: input,
+			}))
+			if err != nil {
+				problems = append(problems, "submit: "+err.Error())
+			} else {
+				accepted++
+			}
+			if status, body, err := get("http://localhost:" + h.port + "/for-you"); err != nil || status != http.StatusOK {
+				problems = append(problems, fmt.Sprintf("page: %d %v %.200s", status, err, body))
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+	}()
+	return func() (int, []string) {
+		cancel()
+		<-done
+		return accepted, problems
+	}
+}
+
+func get(url string) (int, string, error) {
+	response, err := http.Get(url)
+	if err != nil {
+		return 0, "", err
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(response.Body)
+	return response.StatusCode, string(body), err
+}
+
+func (h *home) stored() int {
+	h.t.Helper()
+	count, err := strconv.Atoi(strings.Fields(h.docker("exec", h.project+"-postgres-1", "psql", "--username", "denden",
+		"--no-align", "--tuples-only", "--command", "SELECT count(*) FROM trees WHERE root LIKE 'used-%'"))[0])
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return count
+}
+
+// upgradesWithoutAStop upgrades a Den while it is used, and expects that no
+// request fails and each is stored once. It returns what den.sh ran of Docker.
+func (h *home) upgradesWithoutAStop(commit string) string {
+	h.t.Helper()
+	h.stub("docker", `echo "$*" >>"$DENDEN_HOME_DIR/calls"
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	before := h.stored()
+	stop := h.uses()
+	h.script("up", commit)
+	accepted, problems := stop()
+	h.path = ""
+	if len(problems) > 0 {
+		h.t.Errorf("%d requests failed during the upgrade: %s", len(problems), strings.Join(problems[:min(len(problems), 5)], "\n"))
+	}
+	if got := h.stored() - before; accepted == 0 || got != accepted {
+		h.t.Errorf("Den stored %d of the %d requests that it accepted", got, accepted)
+	}
+	calls := h.calls()
+	if err := os.Remove(filepath.Join(h.dir, "home", "calls")); err != nil {
+		h.t.Fatal(err)
+	}
+	return calls
+}
+
+// keepsAnsweringWhenAVersionDoesNotStart tries one that follows what Den runs.
+func (h *home) keepsAnsweringWhenAVersionDoesNotStart(old string) {
+	h.t.Helper()
+	run(h.t, h.source, nil, "sed", "-i", breakServer, "compose.yaml")
+	broken := commit(h.t, h.source)
+	stop := h.uses()
+	h.refused("does not start beside", "up", broken)
+	out, err := h.try("bash", "-c", `DENDEN_HOME_GO_BACK=1 scripts/den.sh up "$0"`, broken)
+	var exit *exec.ExitError
+	if !errors.As(err, &exit) || exit.ExitCode() != 42 {
+		h.t.Fatalf("up = %v, want it to say that Den stayed:\n%s", err, out)
+	}
+	if _, problems := stop(); len(problems) > 0 {
+		h.t.Errorf("%d requests failed: %s", len(problems), strings.Join(problems[:min(len(problems), 5)], "\n"))
+	}
+	h.expectVersion(old)
+	run(h.t, h.source, nil, "git", "reset", "--quiet", "--hard", old)
+}
+
+// A server with this command starts on a copy, which has no port, and not as Den.
+const breakServer = `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`
+
 func (h *home) sql(statement string) string {
 	h.t.Helper()
 	return h.docker("exec", h.project+"-postgres-1", "psql", "--username", "denden", "--no-align", "--tuples-only", "--command", statement)
@@ -233,7 +386,7 @@ func (h *home) expectVersion(commit string) {
 			h.t.Errorf("%s restart policy is %q, want always", service, got)
 		}
 	}
-	image := h.docker("inspect", "--format", "{{.Config.Image}}", h.project+"-server-1")
+	image := h.docker("inspect", "--format", "{{.Config.Image}}", h.server())
 	if got, want := strings.TrimSpace(image), "denden:home-"+commit; got != want {
 		h.t.Fatalf("the server runs %q, want %q", got, want)
 	}
@@ -325,16 +478,16 @@ func TestDenKeepsEverything(t *testing.T) {
 	}
 	h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
 	// Without it, Den would send no alerts.
-	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
+	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.server()); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
 		// Not what it has instead, because the workers' secret is among it.
 		t.Error("the server does not know its public name")
 	}
 	h.ask("asked")
 	// Restart the server while the database and worker keep running.
 	// The stored question must still be there when the server is ready.
-	h.docker("restart", h.project+"-server-1")
+	h.docker("restart", h.server())
 	eventually.Within(t, time.Minute, "Den to answer after its server restarts", func() error {
-		if state := strings.TrimSpace(h.docker("inspect", "--format", "{{.State.Health.Status}}", h.project+"-server-1")); state != "healthy" {
+		if state := strings.TrimSpace(h.docker("inspect", "--format", "{{.State.Health.Status}}", h.server())); state != "healthy" {
 			return fmt.Errorf("server is %s", state)
 		}
 		return nil
@@ -381,23 +534,33 @@ func TestDenKeepsEverything(t *testing.T) {
 		h := h.in(t)
 		addMigration(t, h.source, "CREATE TABLE more (a integer)")
 		next := commit(t, h.source)
+		// Without a change to the router, no request is lost.
+		calls := h.upgradesWithoutAStop(next)
+		if slices.ContainsFunc(stopped(calls), func(services []string) bool { return slices.Contains(services, "server") }) {
+			t.Errorf("the upgrade stopped services:\n%s", calls)
+		}
+		h.expectVersion(next)
+		h.sql("SELECT * FROM more")
+		h.keepsAnsweringWhenAVersionDoesNotStart(next)
+
+		// A change to the router stops Den for a moment.
+		rolled := next
+		changeRouter(t, h.source)
+		next = commit(t, h.source)
 		// Den stays as it is while a private worker cannot finish.
 		h.stub("docker", `case "$*" in *" stop "*writer*) exit 1 ;; esac
 PATH="${PATH#*:}" exec docker "$@"
 `)
 		h.refused("a private worker did not finish", "up", next)
-		h.expectVersion(first)
+		h.expectVersion(rolled)
 		h.stub("docker", `echo "$*" >>"$DENDEN_HOME_DIR/calls"
 PATH="${PATH#*:}" exec docker "$@"
 `)
 		h.script("up", next)
 		h.path = ""
-		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
-		if err != nil {
-			t.Fatal(err)
-		}
+		calls = h.calls()
 		// What the writer does was paid for, and it needs the server to finish.
-		stops := stopped(string(calls))
+		stops := stopped(calls)
 		if len(stops) < 2 || !slices.Contains(stops[0], "writer") || !slices.Contains(stops[0], "reviewer") || slices.Contains(stops[0], "server") ||
 			!slices.Contains(slices.Concat(stops[1:]...), "server") {
 			t.Errorf("the private workers are not stopped first, and the rest after:\n%s", calls)
@@ -687,6 +850,7 @@ func (h *home) stub(name, script string) {
 func (h *home) failAtHome(old string) {
 	h.t.Helper()
 	addMigration(h.t, h.source, "CREATE TABLE evenmore (a integer)")
+	changeRouter(h.t, h.source)
 	next := commit(h.t, h.source)
 
 	h.stub("docker", `case "$*" in *" rm --stop "*)
@@ -736,8 +900,10 @@ PATH="${PATH#*:}" exec docker "$@"
 func (h *home) goBack(old, next, backup string) {
 	h.t.Helper()
 
-	// Den alone has a fixed port, so this starts on the copy only.
-	run(h.t, h.source, nil, "sed", "-i", `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`, "compose.yaml")
+	// Den alone has a fixed port, so this starts on the copy only. The router
+	// changes too, so these upgrades stop Den.
+	run(h.t, h.source, nil, "sed", "-i", breakServer, "compose.yaml")
+	changeRouter(h.t, h.source)
 	broken := commit(h.t, h.source)
 	out := h.refused("To go back", "up", broken)
 	advice := "scripts/den.sh restore " + h.backup()
@@ -746,6 +912,7 @@ func (h *home) goBack(old, next, backup string) {
 	}
 	// After a second one, the way back is still the same.
 	addMigration(h.t, h.source, "CREATE TABLE another (a integer)")
+	changeRouter(h.t, h.source)
 	broken = commit(h.t, h.source)
 	if out := h.refused("To go back", "up", broken); !strings.Contains(out, advice) {
 		h.t.Errorf("want the advice %q again", advice)
@@ -766,7 +933,7 @@ func (h *home) goBack(old, next, backup string) {
 	h.refused("does not follow", "up", old)
 
 	// A restore that cannot start Den must not advise to go back to what it replaced.
-	h.stub("docker", `case "$*" in *"--project-name $DENDEN_HOME_PROJECT "*" up "*server) exit 1 ;; esac
+	h.stub("docker", `case "$*" in *"--project-name $DENDEN_HOME_PROJECT "*" up "*server*) exit 1 ;; esac
 PATH="${PATH#*:}" exec docker "$@"
 `)
 	if out := h.refused("its data is still there", "restore", backup); strings.Contains(out, "To go back") {
