@@ -149,6 +149,9 @@ main.addEventListener("submit", async (event) => {
       sending = false;
       document.querySelector("nav").replaceWith(next.querySelector("nav"));
       display(next, asked, true, stale);
+      // The form of a wish is outside main, so it has to be brought along.
+      const wish = next.getElementById("wish");
+      if (wish) document.querySelector("main").after(wish);
       window.scrollTo(0, 0);
       return;
     }

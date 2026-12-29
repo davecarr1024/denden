@@ -968,7 +968,9 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a wish or none. Its steps are tasks:
+takes a repository at a commit, and a wish or none. A wish written on *For you* becomes one
+for this project at the commit that the server was built from, with a cap of 2 dollars; a
+server that does not know its commit takes none. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.

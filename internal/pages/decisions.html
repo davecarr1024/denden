@@ -12,6 +12,17 @@
 {{else}}<p class="none">Nothing yet.</p>{{end}}</section>
 {{end}}
 
+{{define "wish"}}
+<section id="wish">
+<h2>Wish for something</h2>
+<form method="post" action="/wish">
+<input type="hidden" name="key" value="{{.}}">
+<div class="write"><textarea name="wish" rows="3" maxlength="4000" required aria-label="Your wish" placeholder="Denden makes a proposal from it"></textarea><button>Send</button></div>
+<p class="why">What you write can become public on GitHub.</p>
+</form>
+</section>
+{{end}}
+
 {{define "alerts"}}
 <section id="alerts" aria-labelledby="alerts-title">
 <h2 id="alerts-title">Phone alerts</h2>
