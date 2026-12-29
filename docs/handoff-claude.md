@@ -42,8 +42,8 @@ attempts and reservation costs. A generic 429 alone cannot establish a
 Claude quota window. Existing unclassified waits retain their deadlines.
 
 Upgrade servers before replacement workers and drain old schedulers before
-opting in. This session left the server switch `DENDEN_ROUTE_WRITES=1`
-**off by default** and did not change production settings. Disable routing
+opting in. The server switch `DENDEN_ROUTE_WRITES` was left off, and is on in
+`compose.yaml` since Den ran `da05fe2`. Disable routing
 and drain before reversing the rollout. Follow the [design](design.md).
 Check both registrations while idle. On a bounded request, record the
 original task, both attempts, quota evidence, selected implementation,
