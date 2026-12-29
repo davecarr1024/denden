@@ -1,0 +1,25 @@
+diff --git a/docs/roadmap.md b/docs/roadmap.md
+index 65f9dbc..785f7da 100644
+--- a/docs/roadmap.md
++++ b/docs/roadmap.md
+@@ -64,6 +64,10 @@ Step 6 begins with the pieces, then the reviews of invariants, design, and goal
+ what starts them, then retrospectives, and last the settings, once Knowledge refuses a write
+ that nobody approved.
+ 
++**Later, after approvals:** A button on [For you](watching.md#phone-alerts) could send a
++test alert to this device alone, clearly marked as a test. A [real decision](watching.md#acceptance-on-a-phone)
++already showed that alerts arrive, so the button can wait.
++
+ Steps 4 to 7 are finished one after another, each as a slice that works from end to end on
+ Den, before the next one begins. Several half-built systems help nobody, and quota that is left
+ over is no reason to start one. What guards authorization and checks stays as it is meanwhile.
+diff --git a/docs/watching.md b/docs/watching.md
+index 65e9a37..030d8a1 100644
+--- a/docs/watching.md
++++ b/docs/watching.md
+@@ -112,4 +112,4 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
+ 
+ | Date | Seen | Not known |
+ | --- | --- | --- |
+-| 2026-12-29 | Passed. A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, and why it took one to two minutes |
++| 2026-12-29 | A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, and why it took one to two minutes |

@@ -1,0 +1,1201 @@
+diff --git a/docs/design.md b/docs/design.md
+index 8a32ea7..68cdebe 100644
+--- a/docs/design.md
++++ b/docs/design.md
+@@ -284,6 +284,12 @@ view, if there was one.
+   and commands on one tree are serialized by a database lock on its root. Time
+   comes from the database clock. Correctness never depends on there being only
+   one scheduler process.
++- **Exclusive questions.** A contract can limit a question to one open task per
++  key. Only a worker can submit one, as a child for a person with the whole
++  input supplied. Bindings would defer the check until another task finishes.
++  PostgreSQL enforces uniqueness of the contract and key among ready human
++  tasks in all trees. An answer or cancellation releases the key in the same
++  transaction. Repeating the original submission still returns its task.
+ - **Order.** A claim takes the oldest of the ready tasks that match the worker's
+   offers, and passes over one that is postponed or held back by its budget.
+   Among the matching offers that fit the remaining budget, the first wins.
+@@ -851,6 +857,12 @@ each time that it ran. `Approve` puts it on [the page for
+ decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
+ and there is no pull request yet.
+ 
++- **One open question per head.** The publisher puts the repository and full
++  commit ID in the question. Together they are its exclusive key, even across
++  requests or different findings. A competing submission is refused. It
++  cannot borrow the first answer. Only a child task can resume a deferred
++  question. A new head has a different key, while the rules for carrying
++  an approval across a rebase still apply.
+ - **A yes is signed.** The standards hold the address of the pages and the public keys of
+   the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
+   that the page shows: the title, the summary, and a hash of the whole question. The server
+@@ -889,6 +901,11 @@ such as `NextStep`, the upgrade's preflight refuses. Then the question has to be
+ request cancelled, first. And a version that words the question otherwise does not take a yes
+ to the old words: the change then waits as a pull request.
+ 
++Use Den’s stop-and-upgrade procedure for the change to version 2 of `Approve`.
++An old server can still write questions without a key. Stop all old writers
++before enabling the new ones. Preflight must pass on the migrated copy,
++including for requests that could repeat an old submission.
++
+ **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
+ GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
+ draft, keeps only that one from landing, and only until the publisher has looked, which
+diff --git a/docs/roadmap.md b/docs/roadmap.md
+index a13cfe5..716df57 100644
+--- a/docs/roadmap.md
++++ b/docs/roadmap.md
+@@ -671,7 +671,8 @@ one repository.
+ 
+ - **Answers refused:** unsigned, altered, for another list of findings, or moved to
+   another task; with only a touch; from another port or site name; or from an
+-  unknown or replaced key. A second open question for a head is refused.
++  unknown or replaced key. The [one open question per head](design.md#the-owners-approval)
++  rule is tested across two schedulers sharing PostgreSQL.
+ - **Landing refused:** no approval; another change (the same change on a newer `main` is
+   checked and reviewed again, and keeps its approval); a blocking finding not
+   judged wrong; no pull request; a failed check; a moved `main`; no copy off the
+diff --git a/gen/denden/change/v1/change.pb.go b/gen/denden/change/v1/change.pb.go
+index 99c9c77..93a6034 100644
+--- a/gen/denden/change/v1/change.pb.go
++++ b/gen/denden/change/v1/change.pb.go
+@@ -1642,12 +1642,12 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
+ 	"\x17STOPPED_NOTHING_CHANGED\x10\x02B\x05\n" +
+ 	"\x03end2\xf6\a\n" +
+ 	"\rChangeService\x12b\n" +
+-	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x05\x1a\x04\x01\x02\x04\x05\x12X\n" +
++	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12X\n" +
+ 	"\vWriteChange\x12$.denden.change.v1.WriteChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
+ 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12T\n" +
+ 	"\tFixChange\x12\".denden.change.v1.FixChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
+ 	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12X\n" +
+-	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x05\x1a\x04\x01\x02\x04\x05\x12Y\n" +
++	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12Y\n" +
+ 	"\fUpdateChange\x12%.denden.change.v1.UpdateChangeRequest\x1a\x17.denden.change.v1.Patch\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12[\n" +
+ 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
+ 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
+@@ -1656,11 +1656,11 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
+ 	"\n" +
+ 	"OpenChange\x12#.denden.change.v1.OpenChangeRequest\x1a\x1d.denden.change.v1.PullRequest\"\n" +
+ 	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x04\x12Q\n" +
+-	"\bAskOwner\x12!.denden.change.v1.AskOwnerRequest\x1a\x17.denden.change.v1.Asked\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12X\n" +
+-	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x01\x1a\x04\x01\x02\x04\x05\x12X\n" +
++	"\bAskOwner\x12!.denden.change.v1.AskOwnerRequest\x1a\x17.denden.change.v1.Asked\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x01\x12X\n" +
++	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x02\x1a\x04\x01\x02\x04\x05\x12X\n" +
+ 	"\n" +
+ 	"LandChange\x12#.denden.change.v1.LandChangeRequest\x1a\x19.denden.change.v1.Landing\"\n" +
+-	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x05B>Z<github.com/davecarr1024/denden/gen/denden/change/v1;changev1b\x06proto3"
++	"\xa2\xbb\x18\x06\b\x04\x1a\x02\x01\x05B>Z<github.com/davecarr1024/denden/gen/denden/change/v1;changev1b\x06proto3"
+ 
+ var (
+ 	file_denden_change_v1_change_proto_rawDescOnce sync.Once
+diff --git a/gen/denden/change/v1/changev1connect/change.connect.go b/gen/denden/change/v1/changev1connect/change.connect.go
+index d8675d1..0984e43 100644
+--- a/gen/denden/change/v1/changev1connect/change.connect.go
++++ b/gen/denden/change/v1/changev1connect/change.connect.go
+@@ -70,6 +70,7 @@ type ChangeServiceClient interface {
+ 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
+ 	// check, and review. At the end it asks for that head to be landed. If main moves
+ 	// meanwhile, the head can be on a newer commit than the request.
++	// Version 6 keeps the round and its approval steps on the same contracts.
+ 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
+@@ -86,6 +87,7 @@ type ChangeServiceClient interface {
+ 	// NextStep ends a round: it has a head that passed the check reviewed, and then
+ 	// opens the pull request, starts another round, or stops. A head that passed is
+ 	// opened if no later round gets further, and LandChange is asked to land it.
++	// Version 6 asks for the exclusive decision on the reviewed head.
+ 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
+@@ -109,11 +111,14 @@ type ChangeServiceClient interface {
+ 	// AskOwner makes the question whether a head may land, if the project's standards
+ 	// leave that to its owner. It asks nothing if anything else keeps the head from
+ 	// landing.
++	// Version 2 names the repository and reviewed head in the question.
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
+ 	// Answered goes on after the owner has answered: a change that was put off is
+ 	// asked about again, after everything else that waits. Otherwise the next step
+ 	// opens the pull request, and LandChange reads the answer.
++	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
++	// It keeps the reviewed head when the owner puts the question off.
+ 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
+@@ -122,6 +127,7 @@ type ChangeServiceClient interface {
+ 	// the way. Otherwise it leaves the pull request to a person, and says why.
+ 	// Version 2 requires a matching passing invariant report where configured.
+ 	// Version 3 takes a signed approval where the standards leave it to the owner.
++	// Version 4 checks the signed repository and head against the original review.
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
+ }
+@@ -282,6 +288,7 @@ type ChangeServiceHandler interface {
+ 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
+ 	// check, and review. At the end it asks for that head to be landed. If main moves
+ 	// meanwhile, the head can be on a newer commit than the request.
++	// Version 6 keeps the round and its approval steps on the same contracts.
+ 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
+@@ -298,6 +305,7 @@ type ChangeServiceHandler interface {
+ 	// NextStep ends a round: it has a head that passed the check reviewed, and then
+ 	// opens the pull request, starts another round, or stops. A head that passed is
+ 	// opened if no later round gets further, and LandChange is asked to land it.
++	// Version 6 asks for the exclusive decision on the reviewed head.
+ 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
+@@ -321,11 +329,14 @@ type ChangeServiceHandler interface {
+ 	// AskOwner makes the question whether a head may land, if the project's standards
+ 	// leave that to its owner. It asks nothing if anything else keeps the head from
+ 	// landing.
++	// Version 2 names the repository and reviewed head in the question.
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
+ 	// Answered goes on after the owner has answered: a change that was put off is
+ 	// asked about again, after everything else that waits. Otherwise the next step
+ 	// opens the pull request, and LandChange reads the answer.
++	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
++	// It keeps the reviewed head when the owner puts the question off.
+ 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
+@@ -334,6 +345,7 @@ type ChangeServiceHandler interface {
+ 	// the way. Otherwise it leaves the pull request to a person, and says why.
+ 	// Version 2 requires a matching passing invariant report where configured.
+ 	// Version 3 takes a signed approval where the standards leave it to the owner.
++	// Version 4 checks the signed repository and head against the original review.
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
+ }
+diff --git a/gen/denden/decision/v1/approve.pb.go b/gen/denden/decision/v1/approve.pb.go
+index f48cbf6..4c6bfa5 100644
+--- a/gen/denden/decision/v1/approve.pb.go
++++ b/gen/denden/decision/v1/approve.pb.go
+@@ -27,8 +27,13 @@ type ApproveRequest struct {
+ 	// What the owner is shown. Its options are "yes" and "no".
+ 	Brief *Brief `protobuf:"bytes,1,opt,name=brief,proto3" json:"brief,omitempty"`
+ 	// What exactly a yes permits. Whoever acts on it compares this.
+-	Subject       *Subject `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+-	Owner         *Owner   `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
++	Subject *Subject `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
++	Owner   *Owner   `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
++	// The GitHub owner/name in lowercase and the full lowercase commit ID of
++	// the reviewed head. Both are part of the signed question. A later rebase
++	// can keep the approval if the publisher verifies the same change.
++	Repository    string `protobuf:"bytes,4,opt,name=repository,proto3" json:"repository,omitempty"`
++	Head          string `protobuf:"bytes,5,opt,name=head,proto3" json:"head,omitempty"`
+ 	unknownFields protoimpl.UnknownFields
+ 	sizeCache     protoimpl.SizeCache
+ }
+@@ -84,6 +89,20 @@ func (x *ApproveRequest) GetOwner() *Owner {
+ 	return nil
+ }
+ 
++func (x *ApproveRequest) GetRepository() string {
++	if x != nil {
++		return x.Repository
++	}
++	return ""
++}
++
++func (x *ApproveRequest) GetHead() string {
++	if x != nil {
++		return x.Head
++	}
++	return ""
++}
++
+ type Subject struct {
+ 	state protoimpl.MessageState `protogen:"open.v1"`
+ 	// The one action, such as "land a change in owner/repository".
+@@ -320,11 +339,15 @@ var File_denden_decision_v1_approve_proto protoreflect.FileDescriptor
+ 
+ const file_denden_decision_v1_approve_proto_rawDesc = "" +
+ 	"\n" +
+-	" denden/decision/v1/approve.proto\x12\x12denden.decision.v1\x1a!denden/contract/v1/contract.proto\x1a!denden/decision/v1/decision.proto\"\xa9\x01\n" +
++	" denden/decision/v1/approve.proto\x12\x12denden.decision.v1\x1a!denden/contract/v1/contract.proto\x1a!denden/decision/v1/decision.proto\"\xdd\x01\n" +
+ 	"\x0eApproveRequest\x12/\n" +
+ 	"\x05brief\x18\x01 \x01(\v2\x19.denden.decision.v1.BriefR\x05brief\x125\n" +
+ 	"\asubject\x18\x02 \x01(\v2\x1b.denden.decision.v1.SubjectR\asubject\x12/\n" +
+-	"\x05owner\x18\x03 \x01(\v2\x19.denden.decision.v1.OwnerR\x05owner\"S\n" +
++	"\x05owner\x18\x03 \x01(\v2\x19.denden.decision.v1.OwnerR\x05owner\x12\x1e\n" +
++	"\n" +
++	"repository\x18\x04 \x01(\tR\n" +
++	"repository\x12\x12\n" +
++	"\x04head\x18\x05 \x01(\tR\x04head\"S\n" +
+ 	"\aSubject\x12\x16\n" +
+ 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x16\n" +
+ 	"\x06digest\x18\x02 \x01(\fR\x06digest\x12\x18\n" +
+@@ -341,7 +364,7 @@ const file_denden_decision_v1_approve_proto_rawDesc = "" +
+ 	"\x12authenticator_data\x18\x02 \x01(\fR\x11authenticatorData\x12\x1c\n" +
+ 	"\tsignature\x18\x03 \x01(\fR\tsignature2f\n" +
+ 	"\x0fApprovalService\x12S\n" +
+-	"\aApprove\x12\".denden.decision.v1.ApproveRequest\x1a\x1c.denden.decision.v1.Approval\"\x06\xa2\xbb\x18\x02\b\x01BBZ@github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1b\x06proto3"
++	"\aApprove\x12\".denden.decision.v1.ApproveRequest\x1a\x1c.denden.decision.v1.Approval\"\x06\xa2\xbb\x18\x02\b\x02BBZ@github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1b\x06proto3"
+ 
+ var (
+ 	file_denden_decision_v1_approve_proto_rawDescOnce sync.Once
+diff --git a/gen/denden/decision/v1/decisionv1connect/approve.connect.go b/gen/denden/decision/v1/decisionv1connect/approve.connect.go
+index eeda6bf..14c6dd7 100644
+--- a/gen/denden/decision/v1/decisionv1connect/approve.connect.go
++++ b/gen/denden/decision/v1/decisionv1connect/approve.connect.go
+@@ -43,6 +43,7 @@ type ApprovalServiceClient interface {
+ 	// passkeys over exactly this question: over the text that
+ 	// Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
+ 	// because it permits nothing.
++	// Version 2 allows one open question per repository and head across requests.
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.Approval], error)
+ }
+@@ -83,6 +84,7 @@ type ApprovalServiceHandler interface {
+ 	// passkeys over exactly this question: over the text that
+ 	// Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
+ 	// because it permits nothing.
++	// Version 2 allows one open question per repository and head across requests.
+ 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+ 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.Approval], error)
+ }
+diff --git a/internal/contract/contract.go b/internal/contract/contract.go
+index b7376e9..ac15d2e 100644
+--- a/internal/contract/contract.go
++++ b/internal/contract/contract.go
+@@ -83,6 +83,35 @@ func (c Contract[In, Out]) Promising(rule func(In, Out) error) Contract[In, Out]
+ 	return c
+ }
+ 
++// Like rules, these functions are registered during initialization.
++var openKeys = map[string]func(*anypb.Any) (string, error){}
++
++// Exclusive limits a contract to one open question per key across all requests.
++// The key comes from the complete, immutable input of a worker's human child.
++func (c Contract[In, Out]) Exclusive(key func(In) (string, error)) Contract[In, Out] {
++	openKeys[c.Name] = func(input *anypb.Any) (string, error) {
++		in, err := input.UnmarshalNew()
++		if err != nil {
++			return "", err
++		}
++		k, err := key(in.(In))
++		if err == nil && k == "" {
++			return "", errors.New("an exclusive question needs a key")
++		}
++		return k, err
++	}
++	return c
++}
++
++// OpenKey takes a checked input. An empty key means that the contract has no
++// limit on questions open together.
++func (d Definition) OpenKey(input *anypb.Any) (string, error) {
++	if key := openKeys[d.Name]; key != nil {
++		return key(input)
++	}
++	return "", nil
++}
++
+ func check(role string, want protoreflect.FullName, v *anypb.Any) (*anypb.Any, error) {
+ 	if got := v.MessageName(); got != want {
+ 		return nil, fmt.Errorf("the %s is %q, but the contract needs %q", role, got, want)
+diff --git a/internal/contract/contract_test.go b/internal/contract/contract_test.go
+index 8e39936..ca43751 100644
+--- a/internal/contract/contract_test.go
++++ b/internal/contract/contract_test.go
+@@ -179,3 +179,22 @@ func TestAContractCanPromiseMoreThanItsType(t *testing.T) {
+ 		expectError(t, err, "not found")
+ 	}
+ }
++
++func TestExclusiveQuestionKeys(t *testing.T) {
++	c := contract.Must[*testingv1.RollRequest, *testingv1.RollResponse](roll).Exclusive(func(*testingv1.RollRequest) (string, error) {
++		return "", nil
++	})
++	_, err := c.OpenKey(pack(t, &testingv1.RollRequest{}))
++	expectError(t, err, "needs a key")
++	_, err = c.OpenKey(&anypb.Any{TypeUrl: "type.googleapis.com/denden.testing.v1.RollRequest", Value: []byte{0xff}})
++	if err == nil {
++		t.Fatal("malformed input was accepted")
++	}
++	other, err := contract.Find(sum)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if k, err := other.OpenKey(pack(t, &testingv1.SumRequest{})); k != "" || err != nil {
++		t.Errorf("unrestricted key %q, %v", k, err)
++	}
++}
+diff --git a/internal/contract/published-contracts.txt b/internal/contract/published-contracts.txt
+index 8d7211e..256c199 100644
+--- a/internal/contract/published-contracts.txt
++++ b/internal/contract/published-contracts.txt
+@@ -49,3 +49,9 @@ denden.change.v1.ChangeService.DevelopChange 5 8faa6dd19acea6db289d83caa14b43add
+ denden.change.v1.ChangeService.LandChange 3 1579b9c743687b96264c5668b7ebb27e351538dac7b85ccb9d108e82f5d4f06a
+ denden.change.v1.ChangeService.NextStep 5 bf03e89e90c2595f032c35cddf52444648b04f75234896fb089a7ef915d79557
+ denden.decision.v1.ApprovalService.Approve 1 08218854425f18b9c9965d3b88b54cf3f1eed3f1a8545ff78840983b10bd731e
++denden.change.v1.ChangeService.Answered 2 fa9bb82972c7f96d291efe570642c0a18350308cb8465797e8210690a62007c7
++denden.change.v1.ChangeService.AskOwner 2 716672ac90a563a4589e13057d9973a83875324da2ec02d75502cb41a6516133
++denden.change.v1.ChangeService.DevelopChange 6 ae58e31430374c55333836f41e99c209af4a4153a8d020abebdf39b90306a8d6
++denden.change.v1.ChangeService.LandChange 4 4a0ac95c4ab3e0a8884bd1bd2abe1c21cedae7a40290e0dd5bbc97241573122f
++denden.change.v1.ChangeService.NextStep 6 ca4eb6d437622eeb43f89e3f4ff516effc1068b72b7b515638bb5fcb6b2e4998
++denden.decision.v1.ApprovalService.Approve 2 f3ab4df25b251bdb362b53a3b096c31c7fb4a1615231a71c99b53cbdc71b636e
+diff --git a/internal/decision/approve.go b/internal/decision/approve.go
+index f361ed5..e3f0c26 100644
+--- a/internal/decision/approve.go
++++ b/internal/decision/approve.go
+@@ -4,6 +4,7 @@ import (
+ 	"crypto/sha256"
+ 	"errors"
+ 	"fmt"
++	"regexp"
+ 	"strings"
+ 	"unicode"
+ 
+@@ -23,7 +24,26 @@ const (
+ // Approve is fulfilled by the owner of a project. The server checks the signature when the
+ // answer arrives, so a yes that the owner did not sign is no answer.
+ var Approve = contract.Must[*decisionv1.ApproveRequest, *decisionv1.Approval]("denden.decision.v1.ApprovalService.Approve").
+-	Promising(approves)
++	Promising(approves).
++	Exclusive(approvalKey)
++
++var (
++	repositoryName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.][a-z0-9_.-]{0,99}$`)
++	commitID       = regexp.MustCompile(`^[0-9a-f]{40}$`)
++)
++
++// approvalKey distinguishes open questions by the reviewed head. The request
++// and findings still belong to the signed question but cannot open a second one.
++func approvalKey(in *decisionv1.ApproveRequest) (string, error) {
++	_, name, _ := strings.Cut(in.Repository, "/")
++	if !repositoryName.MatchString(in.Repository) || name == "." || name == ".." {
++		return "", errors.New("an approval needs a lowercase repository as owner/name")
++	}
++	if !commitID.MatchString(in.Head) {
++		return "", errors.New("an approval needs a full lowercase commit ID")
++	}
++	return in.Repository + "/" + in.Head, nil
++}
+ 
+ func approves(in *decisionv1.ApproveRequest, out *decisionv1.Approval) error {
+ 	r := out.Response
+diff --git a/internal/decision/decision_test.go b/internal/decision/decision_test.go
+index 7c72378..b407d9f 100644
+--- a/internal/decision/decision_test.go
++++ b/internal/decision/decision_test.go
+@@ -43,10 +43,40 @@ func TestAResponseSaysOneThing(t *testing.T) {
+ 	}
+ }
+ 
++func TestAnOpenApprovalIsForOneRepositoryAndHead(t *testing.T) {
++	t.Parallel()
++	const repository = "a-team/.github"
++	head := strings.Repeat("ab", 20)
++	for _, test := range []struct {
++		repo, commit, want string
++	}{
++		{repository, head, repository + "/" + head},
++		{"other/repo", head, "other/repo/" + head},
++		{"A-Team/.github", head, ""},
++		{"a/.", head, ""},
++		{"a/..", head, ""},
++		{"a/b/c", head, ""},
++		{"", head, ""},
++		{repository, strings.ToUpper(head), ""},
++		{repository, head[:12], ""},
++		{repository, "", ""},
++	} {
++		in, err := anypb.New(&decisionv1.ApproveRequest{Repository: test.repo, Head: test.commit})
++		if err != nil {
++			t.Fatal(err)
++		}
++		got, err := decision.Approve.OpenKey(in)
++		if got != test.want || (err == nil) != (test.want != "") {
++			t.Errorf("approval for %q at %q gave %q, %v, want %q", test.repo, test.commit, got, err, test.want)
++		}
++	}
++}
++
+ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
+ 	t.Parallel()
+ 	key := passkeytest.New(t)
+ 	question := &decisionv1.ApproveRequest{
++		Repository: "owner/project", Head: strings.Repeat("a", 40),
+ 		Brief: &decisionv1.Brief{Title: "Go\u202eon", Summary: "All of it.", Options: []*decisionv1.Option{{Key: "yes"}, {Key: "no"}}},
+ 		Owner: &decisionv1.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}},
+ 	}
+@@ -55,6 +85,10 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
+ 	}
+ 	another := proto.CloneOf(question)
+ 	another.Subject = &decisionv1.Subject{Digest: []byte("other")}
++	otherHead := proto.CloneOf(question)
++	otherHead.Head = strings.Repeat("b", 40)
++	otherRepo := proto.CloneOf(question)
++	otherRepo.Repository = "owner/other"
+ 	yes := key.Yes(question)
+ 	said := func(r *decisionv1.Response) *decisionv1.Approval { return &decisionv1.Approval{Response: r} }
+ 	for name, test := range map[string]struct {
+@@ -64,6 +98,8 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
+ 		"a signed yes":     {yes, ""},
+ 		"an unsigned yes":  {said(yes.Response), "needs the owner's passkey"},
+ 		"to another":       {key.Yes(another), "something else was signed"},
++		"another head":     {key.Yes(otherHead), "something else was signed"},
++		"another project":  {key.Yes(otherRepo), "something else was signed"},
+ 		"by someone else":  {passkeytest.New(t).Yes(question), "none of the owner's passkeys"},
+ 		"with a condition": {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "yes", Text: "if"}, Signature: yes.Signature}, "exactly what was asked"},
+ 		"no":               {said(&decisionv1.Response{Choice: "no", Text: "never"}), ""},
+diff --git a/internal/develop/develop.go b/internal/develop/develop.go
+index cacc45c..61ce21a 100644
+--- a/internal/develop/develop.go
++++ b/internal/develop/develop.go
+@@ -358,6 +358,10 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
+ 
+ // put asks the owner, and hands the answer to what follows.
+ func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.Developed], error) {
++	checked := next.Step.GetChecked().GetHead().GetRepository()
++	if next.Question.GetRepository() != strings.ToLower(checked.GetName()) || next.Question.GetHead() != checked.GetCommit() {
++		return work.Handle[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the owner question is for a different head than the one checked"}
++	}
+ 	approve := work.Step(p, "approve", decision.Approve, next.Question)
+ 	next.Approved = approve.ID
+ 	return work.Step(p, "answered", Answered, next, work.Bind("approval", approve)), p.Err
+@@ -366,8 +370,10 @@ func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.De
+ // answered goes on once the owner has said something. What it means for landing is for
+ // LandChange to read.
+ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (work.Result[*changev1.Developed], error) {
+-	if in.Step.GetDevelop() == nil {
+-		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that it is for"}
++	// A public root must not be able to supply a deferred question for a
++	// worker to put to the owner.
++	if in.Step.GetDevelop() == nil || task.Owner(t.ID) == "" {
++		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that asked the question as an ancestor"}
+ 	}
+ 	p := work.NewPlan(ctx, t)
+ 	if in.Approval.GetResponse().GetDefer() && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
+diff --git a/internal/develop/develop_test.go b/internal/develop/develop_test.go
+index 0bb146b..573f1e3 100644
+--- a/internal/develop/develop_test.go
++++ b/internal/develop/develop_test.go
+@@ -184,6 +184,10 @@ func (s *team) implementations() []work.Implementation {
+ 			}
+ 			question := proto.CloneOf(s.question)
+ 			question.Subject = publish.Subject(task.Root(t.ID), in.Patch)
++			question.Repository = in.Patch.Request.Repository.Name
++			if question.Head == "" {
++				question.Head = full(text(in.Patch))
++			}
+ 			return work.Return(&changev1.Asked{Question: question})
+ 		}),
+ 		work.Implement(publish.LandChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.LandChangeRequest) (work.Result[*changev1.Landing], error) {
+diff --git a/internal/develop/owner_test.go b/internal/develop/owner_test.go
+index 8b11205..a9fbe1a 100644
+--- a/internal/develop/owner_test.go
++++ b/internal/develop/owner_test.go
+@@ -187,7 +187,14 @@ func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
+ func TestAnAnswerNeedsItsStep(t *testing.T) {
+ 	simulate(t, func(t *testing.T, o *worktest.Office) {
+ 		o.Worker("w", (&team{}).implementations()...).Start()
+-		for name, in := range map[string]*changev1.AnsweredRequest{"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}}} {
++		for name, in := range map[string]*changev1.AnsweredRequest{
++			"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}},
++			"root-defer": {
++				Step:     &changev1.NextStepRequest{Develop: &changev1.DevelopChangeRequest{}},
++				Question: asksOwner(passkeytest.New(t)),
++				Approval: &decisionv1.Approval{Response: &decisionv1.Response{Defer: true}},
++			},
++		} {
+ 			id, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, name, develop.Answered, in)
+ 			if err != nil {
+ 				t.Fatal(err)
+@@ -198,3 +205,16 @@ func TestAnAnswerNeedsItsStep(t *testing.T) {
+ 		}
+ 	})
+ }
++
++func TestTheOwnerQuestionMustNameTheCheckedHead(t *testing.T) {
++	simulate(t, func(t *testing.T, o *worktest.Office) {
++		q := asksOwner(passkeytest.New(t))
++		q.Head = full("aa")
++		s := &team{good: "d1", question: q}
++		o.Worker("w", s.implementations()...).Start()
++		_, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
++		if err == nil || !strings.Contains(err.Error(), "different head") || s.opens.Load() != 0 || s.lands.Load() != 0 {
++			t.Fatalf("wrong head: %v, opened %d, landed %d", err, s.opens.Load(), s.lands.Load())
++		}
++	})
++}
+diff --git a/internal/pages/passkey_integration_test.go b/internal/pages/passkey_integration_test.go
+index 5727a7c..2f5caf7 100644
+--- a/internal/pages/passkey_integration_test.go
++++ b/internal/pages/passkey_integration_test.go
+@@ -15,7 +15,7 @@ import (
+ 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+ 	"github.com/davecarr1024/denden/internal/decision"
+ 	"github.com/davecarr1024/denden/internal/testkit/browser"
+-	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
++	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
+ )
+ 
+ // asksOwner puts a question to the owner of a passkey, and returns it.
+@@ -24,7 +24,7 @@ func (s *site) asksOwner(id, origin, key string) *decisionv1.ApproveRequest {
+ 	der, err := base64.StdEncoding.DecodeString(key)
+ 	s.must(err)
+ 	question := &decisionv1.ApproveRequest{Brief: ringing(), Owner: &decisionv1.Owner{Origin: origin, Keys: [][]byte{der}}}
+-	s.submit(nil, id, tt.Any(decision.Approve.Name, question))
++	passkeytest.Ask(s.t, s.tasks, id, question)
+ 	return question
+ }
+ 
+@@ -46,9 +46,9 @@ func TestTheOwnerSaysYesWithAPasskey(t *testing.T) {
+ 	browser.Eval[any](tab, `delete navigator.credentials.create`)
+ 	browser.Eval[any](tab, `document.getElementById("make-passkey").click()`)
+ 	tab.Wait(status + ` === "Your passkey is ready."`)
+-	question := s.asksOwner("ask", origin, tab.Text("#passkey-key"))
++	question := s.asksOwner("a", origin, tab.Text("#passkey-key"))
+ 
+-	load(tab, `location.assign("/decision?id=ask")`)
++	load(tab, `location.assign("/decision?id=a%2Fapprove")`)
+ 	if wide := browser.Eval[bool](tab, `document.documentElement.scrollWidth > innerWidth`); wide {
+ 		t.Error("the page is wider than the phone")
+ 	}
+@@ -77,14 +77,14 @@ func TestTheOwnerSaysYesWithAPasskey(t *testing.T) {
+ 
+ 	browser.Eval[any](tab, press)
+ 	tab.Wait(`location.pathname === "/for-you" && !document.querySelector("#open article")`)
+-	got, err := s.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "ask"}))
++	got, err := s.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "a/approve"}))
+ 	s.must(err)
+ 	approval := &decisionv1.Approval{}
+ 	s.must(got.Msg.Task.Outcome.GetValue().UnmarshalTo(approval))
+ 	if approval.Response.Choice != decision.Yes || len(approval.Signature.GetSignature()) == 0 {
+ 		t.Errorf("the approval is %v", approval)
+ 	}
+-	s.expect("/decision?id=ask", http.StatusOK, `<p class="said">Yes, build it</p>`)
++	s.expect("/decision?id=a%2Fapprove", http.StatusOK, `<p class="said">Yes, build it</p>`)
+ }
+ 
+ func TestNobodyElseSaysYesForTheOwner(t *testing.T) {
+@@ -94,20 +94,20 @@ func TestNobodyElseSaysYesForTheOwner(t *testing.T) {
+ 	for _, id := range []string{"a", "b"} {
+ 		s.asksOwner(id, "https://den.example", "")
+ 	}
+-	s.expect("/for-you", http.StatusOK, `href="/decision?id=a"`, "Hear about &lt;decisions&gt;")
+-	s.expect("/decision?id=a", http.StatusOK, `name="asks" value="owner"`, `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
+-	s.lacks("/decision?id=a", "Tell me more")
++	s.expect("/for-you", http.StatusOK, `href="/decision?id=a%2Fapprove"`, "Hear about &lt;decisions&gt;")
++	s.expect("/decision?id=a%2Fapprove", http.StatusOK, `name="asks" value="owner"`, `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
++	s.lacks("/decision?id=a%2Fapprove", "Tell me more")
+ 	for form, want := range map[string]int{
+-		"id=a&choice=yes":                         http.StatusConflict,
+-		"id=a&choice=yes&asks=owner":              http.StatusConflict,
+-		"id=a&choice=yes&asks=owner&signature=AA": http.StatusConflict,
+-		"id=a&choice=yes&asks=owner&signature=AAAA&client_data=e30%3D&authenticator_data=AAAA": http.StatusConflict,
+-		"id=b&choice=no&asks=owner&signature=AAAA&text=Rather+not.":                            http.StatusSeeOther,
++		"id=a%2Fapprove&choice=yes":                         http.StatusConflict,
++		"id=a%2Fapprove&choice=yes&asks=owner":              http.StatusConflict,
++		"id=a%2Fapprove&choice=yes&asks=owner&signature=AA": http.StatusConflict,
++		"id=a%2Fapprove&choice=yes&asks=owner&signature=AAAA&client_data=e30%3D&authenticator_data=AAAA": http.StatusConflict,
++		"id=b%2Fapprove&choice=no&asks=owner&signature=AAAA&text=Rather+not.":                            http.StatusSeeOther,
+ 	} {
+ 		if got := s.post("same-origin", form); got != want {
+ 			t.Errorf("%s gave %d, want %d", form, got, want)
+ 		}
+ 	}
+-	s.expect("/decision?id=a", http.StatusOK, "<form")
+-	s.expect("/decision?id=b", http.StatusOK, `<p class="said">No. Rather not.</p>`)
++	s.expect("/decision?id=a%2Fapprove", http.StatusOK, "<form")
++	s.expect("/decision?id=b%2Fapprove", http.StatusOK, `<p class="said">No. Rather not.</p>`)
+ }
+diff --git a/internal/postgres/migrate_test.go b/internal/postgres/migrate_test.go
+index 7cb9019..cfc7dbb 100644
+--- a/internal/postgres/migrate_test.go
++++ b/internal/postgres/migrate_test.go
+@@ -242,3 +242,28 @@ func TestReadiness(t *testing.T) {
+ 		}
+ 	})
+ }
++
++func TestOpenQuestionsLeaveEarlierTasksAlone(t *testing.T) {
++	t.Parallel()
++	pool := dbtest.Empty(t)
++	all := postgres.Migrations()
++	migrate(t, pool, all[:8]...)
++	execute(t, pool, `INSERT INTO trees(root) VALUES ('job');
++		INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record)
++		VALUES ('job/a', 'job', 2, 'ask', 1, true, false, 'a'),
++		       ('job/b', 'job', 2, 'ask', 1, true, false, 'b')`)
++
++	migrate(t, pool, all...)
++	// Older servers can still add questions. Only a human question that
++	// waits for an answer reserves its key, and only within its contract.
++	execute(t, pool, `INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record)
++		VALUES ('job/c', 'job', 2, 'ask', 1, true, false, 'c');
++		INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record, open_key)
++		VALUES ('job/d', 'job', 2, 'ask', 2, true, false, 'd', 'one'),
++		       ('job/e', 'job', 2, 'other', 2, true, false, 'e', 'one'),
++		       ('job/f', 'job', 2, 'ask', 2, false, false, 'f', 'one')`)
++	var unkeyed int
++	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM tasks WHERE open_key IS NULL").Scan(&unkeyed); err != nil || unkeyed != 3 {
++		t.Errorf("tasks without keys = %d, %v, want 3", unkeyed, err)
++	}
++}
+diff --git a/internal/postgres/migrations/0009_open_questions.sql b/internal/postgres/migrations/0009_open_questions.sql
+new file mode 100644
+index 0000000..517466e
+--- /dev/null
++++ b/internal/postgres/migrations/0009_open_questions.sql
+@@ -0,0 +1,5 @@
++-- Older tasks and contracts without a limit have no key. PostgreSQL allows
++-- several NULLs in a unique index. State 2 is STATE_READY.
++ALTER TABLE tasks ADD COLUMN open_key text;
++CREATE UNIQUE INDEX tasks_one_open_question ON tasks (contract, open_key)
++    WHERE human AND state = 2;
+diff --git a/internal/publish/owner.go b/internal/publish/owner.go
+index 5d15db3..3d71c05 100644
+--- a/internal/publish/owner.go
++++ b/internal/publish/owner.go
+@@ -63,9 +63,16 @@ func placeless(diff string) string {
+ }
+ 
+ func aboutThatChange(in *changev1.AskOwnerRequest, out *changev1.Asked) error {
+-	if out.Question != nil && !proto.Equal(out.Question.Subject, Subject(out.Question.Subject.GetRequest(), in.Patch)) {
++	q := out.Question
++	if q == nil {
++		return nil
++	}
++	if !proto.Equal(q.Subject, Subject(q.Subject.GetRequest(), in.Patch)) {
+ 		return errors.New("the question is about another change")
+ 	}
++	if q.Repository != strings.ToLower(in.GetPatch().GetRequest().GetRepository().GetName()) || !commitID.MatchString(q.Head) {
++		return errors.New("the question must name the repository and full commit ID of the reviewed head")
++	}
+ 	return nil
+ }
+ 
+@@ -117,8 +124,11 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
+ 		Url: fmt.Sprintf("https://github.com/%s/compare/%s...%s", p.Hub.Repository, made.source.Base, made.id),
+ 	}})
+ 	return &decisionv1.ApproveRequest{
+-		Brief: brief, Subject: Subject(task.Root(t.ID), in.Patch),
+-		Owner: ownerOf(standards),
++		Brief:      brief,
++		Subject:    Subject(task.Root(t.ID), in.Patch),
++		Owner:      ownerOf(standards),
++		Repository: strings.ToLower(p.Hub.Repository),
++		Head:       made.id,
+ 	}, nil
+ }
+ 
+@@ -217,7 +227,7 @@ func (p Publisher) disapproved(ctx context.Context, t *work.Task, owner *decisio
+ 	switch {
+ 	case look.err != nil:
+ 		return "", look.err
+-	case !asked || !strings.HasPrefix(in.Approved, root+"/") || !succeeded(asking, answer):
++	case !asked || asking.ContractVersion != decision.Approve.Version || !strings.HasPrefix(in.Approved, root+"/") || !succeeded(asking, answer):
+ 		return none, nil
+ 	case answer.Response.GetChoice() != decision.Yes:
+ 		return strings.TrimSpace("the owner did not say yes. " + quiet(strings.Join(strings.Fields(answer.Response.GetText()), " "))), nil
+@@ -245,7 +255,7 @@ func (p Publisher) wasAsked(ctx context.Context, t *work.Task, question *decisio
+ 	tasks, err := p.tree(ctx, t)
+ 	for _, one := range tasks {
+ 		in := &changev1.AskOwnerRequest{}
+-		if one.Contract != AskOwner.Name || one.CompleteInput.UnmarshalTo(in) != nil {
++		if one.Contract != AskOwner.Name || one.ContractVersion != AskOwner.Version || one.CompleteInput.UnmarshalTo(in) != nil {
+ 			continue
+ 		}
+ 		again, failed := p.question(ctx, t, in, nil)
+diff --git a/internal/publish/owner_test.go b/internal/publish/owner_test.go
+index 470752f..9265ef0 100644
+--- a/internal/publish/owner_test.go
++++ b/internal/publish/owner_test.go
+@@ -87,6 +87,20 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
+ 			{key: "other-keys", alter: func(q *decisionv1.ApproveRequest) {
+ 				q.Owner.Keys = [][]byte{passkeytest.New(t).Public(), mine.Public()}
+ 			}, want: "the owner's passkeys have changed since"},
++			{key: "old-approval", lies: func(response any) {
++				if got, ok := response.(*taskv1.GetResponse); ok && got.Task.GetContract() == decision.Approve.Name {
++					got.Task.ContractVersion = 1
++				}
++			}, want: none},
++			{key: "old-question", lies: func(response any) {
++				if got, ok := response.(*taskv1.ListResponse); ok {
++					for _, one := range got.Tasks {
++						if one.Contract == publish.AskOwner.Name {
++							one.ContractVersion = 1
++						}
++					}
++				}
++			}, want: "the owner was shown something else than this change"},
+ 			{key: "no-question", approved: "round/next/review", want: none},
+ 			{key: "elsewhere", approved: "other/approve", want: none},
+ 		},
+@@ -95,6 +109,8 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
+ 			{key: "other-work", alter: func(q *decisionv1.ApproveRequest) { q.Subject.Request = "earlier" }, want: "the change is no longer the one that the owner approved"},
+ 		},
+ 		"a yes": {
++			{key: "other-head", alter: func(q *decisionv1.ApproveRequest) { q.Head = strings.Repeat("a", 40) }, want: "the owner was shown something else than this change"},
++			{key: "other-repository", alter: func(q *decisionv1.ApproveRequest) { q.Repository = "owner/other" }, want: "the owner was shown something else than this change"},
+ 			{key: "misled", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Title = "Fix a typo" }, want: "the owner was shown something else than this change"},
+ 			{key: "less-told", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Sections = nil }, want: "the change needs something else than when the owner approved it"},
+ 			{key: "unchecked", lies: unsigned, want: "the owner's signature does not count"},
+@@ -187,6 +203,9 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
+ 				if !test.asked {
+ 					return
+ 				}
++				if question.Repository != githubtest.Name || question.Head != in.PullRequest.Head.Repository.Commit {
++					t.Errorf("the question is for %s at %s, want %v", question.Repository, question.Head, in.PullRequest.Head.Repository)
++				}
+ 				facts := question.Brief.Facts
+ 				if facts[0].Value != "2" || facts[1].Value != "2 added, 0 removed" || facts[2].Value != "codex and claude-code" || facts[3].Value != "3" || question.Brief.Options[0].Label != "Yes, let it go live" {
+ 					t.Errorf("the brief is %v", question.Brief)
+@@ -245,6 +264,34 @@ func TestAQuestionAboutAnotherChangeIsRefused(t *testing.T) {
+ 	}
+ }
+ 
++func TestTheQuestionNamesTheRepositoryAndHead(t *testing.T) {
++	t.Parallel()
++	patch := &changev1.Patch{Request: &changev1.ChangeRequest{Repository: &changev1.Repository{Name: "Owner/Project"}}}
++	in, err := anypb.New(&changev1.AskOwnerRequest{Patch: patch})
++	if err != nil {
++		t.Fatal(err)
++	}
++	head := strings.Repeat("a", 40)
++	for _, test := range []struct {
++		repository, commit string
++		valid              bool
++	}{
++		{"owner/project", head, true},
++		{"other/project", head, false},
++		{"Owner/Project", head, false},
++		{"owner/project", head[:12], false},
++	} {
++		q := &decisionv1.ApproveRequest{Subject: publish.Subject("work", patch), Repository: test.repository, Head: test.commit}
++		out, err := anypb.New(&changev1.Asked{Question: q})
++		if err != nil {
++			t.Fatal(err)
++		}
++		if _, err := publish.AskOwner.CheckOutput(in, out); (err == nil) != test.valid {
++			t.Errorf("question for %s at %s gave %v", q.Repository, q.Head, err)
++		}
++	}
++}
++
+ func TestAskingAndLandingFailIfTheyCannotLook(t *testing.T) {
+ 	t.Parallel()
+ 	for name, blind := range map[string]bool{"a base that is not there": false, "the tasks": true} {
+diff --git a/internal/push/push_integration_test.go b/internal/push/push_integration_test.go
+index 2e09a21..49dda6f 100644
+--- a/internal/push/push_integration_test.go
++++ b/internal/push/push_integration_test.go
+@@ -38,6 +38,7 @@ import (
+ 	"github.com/davecarr1024/denden/internal/scheduler"
+ 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+ 	"github.com/davecarr1024/denden/internal/testkit/eventually"
++	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
+ 	"github.com/davecarr1024/denden/internal/testkit/servertest"
+ 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+ )
+@@ -373,10 +374,8 @@ func TestTheOwnersQuestionsAreAlertedToo(t *testing.T) {
+ 	d.publicKey(alerts)
+ 	d.enrol(alerts, "one")
+ 	brief := &decisionv1.Brief{Title: "A change", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}}}
+-	for id, question := range map[string]*decisionv1.ApproveRequest{"whole": {Brief: brief}, "empty": {}} {
+-		_, err := d.tasks.Submit(t.Context(), connect.NewRequest(tt.Any(decision.Approve.Name, question).Request(id, nil)))
+-		d.must(err)
+-	}
++	passkeytest.Ask(t, d.tasks, "a", &decisionv1.ApproveRequest{Brief: brief})
++	passkeytest.Ask(t, d.tasks, "b", &decisionv1.ApproveRequest{})
+ 	d.round(alerts)
+ 	if n := len(d.push.received()); n != 1 {
+ 		t.Errorf("%d alerts were sent, want one for the question that has a brief", n)
+diff --git a/internal/scheduler/open_integration_test.go b/internal/scheduler/open_integration_test.go
+new file mode 100644
+index 0000000..93dfb01
+--- /dev/null
++++ b/internal/scheduler/open_integration_test.go
+@@ -0,0 +1,128 @@
++//go:build integration
++
++package scheduler_test
++
++import (
++	"fmt"
++	"strings"
++	"testing"
++
++	"connectrpc.com/connect"
++	"google.golang.org/protobuf/proto"
++
++	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
++	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
++	"github.com/davecarr1024/denden/internal/decision"
++	"github.com/davecarr1024/denden/internal/scheduler"
++	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
++)
++
++func approvals(s server) server {
++	s.Service = scheduler.NewService(s.pool, s.logs.Logger(), scheduler.Options{
++		Lease: lease, Human: func(name string) bool { return name == decision.Approve.Name },
++	})
++	return s
++}
++
++func question(repository, head string) tt.Work {
++	return tt.Any(decision.Approve.Name, &decisionv1.ApproveRequest{
++		Repository: repository, Head: head,
++		Brief: &decisionv1.Brief{Options: []*decisionv1.Option{{Key: decision.No, Label: "No"}}},
++	})
++}
++
++func TestOnlyOneOpenQuestionAcrossTrees(t *testing.T) {
++	t.Parallel()
++	left, right := start(t)
++	left, right = approvals(left), approvals(right)
++	head := strings.Repeat("a", 40)
++	ask := question("owner/project", head)
++	var owners [racers]*taskv1.Lease
++	for i := range owners {
++		id := fmt.Sprintf("job%d", i)
++		left.submit(id, tt.Study(id))
++		owners[i] = left.claim(id, offer(study))
++	}
++
++	results := race(left, right, func(s server, i int) (int, error) {
++		_, err := s.trySubmit(ask.Request("approve", owners[i]))
++		if connect.CodeOf(err) == connect.CodeFailedPrecondition && strings.Contains(err.Error(), "open question") {
++			return -1, nil
++		}
++		return i, err
++	})
++	winner := -1
++	for _, i := range results {
++		if i != -1 {
++			if winner != -1 {
++				t.Fatalf("both %d and %d opened the same question", winner, i)
++			}
++			winner = i
++		}
++	}
++	if winner == -1 {
++		t.Fatal("no question opened")
++	}
++
++	// A lost reply may be retried. Another repository or head need not wait.
++	owner := owners[winner]
++	open := right.submitChild(owner, "approve", ask)
++	if !proto.Equal(open, left.get(owner.Task+"/approve")) || open.State != tt.Ready {
++		t.Fatalf("retry returned %v", open)
++	}
++	right.submitChild(owner, "elsewhere", question("owner/other", head))
++	left.submitChild(owner, "newer", question("owner/project", strings.Repeat("b", 40)))
++
++	other := owners[(winner+1)%racers]
++	left.expectHistory(other.Task, other.Task+" blocked", other.Task+" ready", other.Task+" running")
++	_, err := right.Answer(t.Context(), connect.NewRequest(&taskv1.AnswerRequest{
++		Id: open.Id, ContractVersion: decision.Approve.Version, By: "owner",
++		Value: tt.Pack(&decisionv1.Approval{Response: &decisionv1.Response{Choice: decision.No}}),
++	}))
++	if err != nil {
++		t.Fatal(err)
++	}
++	again := left.submitChild(other, "approve", ask)
++	if err := right.tryCancel(again.Id); err != nil {
++		t.Fatal(err)
++	}
++	left.submitChild(owner, "finally", ask)
++}
++
++func TestAnExclusiveQuestionNeedsAnOwnerAndCompleteInput(t *testing.T) {
++	t.Parallel()
++	left, right := start(t)
++	left = approvals(left)
++	left.submit("job", tt.Study("one"))
++	owner := left.claim("job", offer(study))
++	ask := question("owner/project", strings.Repeat("a", 40))
++	for _, test := range []struct {
++		s       server
++		request *taskv1.SubmitRequest
++		want    string
++	}{
++		{left, ask.Request("root", nil), "human child"},
++		{right, ask.Request("machine", owner), "human child"},
++		{left, ask.Fill("brief", "later").Request("bound", owner), "no bindings"},
++		{left, question("", "").Request("missing", owner), "repository"},
++		{left, question("owner/project", "abc").Request("short", owner), "commit ID"},
++	} {
++		if _, err := test.s.trySubmit(test.request); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), test.want) {
++			t.Errorf("%s gave %v, want an invalid request mentioning %q", test.request.Key, err, test.want)
++		}
++	}
++}
++
++func TestAnUnrelatedUniqueViolationIsStillAStorageFailure(t *testing.T) {
++	t.Parallel()
++	left, _ := start(t)
++	left = approvals(left)
++	if _, err := left.pool.Exec(t.Context(), "CREATE UNIQUE INDEX unrelated ON tasks (contract)"); err != nil {
++		t.Fatal(err)
++	}
++	left.submit("job", tt.Study("one"))
++	owner := left.claim("job", offer(study))
++	left.submitChild(owner, "one", question("owner/project", strings.Repeat("a", 40)))
++	_, err := left.trySubmit(question("owner/project", strings.Repeat("b", 40)).Request("two", owner))
++	left.expectHiddenFailure("submit", err, "unrelated")
++}
+diff --git a/internal/scheduler/store.go b/internal/scheduler/store.go
+index f985dec..d74c57d 100644
+--- a/internal/scheduler/store.go
++++ b/internal/scheduler/store.go
+@@ -11,6 +11,7 @@ import (
+ 	"time"
+ 
+ 	"github.com/jackc/pgx/v5"
++	"github.com/jackc/pgx/v5/pgconn"
+ 	"google.golang.org/protobuf/proto"
+ 	"google.golang.org/protobuf/types/known/anypb"
+ 	"google.golang.org/protobuf/types/known/timestamppb"
+@@ -25,9 +26,11 @@ import (
+ // commands on the same tree take turns, whichever server handles them, and
+ // everything the command causes is saved together or not at all.
+ //
+-// A refused command returns a *task.Refusal. What happened before the refusal,
+-// such as an expired lease, is saved all the same. If nothing did, nothing is
+-// saved, not even a row for a tree that a refused request would have started.
++// A refused command returns a *task.Refusal. If the task rules refuse it,
++// earlier changes such as an expired lease are saved. Without any, even a
++// new tree's row is rolled back. A conflicting open question is refused by
++// PostgreSQL at insert, rolling back the whole command. The next command
++// or the watcher will discover any expired lease again.
+ func (s *Service) change(ctx context.Context, root string, command task.Command, seen *monthSeen) (*task.Tree, error) {
+ 	var tree *task.Tree
+ 	var refusal error
+@@ -164,14 +167,21 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
+ 		if bytes.Equal(record, before[t.Id]) && !stalled {
+ 			continue
+ 		}
++		// Only submission supplies an open key. Keep it through an update
++		// even on a server that does not know this version of the contract.
++		key := tree.OpenKey(t.Id)
+ 		_, err := tx.Exec(ctx, `
+-			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait)
+-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
++			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait, open_key)
++			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))
+ 			ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
+ 				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`,
+ 			t.Id, root, int32(t.State), t.Contract, t.ContractVersion, t.Human,
+-			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t))
++			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t), key)
+ 		if err != nil {
++			var pg *pgconn.PgError
++			if key != "" && errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "tasks_one_open_question" {
++				return &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
++			}
+ 			return fmt.Errorf("save task %s: %w", t.Id, err)
+ 		}
+ 	}
+diff --git a/internal/task/apply.go b/internal/task/apply.go
+index 0f95cc8..e470252 100644
+--- a/internal/task/apply.go
++++ b/internal/task/apply.go
+@@ -243,13 +243,29 @@ func (c Submit) apply(s *step) error {
+ 		}
+ 		return nil
+ 	}
++	// A question must reserve its key at submission. Bindings would defer
++	// that decision until another task finished, when refusing is too late.
++	openKey, err := wanted.OpenKey(input)
++	if err != nil {
++		return refuse(Invalid, "%v", err)
++	}
++	task.Human = s.env.Human(task.Contract)
++	if openKey != "" && (r.Owner == nil || !task.Human || len(task.Bindings) != 0) {
++		return refuse(Invalid, "an exclusive question must be a human child with no bindings")
++	}
+ 	if err := s.checkBindings(task, wanted); err != nil {
+ 		return err
+ 	}
+ 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
+ 		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
+ 	}
+-	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
++	if openKey != "" {
++		if s.tree.openKeys == nil {
++			s.tree.openKeys = make(map[string]string)
++		}
++		s.tree.openKeys[task.Id] = openKey
++	}
++	task.SubmittedAt = s.now()
+ 	s.tree.tasks[task.Id] = task
+ 	s.move(task, taskv1.State_STATE_BLOCKED, "submitted")
+ 	return nil
+diff --git a/internal/task/tree.go b/internal/task/tree.go
+index bfa2c5b..814db5c 100644
+--- a/internal/task/tree.go
++++ b/internal/task/tree.go
+@@ -30,12 +30,17 @@ const (
+ 
+ var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+ 
+-// Tree is a root task and all its descendants. Everything a command can affect
+-// is in one tree, so commands on different trees never interfere.
++// Tree is a root task and all its descendants. A command changes only one
++// tree. Storage enforces limits shared across trees.
+ type Tree struct {
+-	tasks map[string]*taskv1.Task
++	tasks    map[string]*taskv1.Task
++	openKeys map[string]string
+ }
+ 
++// OpenKey gives storage the key to insert for a newly submitted question.
++// A loaded task already has its key in storage, where it never changes.
++func (t *Tree) OpenKey(id string) string { return t.openKeys[id] }
++
+ // NewTree returns a tree of the given tasks, which it then owns.
+ func NewTree(tasks ...*taskv1.Task) *Tree {
+ 	t := &Tree{tasks: map[string]*taskv1.Task{}}
+diff --git a/internal/testkit/passkeytest/question.go b/internal/testkit/passkeytest/question.go
+new file mode 100644
+index 0000000..8bcc78e
+--- /dev/null
++++ b/internal/testkit/passkeytest/question.go
+@@ -0,0 +1,39 @@
++//go:build integration
++
++package passkeytest
++
++import (
++	"strings"
++	"testing"
++
++	"connectrpc.com/connect"
++
++	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
++	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
++	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
++	"github.com/davecarr1024/denden/internal/decision"
++	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
++)
++
++// Ask has a worker submit a question as root/approve. The single hex digit
++// naming the root also names the commit in this test repository.
++func Ask(t *testing.T, tasks taskv1connect.TaskServiceClient, root string, q *decisionv1.ApproveRequest) {
++	t.Helper()
++	parent := tt.Look(root).Request(root, nil)
++	if _, err := tasks.Submit(t.Context(), connect.NewRequest(parent)); err != nil {
++		t.Fatal(err)
++	}
++	claimed, err := tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
++		Worker: "worker", Offers: []*taskv1.Offer{{
++			Contract: parent.Contract, ContractVersion: parent.ContractVersion, Implementation: "pen", ImplementationVersion: "1",
++		}},
++	}))
++	if err != nil || claimed.Msg.Task.GetId() != root {
++		t.Fatalf("claim %s: %v", root, err)
++	}
++	q.Repository, q.Head = "owner/project", strings.Repeat(root, 40)
++	ask := tt.Any(decision.Approve.Name, q).Request("approve", claimed.Msg.Lease)
++	if _, err := tasks.Submit(t.Context(), connect.NewRequest(ask)); err != nil {
++		t.Fatal(err)
++	}
++}
+diff --git a/proto/denden/change/v1/change.proto b/proto/denden/change/v1/change.proto
+index e2ede35..e7c32bb 100644
+--- a/proto/denden/change/v1/change.proto
++++ b/proto/denden/change/v1/change.proto
+@@ -15,11 +15,12 @@ service ChangeService {
+   // the check, or says why it stopped. It works in rounds: write or fix, publish,
+   // check, and review. At the end it asks for that head to be landed. If main moves
+   // meanwhile, the head can be on a newer commit than the request.
++  // Version 6 keeps the round and its approval steps on the same contracts.
+   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
+     option (denden.contract.v1.contract) = {
+-      version: 5
++      version: 6
+       effects: [
+         EFFECT_READ_NETWORK,
+         EFFECT_SPEND_MONEY,
+@@ -57,11 +58,12 @@ service ChangeService {
+   // NextStep ends a round: it has a head that passed the check reviewed, and then
+   // opens the pull request, starts another round, or stops. A head that passed is
+   // opened if no later round gets further, and LandChange is asked to land it.
++  // Version 6 asks for the exclusive decision on the reviewed head.
+   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+   rpc NextStep(NextStepRequest) returns (Developed) {
+     option (denden.contract.v1.contract) = {
+-      version: 5
++      version: 6
+       effects: [
+         EFFECT_READ_NETWORK,
+         EFFECT_SPEND_MONEY,
+@@ -121,21 +123,24 @@ service ChangeService {
+   // AskOwner makes the question whether a head may land, if the project's standards
+   // leave that to its owner. It asks nothing if anything else keeps the head from
+   // landing.
++  // Version 2 names the repository and reviewed head in the question.
+   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+   rpc AskOwner(AskOwnerRequest) returns (Asked) {
+     option (denden.contract.v1.contract) = {
+-      version: 1
++      version: 2
+       effects: [EFFECT_READ_NETWORK]
+     };
+   }
+   // Answered goes on after the owner has answered: a change that was put off is
+   // asked about again, after everything else that waits. Otherwise the next step
+   // opens the pull request, and LandChange reads the answer.
++  // Version 2 must be a child so a root cannot re-ask an arbitrary question.
++  // It keeps the reviewed head when the owner puts the question off.
+   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+   rpc Answered(AnsweredRequest) returns (Developed) {
+     option (denden.contract.v1.contract) = {
+-      version: 1
++      version: 2
+       effects: [
+         EFFECT_READ_NETWORK,
+         EFFECT_SPEND_MONEY,
+@@ -149,10 +154,11 @@ service ChangeService {
+   // the way. Otherwise it leaves the pull request to a person, and says why.
+   // Version 2 requires a matching passing invariant report where configured.
+   // Version 3 takes a signed approval where the standards leave it to the owner.
++  // Version 4 checks the signed repository and head against the original review.
+   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+   rpc LandChange(LandChangeRequest) returns (Landing) {
+     option (denden.contract.v1.contract) = {
+-      version: 3
++      version: 4
+       effects: [
+         EFFECT_READ_NETWORK,
+         EFFECT_LAND_CHANGE
+diff --git a/proto/denden/decision/v1/approve.proto b/proto/denden/decision/v1/approve.proto
+index bbb2e17..8729cfe 100644
+--- a/proto/denden/decision/v1/approve.proto
++++ b/proto/denden/decision/v1/approve.proto
+@@ -13,9 +13,10 @@ service ApprovalService {
+   // passkeys over exactly this question: over the text that
+   // Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
+   // because it permits nothing.
++  // Version 2 allows one open question per repository and head across requests.
+   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+   rpc Approve(ApproveRequest) returns (Approval) {
+-    option (denden.contract.v1.contract) = {version: 1};
++    option (denden.contract.v1.contract) = {version: 2};
+   }
+ }
+ 
+@@ -25,6 +26,11 @@ message ApproveRequest {
+   // What exactly a yes permits. Whoever acts on it compares this.
+   Subject subject = 2;
+   Owner owner = 3;
++  // The GitHub owner/name in lowercase and the full lowercase commit ID of
++  // the reviewed head. Both are part of the signed question. A later rebase
++  // can keep the approval if the publisher verifies the same change.
++  string repository = 4;
++  string head = 5;
+ }
+ 
+ message Subject {
