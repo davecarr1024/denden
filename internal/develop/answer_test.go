@@ -330,6 +330,9 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 		"internal/a/a.go": "package a\n", "internal/a/a_test.go": "package a // named\n",
 		"internal/a/other_test.go": "package a // other\n", "internal/a/huge_test.go": "package a // " + strings.Repeat("x", 512<<10),
 		"internal/b/b_test.go":     "package b // elsewhere\n",
+		"internal/a/more.go":       "package a\nconst one, two = 1, 2\nvar three int\ntype four struct{}\nfunc (four) method() {}\nfunc five() { local := 0; _ = local }\n",
+		"internal/a/broken.go":     "not Go",
+		"internal/b/b.go":          "package b\nfunc elsewhere() {}\n",
 		"internal/a/token_test.go": "package a // ghp_abcdefghijklmnopqrstuvwx",
 		"internal/a/login_test.go": "package a // my-login",
 		// It fits as it is, and not as the question would write it.
@@ -348,5 +351,8 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 	}
 	if !strings.Contains(a.question, `"tests_left_out":["internal/a/huge_test.go","internal/a/login_test.go","internal/a/slashes_test.go","internal/a/token_test.go"]`) {
 		t.Error("the writer was not told what was left out")
+	}
+	if !strings.Contains(a.question, `"declared":{"internal/a/more.go":"one two three four five"}`) {
+		t.Error("the writer was not told which names the package already has")
 	}
 }
