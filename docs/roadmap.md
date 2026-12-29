@@ -665,7 +665,8 @@ one repository.
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
   unknown or replaced key. A second open question for a head is refused.
-- **Landing refused:** no approval; another head or base; a blocking finding not
+- **Landing refused:** no approval; another change (the same change on a newer `main` is
+  checked and reviewed again, and keeps its approval); a blocking finding not
   judged wrong; no pull request; a failed check; a moved `main`; no copy off the
   machine; a second attempt after a recorded one that names another approval; and
   an unsigned change that removes these checks.

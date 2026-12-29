@@ -40,7 +40,8 @@ const (
 // ApprovalServiceClient is a client for the denden.decision.v1.ApprovalService service.
 type ApprovalServiceClient interface {
 	// Approve asks the owner. A yes counts only with a signature of one of the owner's
-	// passkeys over exactly this question. Every other response needs none,
+	// passkeys over exactly this question: over the text that
+	// Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
 	// because it permits nothing.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.Approval], error)
@@ -79,7 +80,8 @@ func (c *approvalServiceClient) Approve(ctx context.Context, req *connect.Reques
 // ApprovalServiceHandler is an implementation of the denden.decision.v1.ApprovalService service.
 type ApprovalServiceHandler interface {
 	// Approve asks the owner. A yes counts only with a signature of one of the owner's
-	// passkeys over exactly this question. Every other response needs none,
+	// passkeys over exactly this question: over the text that
+	// Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
 	// because it permits nothing.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.Approval], error)

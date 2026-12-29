@@ -10,7 +10,8 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/decision/v1;decis
 // ApprovalService holds the contract of what only a project's owner decides.
 service ApprovalService {
   // Approve asks the owner. A yes counts only with a signature of one of the owner's
-  // passkeys over exactly this question. Every other response needs none,
+  // passkeys over exactly this question: over the text that
+  // Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
   // because it permits nothing.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Approve(ApproveRequest) returns (Approval) {

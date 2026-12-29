@@ -64,14 +64,17 @@ func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handl
 		case "more":
 			response.TellMore = true
 		}
-		value, err := anypb.New(response)
+		var value *anypb.Any
+		var err error
 		version := Decide.Version
 		if r.PostFormValue("asks") == "owner" {
+			version = Approve.Version
 			var signature *decisionv1.Signature
 			if signature, err = signatureIn(r); err == nil {
 				value, err = anypb.New(&decisionv1.Approval{Response: response, Signature: signature})
 			}
-			version = Approve.Version
+		} else {
+			value, err = anypb.New(response)
 		}
 		if err == nil {
 			_, err = tasks.Answer(r.Context(), connect.NewRequest(&taskv1.AnswerRequest{

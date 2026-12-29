@@ -9,7 +9,8 @@ let signing = false;
 document.addEventListener("submit", async (event) => {
   const form = event.target;
   const button = event.submitter;
-  if (!form.dataset.statement || button?.value !== "yes") return;
+  const statement = form.querySelector("#statement");
+  if (!statement || button?.value !== "yes") return;
   const words = form.elements.text.value.trim();
   if (form.elements.signature.value && !words) return; // Signed already.
   event.preventDefault();
@@ -23,7 +24,7 @@ document.addEventListener("submit", async (event) => {
   signing = true;
   status.textContent = "Waiting for your passkey…";
   try {
-    const challenge = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(form.dataset.statement));
+    const challenge = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(statement.textContent));
     const { response } = await navigator.credentials.get({ publicKey: { challenge, userVerification: "required" } });
     form.elements.client_data.value = toBase64(response.clientDataJSON);
     form.elements.authenticator_data.value = toBase64(response.authenticatorData);

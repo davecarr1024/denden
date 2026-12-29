@@ -69,6 +69,11 @@ func TestTheOwnerSaysYesWithAPasskey(t *testing.T) {
 	browser.Eval[any](tab, press)
 	tab.Wait(said + `.startsWith("Nothing was sent")`)
 	browser.Eval[any](tab, `delete navigator.credentials.get`)
+	// After a refusal, such as of the wrong passkey, another can be used.
+	browser.Eval[any](tab, `window.realFetch = window.fetch; window.fetch = () => Promise.resolve(new Response("", { status: 409 }))`)
+	browser.Eval[any](tab, press)
+	tab.Wait(said + `.startsWith("Could not confirm your answer (HTTP 409)") && document.querySelector('[name="signature"]').value === ""`)
+	browser.Eval[any](tab, `window.fetch = window.realFetch`)
 
 	browser.Eval[any](tab, press)
 	tab.Wait(`location.pathname === "/for-you" && !document.querySelector("#open article")`)
@@ -90,7 +95,7 @@ func TestNobodyElseSaysYesForTheOwner(t *testing.T) {
 		s.asksOwner(id, "https://den.example", "")
 	}
 	s.expect("/for-you", http.StatusOK, `href="/decision?id=a"`, "Hear about &lt;decisions&gt;")
-	s.expect("/decision?id=a", http.StatusOK, `name="asks" value="owner"`, `data-statement="Yes to: Hear about &lt;decisions&gt;`)
+	s.expect("/decision?id=a", http.StatusOK, `name="asks" value="owner"`, `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
 	s.lacks("/decision?id=a", "Tell me more")
 	for form, want := range map[string]int{
 		"id=a&choice=yes":                         http.StatusConflict,

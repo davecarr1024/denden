@@ -120,10 +120,10 @@ func questionOf(t *taskv1.Task) (question, bool) {
 	if t.Outcome.GetValue().UnmarshalTo(approval) == nil {
 		response = approval.Response
 	} else if t.Outcome.GetValue().UnmarshalTo(response) != nil {
-		return q, true
+		return q, q.Brief != nil
 	}
 	q.Said = saidIn(q.Brief, response)
-	return q, true
+	return q, q.Brief != nil
 }
 
 // saidIn puts a response into words.

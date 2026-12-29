@@ -315,6 +315,8 @@ message DevelopChangeRequest {
   int32 updates = 8;
   // The task in which the owner answered whether this change may land.
   string approved = 9;
+  // Why a repair failed, if one did before the owner was asked.
+  string repair_failed = 10;
 }
 
 message WriteChangeRequest {

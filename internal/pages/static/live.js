@@ -153,6 +153,8 @@ main.addEventListener("submit", async (event) => {
       return;
     }
     if (!answer.ok) problem = " (HTTP " + answer.status + ")";
+    // It was refused, and not lost. If the passkey was the wrong one, ask for another.
+    if (answer.status === 409 && form.elements.signature) form.elements.signature.value = "";
   } catch {
     // A timeout and a lost reply are both uncertain.
   }

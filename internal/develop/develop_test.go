@@ -576,12 +576,12 @@ func TestTheOpenedHeadIsAskedToBeLandedWithItsReview(t *testing.T) {
 func TestAPullRequestThatCannotBeOpenedFailsTheChange(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		implementations := (&team{good: "d1"}).implementations()
-		broken := work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
+		implementations[len(implementations)-3] = work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			return work.Result[*changev1.PullRequest]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		})
-		o.Worker("w", append(implementations[:len(implementations)-3], broken)...).Start()
-		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil {
-			t.Errorf("it ended with %v, want a failure", got)
+		o.Worker("w", implementations...).Start()
+		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil || !strings.Contains(err.Error(), "refused") {
+			t.Errorf("it ended with %v, %v, want the refusal", got, err)
 		}
 	})
 }

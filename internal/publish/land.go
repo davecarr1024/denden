@@ -433,18 +433,8 @@ func takesAway(changes []workspace.Changed, diff string) (found []approval.Need)
 	add := func(format string, args ...any) {
 		found = append(found, approval.Need{Step: approval.Model, Why: fmt.Sprintf(format, args...)})
 	}
-	lines, inside := 0, false
-	for line := range strings.Lines(diff) {
-		switch {
-		case strings.HasPrefix(line, "diff "):
-			inside = false
-		case strings.HasPrefix(line, "@@ "):
-			inside = true
-		case inside && (line[0] == '+' || line[0] == '-'):
-			lines++
-		}
-	}
-	if lines > maxLines {
+	added, removed := linesIn(diff)
+	if lines := added + removed; lines > maxLines {
 		add("it changes %d lines, which is more than %d", lines, maxLines)
 	}
 	left := map[string]bool{}
@@ -464,6 +454,24 @@ func takesAway(changes []workspace.Changed, diff string) (found []approval.Need)
 		}
 	}
 	return found
+}
+
+// linesIn counts the lines that a difference adds and removes.
+func linesIn(diff string) (added, removed int) {
+	inside := false
+	for line := range strings.Lines(diff) {
+		switch {
+		case strings.HasPrefix(line, "diff "):
+			inside = false
+		case strings.HasPrefix(line, "@@ "):
+			inside = true
+		case inside && line[0] == '+':
+			added++
+		case inside && line[0] == '-':
+			removed++
+		}
+	}
+	return added, removed
 }
 
 // tests returns the test functions of a file, as package.name. Of a file that does not

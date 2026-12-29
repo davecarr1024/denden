@@ -2,17 +2,21 @@ package develop_test
 
 import (
 	"cmp"
+	"strings"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/work"
 )
 
 func asksOwner(key passkeytest.Key) *decisionv1.ApproveRequest {
@@ -140,9 +144,50 @@ func TestARequestCancelledAfterTheYesDoesNotLand(t *testing.T) {
 		if got, err := worktest.Await(o, asked); err == nil || s.lands.Load() != 0 || s.opens.Load() != 0 {
 			t.Errorf("it ended with %v, %v after %d landings", got, err, s.lands.Load())
 		}
-		time.Sleep(time.Minute)
+		synctest.Wait()
 		if s.lands.Load() != 0 {
 			t.Error("a cancelled request landed")
+		}
+	})
+}
+
+// A repair that failed before the owner was asked is still reported after the answer.
+func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		key := passkeytest.New(t)
+		o.Worker("w", (&team{
+			good: "d1", question: asksOwner(key), fix: func(string) string { return "" },
+			review: func(string) ([]*reviewv1.Finding, error) {
+				return []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "docs/a.md", Problem: "slow"}}, nil
+			},
+		}).implementations()...).Start()
+		asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+		if err := o.Answer("change/next/approve", decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+			question := &decisionv1.ApproveRequest{}
+			if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+				t.Error(err)
+			}
+			return key.Yes(question)
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := worktest.Await(o, asked); err != nil || !strings.HasSuffix(got.GetRepairFailed(), "refused") || got.GetRounds() != 2 {
+			t.Errorf("it ended with %v, %v, want the failed repair of round 2", got, err)
+		}
+	})
+}
+
+func TestAnAnswerNeedsItsStep(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		o.Worker("w", (&team{}).implementations()...).Start()
+		for name, in := range map[string]*changev1.AnsweredRequest{"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}}} {
+			id, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, name, develop.Answered, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := worktest.Await(o, id); err == nil || !strings.Contains(err.Error(), "needs the step") {
+				t.Errorf("it ended with %v, %v", got, err)
+			}
 		}
 	})
 }

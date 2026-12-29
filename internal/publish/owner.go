@@ -70,7 +70,7 @@ func aboutThatChange(in *changev1.AskOwnerRequest, out *changev1.Asked) error {
 }
 
 func (p Publisher) askOwner(ctx context.Context, t *work.Task, in *changev1.AskOwnerRequest) (work.Result[*changev1.Asked], error) {
-	question, err := p.question(ctx, t, in)
+	question, err := p.question(ctx, t, in, p.stuck)
 	if question != nil && in.Approved != "" {
 		var refusal string
 		land := &changev1.LandChangeRequest{Patch: in.Patch, Approved: in.Approved}
@@ -85,9 +85,9 @@ func (p Publisher) askOwner(ctx context.Context, t *work.Task, in *changev1.AskO
 }
 
 // question makes the question of a change that only the owner may approve, or nil. Nothing
-// is asked about what could not land after a yes. It is made from records alone, so whoever
-// lands the change can make it again.
-func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskOwnerRequest) (question *decisionv1.ApproveRequest, err error) {
+// is asked about what could not land after a yes. Apart from what stuck finds, which changes
+// with time, it is made from records alone, so whoever lands the change can make it again.
+func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskOwnerRequest, stuck func(context.Context, *work.Task, commit) ([]string, error)) (question *decisionv1.ApproveRequest, err error) {
 	made, err := p.make(ctx, in.GetPatch())
 	if err != nil {
 		return nil, err
@@ -95,18 +95,24 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	defer func() { err = errors.Join(err, made.files.Close()) }()
 	standards, needs, reasons, standardsErr := p.standards(ctx, made, in.Patch)
 	land := &changev1.LandChangeRequest{Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion}
+	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
+	if standardsErr != nil || len(reasons) > 0 || !forOwner || len(standards.Owner.Keys) == 0 {
+		return nil, standardsErr
+	}
 	undeveloped, developedErr := p.undeveloped(ctx, t, made, land)
 	unreviewed, reviewedErr := p.unreviewed(ctx, t, made, land)
 	first, second, opinionsErr := p.opinions(ctx, t, made, land)
-	if err := errors.Join(standardsErr, developedErr, reviewedErr, opinionsErr); err != nil {
+	if err := errors.Join(developedErr, reviewedErr, opinionsErr); err != nil {
 		return nil, err
 	}
-	missing := slices.Concat(reasons, undeveloped, unreviewed)
-	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
-	if len(missing) > 0 || !forOwner || len(standards.Owner.Keys) == 0 {
-		return nil, nil
+	missing := slices.Concat(undeveloped, unreviewed)
+	if len(missing) == 0 && stuck != nil {
+		missing, err = stuck(ctx, t, made)
 	}
-	brief := briefOf(in, needs, first, second)
+	if err != nil || len(missing) > 0 {
+		return nil, err
+	}
+	brief := briefOf(in, len(made.changes), needs, first, second)
 	brief.Links = append(brief.Links, &decisionv1.Link{Label: "The change on GitHub", Target: &decisionv1.Link_Url{
 		Url: fmt.Sprintf("https://github.com/%s/compare/%s...%s", p.Hub.Repository, made.source.Base, made.id),
 	}})
@@ -116,47 +122,43 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	}, nil
 }
 
+// stuck finds what keeps a commit from landing just now, whatever the owner says.
+func (p Publisher) stuck(ctx context.Context, t *work.Task, made commit) ([]string, error) {
+	reasons, checkErr := p.unchecked(ctx, t, made, nil)
+	main, _, err := p.Hub.Branch(ctx, mainBranch)
+	if main != made.source.Base { // It was brought up to main just before, if that was possible.
+		reasons = append(reasons, "main is no longer at the base of the change")
+	}
+	return reasons, errors.Join(checkErr, err)
+}
+
 // briefOf tells the owner at a glance what a change does and what speaks for and against it,
 // with the rest to open.
-func briefOf(in *changev1.AskOwnerRequest, needs []approval.Need, first, second opinion) *decisionv1.Brief {
+func briefOf(in *changev1.AskOwnerRequest, files int, needs []approval.Need, first, second opinion) *decisionv1.Brief {
 	found := &decisionv1.Section{Heading: "What the reviewers found", Text: "Nothing that blocks it."}
 	for _, f := range append(first.findings, second.findings...) {
 		found.Details = append(found.Details, &decisionv1.Detail{Title: strings.ToLower(strings.TrimPrefix(f.Rank.String(), "RANK_")) + ": " + f.File, Text: f.Problem})
 	}
-	files := map[string]bool{}
-	for _, need := range needs {
-		if name, _, isFile := strings.Cut(need.Why, ": "); isFile {
-			files[name] = true
-		}
-	}
-	added, removed := 0, 0
-	for line := range strings.Lines(placeless(in.Patch.Diff)) {
-		switch {
-		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
-			added++
-		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
-			removed++
-		}
-	}
+	added, removed := linesIn(in.Patch.Diff)
 	yes := "Yes, let it go live"
 	if max(len(in.Patch.Request.GetText()), len(in.Patch.Explanation), len(in.Patch.Diff)) > maxShown {
-		yes = "Yes, also to what is only on GitHub"
+		yes = "Yes, also to what is not on this page"
 	}
 	return &decisionv1.Brief{
 		Title:   title(in.Patch),
 		Summary: "Denden wrote this change. It passed every test and both reviews, and goes live only if you say yes.",
 		Facts: []*decisionv1.Fact{
-			{Label: "Files", Value: fmt.Sprint(len(files))},
+			{Label: "Files", Value: fmt.Sprint(files)},
 			{Label: "Lines", Value: fmt.Sprintf("%d added, %d removed", added, removed)},
 			{Label: "Reviewed by", Value: first.provider + " and " + second.provider},
 			{Label: "Open findings", Value: fmt.Sprint(len(found.Details))},
 		},
 		Stages: []*decisionv1.Stage{{Label: "Written"}, {Label: "Tested"}, {Label: "Reviewed twice"}, {Label: "You decide"}, {Label: "Live"}},
 		Sections: []*decisionv1.Section{
-			{Heading: "What was asked for", Text: shown(in.Patch.Request.GetText())},
-			{Heading: "What it does", Text: shown(in.Patch.Explanation)},
+			{Heading: "What was asked for", Text: shown(in.Patch.Request.GetText(), withRequest)},
+			{Heading: "What it does", Text: shown(in.Patch.Explanation, withRequest)},
 			permits(needs), found,
-			{Heading: "The change itself", Text: shown(in.Patch.Diff)},
+			{Heading: "The change itself", Text: shown(in.Patch.Diff, "on GitHub")},
 		},
 		Links: []*decisionv1.Link{
 			{Label: "The first review", Target: &decisionv1.Link_Task{Task: in.Review}},
@@ -192,9 +194,12 @@ func permitsIn(question *decisionv1.ApproveRequest) *decisionv1.Section {
 	return nil
 }
 
-func shown(text string) string {
+// withRequest is where the page links to what is recorded of the request.
+const withRequest = "with the whole request, which is linked above"
+
+func shown(text, rest string) string {
 	if len(text) > maxShown {
-		return strings.ToValidUTF8(text[:maxShown], "") + "\n\nIt goes on. All of it is on GitHub."
+		return strings.ToValidUTF8(text[:maxShown], "") + "\n\nIt goes on. All of it is " + rest + "."
 	}
 	return text
 }
@@ -243,7 +248,7 @@ func (p Publisher) wasAsked(ctx context.Context, t *work.Task, question *decisio
 		if one.Contract != AskOwner.Name || one.CompleteInput.UnmarshalTo(in) != nil {
 			continue
 		}
-		again, failed := p.question(ctx, t, in)
+		again, failed := p.question(ctx, t, in, nil)
 		if failed == nil && proto.Equal(again, question) {
 			return true, nil
 		}

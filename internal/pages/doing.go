@@ -21,7 +21,7 @@ var doingWords = map[string]string{
 	develop.WriteChange.Name:   "writing",
 	develop.FixChange.Name:     "fixing",
 	develop.NextStep.Name:      "deciding what comes next",
-	develop.Answered.Name:      "waiting for your answer",
+	develop.Answered.Name:      "taking your answer",
 	publish.PublishChange.Name: "publishing",
 	publish.CheckChange.Name:   "waiting for the check",
 	publish.UpdateChange.Name:  "being brought up to main",

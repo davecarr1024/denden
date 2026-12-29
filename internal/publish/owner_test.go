@@ -119,7 +119,7 @@ func approveInTurn(t *testing.T, mine passkeytest.Key, cases []approving) {
 		if permits := question.Brief.Sections[2].Details; len(permits) != 3 || !strings.HasPrefix(permits[1].Title, "cmd/c: ") || permits[1].Text != "This is left to a person." {
 			t.Errorf("the owner is told that a yes permits %v", permits)
 		}
-		if yes := question.Brief.Options[0].Label; yes != "Yes, also to what is only on GitHub" {
+		if yes := question.Brief.Options[0].Label; yes != "Yes, also to what is not on this page" {
 			t.Errorf("a yes to a page that does not show everything is called %q", yes)
 		}
 		for _, test := range cases {
@@ -157,18 +157,26 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 	for name, test := range map[string]struct {
 		setting, command string
 		asked            bool
+		// before happens between the reviews and the question.
+		before func(office, *changev1.Head)
 	}{
-		"it is":                  {owned, decided, true},
-		"a rule will do":         {owned, "echo b >> docs/a.md", false},
-		"a person will do":       {owned, "echo b >> docs/a.md; mkdir cmd; echo b > cmd/b", false},
-		"no owner is known":      {ordinary, decided, false},
-		"a person lands":         {strings.Replace(owned, `"denden"`, `"person"`, 1), decided, false},
-		"a review is against it": {owned, decided + "; echo bad codex/a >> docs/a.md", false},
+		"it is":                  {setting: owned, command: decided, asked: true},
+		"a rule will do":         {setting: owned, command: "echo b >> docs/a.md"},
+		"a person will do":       {setting: owned, command: "echo b >> docs/a.md; mkdir cmd; echo b > cmd/b"},
+		"no owner is known":      {setting: ordinary, command: decided},
+		"a person lands":         {setting: strings.Replace(owned, `"denden"`, `"person"`, 1), command: decided},
+		"a review is against it": {setting: owned, command: decided + "; echo bad codex/a >> docs/a.md"},
+		"another check failed": {setting: owned, command: decided, before: func(o office, head *changev1.Head) {
+			o.hub.Finish(head.Branch, "failure")
+		}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			o, in := opened(t, test.setting, test.command)
-			o.askingOwner(in, func(_ *work.Plan, question *decisionv1.ApproveRequest) {
+			if test.before != nil {
+				test.before(o, in.PullRequest.Head)
+			}
+			o.askingOwner(in, func(p *work.Plan, question *decisionv1.ApproveRequest) {
 				if (question != nil) != test.asked {
 					t.Errorf("the owner is asked %v", question)
 				}
@@ -178,6 +186,11 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 				facts := question.Brief.Facts
 				if facts[0].Value != "2" || facts[1].Value != "2 added, 0 removed" || facts[2].Value != "codex and claude-code" || facts[3].Value != "3" || question.Brief.Options[0].Label != "Yes, let it go live" {
 					t.Errorf("the brief is %v", question.Brief)
+				}
+				o.hub.Commit("docs/a.md", "z\n")
+				moved, err := work.Outcome(p, work.Step(p, "ask-moved", publish.AskOwner, &changev1.AskOwnerRequest{Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion}))
+				if err != nil || moved.Question != nil {
+					t.Errorf("after main moved away, the owner is asked %v, %v", moved, err)
 				}
 			})
 		})
@@ -307,17 +320,14 @@ func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string) {
 			return
 		}
 		askAgain := work.Step(p, "ask-again", publish.AskOwner, &changev1.AskOwnerRequest{Patch: newer, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID})
-		if _, err := work.Outcome(p, askAgain); err != nil {
-			t.Error(err)
+		if asked, err := work.Outcome(p, askAgain); err != nil || (asked.Question != nil) != (want != "") {
+			t.Errorf("the owner is asked %v, %v", asked, err)
 		}
 		got, err := landing(p, "land", &changev1.LandChangeRequest{
 			Patch: newer, PullRequest: again, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID,
 		})
 		if err != nil || !strings.HasPrefix(strings.Join(got.Reasons, "; "), want) || (got.Commit != "") != (want == "") {
 			t.Errorf("got %v, %v, want %q", got, err, want)
-		}
-		if asked, err := work.Outcome(p, askAgain); err != nil || (asked.Question != nil) != (want != "") {
-			t.Errorf("the owner is asked %v, %v", asked, err)
 		}
 	})
 }

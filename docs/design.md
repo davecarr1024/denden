@@ -726,8 +726,7 @@ counts as unknown. `ProjectFindings` keeps every defect and adds a blocking
 finding for fail or unknown. Ordinary landing also requires the matching pass
 for this change and version. Changes to `internal/project/` require a person.
 
-This changes the meaning of `ReviewChange` and `LandChange`. Both now use
-version 2. Upgrade preflight refuses to proceed with unfinished older tasks, including any
+This changed the meaning of `ReviewChange` and `LandChange`, which got new versions for it. Upgrade preflight refuses to proceed with unfinished older tasks, including any
 ready or running parent that could resubmit an older child. Keep the old
 workers available to drain those tasks, then retry preflight. For projects with a configured invariant, a completed
 v1 review cannot authorize v2 landing.
@@ -753,7 +752,7 @@ A publisher is a worker of its own, started with `denden publisher`. It alone ho
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
 workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
-Its five publishing contracts are listed below.
+Its six publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all
@@ -772,7 +771,10 @@ Its five publishing contracts are listed below.
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit. The pull request says who reviewed
   the head and what they found, as the server has it on record, or that nobody did.
-- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes).
+- `AskOwner` makes the question that [the owner](#the-owners-approval) has to answer before a
+  change may land, if there is one.
+- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
+  of one that the owner approved.
 
 It refuses a patch whose added lines or words, as they came or as they would be
 published, look like a key or token. It pushes
@@ -843,7 +845,8 @@ request, and the reasons name the step and the effect.
 
 Some changes only the project's owner may approve. `NextStep` gives a head that passed the
 check and both reviews to `AskOwner`, which reads the standards and returns a question if
-the owner's yes is all that is missing. `Approve` puts it on [the page for
+the owner's yes is all that is missing: `main` has not moved away, and GitHub's check passed
+each time that it ran. `Approve` puts it on [the page for
 decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
 and there is no pull request yet.
 

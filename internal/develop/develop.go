@@ -225,7 +225,7 @@ func valid(in *changev1.DevelopChangeRequest) error {
 // decides the same.
 func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
 	none := work.Result[*changev1.Developed]{}
-	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1}
+	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1, RepairFailed: in.Develop.GetRepairFailed()}
 	passed := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
 	// A head can pass after it failed, such as if its check was run again. Then
 	// nobody has reviewed it, although the fixer changed nothing.
@@ -290,7 +290,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			// The answer that this step goes on from was about this very head.
 			answered := unchanged && in.Develop.GetApproved() != ""
 			if behind == nil && !answered && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
-				asked, err := askOwner(p, in, reviewed, end.Rounds)
+				asked, err := askOwner(p, in, reviewed, end)
 				if err != nil || asked.ID != "" {
 					return work.HandOff(asked, err)
 				}
@@ -329,7 +329,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 // askOwner asks the project's owner whether a head may land, if that is theirs to say. It
 // returns the task that goes on with the answer, or none if there is nothing to ask.
 // Nothing stays alive while the owner thinks.
-func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, begun int32) (work.Handle[*changev1.Developed], error) {
+func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
 	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
 		Patch: in.Patch, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
 	}))
@@ -342,7 +342,7 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 	// The next step takes this head for the one that was reviewed, so nobody reviews it again.
 	step := proto.CloneOf(in)
 	step.Develop.LastPatch, step.Develop.LastChecked, step.Develop.LastReviewed = in.Patch, in.Checked, reviewed
-	step.Develop.FinishedRounds = begun - 1
+	step.Develop.FinishedRounds, step.Develop.RepairFailed = end.Rounds-1, end.RepairFailed
 	step.Develop.Updates = 0 // It can take the owner days, in which main moves again.
 	return put(p, &changev1.AnsweredRequest{Step: step, Question: asked.Question})
 }
@@ -357,6 +357,9 @@ func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.De
 // answered goes on once the owner has said something. What it means for landing is for
 // LandChange to read.
 func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (work.Result[*changev1.Developed], error) {
+	if in.Step.GetDevelop() == nil {
+		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that it is for"}
+	}
 	p := work.NewPlan(ctx, t)
 	if in.Approval.GetResponse().GetDefer() && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
 		return work.HandOff(put(p, &changev1.AnsweredRequest{Step: in.Step, Question: in.Question}))
