@@ -170,6 +170,7 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		want             string
 	}{
 		"no setting":                {"", edit, nil, leave, "the project has no .denden/project.json"},
+		"a file lost, no setting":   {"", "rm docs/a.md", nil, leave, "the project has no .denden/project.json; a model has to approve it: it deletes docs/a.md"},
 		"no valid setting":          {`{}`, edit, nil, leave, ".denden/project.json is not a valid setting"},
 		"a person lands":            {strings.Replace(ordinary, "denden", "person", 1), edit, nil, leave, "the project has a person land every change"},
 		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: no policy names it"},

@@ -41,7 +41,6 @@
         "internal/pages/decisions.go",
         "internal/pages/decisions.html",
         "internal/pages/static/live.js",
-        "internal/postgres/",
         "internal/value/",
         "proto/"
       ]

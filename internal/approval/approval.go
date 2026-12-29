@@ -10,6 +10,8 @@ import (
 	"io"
 	"slices"
 	"strings"
+
+	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 // File is where a project keeps its standards. Denden cannot write a name that starts
@@ -66,22 +68,13 @@ func Parse(text string) (s Standards, valid bool) {
 	err := decoder.Decode(&s)
 	_, after := decoder.Token()
 	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person") &&
-		!slices.ContainsFunc(s.Policies, func(p Policy) bool { return names[p.Step] == 0 || p.Effect == "" })
+		!slices.ContainsFunc(s.Policies, func(p Policy) bool { return names[p.Step] == 0 || p.Effect == "" || len(p.Files) == 0 })
 }
 
 // Need is a step that something needs, and why.
 type Need struct {
 	Step Step
 	Why  string
-}
-
-// Highest returns the step that satisfies all needs. Without any, a rule does.
-func Highest(needs []Need) Step {
-	highest := Rule
-	for _, need := range needs {
-		highest = max(highest, need.Step)
-	}
-	return highest
 }
 
 // ForFile returns what a change to a file needs: the highest step of the policies that
@@ -116,19 +109,19 @@ var floor = []struct {
 	Need
 	files []string
 }{
-	{Need{Person, "it holds the rules of approval, or what enforces them"}, []string{
-		".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/",
-		"internal/app/", "internal/approval/", "internal/ask/", "internal/cli/", "internal/contract/", "internal/decision/",
-		"internal/github/", "internal/project/", "internal/propose/", "internal/publish/", "internal/review/", "internal/workspace/",
-	}},
+	{Need{Person, "it holds the rules of approval, or what enforces them"}, append(workspace.Guarded(),
+		".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "docs/decisions.md", "compose.yaml", "scripts/", "cmd/",
+		"internal/app/", "internal/cli/", "internal/contract/", "internal/decision/",
+		"internal/project/", "internal/propose/", "internal/review/",
+	)},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
 		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/program/", "internal/push/", "internal/runas/",
 	}},
 	{Need{Person, "it holds a limit on spending"}, []string{
-		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/scheduler/", "internal/task/", "internal/work/",
+		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/task/", "internal/work/",
 	}},
 	{Need{StrongerModel, "a mistake in it could pass unseen, or last"}, []string{
 		"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md",
-		"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/static/live.js", "internal/postgres/", "internal/testkit/",
+		"internal/knowledge/", "internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/static/live.js", "internal/testkit/", "internal/value/",
 	}},
 }

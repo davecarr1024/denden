@@ -120,7 +120,7 @@ proposal. It cannot build, run, or look anything up, and cannot ask back.
 - The writer can write only under cmd/, internal/, docs/, and proto/, and no new modules
   can be added.
 - Changes to files for which .denden/project.json asks for no more than a rule, and at most
-  400 lines long, land by themselves. Every other one waits for a careful reader, so prefer the
+  400 lines long, land by themselves if they delete no file and drop no test. Every other one waits for a careful reader, so prefer the
   former, but not at the cost of a worse design.
 
 Each part but a step's text has at most %d bytes.

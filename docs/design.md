@@ -803,22 +803,19 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
   valid standards has a person land everything.
 - **Below that is a floor in the code** (`internal/approval`), which no setting lowers. The
   rules of approval and what enforces them, logins, secrets, what confines a program, and
-  limits on spending need a person. Contracts, migrations, stored data, the page for
-  decisions, and the documents that say what is planned and how landing works need at least
-  a stronger model.
+  limits on spending need a person. So do migrations, because a trigger in the database
+  keeps the monthly budget. Contracts, stored data, the page for decisions, and the
+  documents that say what is planned and how landing works need at least a stronger model.
 - **A large change, or one that takes something away, needs a model at least:** over 400
   lines added and deleted, a deleted file, or a test function that is gone and not moved to
   another file of its folder. Reviewers and the check easily miss these. A row that is gone
   from a table of cases is not noticed.
 
-A rule approves the pages, the words of the output, the drift check, and the steps of a
-change, without the program that runs the writer's model, and what
-[watching](watching.md) and [developing](developing.md) say about them. Those two documents
-are shown to reviewers and need no more all the same: they describe what is built and may
-change with it.
+[Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
+a rule all the same: they describe what is built and may change with it.
 
 **Only the rule is built.** What needs a higher step waits as an open pull request, and the
-reasons name the step and the effect. The [steps after it](v2.md) are next.
+reasons name the step and the effect.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a

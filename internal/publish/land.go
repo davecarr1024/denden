@@ -380,17 +380,23 @@ func (p Publisher) unapproved(ctx context.Context, _ *work.Task, made commit, in
 	if err != nil {
 		return nil, err
 	}
-	if !found {
-		return []string{"the project has no " + approval.File}, nil
-	}
 	standards, valid := approval.Parse(text)
-	if !valid {
-		return []string{approval.File + " is not a valid setting"}, nil
+	needs := takesAway(made.changes, in.GetPatch().GetDiff())
+	switch {
+	case !found:
+		reasons = append(reasons, "the project has no "+approval.File)
+	case !valid:
+		reasons = append(reasons, approval.File+" is not a valid setting")
+	default:
+		if standards.Landing.By != "denden" {
+			reasons = append(reasons, "the project has a person land every change")
+		}
+		for _, c := range made.changes {
+			need := standards.ForFile(c.Path)
+			needs = append(needs, approval.Need{Step: need.Step, Why: c.Path + ": " + need.Why})
+		}
 	}
-	if standards.Landing.By != "denden" {
-		reasons = append(reasons, "the project has a person land every change")
-	}
-	for _, need := range needs(standards, made.changes, in.GetPatch().GetDiff()) {
+	for _, need := range needs {
 		if need.Step > approval.Rule {
 			reasons = append(reasons, fmt.Sprintf("a %s has to approve it: %s", need.Step, need.Why))
 		}
@@ -402,16 +408,11 @@ func (p Publisher) unapproved(ctx context.Context, _ *work.Task, made commit, in
 // more in a large change.
 const maxLines = 400
 
-// needs finds who has to approve a change, from its files and from what reviewers and a
-// check easily miss: that it is large, or takes away a file or a test. A test may move to
-// another file of its folder.
-func needs(standards approval.Standards, changes []workspace.Changed, diff string) (found []approval.Need) {
-	add := func(step approval.Step, format string, args ...any) {
-		found = append(found, approval.Need{Step: step, Why: fmt.Sprintf(format, args...)})
-	}
-	for _, c := range changes {
-		need := standards.ForFile(c.Path)
-		add(need.Step, "%s: %s", c.Path, need.Why)
+// takesAway finds what reviewers and a check easily miss: a change that is large, or that
+// takes away a file or a test. A test may move to another file of its folder.
+func takesAway(changes []workspace.Changed, diff string) (found []approval.Need) {
+	add := func(format string, args ...any) {
+		found = append(found, approval.Need{Step: approval.Model, Why: fmt.Sprintf(format, args...)})
 	}
 	lines, inside := 0, false
 	for line := range strings.Lines(diff) {
@@ -425,7 +426,7 @@ func needs(standards approval.Standards, changes []workspace.Changed, diff strin
 		}
 	}
 	if lines > maxLines {
-		add(approval.Model, "it changes %d lines, which is more than %d", lines, maxLines)
+		add("it changes %d lines, which is more than %d", lines, maxLines)
 	}
 	left := map[string]bool{}
 	for _, c := range changes {
@@ -435,11 +436,11 @@ func needs(standards approval.Standards, changes []workspace.Changed, diff strin
 	}
 	for _, c := range changes {
 		if c.Deleted {
-			add(approval.Model, "it deletes %s", c.Path)
+			add("it deletes %s", c.Path)
 		}
 		for _, test := range tests(c.Path, c.Before) {
 			if !left[path.Join(path.Dir(c.Path), test)] {
-				add(approval.Model, "it takes %s out of %s", test, c.Path)
+				add("it takes %s out of %s", test, c.Path)
 			}
 		}
 	}
