@@ -768,17 +768,9 @@ who may bypass that rule. Check branches are kept.
 `NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
 all of this holds for exactly the opened head:
 
-- **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
-  and lists the folders and files of an ordinary change. It is read at the commit that the
-  change is based on, so no change brings its own, and Denden's writer cannot touch it.
-  This repository says `denden`, for the pages, the words of the output, the drift check, and
-  the steps of a change, without the program that runs the writer's model, and for what
-  [watching](watching.md) and [developing](developing.md) say about them. A path that it does
-  not list waits for a person, so a new folder does too. Below that is a floor in the
-  code: what decides, guards, or tells reviewers what is right is never ordinary, whatever
-  the file lists. The documents on watching and developing are shown to reviewers and are
-  ordinary all the same: they describe what is built and may change with it, while the rules
-  for reviewing, publishing, and landing stay here.
+- **A rule may approve it.** `.denden/project.json` says who lands, `denden` or `person`,
+  and holds the [standards of approval](#standards-of-approval). Everything that the change
+  does has to need no more than the lowest step.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
@@ -790,10 +782,6 @@ all of this holds for exactly the opened head:
   the patch it repairs. So nobody can hand in a patch of their own, have the same one
   reviewed again until two reviewers find nothing, or widen on the way what the request may
   change.
-- **It takes nothing away, and is not large.** It deletes no file, and no test function
-  unless that moved to another file of its folder. It adds and deletes at most 400 lines,
-  because reviewers miss more in a large change. A row that is gone from a table of cases
-  is not noticed.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
   open, and is no draft.
@@ -804,6 +792,32 @@ all of this holds for exactly the opened head:
 If something does not hold, the value lists every reason, and the pull request stays open
 for a person. A failure of `LandChange` does the same. If the file says `person`, that is
 one of the reasons, so the others show what Denden would have done.
+
+#### Standards Of Approval
+
+A project says in `.denden/project.json` who has to approve what. Each policy names an
+effect, the files whose change can have it, and the lowest step that may approve it: a
+`rule`, a `model`, a `stronger model`, or a `person`. If several policies name a file, or a
+change touches several files, the highest step counts. The file is read at the commit that
+the change is based on, so no change brings its own, and Denden's writer cannot touch it.
+
+- **What nobody assigned goes to a person,** so a new folder does too. A project without
+  valid standards has a person land everything.
+- **Below that is a floor in the code** (`internal/approval`), which no setting lowers. The
+  rules of approval and what enforces them, logins, secrets, what confines a program, and
+  limits on spending need a person. So do migrations, because a trigger in the database
+  keeps the monthly budget. Contracts, stored data, the page for decisions, and the
+  documents that say what is planned and how landing works need at least a stronger model.
+- **A large change, or one that takes something away, needs a model at least:** over 400
+  lines added and deleted, a deleted file, or a test function that is gone and not moved to
+  another file of its folder. Reviewers and the check easily miss these. A row that is gone
+  from a table of cases is not noticed.
+
+[Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
+a rule all the same: they describe what is built and may change with it.
+
+**Only the rule is built.** What needs a higher step waits as an open pull request, and the
+reasons name the step and the effect.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a

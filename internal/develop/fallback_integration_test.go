@@ -52,7 +52,7 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 	for _, stage := range []string{"write", "fix"} {
 		t.Run(stage, func(t *testing.T) {
 			hub := githubtest.New(t, map[string]string{
-				".denden/project.json":      `{"landing":{"by":"denden","ordinary":["internal/pages/"]}}`,
+				".denden/project.json":      `{"landing":{"by":"denden"},"approval":[{"effect":"none","step":"rule","files":["internal/pages/"]}]}`,
 				"internal/pages/phone.html": "Notifications\n",
 			})
 			hub.LetIn()

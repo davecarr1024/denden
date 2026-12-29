@@ -119,9 +119,8 @@ proposal. It cannot build, run, or look anything up, and cannot ask back.
   docs/roadmap.md, docs/v2.md, and any file, a new one too, in %s. Usually the list is empty.
 - The writer can write only under cmd/, internal/, docs/, and proto/, and no new modules
   can be added.
-- Changes that stay inside what .denden/project.json lists as ordinary, and at most 400
-  lines long, land by themselves. Every other one waits for a careful reader, so prefer the
-  former, but not at the cost of a worse design.
+- Prefer small changes to files for which .denden/project.json asks for no more than a rule,
+  because others may wait for a careful reader, but not at the cost of a worse design.
 
 Each part but a step's text has at most %d bytes.
 `, maxStages, maxSources, maxSteps, maxText, strings.Join(workspace.Guarded(), ", "), maxPart)
