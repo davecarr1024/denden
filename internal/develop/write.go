@@ -238,9 +238,7 @@ func (w Writer) generator(ctx context.Context, named []string) (*workspace.Gener
 }
 
 const (
-	materialLimit = 512 << 10
-	// testReserve is kept free of tests, for what else the question holds.
-	testReserve        = 128 << 10
+	materialLimit      = 512 << 10
 	fileLimit          = 32
 	answerInstructions = `You can only answer from the text below. There are no tools.
 Read AGENTS.md, README.md, docs/decisions.md, docs/design.md and docs/roadmap.md
@@ -321,17 +319,18 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 		}
 		left -= len(content)
 	}
-	facts["tests"], facts["tests_left_out"] = testsBeside(ctx, files, head, paths, shown, left-testReserve)
 	facts["tree"] = slices.DeleteFunc(slices.Clone(paths), func(name string) bool { return strings.HasPrefix(name, "gen/") })
 	return shown, paths, nil
 }
 
-// testsBeside returns the tests in the directories of the Go files shown, to be
-// read and not replaced, as far as they fit into room bytes, and the names of the
+// addTests gives the tests in the directories of the Go files shown, to be read
+// and not replaced, as far as the question has room for them, and names the
 // others. A model that cannot look around would otherwise change code without
 // seeing what holds it. A test named for a file that is shown comes first, so that
 // the same task always gets the same material.
-func testsBeside(ctx context.Context, files *workspace.Workspace, head string, paths []string, shown map[string]string, room int) (map[string]string, []string) {
+func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head string, paths []string,
+	shown map[string]string, prompt string, facts map[string]any,
+) {
 	dirs, named := map[string]bool{}, map[string]bool{}
 	for name := range shown {
 		if stem, ok := strings.CutSuffix(name, ".go"); ok {
@@ -349,18 +348,28 @@ func testsBeside(ctx context.Context, files *workspace.Workspace, head string, p
 			rest = append(rest, name)
 		}
 	}
-	tests, leftOut := map[string]string{}, []string{}
-	for _, name := range append(first, rest...) {
+	all, tests := slices.Concat(first, rest), map[string]string{}
+	// The room is what the question leaves with every name among the omitted.
+	facts["tests"], facts["tests_left_out"] = tests, all
+	room := materialLimit - len(question(prompt, facts))
+	leftOut := []string{}
+	for _, name := range all {
 		content, ok, err := files.File(ctx, head, name, max(room, 0))
 		// Tests hold made-up tokens, and one must not keep the question from being
 		// asked.
-		if err != nil || !ok || publish.HoldsSecret(content) {
+		if err != nil || !ok || publish.HoldsSecret(content) || w.Login != "" && strings.Contains(content, w.Login) {
 			leftOut = append(leftOut, name)
 			continue
 		}
-		tests[name], room = content, room-len(content)
+		// As the question will hold it, where a backslash or a line's end takes two bytes.
+		size := len(question("", map[string]any{name: content}))
+		if size > room {
+			leftOut = append(leftOut, name)
+			continue
+		}
+		tests[name], room = content, room-size
 	}
-	return tests, leftOut
+	facts["tests_left_out"] = leftOut
 }
 
 func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspace, head string,
@@ -369,6 +378,9 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	unavailable := &work.Postponement{Delay: time.Hour, WaitingFor: "an editor with the full repository", Incompatible: true}
 	shown, tree, err := material(ctx, files, head, request, facts)
 	facts["files"], facts["commit"] = shown, head
+	if shown != nil {
+		w.addTests(ctx, files, head, tree, shown, answerInstructions+prompt, facts)
+	}
 	input := question(answerInstructions+prompt, facts)
 	if err != nil || shown == nil || len(input) > materialLimit || publish.HoldsSecret(input) || w.Login != "" && strings.Contains(input, w.Login) {
 		var refusal *workspace.Refusal

@@ -331,11 +331,14 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 		"internal/a/other_test.go": "package a // other\n", "internal/a/huge_test.go": "package a // " + strings.Repeat("x", 512<<10),
 		"internal/b/b_test.go":     "package b // elsewhere\n",
 		"internal/a/token_test.go": "package a // ghp_abcdefghijklmnopqrstuvwx",
+		"internal/a/login_test.go": "package a // my-login",
+		// It fits as it is, and not as the question would write it.
+		"internal/a/slashes_test.go": "package a // " + strings.Repeat(`\`, 300<<10),
 	})
 	req := namedRequest(hub.Base)
 	req.Text, req.Repository.Name = "Change internal/a/a.go", githubtest.Name
 	a := &answerer{answer: strings.Replace(replacement, "docs/old.md", "internal/a/other_test.go", 1)}
-	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories, Login: "my-login"}
 	// Changing one leaves the request for a writer that has the repository.
 	if reason := waiting(t, w, req, 25); !strings.Contains(reason, "internal/a/other_test.go") {
 		t.Errorf("wait = %q", reason)
@@ -343,7 +346,7 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 	if !strings.Contains(a.question, `"tests":{"internal/a/a_test.go":"package a // named\n","internal/a/other_test.go":"package a // other\n"}`) {
 		t.Errorf("question = %s", a.question[:min(len(a.question), 3000)])
 	}
-	if !strings.Contains(a.question, `"tests_left_out":["internal/a/huge_test.go","internal/a/token_test.go"]`) {
+	if !strings.Contains(a.question, `"tests_left_out":["internal/a/huge_test.go","internal/a/login_test.go","internal/a/slashes_test.go","internal/a/token_test.go"]`) {
 		t.Error("the writer was not told what was left out")
 	}
 }
