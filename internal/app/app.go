@@ -316,7 +316,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	offers := publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()
 	if project.Composition(hub.Repository) != nil {
-		offers = append(offers, project.Reconciler(items, hub, log))
+		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, log))
 	}
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())

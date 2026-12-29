@@ -36,6 +36,9 @@ const (
 	// ProjectServiceReconcileDocumentsProcedure is the fully-qualified name of the ProjectService's
 	// ReconcileDocuments RPC.
 	ProjectServiceReconcileDocumentsProcedure = "/denden.review.v1.ProjectService/ReconcileDocuments"
+	// ProjectServiceRecordPiecesProcedure is the fully-qualified name of the ProjectService's
+	// RecordPieces RPC.
+	ProjectServiceRecordPiecesProcedure = "/denden.review.v1.ProjectService/RecordPieces"
 )
 
 // ProjectServiceClient is a client for the denden.review.v1.ProjectService service.
@@ -43,6 +46,11 @@ type ProjectServiceClient interface {
 	// Reconcile the public project documents for one observed main commit.
 	// The publisher verifies the commit against main before recording it.
 	ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error)
+	// RecordPieces records each part of one edition of the documents as an item of its
+	// own, linked to those it belongs to and refers to. A part that did not change keeps
+	// its version.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	RecordPieces(context.Context, *connect.Request[v1.RecordPiecesRequest]) (*connect.Response[v1.Outline], error)
 }
 
 // NewProjectServiceClient constructs a client for the denden.review.v1.ProjectService service. By
@@ -62,12 +70,19 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(projectServiceMethods.ByName("ReconcileDocuments")),
 			connect.WithClientOptions(opts...),
 		),
+		recordPieces: connect.NewClient[v1.RecordPiecesRequest, v1.Outline](
+			httpClient,
+			baseURL+ProjectServiceRecordPiecesProcedure,
+			connect.WithSchema(projectServiceMethods.ByName("RecordPieces")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // projectServiceClient implements ProjectServiceClient.
 type projectServiceClient struct {
 	reconcileDocuments *connect.Client[v1.ReconcileDocumentsRequest, v1.ReconcileDocumentsResponse]
+	recordPieces       *connect.Client[v1.RecordPiecesRequest, v1.Outline]
 }
 
 // ReconcileDocuments calls denden.review.v1.ProjectService.ReconcileDocuments.
@@ -75,11 +90,21 @@ func (c *projectServiceClient) ReconcileDocuments(ctx context.Context, req *conn
 	return c.reconcileDocuments.CallUnary(ctx, req)
 }
 
+// RecordPieces calls denden.review.v1.ProjectService.RecordPieces.
+func (c *projectServiceClient) RecordPieces(ctx context.Context, req *connect.Request[v1.RecordPiecesRequest]) (*connect.Response[v1.Outline], error) {
+	return c.recordPieces.CallUnary(ctx, req)
+}
+
 // ProjectServiceHandler is an implementation of the denden.review.v1.ProjectService service.
 type ProjectServiceHandler interface {
 	// Reconcile the public project documents for one observed main commit.
 	// The publisher verifies the commit against main before recording it.
 	ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error)
+	// RecordPieces records each part of one edition of the documents as an item of its
+	// own, linked to those it belongs to and refers to. A part that did not change keeps
+	// its version.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	RecordPieces(context.Context, *connect.Request[v1.RecordPiecesRequest]) (*connect.Response[v1.Outline], error)
 }
 
 // NewProjectServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -95,10 +120,18 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		connect.WithSchema(projectServiceMethods.ByName("ReconcileDocuments")),
 		connect.WithHandlerOptions(opts...),
 	)
+	projectServiceRecordPiecesHandler := connect.NewUnaryHandler(
+		ProjectServiceRecordPiecesProcedure,
+		svc.RecordPieces,
+		connect.WithSchema(projectServiceMethods.ByName("RecordPieces")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/denden.review.v1.ProjectService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ProjectServiceReconcileDocumentsProcedure:
 			projectServiceReconcileDocumentsHandler.ServeHTTP(w, r)
+		case ProjectServiceRecordPiecesProcedure:
+			projectServiceRecordPiecesHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -110,4 +143,8 @@ type UnimplementedProjectServiceHandler struct{}
 
 func (UnimplementedProjectServiceHandler) ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ProjectService.ReconcileDocuments is not implemented"))
+}
+
+func (UnimplementedProjectServiceHandler) RecordPieces(context.Context, *connect.Request[v1.RecordPiecesRequest]) (*connect.Response[v1.Outline], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ProjectService.RecordPieces is not implemented"))
 }

@@ -20,6 +20,16 @@ service ProjectService {
       ]
     };
   }
+  // RecordPieces records each part of one edition of the documents as an item of its
+  // own, linked to those it belongs to and refers to. A part that did not change keeps
+  // its version.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc RecordPieces(RecordPiecesRequest) returns (Outline) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_WRITE_KNOWLEDGE]
+    };
+  }
 }
 
 message ReconcileDocumentsRequest {
@@ -28,4 +38,25 @@ message ReconcileDocumentsRequest {
 
 message ReconcileDocumentsResponse {
   denden.knowledge.v1.Ref ref = 1;
+}
+
+message RecordPiecesRequest {
+  // The edition that ReconcileDocuments recorded.
+  denden.knowledge.v1.Ref documents = 1;
+}
+
+// Outline says which versions of which pieces make up one edition, in the order of
+// the documents. It is the value of an item too.
+message Outline {
+  denden.knowledge.v1.Ref documents = 1;
+  repeated denden.knowledge.v1.Ref pieces = 2;
+}
+
+// Piece is the text of one section, without the sections below it, or of one
+// invariant. A document's own piece holds what comes before its first section.
+message Piece {
+  // The file that it was taken from, such as "docs/design.md".
+  string path = 1;
+  string title = 2;
+  string text = 3;
 }
