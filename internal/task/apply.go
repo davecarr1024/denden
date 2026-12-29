@@ -97,6 +97,10 @@ func (s *step) retry(task *taskv1.Task, why string) {
 func (s *step) postpone(task *taskv1.Task, delay time.Duration, waitingFor, why string) {
 	s.move(task, taskv1.State_STATE_READY, "%s", why)
 	task.NotBefore, task.WaitingFor = timestamppb.New(s.env.Now.Add(delay)), waitingFor
+	if latest := latestRetry(task); latest != nil &&
+		task.Attempts[len(task.Attempts)-1].PlanRetryAt != nil {
+		task.NotBefore, task.WaitingFor = timestamppb.New(latest.PlanRetryAt.AsTime()), latest.Explanation
+	}
 }
 
 // settle follows every consequence of a change until nothing more happens.
@@ -506,11 +510,12 @@ func (c Finish) apply(s *step) error {
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
 		why := "postponed: " + waitingFor
-		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable) &&
+		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable || result.Postpone.Incompatible) &&
 			attempt.Quota != "" && c.Routed != nil && c.Routed(task.Contract, attempt.Quota) {
 			attempt.PlanRetryAt = timestamppb.New(s.env.Now.Add(delay))
-			first := firstRetry(task)
-			delay, waitingFor = first.PlanRetryAt.AsTime().Sub(s.env.Now), first.Explanation
+			if result.Postpone.Incompatible {
+				attempt.PlanRetryAt = timestamppb.New(IncompatibleUntil())
+			}
 		}
 		s.postpone(task, delay, waitingFor, why)
 	default:

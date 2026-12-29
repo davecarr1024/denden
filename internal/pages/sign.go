@@ -79,10 +79,15 @@ func readySign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 	switch {
 	case t.Human:
 		return sign{Look: "asks", Words: "waits for you", Why: "to answer " + show.ShortName(t.Contract)}
-	case t.NotBefore != nil && t.NotBefore.AsTime().After(readAt):
-		if task.PlanWindow(t) {
+	case task.PlanWindow(t):
+		at := task.FirstPlanRetry(t)
+		if at.IsZero() {
+			return sign{Look: "dim", Words: "needs another plan", Why: show.State(t)}
+		}
+		if at.After(readAt) {
 			return sign{Look: "dim", Words: "plan wait", Why: show.State(t)}
 		}
+	case t.NotBefore != nil && t.NotBefore.AsTime().After(readAt):
 		return sign{Look: "dim", Words: "postponed", Why: "because of " + t.WaitingFor, When: "until", At: t.NotBefore}
 	}
 	if t.MonthlyHeldMicrodollars > 0 {
@@ -91,6 +96,9 @@ func readySign(tree *task.Tree, t *taskv1.Task, readAt time.Time) sign {
 	if price := t.UnaffordableMicrodollars; price > 0 && price > tree.Left() {
 		return sign{Look: "dim", Words: "held up", Why: fmt.Sprintf(
 			"because an attempt may cost %s, and %s is left of the cap", show.Dollars(price), show.Dollars(max(tree.Left(), 0)))}
+	}
+	if task.PlanWindow(t) {
+		return sign{Look: "dim", Words: untaken, Why: show.State(t), When: "since", At: timestamppb.New(task.FirstPlanRetry(t))}
 	}
 	return sign{Look: "dim", Words: untaken, Why: "no worker has taken it; the reason is not known"}
 }

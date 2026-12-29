@@ -19,10 +19,10 @@ func TestRegistrationsAreSeparateFromOrdinaryOffers(t *testing.T) {
 	for _, p := range []*Postponement{
 		{Delay: time.Hour, WaitingFor: "quota"},
 		{Delay: time.Hour, WaitingFor: "quota", QuotaLimited: true},
-		{Delay: time.Hour, WaitingFor: "input", Unavailable: true},
+		{Delay: time.Hour, WaitingFor: "input", Incompatible: true},
 	} {
 		got := finishError(p).GetPostpone()
-		if p.QuotaLimited != got.QuotaLimited || p.Unavailable != got.Unavailable {
+		if p.QuotaLimited != got.QuotaLimited || p.Unavailable != got.Unavailable || p.Incompatible != got.Incompatible {
 			t.Fatal("lost the provider's reason")
 		}
 	}

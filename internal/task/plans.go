@@ -23,26 +23,48 @@ func PlanWaits(t *taskv1.Task) map[string]time.Time {
 	return waits
 }
 
-// firstRetry finds the first plan due after the latest postponement.
-// Keep its time and explanation together for readers of the ordinary wait.
-func firstRetry(t *taskv1.Task) *taskv1.Attempt {
-	last := t.Attempts[len(t.Attempts)-1]
-	first := last
-	for _, a := range t.Attempts {
-		if a.PlanRetryAt != nil && a.Quota != "" && a.PlanRetryAt.AsTime().After(last.EndedAt.AsTime()) &&
-			a.PlanRetryAt.AsTime().Before(first.PlanRetryAt.AsTime()) {
-			first = a
-		}
-	}
-	return first
+// IncompatibleUntil marks a plan unable to handle this task's pinned input.
+// Only the per-plan index uses this sentinel. The global delay stays finite.
+func IncompatibleUntil() time.Time {
+	return time.Date(9999, 12, 31, 0, 0, 0, 0, time.UTC)
 }
 
-// PlanWindow reports whether another plan may bypass NotBefore. A crash,
-// login pause, or a wait changed by an older server applies to everyone.
+// latestRetry protects older servers that can only see NotBefore.
+func latestRetry(t *taskv1.Task) *taskv1.Attempt {
+	ended := t.Attempts[len(t.Attempts)-1].EndedAt.AsTime()
+	var latest *taskv1.Attempt
+	for _, a := range t.Attempts {
+		at := a.PlanRetryAt.AsTime()
+		if a.Quota != "" && a.PlanRetryAt != nil && at.After(ended) && !at.Equal(IncompatibleUntil()) &&
+			(latest == nil || at.After(latest.PlanRetryAt.AsTime())) {
+			latest = a
+		}
+	}
+	return latest
+}
+
+// PlanWindow reports whether another plan may bypass NotBefore.
 func PlanWindow(t *taskv1.Task) bool {
 	if t.State != taskv1.State_STATE_READY || t.NotBefore == nil || len(t.Attempts) == 0 {
 		return false
 	}
 	last := t.Attempts[len(t.Attempts)-1]
-	return last.Quota != "" && last.PlanRetryAt != nil && firstRetry(t).PlanRetryAt.AsTime().Equal(t.NotBefore.AsTime())
+	if last.Quota == "" || last.PlanRetryAt == nil {
+		return false
+	}
+	latest := latestRetry(t)
+	return latest == nil || latest.PlanRetryAt.AsTime().Equal(t.NotBefore.AsTime())
+}
+
+// FirstPlanRetry reports the first finite deadline outstanding when a plan
+// wait began. A zero time means only incompatible plans were recorded.
+func FirstPlanRetry(t *taskv1.Task) time.Time {
+	var first time.Time
+	ended := t.Attempts[len(t.Attempts)-1].EndedAt.AsTime()
+	for _, at := range PlanWaits(t) {
+		if at.After(ended) && !at.Equal(IncompatibleUntil()) && (first.IsZero() || at.Before(first)) {
+			first = at
+		}
+	}
+	return first
 }

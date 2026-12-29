@@ -406,7 +406,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		if change.Task == id || strings.HasPrefix(change.Task, id+"/") {
 			content.Events = append(content.Events, change)
 		}
-		if change.Task == id && change.To == taskv1.State_STATE_READY && shown.Sign.Words == untaken {
+		if change.Task == id && change.To == taskv1.State_STATE_READY && shown.Sign.Words == untaken && !task.PlanWindow(shown.Task) {
 			shown.Sign.When, shown.Sign.At = "since", change.At
 			if shown.NotBefore != nil { // It could not be taken before this.
 				shown.Sign.At = shown.NotBefore

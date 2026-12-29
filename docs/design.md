@@ -376,7 +376,9 @@ Only the scheduler chooses. The two reviews stay separate contracts.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
   verified refusal. A bare 429 or text about a limit alone does not. A plan
   ceiling or missing material can also make an implementation unavailable.
-  These delays attach to the plan on its attempt. A different eligible
+  These delays attach to the plan on its attempt. If the material cannot
+  support the work, the same plan cannot repeat that question on this task.
+  Older servers see the latest finite retry, so they cannot run a plan early. A different eligible
   plan can take the same task with its original input, round and cap.
   An old unclassified wait keeps its deadline. Each attempt keeps its own
   reservation and usage. No new login or paid API is used.
@@ -423,7 +425,7 @@ Docker Compose runs the following parts locally.
 if the build did not name one. It needs no server and no settings.
 
 Configuration chooses which implementation of a contract each worker offers.
-Scheduler-driven selection comes later without changing any caller.
+For [registered writes](#choosing-an-implementation) the scheduler chooses among plans.
 
 ### Restart And Recovery
 
