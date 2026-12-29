@@ -84,11 +84,9 @@ content, or model transcripts that contain either.
 ## Delivery
 
 **Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes)** and
-no others. The owner decided this on 2026-12-28. Once `.denden/project.json` names the
-owner's passkey, it may also land what
-[the owner approved with it](docs/design.md#the-owners-approval). Whoever coordinates
-development for the owner lands every other change, such as one that touches what guards
-security, budgets, plan ceilings, or landing itself. `.denden/project.json` turns it on, and changing
+no others. The owner decided this on 2026-12-28. Whoever coordinates development for the
+owner lands every other change, and always one that touches what guards security,
+budgets, plan ceilings, or landing itself. `.denden/project.json` turns it on, and changing
 that file is such a change.
 
 **Every change reaches `main` through a pull request.** Never push a commit to
