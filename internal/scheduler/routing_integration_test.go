@@ -20,6 +20,19 @@ import (
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
+func keepRecentOffers(t *testing.T, pool *pgxpool.Pool, plan string, want int64) {
+	t.Helper()
+	tag, err := pool.Exec(t.Context(), `UPDATE implementations
+		SET seen_at=clock_timestamp()+interval '1 minute'
+		WHERE contract=$1 AND contract_version=1 AND plan=$2`, study, plan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := tag.RowsAffected(); got != want {
+		t.Fatalf("updated %d recent offers for %s, want %d", got, plan, want)
+	}
+}
+
 func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.New(t)
@@ -78,6 +91,7 @@ func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.submit("job", tt.Study("rail").Cap(150))
+	keepRecentOffers(t, pool, "claude-plan", 1)
 	s.registered("job", b)
 	history := s.history("job")
 	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading, codex-plan was taken although another had more left)"
@@ -92,11 +106,13 @@ func TestOneOfferWithinTheCapKeepsItsPlanInTheRunning(t *testing.T) {
 	s := writing(t, pool)
 	cheap, costly := writer("claude-plan"), writer("claude-plan")
 	cheap.Implementation, cheap.MaxMicrodollars = "pencil", 150
+	costly.MaxMicrodollars = 400
 	other := writer("codex-plan")
 	other.MaxMicrodollars = 100
 	s.registered("", cheap)
 	s.registered("", costly)
 	s.submit("job", tt.Study("rail").Cap(150))
+	keepRecentOffers(t, pool, "claude-plan", 2)
 	s.registered("job", other)
 	history := s.history("job")
 	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
