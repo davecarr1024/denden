@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
@@ -52,10 +53,26 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	read("claude-plan", 100, 50, time.Hour)
 	left.registered("", a)
 	third := right.registered("job", b)
-	right.finish(third, retry)
-	left.registered("", a)
-	right.finish(right.registered("job", b), note("done"))
+
+	// An attempt that waited for something else does count against its plan.
+	right.finish(third, postpone(time.Nanosecond))
+	right.registered("", b)
+	left.finish(left.registered("job", a), note("done"))
 	left.expectNote("job", "done")
+}
+
+func TestAClaimFailsIfTheReadingsCannotBeRead(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	s := writing(t, pool)
+	s.submit("job", tt.Study("rail").Cap(1000))
+	if _, err := pool.Exec(t.Context(), "DROP TABLE plan_readings"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := s.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{Worker: "w", Registrations: []*taskv1.Offer{writer("codex-plan")}}))
+	if connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Errorf("claim = %v", err)
+	}
 }
 
 // readings returns a function that reports how much of a plan is used.
