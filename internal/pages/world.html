@@ -3,7 +3,9 @@
 <div class="map-title"><h1>Task world</h1>
 <p class="feed"><span class="fresh">● Live</span><span class="stale">○ Stale</span></p>
 <p class="totals">{{template "counts" .}}{{if .Asking}} · <a href="#questions">see questions ↓</a>{{end}}</p></div>
-{{if .Regions}}
+<p class="reading"><span class="loading">Loading: the map is not drawn yet.</span><span class="outdated">These facts are old, so what runs now is not known.</span></p>
+{{if .Incomplete}}<p class="incomplete">This map may be incomplete: more requests may have ended in the last minute than it reads.</p>
+{{else if not .Shown}}<p class="nothing">Nothing running</p>{{end}}
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">
 <p class="zoom"><a href="#zoom-out" role="button" data-zoom="out" aria-label="Zoom out">−</a> <a href="#zoom-in" role="button" data-zoom="in" aria-label="Zoom in">+</a> <a href="#zoom-fit" role="button" data-zoom="fit">Fit</a> <a href="#inspector" role="button" data-panel="open">Inspector</a></p>
@@ -12,11 +14,11 @@
 <svg class="outlines" aria-hidden="true"></svg>
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}
-<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}>
+{{if .Drawn}}<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}>
 <h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
-</section>
+</section>{{else}}<div hidden>{{template "point" .Root}}</div>{{end}}
 {{end}}
 </div>
 </div>
@@ -48,7 +50,6 @@
 <p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
 {{with .Asks}}<section id="questions"><h2>Questions for you</h2>
 {{range .}}<p class="node asks"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}#answer">{{text .Id}}</a> <span class="why">{{.Sign.Why}}</span></p>{{end}}</section>{{end}}
-{{else}}<p class="none">No requests yet. The first request will appear here.</p>{{end}}
 </div>
 {{end}}
 
@@ -69,8 +70,15 @@
 </div>
 {{end}}
 
+{{define "facts"}}
+{{range .Given}}<span hidden data-given="{{.ID}}"></span>{{end}}
+{{range .Stored}}<span hidden data-stored="{{.ID}}"></span>{{end}}
+{{range .Undrawn}}<span hidden data-undrawn="{{.}}"></span>{{end}}
+{{range .Bindings}}<span hidden data-source="{{owner $.Id}}/{{.From}}" data-field="{{text .Field}}"></span>{{end}}
+{{end}}
+
 {{define "point"}}
-<div class="point {{.Sign.Look}}" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}" {{if .Selected}}data-selected{{end}}>
+{{if .OnMap}}<div class="point {{.Sign.Look}}{{if .Finished}} finished{{end}}" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}"{{with .Finished}} data-finished="{{clock .}}"{{end}} {{if .Selected}}data-selected{{end}}>
   <a href="{{link .Id}}" class="select">
     <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i></span>
     <strong>{{text .Key}}</strong>
@@ -87,10 +95,7 @@
     {{range .Attempts}}<p>#{{.Number}} · {{text .Worker}} · {{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
     <a class="details" href="{{link .Id}}">Task history and result →</a>
   </template>
-  {{range .Given}}<span hidden data-given="{{.ID}}"></span>{{end}}
-  {{range .Stored}}<span hidden data-stored="{{.ID}}"></span>{{end}}
-  {{range .Undrawn}}<span hidden data-undrawn="{{.}}"></span>{{end}}
-  {{range .Bindings}}<span hidden data-source="{{owner $.Id}}/{{.From}}" data-field="{{text .Field}}"></span>{{end}}
-</div>
+  {{template "facts" .}}
+</div>{{else}}<span hidden data-unseen="{{.Id}}" data-look="{{.Sign.Look}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "facts" .}}</span>{{end}}
 {{range .Children}}{{template "point" .}}{{end}}
 {{end}}

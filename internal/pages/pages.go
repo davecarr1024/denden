@@ -159,6 +159,10 @@ type node struct {
 	Given, Stored []*known
 	// Undrawn are the versions, of either sort, that the map has no shape for.
 	Undrawn []string
+	// OnMap says that the map draws the task, and Finished when it ended, if it
+	// is drawn for that.
+	OnMap    bool
+	Finished *timestamppb.Timestamp
 }
 
 // request is a root task with everything below it.
@@ -178,6 +182,10 @@ type request struct {
 	LeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
+	// Drawn says that the map draws any of its tasks.
+	Drawn bool
+	// Recent says that it may have changed within the time that the map shows.
+	Recent bool
 	counts
 }
 
@@ -197,6 +205,8 @@ type overview struct {
 	Asks             []*node
 	Unfinished, Done []request
 	Plans            []show.PlanRow
+	// Incomplete says that more requests may have ended lately than were read.
+	Incomplete bool
 }
 
 func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
@@ -249,6 +259,8 @@ func (p pages) requests(ctx context.Context) (page, overview, error) {
 		}
 		content.Done = append(content.Done, r)
 	}
+	// The list is full, and the last in it does not reach back far enough.
+	content.Incomplete = len(content.Done) == recentRequests && content.Done[recentRequests-1].Recent
 	for _, r := range open {
 		if !r.Ended && !ended[r.ID] {
 			content.Unfinished = append(content.Unfinished, r)
@@ -265,8 +277,12 @@ func (p pages) requests(ctx context.Context) (page, overview, error) {
 
 // world is every request of the overview on one map, the unfinished ones first.
 type world struct {
+	// Regions are also those that the map draws nothing of, because what is
+	// recorded of their tasks tells what is new at the next reading.
 	Regions []request
 	Asks    []*node
+	// Shown says that the map draws anything.
+	Shown, Incomplete bool
 	counts
 }
 
@@ -277,7 +293,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done), Asks: shown.Asks}
+	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done), Asks: shown.Asks, Incomplete: shown.Incomplete}
 	if id := r.URL.Query().Get("id"); id != "" {
 		root := task.Root(id)
 		if root == "" { // The API would list every root.
@@ -301,6 +317,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		region := &content.Regions[i]
 		region.findKnown()
 		content.add(region.counts)
+		content.Shown = content.Shown || region.Drawn
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
@@ -329,12 +346,16 @@ func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) requ
 	tree := task.NewTree(tasks...)
 	nodes := map[string]*node{}
 	r := request{ID: root, Committed: tree.Committed()}
+	ends := finishes{tree: tree, found: map[string]time.Time{}}
+	r.Recent = ends.mayBeRecent(root, readAt)
 	for i, t := range tasks { // An owner comes before its children.
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
 			Sign: signOf(tree, t, readAt), Selected: t.Id == selected,
 			Order: i, Cost: cost(t),
 		}
+		ends.showOnMap(n, readAt)
+		r.Drawn = r.Drawn || n.OnMap
 		nodes[t.Id] = n
 		r.All = append(r.All, n)
 		if owner := nodes[task.Owner(t.Id)]; owner != nil {
