@@ -311,10 +311,14 @@ touch "` + called + `"
 func TestAWaitKeepsOnlyWhatCanBeStored(t *testing.T) {
 	t.Parallel()
 	root, base, _ := repository(t)
-	for explanation, want := range map[string]string{`need\u0000this`: "need this", `my\tlogin`: "full repository"} {
+	for explanation, want := range map[string]string{
+		`need\u0000this`:                       "need this",
+		`my\tlogin`:                            "full repository",
+		strings.Repeat("a", 595) + ` my login`: "full repository",
+	} {
 		a := &answerer{answer: `{"title":"No edit","explanation":"` + explanation + `","edits":null}`}
 		w := develop.Writer{Answerer: a, LocalRepositories: root, Login: "my login"}
-		if reason := waiting(t, w, namedRequest(base), 25); !strings.Contains(reason, want) || strings.Contains(reason, "my login") {
+		if reason := waiting(t, w, namedRequest(base), 25); !strings.Contains(reason, want) || strings.Contains(reason, "my") {
 			t.Errorf("wait = %q, want %q", reason, want)
 		}
 	}

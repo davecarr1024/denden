@@ -347,11 +347,11 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		// The answer cost something. Keep its usage, and let the editor
 		// with the full repository try the same task when it can. What it
 		// said is kept, to show why it could not do this one.
-		why := []rune(strings.Join(strings.Fields(strings.Map(printable, answer.Explanation)), " "))
-		told := string(why[:min(len(why), 600)])
-		// Judged as it will be stored.
-		if w.Login == "" || !strings.Contains(told, w.Login) {
-			unavailable.WaitingFor += "; the writer that answers says: " + told
+		why := strings.Join(strings.Fields(strings.Map(printable, answer.Explanation)), " ")
+		// Judged before it is cut, because a part of the login is one too many.
+		if w.Login == "" || !strings.Contains(why, w.Login) {
+			told := []rune(why)
+			unavailable.WaitingFor += ", because of the writer that answers: " + string(told[:min(len(told), 600)])
 		}
 		return said{}, nil, unavailable
 	}
@@ -419,7 +419,7 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 	// that has the repository can do it, so this counts as missing material.
 	if unseen != "" {
 		// What it said is about its change, which is not used.
-		return said{Explanation: "it would have changed " + unseen + ", which it was not shown"}, nil, nil
+		return said{Explanation: "it would have changed " + unseen + ", which it was not given to change"}, nil, nil
 	}
 	return answer.said, edits, nil
 }
