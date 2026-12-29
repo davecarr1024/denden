@@ -39,8 +39,8 @@ A first head that fails the check is brought up too, if `main` has moved, and ch
 before a fixer is asked. A request that waited for quota keeps its old base, on which the
 check can fail for a reason that no repair fixes, such as a contract that `main` published
 meanwhile. This is one of the two times. If `main` has not moved or the patch does not fit
-onto it, the head is repaired. A failed head has nothing to fall back on, so if the new one
-ends without a value, so does the change.
+onto it, the head is repaired if another round remains. A failed head has nothing to fall
+back on, so if the new one ends without a value, so does the change.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same

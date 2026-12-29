@@ -19,9 +19,10 @@ func TestAFailedFirstHeadIsBroughtUpBeforeItIsRepaired(t *testing.T) {
 		head, base    string
 		rounds, fixes int32
 	}{
-		"behind main it is checked again":   {&team{good: "c1", newer: moving("c1")}, "c1", full("b1"), 1, 0},
-		"not behind it is repaired":         {&team{good: "d2"}, "d2", full("b0"), 2, 1},
-		"and so if it does not fit on main": {&team{good: "d2", newer: conflict}, "d2", full("b0"), 2, 1},
+		"behind main it is checked again":    {&team{good: "c1", newer: moving("c1")}, "c1", full("b1"), 1, 0},
+		"still failing it is repaired first": {&team{good: "c2", newer: moving("c1", "c2")}, "c2", full("b2"), 2, 1},
+		"not behind it is repaired":          {&team{good: "d2"}, "d2", full("b0"), 2, 1},
+		"and so if it does not fit on main":  {&team{good: "d2", newer: conflict}, "d2", full("b0"), 2, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -75,6 +76,14 @@ func TestAFailedHeadBroughtUpToMainFailsAsItsRepairDoes(t *testing.T) {
 		}
 		if s.fixes.Load() != 1 || s.opens.Load() != 0 {
 			t.Errorf("there were %d fixes and %d pull requests, want 1 and 0", s.fixes.Load(), s.opens.Load())
+		}
+		fix := &changev1.FixChangeRequest{}
+		if err := o.Task("change/next/next/round/fix").CompleteInput.UnmarshalTo(fix); err != nil {
+			t.Fatal(err)
+		}
+		head := fix.GetChecked().GetHead()
+		if head.GetRepository().GetCommit() != full("c1") || head.GetBase() != full("b1") {
+			t.Errorf("the fixer was given %v, want c1 on b1", head)
 		}
 	})
 }
