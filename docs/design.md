@@ -356,7 +356,9 @@ Only the scheduler chooses. The two reviews stay separate contracts.
 
 - The server admits the existing writer by default. Set
   `DENDEN_ROUTE_WRITES=1` on the **server** to admit both subscriptions.
-  Upgrade and migrate the servers before replacing the workers. Old
+  Upgrade and migrate every server before replacing workers. Drain old
+  servers before enabling routing. They could overwrite a plan wait when
+  expiring a lease. Reverse that order and drain routed work on rollback. Old
   servers ignore registrations, and old workers can still offer work.
   Turn the server setting off to stop taking new Codex writes. Existing
   leases and ordinary review offers are unchanged.
@@ -375,7 +377,9 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   ceiling or missing material can also make an implementation unavailable.
   These delays attach to the plan on its attempt. If the material cannot
   support the work, the same plan cannot repeat that question on this task.
-  Older servers see the latest finite retry, so they cannot run a plan early. A different eligible
+  Older servers see the latest finite retry, so they cannot run a plan early.
+  A shorter pause after a broken attempt is also recorded on that attempt.
+  New schedulers may resume a different eligible plan once that pause ends. A different eligible
   plan can take the same task with its original input, round and cap.
   An old unclassified wait keeps its deadline. Each attempt keeps its own
   reservation and usage. No new login or paid API is used.

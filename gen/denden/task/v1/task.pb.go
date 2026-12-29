@@ -670,7 +670,10 @@ type Attempt struct {
 	// attempt is billed in money.
 	Quota string `protobuf:"bytes,17,opt,name=quota,proto3" json:"quota,omitempty"`
 	// The earliest this plan can be tried again for this task.
-	PlanRetryAt   *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=plan_retry_at,json=planRetryAt,proto3" json:"plan_retry_at,omitempty"`
+	PlanRetryAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=plan_retry_at,json=planRetryAt,proto3" json:"plan_retry_at,omitempty"`
+	// An ordinary pause all routed offers must observe when the global
+	// not_before also shields an older server from a longer plan wait.
+	PauseUntil    *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=pause_until,json=pauseUntil,proto3" json:"pause_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -827,6 +830,13 @@ func (x *Attempt) GetQuota() string {
 func (x *Attempt) GetPlanRetryAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.PlanRetryAt
+	}
+	return nil
+}
+
+func (x *Attempt) GetPauseUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PauseUntil
 	}
 	return nil
 }
@@ -1529,7 +1539,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\x8a\x06\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xc7\x06\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1551,7 +1561,9 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x11usage_reported_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\x0fusageReportedAt\x12\x16\n" +
 	"\x06models\x18\x10 \x03(\tR\x06models\x12\x14\n" +
 	"\x05quota\x18\x11 \x01(\tR\x05quota\x12>\n" +
-	"\rplan_retry_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vplanRetryAt\"s\n" +
+	"\rplan_retry_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vplanRetryAt\x12;\n" +
+	"\vpause_until\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"pauseUntil\"s\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
@@ -1683,23 +1695,24 @@ var file_denden_task_v1_task_proto_depIdxs = []int32{
 	8,  // 15: denden.task.v1.Attempt.usage:type_name -> denden.task.v1.Usage
 	17, // 16: denden.task.v1.Attempt.usage_reported_at:type_name -> google.protobuf.Timestamp
 	17, // 17: denden.task.v1.Attempt.plan_retry_at:type_name -> google.protobuf.Timestamp
-	0,  // 18: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
-	0,  // 19: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
-	17, // 20: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
-	10, // 21: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
-	16, // 22: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
-	4,  // 23: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
-	3,  // 24: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
-	10, // 25: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
-	16, // 26: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
-	6,  // 27: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
-	15, // 28: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
-	18, // 29: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
-	30, // [30:30] is the sub-list for method output_type
-	30, // [30:30] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	17, // 18: denden.task.v1.Attempt.pause_until:type_name -> google.protobuf.Timestamp
+	0,  // 19: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
+	0,  // 20: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
+	17, // 21: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
+	10, // 22: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
+	16, // 23: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
+	4,  // 24: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
+	3,  // 25: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
+	10, // 26: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
+	16, // 27: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
+	6,  // 28: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
+	15, // 29: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
+	18, // 30: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
+	31, // [31:31] is the sub-list for method output_type
+	31, // [31:31] is the sub-list for method input_type
+	31, // [31:31] is the sub-list for extension type_name
+	31, // [31:31] is the sub-list for extension extendee
+	0,  // [0:31] is the sub-list for field type_name
 }
 
 func init() { file_denden_task_v1_task_proto_init() }

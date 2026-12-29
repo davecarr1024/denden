@@ -140,6 +140,9 @@ message Attempt {
   string quota = 17;
   // The earliest this plan can be tried again for this task.
   google.protobuf.Timestamp plan_retry_at = 18;
+  // An ordinary pause all routed offers must observe when the global
+  // not_before also shields an older server from a longer plan wait.
+  google.protobuf.Timestamp pause_until = 19;
 }
 
 enum AttemptState {
