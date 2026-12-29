@@ -138,6 +138,10 @@ func briefOf(in *changev1.AskOwnerRequest, needs []approval.Need, first, second 
 			removed++
 		}
 	}
+	yes := "Yes, let it go live"
+	if max(len(in.Patch.Request.GetText()), len(in.Patch.Explanation), len(in.Patch.Diff)) > maxShown {
+		yes = "Yes, also to what is only on GitHub"
+	}
 	return &decisionv1.Brief{
 		Title:   title(in.Patch),
 		Summary: "Denden wrote this change. It passed every test and both reviews, and goes live only if you say yes.",
@@ -158,7 +162,7 @@ func briefOf(in *changev1.AskOwnerRequest, needs []approval.Need, first, second 
 			{Label: "The first review", Target: &decisionv1.Link_Task{Task: in.Review}},
 			{Label: "The second review", Target: &decisionv1.Link_Task{Task: in.SecondOpinion}},
 		},
-		Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes, let it go live"}, {Key: decision.No, Label: "No"}},
+		Options: []*decisionv1.Option{{Key: decision.Yes, Label: yes}, {Key: decision.No, Label: "No"}},
 	}
 }
 

@@ -198,6 +198,8 @@ minutes that one takes, and there can be two an hour. In this order:
      data, so a migration may only add.
    - *Proof:* answers sent all through an upgrade are each recorded once, no page fails, and
      a new version that does not get ready changes nothing.
+   A question that waits for days must not hold one up either, as [it can
+   today](design.md#the-owners-approval).
 3. **A short stop remains** for a change to the data that both versions cannot use. The page
    says that Den is being upgraded, instead of only failing, and nothing that I typed is lost.
 

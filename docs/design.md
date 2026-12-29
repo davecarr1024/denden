@@ -867,9 +867,15 @@ The owner makes a passkey on `/passkey`. Its public key is not sent anywhere: it
 `.denden/project.json` by hand, in a change that Denden cannot make. Until then, what is left
 to the owner waits as an open pull request.
 
-**What this does not guard against:** a change to the other pages needs only a rule, and
-their scripts run on this page too, so one could show a question wrongly to have it signed.
-Only the two reviews and the check would see that.
+Every script and style sheet runs on this page too, so all of them and the frame of the pages
+need at least a stronger model. **What this does not guard against:** the Go code and the
+other templates of the pages need only a rule, and could still show a question wrongly to
+have it signed. Only the two reviews and the check would see that.
+
+**A question that waits can hold up an upgrade.** Its request stays unfinished until the owner
+answers. If a new version of Denden no longer knows a contract that the request still needs,
+such as `NextStep`, the upgrade's preflight refuses. Then the question has to be answered, or its
+request cancelled, first.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a

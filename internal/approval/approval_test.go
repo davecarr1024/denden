@@ -94,7 +94,7 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 		},
 		approval.StrongerModel: {
 			"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md", "internal/knowledge/",
-			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/static/live.js", "internal/testkit/", "internal/value/",
+			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/live.js", "internal/pages/static/world.css", "internal/testkit/", "internal/value/",
 		},
 	}
 	for want, paths := range floor {

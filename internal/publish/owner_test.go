@@ -119,6 +119,9 @@ func approveInTurn(t *testing.T, mine passkeytest.Key, cases []approving) {
 		if permits := question.Brief.Sections[2].Details; len(permits) != 3 || !strings.HasPrefix(permits[1].Title, "cmd/c: ") || permits[1].Text != "This is left to a person." {
 			t.Errorf("the owner is told that a yes permits %v", permits)
 		}
+		if yes := question.Brief.Options[0].Label; yes != "Yes, also to what is only on GitHub" {
+			t.Errorf("a yes to a page that does not show everything is called %q", yes)
+		}
 		for _, test := range cases {
 			put := proto.CloneOf(question)
 			if test.alter != nil {
@@ -173,8 +176,8 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 					return
 				}
 				facts := question.Brief.Facts
-				if facts[0].Value != "2" || facts[1].Value != "2 added, 0 removed" || facts[2].Value != "codex and claude-code" || facts[3].Value != "3" {
-					t.Errorf("the facts are %v", facts)
+				if facts[0].Value != "2" || facts[1].Value != "2 added, 0 removed" || facts[2].Value != "codex and claude-code" || facts[3].Value != "3" || question.Brief.Options[0].Label != "Yes, let it go live" {
+					t.Errorf("the brief is %v", question.Brief)
 				}
 			})
 		})

@@ -149,6 +149,6 @@ var floor = []struct {
 	}},
 	{Need{StrongerModel, "a mistake in it could pass unseen, or last"}, []string{
 		"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md",
-		"internal/knowledge/", "internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/static/live.js", "internal/testkit/", "internal/value/",
+		"internal/knowledge/", "internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/", "internal/testkit/", "internal/value/",
 	}},
 }
