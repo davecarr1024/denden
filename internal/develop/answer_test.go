@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -329,7 +328,7 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 	t.Parallel()
 	hub := githubtest.New(t, map[string]string{
 		"internal/a/a.go": "package a\n", "internal/a/a_test.go": "package a // named\n",
-		"internal/a/other_test.go": "package a // other\n", "internal/a/huge_test.go": "package a // " + strings.Repeat("x", 512<<10),
+		"internal/a/other_test.go": "package a\nfunc inFull() {} // other\n", "internal/a/huge_test.go": "package a // " + strings.Repeat("x", 512<<10),
 		"internal/b/b_test.go":     "package b // elsewhere\n",
 		"internal/a/more.go":       "package a\nconst one, two = 1, 2\nvar three int\ntype four struct{}\nfunc (four) method() {}\nfunc five() { local := 0; _ = local }\n",
 		"internal/a/broken.go":     "not Go",
@@ -347,7 +346,7 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 	if reason := waiting(t, w, req, 25); !strings.Contains(reason, "internal/a/other_test.go") {
 		t.Errorf("wait = %q", reason)
 	}
-	if !strings.Contains(a.question, `"tests":{"internal/a/a_test.go":"package a // named\n","internal/a/other_test.go":"package a // other\n"}`) {
+	if !strings.Contains(a.question, `"tests":{"internal/a/a_test.go":"package a // named\n","internal/a/other_test.go":"package a\nfunc inFull() {} // other\n"}`) {
 		t.Errorf("question = %s", a.question[:min(len(a.question), 3000)])
 	}
 	if !strings.Contains(a.question, `"tests_left_out":["internal/a/huge_test.go","internal/a/login_test.go","internal/a/slashes_test.go","internal/a/token_test.go"]`) {
@@ -360,17 +359,11 @@ func TestTheWriterReadsTheTestsBesideTheCodeAndMayNotChangeThem(t *testing.T) {
 
 func TestTheDeclaredNamesKeepTheirRoomWhereTheTestsFillTheQuestion(t *testing.T) {
 	t.Parallel()
-	long := "taken" + strings.Repeat("y", 8<<10)
-	seed := map[string]string{"internal/a/a.go": "package a\n", "internal/a/more.go": "package a\nfunc " + long + "() {}\n"}
-	test := func(i, size int) {
-		seed[fmt.Sprintf("internal/a/t%02d_test.go", i)] = "package a // " + strings.Repeat("x", size)
-	}
-	// Large tests and then ever smaller ones leave less room than the name takes.
-	for i := range 40 {
-		test(i, 16<<10)
-	}
-	for i, size := 40, 8<<10; size > 0; i, size = i+1, size/2 {
-		test(i, size)
+	// Each fits, and the two together do not.
+	long := "taken" + strings.Repeat("y", 100<<10)
+	seed := map[string]string{
+		"internal/a/a.go": "package a\n", "internal/a/more.go": "package a\nfunc " + long + "() {}\n",
+		"internal/a/a_test.go": "package a // " + strings.Repeat("x", 450<<10),
 	}
 	hub := githubtest.New(t, seed)
 	req := namedRequest(hub.Base)
@@ -382,5 +375,8 @@ func TestTheDeclaredNamesKeepTheirRoomWhereTheTestsFillTheQuestion(t *testing.T)
 	}
 	if !strings.Contains(a.question, `"declared":{"internal/a/more.go":"`+long+`"}`) {
 		t.Error("the tests took the room of the names")
+	}
+	if !strings.Contains(a.question, `"tests_left_out":["internal/a/a_test.go"]`) {
+		t.Error("the test did not have to make way")
 	}
 }

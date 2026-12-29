@@ -70,8 +70,9 @@ keeping the reported cost and what the writer said was missing. A repair with no
 
 Beside the Go files among them it is given the tests in the same directories, as far as
 they fit and hold nothing like a credential, to read and not to change. It is told which
-were left out. It also gets the names that the other Go files of those directories declare,
-so that a new name does not clash with one.
+were left out. It also gets, as far as they fit, the names that the other Go files of those
+directories declare, so that a new name does not clash with one. That list may be
+incomplete, and GitHub's check still decides.
 
 It can replace the files that the request, its permissions, or the patch name, and add new
 ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges

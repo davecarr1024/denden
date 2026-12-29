@@ -358,24 +358,27 @@ func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head s
 	// What the files declare comes first: it is small, and matters most where the
 	// tests do not fit.
 	facts["tests"], facts["tests_left_out"] = tests, all
-	addDeclared(ctx, files, head, paths, dirs, shown, prompt, facts)
+	declared := w.addDeclared(ctx, files, head, paths, dirs, shown, prompt, facts)
 	room := materialLimit - len(question(prompt, facts))
 	leftOut := []string{}
 	for _, name := range all {
-		content, ok, err := files.File(ctx, head, name, max(room, 0))
+		// A test given in full takes the place of the list of its names.
+		listed := 0
+		if names, found := declared[name]; found {
+			listed = entrySize(name, names)
+		}
+		content, ok, err := files.File(ctx, head, name, max(room+listed, 0))
 		// Tests hold made-up tokens, and one must not keep the question from being
 		// asked.
-		if err != nil || !ok || publish.HoldsSecret(content) || w.Login != "" && strings.Contains(content, w.Login) {
+		if err != nil || !ok || !w.mayAdd(content) || entrySize(name, content) > room+listed {
 			leftOut = append(leftOut, name)
 			continue
 		}
-		// As the question will hold it, where a backslash or a line's end takes two bytes.
-		size := len(question("", map[string]any{name: content}))
-		if size > room {
-			leftOut = append(leftOut, name)
-			continue
-		}
-		tests[name], room = content, room-size
+		tests[name], room = content, room+listed-entrySize(name, content)
+		delete(declared, name)
+	}
+	if len(declared) == 0 {
+		delete(facts, "declared")
 	}
 	facts["tests_left_out"] = leftOut
 }
@@ -383,28 +386,37 @@ func (w Writer) addTests(ctx context.Context, files *workspace.Workspace, head s
 // addDeclared names what the other Go files of those packages declare, as far as
 // the question has room, because a model that sees only some of a package cannot
 // check that a new name is free.
-func addDeclared(ctx context.Context, files *workspace.Workspace, head string, paths []string,
+func (w Writer) addDeclared(ctx context.Context, files *workspace.Workspace, head string, paths []string,
 	dirs map[string]bool, shown map[string]string, prompt string, facts map[string]any,
-) {
+) map[string]string {
 	declared := map[string]string{}
 	facts["declared"] = declared
 	room := materialLimit - len(question(prompt, facts))
 	for _, name := range paths {
-		_, whole := shown[name]
-		if whole || !dirs[path.Dir(name)] || !strings.HasSuffix(name, ".go") {
+		if _, whole := shown[name]; room <= 0 || whole || !dirs[path.Dir(name)] || !strings.HasSuffix(name, ".go") {
 			continue
 		}
 		content, ok, err := files.File(ctx, head, name, materialLimit)
 		if err != nil || !ok {
 			continue
 		}
-		names := declarations(content)
-		size := len(question("", map[string]any{name: names}))
-		if names == "" || size > room || publish.HoldsSecret(names) {
-			continue
+		if names := declarations(content); names != "" && w.mayAdd(names) && entrySize(name, names) <= room {
+			declared[name], room = names, room-entrySize(name, names)
 		}
-		declared[name], room = names, room-size
 	}
+	return declared
+}
+
+// mayAdd reports whether text that the request did not ask for may go into the
+// question, which would otherwise not be asked at all.
+func (w Writer) mayAdd(text string) bool {
+	return !publish.HoldsSecret(text) && (w.Login == "" || !strings.Contains(text, w.Login))
+}
+
+// entrySize is what a file takes as the question writes it, where a backslash or
+// a line's end takes two bytes.
+func entrySize(name, content string) int {
+	return len(question("", map[string]any{name: content}))
 }
 
 // declarations returns the package-level names of a Go file. A method is left
