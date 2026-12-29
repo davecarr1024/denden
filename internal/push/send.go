@@ -174,7 +174,11 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 		return err
 	}
 
-	switch status := s.send(ctx, key, next.subscription, sealed, reference); {
+	message, _ := json.Marshal(map[string]string{"decision": reference}) // Text can be encoded.
+	// A repeat replaces a message that still waits at the push service, which
+	// learns nothing else from it.
+	topic := derive([]byte(reference), next.subscription, "denden web push topic v1", 24)
+	switch status := s.send(ctx, key, next.subscription, sealed, message, topic); {
 	case status == http.StatusOK || status == http.StatusCreated || status == http.StatusAccepted:
 		// Whoever claimed it since, it has arrived.
 		_, err = s.pool.Exec(ctx, "UPDATE push_deliveries SET done = true WHERE subscription = $1 AND task = $2",
@@ -197,7 +201,7 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 // send returns the status that the push service answered with, or 0 if it did
 // not answer. A subscription that cannot be read is as good as gone. What goes
 // wrong on the way is not passed on, because it names the endpoint.
-func (s *Service) send(ctx context.Context, key *ecdsa.PrivateKey, id, sealed []byte, reference string) int {
+func (s *Service) send(ctx context.Context, key *ecdsa.PrivateKey, id, sealed, message, topic []byte) int {
 	var to subscription
 	var public *ecdh.PublicKey
 	var auth []byte
@@ -211,7 +215,6 @@ func (s *Service) send(ctx context.Context, key *ecdsa.PrivateKey, id, sealed []
 	if err != nil || !allowed(to.Endpoint) {
 		return http.StatusGone
 	}
-	message, _ := json.Marshal(map[string]string{"decision": reference}) // Text can be encoded.
 	ctx, cancel := context.WithTimeout(ctx, sendTimeout)
 	defer cancel()
 	// It cannot fail, because the endpoint has just been parsed.
@@ -221,9 +224,7 @@ func (s *Service) send(ctx context.Context, key *ecdsa.PrivateKey, id, sealed []
 		"Content-Encoding": "aes128gcm",
 		"Content-Type":     "application/octet-stream",
 		"TTL":              messageLife,
-		// A repeat replaces a message that still waits at the push service, which
-		// learns nothing else from it.
-		"Topic": base64url.EncodeToString(derive([]byte(reference), id, "denden web push topic v1", 24)),
+		"Topic":            base64url.EncodeToString(topic),
 	} {
 		request.Header.Set(name, value)
 	}

@@ -6,11 +6,16 @@
 const reference = /^[A-Z2-7]{26}$/;
 
 self.addEventListener("push", (event) => {
-  let decision;
+  let decision, test;
   try {
-    decision = event.data.json().decision;
+    ({ decision, test } = event.data.json());
   } catch {
     // A push must show something all the same.
+  }
+  // Its own tag replaces no decision, and without data a tap leads nowhere.
+  if (test === "alert") {
+    event.waitUntil(self.registration.showNotification("Den test alert — no action needed.", { tag: "den-test", data: {} }));
+    return;
   }
   const known = typeof decision === "string" && reference.test(decision);
   // The same tag replaces a repeat, and keeps decisions apart. Nothing else of
