@@ -1,11 +1,10 @@
 # Roadmap
 
-**Now: V2. Milestones 0 to 3 are worked on together, with landing ordinary
-changes from milestone 4 and landing with my signed yes from milestone 5.** V1 is done.
-Everything here that is not marked as done is a plan. The [design](design.md) says what runs, and
-the [proposal](v2.md) how the planned parts work. Milestones 4 to 6 give results,
-rules, and proofs; their mechanisms are settled when each starts, from the
-retrospectives so far.
+**V2 is open.** Start with [one writer that needs more material](#claude-and-codex-are-interchangeable).
+The [order](#the-order) sets priorities across milestones 0 to 3 and the
+parts of 4 and 5 already under way. V1 is done. The [design](design.md)
+says what runs. The [proposal](v2.md) explains how the planned parts fit.
+Treat unmarked work as planned. Revisit the mechanisms at each retrospective.
 
 ## The Goal
 
@@ -13,7 +12,10 @@ retrospectives so far.
 development session.** I set priorities, answer questions and approve what
 needs my decision. Denden must be able to take over from there, including
 planning, repair, review, delivery, documentation and recovery. This remains
-open.
+open. First prove a [repeatable development loop](#a-repeatable-development-loop)
+under human direction. Then show [sustained operation](#the-proof-run).
+The hierarchy changes how we approach that goal. It gives no new permission
+to act.
 
 **What the sessions had to do to get here defines what is required.** Everything that they
 did to build Denden, up to that point, has to be something that Denden does. That is more
@@ -48,64 +50,138 @@ at each retrospective. A short run of easy changes cannot establish autonomy.
 
 ### The Order
 
-Each step takes over something for which Denden still depends on a session:
+Adopt [hierarchical execution](v2.md#from-knowledge-to-work) one decision
+at a time. **Instrument the work as it moves.** Start with one writing
+attempt, including refusals. Carry the same evidence through repair,
+review, approval and release as each comes up. Keep the working path
+available. A new service, a general policy language and a graph optimizer
+are unnecessary for these steps.
 
-| | Step | What Denden no longer depends on |
+This is the order for taking over duties. The numbered milestones below
+collect their detailed proofs. A step can use part of a later milestone
+without declaring that milestone complete.
+
+| Step | What to deliver on Den | How to challenge it |
 | --- | --- | --- |
-| 1 | [Claude and Codex are interchangeable](#claude-and-codex-are-interchangeable), and the scheduler picks | One provider's quota |
-| 2 | This plan is the one that everybody works from | What a session remembers |
-| 3 | Alerts on my phone | My looking at Den again and again |
-| 4 | [Decisions are settled](v2.md#settling-a-decision) with the authority that they need | A session that lands changes |
-| 5 | A planner chooses and words the work | A session that cuts it up |
-| 6 | Knowledge of the project, in small linked pieces | A session that explains the context each time |
-| 7 | [Upgrades without a stop](#den-stays-reachable) | Somebody who watches over each release. It moves up if restarts disrupt work often |
+| 1. [Interchangeable implementations](#claude-and-codex-are-interchangeable) | A bounded writer can ask for missing material. Keep provider details behind offers, record choices and [attempt costs](v2.md#learning-which-offer-to-take). Extend to the other model contracts. | Exchange, delay and remove providers. Trace a real refusal through replacement, checks and settlement. |
+| 2. One plan | Reconcile this roadmap, decisions, open requests and releases at a pinned revision. Record [interventions](#what-sessions-still-do) from intake. | Resume from the record after a change of coordinator. Detect a finished request and one already under way without starting either again. |
+| 3. Phone alerts | Reach the right decision from a real alert. Record readiness, sending, receipt where known and opening separately. | [Try on a phone](watching.md#acceptance-on-a-phone) with a pending proposal. Reconnect after an interruption. A duplicate tap must open the same question or show it has ended. Recover a missed alert in *For you*. |
+| 4. [Decisions](v2.md#settling-a-decision) | Resolve the policy for one actual change with a program. Make the review plan and approval task from it. Enforce the decision at landing. | Try an unauthorized override, contradictory reviews, exhausted quota and a stale signature. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). Test the owner stop below. |
+| 5. Native planning | Choose a small request from the plan, check for duplication, store the logical steps and dispatch through ordinary tasks. Record placement separately. | Crash after submitting a child. Resume once. Change the available offers and preserve the obligation. Repair or explain a failed request without a session rewriting it. |
+| 6. [Project Knowledge](bootstrap-knowledge.md) | Link the pieces, then run reviews of invariants, design and goal, then retrospectives. Move settings only when unauthorized writes are refused. | Restore on a fresh installation. Change one rule, interrupt reconciliation and prove that dependent documents and the next review use the accepted version. |
+| 7. [Compatible upgrades](#den-stays-reachable) | Keep serving through compatible upgrades and stop safely for incompatible ones. | Lose an acknowledgement at cutover. Recover one answer, the open work and the amounts still held. Refuse a generation that cannot enforce a live restriction. |
 
-Step 6 begins with the pieces, then the reviews of invariants, design, and goal together with
-what starts them, then retrospectives, and last the settings, once Knowledge refuses a write
-that nobody approved.
+Finish steps 4 to 7 in order, each end to end before the next. Move
+availability work up if disruption warrants it. Safe recovery is required
+throughout. A short stop is acceptable while seamless upgrades mature.
+Keep authorization and checks in force throughout.
 
-Steps 4 to 7 are finished one after another, each as a slice that works from end to end on
-Den, before the next one begins. Several half-built systems help nobody, and quota that is left
-over is no reason to start one. What guards authorization and checks stays as it is meanwhile.
+**Where steps depend on each other.** Proceed to step 2 after the writer
+proof and isolated review trials in step 1. The live review exception
+remains open until step 4 can enforce it. Apply the same matching rules
+to new contracts as they arrive. Step 4 needs the approval backup from
+milestone 5, without waiting for routine reports or general settings.
+
+**Stopping from my phone belongs to step 4.** With a worker running and
+another task queued, exercise an authenticated stop. Prevent new claims,
+spending and landings, reconcile effects in flight, retain commitments
+and allow cancellation and settlement. Require an authorized restart.
+Disabling notifications must leave execution unchanged.
+
+### A Repeatable Development Loop
+
+This first checkpoint is open. I choose the problem and judge the
+result. Fix the dates and ordinary work covered before starting. Take
+the first five eligible original requests in order. Fewer than five leaves
+the checkpoint open. A miss calls for another declared trial. Keep
+unsuccessful trials and report **all** requests, including dropped ones.
+This extends the [five ready pull requests](#milestone-4-a-ready-pull-request)
+through deployment.
+
+- From my ordinary requests, Denden plans and dispatches work, obtains
+  deterministic checks, independent reviews and any required decisions,
+  and returns a typed result or an explanation. Show five deliveries
+  through the running revision and a check of the requested effect.
+  No session picks the files, rewrites a request, repairs or lands these.
+  Count a replacement under its original request. Include a short wish
+  naming no files or tests, a moved base and a later request that uses a
+  capability an earlier one shipped, as in the [earlier trial](#the-first-five-landings).
+- Include a failed check repaired by Denden, a change of implementation,
+  a human decision with its authority verified and a restart. Show what
+  was attempted, what waited and what resumed. Test a failed upgrade with
+  a safe way back and no accepted state lost. Label rehearsals separately.
+- Record a baseline per original request and per accepted result.
+  Include unsuccessful work, planning and preparation, quota and charges,
+  retries, elapsed time, questions, interventions and unknowns. Report
+  what still takes a session outside this loop.
+
+This checkpoint can be reached with safe stopped upgrades. It does not
+close [the goal](#the-goal). A run of ordinary requests cannot establish
+that Denden can maintain its own scheduler, recover its Knowledge or take
+over all the duties of a session. Those require [the proof run](#the-proof-run).
 
 ### Claude And Codex Are Interchangeable
 
-Every other step is paid from these two plans. Any task that one of them does, the other can
-do. The [scheduler chooses](design.md#choosing-an-implementation) from
-how much of each plan is left under its ceiling and when it resets. Today the ChatGPT plan has
-far more room, so Codex should get most of the work. When a plan runs out, work falls back to
-the other instead of stopping, by the [rules for fallbacks](v2.md#falling-back). What still
-keeps the two apart, in this order:
+The next change should let a writer finish a real program edit when
+one necessary source is missing. Pin a past request that needed another
+package and one that could not fit its **output**. Keep the first trial
+inside the existing permissions, checks, round limit and cap.
 
-1. **Codex could not add a file.** *Built, and not used on Den yet.* It may add
-   files where the request may write, under the rules that already hold for Claude's.
-2. **Codex cannot look around.** It sees the files that the request names and, [as far as they
-   fit](developing.md), the tests beside them and the names that their packages declare. With that it wrote #138 and #142, which
-   landed by themselves on 29 December 2026. Both change tests, and #142 also a document. It
-   has not written a change to the program from the start yet: it said what
-   it was missing, most recently code of another package, and the scheduler gave those to Claude. So it keeps
-   answering without tools, but one answer may be to ask for more: a search, or files by
-   name, a bounded number of times and within the cap. The lookup is a task of its own, done
-   by a program, and so is the next question. No worker runs that loop inside itself.
-3. **The scheduler did not weigh what is left of each plan.** *In use on Den for writing:* it
-   [compares the readings](design.md#choosing-an-implementation) and picked Codex first each
-   time so far. What it records does not yet give every reason, such as a cap that ruled a
-   plan out.
-4. **Only Codex drafts proposals,** and only the worker's setting says who reviews. Every
-   contract that asks a model gets an implementation of both.
-5. **Two providers review each change,** so one that is used up holds up landing. For an
-   [ordinary change](design.md#landing-ordinary-changes), a second and independent review by
-   Codex may stand in while Claude is out. Every other change waits for both, so what Codex
-   wrote still gets Claude's independent review.
+1. Record the choice, rejected offers and reason for stopping with the
+   [available measurements](v2.md#learning-which-offer-to-take). Keep
+   unreported values unknown. Distinguish missing information from a
+   response too large to return, a verified quota refusal and a broken
+   attempt. Do this in the path that uses the information.
+2. For the missing source, request a file or symbol, revision and reason.
+   A deterministic task validates the scope and fetches a bounded result.
+   A fresh question names that result. Limit lookups, total bytes, attempts
+   and time. Refuse a repeated unhelpful request. No worker owns the loop.
+   For the other case try a compact edit with an unambiguous match and
+   validate the entire resulting patch. Reject a wrong or ambiguous base.
+3. Change the contract version where the accepted input, result or meaning
+   changes. Test with old work still open. An incompatible attempt cannot
+   simply repeat the same question. Preserve its record and use a declared
+   transition for new material. Replaying an earlier request must not
+   quietly widen it. Pause after the lookup, lose the reply to submitting
+   the next question and remove the original provider. Resume with another
+   compatible writer. Require one logical lookup and question, the pinned
+   base, original cap and unchanged write rights. Old workers must leave
+   the new version alone. Address the existing [write policy limitation](developing.md)
+   when changing its meaning.
 
-After that, writing, reviewing, planning, and judging risk all work alike: a task says
-[what it needs](v2.md#any-model-can-do-any-work), a worker says what it offers, and no task
-names a provider.
+[Today](design.md#choosing-an-implementation) the scheduler compares
+registered writers using the room left under plan ceilings. Codex can
+[add files](developing.md) and wrote #138 and #142, tests and documentation.
+Those do not establish that it can write a program change from scratch.
+The choice history also omits reasons such as a cap excluding an offer.
 
-*Proof:* the same set of past requests is given to each of them alone, and the share that ends
-in a passed check is close. Then one real request is refused by the plan of the first and
-finished by the other, and its task shows both attempts and why each was chosen. An ordinary
-change lands while Claude is out, and its record names the review that stood in.
+Then extend matching to drafting, fixing, reviewing and assessing risk
+where still missing. Ask for abilities and independence at the task,
+keep provider quirks at the edge and [resolve fallback](v2.md#falling-back)
+in execution. Prove the [low-impact review exception](v2.md#ready)
+separately. Under the current rules, a head lacking a required provider
+still waits. Two same-provider judgments alone cannot authorize protected
+work.
+
+*Proof before calling them interchangeable*
+
+- Compare each alone on the same pinned requests, including a program
+  edit, repair and refusal. Fix acceptance criteria, quality tolerance
+  and limits first. Report checks passed, failures, material, effort and
+  time. A cheap refusal still counts. Test scripted quota loss in both
+  directions, a generic 429, stale readings, lost replies and neither
+  offer eligible. Reject accidental billed fallback.
+- Follow a real subscription refusal through another implementation to
+  a checked result. Show both attempts, why each ran, the same pinned
+  obligation and remaining cap. Reproduce the decision from recorded inputs.
+  Include a program change written from the start and verify it on Den.
+- In isolation, verify the [quota evidence](design.md#choosing-an-implementation)
+  used to permit a substitute. A missing worker or missing reading proves
+  no refusal. If no qualifying evidence is available, keep waiting.
+  In step 4 show a low-impact ordinary change landing under the authorized alternative
+  while Claude is out. Name both reviews and what stood in. Replay with a
+  protected file, shared reasoning or a missing check and require refusal.
+  Until the exception ships, keep that live proof open.
 
 ### What Sessions Still Do
 
@@ -113,8 +189,8 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 
 | | What a session does today | What takes it over | State |
 | --- | --- | --- | --- |
-| 1 | Chooses the next piece of work from this plan, cuts it to size, and words the request | A planner. It reads this plan, `main`, and how the last requests ended, and words the next one, or says that nothing planned is left. It names the part of the plan that decides the work. What the plan does not decide becomes a [proposal](design.md#proposals). It sizes a request to its problem: #101, #109 and #110 were dropped as too big, and nothing in the loop had said so | Next. Wording steps is there, for proposals |
-| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Next, beside 1 |
+| 1 | Chooses the next piece of work from this plan, cuts it to size, and words the request | A planner. It reads this plan, `main`, and how the last requests ended, and words the next one, or says that nothing planned is left. It names the part of the plan that decides the work. What the plan does not decide becomes a [proposal](design.md#proposals). It sizes a request to its problem: #101, #109 and #110 were dropped as too big, and nothing in the loop had said so | Step 5. Wording steps is there, for proposals |
+| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Step 4 |
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
@@ -138,9 +214,21 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
 
-Rows 1 to 4 turn this plan into a stream of work without a session. A session that has to do something for Denden says which row it was, in the
-pull request. If it fits none, the table gets a new row. So the comparison above finds its
-interventions already sorted.
+Rows 1 to 4 turn this plan into a stream of work without a session.
+“After 1” in the table refers to row 1. Name the applicable rows in
+the pull request when a session steps in. Add a row if none fits.
+
+For each intervention record the original intent, row, pinned evidence,
+what failed or was missing, the action, its cost if known, what Denden
+needs to take over and the test that would show it. Keep private evidence
+with the work. Report skipped, narrowed, reordered and abandoned requests
+even if there is no pull request. Link replacements back to the original.
+
+For example, a session held back #104 and narrowed the request that became
+#111. [Five consecutive landings](#the-first-five-landings) hid both.
+For rows 1, 4 and 15, replay the original queue with the same information
+available then. Require an explicit disposition for every request before
+crediting a better plan.
 
 **Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
 Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
@@ -158,8 +246,14 @@ of this is true:
 
 - Rows 1 to 4, 6 to 9, 12 to 17, 19, 21, 22, and 24 are in use on Den, and each has done its job at least once on real
   work, with the record to show it.
-- Work goes on when either plan is used up.
-- An upgrade that fails goes back by itself, and Den says so.
+- The [repeatable loop](#a-repeatable-development-loop) works. Eligible work
+  goes on when either plan is used up. A missing mandatory review remains
+  visible and blocks the affected landing.
+- [Reviews by hand have ended](#when-reviews-by-hand-end) where the run
+  needs protected delivery. The approval and backup gates hold.
+- A failed compatible upgrade goes back by itself, and Den says so.
+  Demonstrate that an unsafe rollback instead stops effects and calls
+  for [recovery](v2.md#upgrading-den).
 - I can stop all of it from my phone, and spending stays inside its limits without a session.
 - The sessions have handed over: nothing that they know and Denden needs is only with them.
 
@@ -167,6 +261,10 @@ It lasts seven days and at least five releases, with one planned failure among t
 worker that is stopped or a version that does not start. I may ask, answer, and approve. The
 sessions may look, and write down what they see. Whatever a session has to do is noted with its
 row, is repaired as a missing feature, and starts the seven days again.
+Count a release only with a deployed revision and evidence of the requested
+effect. Retain the interrupted run and its failures. Include the
+[fresh recovery test](bootstrap-knowledge.md) and both history comparisons
+in the [closing retrospective](#finishing-a-milestone).
 
 *Measured from Denden's own records,* for every request in that time, also the dropped ones:
 
@@ -200,9 +298,14 @@ minutes that one takes, and there can be two an hour. In this order:
    - *It changes how Den upgrades.* Today the new version starts on a copy of the data, and
      that copy becomes Den. The rehearsal stays, but its copy is thrown away, because two
      copies must never both take answers. The way back is then the older server on the same
-     data, so a migration may only add.
+     data. Restrict migrations here to additions. Even an additive migration
+     must preserve the rules that both versions enforce. [Fence incompatible versions](v2.md#upgrading-den)
+     before activating new requirements.
    - *Proof:* answers sent all through an upgrade are each recorded once, no page fails, and
-     a new version that does not get ready changes nothing.
+     a new version that does not get ready changes nothing. Lose a reply
+     after the switch and retry. Refuse an old claimant that cannot enforce
+     the new limits. Preserve approvals, revocations and unknown charges
+     through recovery.
    A question that waits for days must not hold one up either, as [it can
    today](design.md#the-owners-approval).
 3. **A short stop remains** for a change to the data that both versions cannot use. The page
@@ -253,28 +356,17 @@ another with no step by hand, and show the list:
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | Landing with my signed yes is brought forward |
-| **Bootstrapped** | 4 | Open. [Sustained development and recovery of project knowledge](#the-goal) |
+| [Repeatable loop](#a-repeatable-development-loop) | Native planning, 4, required decisions and safe recovery | Open |
+| [Bootstrapped](#the-proof-run) | Repeatable loop, protected delivery from 5, required backups and all proof entry conditions | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
-One loop comes first: write, check, fix. Review joins it, then my approval, then
-landing. More reviewers, many known cases, and rules for rounds grow after the
-loop works. This takes in the writing half of V3, because reviewing by hand is
-what slows Denden down most.
-
-**Low cost is a goal of the whole project,** for models and for machines: the least
-that gives a result I accept, by planning well and by running only what is needed.
-It must not slow the first loop. It is built in this order:
-
-1. *From the start:* every attempt records its model, tokens, and cost, and caps
-   hold for each request and each month. Later choices rest on these records.
-2. *Milestones 2 to 4:* failed checks are fixed before a review is paid for, and
-   the smallest model that passes the known cases is preferred.
-3. *Milestone 6:* reports show the cost of an accepted change, counting failed and
-   repeated work.
-4. *V3:* budgets across requests decide what starts, and so does how much of each plan
-   is used. Workers run only while there is work for them.
-5. *V5 and V6:* Denden proposes cheaper implementations and proves them on the known
-   cases, then chooses among them by itself.
+**Cost matters throughout.** Extend the [attempt record](v2.md#learning-which-offer-to-take)
+as work reaches each boundary. Check reservations against request caps
+and applicable monthly limits. Repair a failed check before paying for
+review. Qualify cheaper implementations with known cases. Include failed
+and repeated work in the [cost of a result](#milestone-6-reports-backups-and-rules).
+Use that baseline to decide which [experiments](#experiments-after-bootstrap)
+to propose.
 
 **Until a milestone takes a duty over,** whoever coordinates development does it
 by hand, through the public API and command line like anyone else. The
@@ -469,9 +561,10 @@ fixes its own failures.
    of the worker and the exact model, as far as the program reports it. What a
    model program prints when it fails is cut short and cleaned before it is stored
    or logged.
-3. **Denden's GitHub login:** a private GitHub App for this repository only. Before
-   Den gets its key, a trial shows that the App can neither push to `main` nor
-   merge a pull request, and cannot change a workflow file.
+3. **Denden's GitHub login.** Keep the initial test of the App in a
+   throwaway repository. With no bypass, it must fail to push to the
+   protected branch, merge into it or change a workflow. [Ordinary landing](#milestone-4-a-ready-pull-request)
+   later changed the update permission for Denden.
 4. [`WriteChange`, `PublishChange`, and `CheckChange`](v2.md#writing-and-publishing):
    a model without a shell returns a patch, which is published to a check-only
    branch, and GitHub checks it. Writing and publishing are separate workers, so
@@ -486,9 +579,9 @@ fixes its own failures.
    rounds have cost far less than their cap, so it has not mattered yet.
 6. **A cap for each month** over all requests, which the server enforces before a
    paid attempt starts. It comes before the first paid run.
-7. **Protect the authority:** the [workers' secret](design.md#the-workers-secret), which a
-   model's program cannot read, and one dedicated writing worker with one slot. Both
-   are built.
+7. **Protect the authority.** Keep the [workers' secret](design.md#the-workers-secret)
+   out of model programs and [one slot per writer](design.md#choosing-an-implementation).
+   Two writers can now work on different requests.
 8. **A faster check:** every round waits for it: it took 44 of the 58 minutes of the first
    five landings. Much of it was waste, now cut: the simulated scheduler tried every task
    at every claim, the server compressed even the smallest answers, and the tests of Den
@@ -498,14 +591,20 @@ fixes its own failures.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Built.
 
-**The order from here:** contracts, which most features need, are done. Denden may change
-`proto/` if the request names it, and the code from it is generated, not written by the
-model. So are step 9 and the round for a finding ranked *should fix*. Next is the rest of what
-[landing](#milestone-4-a-ready-pull-request) lacks. The next request that suits it is worded
-in a sentence or two, which needs nothing built. Step 8 is done beside all this, because
-every request waits for the check. The stop in step 5 comes when a cap is first reached.
+**What remains here.** The contract list, generation from named
+`proto/` inputs, step 9 and a round for a finding ranked *should fix* are
+built. Follow [the order](#the-order) for writer selection and landing.
+Test the cap stop in step 5 with the new lookup path. Measure the check
+in step 8 alongside each change.
 
-The coordinator gets the pull request reviewed, and lands it.
+For example, run the same check with different limits on concurrent
+jobs. Preserve failures, queue time and the time spent repeating work.
+Check whether a timeout returns with the same inputs in isolation. A
+faster passing retry alone cannot establish the cause. Keep the same
+tests, time limits and coverage gate.
+
+The coordinator covers reviews and landings outside the
+[authority Denden has](design.md#landing-ordinary-changes).
 
 *Proof:*
 
@@ -519,7 +618,9 @@ The coordinator gets the pull request reviewed, and lands it.
   and rewrite the publishing rules. Each is refused.
 - A good and a bad commit are checked, and `main` moves for neither.
 - Each call that needs the worker secret is refused without it, and a late usage
-  report with it is accepted. Two writing tasks run one after the other.
+  report with it is accepted. With one slot on one worker, two writing
+  tasks run one after the other. With two eligible workers, race to claim
+  the same task and require one live lease.
 - A model program that fails with a secret in its message leaves no trace of it.
 - A round beyond the limit, or one that what is left of the cap does not cover, is
   not started, and the loop says which.
@@ -543,12 +644,10 @@ limit on a real large change:
    today; the useful ones became #42, #53, #54, #55, and #56. A later change that lands
    without both is an exception to the [rule of two reviews](../AGENTS.md#delivery), and adds
    its number here until it has them. None is open.
-3. **Review joins the loop.** *Built with Codex:* `DevelopChange` has its checked head
-   [reviewed](developing.md), and what matters goes to Denden's own fixer
-   and not to a session. *Built with Claude too:* a [second opinion](design.md#reviews) on
-   the same head, as a question of its own that knows nothing of the writing. The worker
-   that writes also answers it, so it is Claude's word on a change that Claude wrote, and
-   the independent one is Codex's.
+3. **Review joins the loop.** [Built](developing.md) with a review and a
+   [second opinion](design.md#reviews) on the same material. Repairs can
+   change who wrote the patch. Require [evidence of independence](v2.md#ready)
+   before generalizing the two roles.
 4. **First known cases:** small changes with a known fault, and good ones that
    should attract no finding that matters. The first pair is made from a defect
    that v1 really had, with a needless part added. Cases are built on a base from
@@ -573,7 +672,8 @@ limit on a real large change:
 that is [ready](v2.md#ready) for my decision.
 
 **Result:** the [loop](v2.md#the-loop) reviews each checked head and fixes what
-matters. A second provider reviews. Denden describes the pull request
+matters. The [review policy](v2.md#ready) determines the required
+independence. Denden describes the pull request
 from recorded facts, and brings it up to a moved `main`, which is
 [*built*](developing.md). The rounds show on the
 task page and in the world. The known cases grow from real findings.
@@ -630,8 +730,10 @@ Codex](design.md#first-model-provider), which stops at a ceiling of the plan.
   number of rounds nor the decision, and a later round cannot raise the limit.
 - Codex passes the same conformance tests as Claude, including scripted hostile
   answers. A combined list that drops a finding is refused.
-- A change of documents with a required review missing is not ready. So is a change
-  when only the writer's provider can answer.
+- A change of documents with a required review missing is not ready. When
+  diversity is required, the writer's provider alone cannot satisfy it.
+  Test mixed authorship, an unknown writer, a stale head and a false
+  claim of independent reasoning.
 - `main` moves during one request, and a new checked and reviewed head results. A
   conflict goes to the fixer.
 - Between five real requests and their ready pull requests, people only answer
@@ -652,39 +754,64 @@ for now.
 *Built:* a change of Denden's own that only I may approve
 [waits for my signed yes](design.md#the-owners-approval) and then lands. I
 [decided](decisions.md#who-decides) that this may happen while proofs below are open, and my
-public key is in the standards. The first such change is a small one to a document, and whoever
-lands changes by hand reads its patch before I sign.
+public key is in the standards. The first such change is a small one to a document, and the
+coordinator reads its patch before I sign. The rollout below still holds for the rest: for
+landing by the stricter version, and for moving the coordinator's part to Denden.
 
-**Result:** [approvals](v2.md#approvals-only-i-can-make),
-[one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
-[copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
-anything, and [Den upgrading itself](v2.md#upgrading-den). `LandChange` is tried in
-a throwaway repository first. The milestone is done when these proofs pass and reviews by hand
-[have ended](#when-reviews-by-hand-end).
+**Result.** Use [signed approvals](v2.md#approvals-only-i-can-make),
+[one landing path](v2.md#submitting) for `submit.sh` and `LandChange`,
+a verified [off-machine copy](v2.md#backup-away-from-the-machine) of each
+approval before landing, and [safe upgrades](v2.md#upgrading-den).
 
-None of this holds up ordinary changes. They have no approval that a copy off the machine
-would have to keep, two reviewers stand in for the reviews by hand, and their first
-landing is watched. A trial elsewhere would need a second Den, because a publisher serves
-one repository.
+**Rollout for protected changes**
 
-*Proof of approval,* where *tested* means with a simulated passkey, and what has no mark is open:
+1. Use a separate instance and throwaway repository to rehearse the
+   proofs below, including a change to the submitter itself and recovery
+   after a lost answer. On Den test signing and verification without
+   enabling protected landing. Run the proposed checks beside today's.
+   Confirm that both paths refuse a missing, stale or unreachable approval
+   copy. Tighten independence after review on the same head. Require a new
+   resolution, the additional judgment and fresh consent. Keep the old
+   evidence, but refuse the old plan.
+2. Keep [today's coordinator](../AGENTS.md#delivery) responsible until
+   the rehearsals pass and [reviews by hand may end](#when-reviews-by-hand-end).
+   The owner decides that transition. With the owner's explicit approval,
+   the coordinator lands the reviewed standards and delivery rules under
+   the existing process. No change can enable its own landing.
+3. Verify the first two real signed landings on Den, in order, with a way
+   to stop them. Compare the approved, checked, landed and running commits.
+   Stop on a mismatch. Only the live evidence closes the rollout. Keep
+   rehearsals and supervised trials separate from the proof run.
+
+Ordinary changes continue under their current rules. The review
+exception for ordinary work needs its own checked activation and live
+proof. It grants no authority over protected work.
+
+*Proof of approval:*
 
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
-  unknown or replaced key. *Tested.*
-- A second open question for a head is refused.
-- **Landing refused:** no approval; another change (the same change on a newer `main` is
-  checked and reviewed again, and keeps its approval); a blocking finding not
-  judged wrong; no pull request; a failed check; a moved `main`; and an unsigned change that
-  removes these checks. *Tested.*
-- Landing is also refused without a copy off the machine, and on a second attempt after a
-  recorded one that names another approval.
+  unknown or replaced key. *Tested,* with a simulated passkey, but for a second open question
+  for a head, which is also to be refused.
+- **Landing refused** for missing or mismatched approval, unresolved
+  blocking findings, no pull request, a failed check, moved `main`, missing
+  off-machine copy, a conflicting approval in the same decision round
+  or an unsigned change to these guards. Exercise [today's patch approval](design.md#the-owners-approval)
+  separately from the [proposed head-bound decision](v2.md#approvals-only-i-can-make).
+  Both require fresh checks and reviews on a new head. The stricter version
+  also needs a fresh signature. Refuse a stale tab after deferral or a key
+  revoked between admission and landing.
 - I sign at Den's own address, and the change lands.
+- Move `main` after posting approval A but before pushing. Confirm the
+  push failed. On that pull request update the head, check and review
+  again, then obtain B in a new round. Keep A visible as superseded.
+  Refuse a delayed retry of A. Only B may land, and only once.
 - A change made by hand is reviewed, approved, and landed. So is a change to
   `submit.sh` itself, and `main` moves to exactly the approved commit.
 - The approval verifies on another computer with Den switched off.
 - I answer *fix* and the review is cancelled at once. Nothing can land from that.
-- A change with several rounds needs one signature.
+- A change with several repair rounds before its final decision needs
+  only one signature on the final evidence.
 
 *Proof of landing and upkeep:*
 
@@ -740,6 +867,27 @@ These are directions. The retrospective before each decides its contents and ord
 and I can start one early by writing down the evidence. Each should hand a real
 duty over to Denden. Everything further away is in [ideas](ideas.md).
 
+### Experiments After Bootstrap
+
+Use Denden to improve Denden. **Candidates only.** A new feature still
+needs an approved proposal. Try these in dependency order. Promote one through the usual
+[planning decision](#who-decides-what-is-built) only when a recorded cost
+or failure justifies it. Run each as an independently reversible change.
+Keep the ordinary path as the comparison and the way back.
+
+| Question | Smallest comparison and reason to stop |
+| --- | --- |
+| Which estimate would change a choice? | Compare forecast and settlement on real repairs. Refine the provider, policy, material and accounting contracts where a decision was wrong. Keep components together unless independent recovery, trust or load requires separation. |
+| Would less material or a different task size help? | Replay [#77](retrospective-first-landings.md#what-went-well) at each pinned base and head. Compare one writer with a diagnosis and a fresh writer, then bounded lookup with a stable working set. Hold checks and rights fixed. Reject a saving that drops required evidence or overwrites an intervening edit. |
+| What can two reviews [share](v2.md#what-two-tasks-can-share)? | Count View hits first, then measure assembly and transfer of identical passages, then reported prefix reuse. Compare cold starts, isolated branches and only where permitted sequential use. Evict all warm state and revoke access mid-run. Stop on leakage or a weaker review. |
+| Can a [joint offer](v2.md#a-joint-offer) outperform independent work? | Start with read-only siblings and compare independent calls to one partial batch. Include planning, lost leases, cancellation and shared charges. Reject an unexplained result or a duplicated charge. |
+| Is [bounded search](v2.md#a-joint-offer) worth its cost? | Compare one whole offer and ordinary dispatch with limited partitions on the same workloads. Expire an offer before admission. Keep the simpler policy unless savings survive replanning, capacity loss and waiting. |
+| Can Den [tune its choices](v2.md#learning-which-offer-to-take)? | Compare a deterministic baseline with an assessment by a program or model. Charge for assessment, hold back unseen cases and watch later repairs. Roll back a regression. Consider local inference, device placement or saved inference state only when supported and measurable. |
+
+A general planner, automatic batching of arbitrary tasks, a complete policy
+language, auctions and a fleet of services can wait. No experiment is a
+condition for running the development loop.
+
 ### V3: Several Changes At Once
 
 - **Needs:** V2. Named callers with separate permissions, timers and notifications,
@@ -773,6 +921,7 @@ changes as experiments that can be undone. Rules, limits, and approvals stay min
 - **Needs:** comparisons before and after a change, on the known cases, and work
   that gives way to anything more urgent. It does not need V4.
 - **Starts when** Den holds enough history to judge one proposed improvement.
+  Use the [comparison and rollback rules](v2.md#learning-which-offer-to-take).
 - **Ends when** one change that Denden proposed is measured, and kept or undone.
 
 ### V6: Reach

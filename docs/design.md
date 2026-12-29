@@ -60,6 +60,14 @@ useful before the next one exists.
 
 These are code boundaries. They do not have to be separate services.
 
+There are already two kinds of choice in a [development request](developing.md).
+The steps of `DevelopChange` say when a patch needs checking or repair.
+The [scheduler](#choosing-an-implementation) chooses between registered
+writers for a ready task. The [model interface](#first-model-provider)
+passes a question with an answer schema and records reported usage.
+The distinction between required work and the attempt that performs it
+is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work).
+
 ## Knowledge
 
 - An item keeps its identity while its versions accumulate. Old versions are
@@ -332,12 +340,12 @@ view, if there was one.
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
-- **Authority.** Current workers cannot change repositories. Model implementations
-  see only allow-listed files at pinned commits, in the work that a check plans.
-  Whoever can reach the API can also submit a comparison of other text, so it is
-  published only on the local machine. The exact text sent is not
-  stored, but can be made again from the task's pinned input and the version of
-  the implementation, which both are.
+- **Authority.** Only the [publisher](#publishing) has Denden's GitHub
+  write credential. A [writer](developing.md) returns a patch. In the
+  drift check, model implementations see only the selected material.
+  Whoever can reach the API can also submit a comparison of other text.
+  The comparison prompt can be reconstructed from the task's pinned input
+  and implementation version. Keep [access to Den](hosting.md) restricted.
   Denden allows only repositories that are already public.
 - **Files of a repository.** `internal/workspace`, which [writing](developing.md)
   and [publishing](#publishing) use, fetches
