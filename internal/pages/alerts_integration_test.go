@@ -277,7 +277,8 @@ func TestATapOpensItsOwnDecisionAndAnswersNothing(t *testing.T) {
 		tab.Wait(tap)
 		tab.Wait(`window.opened.length === 2`)
 
-		browser.Eval[any](tab, `location.href = "`+way+`"`)
+		// In a tab of its own, because a wait can fail while its page is replaced.
+		tab = browser.Open(t, d.URL+way)
 		shows := `!!document.querySelector('form [value="yes"]')`
 		if resolved {
 			shows = `!!document.querySelector(".said") && !document.querySelector("form")`
