@@ -79,12 +79,11 @@ keeps the two apart, in this order:
 
 1. **Codex could not add a file.** *Built, and not used on Den yet.* It may add
    files where the request may write, under the rules that already hold for Claude's.
-2. **Codex cannot look around.** It sees the files that the request names, the tests beside
-   them, and the names that their packages declare. With that it wrote #138 and #142, which
-   landed by themselves on 29 December 2026. Both change tests, and #142 also a document. It
-   has not written a change to the program from the start yet: it handed those back to Claude,
-   most recently because it needed code of another package. So it keeps
-   answering without tools, but one answer may be to ask for more: a search, or files by
+2. **Codex cannot look around.** It sees the files that the request names and [some of what is
+   beside them](developing.md). With that it wrote #138 and #142, which landed by themselves
+   on 29 December 2026. Both change tests, and #142 also a document. It has not written a
+   change to the program from the start yet: it reported what it lacked, most recently code of
+   another package, and the scheduler gave the task to Claude. So it keeps answering without tools, but one answer may be to ask for more: a search, or files by
    name, a bounded number of times and within the cap. The lookup is a task of its own, done
    by a program, and so is the next question. No worker runs that loop inside itself.
 3. **The scheduler did not weigh what is left of each plan.** *In use on Den for writing:* it
@@ -131,7 +130,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 16 | Carries a new decision to all the work that it affects | Recording a decision lists the unfinished requests it bears on, and the planner settles each | Open. After 1 and 13 |
 | 17 | Corrects what was believed or reported wrongly | A claim keeps its evidence. A review that refutes it changes the document, and tells whoever was told | Open. With 14 |
 | 18 | Finds out what the repository does not say, by looking it up, measuring, or trying the real program | Tasks of their own: one looks something up and keeps the source, one runs a named measurement in isolation. No writer gets a network | Open |
-| 19 | Fits together changes that conflict | A change that does not fit a `main` that moved goes to the fixer, instead of to a person | Partly there: one that still fits is brought up to date, also when its first check failed on an old base |
+| 19 | Fits together changes that conflict | A change that does not fit a `main` that moved goes to the fixer, instead of to a person | Partly there: one that still fits is brought up to date |
 | 20 | Looks at a change as it will run: how the server starts it, and what a page looks like | Reviewers get the files of the deployment for changes that need them. A check draws the changed pages, and a model looks at them | Open. In #114 this found an alert that a trial copy would have sent |
 | 21 | Makes sure that something works on Den after its release, not only that it landed | Each request says what will show that it works, and a check after the release looks for that | Open. With 7 |
 | 22 | Prepares what only I can do | One list in Den: each entry with its current steps, its date if it has one, and what waits for it. A program checks it once it is done | Open. With 8 |
