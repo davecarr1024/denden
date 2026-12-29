@@ -18,7 +18,7 @@ import (
 
 // guardedCode are the directories that hold these rules, publishing, and who may ask.
 // A request has to name a file there to change it.
-var guardedCode = []string{"internal/workspace/", "internal/publish/", "internal/github/", "internal/ask/", "internal/approval/"}
+var guardedCode = []string{"internal/workspace/", "internal/publish/", "internal/github/", "internal/ask/", "internal/approval/", "internal/passkey/"}
 
 // Guarded returns the folders of guardedCode, to tell a writer of them.
 func Guarded() []string { return slices.Clone(guardedCode) }

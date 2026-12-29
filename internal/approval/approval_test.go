@@ -1,23 +1,30 @@
 package approval_test
 
 import (
+	"encoding/base64"
 	"os"
 	"strings"
 	"testing"
 
 	"github.com/davecarr1024/denden/internal/approval"
+	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
 )
 
 func TestWhatHoldsStandards(t *testing.T) {
 	t.Parallel()
 	const good = `{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule", "files": ["docs/"]}]}`
+	key := base64.StdEncoding.EncodeToString(passkeytest.New(t).Public())
 	for text, want := range map[string]bool{
 		good:                            true,
 		`{"landing": {"by": "person"}}`: true,
 		`{"landing": {"by": "robot"}}`:  false,
 		`{"land": {}}`:                  false,
 		`{}`:                            false,
-		strings.Replace(good, "None", strings.Repeat("x", 201), 1): false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["` + key + `"]}}`:  true,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["bm9uZQ=="]}}`:     false,
+		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example/", "keys": ["` + key + `"]}}`: false,
+		`{"landing": {"by": "denden"}, "owner": {"keys": ["` + key + `"]}}`:                                   false,
+		strings.Replace(good, "None", strings.Repeat("x", 201), 1):                                            false,
 		"":          false,
 		good + good: false,
 		strings.Replace(good, `"step": "rule"`, `"step": "person", "step": "rule"`, 1):      false,
@@ -41,6 +48,7 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 		t.Fatal("the standards are not valid")
 	}
 	const (
+		owner  = "it says who has to approve what"
 		rules  = "it holds the rules of approval, or what enforces them"
 		unseen = "a mistake in it could pass unseen, or last"
 	)
@@ -56,8 +64,8 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 		// Whatever the standards say, these stay.
 		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen},
 		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen},
-		".denden/project.json":           {Step: approval.Person, Why: rules},
-		"internal/approval/approval.go":  {Step: approval.Person, Why: rules},
+		".denden/project.json":           {Step: approval.Owner, Why: owner},
+		"internal/approval/approval.go":  {Step: approval.Owner, Why: owner},
 		"internal/publish/land.go":       {Step: approval.Person, Why: rules},
 		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending"},
 		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
@@ -75,8 +83,9 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 	t.Parallel()
 	open := approval.Standards{Policies: []approval.Policy{{Effect: "all", Step: "rule"}}}
 	floor := map[approval.Step][]string{
+		approval.Owner: {".denden/", "docs/decisions.md", "internal/approval/"},
 		approval.Person: {
-			".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "docs/decisions.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/approval/",
+			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js",
 			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
 			"internal/model/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
@@ -85,7 +94,7 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 		},
 		approval.StrongerModel: {
 			"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md", "internal/knowledge/",
-			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/static/live.js", "internal/testkit/", "internal/value/",
+			"internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/live.js", "internal/pages/static/world.css", "internal/testkit/", "internal/value/",
 		},
 	}
 	for want, paths := range floor {
@@ -125,7 +134,7 @@ func TestThisProjectsStandards(t *testing.T) {
 	for name, want := range map[string]approval.Step{
 		"docs/watching.md": approval.Rule, "internal/pages/pages.go": approval.Rule, "internal/develop/develop.go": approval.Rule,
 		"internal/view/service.go": approval.Model, "internal/knowledge/service.go": approval.StrongerModel,
-		"docs/roadmap.md": approval.StrongerModel, "internal/app/app.go": approval.Person, "internal/new/a.go": approval.Person,
+		"docs/roadmap.md": approval.StrongerModel, "docs/decisions.md": approval.Owner, "internal/app/app.go": approval.Person, "internal/new/a.go": approval.Person,
 	} {
 		if got := s.ForFile(name); got.Step != want {
 			t.Errorf("a change to %s needs a %s, want a %s", name, got.Step, want)

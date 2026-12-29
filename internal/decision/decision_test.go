@@ -1,13 +1,16 @@
 package decision_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
 )
 
 func TestAResponseSaysOneThing(t *testing.T) {
@@ -36,6 +39,49 @@ func TestAResponseSaysOneThing(t *testing.T) {
 		_, err = decision.Decide.CheckOutput(brief, value)
 		if (err == nil) != (test.wrong == "") || err != nil && !strings.Contains(err.Error(), test.wrong) {
 			t.Errorf("%v gave %v, want %q", test.response, err, test.wrong)
+		}
+	}
+}
+
+func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
+	t.Parallel()
+	key := passkeytest.New(t)
+	question := &decisionv1.ApproveRequest{
+		Brief: &decisionv1.Brief{Title: "Go\u202eon", Summary: "All of it.", Options: []*decisionv1.Option{{Key: "yes"}, {Key: "no"}}},
+		Owner: &decisionv1.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}},
+	}
+	if got := decision.Statement(question); !strings.HasPrefix(got, "Yes to: Go\uFFFDon\nAll of it.\nThe whole question: ") {
+		t.Errorf("the statement is %q", got)
+	}
+	another := proto.CloneOf(question)
+	another.Subject = &decisionv1.Subject{Digest: []byte("other")}
+	yes := key.Yes(question)
+	said := func(r *decisionv1.Response) *decisionv1.Approval { return &decisionv1.Approval{Response: r} }
+	for name, test := range map[string]struct {
+		approval *decisionv1.Approval
+		wrong    string
+	}{
+		"a signed yes":     {yes, ""},
+		"an unsigned yes":  {said(yes.Response), "needs the owner's passkey"},
+		"to another":       {key.Yes(another), "something else was signed"},
+		"by someone else":  {passkeytest.New(t).Yes(question), "none of the owner's passkeys"},
+		"with a condition": {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "yes", Text: "if"}, Signature: yes.Signature}, "exactly what was asked"},
+		"no":               {said(&decisionv1.Response{Choice: "no", Text: "never"}), ""},
+		"a signed no":      {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "no"}, Signature: yes.Signature}, "only a yes is signed"},
+		"words":            {said(&decisionv1.Response{Text: "Rather blue."}), ""},
+		"later":            {said(&decisionv1.Response{Defer: true}), ""},
+		"tell more":        {said(&decisionv1.Response{TellMore: true}), "on the page"},
+		"nothing":          {said(nil), "says nothing"},
+		"an empty answer":  {said(&decisionv1.Response{}), "says nothing"},
+	} {
+		in, inErr := anypb.New(question)
+		out, outErr := anypb.New(test.approval)
+		if err := errors.Join(inErr, outErr); err != nil {
+			t.Fatal(err)
+		}
+		_, err := decision.Approve.CheckOutput(in, out)
+		if (err == nil) != (test.wrong == "") || err != nil && !strings.Contains(err.Error(), test.wrong) {
+			t.Errorf("%s gave %v, want %q", name, err, test.wrong)
 		}
 	}
 }
