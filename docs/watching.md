@@ -13,8 +13,12 @@ Whatever glows or moves on them stands for something recorded.
   options, *Not now*, *Tell me more*, and a text. *Not now* puts it at the end of the list.
   With scripts on, a changed page cannot replace a draft. If sending or the
   redirect fails, the answer stays in the form on this tab. Check the decision
-  in the new tab offered before trying again. Closing or reloading the draft
-  tab can lose it. Nothing saves a copy to browser storage.
+  in the new tab offered before trying again.
+  With scripts on, the text typed there, and nothing else, is also kept in the tab's session
+  storage, under its decision. It comes back if the tab shows that decision again with an
+  empty text field, such as after a reload, and it is never sent by itself. It is forgotten
+  once the answer is confirmed, or once the tab sees that the decision no longer waits.
+  Closing the tab, or a browser that refuses storage, can still lose it.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
