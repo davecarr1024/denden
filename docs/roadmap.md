@@ -13,7 +13,17 @@ retrospectives so far.
 development session.** I set priorities, answer questions and approve what
 needs my decision. Denden must be able to take over from there, including
 planning, repair, review, delivery, documentation and recovery. This remains
-open. Two things matter equally.
+open.
+
+**What the sessions had to do to get here defines what is required.** Everything that they
+did to build Denden, up to that point, has to be something that Denden does. That is more
+than writing changes. It is also what keeps a project on track: checking its invariants,
+keeping its rules and its design in Knowledge, reviewing the design and whether the work
+still fits the goal, holding retrospectives, and improving the plan from what they find.
+[The table below](#what-sessions-still-do) lists what is left, and the history of this
+repository is the test that nothing is missing from it.
+
+Two things matter equally.
 
 1. **Doing the work.** Follow every request over a declared period spanning
    multiple releases and ordinary interruptions. Include failures, abandoned
@@ -36,6 +46,35 @@ For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
 
+### Claude And Codex Are Interchangeable
+
+This comes first, because every other step is paid from these two plans. Any task that one of
+them does, the other can do. The [scheduler chooses](design.md#choosing-an-implementation) from
+how much of each plan is left under its ceiling and when it resets. Today the ChatGPT plan has
+far more room, so Codex should get most of the work. When a plan runs out, work falls back to
+the other instead of stopping, by the [rules for fallbacks](v2.md#falling-back). What still
+keeps the two apart, in this order:
+
+1. **Codex cannot add a file.** So it cannot add a test where none is, which nearly all of
+   Denden's recent changes did. It may add files where the request may write, under the rules
+   that already hold for Claude's.
+2. **Codex cannot look around.** It sees only files that the request names, whole. It keeps
+   answering without tools, but one answer may be to ask for more: a search, or files by
+   name, a bounded number of times and within the cap. The lookup is a task of its own, done
+   by a program, and so is the next question. No worker runs that loop inside itself.
+3. **The scheduler does not weigh what is left of each plan.** With equal bids it prefers
+   Claude. It should compare the readings of both plans, and record why it chose.
+4. **Only Codex drafts proposals,** and only the worker's setting says who reviews. Every
+   contract that asks a model gets an implementation of both.
+5. **Two providers review each change,** so one that is used up holds up landing. For an
+   [ordinary change](design.md#landing-ordinary-changes), a second and independent review by
+   Codex may stand in while Claude is out. Every other change waits for both.
+
+*Proof:* the same set of past requests is given to each of them alone, and the share that ends
+in a passed check is close. Then one real request is refused by the plan of the first and
+finished by the other, and its task shows both attempts and why each was chosen. An ordinary
+change lands while Claude is out, and its record names the review that stood in.
+
 ### What Sessions Still Do
 
 This is what is left to build, in the order of how much each part takes off a session:
@@ -50,13 +89,58 @@ This is what is left to build, in the order of how much each part takes off a se
 | 6 | Keeps this plan and the design true after a change lands | The change itself, since 2 can then land those files, or a request of its own | After 2 |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
 | 8 | Tells me what happened and what needs me | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
-| 9 | Writes the [retrospectives](#finishing-a-milestone) | A request of its own, from the records of the requests | Open |
+| 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
+| 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which | Open. It needs 1 |
+| 12 | Changes what no request can open today: `scripts/`, `internal/testkit/`, the workflow, `compose.yaml`, and the README | The same writers. A request may open such a file, and [the approval path](v2.md#settling-a-decision) decides about it like any other | After 2 |
+| 13 | Knows what was decided and learned, and why | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | Documents and one invariant are stored. Decisions and lessons are not |
+| 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the invariants, the design, and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is open |
 
 Rows 1 to 4 turn this plan into a stream of work without a session. The rest makes each
 request smoother. A session that has to do something for Denden says which row it was, in the
 pull request. If it fits none, the table gets a new row. So the comparison above finds its
 interventions already sorted.
+
+**Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
+Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
+taken out again. What only a later step needs comes with that step. What the next step would
+replace is not built.
+
+**Every step keeps the two planes apart.** Workers stay small, atomic, and interchangeable.
+What runs next, who runs it, and what happens when a plan is used up is said by contracts and
+decided by the scheduler, [never by a worker](v2.md#falling-back).
+
+### The Proof Run
+
+The goal is shown by a stretch in which no session does anything for Denden. It starts when all
+of this is true:
+
+- Rows 1 to 4, 6 to 9, and 12 to 14 are in use on Den, and each has done its job at least once on real
+  work, with the record to show it.
+- Work goes on when either plan is used up.
+- An upgrade that fails goes back by itself, and Den says so.
+- I can stop all of it from my phone, and spending stays inside its limits without a session.
+- The sessions have handed over: nothing that they know and Denden needs is only with them.
+
+It lasts seven days and at least five releases, with one planned failure among them, such as a
+worker that is stopped or a version that does not start. I may ask, answer, and approve. The
+sessions may look, and write down what they see. Whatever a session has to do is noted with its
+row, is repaired as a missing feature, and starts the seven days again.
+
+*Measured from Denden's own records,* for every request in that time, also the dropped ones:
+
+| Measure | Reached when |
+| --- | --- |
+| What a session did | Nothing |
+| Requests that ended well, of all that began | Reported. No request waits without a reason that Den shows |
+| Work that Denden chose, of all that landed | More than half |
+| Kinds of work, against [the history](#the-goal) | Also protected files, a migration, and a repair of Denden itself |
+| How often I was asked, and how often without need | Reported |
+| Use of both plans for each accepted change | Reported, beside that of the five landings |
+| Promises to me that were missed | Within their budget, and no answer lost |
+
+Seven days and five releases are a first guess. The retrospective after the run says whether
+they were enough.
 
 ### Den Stays Reachable
 
