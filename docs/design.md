@@ -679,7 +679,7 @@ and hands off to the last.
    with its message and patch; the difference between the two trees; in full, as
    they are at the head, the files that differ or that some commit touched, also
    if the change as a whole does not keep that; and `AGENTS.md`, `CLAUDE.md`,
-   this design, and the documents on [developing](developing.md) and
+   the [decisions](decisions.md), this design, and the documents on [developing](developing.md) and
    [watching](watching.md) as they are at the base, so that a change cannot relax
    the rules of its own review. Files that the head does not have, and generated and binary
    files, are named but not shown in full. A change that does not fit in a stored
