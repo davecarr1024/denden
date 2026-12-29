@@ -30,6 +30,8 @@
 <div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}<button name="say" value="more">Tell me more</button><button name="say" value="defer">Not now</button></div>
 <div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="Or say it in your own words"></textarea><button name="say" value="text">Send</button></div>
 <p class="why">What you write can become public on GitHub.</p>
+<div id="send-status" role="status"></div>
+<a id="check-answer" href="{{decisionlink .Task.Id}}" target="_blank" rel="noopener" hidden>Check the decision in a new tab</a>
 </form>{{end}}
 </article>
 {{end}}

@@ -54,6 +54,56 @@ function replace(html) {
   (same()[index] ?? same()[0])?.focus({ preventScroll: true });
 }
 
+// The answer may have reached Den even if the redirect failed. Leave the
+// form in the page until success is confirmed. Only a person retries a POST.
+let sending = false;
+
+function keepDraft() {
+  const form = main.querySelector('form[action="/decide"]');
+  if (!form) return false;
+  const text = form.elements.namedItem("text");
+  const check = form.querySelector("#check-answer");
+  if (!sending && !text.value && !form.contains(document.activeElement) && (!check || check.hidden)) return false;
+  if (check && check.hidden && !sending) {
+    form.querySelector("#send-status").textContent = "This page changed. Check the decision before sending.";
+    check.hidden = false;
+  }
+  return true;
+}
+
+main.addEventListener("submit", async (event) => {
+  const form = event.target;
+  const status = form.querySelector("#send-status");
+  if (!form.matches('form[action="/decide"]') || !status || !event.submitter) return;
+  event.preventDefault();
+  if (sending) return;
+  const body = new URLSearchParams(new FormData(form));
+  body.append(event.submitter.name, event.submitter.value);
+  const check = form.querySelector("#check-answer");
+  const controls = form.querySelectorAll("button, textarea");
+  sending = true;
+  controls.forEach((control) => control.disabled = true);
+  check.hidden = true;
+  status.textContent = "Sending…";
+  let problem = "";
+  try {
+    const answer = await fetch(form.action, {
+      method: "POST", mode: "same-origin", body, signal: AbortSignal.timeout(15000),
+    });
+    if (answer.ok && answer.redirected && new URL(answer.url).pathname === "/for-you") {
+      location.assign("/for-you");
+      return;
+    }
+    if (!answer.ok) problem = " (HTTP " + answer.status + ")";
+  } catch {
+    // A timeout and a lost reply are both uncertain.
+  }
+  sending = false;
+  controls.forEach((control) => control.disabled = false);
+  status.textContent = "Could not confirm your answer" + problem + ". Check the decision before trying again.";
+  check.hidden = false;
+});
+
 async function refresh() {
   clearTimeout(timer);
   checkAge();
@@ -64,7 +114,7 @@ async function refresh() {
   let pause = interval;
   try {
     const answer = await fetch(location.href, { signal: AbortSignal.timeout(patience) });
-    if (answer.status >= 500) throw new Error(answer.statusText);
+    if (!answer.ok) throw new Error(answer.statusText);
     const next = new DOMParser().parseFromString(await answer.text(), "text/html");
     if (Date.now() - asked > patience || hidings !== before) {
       // The computer slept, or the page was hidden, since this was asked.
@@ -72,12 +122,17 @@ async function refresh() {
       pause = 0;
     } else {
       const html = next.querySelector("main").innerHTML;
-      if (html !== shown) replace(html);
-      document.title = title = next.title;
-      document.getElementById("read").innerHTML = next.getElementById("read").innerHTML;
-      localize();
-      current = asked;
-      old(false);
+      const read = next.getElementById("read").innerHTML;
+      if (html !== shown && keepDraft()) {
+        old(true);
+      } else {
+        if (html !== shown) replace(html);
+        document.title = title = next.title;
+        document.getElementById("read").innerHTML = read;
+        localize();
+        current = asked;
+        old(false);
+      }
     }
   } catch {
     old(true);

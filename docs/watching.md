@@ -11,6 +11,10 @@ Whatever glows or moves on them stands for something recorded.
   [brief](design.md#decisions) has a page made for a phone: the facts at a glance, a
   picture of the stages, the rest to be opened, links, and the ways to respond, which are its
   options, *Not now*, *Tell me more*, and a text. *Not now* puts it at the end of the list.
+  With scripts on, a changed page cannot replace a draft. If sending or the
+  redirect fails, the answer stays in the form on this tab. Check the decision
+  in the new tab offered before trying again. Closing or reloading the draft
+  tab can lose it. Nothing saves a copy to browser storage.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that

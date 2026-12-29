@@ -849,8 +849,9 @@ or answer in a person's name. Only the two reviews and the check would see that.
 
 - **What was seen is what is decided.** The form names a task, whose question never
   changes. Another version of a proposal is another task.
-- **Once.** A task takes one answer. A second click, or a repeated form after a lost
-  reply, is refused and starts nothing.
+- **Once.** A task takes one answer. Repeating it starts nothing. The page
+  sends only on a person's instruction and [keeps the form](watching.md)
+  when it cannot confirm the redirect after a decision.
 - **Not from another website.** The server takes the form only if the browser says that
   a page of the same origin sent it. Browsers say so only over https, as on Den, and on
   the machine itself, so the form does not work elsewhere.
