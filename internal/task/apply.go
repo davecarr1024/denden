@@ -98,7 +98,7 @@ func (s *step) postpone(task *taskv1.Task, delay time.Duration, waitingFor, why 
 	s.move(task, taskv1.State_STATE_READY, "%s", why)
 	task.NotBefore, task.WaitingFor = timestamppb.New(s.env.Now.Add(delay)), waitingFor
 	if latest := latestRetry(task); latest != nil &&
-		(task.Attempts[len(task.Attempts)-1].PlanRetryAt != nil || latest.PlanRetryAt.AsTime().After(task.NotBefore.AsTime())) {
+		task.Attempts[len(task.Attempts)-1].PlanRetryAt != nil {
 		task.NotBefore, task.WaitingFor = timestamppb.New(latest.PlanRetryAt.AsTime()), latest.Explanation
 	}
 }

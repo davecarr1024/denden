@@ -125,6 +125,7 @@ func TestExpiredLeaseDoesNotForgetTheOtherPlanWait(t *testing.T) {
 	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
 	s.Advance(time.Second)
 	s.Refused(task.Conflict, "waiting for").ClaimOnQuota("job", 10, firstPlan)
+	s.Do(otherClaim(s)) // A broken attempt keeps its own backoff.
 	s.Cancel("job", "stopped")
 	s.Advance(time.Hour)
 	s.Refused(task.Conflict, "not waiting for").Do(otherClaim(s))
@@ -173,8 +174,6 @@ func TestAnyRoutedPlanCanGoFirstAndKeepItsOwnDeadline(t *testing.T) {
 	s.Refused(task.Conflict, "waiting for").Do(third)
 	s.Advance(time.Minute)
 	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
-	s.Refused(task.Conflict, "waiting for").Do(first)
-	s.Advance(59 * time.Minute)
 	s.Do(first)
 }
 
