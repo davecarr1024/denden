@@ -651,22 +651,19 @@ for now.
 
 *Built:* a change of Denden's own that only I may approve
 [waits for my signed yes](design.md#the-owners-approval) and then lands. My public key is in
-the standards since 2026-12-29, because I want this path to work from end to end before the
-[next part](decisions.md#the-goal) begins. So a change can land with my yes while some of the
-proofs below are missing, and the first one is watched. Still open are:
+the standards since 2026-12-29. I [decided](decisions.md#who-decides) that such changes may land
+while proofs below are open. The first one is watched.
 
-- a trial in a throwaway repository, and verification on another computer;
-- a copy off the machine, and an approval in it that verifies;
-- a change made by hand that lands this way, and one to `submit.sh`;
-- the known cases that [end reviews by hand](#when-reviews-by-hand-end). Until then every other
-  change that is not ordinary is still read and landed by hand.
+Shown so far, in tests with a simulated passkey: the refused answers, but for an unknown list of
+findings and a second open question; the refused landings, but for the copy off the machine; and
+one signature for a change that `main` moved under. Everything else below is open.
 
 **Result:** [approvals](v2.md#approvals-only-i-can-make),
 [one landing path](v2.md#submitting) for `submit.sh` and `LandChange`, a
 [copy off the machine](v2.md#backup-away-from-the-machine) before Denden lands
 anything, and [Den upgrading itself](v2.md#upgrading-den). `LandChange` is tried in
-a throwaway repository first, and counts as proven here only when these proofs pass
-and reviews by hand [have ended](#when-reviews-by-hand-end).
+a throwaway repository first, and may land such changes here only when these proofs pass
+and reviews by hand [have ended](#when-reviews-by-hand-end), except with my signed yes.
 
 None of this holds up ordinary changes. They have no approval that a copy off the machine
 would have to keep, two reviewers stand in for the reviews by hand, and their first
