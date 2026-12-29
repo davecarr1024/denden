@@ -93,7 +93,7 @@ func TestAQuestionProducesACompletePatchEvenForARepair(t *testing.T) {
 		t.Errorf("unchanged repair = %v, %v", got, err)
 	}
 	a.answer = `{"title":"No edit","explanation":"I need another file.","edits":null}`
-	if reason := postponed(t, w, develop.FixChange, in, 25); !strings.Contains(reason, "full repository") {
+	if reason := postponed(t, w, develop.FixChange, in, 25); !strings.Contains(reason, "full repository; the writer that answers says: I need another file.") {
 		t.Errorf("wait = %q", reason)
 	}
 	a.answer = replacement

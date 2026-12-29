@@ -66,7 +66,7 @@ repair, and the agent guide, README, decisions, design and roadmap where present
 the earlier patch, check log and findings. At most 32 named files fit, and the question
 and answer each have a limit of 512 KiB. A named file that does not fit defers the
 attempt without asking a model. An answer reporting insufficient material also defers it,
-keeping the reported cost. A repair with nothing to fix can return the incoming patch.
+keeping the reported cost and what the writer said was missing. A repair with nothing to fix can return the incoming patch.
 
 It can replace the files that the request, its permissions, or the patch name, and add new
 ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges

@@ -344,7 +344,12 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	}
 	if _, repair := facts["diff"]; edits == nil || !repair && len(edits) == 0 {
 		// The answer cost something. Keep its usage, and let the editor
-		// with the full repository try the same task when it can.
+		// with the full repository try the same task when it can. What it
+		// said is kept, to show why it could not do this one.
+		if w.Login == "" || !strings.Contains(answer.Explanation, w.Login) {
+			why := []rune(strings.Join(strings.Fields(answer.Explanation), " "))
+			unavailable.WaitingFor += "; the writer that answers says: " + string(why[:min(len(why), 600)])
+		}
 		return said{}, nil, unavailable
 	}
 	allow := rules.Allow
@@ -384,7 +389,7 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		return said{}, nil, bad
 	}
 	if list == nil {
-		return said{}, nil, nil
+		return answer.said, nil, nil
 	}
 	edits, unseen := map[string]string{}, false
 	for _, edit := range list {
