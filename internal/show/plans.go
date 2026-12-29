@@ -33,10 +33,16 @@ func Plans(listed *planv1.ListReadingsResponse) []PlanRow {
 			rows = append(rows, PlanRow{Plan: name, Window: "-", Used: "not known", Stops: "-", Resets: "-", Read: "never"})
 			continue
 		}
+		age := now.Sub(r.ReadAt.AsTime())
+		when := ago(age)
+		// The scheduler does not choose a writer by so old a reading.
+		if age > time.Hour {
+			when += ", too old to choose by"
+		}
 		for _, w := range r.Windows {
 			row := PlanRow{
 				Plan: name, Window: w.Name, Used: fmt.Sprintf("%d%%", w.UsedPercent), Stops: fmt.Sprintf("%d%%", r.StopPercent),
-				Resets: "not known", Read: ago(now.Sub(r.ReadAt.AsTime())),
+				Resets: "not known", Read: when,
 			}
 			if w.ResetsAt != nil {
 				if left := w.ResetsAt.AsTime().Sub(now); left > 0 {
