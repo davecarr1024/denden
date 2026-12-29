@@ -46,6 +46,8 @@ const usage = `A comment that asks for something starts with one of these lines:
 /denden propose -cap DOLLARS
   have a new feature proposed, about what the lines below it say, if there are any;
   what is approved in Den is then carried out
+/denden status
+  count unfinished tasks by state, including waits for quota
 /denden task ID
   show a task
 /denden cancel ID
@@ -183,6 +185,19 @@ func by(c github.Comment, me string) bool { return c.User.Type == "Bot" && c.Use
 // answer does what a request asks and says so, or why not. An error means that
 // nobody knows yet, so the request is looked at again.
 func (d Desk) answer(ctx context.Context, me string, r request) error {
+	// A status check has no task, even if a task happens to have the same key.
+	if len(r.words) > 0 && r.words[0] == "status" {
+		if len(r.words) != 1 || r.text != "" {
+			return d.say(ctx, me, outcome, r, usage)
+		}
+		list, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{
+			Progress: taskv1.Progress_PROGRESS_UNFINISHED, LastChangedFirst: true, Limit: statusLimit + 1,
+		}))
+		if err != nil {
+			return err
+		}
+		return d.say(ctx, me, outcome, r, statusText(list.Msg))
+	}
 	found, err := d.find(ctx, r.key())
 	if err != nil {
 		return err

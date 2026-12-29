@@ -769,9 +769,16 @@ Say here, in as many lines as it takes, what to change.
   between two full commit IDs.
 - `/denden propose -cap DOLLARS` has Denden [propose](#proposals) what to build next, or how
   to build what the lines below it wish for.
+- `/denden status` counts unfinished tasks across Den, children included, at the
+  database's time. It takes up to 200, starting with the requests that changed last,
+  and says when the count is partial. The public reply gives fixed labels, counts and times.
+  It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
+  time is the earliest any of the quota waits counted may end. A plan may still be full then.
+  No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-These are the commands of the [command line](#services), and it runs them. A line of
+Status reads the unfinished tasks directly. The other commands run through the
+[command line](#services). A line of
 three dashes ends the text, so that a signature can follow.
 
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
