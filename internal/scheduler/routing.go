@@ -58,26 +58,35 @@ func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 			return "", &task.Refusal{Kind: task.Conflict, Message: "another registered implementation is preferred"}
 		}
 	}
-	return why(s.routes[o.Contract], left), nil
+	return why(s.routes[o.Contract], o.Quota, left), nil
 }
 
-// why says what was known of the plans when one was chosen.
-func why(routes []string, left map[string]int32) string {
-	said := make([]string, len(routes))
-	for i, plan := range routes {
-		if room, ok := left[plan]; ok {
-			said[i] = fmt.Sprintf("%s had %d%% left", plan, room)
-		} else {
-			said[i] = plan + " had no recent reading"
+// why says how the chosen plan stood against the others. It gives no numbers,
+// because histories are posted where anyone can read them.
+func why(routes []string, chosen string, left map[string]int32) string {
+	var said []string
+	more, less := true, false
+	for _, plan := range routes {
+		if _, ok := left[plan]; !ok {
+			said = append(said, plan+" had no recent reading")
 		}
+		if plan != chosen {
+			more, less = more && left[chosen] > left[plan], less || left[chosen] < left[plan]
+		}
+	}
+	switch {
+	case more:
+		said = append(said, chosen+" had more left")
+	case less:
+		said = append(said, chosen+" was taken although another had more left")
 	}
 	return strings.Join(said, ", ")
 }
 
 // Prefer a plan that has not failed at this task, then the one with more of its
 // allowance left, then the smaller reservation. The configured order breaks a
-// tie. A plan without a recent reading counts as having nothing left. A plan
-// that only turned the task away because it was full has not failed at it.
+// tie. A plan without a recent reading counts as having nothing left. An attempt
+// that only turned the task away for a while is not held against its plan.
 func prefer(t *taskv1.Task, plans []string, left map[string]int32, a, b *taskv1.Offer) bool {
 	failures := func(plan string) int {
 		n := 0

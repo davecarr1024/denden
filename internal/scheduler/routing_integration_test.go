@@ -43,7 +43,7 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	right.registered("", b)
 	second := left.registered("job", a)
 	left.finish(second, retry)
-	if history := left.history("job"); !strings.Contains(fmt.Sprint(history), "claude-plan had 90% left, codex-plan had 10% left") {
+	if history := left.history("job"); !strings.Contains(fmt.Sprint(history), "(claude-plan had more left)") {
 		t.Errorf("history = %v", history)
 	}
 
@@ -59,6 +59,22 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	right.registered("", b)
 	left.finish(left.registered("job", a), note("done"))
 	left.expectNote("job", "done")
+}
+
+func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	s := writing(t, pool)
+	a, b := writer("claude-plan"), writer("codex-plan")
+	a.MaxMicrodollars, b.MaxMicrodollars = 200, 100
+	read := readings(t, pool)
+	read("claude-plan", 100, 10, time.Hour)
+	s.registered("", a)
+	s.submit("job", tt.Study("rail").Cap(150))
+	s.registered("job", b)
+	if history := s.history("job"); !strings.Contains(fmt.Sprint(history), "(codex-plan had no recent reading, codex-plan was taken although another had more left)") {
+		t.Errorf("history = %v", history)
+	}
 }
 
 func TestAClaimFailsIfTheReadingsCannotBeRead(t *testing.T) {

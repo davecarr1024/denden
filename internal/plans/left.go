@@ -19,7 +19,7 @@ func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, erro
 	// Query reports its own failure through the rows it returns.
 	rows, _ := tx.Query(ctx, `
 		SELECT plan, read_at, stop_percent, jsonb_build_object('windows', windows)::text
-		FROM plan_readings WHERE read_at > $1`, now.Add(-recent))
+		FROM plan_readings WHERE read_at > $1 AND read_at <= $2`, now.Add(-recent), now)
 	readings, err := pgx.CollectRows(rows, reading)
 	if err != nil {
 		return nil, fmt.Errorf("read the plans' readings: %w", err)
