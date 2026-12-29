@@ -86,7 +86,7 @@ This is what is left to build, in the order of how much each part takes off a se
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
-| 6 | Keeps this plan and the design true after a change lands | The change itself, since 2 can then land those files, or a request of its own | After 2 |
+| 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. The rest is open |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
 | 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are being built |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
@@ -104,6 +104,7 @@ This is what is left to build, in the order of how much each part takes off a se
 | 21 | Makes sure that something works on Den after its release, not only that it landed | Each request says what will show that it works, and a check after the release looks for that | Open. With 7 |
 | 22 | Prepares what only I can do | One list in Den: each entry with its current steps, its date if it has one, and what waits for it. A program checks it once it is done | Open. With 8 |
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
+| 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
 
 Rows 1 to 4 turn this plan into a stream of work without a session. The rest makes each
 request smoother. A session that has to do something for Denden says which row it was, in the
@@ -124,7 +125,7 @@ decided by the scheduler, [never by a worker](v2.md#falling-back).
 The goal is shown by a stretch in which no session does anything for Denden. It starts when all
 of this is true:
 
-- Rows 1 to 4, 6 to 9, 12 to 17, 19, 21, and 22 are in use on Den, and each has done its job at least once on real
+- Rows 1 to 4, 6 to 9, 12 to 17, 19, 21, 22, and 24 are in use on Den, and each has done its job at least once on real
   work, with the record to show it.
 - Work goes on when either plan is used up.
 - An upgrade that fails goes back by itself, and Den says so.
@@ -148,8 +149,8 @@ row, is repaired as a missing feature, and starts the seven days again.
 | Use of both plans for each accepted change | Reported, beside that of the five landings |
 | Promises to me that were missed | Within their budget, and no answer lost |
 
-Seven days and five releases are a first guess. The retrospective after the run says whether
-they were enough.
+I agreed to seven days and five releases as the test. The retrospective after the run says
+whether they were enough.
 
 ### Den Stays Reachable
 
@@ -172,7 +173,7 @@ minutes that one takes, and there can be two an hour. In this order:
    - *Proof:* answers sent all through an upgrade are each recorded once, no page fails, and
      a new version that does not get ready changes nothing.
 3. **A short stop remains** for a change to the data that both versions cannot use. The page
-   says that Den is being upgraded, instead of only failing.
+   says that Den is being upgraded, instead of only failing, and nothing that I typed is lost.
 
 ### The First Five Landings
 
