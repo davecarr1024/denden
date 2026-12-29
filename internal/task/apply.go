@@ -97,8 +97,11 @@ func (s *step) retry(task *taskv1.Task, why string) {
 func (s *step) postpone(task *taskv1.Task, delay time.Duration, waitingFor, why string) {
 	s.move(task, taskv1.State_STATE_READY, "%s", why)
 	task.NotBefore, task.WaitingFor = timestamppb.New(s.env.Now.Add(delay)), waitingFor
-	if latest := latestRetry(task); latest != nil &&
-		task.Attempts[len(task.Attempts)-1].PlanRetryAt != nil {
+	last := task.Attempts[len(task.Attempts)-1]
+	if latest := latestRetry(task); latest != nil && (last.PlanRetryAt != nil || latest.PlanRetryAt.AsTime().After(task.NotBefore.AsTime())) {
+		if last.PlanRetryAt == nil {
+			last.PauseUntil = task.NotBefore
+		}
 		task.NotBefore, task.WaitingFor = timestamppb.New(latest.PlanRetryAt.AsTime()), latest.Explanation
 	}
 }
@@ -318,7 +321,7 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 		return refuse(Conflict, "%s is not waiting for a worker", task.Id)
 	case task.Contract != offer.Contract || task.ContractVersion != offer.ContractVersion:
 		return refuse(Conflict, "%s needs %s version %d", task.Id, task.Contract, task.ContractVersion)
-	case waiting && (!routed || offer.Quota == "" || !PlanWindow(task)):
+	case waiting && (!routed || offer.Quota == "" || !PlanWindow(task) || now.Before(task.Attempts[len(task.Attempts)-1].PauseUntil.AsTime())):
 		return refuse(Conflict, "%s is waiting for %s", task.Id, task.WaitingFor)
 	case offer.Quota != "" && now.Before(PlanWaits(task)[offer.Quota]):
 		return refuse(Conflict, "%s is waiting for plan %s", task.Id, offer.Quota)

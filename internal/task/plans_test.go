@@ -121,6 +121,10 @@ func TestExpiredLeaseDoesNotForgetTheOtherPlanWait(t *testing.T) {
 	s.Do(holdPlan(s, time.Hour))
 	s.Do(otherClaim(s))
 	s.Advance(tt.Lease + time.Second)
+	job := s.Task("job")
+	if !job.NotBefore.AsTime().Equal(job.Attempts[0].PlanRetryAt.AsTime()) || !task.FirstPlanRetry(job).Equal(s.Now().Add(time.Second)) {
+		t.Fatalf("lost the legacy deadline or retry pause: %v", job)
+	}
 	s.Refused(task.Conflict, "waiting for").ClaimOnQuota("job", 10, firstPlan)
 	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
 	s.Advance(time.Second)

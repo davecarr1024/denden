@@ -49,7 +49,7 @@ func PlanWindow(t *taskv1.Task) bool {
 		return false
 	}
 	last := t.Attempts[len(t.Attempts)-1]
-	if last.Quota == "" || last.PlanRetryAt == nil {
+	if last.Quota == "" || last.PlanRetryAt == nil && last.PauseUntil == nil {
 		return false
 	}
 	latest := latestRetry(t)
@@ -59,6 +59,9 @@ func PlanWindow(t *taskv1.Task) bool {
 // FirstPlanRetry reports the first finite deadline outstanding when a plan
 // wait began. A zero time means only incompatible plans were recorded.
 func FirstPlanRetry(t *taskv1.Task) time.Time {
+	if pause := t.Attempts[len(t.Attempts)-1].PauseUntil; pause != nil {
+		return pause.AsTime()
+	}
 	var first time.Time
 	ended := t.Attempts[len(t.Attempts)-1].EndedAt.AsTime()
 	for _, at := range PlanWaits(t) {
