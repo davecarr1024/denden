@@ -54,6 +54,53 @@ function replace(html) {
   (same()[index] ?? same()[0])?.focus({ preventScroll: true });
 }
 
+// What a person types on the page of a decision is also kept in the session
+// storage of the tab, so that loading the page again does not lose it. A browser
+// may refuse storage, and then the page does without.
+const draftKey = () => {
+  const id = location.pathname === "/decision" && new URLSearchParams(location.search).get("id");
+  return id && `draft:${id}`;
+};
+
+// Keeps the text of the decision that is shown, or forgets it if there is none.
+function store(text) {
+  const key = draftKey();
+  if (!key) return;
+  try {
+    // Removed first, so that text which does not fit leaves no older one behind.
+    sessionStorage.removeItem(key);
+    if (text) sessionStorage.setItem(key, text);
+  } catch {
+    // Refused or full.
+  }
+}
+
+// Puts the kept text back, unless something is typed already. It sends nothing.
+function restore() {
+  const key = draftKey();
+  const box = main.querySelector('form[action="/decide"] textarea');
+  if (!key || !box || box.value) return;
+  try {
+    box.value = sessionStorage.getItem(key) ?? "";
+  } catch {
+    // Refused.
+  }
+}
+
+// A decision that is shown without its form no longer waits. A page that only
+// reports a problem shows no decision, and says nothing about that.
+let decided = false;
+function forgetDecided(page) {
+  if (!page.querySelector("main .brief")) return;
+  decided = !page.querySelector('main form[action="/decide"]');
+  if (decided) store("");
+}
+
+main.addEventListener("input", (event) => {
+  // A form that stays in view after the decision ended is no longer kept.
+  if (!decided && event.target.matches('form[action="/decide"] textarea')) store(event.target.value);
+});
+
 // The answer may have reached Den even if the redirect failed. Leave the
 // form in the page until success is confirmed. Only a person retries a POST.
 let sending = false;
@@ -95,6 +142,7 @@ main.addEventListener("submit", async (event) => {
       // Use the confirmed page. A second navigation could itself fail.
       const next = new DOMParser().parseFromString(await answer.text(), "text/html");
       if (!next.querySelector("nav") || !next.querySelector("main #open") || !next.getElementById("read")) throw new Error();
+      store(""); // Before the address stops naming the decision.
       history.replaceState(null, "", "/for-you");
       const stale = hidings !== before || document.hidden || Date.now() - asked > patience;
       hidings++; // Ignore an outstanding read of the decision.
@@ -117,10 +165,14 @@ main.addEventListener("submit", async (event) => {
 function display(next, asked, confirmed = false, stale = false) {
   const html = next.querySelector("main").innerHTML;
   const read = next.getElementById("read").innerHTML;
+  forgetDecided(next); // Also when the draft keeps the old page in view.
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
   } else {
-    if (html !== shown) replace(html);
+    if (html !== shown) {
+      replace(html);
+      restore();
+    }
     document.title = title = next.title;
     document.getElementById("read").innerHTML = read;
     localize();
@@ -162,6 +214,8 @@ document.addEventListener("visibilitychange", () => {
   refresh();
 });
 localize();
+forgetDecided(document);
+restore();
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);
