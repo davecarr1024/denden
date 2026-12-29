@@ -3,6 +3,7 @@ syntax = "proto3";
 package denden.change.v1;
 
 import "denden/contract/v1/contract.proto";
+import "denden/decision/v1/approve.proto";
 import "denden/review/v1/review.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
@@ -18,7 +19,7 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 4
+      version: 5
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -60,7 +61,7 @@ service ChangeService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 4
+      version: 5
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -117,14 +118,41 @@ service ChangeService {
       ]
     };
   }
+  // AskOwner makes the question whether a head may land, if the project's standards
+  // leave that to its owner. It asks nothing if anything else keeps the head from
+  // landing.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AskOwner(AskOwnerRequest) returns (Asked) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // Answered goes on after the owner has answered: a change that was put off is
+  // asked about again, after everything else that waits. Otherwise the next step
+  // opens the pull request, and LandChange reads the answer.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Answered(AnsweredRequest) returns (Developed) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY,
+        EFFECT_PUBLISH_CHANGE,
+        EFFECT_LAND_CHANGE
+      ]
+    };
+  }
   // LandChange moves main to the head of an open pull request, if the project's
   // setting on main allows that for every file of the change and nothing else is in
   // the way. Otherwise it leaves the pull request to a person, and says why.
   // Version 2 requires a matching passing invariant report where configured.
+  // Version 3 takes a signed approval where the standards leave it to the owner.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc LandChange(LandChangeRequest) returns (Landing) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_LAND_CHANGE
@@ -233,6 +261,32 @@ message LandChangeRequest {
   // The tasks that reviewed its head. They are looked up and not believed.
   string review = 3;
   string second_opinion = 4;
+  // The task in which the owner approved it, if one was asked. It is looked up too.
+  string approved = 5;
+}
+
+message AskOwnerRequest {
+  Patch patch = 1;
+  // The tasks that reviewed its head, as in LandChangeRequest.
+  string review = 2;
+  string second_opinion = 3;
+  // The task in which the owner approved this patch on an earlier base, if one did. Nothing is
+  // asked if that approval still holds.
+  string approved = 4;
+}
+
+message Asked {
+  // It is missing if there is nothing to ask.
+  denden.decision.v1.ApproveRequest question = 1;
+}
+
+message AnsweredRequest {
+  // The step that asked. A new one goes on from it.
+  NextStepRequest step = 1;
+  denden.decision.v1.ApproveRequest question = 2;
+  denden.decision.v1.Approval approval = 3;
+  // The task that asked the owner.
+  string approved = 4;
 }
 
 // Landing is what came of asking to land a change.
@@ -259,6 +313,8 @@ message DevelopChangeRequest {
   bool without_review = 7;
   // How often the change was brought up to a newer main.
   int32 updates = 8;
+  // The task in which the owner answered whether this change may land.
+  string approved = 9;
 }
 
 message WriteChangeRequest {
