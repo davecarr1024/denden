@@ -36,7 +36,7 @@ func opened(t *testing.T, setting, command string, mayChange ...string) (office,
 	t.Helper()
 	files := map[string]string{
 		"internal/a/a_test.go": "package a\n\nfunc TestA(t *T) {}\n\nfunc TestB(t *T) {}\n",
-		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "internal/publish/a.go": "package publish\n"}
+		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "docs/decisions.md": "d\n", "internal/publish/a.go": "package publish\n"}
 	if setting != "" {
 		files[".denden/project.json"] = setting
 	}
