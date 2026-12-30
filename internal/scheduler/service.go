@@ -54,7 +54,7 @@ type Options struct {
 	// offers such as review still run. Unlisted custom quotas keep working.
 	Disabled []string
 	// Paid lists the contracts that no implementation does for nothing. Only
-	// their tasks end once nothing is left of the cap.
+	// their tasks end when the rest of the cap cannot pay for them.
 	Paid []string
 	// Routes lists the plans compared for each shared contract, in tie-break
 	// order. With just one plan, normal postponement applies.
@@ -326,7 +326,12 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		if untried[id] {
 			continue
 		}
-		if _, err := s.do(ctx, "give up", id, task.GiveUp{Task: id}); connect.CodeOf(err) == connect.CodeUnavailable {
+		_, err := s.do(ctx, "give up", id, task.GiveUp{Task: id})
+		if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+			// It may still be done, so its wait for a cheaper worker may begin.
+			_, err = s.do(ctx, "await a cheaper worker", id, task.AwaitCheaper{Task: id})
+		}
+		if connect.CodeOf(err) == connect.CodeUnavailable {
 			failure = err
 		}
 	}

@@ -122,9 +122,9 @@ func (t *Tree) Left() int64 {
 	return left
 }
 
-// usedUp reports whether a tree had money to spend and has none, for good: every
-// attempt that reserved some has ended and said what it cost.
-func (t *Tree) usedUp() bool {
+// nothingComesBack reports whether a tree has a cap, and every attempt that
+// reserved some of it has ended and said what it cost.
+func (t *Tree) nothingComesBack() bool {
 	var limit int64
 	for id, task := range t.tasks {
 		if Owner(id) == "" {
@@ -136,7 +136,27 @@ func (t *Tree) usedUp() bool {
 			}
 		}
 	}
-	return limit > 0 && t.Left() <= 0
+	return limit > 0
+}
+
+// waitingSince returns when a task that waits for a cheaper worker began its
+// wait, or when money last came back or was reported in its tree, if that was
+// later.
+func (t *Tree) waitingSince(task *taskv1.Task) time.Time {
+	since := task.NotBefore.AsTime()
+	for _, other := range t.tasks {
+		for _, attempt := range other.Attempts {
+			if attempt.ReservedMicrodollars == 0 && attempt.Usage.GetMicrodollars() == 0 {
+				continue
+			}
+			for _, at := range []*timestamppb.Timestamp{attempt.EndedAt, attempt.UsageReportedAt} {
+				if at.AsTime().After(since) {
+					since = at.AsTime()
+				}
+			}
+		}
+	}
+	return since
 }
 
 // Committed returns what the tree has spent or may still turn out to have
@@ -218,8 +238,8 @@ type Env struct {
 	MonthlyBudget int64
 	// SpentElsewhere returns what counts against the month's budget in every
 	// other tree. It must keep others from starting paid attempts until this
-	// command is saved. It is only asked for a paid claim under a budget, and
-	// may be nil if there are no other trees.
+	// command is saved. It is only asked under a budget, for a paid claim or for
+	// a task that the month held, and may be nil if there are no other trees.
 	SpentElsewhere func(since time.Time) int64
 }
 

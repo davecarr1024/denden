@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
@@ -870,6 +871,36 @@ func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 
 	left.claim("", costing(study, 1))
 	left.expectState("job", tt.Failed)
+}
+
+func TestAClaimEndsATaskThatTheCapCouldNotPayForForAWhile(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	left.claim("", costing(study, 150))
+	right.claim("", costing(study, 150))
+	left.expectState("job", tt.Ready)
+
+	// It is as if its wait had begun long ago.
+	rewrite(t, left.pool, "job", func(stored *taskv1.Task) {
+		stored.NotBefore = timestamppb.New(stored.NotBefore.AsTime().Add(-16 * time.Minute))
+	})
+
+	// Two servers give up at once, and it ends once.
+	claims := []func() error{}
+	for _, one := range []server{left, right} {
+		claims = append(claims, background(t, func() error {
+			_, err := one.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{Worker: "ann", Offers: []*taskv1.Offer{costing(study, 150)}}))
+			return err
+		}))
+	}
+	for _, wait := range claims {
+		if err := wait(); err != nil {
+			t.Error(err)
+		}
+	}
+	left.expectState("job", tt.Failed)
+	left.expectHistory("job", "job blocked", "job ready", "job failed")
 }
 
 // A contract that can be done for nothing, such as a comparison by rules, waits

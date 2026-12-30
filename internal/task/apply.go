@@ -46,6 +46,9 @@ func (s *step) forgetPrices() {
 		price := task.UnaffordableMicrodollars
 		if price > 0 && (task.State != taskv1.State_STATE_READY || price <= s.tree.Left()) {
 			task.UnaffordableMicrodollars = 0
+			if task.WaitingFor == cheaperWorker {
+				task.NotBefore, task.WaitingFor = nil, ""
+			}
 		}
 		// Whether the month has enough again takes every tree to say, so that
 		// is left to whoever reads the task.
@@ -55,10 +58,49 @@ func (s *step) forgetPrices() {
 	}
 }
 
-// GiveUp ends a task that waits for a price although nothing at all is left of
-// the cap and nothing reserved in the tree can come back, so that no paid
-// attempt can ever fit. It refuses otherwise. A tree without a cap is left
-// alone: free work may still take its tasks.
+// patience is how long a task that the rest of its cap cannot pay for waits for
+// a cheaper worker, which may only have been busy.
+const patience = 15 * time.Minute
+
+// cheaperWorker is what a task waits for once its patience has begun. Its
+// not_before then holds when that was, which holds back no claim.
+const cheaperWorker = "a cheaper worker"
+
+// AwaitCheaper begins the patience of a ready task that was refused for its
+// price, once no pause or plan wait holds it. A claim cannot, because a refused
+// command records only the price. If the month's budget has since let go of an
+// offer that fits the cap, the patience begins again, so that the worker with
+// that offer has its chance. It refuses otherwise.
+type AwaitCheaper struct{ Task string }
+
+func (c AwaitCheaper) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	notNow := refuse(Conflict, "%s does not begin to wait for a cheaper worker", task.Id)
+	if task.State != taskv1.State_STATE_READY || task.UnaffordableMicrodollars == 0 ||
+		s.tree.Task(Root(task.Id)).CapMicrodollars == 0 || s.env.Now.Before(task.NotBefore.AsTime()) {
+		return notNow
+	}
+	held := task.MonthlyHeldMicrodollars
+	released := held > 0 && held <= s.tree.Left() && held <= s.leftOfMonth()
+	if task.WaitingFor == cheaperWorker && !released {
+		return notNow
+	}
+	if released {
+		task.MonthlyHeldMicrodollars = 0
+	}
+	task.NotBefore, task.WaitingFor = s.now(), cheaperWorker
+	return nil
+}
+
+// GiveUp ends a task that waits for a price which is more than what is left of
+// the cap, when nothing reserved in the tree can come back. If nothing at all is
+// left, no paid attempt can ever fit, and it ends at once. If a little is left,
+// it first waits out the patience that AwaitCheaper began, and longer while the
+// month's budget holds it. It refuses otherwise. A tree without a cap is left alone: free work
+// may still take its tasks.
 type GiveUp struct{ Task string }
 
 func (c GiveUp) apply(s *step) error {
@@ -66,13 +108,22 @@ func (c GiveUp) apply(s *step) error {
 	if task == nil {
 		return refuse(NotFound, "no task %q", c.Task)
 	}
-	if task.State != taskv1.State_STATE_READY || task.UnaffordableMicrodollars == 0 || !s.tree.usedUp() {
-		return refuse(Conflict, "%s may still be done", task.Id)
+	stillPossible := refuse(Conflict, "%s may still be done", task.Id)
+	// Apply has removed any price that is no longer more than what is left.
+	price := task.UnaffordableMicrodollars
+	if task.State != taskv1.State_STATE_READY || price == 0 || !s.tree.nothingComesBack() {
+		return stillPossible
 	}
-	s.fail(task, &taskv1.Failure{
-		Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
-		Explanation: "the cap is used up, so no paid attempt can fit",
-	})
+	explanation := "the cap is used up, so no paid attempt can fit"
+	if left := s.tree.Left(); left > 0 {
+		// An offer that fits the cap was held by the month's budget.
+		held := task.MonthlyHeldMicrodollars
+		if held > 0 && held <= left || task.WaitingFor != cheaperWorker || s.env.Now.Before(s.tree.waitingSince(task).Add(patience)) {
+			return stillPossible
+		}
+		explanation = fmt.Sprintf("%d microdollars were left of the cap, and the lowest price of an attempt was %d", left, price)
+	}
+	s.fail(task, &taskv1.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: explanation})
 	return nil
 }
 
@@ -465,15 +516,7 @@ func (s *step) withinMonth(task *taskv1.Task, offer *taskv1.Offer) error {
 	if price == 0 || offer.Quota != "" {
 		return nil
 	}
-	var left int64
-	if budget := s.env.MonthlyBudget; budget > 0 {
-		since := MonthStart(s.env.Now)
-		spent := CommittedSince(s.tree.Tasks(), since)
-		if s.env.SpentElsewhere != nil {
-			spent = add(spent, s.env.SpentElsewhere(since))
-		}
-		left = budget - spent
-	}
+	left := s.leftOfMonth()
 	if price <= left {
 		return nil
 	}
@@ -485,6 +528,21 @@ func (s *step) withinMonth(task *taskv1.Task, offer *taskv1.Offer) error {
 		Message: fmt.Sprintf("%s is held by the monthly budget: an attempt may cost %d and %d is left", task.Id, price, max(left, 0)),
 		cause:   ErrOverMonthlyBudget,
 	}
+}
+
+// leftOfMonth returns what is left of the month's budget, and nothing if there
+// is no budget.
+func (s *step) leftOfMonth() int64 {
+	budget := s.env.MonthlyBudget
+	if budget <= 0 {
+		return 0
+	}
+	since := MonthStart(s.env.Now)
+	spent := CommittedSince(s.tree.Tasks(), since)
+	if s.env.SpentElsewhere != nil {
+		spent = add(spent, s.env.SpentElsewhere(since))
+	}
+	return budget - spent
 }
 
 // retiredView returns the retirement that a new attempt has seen. It looks

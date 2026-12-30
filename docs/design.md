@@ -237,7 +237,7 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Blocked | last dependency succeeds | Ready, or Succeeded if a reusable view matches |
 | Blocked | a dependency fails or is cancelled | Failed, naming the cause |
 | Ready | claimed, and any cost reservation fits | Running |
-| Ready | its contract always costs, a claim is refused for its price, and nothing is left of a cap for good (see Money) | Failed |
+| Ready | its contract always costs, a claim is refused for its price, and the cap will not come to cover it (see Money) | Failed |
 | Ready, human | valid answer | Succeeded |
 | Running | valid value | Succeeded |
 | Running | valid handoff | HandedOff, and children it does not need are cancelled |
@@ -323,11 +323,18 @@ view, if there was one.
   reports that it spent more than it reserved, that is counted, because it is
   true. Each attempt reports its total usage once, when it will spend no more.
   Until the attempt ends, its whole reservation still counts.
-  A task that the rest of its cap cannot pay for waits, and says so. Once nothing at all
-  is left, and every attempt that reserved money has ended and reported its cost, it
-  fails as *budget exhausted*, because no paid attempt could ever fit. A task whose
-  contract can be done for nothing, such as a comparison by rules, keeps waiting
-  instead. The server is told which contracts always cost.
+  A task that the rest of its cap cannot pay for waits, and says so. It fails as
+  *budget exhausted* only when every attempt in the tree that reserved money has ended and
+  reported its cost, so that nothing can come back. If nothing at all is left, no paid
+  attempt could ever fit, and it fails at once. If a little is left, but less than a worker
+  asks, it first waits 15 minutes, so that a cheaper worker that was busy has its chance,
+  and the failure says what was left and the lowest price. The 15 minutes are counted on
+  the server's clock from when such a price was first refused, which the task records as
+  waiting for a cheaper worker. They start again when the task moves, money comes back, or
+  the monthly budget lets go of an offer that fits the cap. A task that a plan or the
+  monthly budget holds keeps waiting. A server notices all this when a worker asks for work with a price
+  that does not fit. A task whose contract can be done for nothing, such as a comparison
+  by rules, keeps waiting instead. The server is told which contracts always cost.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
   of those, where the provider says them, what was read from a cache, what was written to
   one, and the reasoning. A part that was not reported is stored as absent, not as zero.
