@@ -12,7 +12,7 @@ body { margin: 0 auto; max-width: 72rem; padding: 0 1.25rem 4rem; background: va
 header { position: sticky; top: 0; z-index: 10; background: var(--paper); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .75rem 0; border-bottom: 1px solid var(--edge); }
 /* What is jumped to stands below the header. Padding on the page's scrolling would
    instead make it move while the box in the header is written in. */
-#list, #questions { scroll-margin-top: 10rem; }
+#list, [id^="ask-"] { scroll-margin-top: 10rem; }
 header p { margin: 0; color: var(--quiet); }
 header #read { margin-left: auto; font-size: .875rem; }
 header #old { color: var(--bad); font-weight: 700; }

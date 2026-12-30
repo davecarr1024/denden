@@ -77,7 +77,7 @@ function replace(html, compared) {
 // storage of the tab, so that loading the page again does not lose it. A browser
 // may refuse storage, and then the page does without.
 const draftKey = () => {
-  const id = location.pathname === "/decision" && new URLSearchParams(location.search).get("id");
+  const id = ["/decision", "/for-you"].includes(location.pathname) && new URLSearchParams(location.search).get("id");
   return id && `draft:${id}`;
 };
 

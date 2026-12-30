@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -54,16 +56,25 @@ type undecided struct {
 	Sign sign
 }
 
-// wishStart is how many characters of a wish For you shows.
+// wishStart is how many characters of what a request asked for a page shows.
 const wishStart = 80
 
+// startOf is how the text of a request for a proposal or a change begins, or ""
+// for any other task.
 func startOf(t *taskv1.Task) string {
-	asked := &proposalv1.ProposeRequest{}
-	_ = t.Input.UnmarshalTo(asked) // Another input has no wish.
-	if wish := []rune(asked.Wish); len(wish) > wishStart {
-		return string(wish[:wishStart]) + "…"
+	proposed, change := &proposalv1.ProposeRequest{}, &changev1.DevelopChangeRequest{}
+	input := cmp.Or(t.GetCompleteInput(), t.GetInput())
+	text := ""
+	switch {
+	case input.UnmarshalTo(proposed) == nil:
+		text = proposed.Wish
+	case input.UnmarshalTo(change) == nil:
+		text = change.Request.GetText()
 	}
-	return asked.Wish
+	if start := []rune(text); len(start) > wishStart {
+		return string(start[:wishStart]) + "…"
+	}
+	return text
 }
 
 type forYou struct {
@@ -81,6 +92,10 @@ type forYou struct {
 // forYou shows what waits for a person, what Denden prepares for one, and what became
 // of what was decided.
 func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
+	// One decision that the address names is shown whole, as on its own page.
+	if r.URL.Query().Has("id") {
+		return p.decision(ctx, r)
+	}
 	// In this order, so that a question answered in between is not shown as open and decided.
 	roots, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows})
 	if err != nil {

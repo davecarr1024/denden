@@ -1,8 +1,12 @@
 {{define "world"}}
 <div class="world">
+{{with .Asks}}<section id="waits" aria-label="Waits for you">
+<ul>{{range $.First}}<li><a href="{{.ForYou}}"><strong>{{text .Question}}</strong> <span class="why">{{text .Id}} asks</span></a></li>
+{{end}}</ul>{{with $.More}}<p><a href="/for-you">and {{.}} more on For you</a></p>{{end}}
+</section>{{end}}
 <div class="map-title"><h1>Task world</h1>
 <p class="feed"><span class="loading">○ Loading</span><span class="fresh">● Live</span><span class="stale">○ Stale</span></p>
-<p class="totals">{{template "counts" .}}{{if .Asking}} · <a href="#questions">see questions ↓</a>{{end}}</p></div>
+<p class="totals">{{template "counts" .}}</p></div>
 {{if .Incomplete}}<p class="incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}}</p>{{end}}
 {{if .Live}}
 <div class="map-layout">
@@ -50,8 +54,6 @@
 <p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
 {{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .ID}}</a>: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Id}}</a>, {{.Awaited.Sign.Words}}: {{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
 {{end}}{{end}}
-{{with .Asks}}<section id="questions"><h2>Questions for you</h2>
-{{range .}}<p class="node asks"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}#answer">{{text .Id}}</a> <span class="why">{{.Sign.Why}}</span></p>{{end}}</section>{{end}}
 {{else if not .Incomplete}}<p class="none nothing" tabindex="-1"><span class="loading">Loading: this reading is not confirmed as live yet.</span><span class="fresh">Nothing running.</span><span class="stale">These facts are old: whether anything is running now is not known.</span></p>{{end}}
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
 <span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
@@ -84,7 +86,7 @@
 
 {{define "point"}}{{if .Visible}}
 <div class="point {{.Sign.Look}}"{{with .Age}} data-age="{{.}}"{{end}}data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}"{{if .Blocked}} data-blocked="yes"{{end}} {{if .Selected}}data-selected{{end}}>
-  <a href="{{link .Id}}" class="select">
+  <a href="{{if eq .Sign.Look "asks"}}{{.ForYou}}{{else}}{{link .Id}}{{end}}" class="select">
     <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i></span>
     <strong>{{text .Key}}</strong>
     <span class="sign">{{.Sign.Words}}</span>
@@ -93,9 +95,10 @@
     <h3>{{text .Id}}</h3>
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
     <p>{{template "why" .Sign}}</p>
+    {{with .Asked}}<p class="asked">The request asked: {{text .}}</p>{{end}}
     <p>{{text .Contract}} · v{{.ContractVersion}}</p>
     <p>{{with .Cost}}Cost: {{.}}{{else}}May not spend money.{{end}}</p>
-    {{if eq .Sign.Look "asks"}}<a class="answer" href="{{link .Id}}#answer">Read the question →</a>{{end}}
+    {{if eq .Sign.Look "asks"}}<a class="answer" href="{{.ForYou}}">Read the question →</a>{{end}}
     <h4>Attempts</h4>
     {{range .Attempts}}<p>#{{.Number}} · {{text .Worker}} · {{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
     <a class="details" href="{{link .Id}}">Task history and result →</a>
