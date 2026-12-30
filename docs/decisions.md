@@ -112,6 +112,7 @@ UTC. How it works is in the document that it links to.
 | The world has to work by intuition, without care about what a finger or the mouse is moving. On its page the map fills the window under the slim bar, on a large screen and on a phone, and the page does not scroll. Details open in a panel, at the right or from the bottom. | 2026-12-30 |
 | On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
+| The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
 | Ideas are not kept for after Denden is bootstrapped. They stand lower on the one list, and Denden works down that list whenever nothing higher can go on, also while the days without a session are counted. | 2026-12-30 |
 | Work goes on in many parts of the plan side by side, where they do not wait for each other, at a reasonable use of the plans. | 2026-12-30 |
 | The world has no buttons for moving or zooming, except one link in words that leads back to the whole. | 2026-12-30 |

@@ -111,7 +111,7 @@ this order, and [where things stand](standing.md) says how far each is:
    and then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
 
-After the first four this pauses, until more changes [land without a session](standing.md#what-comes-first).
+It goes on in a lane of its own, [beside the rest of the plan](standing.md#what-comes-first).
 What comes later is under [ideas](ideas.md#the-world-as-a-place).
 
 ## Still Open
