@@ -1025,6 +1025,16 @@ func (h *home) sendsItsKnowledgeAway() {
 		h.t.Errorf("Knowledge holds\n%s\nwant\n%s", after, before)
 	}
 	h.refused("Knowledge was not restored", "knowledge-restore")
+	// A copy that was cut off spoils nothing: what was sent last is still restored.
+	copied := filepath.Join(h.dir, "home", "knowledge", "copy", "made-up", "rule")
+	for _, end := range []string{".json", ".value"} {
+		run(h.t, copied, nil, "cp", "@1"+end, "@4"+end)
+	}
+	h.sql("TRUNCATE versions, links")
+	h.script("knowledge-restore")
+	if after := held(); after != before {
+		h.t.Errorf("after a copy that was cut off, Knowledge holds\n%s\nwant\n%s", after, before)
+	}
 	h.script("knowledge-backup") // It goes on from there.
 	noted("")
 

@@ -170,8 +170,10 @@ The server runs whatever reaches `main`, so only what may run there may reach it
 A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
 newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
-copy the newest directory from `~/.local/share/denden/home/backups`. It holds all of Den's
-data. The smaller [copy of Knowledge](design.md#den-and-backup) does not replace it.
+copy the newest directory from `~/.local/share/denden/home/backups`. It holds Den's
+database. It does not hold what stays on the server: the logins, the workers' secret, the
+address of the watcher, who may act, the budget, and the key below. `den.sh` makes another secret by
+itself; set the others anew on another machine. The smaller [copy of Knowledge](design.md#den-and-backup) does not replace it.
 
 While an upgrade or its trial runs, Den's pages can be read and what you send comes back to
 you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.

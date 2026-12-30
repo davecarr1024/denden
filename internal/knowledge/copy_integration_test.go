@@ -158,6 +158,79 @@ func TestACopyStopsAtWhatLooksLikeASecret(t *testing.T) {
 	}
 }
 
+// The refusal is logged, so it does not repeat a name that is itself the secret.
+func TestACopyDoesNotNameAnItemThatIsASecret(t *testing.T) {
+	t.Parallel()
+	store, pool := filled(t)
+	store.Put(request("made-up/hunter2", 0, "text"))
+
+	_, err := knowledge.Copy(t.Context(), pool, t.TempDir(), func(text []byte) bool { return strings.Contains(string(text), "hunter2") })
+
+	if err == nil || !strings.Contains(err.Error(), "looks like a key or token") || strings.Contains(err.Error(), "hunter2") {
+		t.Errorf("copy = %v, want a refusal without the name", err)
+	}
+}
+
+func TestACopyIsFinishedOnlyWithAllThatWasRead(t *testing.T) {
+	t.Parallel()
+	_, pool := filled(t)
+	for name, harm := range map[string]func(t *testing.T, dir, version string){
+		"a version that went away": func(t *testing.T, dir, version string) { remove(t, dir, version+".json", version+".value") },
+		"a value that changed":     func(t *testing.T, dir, version string) { change(t, dir, version+".value", []byte("other")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			dir, harmed := t.TempDir(), false
+			// It is asked about each version before that is written, and so after the one before.
+			meddle := func([]byte) bool {
+				for file := range filesIn(t, dir) {
+					if version, found := strings.CutSuffix(file, ".json"); found && !harmed {
+						harm(t, dir, version)
+						harmed = true
+					}
+				}
+				return false
+			}
+
+			_, err := knowledge.Copy(t.Context(), pool, dir, meddle)
+
+			if err == nil || !strings.Contains(err.Error(), "not those that were just written") {
+				t.Errorf("copy = %v, want it refused", err)
+			}
+			if _, finished := filesIn(t, dir)["@contents"]; finished {
+				t.Error("it says that it is finished")
+			}
+		})
+	}
+}
+
+// What nobody has checked would be sent along.
+func TestACopyLeavesWhatItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+	_, pool := filled(t)
+	for name, want := range map[string]string{
+		"README.md":         "README.md, which is no part of a copy",
+		"made-up/@9.value":  "made-up/@9.value, which is no part of a copy",
+		"made-up/@contents": "made-up/@contents, which is no part of a copy",
+	} {
+		dir := t.TempDir()
+		copyTo(t, pool, dir, 3)
+		change(t, dir, name, nil)
+		if _, err := knowledge.Copy(t.Context(), pool, dir, nothingSecret); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: copy = %v, want %q", name, err, want)
+		}
+	}
+	dir := t.TempDir()
+	const later = `{"format": 2}`
+	change(t, dir, "@contents", []byte(later))
+	if _, err := knowledge.Copy(t.Context(), pool, dir, nothingSecret); err == nil || !strings.Contains(err.Error(), "not of a format") {
+		t.Errorf("a copy of a later version: %v", err)
+	}
+	if after := filesIn(t, dir); len(after) != 1 || after["@contents"] != later {
+		t.Errorf("the copy of a later version became %v", after)
+	}
+}
+
 // change does one thing to a file of a copy.
 func change(t *testing.T, dir, name string, data []byte) {
 	t.Helper()
@@ -186,6 +259,7 @@ func TestADamagedCopyRestoresNothing(t *testing.T) {
 		"not JSON":          {func(t *testing.T, dir string) { change(t, dir, "@contents", []byte("{")) }, "not of a format"},
 		"a later format":    {func(t *testing.T, dir string) { change(t, dir, "@contents", []byte(`{"format": 2}`)) }, "not of a format"},
 		"a missing version": {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.json", "made-up/@1.value") }, "missing, added or changed"},
+		"a value alone":     {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.json") }, "made-up/@1.value, which is no part of a copy"},
 		"a missing value":   {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.value") }, "no such file"},
 		"a changed value":   {func(t *testing.T, dir string) { change(t, dir, "made-up/@1.value", []byte("x")) }, "missing, added or changed"},
 		"a wrong name": {func(t *testing.T, dir string) {

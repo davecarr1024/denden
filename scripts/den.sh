@@ -888,7 +888,8 @@ read_copies() {
 
 clear_copy() { find "$knowledge/copy" -mindepth 1 -delete; }
 
-# take_theirs makes the copy here what the repository holds. If that is empty, it is what was
+# take_theirs makes the copy here what the repository holds, whatever a run that was cut off
+# left. So what was sent last can always be restored. If that is empty, it is what was
 # sent last, or nothing.
 take_theirs() {
   if has_commit refs/remotes/github/main; then
@@ -929,6 +930,7 @@ send_copy() {
     echo "$out" >&2
     case "$out" in
       *"looks like a key or token"*) problem=secret ;;
+      *"which is no part of a copy"*) problem=changed ;;
       *", which Knowledge does not"* | *"one of the two is wrong"*)
         problem=lost
         say "Knowledge lacks something that the last copy holds, so that copy stays. If this is right: scripts/den.sh knowledge-backup start-over"

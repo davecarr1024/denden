@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"slices"
@@ -61,13 +62,22 @@ type statedLink struct {
 // many versions that is. A directory with an earlier copy only gains what is new. Copy fails,
 // and names the version, if a text holds what secret recognizes, or if the directory holds
 // anything that Knowledge does not: it never replaces or removes a version.
+//
+// A copy that is cut off after it has added something leaves a directory that Restore refuses
+// until the next copy finishes. So whoever sends copies keeps each finished one, as
+// scripts/den.sh does in Git. Only one may work in a directory at a time: the lock of
+// scripts/den.sh sees to that.
 func Copy(ctx context.Context, pool *pgxpool.Pool, dir string, secret func([]byte) bool) (int, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
 		return 0, err
 	}
 	defer func() { _ = root.Close() }()
-	copied := map[string]bool{}
+	// Another version's copy is not to be replaced.
+	if _, err := readContents(root); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return 0, err
+	}
+	copied := map[string]string{}
 	err = postgres.Read(ctx, pool, func(tx pgx.Tx, _ time.Time) error {
 		// Query reports its own failure through the rows it returns.
 		rows, _ := tx.Query(ctx, `
@@ -84,12 +94,15 @@ func Copy(ctx context.Context, pool *pgxpool.Pool, dir string, secret func([]byt
 			for i := range relations {
 				s.Links[i] = statedLink{Relation: relations[i], Item: targets[i]}
 			}
+			if secret([]byte(s.Item)) {
+				return errors.New("the name of an item holds what looks like a key or token, so nothing more is copied")
+			}
 			statement := encode(s)
 			if secret(statement) || secret(value) {
 				return fmt.Errorf("%s holds what looks like a key or token, so nothing more is copied", versionName(s.Item, s.Version))
 			}
 			name := fileName(s.Item, s.Version)
-			copied[name] = true
+			copied[name] = digest(statement, value)
 			return errors.Join(add(root, name+valueSuffix, value), add(root, name+statedSuffix, statement))
 		})
 		return err
@@ -97,16 +110,19 @@ func Copy(ctx context.Context, pool *pgxpool.Pool, dir string, secret func([]byt
 	if err != nil {
 		return 0, fmt.Errorf("copy Knowledge: %w", err)
 	}
-	held, sum, err := readCopy(root, func(stated, []byte) error { return nil })
+	held, err := readCopy(root, func(stated, []byte) error { return nil })
 	if err != nil {
 		return 0, err
 	}
-	for _, name := range held {
-		if !copied[name] {
+	for _, name := range slices.Sorted(maps.Keys(held)) {
+		if copied[name] == "" {
 			return 0, fmt.Errorf("the copy has %s, which Knowledge does not: use an empty directory if that is right", name)
 		}
 	}
-	return len(held), replace(root, contentsFile, encode(contents{Format: copyFormat, Versions: len(held), SHA256: sum}))
+	if !maps.Equal(held, copied) {
+		return 0, errors.New("the files are not those that were just written: something else changes the directory")
+	}
+	return len(copied), replace(root, contentsFile, encode(contentsOf(copied)))
 }
 
 // Restore fills an empty Knowledge from a finished copy, with the times at which each version
@@ -117,13 +133,9 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 		return 0, err
 	}
 	defer func() { _ = root.Close() }()
-	encoded, err := root.ReadFile(contentsFile)
+	want, err := readContents(root)
 	if err != nil {
 		return 0, fmt.Errorf("this is no finished copy: %w", err)
-	}
-	var want contents
-	if err := json.Unmarshal(encoded, &want); err != nil || want.Format != copyFormat {
-		return 0, fmt.Errorf("%s is not of a format that this version reads", contentsFile)
 	}
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// Nobody may write a version while this one looks and fills.
@@ -137,7 +149,7 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 		if used {
 			return errors.New("there are versions already, and a copy only fills an empty Knowledge")
 		}
-		held, sum, err := readCopy(root, func(s stated, value []byte) error {
+		held, err := readCopy(root, func(s stated, value []byte) error {
 			relations, targets := make([]string, len(s.Links)), make([]string, len(s.Links))
 			for i, link := range s.Links {
 				relations[i], targets[i] = link.Relation, link.Item
@@ -152,7 +164,7 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 				s.Item, s.Version, s.Type, value, s.SourceURI, s.SourceRevision, s.RecordedAt, relations, targets)
 			return err
 		})
-		if err == nil && (len(held) != want.Versions || sum != want.SHA256) {
+		if err == nil && contentsOf(held) != want {
 			err = fmt.Errorf("the files are not those that %s describes: some are missing, added or changed", contentsFile)
 		}
 		return err
@@ -163,37 +175,69 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 	return want.Versions, nil
 }
 
-// readCopy gives each version in a copy to use, and returns the names of all, in order, and a
-// hash over all that they hold.
-func readCopy(root *os.Root, use func(stated, []byte) error) ([]string, string, error) {
-	var names []string
-	unread := fs.WalkDir(root.FS(), ".", func(file string, _ fs.DirEntry, err error) error {
-		if err == nil && strings.HasPrefix(path.Base(file), "@") && strings.HasSuffix(file, statedSuffix) {
-			names = append(names, strings.TrimSuffix(file, statedSuffix))
-		}
-		return err
-	})
-	slices.Sort(names)
+// readContents reads what a finished copy holds, if this version knows its format.
+func readContents(root *os.Root) (contents, error) {
+	encoded, err := root.ReadFile(contentsFile)
+	if err != nil {
+		return contents{}, err
+	}
+	var held contents
+	if err := json.Unmarshal(encoded, &held); err != nil || held.Format != copyFormat {
+		return contents{}, fmt.Errorf("%s is not of a format that this version reads", contentsFile)
+	}
+	return held, nil
+}
+
+// contentsOf sums up versions, given the digest of each by the name of its files.
+func contentsOf(versions map[string]string) contents {
 	whole := sha256.New()
-	for _, name := range names {
-		statement, stateErr := root.ReadFile(name + statedSuffix)
+	for _, name := range slices.Sorted(maps.Keys(versions)) {
+		_, _ = fmt.Fprintln(whole, name, versions[name])
+	}
+	return contents{Format: copyFormat, Versions: len(versions), SHA256: hex.EncodeToString(whole.Sum(nil))}
+}
+
+func digest(statement, value []byte) string {
+	whole := sha256.New()
+	// The length keeps two different versions from looking alike.
+	_, _ = fmt.Fprintln(whole, len(statement))
+	_, _ = whole.Write(statement)
+	_, _ = whole.Write(value)
+	return hex.EncodeToString(whole.Sum(nil))
+}
+
+// readCopy gives each version in a copy to use, and returns the digest of each by the name of
+// its files. It refuses a file that is no part of a copy, which nobody has checked.
+func readCopy(root *os.Root, use func(stated, []byte) error) (map[string]string, error) {
+	versions := map[string]string{}
+	err := fs.WalkDir(root.FS(), ".", func(file string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() || file == contentsFile || file == unfinished {
+			return err
+		}
+		name, isStatement := strings.CutSuffix(file, statedSuffix)
+		if !isStatement || !entry.Type().IsRegular() {
+			name, isValue := strings.CutSuffix(file, valueSuffix)
+			if _, err := root.Stat(name + statedSuffix); !isValue || !entry.Type().IsRegular() || err != nil {
+				return fmt.Errorf("the directory has %s, which is no part of a copy", file)
+			}
+			return nil // It is read with its statement.
+		}
+		statement, stateErr := root.ReadFile(file)
 		value, valueErr := root.ReadFile(name + valueSuffix)
 		if err := errors.Join(stateErr, valueErr); err != nil {
-			return nil, "", err
+			return err
 		}
 		var s stated
 		if err := json.Unmarshal(statement, &s); err != nil || fileName(s.Item, s.Version) != name {
-			return nil, "", fmt.Errorf("%s does not describe the version that it is named after", name+statedSuffix)
+			return fmt.Errorf("%s does not describe the version that it is named after", file)
 		}
 		if err := use(s, value); err != nil {
-			return nil, "", fmt.Errorf("%s: %w", name, err)
+			return fmt.Errorf("%s: %w", name, err)
 		}
-		// The lengths keep two different copies from looking alike.
-		_, _ = fmt.Fprintf(whole, "%d %d\n", len(statement), len(value))
-		_, _ = whole.Write(statement)
-		_, _ = whole.Write(value)
-	}
-	return names, hex.EncodeToString(whole.Sum(nil)), unread
+		versions[name] = digest(statement, value)
+		return nil
+	})
+	return versions, err
 }
 
 // add writes a file that a copy does not have yet, and refuses to change one that it has.
