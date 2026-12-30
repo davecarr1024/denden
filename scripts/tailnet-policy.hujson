@@ -1,0 +1,32 @@
+// Who reaches what in Den's private network. Paste the whole file under Access controls in
+// Tailscale's admin console. It names no person and no address.
+{
+	// Only the owner may say that a machine is Den.
+	"tagOwners": {"tag:den": ["autogroup:owner"]},
+
+	// The owner's devices reach everything. Nothing else is allowed, so another person's device
+	// reaches nothing, and neither does Den once it carries the tag.
+	"grants": [
+		{"src": ["autogroup:owner"], "dst": ["*"], "ip": ["*"]},
+	],
+
+	"ssh": [
+		// Everyone to their own devices, as Tailscale has it from the start. This covers Den until
+		// it carries the tag, because a machine with a tag is nobody's own.
+		{
+			"action": "check",
+			"src":    ["autogroup:member"],
+			"dst":    ["autogroup:self"],
+			"users":  ["autogroup:nonroot", "root"],
+		},
+		// The owner to Den, once it carries the tag.
+		{
+			"action": "check",
+			"src":    ["autogroup:owner"],
+			"dst":    ["tag:den"],
+			"users":  ["autogroup:nonroot"],
+		},
+	],
+
+	// There is no rule for Funnel, so no device can put itself on the open internet with it.
+}
