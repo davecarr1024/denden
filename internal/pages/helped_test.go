@@ -1,0 +1,304 @@
+package pages_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/project"
+)
+
+// ledger is Knowledge that holds the record of who helped, and nothing else.
+type ledger struct {
+	knowledgev1connect.KnowledgeServiceClient
+	versions            []*anypb.Any // The first is version 1.
+	listFails, getFails bool
+	read                []int32
+	deadlineAt          int32
+}
+
+func (l *ledger) ListItems(_ context.Context, r *connect.Request[knowledgev1.ListItemsRequest]) (*connect.Response[knowledgev1.ListItemsResponse], error) {
+	response := &knowledgev1.ListItemsResponse{}
+	if r.Msg.Prefix != project.Help {
+		return connect.NewResponse(response), nil
+	}
+	if l.listFails {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	}
+	if len(l.versions) > 0 {
+		response.Items = []*knowledgev1.VersionSummary{{
+			Ref: &knowledgev1.Ref{Item: project.Help, Version: int32(len(l.versions))}, RecordedAt: timestamppb.New(noon),
+		}}
+	}
+	return connect.NewResponse(response), nil
+}
+
+func (l *ledger) GetVersion(_ context.Context, r *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
+	l.read = append(l.read, r.Msg.Version)
+	if r.Msg.Version == l.deadlineAt {
+		return nil, connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded)
+	}
+	if l.getFails {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	}
+	return connect.NewResponse(&knowledgev1.GetVersionResponse{Version: &knowledgev1.Version{Value: l.versions[r.Msg.Version-1]}}), nil
+}
+
+func ledgerPage(t *testing.T, knowledge knowledgev1connect.KnowledgeServiceClient) func() string {
+	t.Helper()
+	api := around(changing{tree: []*taskv1.Task{}})
+	api.Knowledge = knowledge
+	handler := pages.Handler(api, "denden", "", nil)
+	return func() string {
+		t.Helper()
+		answer := httptest.NewRecorder()
+		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+		body := answer.Body.String()
+		if answer.Code != http.StatusOK || !strings.Contains(body, `<h1 id="list">Changes</h1>`) || strings.Contains(body, "secret") {
+			t.Fatalf("status = %d, want the page and no detail:\n%s", answer.Code, body)
+		}
+		return body
+	}
+}
+
+func helpVersion(t *testing.T, changes ...*reviewv1.LandedChange) *anypb.Any {
+	t.Helper()
+	value, err := anypb.New(&reviewv1.HelpRecords{Through: strings.Repeat("a", 40), Changes: changes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func landedChange(number int32, at time.Time, helps ...*reviewv1.Help) *reviewv1.LandedChange {
+	return &reviewv1.LandedChange{Number: number, LandedAt: timestamppb.New(at), Helps: helps}
+}
+
+func wording(actor reviewv1.HelpActor, task string) *reviewv1.Help {
+	return &reviewv1.Help{Kind: reviewv1.HelpKind_HELP_KIND_WORDED_REQUEST, Actor: actor, Task: task}
+}
+
+func writing(actor reviewv1.HelpActor) *reviewv1.Help {
+	return &reviewv1.Help{Kind: reviewv1.HelpKind_HELP_KIND_WROTE_COMMIT, Actor: actor}
+}
+
+func landing(actor reviewv1.HelpActor) *reviewv1.Help {
+	return &reviewv1.Help{Kind: reviewv1.HelpKind_HELP_KIND_LANDED, Actor: actor}
+}
+
+func answering(actor reviewv1.HelpActor, task string) *reviewv1.Help {
+	return &reviewv1.Help{Kind: reviewv1.HelpKind_HELP_KIND_ANSWERED_PROPOSAL, Actor: actor, Task: task}
+}
+
+const (
+	byDenden  = reviewv1.HelpActor_HELP_ACTOR_DENDEN
+	byAgent   = reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT
+	byPerson  = reviewv1.HelpActor_HELP_ACTOR_PERSON
+	byUnknown = reviewv1.HelpActor_HELP_ACTOR_UNKNOWN
+)
+
+// alone is a change that needed no development agent.
+func alone(number int32, at time.Time, task string) *reviewv1.LandedChange {
+	return landedChange(number, at, wording(byPerson, task), writing(byDenden), landing(byDenden))
+}
+
+func daysAgo(n int) time.Time { return noon.AddDate(0, 0, -n) }
+
+func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
+	t.Parallel()
+	knowledge := &ledger{versions: []*anypb.Any{
+		helpVersion(t,
+			landedChange(1, daysAgo(17), wording(byPerson, "wish-one"), writing(byAgent), landing(byDenden)),
+			alone(2, daysAgo(7), "wish-two"),
+		),
+		helpVersion(t,
+			alone(3, daysAgo(2), "wish-three"),
+			landedChange(4, daysAgo(2), wording(byAgent, "ask-4"), writing(byDenden), landing(byDenden)),
+			landedChange(5, daysAgo(2), wording(byPerson, "wish-three"), writing(byDenden), writing(byAgent), landing(byDenden)),
+			landedChange(6, daysAgo(2), wording(byPerson, "wish-six"), writing(byDenden), landing(byUnknown)),
+			landedChange(7, daysAgo(2), wording(byDenden, "ask-7-step-1"), wording(byAgent, "ask-7"),
+				answering(byUnknown, "ask-7"), writing(byDenden), landing(byDenden)),
+			landedChange(8, daysAgo(2), wording(byDenden, "wish-eight-step-1"), wording(byPerson, "wish-eight"),
+				answering(byPerson, "wish-eight"), writing(byDenden), landing(byDenden)),
+			landedChange(9, daysAgo(2)),
+		),
+		helpVersion(t, alone(10, noon.Add(-2*time.Hour), "wish-ten")),
+	}}
+	body := ledgerPage(t, knowledge)()
+	pull := func(number string) string {
+		return `<a href="https://github.com/davecarr1024/denden/pull/` + number + `">#` + number + `</a>`
+	}
+	shows(t, body,
+		"needed no development agent: 3 of 8 (37%).",
+		"Days without an agent's help on a landed change: <strong>1</strong>. The longest in the record: <strong>15</strong>.</p>",
+		"This is not yet the stretch of seven days with five releases",
+		"<summary>Request not traced to a person without agent help: 3</summary><p>Pull requests "+pull("4")+" "+pull("7")+" "+pull("9"),
+		"<summary>Not every commit is known to be Denden&#39;s: 2</summary><p>Pull requests "+pull("5")+" "+pull("9"),
+		"<summary>Landing not known to be Denden&#39;s: 2</summary><p>Pull requests "+pull("6")+" "+pull("9"),
+		"Of the 5 that did not qualify, 2 count so only because something is unknown.",
+		"requests that a person worded: 4. Proposals that a person answered: 1.",
+		"<li>2026-12-27: 1 of 1 without an agent (100%), 0 other<svg",
+		"<li>2026-12-26: no landing recorded<svg",
+		"<li>2026-12-25: 2 of 7 without an agent (28%), 5 other<svg",
+		`<rect class="without" x="0" y="1" width="28%" height="12"/><rect class="other" x="28%" y="1" width="71%" height="12"/>`,
+		"<li>2026-12-10: 0 of 1 without an agent (0%), 1 other<svg",
+		"begins with a change that landed on 2026-12-10.",
+		`It reaches main at aaaaaaaaaaaa, and was last brought up to date <time datetime="2026-12-27T12:00:00Z">`,
+	)
+	if strings.Contains(body, "<li>2026-12-09") || strings.Index(body, `id="helped"`) > strings.Index(body, `id="list"`) {
+		t.Errorf("want no day before the record, and the board above the list:\n%s", body)
+	}
+}
+
+func TestTheBoardSaysWhatThereIs(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		change *reviewv1.LandedChange
+		wants  []string
+	}{
+		"never needed an agent": {alone(1, daysAgo(7), "wish-a"), []string{
+			"<strong>0</strong>. The longest in the record: <strong>0</strong>. Every change read meets the strict measure",
+			"No landing recorded for the last 7 days.",
+		}},
+		"a person wrote and landed": {landedChange(1, noon, wording(byPerson, "wish-a"), writing(byPerson), landing(byPerson)), []string{
+			"0 of 1 (0%)", "Of the 1 that did not qualify, 0 count so only",
+		}},
+		"only Denden worded it": {landedChange(1, noon, wording(byDenden, "wish-a-step-1"), writing(byDenden), landing(byDenden)), []string{
+			"0 of 1 (0%)", "Request not traced to a person without agent help: 1", "1 count so only",
+		}},
+		"an unknown request": {landedChange(1, noon, wording(byUnknown, ""), writing(byDenden), landing(byDenden)), []string{
+			"0 of 1 (0%)", "Request not traced to a person without agent help: 1", "1 count so only",
+		}},
+		"an unknown commit": {landedChange(1, noon, wording(byPerson, "wish-a"), writing(byUnknown), landing(byDenden)), []string{
+			"0 of 1 (0%)", "Not every commit is known to be Denden&#39;s: 1", "1 count so only",
+		}},
+	} {
+		body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, test.change)}})()
+		for _, want := range test.wants {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: the page does not show %q:\n%s", name, want, body)
+			}
+		}
+	}
+}
+
+func TestTheGraphDrawsFourWeeksAtMost(t *testing.T) {
+	t.Parallel()
+	body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t,
+		landedChange(1, daysAgo(40)), alone(2, noon, "wish-a"),
+	)}})()
+	shows(t, body, "<li>2026-11-30:", "The longest in the record: <strong>40</strong>")
+	if n := strings.Count(body, "<svg width="); n != 28 || strings.Contains(body, "<li>2026-11-29") {
+		t.Errorf("%d days are drawn, want 28:\n%s", n, body)
+	}
+}
+
+func TestEachVersionOfTheRecordIsReadOnce(t *testing.T) {
+	t.Parallel()
+	knowledge := &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, daysAgo(1), "wish-a")), helpVersion(t)}}
+	read := ledgerPage(t, knowledge)
+	read()
+	read()
+	knowledge.versions = append(knowledge.versions, helpVersion(t, alone(2, noon, "wish-b")))
+	shows(t, read(), "2 of 2 (100%)")
+	if !slices.Equal(knowledge.read, []int32{2, 1, 3}) {
+		t.Errorf("the versions read are %v, want each once", knowledge.read)
+	}
+}
+
+func TestAPageReadsOnlySoManyVersions(t *testing.T) {
+	t.Parallel()
+	knowledge := &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, daysAgo(3), "wish-a"))}}
+	for range 99 {
+		knowledge.versions = append(knowledge.versions, helpVersion(t))
+	}
+	knowledge.versions = append(knowledge.versions, helpVersion(t, alone(2, noon, "wish-b")))
+	read := ledgerPage(t, knowledge)
+	shows(t, read(), "Only the newer part of the record is read so far", "1 of 1 (100%)")
+	if len(knowledge.read) != 100 {
+		t.Errorf("one page read %d versions, want 100", len(knowledge.read))
+	}
+	body := read()
+	shows(t, body, "2 of 2 (100%)")
+	if len(knowledge.read) != 101 || strings.Contains(body, "Only the newer part") {
+		t.Errorf("after %d reads, want the whole record:\n%s", len(knowledge.read), body)
+	}
+}
+
+func TestHelpReadDeadlineKeepsTheNewerLandings(t *testing.T) {
+	t.Parallel()
+	knowledge := &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, noon, "wish-a")), helpVersion(t, alone(2, noon, "wish-b"))}, deadlineAt: 1}
+	read := ledgerPage(t, knowledge)
+	shows(t, read(), "including this week's share", "1 of 1 (100%)")
+	knowledge.deadlineAt = 0
+	shows(t, read(), "2 of 2 (100%)")
+	if !slices.Equal(knowledge.read, []int32{2, 1, 1}) {
+		t.Errorf("versions read: %v", knowledge.read)
+	}
+}
+
+// stuck is a ledger that does not answer for a version until it is let go.
+type stuck struct {
+	*ledger
+	reading, release chan struct{}
+}
+
+func (s stuck) GetVersion(ctx context.Context, r *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
+	s.reading <- struct{}{}
+	<-s.release
+	return s.ledger.GetVersion(ctx, r)
+}
+
+func TestAPageDoesNotWaitLongForAnotherToReadTheRecord(t *testing.T) {
+	t.Parallel()
+	knowledge := stuck{&ledger{versions: []*anypb.Any{helpVersion(t, alone(1, noon, "wish-a"))}}, make(chan struct{}), make(chan struct{})}
+	read := ledgerPage(t, knowledge)
+	first := make(chan string)
+	go func() { first <- read() }()
+	<-knowledge.reading
+	shows(t, read(), "Denden cannot read the record of who helped now.")
+	close(knowledge.release)
+	shows(t, <-first, "1 of 1 (100%)")
+}
+
+func TestTheListStaysWithoutTheRecord(t *testing.T) {
+	t.Parallel()
+	other, err := anypb.New(&structpb.Struct{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const unreadable = "Denden cannot read the record of who helped now."
+	good := helpVersion(t, alone(1, noon, "wish-a"))
+	for name, test := range map[string]struct {
+		knowledge *ledger
+		want      string
+	}{
+		"none":            {&ledger{}, "There is no record of who helped yet."},
+		"no change":       {&ledger{versions: []*anypb.Any{helpVersion(t)}}, "holds no landed change."},
+		"no list":         {&ledger{listFails: true}, unreadable},
+		"no version":      {&ledger{versions: []*anypb.Any{good}, getFails: true}, unreadable},
+		"no value":        {&ledger{versions: []*anypb.Any{nil}}, unreadable},
+		"an older broken": {&ledger{versions: []*anypb.Any{other, good}}, unreadable},
+		"no time":         {&ledger{versions: []*anypb.Any{helpVersion(t, &reviewv1.LandedChange{Number: 1})}}, unreadable},
+	} {
+		body := ledgerPage(t, test.knowledge)()
+		if !strings.Contains(body, test.want) || strings.Contains(body, "Days without") {
+			t.Errorf("%s: want %q and no numbers:\n%s", name, test.want, body)
+		}
+	}
+}
