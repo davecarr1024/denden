@@ -55,10 +55,16 @@ func (s *step) forgetPrices() {
 	}
 }
 
-// GiveUp ends a task that waits for a price although nothing at all is left of
-// the cap and nothing reserved in the tree can come back, so that no paid
-// attempt can ever fit. It refuses otherwise. A tree without a cap is left
-// alone: free work may still take its tasks.
+// patience is how long a task that the rest of its cap cannot pay for waits for
+// a cheaper worker, which may only have been busy.
+const patience = 15 * time.Minute
+
+// GiveUp ends a task that waits for a price which is more than what is left of
+// the cap, when nothing reserved in the tree can come back. If nothing at all is
+// left, no paid attempt can ever fit, and it ends at once. If a little is left,
+// it first waits out its patience, and longer while a plan or the month's budget
+// holds it. It refuses otherwise. A tree without a cap is left alone: free work
+// may still take its tasks.
 type GiveUp struct{ Task string }
 
 func (c GiveUp) apply(s *step) error {
@@ -66,13 +72,22 @@ func (c GiveUp) apply(s *step) error {
 	if task == nil {
 		return refuse(NotFound, "no task %q", c.Task)
 	}
-	if task.State != taskv1.State_STATE_READY || task.UnaffordableMicrodollars == 0 || !s.tree.usedUp() {
-		return refuse(Conflict, "%s may still be done", task.Id)
+	stillPossible := refuse(Conflict, "%s may still be done", task.Id)
+	// Apply has removed any price that is no longer more than what is left.
+	price := task.UnaffordableMicrodollars
+	if task.State != taskv1.State_STATE_READY || price == 0 || !s.tree.nothingComesBack() {
+		return stillPossible
 	}
-	s.fail(task, &taskv1.Failure{
-		Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
-		Explanation: "the cap is used up, so no paid attempt can fit",
-	})
+	explanation := "the cap is used up, so no paid attempt can fit"
+	if left := s.tree.Left(); left > 0 {
+		// An offer that fits the cap was held by the month's budget.
+		held := task.MonthlyHeldMicrodollars
+		if held > 0 && held <= left || s.env.Now.Before(s.tree.waitingSince(task).Add(patience)) {
+			return stillPossible
+		}
+		explanation = fmt.Sprintf("%d microdollars were left of the cap, and the lowest price of an attempt was %d", left, price)
+	}
+	s.fail(task, &taskv1.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: explanation})
 	return nil
 }
 
