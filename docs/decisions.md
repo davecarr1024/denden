@@ -55,6 +55,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Denden may land one small change to this document once I have signed a yes to it, before the [proofs](roadmap.md#the-first-signed-change) that the plan asked for first. Two reviews by models and GitHub's check are still needed. What else my signature may cover waits for the rehearsal. | 2026-12-29 |
 | How freely a project may be changed is a policy of that project. Some are locked down and others permissive, like the permission modes of an agent's session. | 2026-12-30 |
 | Denden's own mode is *reviewed*: another agent approves an ordinary change of a rule, and making a rule looser goes to me. Not built yet, so [today's standards](design.md#standards-of-approval) stay. [How](v2.md#settling-a-decision) | 2026-12-30 |
 | An agent that wants a rule changed, such as a new invariant, delegates that to new tasks. Policy picks the review: another agent, me, or none. [How](v2.md#when-a-task-wants-more-than-it-may) | 2026-12-30 |
