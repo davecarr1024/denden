@@ -841,13 +841,24 @@ func (x *Attempt) GetPauseUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+// Usage is what an attempt used, as far as its provider said. A token is counted
+// once: the parts below are parts of the two totals, never additions to them. A
+// part that is absent is not known, which is not the same as zero.
 type Usage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Microdollars  int64                  `protobuf:"varint,1,opt,name=microdollars,proto3" json:"microdollars,omitempty"`
-	InputTokens   int64                  `protobuf:"varint,2,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
-	OutputTokens  int64                  `protobuf:"varint,3,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	Microdollars int64                  `protobuf:"varint,1,opt,name=microdollars,proto3" json:"microdollars,omitempty"`
+	// All input, also what was read from a cache or written to one.
+	InputTokens int64 `protobuf:"varint,2,opt,name=input_tokens,json=inputTokens,proto3" json:"input_tokens,omitempty"`
+	// All output, also the reasoning.
+	OutputTokens int64 `protobuf:"varint,3,opt,name=output_tokens,json=outputTokens,proto3" json:"output_tokens,omitempty"`
+	// The part of the input that was read from a cache.
+	CachedInputTokens *int64 `protobuf:"varint,4,opt,name=cached_input_tokens,json=cachedInputTokens,proto3,oneof" json:"cached_input_tokens,omitempty"`
+	// The part of the input that was written to a cache.
+	CacheWriteInputTokens *int64 `protobuf:"varint,5,opt,name=cache_write_input_tokens,json=cacheWriteInputTokens,proto3,oneof" json:"cache_write_input_tokens,omitempty"`
+	// The part of the output that was reasoning.
+	ReasoningTokens *int64 `protobuf:"varint,6,opt,name=reasoning_tokens,json=reasoningTokens,proto3,oneof" json:"reasoning_tokens,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Usage) Reset() {
@@ -897,6 +908,27 @@ func (x *Usage) GetInputTokens() int64 {
 func (x *Usage) GetOutputTokens() int64 {
 	if x != nil {
 		return x.OutputTokens
+	}
+	return 0
+}
+
+func (x *Usage) GetCachedInputTokens() int64 {
+	if x != nil && x.CachedInputTokens != nil {
+		return *x.CachedInputTokens
+	}
+	return 0
+}
+
+func (x *Usage) GetCacheWriteInputTokens() int64 {
+	if x != nil && x.CacheWriteInputTokens != nil {
+		return *x.CacheWriteInputTokens
+	}
+	return 0
+}
+
+func (x *Usage) GetReasoningTokens() int64 {
+	if x != nil && x.ReasoningTokens != nil {
+		return *x.ReasoningTokens
 	}
 	return 0
 }
@@ -1604,11 +1636,17 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x05quota\x18\x11 \x01(\tR\x05quota\x12>\n" +
 	"\rplan_retry_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vplanRetryAt\x12;\n" +
 	"\vpause_until\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"pauseUntil\"s\n" +
+	"pauseUntil\"\xe0\x02\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
-	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\"\xb0\x01\n" +
+	"\routput_tokens\x18\x03 \x01(\x03R\foutputTokens\x123\n" +
+	"\x13cached_input_tokens\x18\x04 \x01(\x03H\x00R\x11cachedInputTokens\x88\x01\x01\x12<\n" +
+	"\x18cache_write_input_tokens\x18\x05 \x01(\x03H\x01R\x15cacheWriteInputTokens\x88\x01\x01\x12.\n" +
+	"\x10reasoning_tokens\x18\x06 \x01(\x03H\x02R\x0freasoningTokens\x88\x01\x01B\x16\n" +
+	"\x14_cached_input_tokensB\x1b\n" +
+	"\x19_cache_write_input_tokensB\x13\n" +
+	"\x11_reasoning_tokens\"\xb0\x01\n" +
 	"\n" +
 	"Transition\x12\x12\n" +
 	"\x04task\x18\x01 \x01(\tR\x04task\x12)\n" +
@@ -1767,6 +1805,7 @@ func file_denden_task_v1_task_proto_init() {
 		(*Outcome_Value)(nil),
 		(*Outcome_Failure)(nil),
 	}
+	file_denden_task_v1_task_proto_msgTypes[5].OneofWrappers = []any{}
 	file_denden_task_v1_task_proto_msgTypes[12].OneofWrappers = []any{
 		(*FinishRequest_Value)(nil),
 		(*FinishRequest_HandOffTo)(nil),

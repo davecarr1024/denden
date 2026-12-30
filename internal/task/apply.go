@@ -706,7 +706,8 @@ func (c ReportUsage) apply(s *step) error {
 	if task == nil || c.Lease.Attempt < 1 || int(c.Lease.Attempt) > len(task.Attempts) {
 		return refuse(NotFound, "no attempt %d of %q", c.Lease.GetAttempt(), c.Lease.GetTask())
 	}
-	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens) < 0 {
+	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens,
+		c.Usage.GetCachedInputTokens(), c.Usage.GetCacheWriteInputTokens(), c.Usage.GetReasoningTokens()) < 0 {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]

@@ -79,10 +79,11 @@ type output struct {
 	StructuredOutput json.RawMessage `json:"structured_output"`
 	TotalCostUSD     *float64        `json:"total_cost_usd"`
 	Usage            struct {
-		InputTokens              int64 `json:"input_tokens"`
-		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
-		CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
-		OutputTokens             int64 `json:"output_tokens"`
+		InputTokens              int64           `json:"input_tokens"`
+		CacheCreationInputTokens json.RawMessage `json:"cache_creation_input_tokens"`
+		CacheReadInputTokens     json.RawMessage `json:"cache_read_input_tokens"`
+		OutputTokens             int64           `json:"output_tokens"`
+		OutputTokensDetails      json.RawMessage `json:"output_tokens_details"`
 	} `json:"usage"`
 	// ModelUsage has one entry for each model that answered. It is read apart,
 	// so that an unexpected shape loses the names and not the answer.
@@ -183,11 +184,20 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 	// Without a cost, usage is unknown even if no tokens are reported: a
 	// recorded answer over its budget says that it used none, and what it cost.
 	if out.TotalCostUSD != nil {
-		answer.Usage = &taskv1.Usage{
-			Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),
-			InputTokens:  out.Usage.InputTokens + out.Usage.CacheCreationInputTokens + out.Usage.CacheReadInputTokens,
-			OutputTokens: out.Usage.OutputTokens,
+		var details struct {
+			ThinkingTokens json.RawMessage `json:"thinking_tokens"`
 		}
+		_ = json.Unmarshal(out.Usage.OutputTokensDetails, &details) // Or not known.
+		answer.Usage = &taskv1.Usage{
+			Microdollars:          int64(math.Ceil(*out.TotalCostUSD * 1e6)),
+			InputTokens:           out.Usage.InputTokens,
+			OutputTokens:          out.Usage.OutputTokens,
+			CachedInputTokens:     model.Count(out.Usage.CacheReadInputTokens),
+			CacheWriteInputTokens: model.Count(out.Usage.CacheCreationInputTokens),
+			ReasoningTokens:       model.Count(details.ThinkingTokens),
+		}
+		// Anthropic counts what a cache took or gave apart from the rest.
+		answer.Usage.InputTokens += answer.Usage.GetCachedInputTokens() + answer.Usage.GetCacheWriteInputTokens()
 	}
 	return answer, runErr, out.failure(stdout.rejected)
 }

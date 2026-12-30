@@ -400,7 +400,7 @@ func (c CLI) task(ctx context.Context, args []string) error {
 
 // attempts says what did the work, in the tasks that are shown.
 func (c CLI) attempts(tasks []*taskv1.Task, shown func(string) bool) {
-	rows := [][]string{{"TASK", "ATTEMPT", "IMPLEMENTATION", "COMMIT", "MODELS"}}
+	rows := [][]string{{"TASK", "ATTEMPT", "IMPLEMENTATION", "COMMIT", "MODELS", "TOKENS"}}
 	for _, t := range tasks {
 		if !shown(t.Id) {
 			continue
@@ -415,7 +415,7 @@ func (c CLI) attempts(tasks []*taskv1.Task, shown func(string) bool) {
 				numbers = strconv.Itoa(int(t.Attempts[first].Number)) + "-" + numbers
 			}
 			rows = append(rows, []string{t.Id, numbers,
-				a.Implementation + " " + a.ImplementationVersion, show.Commit(a), show.Models(a)})
+				a.Implementation + " " + a.ImplementationVersion, show.Commit(a), show.Models(a), show.Tokens(a)})
 		}
 	}
 	if len(rows) > 1 {
@@ -429,7 +429,7 @@ func (c CLI) attempts(tasks []*taskv1.Task, shown func(string) bool) {
 func sharesRow(a, next *taskv1.Attempt) bool {
 	return a.State == taskv1.AttemptState_ATTEMPT_STATE_POSTPONED &&
 		a.Implementation == next.Implementation && a.ImplementationVersion == next.ImplementationVersion &&
-		a.Build == next.Build && slices.Equal(a.Models, next.Models)
+		a.Build == next.Build && slices.Equal(a.Models, next.Models) && show.Tokens(a) == show.Tokens(next)
 }
 
 // summarized returns a history in which a task that was postponed several times
