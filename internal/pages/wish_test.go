@@ -86,16 +86,15 @@ func TestEveryPageHasTheBoxOfARequest(t *testing.T) {
 	s.lacks("/for-you?sent=job", `id="taken"`)
 }
 
-func TestARequestOnAPhoneAndWideWithAndWithoutScripts(t *testing.T) {
+// A phone has the box in its bar, which bar_test.go tries.
+func TestARequestOnAWideWindowWithAndWithoutScripts(t *testing.T) {
 	builtFrom(t)
 	for name, test := range map[string]struct {
 		width, height int64
 		scriptless    bool
 	}{
-		"phone":                  {390, 844, false},
-		"phone without a script": {390, 844, true},
-		"wide":                   {1280, 800, false},
-		"wide without a script":  {1280, 800, true},
+		"wide":                  {1280, 800, false},
+		"wide without a script": {1280, 800, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t, time.Hour)
