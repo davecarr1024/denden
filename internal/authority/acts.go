@@ -81,7 +81,7 @@ var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.F
 {{if .Acts}}<table>
 <tr><th>When</th><th>Who</th><th>What</th><th>About</th></tr>
 {{range .Acts}}<tr><td>{{$at := .At.UTC.Format "2006-01-02T15:04:05Z07:00"}}<time datetime="{{$at}}">{{$at}}</time></td><td>{{text .Who}}</td><td>{{text .What}}</td><td>{{text .Subject}}</td></tr>
-{{end}}</table>{{else}}<p>Nothing yet.</p>{{end}}
+{{end}}</table>{{else if .Reader}}<p>Only who may act here sees this.</p>{{else}}<p>Nothing yet.</p>{{end}}
 </main>
 </body>
 </html>
@@ -89,7 +89,12 @@ var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.F
 
 // ServeHTTP shows the latest acts.
 func (a Acts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	acts, err := a.latest(r.Context())
+	var acts []Act
+	var err error
+	reads := Reader(r.Context())
+	if !reads {
+		acts, err = a.latest(r.Context())
+	}
 	if err != nil {
 		a.Log.WarnContext(r.Context(), "the acts could not be shown", "error", err)
 		http.Error(w, "Denden cannot do this now.", http.StatusServiceUnavailable)
@@ -107,7 +112,8 @@ func (a Acts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	shown := struct {
 		Acts       []Act
 		RequestKey string
-	}{Acts: acts}
+		Reader     bool
+	}{Acts: acts, Reader: reads}
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
 		shown.RequestKey = propose.NewWishKey()

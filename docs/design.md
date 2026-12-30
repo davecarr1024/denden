@@ -565,7 +565,7 @@ default.
 | Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
 | Worker | A secret for its kind | Claim and finish only the tasks of its kind |
-| Reader | Reaches the pages, with another name or none | Read |
+| Reader | Reaches the pages, with another name or none | Read, but not what somebody wrote |
 
 Every act that changes something is recorded with the role and the name. This is the target,
 and the [roadmap](roadmap.md#the-order) has its steps.
@@ -582,6 +582,12 @@ else. It needs no sign-in and no passkey for each request.
   is whoever put the machine into their network, which Tailscale says there. Den does not
   upgrade while nobody is named. A restore does not wait for a name, and says so if nobody can
   act. The names stay on the machine, and out of the logs and the backups.
+- **A reader sees what happens, and not what somebody wrote.** Requests, questions, answers,
+  results, reasons, documents, and the names of who acted show as `…`. States, times, costs,
+  and the names of programs, contracts and items stay, and so do IDs, commits and pull requests.
+  So nobody puts anything private into an ID or the name of an item. `internal/authority`
+  takes the texts out of every answer, for the pages and for calls alike. It hides each field
+  that it does not name, so a new one is hidden until somebody decides otherwise.
 - A request at the workers' address can read, and do nothing as a person.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.

@@ -1,0 +1,189 @@
+package authority
+
+import (
+	"context"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/anypb"
+
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/trouble"
+)
+
+// Hidden is what a reader sees where a text is.
+const Hidden = "…"
+
+// plain are the fields with letters that a reader sees: names of programs, contracts, and
+// items, and the IDs that pages link and count by. Every other one may hold what somebody
+// wrote, or who did it: a person who answers is the worker of that task. So a new field is
+// hidden until somebody decides otherwise.
+var plain = fields(map[protoreflect.FullName][]protoreflect.Name{
+	"denden.task.v1.Task":       {"id", "contract", "handed_off_to", "unlike"},
+	"denden.task.v1.Binding":    {"field", "from"},
+	"denden.task.v1.Attempt":    {"implementation", "implementation_version", "build", "models", "quota", "stands_in_for"},
+	"denden.task.v1.Transition": {"task"},
+
+	"denden.knowledge.v1.Ref":            {"item"},
+	"denden.knowledge.v1.Link":           {"relation", "item"},
+	"denden.knowledge.v1.Source":         {"revision"},
+	"denden.knowledge.v1.VersionSummary": {"type"},
+
+	"denden.view.v1.View":        {"contract"},
+	"denden.view.v1.ViewSummary": {"contract"},
+	"denden.view.v1.Producer":    {"implementation", "version"},
+
+	"denden.change.v1.Repository":  {"name", "commit"},
+	"denden.change.v1.PullRequest": {"url"},
+	"denden.change.v1.Landing":     {"commit"},
+})
+
+func fields(of map[protoreflect.FullName][]protoreflect.Name) map[protoreflect.FullName]bool {
+	all := map[protoreflect.FullName]bool{}
+	for message, names := range of {
+		for _, name := range names {
+			all[message.Append(name)] = true
+		}
+	}
+	return all
+}
+
+// Reader reports whether a request came in by the entrance for people from somebody who may
+// only read.
+func Reader(ctx context.Context) bool {
+	who, acts := Person(ctx)
+	return who != "" && !acts
+}
+
+// hide takes the texts out of an answer to a reader. What is left keeps its form, so that a
+// page still counts and links. The answer is the caller's own: every service makes a new one.
+func hide[T any](ctx context.Context, response *connect.Response[T], err error) (*connect.Response[T], error) {
+	if err == nil && Reader(ctx) {
+		if message, ok := response.Any().(proto.Message); ok {
+			hideIn(message.ProtoReflect())
+		}
+	}
+	return response, err
+}
+
+func hideIn(m protoreflect.Message) {
+	if packed, ok := m.Interface().(*anypb.Any); ok {
+		// What this program cannot read, it cannot take the texts out of.
+		inner, err := packed.UnmarshalNew()
+		packed.Value = nil
+		if err == nil {
+			hideIn(inner.ProtoReflect())
+			packed.Value, _ = proto.Marshal(inner) // It has just been read, so it can be written.
+		}
+		return
+	}
+	m.SetUnknown(nil)
+	m.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
+		switch {
+		case plain[field.FullName()]:
+		case field.IsMap(), field.Kind() == protoreflect.BytesKind:
+			m.Clear(field) // The keys of a map are texts too.
+		case field.Kind() == protoreflect.StringKind && field.IsList():
+			for i := range value.List().Len() {
+				value.List().Set(i, protoreflect.ValueOfString(Hidden))
+			}
+		case field.Kind() == protoreflect.StringKind:
+			m.Set(field, protoreflect.ValueOfString(Hidden))
+		case field.Message() != nil && field.IsList():
+			for i := range value.List().Len() {
+				hideIn(value.List().Get(i).Message())
+			}
+		case field.Message() != nil:
+			hideIn(value.Message())
+		}
+		return true
+	})
+}
+
+// ReadTasks gives the tasks to whoever asks, and a reader no texts.
+type ReadTasks struct {
+	taskv1connect.TaskServiceClient
+}
+
+// Get returns a task.
+func (t ReadTasks) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	response, err := t.TaskServiceClient.Get(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// List returns tasks.
+func (t ReadTasks) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	response, err := t.TaskServiceClient.List(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// History returns what happened to the tasks of a request.
+func (t ReadTasks) History(ctx context.Context, r *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	response, err := t.TaskServiceClient.History(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// ReadKnowledge gives what is known to whoever asks, and a reader no texts.
+type ReadKnowledge struct {
+	knowledgev1connect.KnowledgeServiceClient
+}
+
+// GetVersion returns a version of an item.
+func (k ReadKnowledge) GetVersion(ctx context.Context, r *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
+	response, err := k.KnowledgeServiceClient.GetVersion(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// ListVersions returns the versions of an item.
+func (k ReadKnowledge) ListVersions(ctx context.Context, r *connect.Request[knowledgev1.ListVersionsRequest]) (*connect.Response[knowledgev1.ListVersionsResponse], error) {
+	response, err := k.KnowledgeServiceClient.ListVersions(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// ListItems returns items.
+func (k ReadKnowledge) ListItems(ctx context.Context, r *connect.Request[knowledgev1.ListItemsRequest]) (*connect.Response[knowledgev1.ListItemsResponse], error) {
+	response, err := k.KnowledgeServiceClient.ListItems(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// ReadViews gives the stored results to whoever asks, and a reader no texts.
+type ReadViews struct {
+	viewv1connect.ViewServiceClient
+}
+
+// FindView returns the view of an input.
+func (v ReadViews) FindView(ctx context.Context, r *connect.Request[viewv1.FindViewRequest]) (*connect.Response[viewv1.FindViewResponse], error) {
+	response, err := v.ViewServiceClient.FindView(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// GetView returns a view.
+func (v ReadViews) GetView(ctx context.Context, r *connect.Request[viewv1.GetViewRequest]) (*connect.Response[viewv1.GetViewResponse], error) {
+	response, err := v.ViewServiceClient.GetView(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// ListViews returns views.
+func (v ReadViews) ListViews(ctx context.Context, r *connect.Request[viewv1.ListViewsRequest]) (*connect.Response[viewv1.ListViewsResponse], error) {
+	response, err := v.ViewServiceClient.ListViews(ctx, r)
+	return hide(ctx, response, err)
+}
+
+// ReadTrouble gives what is wrong to whoever asks, and a reader no titles, which quote tasks.
+func ReadTrouble(report func(context.Context) (trouble.Report, error)) func(context.Context) (trouble.Report, error) {
+	return func(ctx context.Context) (trouble.Report, error) {
+		found, err := report(ctx)
+		if Reader(ctx) {
+			for i := range found.Cases {
+				found.Cases[i].Key, found.Cases[i].Title = "", Hidden
+			}
+		}
+		return found, err
+	}
+}

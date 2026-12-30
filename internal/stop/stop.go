@@ -139,6 +139,9 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 		Refusal string
 	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format(time.RFC3339), Command: h.command}
 	shown.You, shown.Refusal = reader(r)
+	if shown.By != "" && authority.Reader(r.Context()) {
+		shown.By = authority.Hidden
+	}
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)
 	}

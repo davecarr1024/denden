@@ -248,9 +248,11 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// saves, and workers ask often.
 	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
-	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
-	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
-	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
+	// Whoever may only read gets these without what somebody wrote, by a call or on a page.
+	shown := pages.API{Tasks: authority.ReadTasks{TaskServiceClient: tasks}, Knowledge: authority.ReadKnowledge{KnowledgeServiceClient: items}, Views: authority.ReadViews{ViewServiceClient: views}}
+	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
+	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
+	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	server.Handle("POST "+decision.Path, authority.People(decision.Handler(tasks, log), "id", acts.Record))
@@ -278,7 +280,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
+	shown.Plans, shown.Trouble = readings, authority.ReadTrouble(noticing.Report)
+	server.Handle("/", pages.Handler(shown, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

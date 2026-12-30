@@ -116,8 +116,8 @@ network is not to be enough to act.
 to them. On the same day I asked to build what these roles need properly, in this order:
 
 1. Roles in Den. The [list of who may act](design.md#who-may-do-what) is built, and everybody
-   else only reads, without Stop. Next, a reader does not see what I wrote, so that a program
-   can look at the pages.
+   else only reads, without Stop and without what I wrote. So a program can look at the
+   pages one day.
 2. The access rules of my network as a reviewed file, applied without giving Den's server any
    power over the network.
 3. An identity on GitHub for development sessions, apart from mine.
