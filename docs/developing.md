@@ -111,6 +111,12 @@ what they may write. One that is blocked is told to name in its explanation the 
 obstacle and the smallest useful follow-up. That drops no part of the request, and lifts
 no limit or check.
 
+**Go test setup.** The patch rules still refuse adding `TestMain` or `init` to any Go test
+file, even a new file or one the request explicitly permits. Both writers are told to call
+ a helper from each test that needs setup and register teardown with `t.Cleanup`. If that
+cannot test the requested behavior, the writer explains why instead of moving startup code
+into production or skipping a test.
+
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against
 the [contract rule](design.md#the-contract-rule). Two servers of different age can then judge one patch
