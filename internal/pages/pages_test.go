@@ -124,7 +124,8 @@ func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
 			want := http.StatusServiceUnavailable
-			if failAt == 0 {
+			// The overview shows the rest without its two counts, its calls 5 and 6.
+			if failAt == 0 || path == "/" && (failAt == 5 || failAt == 6) {
 				want = http.StatusOK
 			}
 			if !strings.Contains(answer.Body.String(), " · Den</title>") {

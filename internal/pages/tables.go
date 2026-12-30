@@ -37,13 +37,20 @@ var tabs = []tab{
 	{"views", "/views", "Views"},
 }
 
+// countPatience is how long each of the two counts of what is stored may take. A
+// page that is open gives up on its next reading after five seconds. The counts
+// are taken one after the other, so both can take two, which leaves three for the
+// rest of the overview.
+const countPatience = time.Second
+
 // stats are the numbers at the top of the overview. The first five are about the
 // open requests.
 type stats struct {
 	Requests int
 	counts
-	Committed    int64
-	Items, Views int64
+	Committed int64
+	// Items and Views are nil if they could not be counted.
+	Items, Views *int64
 }
 
 // stat is one of them, with the page that shows what it counts.
@@ -63,20 +70,32 @@ func (s stats) Rows() []stat {
 		{"Waiting", strconv.Itoa(s.Waiting), "/tasks"},
 		{"Open requests", strconv.Itoa(s.Requests), "/#unfinished"},
 		{"Spent or set aside in them", show.Dollars(s.Committed), "/tasks"},
-		{"Knowledge items", strconv.FormatInt(s.Items, 10), "/knowledge"},
-		{"Stored views", strconv.FormatInt(s.Views, 10), "/views"},
+		{"Knowledge items", number(s.Items), "/knowledge"},
+		{"Stored views", number(s.Views), "/views"},
 	}
 }
 
-// count adds what is stored besides tasks.
-func (p pages) count(ctx context.Context, s *stats) error {
-	items, err := p.items(ctx, 1)
-	if err != nil {
-		return err
+// number shows a count, or says that there is none to show.
+func number(n *int64) string {
+	if n == nil {
+		return "not available"
 	}
-	views, err := p.latestViews(ctx, 1)
-	s.Items, s.Views = items.GetTotal(), views.GetTotal()
-	return err
+	return strconv.FormatInt(*n, 10)
+}
+
+// count adds what is stored besides tasks. What cannot be counted in time stays
+// unknown, and hides neither the other count nor the rest of the page.
+func (p pages) count(ctx context.Context, s *stats) {
+	itemsCtx, cancelItems := context.WithTimeout(ctx, countPatience)
+	defer cancelItems()
+	if items, err := p.items(itemsCtx, 1); err == nil {
+		s.Items = &items.Total
+	}
+	viewsCtx, cancelViews := context.WithTimeout(ctx, countPatience)
+	defer cancelViews()
+	if views, err := p.latestViews(viewsCtx, 1); err == nil {
+		s.Views = &views.Total
+	}
 }
 
 // taskTable shows tasks, or their attempts, of the requests that changed last.
