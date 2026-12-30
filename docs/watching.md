@@ -312,18 +312,21 @@ task chose. Den's history of the task stays the record of what happened.
 
 The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
 asks whether Denden can develop itself without a session: with its owner, and without a
-development agent. First it shows what the [record of who helped](#who-helped) says, and below
-that the goal as the roadmap words it. No sign of the roadmap is marked as met, and each
-still reads *Not measured yet*.
+development agent. First it shows what the [record of who helped](#who-helped) says, below
+that [what is happening now](#what-is-happening-now), and then the goal as the roadmap words
+it. No sign of the roadmap is marked as met, and each still reads *Not measured yet*.
 
 - **The measure** is strict. A landed change needed no development agent only if the record
   shows that Denden wrote every commit and landed it, and that a person worded the request.
   A step of a proposal is worded by Denden, and then whoever asked for the proposal counts too.
   Unknown counts as help by an agent, also what the record leaves out. Who answered a
   proposal does not count.
-- **Numbers.** Of the changes that landed in the last 7 days, how many needed none, with the
-  share, and how many of the others count so only because something is unknown. What held
-  those back (the wording, a commit or the landing) has each of its pull requests behind it.
+- **Numbers.** Of the recorded landings of the last 7 days, how many changes Denden wrote and
+  landed by itself, for a request in a person's words, with the share. A change that a person
+  wrote or landed is among the others. Nothing that landed after the day of the reading, in
+  UTC, is counted. The page also says how many of the others count so only because something
+  is unknown. What held those back (the wording, a commit or the landing) has each of its pull
+  requests behind it.
   A change can count in several. Beside them are the requests that a person worded, and the
   proposals that a person answered where the record says so.
 - **Days without an agent's help on a landed change:** the whole days between the last change that did not meet the strict measure and the latest recorded landing, and the longest such interval since the first recorded landing. Time after the latest landing is unknown, not evidence of inactivity.
@@ -332,8 +335,10 @@ still reads *Not measured yet*.
 - **By day,** for at most 28 days and none before the record's first change, a bar shows the
   changes without an agent filled and the others outlined, with the numbers in words. It needs
   no script. The window includes today in UTC, but the bars stop at the latest recorded landing.
+  If no day of the window has a landing, no graph is shown.
 - **The record** is read from Knowledge only, at most 100 versions that are new to the server
-  for each page, within a second. Versions that were read are kept in memory. While older ones
+  for each page, within a second. Each landing is classified once, when its version is read,
+  and only what the page needs of it is kept in memory. While older versions
   are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
   record reaches and when it was last brought up to date. Without a record, or if one of the
   versions to be read cannot be, it says so, and the rest of the page is still shown.
@@ -351,6 +356,28 @@ still reads *Not measured yet*.
 - **Failures.** If the documents are not synced, cannot be read within two seconds, or
   hold a roadmap over 256 KiB, the section says so, and the list of changes is still shown.
   A version that was read is kept in memory and used again until there is a newer one.
+
+### What Is Happening Now
+
+It reads requests as [the world](#watching-denden) does, so every request counts, not only
+those for a change. It names them and says their states in the world's words. It shows no
+details: each line leads to the request in the list of changes below, if it is there, and
+else to its own page. Two lines with the same name also show the request's ID. It needs no
+script.
+
+- **Open requests,** one line each: first what waits for you, with what it asks, then what is
+  being worked on, then the rest. Of those, the line says where the request waits and why,
+  such as *held up* or *postponed*. At most seven have a line, and the page says how many more
+  there are. If nothing of any of them runs, it says *Nothing runs.*
+- **Ended in the last 24 hours,** the latest first: *landed*, *left for a person to land*,
+  *ended well without a change*, such as a review or a proposal that was answered with no, or
+  *ended without a result*, with the reason. A change that stopped, such as at its last
+  round, has no result.
+- **What it may miss.** Only the ten requests that ended last are read. If they may not reach
+  back 24 hours, or when one of them ended cannot be read, the page says so. The publisher's
+  own requests, such as [recording who helped](#who-helped), are among the ten.
+- **Failures.** If the open or the ended requests cannot be read, that part says so, and the
+  rest of the page is still shown.
 
 ### Who Helped
 

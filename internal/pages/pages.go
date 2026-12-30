@@ -63,7 +63,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*reviewv1.HelpRecords{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*keptVersion{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -272,31 +272,19 @@ func (p pages) plans(ctx context.Context) ([]show.PlanRow, error) {
 // page that shows them.
 func (p pages) requests(ctx context.Context) (page, overview, error) {
 	var content overview
-	unfinished, err := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
+	open, unfinished, err := p.trees(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
 	if err != nil {
 		return page{}, overview{}, err
-	}
-	var open []request
-	for _, root := range unfinished.Tasks {
-		r, _, err := p.request(ctx, root.Id, "")
-		if err != nil {
-			return page{}, overview{}, err
-		}
-		open = append(open, r)
 	}
 	// Asked last, so that it has every request that ended meanwhile, in order.
-	done, err := p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: recentRequests})
+	done, _, err := p.trees(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: recentRequests})
 	if err != nil {
 		return page{}, overview{}, err
 	}
+	content.Done = done
 	ended := map[string]bool{}
-	for _, root := range done.Tasks {
-		ended[root.Id] = true
-		r, _, err := p.request(ctx, root.Id, "")
-		if err != nil {
-			return page{}, overview{}, err
-		}
-		content.Done = append(content.Done, r)
+	for _, r := range done {
+		ended[r.ID] = true
 	}
 	for _, r := range open {
 		if !r.Ended && !ended[r.ID] {
@@ -310,6 +298,23 @@ func (p pages) requests(ctx context.Context) (page, overview, error) {
 		title = fmt.Sprintf("(%d) Denden", n)
 	}
 	return page{Title: title, ReadAt: unfinished.ReadAt}, content, nil
+}
+
+// trees reads the requests whose roots a listing finds, each with its whole tree.
+func (p pages) trees(ctx context.Context, roots *taskv1.ListRequest) ([]request, *taskv1.ListResponse, error) {
+	listed, err := p.list(ctx, roots)
+	if err != nil {
+		return nil, nil, err
+	}
+	var read []request
+	for _, root := range listed.Tasks {
+		r, _, err := p.request(ctx, root.Id, "")
+		if err != nil {
+			return nil, nil, err
+		}
+		read = append(read, r)
+	}
+	return read, listed, nil
 }
 
 // world is every request of the overview on one map, the unfinished ones first.
@@ -397,7 +402,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	// Only so many ended requests are read. If the list is full, there may be
 	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
-		content.Incomplete = content.Incomplete || fallsShort(shown.Done)
+		content.Incomplete = content.Incomplete || fallsShort(shown.Done, liveFor)
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"

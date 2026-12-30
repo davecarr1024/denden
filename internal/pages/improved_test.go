@@ -32,6 +32,10 @@ func (l landings) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]
 }
 
 func (l landings) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	// What is happening now has a reading of its own, which is not counted here.
+	if r.Msg.Progress != taskv1.Progress_PROGRESS_UNSPECIFIED {
+		return connect.NewResponse(&taskv1.ListResponse{}), nil
+	}
 	*l.lists++
 	return l.underWay.List(ctx, r)
 }
