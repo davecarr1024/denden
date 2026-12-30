@@ -58,21 +58,24 @@ func Statement(now scheduler.Stopping) string {
 	return fmt.Sprintf("Start Denden again\nThis ends stop %d, of %s", now.Number, now.At.UTC().Format(time.RFC3339Nano))
 }
 
-var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncMap{"text": show.Visible}).Parse(propose.BoxTemplate)).Parse(`<!DOCTYPE html>
+var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncMap{
+	"text": show.Visible, "tabs": func() []show.Tab { return show.Tabs },
+}).Parse(propose.BoxTemplate + show.TabsTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Stopped}}Stopped{{else}}Working{{end}} · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
+<script src="/static/times.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a>{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+<header><a class="name" href="/">denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
-{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, {{.At}}.</p>
+{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, <time datetime="{{.At}}">{{.At}}</time>.</p>
 {{end}}{{if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
 {{else}}{{if .Statement}}<form method="post" action="/stop">
 <input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
@@ -134,7 +137,7 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	shown := struct {
 		Stopped                                     bool
 		By, At, Statement, Command, RequestKey, You string
-	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format("2006-01-02 15:04 UTC"), Command: h.command}
+	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format(time.RFC3339), Command: h.command}
 	shown.You, _ = authority.Person(r.Context())
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)

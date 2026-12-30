@@ -42,14 +42,6 @@ function checkAge() {
   if (Date.now() - current > interval + patience) old(true);
 }
 
-function localize() {
-  for (const time of document.querySelectorAll("time")) {
-    const local = new Date(time.dateTime).toLocaleString();
-    // Writing the same again would disturb what the reader has selected.
-    if (time.textContent !== local) time.textContent = local;
-  }
-}
-
 // Shows new content, and keeps the keyboard on the link where it was. The second
 // argument is the content as it is compared with later readings.
 function replace(html, compared) {

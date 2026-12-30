@@ -111,7 +111,7 @@ func TestTheOwnerStopsAndStartsFromThePage(t *testing.T) {
 
 	status, body = send(t, http.MethodPost, at+stop.Path, "to=stop", "same-origin")
 	expect(t, status, body, http.StatusOK, "Denden is stopped", `value="start"`, stop.Statement(d.now),
-		"Stopped by "+authority.Nameless+", 2026-12-30 14:00 UTC", "<code>den start</code>")
+		"Stopped by "+authority.Nameless+", <time datetime=\"2026-12-30T14:00:00Z\">2026-12-30T14:00:00Z</time>", "<code>den start</code>")
 	if stopped, err := ask(t.Context()); err != nil || !stopped {
 		t.Errorf("asked, it says %v, %v", stopped, err)
 	}

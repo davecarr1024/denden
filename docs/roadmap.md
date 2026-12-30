@@ -106,8 +106,9 @@ that it has ended, and that a missed alert can be found under *For you*.
 flight, retain commitments and allow cancellation and settlement. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
 
-[Stop and Start](design.md#stopping-den) are built, and Start needs my passkey. Still open:
-one stop and one start on Den from my phone, and the same with both plans used up.
+[Stop and Start](design.md#stopping-den) are built, and Start needs my passkey. On 2026-12-30 at
+16:20 UTC I stopped Den from my phone and started it again with the passkey, in the same minute.
+Still open: the same with both plans used up.
 
 **Roles.** I asked on 2026-12-30 for discipline about roles and security, so being on Den's
 network is not to be enough to act.

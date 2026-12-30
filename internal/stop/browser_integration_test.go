@@ -35,6 +35,14 @@ func TestTheOwnerStartsWithAPasskeyInABrowser(t *testing.T) {
 
 	tab.Follow(`a[href="/stop"]`)
 	tab.Follow(`[value="stop"]`) // No passkey is asked for.
+	if tabs := tab.Text("nav [aria-current]"); tabs != "Stop" {
+		t.Errorf("the page marks the tab %q", tabs)
+	}
+	tab.Wait(`document.querySelector("time").textContent === new Date("2026-12-30T14:00:00Z").toLocaleString()`)
+	if gap := browser.Eval[float64](tab, `(document.querySelector("details").open = true,
+		document.querySelector('[value="start"]').getBoundingClientRect().top - document.getElementById("statement").getBoundingClientRect().bottom)`); gap < 8 {
+		t.Errorf("the button is %v pixels below what it signs", gap)
+	}
 	if wide := browser.Eval[bool](tab, `document.documentElement.scrollWidth > innerWidth`); wide {
 		t.Error("the page is wider than the phone")
 	}
