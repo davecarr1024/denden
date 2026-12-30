@@ -23,8 +23,8 @@ var (
 	ReadInvariant      = contract.Must[*reviewv1.ReadInvariantRequest, *reviewv1.ProjectInvariant]("denden.review.v1.InvariantService.ReadInvariant")
 	FindProjectDefects = contract.Must[*reviewv1.FindProjectDefectsRequest, *reviewv1.ProjectReport]("denden.review.v1.InvariantService.FindProjectDefects").
 				Promising(checkReport)
-	// AvailableProjectDefects is the same search for an ordinary change, which the provider
-	// of the second opinion may do while the other's plan is used up.
+	// AvailableProjectDefects is the same search, which the provider of the second opinion
+	// may do while the other's plan is used up. Reviews ask for this one.
 	AvailableProjectDefects = contract.Must[*reviewv1.AvailableProjectDefectsRequest, *reviewv1.ProjectReport]("denden.review.v1.ReviewService.AvailableProjectDefects").
 				Promising(func(in *reviewv1.AvailableProjectDefectsRequest, out *reviewv1.ProjectReport) error {
 			return checkReport(plain(in), out)
@@ -51,12 +51,7 @@ func submitDefects(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeR
 		return work.Handle[*reviewv1.Findings]{}, err
 	}
 	bound := []work.Binding{work.Bind("material", material), work.Bind("invariant", rule)}
-	var report work.Handle[*reviewv1.ProjectReport]
-	if in.Ordinary {
-		report, err = work.Submit(ctx, t, "defects", AvailableProjectDefects, &reviewv1.AvailableProjectDefectsRequest{Ref: ref}, bound...)
-	} else {
-		report, err = work.Submit(ctx, t, "defects", FindProjectDefects, &reviewv1.FindProjectDefectsRequest{Ref: ref}, bound...)
-	}
+	report, err := work.Submit(ctx, t, "defects", AvailableProjectDefects, &reviewv1.AvailableProjectDefectsRequest{Ref: ref}, bound...)
 	if err != nil {
 		return work.Handle[*reviewv1.Findings]{}, err
 	}
@@ -122,7 +117,7 @@ func projectReviewer(m model.Model, plan string) work.Implementation {
 	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
 }
 
-// AvailableProject returns a way to search an ordinary change for defects under the
+// AvailableProject returns a way to search a change for defects under the
 // project's invariant, which the scheduler gives to a second provider only while the
 // first one's plan is used up.
 func AvailableProject(m model.Model, plan string) work.Implementation {

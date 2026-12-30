@@ -30,7 +30,7 @@ func TestOnlyWhatAsksCodexHasARevisedVersion(t *testing.T) {
 	}
 	for reviewer, want := range map[string][]string{
 		"codex": append(slices.Clone(asking),
-			judge.JudgeChange.Name, develop.WriteChange.Name, develop.FixChange.Name, reviews.AvailableOpinion.Name),
+			judge.JudgeChange.Name, develop.WriteChange.Name, develop.FixChange.Name),
 		"claude": nil,
 	} {
 		t.Run(reviewer, func(t *testing.T) {

@@ -228,10 +228,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		disabled = nil
 	}
 	routes := map[string][]string{
-		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
-		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers,
 	}
-	standIns := []string{review.AvailableOpinion.Name}
+	var standIns []string
 	if cfg.RouteWrites {
 		// Otherwise whoever reviews does this too, and not only Claude, so that a review
 		// never lacks a reviewer.
@@ -239,7 +238,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		// Codex's first, the other way round. Unrouted, only its offer counts, and it is
 		// not turned off with its writing.
 		routes[review.AvailableProjectDefects.Name] = []string{codex.PlanName, "claude-plan"}
-		standIns = append(standIns, review.AvailableProjectDefects.Name)
+		standIns = []string{review.AvailableProjectDefects.Name}
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
@@ -590,7 +589,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}

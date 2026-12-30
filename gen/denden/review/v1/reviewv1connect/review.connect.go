@@ -86,16 +86,14 @@ type ReviewServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
-	// AvailableOpinion is a second opinion for a change that a rule may approve. It
-	// is given by another provider than FindDefects, like SecondOpinion. Only while
-	// that one's plan is verifiably used up may the provider of FindDefects stand in,
-	// with a fresh judgment that knows nothing of the first. The attempts say which
-	// it was. Every finding names a file of the material.
+	// AvailableOpinion is a second opinion that is not waited for. If its reviewer's
+	// provider does not answer now, such as because its plan is used up, it fails.
+	// Every finding names a file of the material.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error)
-	// AvailableProjectDefects is InvariantService.FindProjectDefects for a change that a
-	// rule may approve. Only while the plan of the provider that does that search is
+	// AvailableProjectDefects is InvariantService.FindProjectDefects, as reviews ask for
+	// it. Only while the plan of the provider that does that search is
 	// verifiably used up may another provider stand in. The attempts say which it was.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -247,16 +245,14 @@ type ReviewServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
-	// AvailableOpinion is a second opinion for a change that a rule may approve. It
-	// is given by another provider than FindDefects, like SecondOpinion. Only while
-	// that one's plan is verifiably used up may the provider of FindDefects stand in,
-	// with a fresh judgment that knows nothing of the first. The attempts say which
-	// it was. Every finding names a file of the material.
+	// AvailableOpinion is a second opinion that is not waited for. If its reviewer's
+	// provider does not answer now, such as because its plan is used up, it fails.
+	// Every finding names a file of the material.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error)
-	// AvailableProjectDefects is InvariantService.FindProjectDefects for a change that a
-	// rule may approve. Only while the plan of the provider that does that search is
+	// AvailableProjectDefects is InvariantService.FindProjectDefects, as reviews ask for
+	// it. Only while the plan of the provider that does that search is
 	// verifiably used up may another provider stand in. The attempts say which it was.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME

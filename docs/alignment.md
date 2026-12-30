@@ -117,10 +117,10 @@ updates Knowledge or verifies the behavior described by a claim.
     "same-head": {
       "kind": "design",
       "source": "docs/design.md#landing-ordinary-changes",
-      "quote": "Two providers reviewed it,",
-      "claim": "Both providers must review the exact head being landed.",
+      "quote": "It has [the reviews that the project needs]",
+      "claim": "The reviews that the project needs must be of the exact head being landed.",
       "watch": ["internal/publish/land.go"],
-      "gap": "Show a refused stale review and both accepted reviews of its replacement head."
+      "gap": "Show a refused stale review and the accepted reviews of its replacement head."
     },
     "ordinary-delivery": {
       "kind": "proof",

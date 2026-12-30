@@ -24,35 +24,61 @@ type invariant struct {
 	Test      string `json:"test"`
 }
 
-// rule comes from the commit that this program was built from, so a proposed change cannot
-// choose what it is judged by. A program without the rule does not start, because it would
-// review without it.
-var rule = must(parse(denden.Invariants))
+// reviews is how many reviews the project wants of a change, and how many it needs to land
+// it. A review after the first counts only if another provider gave it.
+type reviews struct {
+	Wanted int `json:"wanted"`
+	Needed int `json:"needed"`
+}
 
-func must(i invariant, err error) invariant {
+type configuration struct {
+	Reviews    reviews     `json:"reviews"`
+	Invariants []invariant `json:"invariants"`
+}
+
+// The settings come from the commit that this program was built from, so a proposed change
+// cannot choose what it is judged by. A program without them does not start, because it
+// would review without them. They are not in .denden/project.json, which an older program
+// reads from main and refuses whole for a name that it does not know.
+var (
+	configured = must(parse(denden.Invariants))
+	rule       = configured.Invariants[0]
+)
+
+func must(c configuration, err error) configuration {
 	if err != nil {
 		panic(err)
 	}
-	return i
+	return c
+}
+
+// Reviews returns how many reviews of a change a repository wants and needs. Without a
+// setting of its own it needs both.
+func Reviews(name string) (wanted, needed int) {
+	if !strings.EqualFold(name, repository) {
+		return 2, 2
+	}
+	return configured.Reviews.Wanted, configured.Reviews.Needed
 }
 
 // parse accepts only what reviews use. A second rule in the file would look as if it were in
 // force, and nobody would check it.
-func parse(text string) (invariant, error) {
-	var file struct {
-		Invariants []invariant `json:"invariants"`
-	}
+func parse(text string) (configuration, error) {
+	var file configuration
 	if err := json.Unmarshal([]byte(text), &file, json.RejectUnknownMembers(true)); err != nil {
-		return invariant{}, errors.New("the project's invariants cannot be read")
+		return configuration{}, errors.New("the project's invariants cannot be read")
 	}
 	if len(file.Invariants) != 1 || file.Invariants[0].Name != atomicWorkers {
-		return invariant{}, errors.New("reviews know one invariant, " + atomicWorkers)
+		return configuration{}, errors.New("reviews know one invariant, " + atomicWorkers)
 	}
 	only := file.Invariants[0]
 	if only.Version < 1 || strings.TrimSpace(only.Statement) == "" || strings.TrimSpace(only.Test) == "" {
-		return invariant{}, errors.New("an invariant needs a version, a statement and a test")
+		return configuration{}, errors.New("an invariant needs a version, a statement and a test")
 	}
-	return only, nil
+	if n := file.Reviews; n.Needed < 1 || n.Needed > n.Wanted || n.Wanted > 2 {
+		return configuration{}, errors.New("a change needs one or two reviews, and no more than are wanted")
+	}
+	return file, nil
 }
 
 // Composition names the version of the invariant that this program reviews a repository's

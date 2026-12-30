@@ -4,8 +4,10 @@ package review_test
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,22 +31,21 @@ func (usedUp) Ask(context.Context, string, string) (model.Answer, error) {
 	return model.Answer{}, &work.Postponement{WaitingFor: "the usage limit to reset", Delay: 30 * time.Minute, QuotaLimited: true}
 }
 
-// Claude judges the invariant in Codex's place only for an ordinary change, and only
+// Claude judges the invariant in Codex's place only
 // after Codex's plan refused that very task. Without routed writes Codex does it.
-func TestClaudeStandsInForTheDefectSearchOfAnOrdinaryChange(t *testing.T) {
+func TestClaudeStandsInForTheDefectSearch(t *testing.T) {
 	answering := reviewer{
 		defects: `{"findings":[],"invariant":{"verdict":"pass","file":"worker.go","quote":"package worker",
 		  "evidence":"It does one thing."}}`,
 		simplifications: `{"findings":[]}`,
 	}
 	for name, test := range map[string]struct {
-		routed, ordinary bool
-		codex            model.Model
-		plans            []string
+		routed bool
+		codex  model.Model
+		plans  []string
 	}{
-		"used up":      {true, true, usedUp{answering}, []string{"codex-plan", "claude-plan"}},
-		"not ordinary": {true, false, usedUp{answering}, []string{"codex-plan"}},
-		"not routed":   {false, true, answering, []string{"codex-plan"}},
+		"used up":    {true, usedUp{answering}, []string{"codex-plan", "claude-plan"}},
+		"not routed": {false, answering, []string{"codex-plan"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -69,7 +70,7 @@ func TestClaudeStandsInForTheDefectSearchOfAnOrdinaryChange(t *testing.T) {
 			}
 			startWorker(t, srv.Tasks, srv, claude...)
 			h, err := work.Submit(t.Context(), s.client, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{
-				Change: &reviewv1.Change{Repository: denden, Base: base, Head: head}, Ordinary: test.ordinary,
+				Change: &reviewv1.Change{Repository: denden, Base: base, Head: head},
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -89,28 +90,39 @@ func TestClaudeStandsInForTheDefectSearchOfAnOrdinaryChange(t *testing.T) {
 				}
 				return nil
 			})
-			if test.ordinary {
-				if _, err := work.Await(t.Context(), s.client, h); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				time.Sleep(time.Second) // Many polls of both.
+			if _, err := work.Await(t.Context(), s.client, h); err != nil {
+				t.Fatal(err)
 			}
 			task := defects()
-			want := review.AvailableProjectDefects.Name
-			if !test.ordinary {
-				want = review.FindProjectDefects.Name
-			}
 			var plans []string
 			for _, a := range task.Attempts {
 				plans = append(plans, a.Quota)
 			}
-			if task.Contract != want || len(plans) != len(test.plans) || plans[len(plans)-1] != test.plans[len(test.plans)-1] {
-				t.Fatalf("%s was tried by %v, want %s by %v", task.Contract, plans, want, test.plans)
+			if task.Contract != review.AvailableProjectDefects.Name || len(plans) != len(test.plans) || plans[len(plans)-1] != test.plans[len(test.plans)-1] {
+				t.Fatalf("%s was tried by %v, want %s by %v", task.Contract, plans, review.AvailableProjectDefects.Name, test.plans)
 			}
 			if len(plans) == 2 && task.Attempts[1].StandsInFor != "codex-plan" {
 				t.Errorf("attempts %v", task.Attempts)
 			}
 		})
+	}
+}
+
+// A second opinion that is not waited for fails when its provider puts it off.
+func TestASecondOpinionThatIsNotWaitedForFailsWhenItsReviewerIsOut(t *testing.T) {
+	t.Parallel()
+	srv := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
+	client := work.Client{Tasks: srv.Tasks, CapMicrodollars: 1_000_000}
+	startWorker(t, srv.Tasks, srv, review.Available(usedUp{}, "claude-plan"))
+	h, err := work.Submit(t.Context(), client, "second", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{
+		Material: &reviewv1.Material{Change: &reviewv1.Change{}, Files: []*reviewv1.File{{Path: "a"}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = work.Await(t.Context(), client, h)
+	var failure *work.Failure
+	if !errors.As(err, &failure) || !strings.Contains(failure.Explanation, "was out, waiting for the usage limit to reset") {
+		t.Errorf("got %v", err)
 	}
 }

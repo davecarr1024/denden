@@ -19,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/judge"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/task"
@@ -482,9 +483,12 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
-// reviewHead has a head reviewed, and asks for a second opinion by another provider, or by
-// whoever is available if the change is ordinary. So may the search for defects under the
-// project's invariant then.
+// secondProvider is whose model gives a second opinion.
+const secondProvider = "claude-code"
+
+// reviewHead has a head reviewed, and then asks for as many reviews more as the project
+// wants, by another provider only. A second opinion that the project does not need is not
+// waited for while its provider is out.
 // If one of them fails, such as for the size of the change, what the other found
 // still counts. No failure of a review is a reason to lose the change. It also returns
 // what the standards ask of the change, or nil if that could not be told.
@@ -493,35 +497,59 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 	change := &reviewv1.Change{
 		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
 	}
+	wanted, needed := project.Reviews(change.Repository)
 	material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
-	// Only for a change that a rule may approve can a review come from whoever is
-	// available. For any other it waits.
 	assessed, err := work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
 	if err != nil && !failed(err) {
 		return nil, nil, err
 	}
-	var second work.Handle[*reviewv1.Findings]
-	if assessed.GetOrdinary() {
-		second = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{}, work.Bind("material", material))
-	} else {
-		second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
-	}
-	asked := []work.Handle[*reviewv1.Findings]{
-		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change, Ordinary: assessed.GetOrdinary()}),
-		second,
-	}
-	reviewed := &changev1.Reviewed{Review: asked[0].ID, SecondOpinion: asked[1].ID}
+	reviewed := &changev1.Reviewed{}
 	var skipped []string
-	for _, one := range asked {
+	// add waits for a review. What says why it gave none begins with what that means.
+	add := func(one work.Handle[*reviewv1.Findings], means string) error {
 		found, err := work.Outcome(p, one)
-		switch {
-		case failed(err):
-			skipped = append(skipped, err.Error())
-		case err != nil:
-			return nil, nil, err
+		if failed(err) {
+			skipped, err = append(skipped, means+err.Error()), nil
 		}
 		reviewed.Findings = append(reviewed.Findings, found.GetFindings()...)
+		return err
+	}
+	first := work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change})
+	reviewed.Review = first.ID
+	if err := add(first, ""); err != nil {
+		return nil, nil, err
+	}
+	switch by, stoodIn := reviewer(ctx, t, first.ID+"/defects"); {
+	case by == secondProvider && stoodIn && wanted > 1:
+		skipped = append(skipped, "one of two reviews, Codex was out")
+	case by == secondProvider && wanted > 1:
+		skipped = append(skipped, "one of two reviews, both would have been Claude's")
+	case wanted > 1:
+		var second work.Handle[*reviewv1.Findings]
+		means := ""
+		if needed < 2 {
+			second, means = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{},
+				work.Bind("material", material)), "one of two reviews: "
+		} else {
+			second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
+		}
+		reviewed.SecondOpinion = second.ID
+		if err := add(second, means); err != nil {
+			return nil, nil, err
+		}
 	}
 	reviewed.Skipped = strings.Join(skipped, "\n")
 	return reviewed, assessed, nil
+}
+
+// reviewer returns whose model did a task of a review, and whether it took the place of
+// another. If that cannot be told, the provider is "", and a second opinion is asked for,
+// which counts only if LandChange finds it to be another's.
+func reviewer(ctx context.Context, t *work.Task, id string) (provider string, stoodIn bool) {
+	task, _ := t.Get(ctx, id) // Without the task there are no attempts to read.
+	for _, attempt := range task.GetAttempts() {
+		provider, _, _ = strings.Cut(attempt.Implementation, "/")
+		stoodIn = attempt.StandsInFor != ""
+	}
+	return provider, stoodIn
 }
