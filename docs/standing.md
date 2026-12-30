@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 21:42 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 21:43 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -24,7 +24,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
   day, and `/denden task ID` shows one request with its costs. Both answers are public, so never
   ask for a request that I sent from the box: its name begins with `wish-`.
 - **While Codex is short,** a request can say `-no-review`. Then nobody in Denden reviews it (Codex may
-  still write it, if Claude can't), and a second Claude reads the last version before a session lands it. Not for security, money, landing,
+  still write it, if Claude can't), and one Claude that did not write it reads the last version before a session lands it. That is its one review. Not for security, money, landing,
   contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
   pull request. It lands only once the reading of exactly its last version is recorded there. This ends on
   5 January.
@@ -42,9 +42,9 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **Every change gets an independent reading of its last version** before it lands, also when
   several are combined.
 - **How that session lands:** it merges the approved heads on a branch of its own, has Codex read
-  exactly that commit (until 5 January a second Claude, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
+  exactly that commit (until 5 January one independent Claude instead, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
   built or run. If one of several fails GitHub's check, it is left out and the rest land.
-- **Den takes over `main` by itself,** at most every 30 minutes. A release that raises the version
+- **Den takes over `main` by itself,** at most every 30 minutes, until [updates leave no gap](roadmap.md#den-stays-reachable). Then every change is released by itself. A release that raises the version
   of a contract needs Den without open work, or Den refuses it and goes on with the old version.
   The same commit is tried again after an hour, a new one after half an hour.
 - **My requests go before a release,** and are never cancelled for one. What is stuck is repaired
@@ -126,16 +126,16 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
-| A second Claude in Codex's place for the first review of an ordinary change, while Codex is at its limit; then a second Claude writer | A session | They run |
+| The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. Then a second Claude writer | A session | They run |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
 | Everything in view at once | `ask-8232405098`, whose tests never end. The session with the pages takes it over | The map fills the window |
 | What is happening now | #290, then its repairs | Both have landed |
-| The notification says what is needed | #285, `-no-review` | Read by a second Claude and by Codex, then landed |
-| Repairs of `denden watch` | #288, `-no-review` | Read by a second Claude, then landed |
+| The notification says what is needed | #285, `-no-review` | Read by an independent Claude and by Codex, then landed |
+| Repairs of `denden watch` | #288, `-no-review` | Read by an independent Claude, then landed |
 | Repairs of `/denden status` | `ask-8235368382`, `-no-review` | The same |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
-| What waits for the owner outside Den, on For you | `ask-8235547246`, `-no-review` | Read by a second Claude, then landed |
-| Where a request came from | #292, `-no-review` | Read by a second Claude and by Codex, then landed |
+| What waits for the owner outside Den, on For you | `ask-8235547246`, `-no-review` | Read by an independent Claude, then landed |
+| Where a request came from | #292, `-no-review` | Read by an independent Claude and by Codex, then landed |
 
 ### Pull Requests And Branches That Are Not On Main
 

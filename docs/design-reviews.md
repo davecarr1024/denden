@@ -30,7 +30,7 @@ This is how far Denden was on 30 December 2026:
 | --- | --- | --- | --- |
 | Observability | Can one tell from outside what it does, why, and since when? | Each step of a task, its choice of a plan, its tokens and its cost are recorded, and Den shows them live. How full a plan was over time, memory, load, and which workers were free are not. A worker's logs name the task, and the server's name only the call | Measurements with a history, a trace of each request, and logs that name it everywhere |
 | Controllability | Can I slow, stop, redirect or undo it, and is it recorded? | I can stop and start everything, cancel a request, and answer a decision. Pausing one plan, holding one request, and raising a cap in Den are not possible | A pause for one plan, a [bubble on each cell](world.md#order-of-work), a [place in Den](roadmap.md#what-sessions-still-do) for what I type on the server |
-| Graceful degradation | What still works when a part is gone, slow or used up? | If one plan is used up, writing and the second opinion go to the other. A first review waits for its own. A page that lost Den can still look alive | A second Claude in Codex's place for ordinary changes; a view that [says that it is cut off](world.md#order-of-work); a drill without Knowledge in use, and not only in a test |
+| Graceful degradation | What still works when a part is gone, slow or used up? | If one plan is used up, writing and the second opinion go to the other. A first review waits for its own. A page that lost Den can still look alive | One review as enough for ordinary changes while the other plan is used up; a view that [says that it is cut off](world.md#order-of-work); a drill without Knowledge in use, and not only in a test |
 | Scalability | Does it still hold with ten times the work, and can more of it run at once? | Each signed-in worker does one task at a time. The pages read whole requests again every two seconds. Everything runs on one small machine | A second writer, reading only what changed, then [the steps before a cluster](roadmap.md#v6-reach) |
 | Replication | Can two run side by side, and what is lost with one machine? | One server and one database. The scheduler lets several servers share the database, and tests show it, but a release still replaces the one that runs. The cloud keeps daily copies of the disk | Versions side by side, then [two servers during a release](roadmap.md#den-stays-reachable), and a [private copy of Knowledge](v2.md#backup-away-from-the-machine) |
 
@@ -62,8 +62,8 @@ is an opinion and no measurement.
   request and everything. A pause for one plan would improve it most. It rests on
   [who may do what](design.md#who-may-do-what).
 - **Graceful degradation:** writing goes on when one plan is used up, and landing does not. The weakest point is
-  the first review, which waits for its own provider for days. A second Claude in that place, for ordinary changes,
-  would improve it most. It rests on [the rule for a second opinion](design.md#a-second-opinion-while-a-plan-is-used-up).
+  the first review, which waits for its own provider for days. Going on with the one review that there is,
+  for ordinary changes, would improve it most. It rests on [the rule for a second opinion](design.md#a-second-opinion-while-a-plan-is-used-up).
 - **Scalability:** the scheduler is ready for more workers, and the workers are not. The weakest point is the one
   writer, which several requests waited for today while most of Claude's week was unused. A second writer would
   improve it most. It rests on [how work is assigned](design.md#choosing-an-implementation).
