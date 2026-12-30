@@ -34,7 +34,7 @@ func TestTheTroublePageSaysWhatIsWrongAndHowFreshThatIs(t *testing.T) {
 	report = trouble.Report{Stale: true}
 	expect(http.StatusOK, "has not looked for trouble yet", `href="/tasks"`)
 	report = trouble.Report{Looked: time.Now()}
-	expect(http.StatusOK, "Nothing that Denden notices")
+	expect(http.StatusOK, "Nothing that Denden notices", `as of <time`)
 	report = trouble.Report{Looked: time.Now(), Stale: true, Cases: []trouble.Open{{Title: "Work \u202e<hidden>", Task: "ask-1"}}}
 	expect(http.StatusOK, "since", "Work [U&#43;202E]&lt;hidden&gt;", `href="/task?id=ask-1"`)
 	failure = errors.New("broken")

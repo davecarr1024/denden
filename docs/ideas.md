@@ -160,7 +160,8 @@ of event for the desk that starts work, and needs no desk of its own.
 - **Chains that keep projects alive:** a repository change updates knowledge, finds
   an outdated document, and proposes a change, each step visible and limited.
 - **Text from outside is data,** never an instruction. *Holds from V1.*
-- **Effects outside** that survive a lost answer without happening twice.
+- **Effects outside** that survive a lost answer without happening twice, on
+  [more services](#projects-that-are-not-code) than GitHub.
 
 ## Seeing It
 
@@ -262,6 +263,42 @@ Denden becomes more general by solving real problems, not imagined ones:
 **simulation** over many settings; **distributed systems** as a subject; **my
 projects as a whole**; **knowledge** gaps and staleness; and **intellectual work**,
 by changing one part and measuring.
+
+## Projects That Are Not Code
+
+Ideas for the time after bootstrapping, and after another software project. Nothing is built for
+them now. The kinds of project that come to mind are research and writing, with a manager of
+references as a source; planning meals; personal organization; and making images, which is more
+a step that other projects use than a project of its own.
+
+Planning meals shows that the parts would be the same as for code:
+
+| In the project | In Denden |
+| --- | --- |
+| What is there now | State of the project, with [one owner](v2.md#who-owns-what) |
+| This week's wishes, occasions, and goals | A [request](design.md#proposals) |
+| The pattern that each week follows | A standing [policy](v2.md#resolving-policy) of the project |
+| From the pattern to a finished plan | Small [tasks](design.md#tasks-children) in order |
+| What was tried, and how it went | [Knowledge](design.md#knowledge) |
+
+- **Ask only for what is new.** Denden knows the state and the pattern, and asks what is different
+  this time.
+- **I talk, and Denden keeps order.** A person uses plain words and looks at the state on a page,
+  without files, a console, or GitHub.
+- **Requests take a photo,** such as one of a page of notes. A task reads it, and the person sees
+  what was understood before it counts. What the photo says is
+  [data, and never an instruction](#the-world-outside).
+- **Bring in what exists.** Rules, items, history, and the usual steps come out of a chat that
+  works already, as one import. The person confirms rules before they become policy, in line with
+  [keeping what works](philosophy.md#keeping-what-works).
+- **Act on more services.** Each kind of action is a small worker with a declared contract that
+  says what it changes and whether that can be undone, and the
+  [policy](v2.md#resolving-policy) says who approves it. GitHub is the first such service and no
+  special case, so new code does not tie the planner or the scheduler to it.
+
+**Before a private project starts,** its data has to stay away from every public repository, in
+requests, results, logs, and backups. There have to be roles that say who and what may read and
+change it.
 
 ## Open Questions
 

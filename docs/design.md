@@ -574,8 +574,8 @@ become public.
 The owner can stop Den from its **Stop** page, such as on a phone, and start it again
 there. While it is stopped:
 
-- No server hands out work, so no attempt starts, nothing new is spent, and nothing
-  lands. A claim reads this in its own transaction, so a stop and a claim at the same
+- No server hands out work, so no attempt starts, nothing new is spent, and no landing
+  starts. A claim reads this in its own transaction, so a stop and a claim at the same
   moment cannot both win.
 - A landing that was claimed before the stop asks again just before it moves `main`,
   and waits for a start. One that is already past that question finishes.
@@ -1198,8 +1198,8 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
 takes a repository at a commit, and a request or none. A request written at the top of
 [a page](watching.md) becomes one for this project at the commit that the server was built
-from, with a cap of 2 dollars; a server that does not know its commit takes none. Its steps
-are tasks:
+from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
+only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
