@@ -45,12 +45,37 @@ type step struct {
 	Sign sign
 }
 
+// undecided is a request for a proposal that has come to no decision.
+type undecided struct {
+	ID string
+	// Start is how its wish begins, or "" if it has none.
+	Start string
+	// Sign says how it ended, if it did.
+	Sign sign
+}
+
+// wishStart is how many characters of a wish For you shows.
+const wishStart = 80
+
+func startOf(t *taskv1.Task) string {
+	asked := &proposalv1.ProposeRequest{}
+	if t.Input.UnmarshalTo(asked) != nil {
+		return ""
+	}
+	if wish := []rune(asked.Wish); len(wish) > wishStart {
+		return string(wish[:wishStart]) + "…"
+	}
+	return asked.Wish
+}
+
 type forYou struct {
 	Open []question
 	// Others are questions of other kinds, which are answered at a terminal.
 	Others  []*taskv1.Task
-	Pending []*taskv1.Task
-	Decided []proposal
+	Pending []undecided
+	// Unprepared are the requests from the box that failed or were cancelled.
+	Unprepared []undecided
+	Decided    []proposal
 	// Sent is the request that was just taken from the box, or "".
 	Sent string
 }
@@ -90,7 +115,7 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 		switch {
 		case t.Contract != propose.Propose.Name:
 		case !task.Final(t.State) && !asked[t.Id]:
-			content.Pending = append(content.Pending, t)
+			content.Pending = append(content.Pending, undecided{ID: t.Id, Start: startOf(t)})
 		case t.Outcome.GetValue().UnmarshalTo(end) == nil:
 			made := proposal{Request: t.Id, Decided: end}
 			for i, s := range end.Proposal.GetSteps() {
@@ -101,6 +126,8 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 				made.Steps = append(made.Steps, one)
 			}
 			content.Decided = append(content.Decided, made)
+		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id):
+			content.Unprepared = append(content.Unprepared, undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())})
 		}
 	}
 	title := "For you"

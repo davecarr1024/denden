@@ -12,6 +12,9 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+
+	"github.com/davecarr1024/denden/internal/build"
+	"github.com/davecarr1024/denden/internal/propose"
 )
 
 const (
@@ -27,7 +30,7 @@ type Control interface {
 	SetStopped(ctx context.Context, stopped bool) error
 }
 
-var page = template.Must(template.New("stop").Parse(`<!DOCTYPE html>
+var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -36,7 +39,7 @@ var page = template.Must(template.New("stop").Parse(`<!DOCTYPE html>
 <link rel="stylesheet" href="/static/denden.css">
 </head>
 <body>
-<header><a class="name" href="/">denden</a></header>
+<header><a class="name" href="/">denden</a>{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts, and nothing lands. What was running goes on to its end. You can still answer and cancel.{{else}}Stopping starts no new work and lands nothing. What runs goes on to its end.{{end}}</p>
@@ -86,7 +89,15 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// The template takes these values, so only a failed write is left, which
 	// means that the reader has gone and there is nobody to tell.
-	_ = page.Execute(w, struct{ Stopped bool }{stopped})
+	shown := struct {
+		Stopped    bool
+		RequestKey string
+	}{Stopped: stopped}
+	// As on the other pages: a proposal is about the commit that the server was built from.
+	if build.Commit() != build.Unknown {
+		shown.RequestKey = propose.NewWishKey()
+	}
+	_ = page.Execute(w, shown)
 }
 
 func (h handler) set(w http.ResponseWriter, r *http.Request) {

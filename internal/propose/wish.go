@@ -36,6 +36,22 @@ var wishKey = regexp.MustCompile(`^wish-[a-z2-7]{26}$`)
 // that a form that is sent twice starts one.
 func NewWishKey() string { return "wish-" + strings.ToLower(rand.Text()[:26]) }
 
+// FromBox reports whether a key has the form of one of the box of a request.
+func FromBox(key string) bool { return wishKey.MatchString(key) }
+
+// BoxTemplate defines "request-box", the form of a wish, for a template that is
+// given its key. The pages and the page that stops Denden both show it.
+//
+// The box takes 1333 characters as a browser counts them. Each is at most 3 bytes,
+// and one of two halves at most 2 for each half, so that what fits is within maxWish.
+const BoxTemplate = `{{define "request-box"}}
+<form id="request" method="post" action="/wish">
+<input type="hidden" name="key" value="{{.}}">
+<div class="write"><textarea name="wish" rows="1" maxlength="1333" required aria-label="Your request" placeholder="Your request"></textarea><button>Send request</button></div>
+<p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars.</p>
+</form>
+{{end}}`
+
 // wished reports whether the task of a key asks for a proposal about this wish for this
 // project, at whatever commit. A failed lookup leaves that question open.
 func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wish string) (bool, error) {
