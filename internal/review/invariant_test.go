@@ -3,8 +3,11 @@ package review
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -14,6 +17,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	"github.com/davecarr1024/denden/internal/project"
+	"github.com/davecarr1024/denden/internal/work"
 )
 
 func sample() *reviewv1.FindProjectDefectsRequest {
@@ -103,6 +107,52 @@ type noInvariant struct {
 
 func (s noInvariant) GetVersion(context.Context, *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
 	return connect.NewResponse(&knowledgev1.GetVersionResponse{}), s.err
+}
+
+func TestInvariantReadWaitsOnlyForKnowledgeThatDoesNotAnswer(t *testing.T) {
+	release := make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer slow.Close()
+	defer close(release) // Before Close, which waits for the handler.
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	answering := func(code connect.Code) knowledgev1connect.KnowledgeServiceClient {
+		return noInvariant{err: connect.NewError(code, errors.New("private-address"))}
+	}
+	for name, test := range map[string]struct {
+		store knowledgev1connect.KnowledgeServiceClient
+		waits bool
+		fails bool
+	}{
+		"no server": {store: knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, gone.URL), waits: true},
+		"too slow": {
+			store: knowledgev1connect.NewKnowledgeServiceClient(&http.Client{Timeout: 50 * time.Millisecond}, slow.URL),
+			waits: true,
+		},
+		"unavailable":  {store: answering(connect.CodeUnavailable), waits: true},
+		"deadline":     {store: answering(connect.CodeDeadlineExceeded), waits: true},
+		"not found":    {store: answering(connect.CodeNotFound)},
+		"refused":      {store: answering(connect.CodePermissionDenied)},
+		"internal":     {store: answering(connect.CodeInternal)},
+		"unknown":      {store: answering(connect.CodeUnknown)},
+		"wrong answer": {store: noInvariant{}, fails: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := Repositories{Knowledge: test.store}
+			_, err := r.readInvariant(t.Context(), nil, &reviewv1.ReadInvariantRequest{Ref: sample().Ref})
+			var later *work.Postponement
+			var failure *work.Failure
+			if err == nil || errors.As(err, &later) != test.waits || errors.As(err, &failure) != test.fails {
+				t.Fatalf("error = %#v", err)
+			}
+			if test.waits && (later.Delay != invariantDelay || !strings.Contains(later.WaitingFor, "Knowledge")) {
+				t.Errorf("postponement = %v", later)
+			}
+			if strings.Contains(err.Error(), "private-") {
+				t.Error("the error exposed the transport error")
+			}
+		})
+	}
 }
 
 func TestInvariantReadCannotUseLatestOrMissingKnowledge(t *testing.T) {
