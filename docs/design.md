@@ -960,6 +960,8 @@ request shows it, so that it can be compared with what became of the change.
   tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
   the value of one of them. An attempt that was refused, failed, or handed off made none. The
   provider is what stands before the slash in the name of an implementation.
+- **The judge is the stronger model.** Claude judges with Opus, also where Sonnet writes and
+  reviews, and Codex with the one model that it has here. So one judge serves both steps.
 - The pull request shows a judgment only if it is of the same work, about this very patch, and
   was kept from the writers of the change.
 - If a review failed or the judge fails, the change goes on without an opinion. If the judge's
@@ -967,6 +969,7 @@ request shows it, so that it can be compared with what became of the change.
 
 **Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
 claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
+The pull request does not check which findings and reasons the judge was shown.
 A repair that changes nothing loses the judgment of the head it started from. And a head that
 could not be brought up to a `main` that moved is judged all the same.
 
