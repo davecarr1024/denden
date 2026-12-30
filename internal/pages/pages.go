@@ -47,7 +47,7 @@ var embedded embed.FS
 var templates = template.Must(template.Must(template.New("").Funcs(template.FuncMap{
 	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []show.Tab { return show.Tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
-}).Parse(propose.BoxTemplate+show.TabsTemplate)).ParseFS(source, "*.html"))
+}).Parse(propose.BoxTemplate+show.TabsTemplate+show.HeaderTemplate)).ParseFS(source, "*.html"))
 
 // API is what the pages read.
 type API struct {
@@ -59,6 +59,9 @@ type API struct {
 	Trouble func(context.Context) (trouble.Report, error)
 	// Updating says whether an update holds Den still, and since when.
 	Updating func(context.Context) (bool, time.Time, error)
+	// Needs reads what needs the owner. Without it, the bar of a narrow window
+	// says nothing of it.
+	Needs show.ReadNeeds
 }
 
 // Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
@@ -127,6 +130,8 @@ type page struct {
 	// Updating says that nothing sent is taken now, and Overdue that this has
 	// lasted longer than an update should.
 	Updating, Overdue bool
+	// Needs is what needs the owner, or nil if nothing reads it.
+	Needs *show.Needs
 }
 
 // overdue is longer than an update holds Den still, which takes about 7 minutes.
@@ -151,6 +156,7 @@ func (p pages) show(kind string, makePage func(context.Context, *http.Request) (
 				made.Updating, made.Overdue = true, !since.IsZero() && time.Since(since) > overdue
 			}
 		}
+		made.Needs = p.Needs.Now(r.Context())
 		// A proposal is about the commit that the server was built from.
 		if build.Commit() != build.Unknown {
 			made.RequestKey = propose.NewWishKey()
