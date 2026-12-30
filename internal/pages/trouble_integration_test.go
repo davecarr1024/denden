@@ -40,6 +40,12 @@ func TestTheTroublePageSaysWhatIsWrongAndHowFreshThatIs(t *testing.T) {
 	expect(http.StatusOK, `action="/trouble/card"`, "Give me a card")
 	report.Cases[0].Card = "trouble-1"
 	expect(http.StatusOK, "Answer its card", "trouble-1")
+	report.Cases = []trouble.Open{{Title: "A plan runs out"}}
+	got := httptest.NewRecorder()
+	handler.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/trouble", nil))
+	if body := got.Body.String(); !strings.Contains(body, "A plan runs out</p>") || strings.Contains(body, "/task?id=") {
+		t.Error("a case without a task links to one:", body)
+	}
 	failure = errors.New("broken")
 	expect(http.StatusServiceUnavailable, "Not available")
 }

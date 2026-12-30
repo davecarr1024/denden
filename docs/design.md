@@ -661,27 +661,31 @@ Every minute each server looks at the tasks for states that are wrong. Its
 [Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
 of a case only if its owner can act on it or is losing something: a request from Den's box
 that ended with nothing or is held by its cap, work held by the month's budget, work that no
-worker takes, and a sign-in that no longer works. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
-are used up. They read the 2000 tasks that changed last, and all that are ready.
+worker takes, a sign-in that no longer works, and a plan that will not last until its reset. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
+are used up. They read the 2000 tasks that changed last, all that are ready, and the plans'
+readings.
 
 | A case | When | One for each |
 | --- | --- | --- |
 | A request ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended | Request |
 | The same trouble twice | In the last day, twice for one cause, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
 | Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+| A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
 
 A cause is the explanation with its numbers, names in quotes, and words with digits or
 slashes left out. The ten minutes are counted for each task from the first look that saw it
 ready, so postponing it again and again does not look like progress, and a gap of less than
 3 minutes does not end them. A case that was gone for 30 minutes is told anew when it comes
-back. If no look has succeeded for 3 minutes, the page says since when, and nothing is told.
+back, except one of a plan, which is remembered for a week and so told once in its window. If no look has succeeded for 3 minutes, the page says since when, and nothing is told.
 What the very first look finds is listed and not told, so that old failures send no burst of
 alerts.
 
 Each case that the phone would be told of gets a card: a [decision](#decisions) like any other,
 with what happened, what Denden suggests, and *Try again*, *Let Denden fix it*, and *Not a
 problem* as far as each applies. What only a person can do on the server, as for a used-up
-budget or a sign-in, gets no button that starts work. A case that is only listed gets a card
+budget or a sign-in, gets no button that starts work. The card of a plan that will not last
+says how much is used, when it resets, and what happens to work, and has one button, *Keep
+going*. A case that is only listed gets a card
 when a person asks on the Trouble page. The card's text is made by rules, without a model, since
 what is wrong may be what keeps a model from answering. *Try again* and *Let Denden fix it*
 start a request as the box of a request does, with its cap, from what the card showed, and only

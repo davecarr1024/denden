@@ -26,6 +26,7 @@ const (
 )
 
 // Case is one thing that is wrong. Its key names it, so that it is told only once.
+// One that is about no task has none.
 type Case struct {
 	Key, Title, Task string
 	// Waits says that it counts only once its task has waited for long.
