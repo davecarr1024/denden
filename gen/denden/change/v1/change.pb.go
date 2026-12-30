@@ -1346,9 +1346,12 @@ type NextStepRequest struct {
 	Patch   *Patch   `protobuf:"bytes,2,opt,name=patch,proto3" json:"patch,omitempty"`
 	Checked *Checked `protobuf:"bytes,3,opt,name=checked,proto3" json:"checked,omitempty"`
 	// Why a repair of this head failed, if one did before this step.
-	RepairFailed  string `protobuf:"bytes,4,opt,name=repair_failed,json=repairFailed,proto3" json:"repair_failed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RepairFailed string `protobuf:"bytes,4,opt,name=repair_failed,json=repairFailed,proto3" json:"repair_failed,omitempty"`
+	// The owner is not asked about this head, because another request's question
+	// about it was open.
+	WithoutQuestion bool `protobuf:"varint,5,opt,name=without_question,json=withoutQuestion,proto3" json:"without_question,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *NextStepRequest) Reset() {
@@ -1407,6 +1410,13 @@ func (x *NextStepRequest) GetRepairFailed() string {
 		return x.RepairFailed
 	}
 	return ""
+}
+
+func (x *NextStepRequest) GetWithoutQuestion() bool {
+	if x != nil {
+		return x.WithoutQuestion
+	}
+	return false
 }
 
 // Developed is where the work on a change ended.
@@ -1632,12 +1642,13 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x10FixChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
 	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x125\n" +
-	"\bfindings\x18\x03 \x03(\v2\x19.denden.review.v1.FindingR\bfindings\"\xdc\x01\n" +
+	"\bfindings\x18\x03 \x03(\v2\x19.denden.review.v1.FindingR\bfindings\"\x87\x02\n" +
 	"\x0fNextStepRequest\x12@\n" +
 	"\adevelop\x18\x01 \x01(\v2&.denden.change.v1.DevelopChangeRequestR\adevelop\x12-\n" +
 	"\x05patch\x18\x02 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
 	"\achecked\x18\x03 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12#\n" +
-	"\rrepair_failed\x18\x04 \x01(\tR\frepairFailed\"\xd0\x03\n" +
+	"\rrepair_failed\x18\x04 \x01(\tR\frepairFailed\x12)\n" +
+	"\x10without_question\x18\x05 \x01(\bR\x0fwithoutQuestion\"\xd0\x03\n" +
 	"\tDeveloped\x123\n" +
 	"\achecked\x18\x01 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x12\x16\n" +
 	"\x06rounds\x18\x02 \x01(\x05R\x06rounds\x12B\n" +

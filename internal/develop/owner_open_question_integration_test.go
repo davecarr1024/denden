@@ -3,9 +3,13 @@
 package develop_test
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -101,41 +105,36 @@ func TestAnotherRequestTakesTheHeadDuringDeferral(t *testing.T) {
 	}
 }
 
-func TestAnAttemptThatStartsOverAsksOnceTheOtherQuestionIsClosed(t *testing.T) {
+func TestAnAttemptThatStartsOverStaysWithoutTheQuestion(t *testing.T) {
 	o := worktest.Real(t, time.Minute, map[string]string{config.HumanContracts: decision.Approve.Name})
-	key := passkeytest.New(t)
-	s := &team{good: "d1", question: asksOwner(key), land: func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
-		if in.Approved == "" {
-			return &changev1.Landing{Reasons: []string{"the owner has to approve it"}}, nil
-		}
-		return &changev1.Landing{Commit: in.PullRequest.Head.Repository.Commit}, nil
+	s := &team{good: "d1", question: asksOwner(passkeytest.New(t)), land: func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+		return &changev1.Landing{Reasons: []string{"approved by " + in.Approved}}, nil
 	}}
 	other := proto.CloneOf(s.question)
 	other.Repository, other.Head, other.Subject = "o/r", full("d1"), publish.Subject("other", patch("d1"))
 	passkeytest.AskForHead(t, o.Tasks, "other", other)
-	// Without anybody who lands, the first attempt gets no further than the pull request.
-	all := s.implementations()
-	w := o.Worker("first", all[:len(all)-1]...).Start()
-	asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
-	o.Until("change/next/land", "ready to land without an approval", func(task *taskv1.Task) bool {
-		return task.State == taskv1.State_STATE_READY
-	})
-	w.Stop()
-	w.Wait()
-	o.Cancel("other")
-	o.Worker("second", all...).Start()
-	const question = "change/next/approve"
-	o.Until(question, "asked after all", func(task *taskv1.Task) bool { return task.State == taskv1.State_STATE_READY })
-	if err := o.Answer(question, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
-		q := &decisionv1.ApproveRequest{}
-		if err := waiting.CompleteInput.UnmarshalTo(q); err != nil {
-			t.Fatal(err)
+	// The attempt breaks just after it went on without the question, and then the other
+	// question is gone.
+	refused, broken := false, false
+	o.Tasks.Next("Submit", worktest.Times(100, func(_ context.Context, call func() error) error {
+		err := call()
+		if refused && !broken {
+			broken = true
+			o.Cancel("other")
+			return connect.NewError(connect.CodeInternal, errors.New("the worker broke"))
 		}
-		return key.Yes(question, q)
-	}); err != nil {
-		t.Fatal(err)
+		refused = refused || err != nil
+		return err
+	})...)
+	o.Worker("planner", s.implementations()...).Start()
+	got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+	if err != nil || got.GetPullRequest() == nil || strings.Join(got.GetLanding().GetReasons(), "") != "approved by " || s.opens.Load() != 1 {
+		t.Errorf("got %v, %v after %d pull requests", got, err, s.opens.Load())
 	}
-	if got, err := worktest.Await(o, asked); err != nil || got.GetLanding().GetCommit() != full("d1") {
-		t.Fatalf("the change did not land on the owner's yes: %v, %v", got, err)
+	if step := o.Task("change/next"); len(step.Attempts) != 2 {
+		t.Errorf("the step had %d attempts, want 2", len(step.Attempts))
+	}
+	if instead := o.Task("change/next/approve"); instead.Contract != develop.NextStep.Name {
+		t.Errorf("the owner was asked after all: %v", instead)
 	}
 }

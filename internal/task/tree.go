@@ -251,6 +251,10 @@ var ErrUnaffordable = errors.New("more than what is left of the cap")
 // than what is left of the month's budget.
 var ErrOverMonthlyBudget = errors.New("more than what is left of the monthly budget")
 
+// QuestionTaken refuses an exclusive question because another open one has its key, or
+// because the caller has already asked for something else in its place.
+var QuestionTaken = &Refusal{Kind: Conflict, Message: "there is already an open question for this key, or something else in its place"}
+
 func refuse(kind Kind, format string, args ...any) error {
 	return &Refusal{Kind: kind, Message: fmt.Sprintf(format, args...)}
 }

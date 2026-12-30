@@ -1227,7 +1227,9 @@ func (x *SubmitRequest) GetContractVersion() int32 {
 }
 
 // OpenQuestionConflict accompanies a failed-precondition response to Submit
-// when another human task already holds this exclusive question's key.
+// when another human task holds this exclusive question's key, or when the
+// caller has already submitted something else instead of the question. So a
+// caller that starts over learns that it went on without the question.
 // It grants no access to the question or the answer.
 type OpenQuestionConflict struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`

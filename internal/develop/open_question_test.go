@@ -50,7 +50,7 @@ func TestADeferredQuestionCannotSwitchHeads(t *testing.T) {
 	repo := &changev1.Repository{Name: "owner/project", Commit: strings.Repeat("a", 40)}
 	step := &changev1.NextStepRequest{Checked: &changev1.Checked{Head: &changev1.Head{Repository: repo}}}
 	q := &decisionv1.ApproveRequest{Repository: repo.Name, Head: strings.Repeat("b", 40)}
-	if _, err := put(nil, &changev1.AnsweredRequest{Step: step, Question: q}); err == nil || !strings.Contains(err.Error(), "different head") {
+	if _, err := put(nil, &changev1.AnsweredRequest{Step: step, Question: q}, nil); err == nil || !strings.Contains(err.Error(), "different head") {
 		t.Fatalf("put a question for another head: %v", err)
 	}
 }

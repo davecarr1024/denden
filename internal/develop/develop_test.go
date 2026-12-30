@@ -186,7 +186,7 @@ func (s *team) implementations() []work.Implementation {
 			question.Subject = publish.Subject(task.Root(t.ID), in.Patch)
 			question.Repository = in.Patch.Request.Repository.Name
 			if question.Head == "" {
-				question.Head = full(text(in.Patch))
+				question.Head = in.Head
 			}
 			return work.Return(&changev1.Asked{Question: question})
 		}),

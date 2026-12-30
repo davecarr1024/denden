@@ -237,18 +237,21 @@ func (c Submit) apply(s *step) error {
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
 		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
 	}
+	openKey, err := wanted.OpenKey(input)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
+	}
 	if existing := s.tree.Task(task.Id); existing != nil {
 		if !sameRequest(existing, task) {
+			if openKey != "" {
+				return QuestionTaken
+			}
 			return refuse(Conflict, "%s already exists and asks for something else", task.Id)
 		}
 		return nil
 	}
 	// A question must reserve its key at submission. Bindings would defer
 	// that decision until another task finished, when refusing is too late.
-	openKey, err := wanted.OpenKey(input)
-	if err != nil {
-		return refuse(Invalid, "%v", err)
-	}
 	task.Human = s.env.Human(task.Contract)
 	if openKey != "" && (r.Owner == nil || !task.Human || len(task.Bindings) != 0) {
 		return refuse(Invalid, "an exclusive question must be a human child with no bindings")

@@ -347,6 +347,9 @@ message NextStepRequest {
   Checked checked = 3;
   // Why a repair of this head failed, if one did before this step.
   string repair_failed = 4;
+  // The owner is not asked about this head, because another request's question
+  // about it was open.
+  bool without_question = 5;
 }
 
 // Developed is where the work on a change ended.

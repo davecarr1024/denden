@@ -81,7 +81,7 @@ func (s *Service) doSeeing(ctx context.Context, action, id string, command task.
 	var refusal *task.Refusal
 	if errors.As(err, &refusal) {
 		failure := connect.NewError(codes[refusal.Kind], refusal)
-		if refusal == openQuestionConflict {
+		if refusal == task.QuestionTaken {
 			detail, _ := connect.NewErrorDetail(&taskv1.OpenQuestionConflict{}) // An empty message always marshals.
 			failure.AddDetail(detail)
 		}

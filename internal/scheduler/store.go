@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -22,14 +21,12 @@ import (
 	"github.com/davecarr1024/denden/internal/view"
 )
 
-var openQuestionConflict = &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
-
 // change applies one command to one tree. The lock on the tree's row makes
 // commands on the same tree take turns, whichever server handles them, and
 // everything the command causes is saved together or not at all.
 //
 // A refused command returns a *task.Refusal. Earlier changes such as expired
-// leases are saved. A conflicting open question rolls back only its insert,
+// leases are saved. A conflicting open question is only not inserted,
 // so other time-based changes in the tree remain durable. Without changes,
 // even a new tree's row is rolled back.
 func (s *Service) change(ctx context.Context, root string, command task.Command, seen *monthSeen) (*task.Tree, error) {
@@ -104,7 +101,7 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			return err
 		}
 		if collided != "" {
-			refusal = openQuestionConflict
+			refusal = task.QuestionTaken
 			transitions = slices.DeleteFunc(transitions, func(transition *taskv1.Transition) bool {
 				return transition.Task == collided
 			})
@@ -176,39 +173,24 @@ func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, bef
 		if bytes.Equal(record, before[t.Id]) && !stalled {
 			continue
 		}
-		// Only submission supplies an open key. Keep it through an update
+		saved := `ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
+				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`
+		// Only a submission gives a key, so the task is new. An update leaves the key alone,
 		// even on a server that does not know this version of the contract.
 		key := tree.OpenKey(t.Id)
 		if key != "" {
-			if _, err := tx.Exec(ctx, "SAVEPOINT open_question"); err != nil {
-				return "", fmt.Errorf("save open-question savepoint: %w", err)
-			}
+			saved = `ON CONFLICT (contract, open_key) WHERE human AND state = 2 AND open_key IS NOT NULL DO NOTHING`
 		}
-		_, err := tx.Exec(ctx, `
+		done, err := tx.Exec(ctx, `
 			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait, open_key)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, ''))
-			ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
-				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, '')) `+saved,
 			t.Id, root, int32(t.State), t.Contract, t.ContractVersion, t.Human,
 			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t), key)
 		if err != nil {
-			var pg *pgconn.PgError
-			if key != "" && errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "tasks_one_open_question" {
-				if _, rollbackErr := tx.Exec(ctx, "ROLLBACK TO SAVEPOINT open_question"); rollbackErr != nil {
-					return "", fmt.Errorf("recover open-question conflict: %w", rollbackErr)
-				}
-				if _, releaseErr := tx.Exec(ctx, "RELEASE SAVEPOINT open_question"); releaseErr != nil {
-					return "", fmt.Errorf("release open-question savepoint: %w", releaseErr)
-				}
-				collided = t.Id
-				continue
-			}
 			return "", fmt.Errorf("save task %s: %w", t.Id, err)
 		}
-		if key != "" {
-			if _, err := tx.Exec(ctx, "RELEASE SAVEPOINT open_question"); err != nil {
-				return "", fmt.Errorf("release open-question savepoint: %w", err)
-			}
+		if done.RowsAffected() == 0 {
+			collided = t.Id
 		}
 	}
 	return collided, nil
