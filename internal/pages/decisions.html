@@ -4,6 +4,11 @@
 {{range .Open}}<article class="card"><h2><a href="{{decisionlink .Task.Id}}">{{text .Brief.GetTitle}}</a></h2><p>{{text .Brief.GetSummary}}</p>{{template "facts" .Brief}}<p><a class="button" href="{{decisionlink .Task.Id}}">Open</a></p></article>
 {{end}}{{range .Others}}<article class="card" id="ask-{{.Id}}"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
 {{end}}{{if not (or .Open .Others)}}<p class="none">Nothing.</p>{{end}}</section>
+<section id="outside"><h1>Waits for you outside Den</h1>
+{{with .Outside}}{{with .Problem}}<p class="why">{{.}}</p>
+{{else}}<ul>{{range .Entries}}<li>{{if .Rest}}<details><summary>{{text .Title}}</summary><p>{{text .Rest}}</p></details>{{else}}<p>{{text .Title}}</p>{{end}}</li>
+{{end}}</ul>
+<p class="why">From main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>{{end}}{{end}}</section>
 {{with .Pending}}<section id="pending"><h1>Being prepared for you</h1>
 {{range .}}<p><a href="{{link .ID}}">{{text .ID}}</a>{{with .Start}} <span class="why">{{text .}}</span>{{end}}</p>
 {{end}}</section>{{end}}
