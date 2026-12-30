@@ -522,6 +522,9 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 	var reviewer model.Model
 	var writes []work.Implementation
 	var plan string
+	// revision marks the versions of what asks a model, once the way in which
+	// that model answers has changed.
+	var revision string
 	watch := func(context.Context) {}
 	switch cfg.Review {
 	case "claude":
@@ -536,12 +539,18 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		}
 		reviewer = asked
 		plan = codex.PlanName
+		// Codex has been asked for high effort since this revision.
+		revision = ".1"
 		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), writes), watch, nil
+	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
+		propose.Implementations(reviewer, plan, propose.Repositories{}), writes)
+	for i := range offers {
+		offers[i] = offers[i].Revised(reviewer.Name(), revision)
+	}
+	return offers, watch, nil
 }
 
 // Both writers register the same contracts. The scheduler owns selection.
