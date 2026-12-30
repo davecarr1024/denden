@@ -256,7 +256,7 @@ func (c Submit) apply(s *step) error {
 	}
 	task := &taskv1.Task{
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
-		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
+		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars, Unlike: slices.Clone(r.Unlike),
 	}
 	openKey, err := wanted.OpenKey(input)
 	if err != nil {
@@ -280,6 +280,11 @@ func (c Submit) apply(s *step) error {
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
+	for _, id := range task.Unlike {
+		if done := s.tree.Task(id); done == nil || !Final(done.State) {
+			return refuse(Invalid, "%s cannot be left to another provider than %q, which has not ended here", task.Id, id)
+		}
+	}
 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
 		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
@@ -295,9 +300,15 @@ func (c Submit) apply(s *step) error {
 	return nil
 }
 
+// provider is who stands behind an implementation, such as "codex" for "codex/NAME".
+func provider(implementation string) string {
+	name, _, _ := strings.Cut(implementation, "/")
+	return name
+}
+
 func sameRequest(a, b *taskv1.Task) bool {
 	return a.Contract == b.Contract && a.ContractVersion == b.ContractVersion &&
-		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars &&
+		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars && slices.Equal(a.Unlike, b.Unlike) &&
 		slices.EqualFunc(a.Bindings, b.Bindings, func(x, y *taskv1.Binding) bool { return proto.Equal(x, y) })
 }
 
@@ -374,6 +385,13 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 	case len(offer.Quota) > maxQuotaLength:
 		// Cut or dropped, it would read as money or as another plan.
 		return refuse(Invalid, "the name of a quota has at most %d bytes", maxQuotaLength)
+	}
+	for _, id := range task.Unlike {
+		for _, attempt := range t.Task(id).GetAttempts() {
+			if provider(attempt.Implementation) == provider(offer.Implementation) {
+				return refuse(Conflict, "%s needs another provider than %s", task.Id, id)
+			}
+		}
 	}
 	// While servers are being replaced, one that lacks this version of the
 	// contract leaves the task to another, because it could not check the value.

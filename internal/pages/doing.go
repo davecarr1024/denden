@@ -9,6 +9,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/task"
@@ -34,6 +35,7 @@ var doingWords = map[string]string{
 	review.SecondOpinion.Name:    "being reviewed",
 	review.AvailableOpinion.Name: "being reviewed",
 	publish.AssessChange.Name:    "being reviewed",
+	judge.JudgeChange.Name:       "being reviewed",
 }
 
 // activity is what a request for a change is doing now.

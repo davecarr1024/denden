@@ -40,7 +40,13 @@ type Submitter interface {
 
 // Binding fills a field of a child's input with the value of a sibling, whose
 // ID is from.
-type Binding struct{ field, from string }
+type Binding struct {
+	field, from string
+	unlike      bool
+}
+
+// Unlike leaves a child to another provider than the one that did a task of the same work.
+func Unlike(id string) Binding { return Binding{from: id, unlike: true} }
 
 // Bind fills a field with the value that a handle will have. Several bindings
 // may add to the same repeated field.
@@ -59,6 +65,10 @@ func Submit[In, Out proto.Message](ctx context.Context, by Submitter, key string
 	}
 	request := &taskv1.SubmitRequest{Key: key, Contract: c.Name, ContractVersion: c.Version, Input: packed}
 	for _, b := range bindings {
+		if b.unlike {
+			request.Unlike = append(request.Unlike, b.from)
+			continue
+		}
 		sibling, err := childKey(by.path(), b.from)
 		if err != nil {
 			return Handle[Out]{}, fmt.Errorf("submit %s: fill %s: %w", key, b.field, err)

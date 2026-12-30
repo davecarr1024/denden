@@ -941,7 +941,26 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 a rule all the same: they describe what is built and may change with it.
 
 **The rule and the owner are built.** What needs a step in between waits as an open pull
-request, and the reasons name the step and the effect.
+request, and the reasons name the step and the effect. A model's step is on trial.
+
+#### A Model's Opinion On Landing
+
+If a change needs a model or a stronger model, and nothing else is in its way, a model says
+whether it may land: yes, no, or unsure, with a reason. **Nothing lands by that.** The pull
+request shows it, so that it can be compared with what became of the change.
+
+- `AssessChange` names the tasks that wrote the change, if a model may approve it and one
+  provider wrote all of it. Nobody is asked about what two providers wrote, because then
+  neither is independent.
+- `NextStep` asks for a `JudgeChange` once both reviews are in and nothing is blocking. The
+  model gets the request, the difference, what the writer says, what the reviewers found, and
+  why a rule was not enough, and not the whole files. It takes the request as given, so whether
+  something was worth asking for is not its question.
+- **Another provider than the writer's does it.** `Submit` can name ended tasks of the same
+  tree in `unlike`, and the scheduler then refuses the task to whoever did one of them. The
+  provider is what stands before the slash in the name of an implementation.
+- If the judge fails, the change goes on without an opinion. If its plan is used up, the
+  request waits as it does for a second opinion.
 
 #### The Owner's Approval
 

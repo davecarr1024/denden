@@ -58,6 +58,9 @@ const (
 	// ChangeServiceAssessChangeProcedure is the fully-qualified name of the ChangeService's
 	// AssessChange RPC.
 	ChangeServiceAssessChangeProcedure = "/denden.change.v1.ChangeService/AssessChange"
+	// ChangeServiceJudgeChangeProcedure is the fully-qualified name of the ChangeService's JudgeChange
+	// RPC.
+	ChangeServiceJudgeChangeProcedure = "/denden.change.v1.ChangeService/JudgeChange"
 	// ChangeServiceAskOwnerProcedure is the fully-qualified name of the ChangeService's AskOwner RPC.
 	ChangeServiceAskOwnerProcedure = "/denden.change.v1.ChangeService/AskOwner"
 	// ChangeServiceAnsweredProcedure is the fully-qualified name of the ChangeService's Answered RPC.
@@ -74,7 +77,7 @@ type ChangeServiceClient interface {
 	// check, and review. At the end it asks for that head to be landed. If main moves
 	// meanwhile, the head can be on a newer commit than the request.
 	// Version 6 keeps the round and its approval steps on the same contracts.
-	// Version 7 keeps the round on the same contracts as the next step.
+	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -95,6 +98,7 @@ type ChangeServiceClient interface {
 	// opened if no later round gets further, and LandChange is asked to land it.
 	// Version 6 asks for the exclusive decision on the reviewed head.
 	// Version 7 lets a second opinion on an ordinary change come from whoever is available.
+	// Version 8 asks a model whether a change may land that a model may approve.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -114,12 +118,18 @@ type ChangeServiceClient interface {
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// Version 3 names a review that stood in.
+	// Version 4 says what a model answered to whether the change may land.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
 	// everything that it does, by the project's standards where it began.
+	// Version 2 also says whether a model may approve it, and who wrote it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error)
+	// JudgeChange has a model say whether a change may land. It is an opinion: nothing
+	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
 	// AskOwner makes the question whether a head may land, if the project's standards
 	// leave that to its owner. It asks nothing if anything else keeps the head from
 	// landing.
@@ -131,7 +141,7 @@ type ChangeServiceClient interface {
 	// opens the pull request, and LandChange reads the answer.
 	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
 	// It keeps the reviewed head when the owner puts the question off.
-	// Version 3 goes on with that next step.
+	// Version 3 goes on with that next step, and so does 4.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -211,6 +221,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("AssessChange")),
 			connect.WithClientOptions(opts...),
 		),
+		judgeChange: connect.NewClient[v1.JudgeChangeRequest, v1.Judgment](
+			httpClient,
+			baseURL+ChangeServiceJudgeChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("JudgeChange")),
+			connect.WithClientOptions(opts...),
+		),
 		askOwner: connect.NewClient[v1.AskOwnerRequest, v1.Asked](
 			httpClient,
 			baseURL+ChangeServiceAskOwnerProcedure,
@@ -243,6 +259,7 @@ type changeServiceClient struct {
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
 	assessChange  *connect.Client[v1.AssessChangeRequest, v1.Assessment]
+	judgeChange   *connect.Client[v1.JudgeChangeRequest, v1.Judgment]
 	askOwner      *connect.Client[v1.AskOwnerRequest, v1.Asked]
 	answered      *connect.Client[v1.AnsweredRequest, v1.Developed]
 	landChange    *connect.Client[v1.LandChangeRequest, v1.Landing]
@@ -293,6 +310,11 @@ func (c *changeServiceClient) AssessChange(ctx context.Context, req *connect.Req
 	return c.assessChange.CallUnary(ctx, req)
 }
 
+// JudgeChange calls denden.change.v1.ChangeService.JudgeChange.
+func (c *changeServiceClient) JudgeChange(ctx context.Context, req *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error) {
+	return c.judgeChange.CallUnary(ctx, req)
+}
+
 // AskOwner calls denden.change.v1.ChangeService.AskOwner.
 func (c *changeServiceClient) AskOwner(ctx context.Context, req *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error) {
 	return c.askOwner.CallUnary(ctx, req)
@@ -315,7 +337,7 @@ type ChangeServiceHandler interface {
 	// check, and review. At the end it asks for that head to be landed. If main moves
 	// meanwhile, the head can be on a newer commit than the request.
 	// Version 6 keeps the round and its approval steps on the same contracts.
-	// Version 7 keeps the round on the same contracts as the next step.
+	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -336,6 +358,7 @@ type ChangeServiceHandler interface {
 	// opened if no later round gets further, and LandChange is asked to land it.
 	// Version 6 asks for the exclusive decision on the reviewed head.
 	// Version 7 lets a second opinion on an ordinary change come from whoever is available.
+	// Version 8 asks a model whether a change may land that a model may approve.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -355,12 +378,18 @@ type ChangeServiceHandler interface {
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// Version 3 names a review that stood in.
+	// Version 4 says what a model answered to whether the change may land.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
 	// everything that it does, by the project's standards where it began.
+	// Version 2 also says whether a model may approve it, and who wrote it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error)
+	// JudgeChange has a model say whether a change may land. It is an opinion: nothing
+	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
 	// AskOwner makes the question whether a head may land, if the project's standards
 	// leave that to its owner. It asks nothing if anything else keeps the head from
 	// landing.
@@ -372,7 +401,7 @@ type ChangeServiceHandler interface {
 	// opens the pull request, and LandChange reads the answer.
 	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
 	// It keeps the reviewed head when the owner puts the question off.
-	// Version 3 goes on with that next step.
+	// Version 3 goes on with that next step, and so does 4.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -448,6 +477,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("AssessChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceJudgeChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceJudgeChangeProcedure,
+		svc.JudgeChange,
+		connect.WithSchema(changeServiceMethods.ByName("JudgeChange")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceAskOwnerHandler := connect.NewUnaryHandler(
 		ChangeServiceAskOwnerProcedure,
 		svc.AskOwner,
@@ -486,6 +521,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceOpenChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceAssessChangeProcedure:
 			changeServiceAssessChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceJudgeChangeProcedure:
+			changeServiceJudgeChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceAskOwnerProcedure:
 			changeServiceAskOwnerHandler.ServeHTTP(w, r)
 		case ChangeServiceAnsweredProcedure:
@@ -535,6 +572,10 @@ func (UnimplementedChangeServiceHandler) OpenChange(context.Context, *connect.Re
 
 func (UnimplementedChangeServiceHandler) AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.AssessChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.JudgeChange is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error) {

@@ -1,0 +1,102 @@
+package judge_test
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/judge"
+	"github.com/davecarr1024/denden/internal/model"
+	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/work"
+)
+
+// says is a model that gives one answer, and keeps what it was asked.
+type says struct {
+	answer string
+	err    error
+	asked  *string
+}
+
+func (says) Name() string           { return "fake/judge" }
+func (says) MaxMicrodollars() int64 { return 5 }
+func (s says) Ask(_ context.Context, question, _ string) (model.Answer, error) {
+	*s.asked = question
+	return model.Answer{Output: []byte(s.answer), Usage: &taskv1.Usage{Microdollars: 5}}, s.err
+}
+
+func judged(t *testing.T, m says, in *changev1.JudgeChangeRequest) (*changev1.Judgment, error) {
+	t.Helper()
+	o := worktest.Simulated(t, worktest.Limit)
+	o.Worker("judge", judge.By(m, "plan")).Start()
+	h, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 100}, "j", judge.JudgeChange, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return worktest.Await(o, h)
+}
+
+func change(diff string) *changev1.JudgeChangeRequest {
+	return &changev1.JudgeChangeRequest{
+		Patch:    &changev1.Patch{Request: &changev1.ChangeRequest{Text: "add a line"}, Diff: diff, Title: "Add it", Explanation: "It adds one."},
+		Reasons:  []string{"a model has to approve it: it deletes a.md"},
+		Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, File: "b.md", Problem: "odd"}},
+	}
+}
+
+func TestAModelIsShownAllThatItJudges(t *testing.T) {
+	t.Parallel()
+	for said, want := range map[string]changev1.Judgment_Answer{
+		"yes": changev1.Judgment_ANSWER_YES, "no": changev1.Judgment_ANSWER_NO, "unsure": changev1.Judgment_ANSWER_UNSURE,
+	} {
+		var asked string
+		got, err := judged(t, says{answer: `{"reason": " so ", "answer": "` + said + `"}`, asked: &asked}, change("+a line"))
+		if err != nil || got.Answer != want || got.Reason != "so" {
+			t.Errorf("%s: got %v, %v", said, got, err)
+		}
+		_, data, _ := strings.Cut(asked, "\n---\n")
+		for _, part := range []string{"it deletes a.md", "add a line", "Add it", "It adds one.", "- should fix, b.md: odd", "+a line"} {
+			if !strings.Contains(data, part) {
+				t.Errorf("the model was not shown %q as data: %s", part, asked)
+			}
+		}
+	}
+	var asked string
+	in := change("+a")
+	in.Findings = nil
+	long := strings.Repeat("ü", 1500)
+	got, err := judged(t, says{answer: `{"reason": "x` + long + `", "answer": "no"}`, asked: &asked}, in)
+	if err != nil || len(got.Reason) != 1999 || !strings.Contains(asked, "found\n\nNothing.\n") {
+		t.Errorf("got a reason of %d bytes, %v, for %s", len(got.GetReason()), err, asked)
+	}
+}
+
+func TestWhatIsNoJudgmentIsNotReturned(t *testing.T) {
+	t.Parallel()
+	gone := &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "gone"}
+	for name, test := range map[string]struct {
+		m    says
+		diff string
+		want string
+	}{
+		"no reason":      {says{answer: `{"reason": " ", "answer": "yes"}`}, "+a", "gave no reason"},
+		"another answer": {says{answer: `{"reason": "so", "answer": "maybe"}`}, "+a", "a judgment needs an answer"},
+		"a failure":      {says{answer: `{}`, err: gone}, "+a", "gone"},
+		"too large":      {says{}, strings.Repeat("+a\n", 100<<10), "too large to be judged"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var asked string
+			test.m.asked = &asked
+			if got, err := judged(t, test.m, change(test.diff)); err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Errorf("got %v, %v, want %q", got, err, test.want)
+			}
+			if (name == "too large") != (asked == "") {
+				t.Errorf("the model was asked %d bytes", len(asked))
+			}
+		})
+	}
+}

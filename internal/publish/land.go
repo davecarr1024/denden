@@ -325,7 +325,7 @@ func replaced(task *taskv1.Task) (plan string) {
 }
 
 // assess says whether a change is ordinary, before anything is paid for its review.
-func (p Publisher) assess(ctx context.Context, _ *work.Task, in *changev1.AssessChangeRequest) (result work.Result[*changev1.Assessment], err error) {
+func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.AssessChangeRequest) (result work.Result[*changev1.Assessment], err error) {
 	made, err := p.make(ctx, in.GetPatch())
 	if err != nil {
 		return result, err
@@ -333,9 +333,41 @@ func (p Publisher) assess(ctx context.Context, _ *work.Task, in *changev1.Assess
 	defer func() { err = errors.Join(err, made.files.Close()) }()
 	assessed, err := p.assessed(ctx, made, in.Patch)
 	if err == nil {
-		result, err = work.Return(assessed)
+		assessed.Writers, err = p.writers(ctx, t, made, in.Patch)
 	}
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	return work.Return(assessed)
+}
+
+// writers returns the tasks that wrote a change, if a model of another provider may say
+// whether it lands: no reason is beyond every approval, none needs a person, and one
+// provider wrote all of it.
+func (p Publisher) writers(ctx context.Context, t *work.Task, commit commit, patch *changev1.Patch) (ids []string, err error) {
+	_, needs, reasons, err := p.standards(ctx, commit, patch)
+	highest := approval.Rule
+	for _, need := range needs {
+		highest = max(highest, need.Step)
+	}
+	if err != nil || len(reasons) > 0 || highest == approval.Rule || highest > approval.StrongerModel {
+		return nil, err
+	}
+	tasks, err := p.tree(ctx, t)
+	history, providers := made{tasks: tasks, seen: map[*taskv1.Task]bool{}}, map[string]bool{}
+	if !history.written(patch) {
+		return nil, err
+	}
+	for one := range history.seen {
+		if one.Contract == writeChange || one.Contract == fixChange {
+			ids, providers[provider(one)] = append(ids, one.Id), true
+		}
+	}
+	if len(providers) != 1 {
+		return nil, err
+	}
+	slices.Sort(ids) // The same change has to give the same answer.
+	return ids, err
 }
 
 func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (*changev1.Assessment, error) {

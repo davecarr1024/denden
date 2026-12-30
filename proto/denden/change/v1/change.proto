@@ -16,12 +16,12 @@ service ChangeService {
   // check, and review. At the end it asks for that head to be landed. If main moves
   // meanwhile, the head can be on a newer commit than the request.
   // Version 6 keeps the round and its approval steps on the same contracts.
-  // Version 7 keeps the round on the same contracts as the next step.
+  // Version 7 keeps the round on the same contracts as the next step, and so does 8.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 7
+      version: 8
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -63,11 +63,12 @@ service ChangeService {
   // opened if no later round gets further, and LandChange is asked to land it.
   // Version 6 asks for the exclusive decision on the reviewed head.
   // Version 7 lets a second opinion on an ordinary change come from whoever is available.
+  // Version 8 asks a model whether a change may land that a model may approve.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 7
+      version: 8
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -115,10 +116,11 @@ service ChangeService {
   }
   // OpenChange opens the pull request for a head that passed the check.
   // Version 3 names a review that stood in.
+  // Version 4 says what a model answered to whether the change may land.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc OpenChange(OpenChangeRequest) returns (PullRequest) {
     option (denden.contract.v1.contract) = {
-      version: 3
+      version: 4
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE
@@ -127,11 +129,21 @@ service ChangeService {
   }
   // AssessChange says whether a change is ordinary: whether a rule may approve
   // everything that it does, by the project's standards where it began.
+  // Version 2 also says whether a model may approve it, and who wrote it.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc AssessChange(AssessChangeRequest) returns (Assessment) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // JudgeChange has a model say whether a change may land. It is an opinion: nothing
+  // lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc JudgeChange(JudgeChangeRequest) returns (Judgment) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
     };
   }
   // AskOwner makes the question whether a head may land, if the project's standards
@@ -150,12 +162,12 @@ service ChangeService {
   // opens the pull request, and LandChange reads the answer.
   // Version 2 must be a child so a root cannot re-ask an arbitrary question.
   // It keeps the reviewed head when the owner puts the question off.
-  // Version 3 goes on with that next step.
+  // Version 3 goes on with that next step, and so does 4.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Answered(AnsweredRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 3
+      version: 4
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -267,6 +279,8 @@ message OpenChangeRequest {
   // empty if nobody was asked to.
   string review = 3;
   string second_opinion = 4;
+  // The task that judged whether it may land, or empty if none did. It is looked up too.
+  string judgment = 5;
 }
 
 message PullRequest {
@@ -295,6 +309,29 @@ message Assessment {
   bool ordinary = 1;
   // Why it is not, or empty.
   repeated string reasons = 2;
+  // The tasks that wrote the change, if a model may approve what a rule may not, and
+  // one provider wrote all of it. Otherwise it is empty.
+  repeated string writers = 3;
+}
+
+message JudgeChangeRequest {
+  Patch patch = 1;
+  // Why a rule may not approve it.
+  repeated string reasons = 2;
+  // What its reviewers found.
+  repeated denden.review.v1.Finding findings = 3;
+}
+
+message Judgment {
+  enum Answer {
+    ANSWER_UNSPECIFIED = 0;
+    ANSWER_YES = 1;
+    ANSWER_NO = 2;
+    // It cannot be told from what was shown, or somebody else has to choose.
+    ANSWER_UNSURE = 3;
+  }
+  Answer answer = 1;
+  string reason = 2;
 }
 
 message AskOwnerRequest {
