@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/project"
 )
 
@@ -65,6 +66,9 @@ type goalCache struct {
 // goals reads the roadmap. A failure is something to say on the page, and
 // never keeps the rest of the page from being shown.
 func (p pages) goals(ctx context.Context) goalReading {
+	if authority.Reader(ctx) { // Also what is kept from an earlier reading is not for them.
+		return goalReading{Problem: "Only who may act here sees what the project documents say."}
+	}
 	ctx, cancel := context.WithTimeout(ctx, roadmapWait)
 	defer cancel()
 	unreadable := goalReading{Problem: "Denden cannot read the project documents now."}

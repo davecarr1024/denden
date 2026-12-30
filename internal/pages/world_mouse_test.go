@@ -103,6 +103,52 @@ func TestTheWorldFollowsAMouse(t *testing.T) {
 	w.Wait(wholeMap)
 }
 
+// dragged drags with a mouse of the browser from one place of the map to another, and
+// returns what that selected.
+func (w watched) dragged(from, to string) string {
+	w.t.Helper()
+	at := browser.Eval[[]float64](w.Tab, `(() => { reach(); return [...`+from+`, ...`+to+`]; })()`)
+	w.Drag(at[0], at[1], at[2], at[3])
+	return browser.Eval[string](w.Tab, `getSelection().toString()`)
+}
+
+func TestADragOfTheMouseSelectsNothingOnTheMap(t *testing.T) {
+	t.Parallel()
+	_, w := desk(t)
+	const (
+		corner = `[box(".viewport").left + 5, box(".viewport").top + 5]`
+		title  = `middle(".region h2 a")`
+		end    = `[box(".viewport").left + 600, box(".viewport").bottom - 20]`
+	)
+	for _, from := range []string{corner, title, `middle(` + partShape + `)`} {
+		if got := w.dragged(from, end); got != "" {
+			t.Errorf("at the whole map, a drag from %s selects %q", from, got)
+		}
+	}
+	w.Wait(wholeMap)
+
+	for _, from := range []string{blank, title, `middle(` + partShape + `)`} {
+		// What is zoomed in on stays in the window.
+		w.do(`turn(` + from + `, -100); turn(` + from + `, -100);`)
+		w.Wait(closerMap)
+		placed := browser.Eval[string](w.Tab, mapPlace)
+		if got := w.dragged(from, `(([x, y]) => [x - 40, y - 30])(`+from+`)`); got != "" {
+			t.Errorf("closer, a drag from %s selects %q", from, got)
+		}
+		w.Wait(fmt.Sprintf(`%s !== %q`, mapPlace, placed))
+		w.do(`document.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));`)
+		w.Wait(wholeMap)
+	}
+
+	// What the inspector says can still be copied.
+	w.do(`press(middle(` + partShape + `));`)
+	w.inspects("plan/part")
+	if got := w.dragged(`[box(".map-layout aside").left + 3, box(".map-layout aside").top + 3]`,
+		`[box(".map-layout aside").right - 5, box(".map-layout aside").bottom - 5]`); got == "" {
+		t.Error("text of the inspector cannot be selected")
+	}
+}
+
 func TestAZoomedWorldWaitsTwoMinutes(t *testing.T) {
 	t.Parallel()
 	_, w := desk(t)

@@ -114,19 +114,24 @@ func TestServersOutliveADatabaseCrash(t *testing.T) {
 	c.Database().Start()
 	c.WaitReady()
 	// Ready says nothing of Knowledge, which has database connections of its own.
-	// Its first calls may still find those that broke, and say to try again.
+	// Its first calls may still find those that broke, and say to try again. So this
+	// asks for the item itself until it comes, and accepts no other error.
 	for i := range 2 {
-		eventually.Within(t, 30*time.Second, "Knowledge to answer again", func() error {
-			_, err := c.Server(i+1).Knowledge().ListItems(t.Context(), connect.NewRequest(&knowledgev1.ListItemsRequest{}))
-			if err != nil && connect.CodeOf(err) != connect.CodeUnavailable {
-				t.Fatal(err)
+		eventually.Within(t, 30*time.Second, "the item to be read again", func() error {
+			got, err := c.Server(i+1).Knowledge().GetVersion(t.Context(), connect.NewRequest(&knowledgev1.GetVersionRequest{Item: "database"}))
+			if err != nil {
+				if connect.CodeOf(err) != connect.CodeUnavailable {
+					t.Fatal(err)
+				}
+				return err
 			}
-			return err
+			if want := knowledgetest.Text("still here"); !proto.Equal(got.Msg.Version.Value, want) {
+				t.Errorf("server %d holds %v, want %v", i+1, got.Msg.Version.Value, want)
+			}
+			return nil
 		})
 	}
 
-	expect(t, c.Server(1), "database", "still here")
-	expect(t, c.Server(2), "database", "still here")
 	if !c.Server(1).StartedAt().Equal(started1) || !c.Server(2).StartedAt().Equal(started2) {
 		t.Error("a server was restarted, but should have recovered by itself")
 	}
