@@ -153,15 +153,16 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 			codexReviews := phoneReviewer{"codex", head}
 			o.Worker("codex-review", append(review.Implementations(codexReviews, codex.PlanName, review.Repositories{Local: hub.Repositories}),
 				review.Available(codexReviews, codex.PlanName))...).Start()
+			o.Worker("claude-search", review.Simplifications(phoneReviewer{"claude-code", head}, "claude-plan").Registered()).Start()
 			o.Until(round+"/next/review", tt.Succeeded.String(), func(t *taskv1.Task) bool { return t.State == tt.Succeeded })
 			o.Until(round+"/next/second-opinion", tt.Ready.String(), func(t *taskv1.Task) bool { return t.State == tt.Ready })
 			if pulls, _ := hub.Pulls(); len(pulls) != 0 || hub.Branches()["main"] != hub.Base {
 				t.Fatal("one review let the change through")
 			}
 			var claudeReviews model.Model = phoneReviewer{"claude-code", head}
-			standsIn, onClaude, onCodex := stage == "write", 5, 2*5
+			standsIn, onClaude, onCodex := stage == "write", 2*5, 5
 			if standsIn {
-				claudeReviews, onClaude, onCodex = usedUp{phoneReviewer{"claude-code", head}}, 0, 3*5
+				claudeReviews, onClaude, onCodex = usedUp{phoneReviewer{"claude-code", head}}, 5, 2*5
 			}
 			o.Worker("claude-review", review.Available(claudeReviews, "claude-plan")).Start()
 			end, err := worktest.Await(o, h)

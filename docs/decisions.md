@@ -52,6 +52,7 @@ UTC. How it works is in the document that it links to.
 | Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is under way, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
 | Den is never restarted by the clock. A restart needs a reason. | 2026-12-30 |
 | Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
+| Once an update leaves no gap, releases are no longer collected into batches: each change that lands is released by itself, as continuous delivery. | 2026-12-30 |
 | Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
 | Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
 | The documents are kept up to date with what I decide and suggest. | 2026-12-29 |
@@ -82,9 +83,10 @@ UTC. How it works is in the document that it links to.
 | A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
-| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
+| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. This ends once the project's own numbers of reviews are built: then one review is enough there. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
 | In a first review Claude looks for simplifications and Codex for defects, so that Codex's weekly limit lasts. Codex takes both only while Claude's plan is used up. | 2026-12-30 |
-| Until 5 January 2027 the pace of Codex's weekly limit comes before a second provider's reading in what sessions land. A second Claude may read the ordinary parts of a batch, and Codex reads what is hard to undo: security, money, the rules for landing, contracts and upgrades. Denden's own rules for landing stay as they are. | 2026-12-30 |
+| How many reviews a change needs is a setting of the project, with a number that it wants and a number that it needs. For Denden itself that is two and one. The second review comes only from another provider: a second one from the same provider costs time and money and adds little, so it is left out. One is enough only for an ordinary change, only while the other's plan is at its limit and not merely busy, and only if the one neither wrote the change nor saw it written. The change says so, and the other reads it later. Security, money, the rules for landing and upgrades still need both. | 2026-12-30 |
+| Until 5 January 2027 the pace of Codex's weekly limit comes before a second provider's reading in what sessions land. One reading by Claude, independent of who wrote it, is enough for the ordinary parts of a batch, and Codex reads what is hard to undo: security, money, the rules for landing, contracts and upgrades. Denden's own rules for landing stay as they are. | 2026-12-30 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
 | Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
@@ -109,11 +111,20 @@ UTC. How it works is in the document that it links to.
 | A world that lost Den never looks like one that is quiet. When nothing runs, a sentence says why. Both come before the other changes to its look. | 2026-12-30 |
 | I can lock the view of the world on one thing for as long as I like. What I inspect stays in place, and the rest gives way around it. | 2026-12-30 |
 | At rest, the world shows everything that goes on at once, also on a phone. If there is much of it, everything gets smaller and loses words before anything is cut off. | 2026-12-30 |
-| The world has to work by intuition, without care about what a finger is moving. On a phone the page of the world does not scroll, and the map gets the screen. | 2026-12-30 |
-| On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are. | 2026-12-30 |
+| The world has to work by intuition, without care about what a finger or the mouse is moving. On its page the map fills the window under the slim bar, on a large screen and on a phone, and the page does not scroll. Details open in a panel, at the right or from the bottom. | 2026-12-30 |
+| On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
+| Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
+| The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
+| Staying data driven is the most important principle: a tuning choice starts from what was measured, names the number that it should move, and is kept only if it did. | 2026-12-30 |
+| A design is judged by observability, controllability, graceful degradation, scalability and replication. Observability may be built ahead of need. | 2026-12-30 |
+| Denden should grow to where it needs Kubernetes, also to start and end workers by the load. It is a direction without a date, and is planned for technical questions and cost first. | 2026-12-30 |
+| A request tells its whole story: where it came from, what happened, which sources and knowledge it used, and what came of it. | 2026-12-30 |
+| Ideas are not kept for after Denden is bootstrapped. They stand lower on the one list, and Denden works down that list whenever nothing higher can go on, also while the days without a session are counted. | 2026-12-30 |
+| Work goes on in many parts of the plan side by side, where they do not wait for each other, at a reasonable use of the plans. | 2026-12-30 |
 | The world has no buttons for moving or zooming, except one link in words that leads back to the whole. | 2026-12-30 |
 | Zooming in the world shows more, and not only larger. It begins with the names of single steps, which are seen only from nearby. | 2026-12-30 |
 | The world is a place: one learns its geography and recognizes who lives there. Its cream-colored, quiet look is part of what Denden is. | 2026-12-30 |
+| A cell of the world represents the [whole request](world.md#what-a-cell-shows): where it came from, what happened and how it went on, what sources and knowledge were pulled in, and what the result was. Things outside Denden, such as a pull request, have shapes of their own in it, joined to its tasks, that lead to the real thing. | 2026-12-30 |
 | In the world, what waits for me and what is in trouble matter most and stand out by themselves. | 2026-12-30 |
 | In the world nothing jumps, and things push each other to make room. A new part pushes its neighbors, they push the border of their cell, and the cell pushes the cells beside it. When something ends, the others settle back. That shows how the system works together and changes. Readable titles over the cells, and a click for more, stay. | 2026-12-30 |
 | The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. With a mouse, dragging moves it and the wheel zooms. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |

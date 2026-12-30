@@ -19,7 +19,7 @@ import (
 var (
 	byClaude = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name,
-		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name,
+		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name, review.FindSimplifications.Name,
 	}
 	byCodex = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name,

@@ -80,8 +80,8 @@ and two later concept texts, which the history of this directory keeps.
   market.
 - **More kinds of model,** small open ones and ones for images, sound, and
   embeddings; self-hosted and shared, with batching and scaling to zero.
-- **Scaling** workers and models separately, and Kubernetes or another way to use
-  several machines.
+- **Scaling** workers and models separately, as the load asks for it: more writers while much work waits and
+  a plan has room, and fewer when not. The [direction](roadmap.md#v6-reach) says what comes before Kubernetes.
 - **A deployment described in files:** first Terraform for the machine and what is around it, and
   Kubernetes once there is more than one machine. Then administration is indirect: a change of a file is
   proposed, reviewed, and applied like any other, and one can go back.
@@ -217,6 +217,13 @@ Suggestions of 30 December for the world view, as input and not decided. They go
 requests as cells, to the tasks inside, to attempts with their inputs, outputs, and costs, to single
 pieces of knowledge and evidence. Zoomed out, each closes into one sign.
 
+- **One map for all layers.** Projects, the parts of a project's plan with how far each is, the requests of
+  a part as cells, the steps in a cell, and perhaps what a step made. Zooming moves between them, and each
+  layer is alive and can be acted on. So the progress of a plan is seen on the same kind of map as the
+  work, and this may become the main way to use Den.
+- **What it needs first:** the plan as data, which the [planner](standing.md#sketch-of-the-planner) begins, and
+  a map in which the layer decides what is shown, and not the scale in many places.
+
 *Later:*
 
 - **Replay:** the night in a minute, with pause, steps, and a jump to what mattered, and a look at a
@@ -225,7 +232,6 @@ pieces of knowledge and evidence. Zoomed out, each closes into one sign.
 - **Modes of the map** on the same places: activity, health, cost, time, attention, knowledge, resources,
   and permissions.
 - **Planned work as outlines,** dotted if it depends on a condition, and paler for alternatives.
-- **The whole screen** for the world on a large screen, without tabs and box, and with an easy way out.
 - **Places that last:** related work grows near one another, projects get quarters that one comes to know,
   and a place can be pinned.
 
@@ -324,8 +330,8 @@ by changing one part and measuring.
 
 ## Projects That Are Not Code
 
-Ideas for the time after bootstrapping, and after another software project. Nothing is built for
-them now. The kinds of project that come to mind are research and writing, with a manager of
+Ideas that stand [lower on the list](standing.md#what-comes-first), after another software project.
+Nothing is built for them now. The kinds of project that come to mind are research and writing, with a manager of
 references as a source; planning meals; personal organization; and making images, which is more
 a step that other projects use than a project of its own.
 

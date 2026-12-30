@@ -68,7 +68,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*reviewv1.HelpRecords{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*reviewv1.HelpRecords{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -109,11 +109,11 @@ func guard(next http.Handler) http.Handler {
 
 type pages struct {
 	API
-	command  string
-	instance string
-	log      *slog.Logger
-	roadmap  *goalCache
-	help     *helpCache
+	command   string
+	instance  string
+	log       *slog.Logger
+	documents *documentCache
+	help      *helpCache
 }
 
 // page is what a template shows.

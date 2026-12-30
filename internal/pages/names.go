@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/judge"
@@ -69,7 +70,7 @@ func taskWords(contract string) string {
 }
 
 // nameRunes is how much of a text names a request on the map.
-const nameRunes = 40
+const nameRunes = 80
 
 // beginning is the first line of a text, cut at a word if it is long.
 func beginning(text string) string {
@@ -90,10 +91,16 @@ func beginning(text string) string {
 // stepKey is the end of the key of a step of a proposal.
 var stepKey = regexp.MustCompile(`-step-[0-9]+$`)
 
-// name says what a request is about: the title of its change once one is
-// written, else how its text begins, else what its task does. The text of a step
-// of a proposal begins with the title of the step, which stays its name.
+// name says what a request is about: what it reviews if it is only a review, else
+// the title of its change once one is written, else how its text begins, else
+// what its task does. The text of a step of a proposal begins with the title of
+// the step, which stays its name.
 func (r *request) name() string {
+	if r.Root.Task.Contract == review.ReviewChange.Name {
+		if title := r.reviewed(); title != "" {
+			return title
+		}
+	}
 	asked := beginning(textOf(r.Root.Task))
 	if asked != "" && stepKey.MatchString(r.ID) {
 		return asked
@@ -108,6 +115,32 @@ func (r *request) name() string {
 		}
 	}
 	return cmp.Or(asked, r.Root.Name)
+}
+
+// reviewed says what a review is of: the message of its newest commit once the
+// review is prepared, else its head. It is "" if the reading has neither.
+func (r *request) reviewed() string {
+	for _, n := range r.All {
+		material := &reviewv1.Material{}
+		if n.Outcome.GetValue().UnmarshalTo(material) != nil || len(material.Commits) == 0 {
+			continue
+		}
+		count := len(material.Commits)
+		switch title := beginning(material.Commits[count-1].Message); {
+		case title == "":
+		case count == 1:
+			return "Review: " + title
+		default:
+			return fmt.Sprintf("Review of %d commits: %s", count, title)
+		}
+	}
+	asked := &reviewv1.ReviewChangeRequest{}
+	input := cmp.Or(r.Root.CompleteInput, r.Root.Input)
+	if input.UnmarshalTo(asked) != nil || asked.Change.GetHead() == "" {
+		return ""
+	}
+	head := asked.Change.Head
+	return "Review of " + head[:min(len(head), 7)]
 }
 
 // Waits says in a few words what a task that waits for a person asks.
