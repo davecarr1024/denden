@@ -325,8 +325,8 @@ result:
 - **A wrong yes:** the model said yes, and a fault had to be repaired before landing or during the
   trial, or the session decided against the change for a reason that the model was shown. A no or
   an unsure on a good change is never wrong, only less useful.
-- **Passed:** ten in a row without a wrong yes, at least three of them with a real fault. At
-  least seven are new changes. Old ones with a known fault may fill up the rest, if the question
+- **Passed:** ten in a row without a wrong yes, at least three of them with a real fault
+  and at least three good ones. At least seven are new changes. Old ones with a known fault may fill up the rest, if the question
   was not tried on them before. Another question or another model starts a new trial.
 - **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
   judge. I am told of every wrong yes, also if the judge passes.
@@ -556,6 +556,7 @@ three stages:
    | Repairs of the box, asked for from the reviews of #189 | `ask-8210577760` | #193 | 3 | Landing, because the words of a request are guarded |
    | The world arranges itself without a zoom | `ask-8211690794` | #195 | 3 | Landing, because of its size and two tests that went with the zoom |
    | Decisions stand first in the world | `ask-8212808882` | #197 | 2 | Landing, because of the pages and styles |
+   | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
@@ -882,8 +883,8 @@ even a change that [only I may decide](v2.md#settling-a-decision), but only with
 **First, two passkey checks.** A trial on another port, on the branch
 `passkey-trial`, worked: Chrome asked for a PIN, a cancelled
 request left nothing to verify, and another answer or port was refused. Signing at Den's own
-address [worked too](#the-first-signed-change). Still to show: verification on another
-computer. If they fail, this milestone changes. Synced passkeys may approve changes
+address [worked too](#the-first-signed-change). Still to show: a refusal at that
+address, and verification on another computer. If they fail, this milestone changes. Synced passkeys may approve changes
 for now.
 
 *Built:* a change of Denden's own that only I may approve
