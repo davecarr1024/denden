@@ -82,6 +82,24 @@ type Pull struct {
 		Ref string `json:"ref"`
 		SHA string `json:"sha"`
 	} `json:"base"`
+	// Merged is when it was merged, zero if it was not.
+	Merged time.Time `json:"merged_at"`
+	// MergeCommit is the commit that GitHub says merged it.
+	MergeCommit string `json:"merge_commit_sha"`
+}
+
+// Commit is a commit as GitHub shows it.
+type Commit struct {
+	SHA    string `json:"sha"`
+	Commit struct {
+		Message string `json:"message"`
+		Author  struct {
+			Email string `json:"email"`
+		} `json:"author"`
+	} `json:"commit"`
+	Parents []struct {
+		SHA string `json:"sha"`
+	} `json:"parents"`
 }
 
 // Comment is a comment on a pull request or an issue.
@@ -266,6 +284,76 @@ func (c Client) MergeBase(ctx context.Context, one, other string) (string, error
 	}
 	err := c.call(ctx, http.MethodGet, "/compare/"+one+"..."+other+"?per_page=1", nil, &answer)
 	return answer.Base.SHA, err
+}
+
+// rangePages bounds how many commits are read of a range, a hundred a page.
+const rangePages = 100
+
+// Range returns the commits that head has and base does not. A range that
+// cannot be read whole is an error.
+func (c Client) Range(ctx context.Context, base, head string) ([]Commit, error) {
+	var all []Commit
+	for page := range rangePages {
+		var answer struct {
+			Total   int      `json:"total_commits"`
+			Commits []Commit `json:"commits"`
+		}
+		path := "/compare/" + base + "..." + head + "?per_page=100&page=" + strconv.Itoa(page+1)
+		if err := c.call(ctx, http.MethodGet, path, nil, &answer); err != nil {
+			return nil, err
+		}
+		all = append(all, answer.Commits...)
+		if len(all) >= answer.Total {
+			return all, nil
+		}
+		if len(answer.Commits) == 0 {
+			break
+		}
+	}
+	return nil, fmt.Errorf("GitHub did not show all commits from %s to %s", base, head)
+}
+
+// GetCommit returns a commit.
+func (c Client) GetCommit(ctx context.Context, sha string) (Commit, error) {
+	var found Commit
+	err := c.call(ctx, http.MethodGet, "/commits/"+sha, nil, &found)
+	return found, err
+}
+
+// PullsOf returns the pull requests that hold a commit.
+func (c Client) PullsOf(ctx context.Context, sha string) ([]Pull, error) {
+	var pulls []Pull
+	err := c.call(ctx, http.MethodGet, "/commits/"+sha+"/pulls?per_page=100", nil, &pulls)
+	return pulls, err
+}
+
+// PullCommits returns the commits of a pull request. GitHub shows at most 250.
+func (c Client) PullCommits(ctx context.Context, number int) ([]Commit, error) {
+	var all []Commit
+	for page := range 3 {
+		var some []Commit
+		path := "/pulls/" + strconv.Itoa(number) + "/commits?per_page=100&page=" + strconv.Itoa(page+1)
+		if err := c.call(ctx, http.MethodGet, path, nil, &some); err != nil {
+			return nil, err
+		}
+		all = append(all, some...)
+		if len(some) < 100 {
+			break
+		}
+	}
+	return all, nil
+}
+
+// GetComment returns a comment on a pull request or an issue, and whether it is
+// still there.
+func (c Client) GetComment(ctx context.Context, id int64) (Comment, bool, error) {
+	var found Comment
+	err := c.call(ctx, http.MethodGet, "/issues/comments/"+strconv.FormatInt(id, 10), nil, &found)
+	var status *StatusError
+	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+		return Comment{}, false, nil
+	}
+	return found, err == nil, err
 }
 
 // Comments returns the newest comments of all pull requests and issues that were
