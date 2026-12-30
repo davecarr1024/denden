@@ -878,7 +878,9 @@ and hands off to the last.
    answer's schema lists the material's files, if there are 1 to 250 of them, so
    a model cannot name another one and lose the answer to it. Each finding has a
    rank (blocking, should fix, or minor), a file of the material, and the
-   problem.
+   problem. To cost less, `FindSimplifications` is shown only `AGENTS.md`,
+   `CLAUDE.md`, and the decisions of the rules, and is told which rule files were
+   left out.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 **Project invariants.** For a nonempty change to `davecarr1024/denden`,
