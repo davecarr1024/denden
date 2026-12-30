@@ -208,6 +208,11 @@ message SubmitRequest {
   int32 contract_version = 7;
 }
 
+// OpenQuestionConflict accompanies a failed-precondition response to Submit
+// when another human task already holds this exclusive question's key.
+// It grants no access to the question or the answer.
+message OpenQuestionConflict {}
+
 message SubmitResponse {
   Task task = 1;
 }

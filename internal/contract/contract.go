@@ -55,32 +55,73 @@ func (d Definition) CheckInput(input *anypb.Any) (*anypb.Any, error) {
 // CheckOutput returns the canonical form of a value that this contract promises
 // for an input, which CheckInput has accepted.
 func (d Definition) CheckOutput(input, output *anypb.Any) (*anypb.Any, error) {
+	return d.CheckTaskOutput("", input, output)
+}
+
+// CheckTaskOutput also supplies the scheduler's task ID for promises that
+// depend on it. A caller outside execution has no task ID.
+func (d Definition) CheckTaskOutput(id string, input, output *anypb.Any) (*anypb.Any, error) {
 	canonical, err := check("output", d.Output, output)
 	if rule := rules[d.Name]; err == nil && rule != nil {
-		err = rule(input, canonical)
+		err = rule(id, input, canonical)
 	}
 	return canonical, err
 }
 
 // rules are what contracts promise beyond their types. They are only added
 // while a program starts, so reading them needs no lock.
-var rules = map[string]func(input, output *anypb.Any) error{}
+var rules = map[string]func(string, *anypb.Any, *anypb.Any) error{}
 
 // Promising adds a rule that ties every value of the contract to its input,
 // whoever or whatever made the value. Use it where the contract is declared.
 func (c Contract[In, Out]) Promising(rule func(In, Out) error) Contract[In, Out] {
-	rules[c.Name] = func(input, output *anypb.Any) error {
+	return c.PromisingForTask(func(_ string, in In, out Out) error { return rule(in, out) })
+}
+
+// PromisingForTask ties an answer to the exact task that asked for it.
+// This is for non-reusable work such as a signed decision.
+func (c Contract[In, Out]) PromisingForTask(rule func(string, In, Out) error) Contract[In, Out] {
+	rules[c.Name] = func(id string, input, output *anypb.Any) error {
 		in, inErr := input.UnmarshalNew()
 		out, outErr := output.UnmarshalNew()
 		if err := errors.Join(inErr, outErr); err != nil {
 			return err
 		}
-		if err := rule(in.(In), out.(Out)); err != nil {
+		if err := rule(id, in.(In), out.(Out)); err != nil {
 			return fmt.Errorf("%s promises more: %w", c.Name, err)
 		}
 		return nil
 	}
 	return c
+}
+
+// Like rules, these functions are registered during initialization.
+var openKeys = map[string]func(*anypb.Any) (string, error){}
+
+// Exclusive limits a contract to one open question per key across all requests.
+// The key comes from the complete, immutable input of a worker's human child.
+func (c Contract[In, Out]) Exclusive(key func(In) (string, error)) Contract[In, Out] {
+	openKeys[c.Name] = func(input *anypb.Any) (string, error) {
+		in, err := input.UnmarshalNew()
+		if err != nil {
+			return "", err
+		}
+		k, err := key(in.(In))
+		if err == nil && k == "" {
+			return "", errors.New("an exclusive question needs a key")
+		}
+		return k, err
+	}
+	return c
+}
+
+// OpenKey takes a checked input. An empty key means that the contract has no
+// limit on questions open together.
+func (d Definition) OpenKey(input *anypb.Any) (string, error) {
+	if key := openKeys[d.Name]; key != nil {
+		return key(input)
+	}
+	return "", nil
 }
 
 func check(role string, want protoreflect.FullName, v *anypb.Any) (*anypb.Any, error) {
