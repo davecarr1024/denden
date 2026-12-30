@@ -25,8 +25,13 @@ sees what it does or tells it something. So it stays light over many hours and n
 4. **Movement always means something true.** What moves has a recorded reason.
 5. **What needs the owner is loud, and the rest is calm.**
 6. **It shows now, and no history.** When nothing runs it shows little, except what waits for the owner.
-7. **The look stays:** light, quiet colors and fine lines, and no heavy theme. Color is never the only sign.
-8. **The world is a place.** One learns its geography, recognizes who lives there, and comes to feel how
+7. **One learns to tell the kinds apart.** The same kind of work settles into the same posture. A faint tint
+   of the inside follows from the mix of its tasks, such as warm for writing and cool for reviewing, and
+   shifts as the work moves on. A new round visibly grows the body. All of it comes from the work itself, so a
+   new kind needs no design, and one that nobody gave a tint stays neutral. Strong color is only for what
+   waits for the owner and what is in trouble, and the tint never carries a meaning alone.
+8. **The look stays:** light, quiet colors and fine lines, and no heavy theme. Color is never the only sign.
+9. **The world is a place.** One learns its geography, recognizes who lives there, and comes to feel how
    things behave.
 
 ## What A Cell Shows
@@ -81,12 +86,14 @@ world, and one can go back by hand at any time.
 On `main`: plain words, the world as first page, and a click that opens what is shown. The rest comes in
 this order, and [where things stand](standing.md) says how far each is:
 
-1. Controls: pinch and tap, then the mouse and drifting back, then the lock and the steady selection
+1. Controls: pinch and tap, then the mouse and drifting back, then titles that say what a cell is about, also
+   a review, then the lock and the steady selection
 2. An honest display: cut off looks different from quiet, and quiet explains itself
 3. What waits and what is in trouble stands out
 4. The content of a piece of information or a result
 5. Names of single steps only from nearby, the first piece of a zoom that shows more
-6. Nothing jumps, and things push; then active cells breathe
+6. Nothing jumps, and things push, with the same posture for the same kind; then the tint of each kind,
+   and then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
 
 After the first four this pauses, until more changes [land without a session](standing.md#what-comes-first).

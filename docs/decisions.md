@@ -138,6 +138,7 @@ Taken for now, until I say otherwise:
 - On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
   this project well: a brief has to be enough for somebody who does not.
 - In the world, cells that are being worked on breathe, and quiet ones stand still and are a bit dimmer.
+- In the world, a faint tint and the posture of a cell show its kind of work, such as writing or reviewing.
   This is the working design, and I judge it once I can see it.
 - If two ways are equally good, the better one is that which does not assume that every project is
   code, or that Denden has one user.

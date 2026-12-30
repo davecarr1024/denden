@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 17:44 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 17:46 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -78,7 +78,7 @@ go on beside each other, and the rest waits:
    repaired before a judge reads it. The first try, `ask-8228815386`, showed what comes before it: a round
    that the cap cannot pay for has to end instead of waiting for good (`ask-8228985514`). Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
-3. **The world, as far as it helps me see and decide.** This means its controls, cut off or quiet, what waits or is in
+3. **The world, as far as it helps me see and decide.** This means its controls, titles that say what a cell is about, cut off or quiet, what waits or is in
    trouble, and the content of a piece of information or a result.
 
 Then, in no fixed order: the rest of the world's direction; a mark at the edge of a zoomed map; a record of
@@ -213,6 +213,20 @@ Lines open for detail with a tap, and work without JavaScript. No model, no call
 
 </details>
 
+<details><summary>Titles say what a cell is about</summary>
+
+```text
+/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+Let the title of each cell in the world view say what it is about.
+
+- **A review says what is reviewed.** A request that is only a review is called "Reviewing" today, so two of them cannot be told apart. Its request holds nothing but a repository and two commits. Once PrepareReview has succeeded, its Material holds the commits, oldest first. So call it "Review: " and the first line of the message of the newest commit, and if there are several, how many more, such as "Review: Zoom and move the world by touch, and 2 more commits". What is cut is the message, and never the number. Until then, and if that result is not in the reading, call it "Review of" and the first 7 characters of the head. Read nothing more than the page reads now. A message of a commit is text from outside: show it as text only.
+- **Titles have room.** beginning in internal/pages/names.go cuts every title at 40 characters, although a cell is often much wider, and the style allows two lines. Let it cut at about 80, still at a word, and let the page show as much as fits in at most two lines, with the mark for what was cut. The whole title stays readable to a screen reader and in the inspector. A title never covers a shape, the title of another cell, or the counts, also in a narrow cell and at a phone's size.
+
+What a title is taken from otherwise stays: the title of the change, else how the request begins. Every motion stays. No model, no new reading, no new dependency, no contract change. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a review before and after its preparation, one with several commits, two at once, a long title in a wide and in a narrow cell, and one word that is longer than a line. Correct what docs/watching.md says about titles. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>A view that stays, and a selection that stays in place</summary>
 
 ```text
@@ -259,7 +273,7 @@ The direction of the world view is in docs/world.md. Read it first.
 In the world view, a request that waits for the owner and one that is in trouble must be seen at once. These two matter most on the map.
 
 - In trouble means that the page Trouble has an open case whose task belongs to the request. Use that report as it is, and make no second rule for trouble. A request that ended fades as now, also while its case is open.
-- Each of the two has its own color for its whole outline, and beside its name a small sign and a word, so that color is never the only hint. Both can be read from a distance, across a desk, and at every size of the map and when it is zoomed. If a request has both, trouble comes first. Everything else stays calm beside them, as now.
+- Each of the two has its own color for its whole outline, and beside its name a small sign and a word, so that color is never the only hint. Both can be read from a distance, across a desk, and at every size of the map and when it is zoomed. If a request has both, trouble comes first. Everything else stays calm beside them, as now. Color the outline and not the inside: the inside of a cell will later get a faint tint for its kind of work, so choose colors that stay clear on a pale warm and a pale cool ground.
 - The word leads there with a click or a key: to the decision under For you, or to Trouble.
 - An open case whose request is not on the map, such as one that has faded, stands above the map with the questions, with its title and a link to Trouble, for as long as it is open. So nothing is lost when a request fades.
 - The line above the map never says that all is well while a case is open, while Denden is stopped, or while either cannot be read. It says which of them holds, with a link.
