@@ -79,10 +79,13 @@ type output struct {
 	StructuredOutput json.RawMessage `json:"structured_output"`
 	TotalCostUSD     *float64        `json:"total_cost_usd"`
 	Usage            struct {
-		InputTokens              int64 `json:"input_tokens"`
-		CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
-		CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
-		OutputTokens             int64 `json:"output_tokens"`
+		InputTokens              int64  `json:"input_tokens"`
+		CacheCreationInputTokens *int64 `json:"cache_creation_input_tokens"`
+		CacheReadInputTokens     *int64 `json:"cache_read_input_tokens"`
+		OutputTokens             int64  `json:"output_tokens"`
+		OutputTokensDetails      struct {
+			ThinkingTokens *int64 `json:"thinking_tokens"`
+		} `json:"output_tokens_details"`
 	} `json:"usage"`
 	// ModelUsage has one entry for each model that answered. It is read apart,
 	// so that an unexpected shape loses the names and not the answer.
@@ -185,11 +188,22 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 	if out.TotalCostUSD != nil {
 		answer.Usage = &taskv1.Usage{
 			Microdollars: int64(math.Ceil(*out.TotalCostUSD * 1e6)),
-			InputTokens:  out.Usage.InputTokens + out.Usage.CacheCreationInputTokens + out.Usage.CacheReadInputTokens,
-			OutputTokens: out.Usage.OutputTokens,
+			// Anthropic counts what a cache took or gave apart from the rest.
+			InputTokens:           out.Usage.InputTokens + orZero(out.Usage.CacheCreationInputTokens) + orZero(out.Usage.CacheReadInputTokens),
+			OutputTokens:          out.Usage.OutputTokens,
+			CachedInputTokens:     out.Usage.CacheReadInputTokens,
+			CacheWriteInputTokens: out.Usage.CacheCreationInputTokens,
+			ReasoningTokens:       out.Usage.OutputTokensDetails.ThinkingTokens,
 		}
 	}
 	return answer, runErr, out.failure(stdout.rejected)
+}
+
+func orZero(n *int64) int64 {
+	if n == nil {
+		return 0
+	}
+	return *n
 }
 
 var credential = regexp.MustCompile(`sk-ant-[\w-]+`)

@@ -124,6 +124,41 @@ func Models(a *taskv1.Attempt) string {
 	return drift.OneLine(strings.Join(a.Models, ", "))
 }
 
+// Tokens says what an attempt's models read and wrote. A part that is not named
+// is not known.
+func Tokens(a *taskv1.Attempt) string {
+	u := a.Usage
+	switch {
+	case u == nil:
+		return "-"
+	case u.InputTokens > 0 || u.OutputTokens > 0:
+		return fmt.Sprintf("%d in%s, %d out%s",
+			u.InputTokens, parts(part{u.CachedInputTokens, "cached"}, part{u.CacheWriteInputTokens, "cache write"}),
+			u.OutputTokens, parts(part{u.ReasoningTokens, "reasoning"}))
+	case u.Microdollars > 0: // A model was paid, and did not say how much it read.
+		return "not reported"
+	}
+	return "none"
+}
+
+type part struct {
+	tokens *int64
+	name   string
+}
+
+func parts(all ...part) string {
+	var known []string
+	for _, p := range all {
+		if p.tokens != nil {
+			known = append(known, fmt.Sprintf("%d %s", *p.tokens, p.name))
+		}
+	}
+	if len(known) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(known, ", ") + ")"
+}
+
 // MaySpend reports whether the contract of a task permits spending. The effects
 // can differ between versions, so it is false for a task of a version that this
 // server does not know, whatever that version permits.

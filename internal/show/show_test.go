@@ -102,3 +102,23 @@ func TestABriefCanBeReadAtATerminal(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+func TestTokensKeepWhatIsNotKnownApartFromNothing(t *testing.T) {
+	t.Parallel()
+	for want, usage := range map[string]*taskv1.Usage{
+		"-":            nil,
+		"none":         {},
+		"not reported": {Microdollars: 5},
+		"12 in, 3 out": {InputTokens: 12, OutputTokens: 3},
+		"12 in (0 cached), 3 out (2 reasoning)": {
+			InputTokens: 12, OutputTokens: 3, CachedInputTokens: new(int64(0)), ReasoningTokens: new(int64(2)),
+		},
+		"12 in (4 cached, 5 cache write), 3 out": {
+			InputTokens: 12, OutputTokens: 3, CachedInputTokens: new(int64(4)), CacheWriteInputTokens: new(int64(5)),
+		},
+	} {
+		if got := show.Tokens(&taskv1.Attempt{Usage: usage}); got != want {
+			t.Errorf("{%v} is %q, want %q", usage, got, want)
+		}
+	}
+}

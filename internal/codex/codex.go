@@ -141,9 +141,8 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	}
 
 	said := read(stdout.Bytes())
-	answer := model.Answer{Usage: &taskv1.Usage{
-		Microdollars: c.Charge, InputTokens: said.inputTokens, OutputTokens: said.outputTokens,
-	}}
+	said.usage.Microdollars = c.Charge
+	answer := model.Answer{Usage: said.usage}
 	switch {
 	case said.completed && said.acted != "":
 		return answer, fmt.Errorf("the program used a tool that it was not to have: %s", clean(said.acted))
@@ -207,9 +206,10 @@ func (c CLI) command(ctx context.Context, dir string, arguments ...string) *exec
 
 // said is what Denden uses of the events that the program prints.
 type said struct {
-	completed                 bool
-	message, failure, acted   string
-	inputTokens, outputTokens int64
+	completed               bool
+	message, failure, acted string
+	// usage holds no tokens unless a turn completed.
+	usage *taskv1.Usage
 }
 
 // harmless are the kinds of items that show nothing done: what was said or
@@ -225,7 +225,7 @@ const noKind = "an item without a kind"
 // read reads the events, one JSON object on each line. Lines that are something
 // else are passed over.
 func read(events []byte) said {
-	var s said
+	s := said{usage: &taskv1.Usage{}}
 	for line := range strings.Lines(string(events)) {
 		var event struct {
 			Type    string `json:"type"`
@@ -237,9 +237,14 @@ func read(events []byte) said {
 				Type string `json:"type"`
 				Text string `json:"text"`
 			} `json:"item"`
+			// OpenAI counts the cached and written input within the input, and
+			// the reasoning within the output.
 			Usage struct {
-				InputTokens  int64 `json:"input_tokens"`
-				OutputTokens int64 `json:"output_tokens"`
+				InputTokens           int64  `json:"input_tokens"`
+				CachedInputTokens     *int64 `json:"cached_input_tokens"`
+				CacheWriteInputTokens *int64 `json:"cache_write_input_tokens"`
+				OutputTokens          int64  `json:"output_tokens"`
+				ReasoningOutputTokens *int64 `json:"reasoning_output_tokens"`
 			} `json:"usage"`
 		}
 		if json.Unmarshal([]byte(line), &event) != nil {
@@ -259,7 +264,12 @@ func read(events []byte) said {
 			}
 		case "turn.completed":
 			s.completed = true
-			s.inputTokens, s.outputTokens = event.Usage.InputTokens, event.Usage.OutputTokens
+			s.usage = &taskv1.Usage{
+				InputTokens: event.Usage.InputTokens, OutputTokens: event.Usage.OutputTokens,
+				CachedInputTokens:     event.Usage.CachedInputTokens,
+				CacheWriteInputTokens: event.Usage.CacheWriteInputTokens,
+				ReasoningTokens:       event.Usage.ReasoningOutputTokens,
+			}
 		case "turn.failed":
 			s.failure = event.Error.Message
 		case "error":
