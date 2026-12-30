@@ -72,6 +72,10 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
   watch [-every DURATION]
                until interrupted, write a JSON line for each change in the open
                and recently ended requests; it looks every 10s, or from 2s to 5m
+  watch-cancel ROOT STATE CATEGORY
+               cancel a root task that a watch showed, if it still has that
+               state, and write JSON lines about it for the same log; CATEGORY
+               is wrong-scope, repeated-failure, or no-longer-wanted
   questions   list the tasks that wait for a person
   answer ID JSON
                answer one of them
@@ -119,21 +123,22 @@ type command struct {
 }
 
 var commands = map[string]command{
-	"drift":     {2, math.MaxInt, CLI.drift},
-	"change":    {2, math.MaxInt, CLI.change},
-	"review":    {3, math.MaxInt, CLI.review},
-	"propose":   {1, math.MaxInt, CLI.propose},
-	"tasks":     {0, 0, CLI.tasks},
-	"plans":     {0, 0, CLI.plans},
-	"watch":     {0, 2, CLI.watch},
-	"task":      {1, 1, CLI.task},
-	"questions": {0, 0, CLI.questions},
-	"answer":    {2, 2, CLI.answer},
-	"cancel":    {2, 2, CLI.cancel},
-	"items":     {0, 1, CLI.items},
-	"item":      {1, 2, CLI.item},
-	"views":     {1, 1, CLI.views},
-	"retire":    {2, 2, CLI.retire},
+	"drift":        {2, math.MaxInt, CLI.drift},
+	"change":       {2, math.MaxInt, CLI.change},
+	"review":       {3, math.MaxInt, CLI.review},
+	"propose":      {1, math.MaxInt, CLI.propose},
+	"tasks":        {0, 0, CLI.tasks},
+	"plans":        {0, 0, CLI.plans},
+	"watch":        {0, 2, CLI.watch},
+	"watch-cancel": {3, 3, CLI.watchCancel},
+	"task":         {1, 1, CLI.task},
+	"questions":    {0, 0, CLI.questions},
+	"answer":       {2, 2, CLI.answer},
+	"cancel":       {2, 2, CLI.cancel},
+	"items":        {0, 1, CLI.items},
+	"item":         {1, 2, CLI.item},
+	"views":        {1, 1, CLI.views},
+	"retire":       {2, 2, CLI.retire},
 }
 
 // Has reports whether there is a command with this name.
