@@ -479,6 +479,30 @@ func TestRefusalsSayWhatIsWrong(t *testing.T) {
 	}
 }
 
+func TestTheOriginIsStoredAndNeverChanges(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	request := tt.Look("rail").Request("job", nil)
+	request.Origin = &taskv1.Origin{Kind: "github", Link: "https://example.invalid/pull/7#issuecomment-1"}
+	first, err := left.trySubmit(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	again := tt.Look("rail").Request("job", nil)
+	again.Origin = &taskv1.Origin{Kind: "cli"}
+	second, err := right.trySubmit(again)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, got := range []*taskv1.Task{first, second, right.get("job")} {
+		if !proto.Equal(got.Origin, request.Origin) {
+			t.Errorf("the origin is {%v}, want {%v}", got.Origin, request.Origin)
+		}
+	}
+}
+
 // randomKey returns text that does not compress, because PostgreSQL compresses
 // text before it applies some of its limits.
 func randomKey(length int) string {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -118,7 +117,7 @@ func (d Desk) planNext(ctx context.Context) error {
 		d.Log.InfoContext(ctx, "starts nothing by itself, because its changes wait for a person", "waiting", waiting)
 		return nil
 	}
-	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: choiceCap * 1e6}, key, planning.ChooseNext,
+	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: choiceCap * 1e6, Origin: byDenden}, key, planning.ChooseNext,
 		&planningv1.ChooseNextRequest{Repository: &changev1.Repository{Name: d.Hub.Repository, Commit: base}, Record: record})
 	return err
 }
@@ -214,10 +213,16 @@ func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
 	return record, nil
 }
 
-// published is a request whose text was public when it was made. Any other, such as one
-// from the box or a step with a note of the owner, may hold what was said in private, and
-// what is chosen becomes public.
-var published = regexp.MustCompile(`^(ask-[0-9]+|next-[0-9]{10}-change)$`)
+// byDenden is the origin of what Denden starts of its own accord.
+var byDenden = &taskv1.Origin{Kind: "denden"}
+
+// published reports whether the text of a request was public when it was made. Any other,
+// such as one from the box, one typed on the server, or a step with a note of the owner,
+// may hold what was said in private, and what is chosen becomes public.
+func published(t *taskv1.Task) bool {
+	kind := t.Origin.GetKind()
+	return kind == "github" || kind == byDenden.Kind && chosen(t)
+}
 
 // remember says what a choice may know of an earlier change.
 func remember(t *taskv1.Task, how string, onMain bool) *planningv1.Work {
@@ -225,7 +230,7 @@ func remember(t *taskv1.Task, how string, onMain bool) *planningv1.Work {
 	asked, end := &changev1.DevelopChangeRequest{}, &changev1.Developed{}
 	_ = t.Input.UnmarshalTo(asked)
 	w := &planningv1.Work{Id: shownName(t.Id), State: planningv1.Work_STATE_LANDED, Text: short(asked.Request.Text)}
-	public := published.MatchString(t.Id)
+	public := published(t)
 	if !public {
 		w.Text, _, _ = strings.Cut(w.Text, "\n")
 	}
@@ -265,14 +270,8 @@ func (d Desk) startChange(ctx context.Context, chosen, base string, choice *plan
 		d.Log.WarnContext(ctx, "does not start what was chosen, because the plan does not say what it quotes", "choice", chosen)
 		return nil
 	}
-	id := chosen + changeEnd
-	args := []string{"change", "-key", id, "-cap", fmt.Sprint(changeCap)}
-	for _, path := range choice.Change.MayChange {
-		args = append(args, "-may-change", path)
-	}
-	_, err = d.run(ctx, append(args, d.Hub.Repository+"@"+base, fmt.Sprintf("%s\n\n%s\n\nDenden chose this from %s, which says:\n%s",
-		choice.Change.Title, choice.Change.Text, basis.GetPath(), basis.GetWords())))
-	return err
+	return d.change(ctx, byDenden, chosen+changeEnd, base, changeCap, choice.Change, fmt.Sprintf("%s\n\n%s\n\nDenden chose this from %s, which says:\n%s",
+		choice.Change.Title, choice.Change.Text, basis.GetPath(), basis.GetWords()))
 }
 
 // document reads a file of the repository, which is empty if it is not there.

@@ -118,14 +118,22 @@ func (s *Service) Round(ctx context.Context) error {
 // answerable reports whether a task asks a person for a decision now, with a
 // brief, in a version that this server can take the answer to.
 func answerable(t *taskv1.Task) bool {
-	if !t.Human || t.State != taskv1.State_STATE_READY {
-		return false
-	}
+	return t.Human && t.State == taskv1.State_STATE_READY && briefOf(t) != nil
+}
+
+// briefOf returns the brief of a task that asks for a decision, in a version
+// that this server knows.
+func briefOf(t *taskv1.Task) *decisionv1.Brief {
 	asked, ofOwner := &decisionv1.DecideRequest{}, &decisionv1.ApproveRequest{}
-	return t.Contract == decision.Decide.Name && t.ContractVersion == decision.Decide.Version &&
-		t.CompleteInput.UnmarshalTo(asked) == nil && asked.Brief != nil ||
-		t.Contract == decision.Approve.Name && t.ContractVersion == decision.Approve.Version &&
-			t.CompleteInput.UnmarshalTo(ofOwner) == nil && ofOwner.Brief != nil
+	switch {
+	case t.Contract == decision.Decide.Name && t.ContractVersion == decision.Decide.Version &&
+		t.CompleteInput.UnmarshalTo(asked) == nil:
+		return asked.Brief
+	case t.Contract == decision.Approve.Name && t.ContractVersion == decision.Approve.Version &&
+		t.CompleteInput.UnmarshalTo(ofOwner) == nil:
+		return ofOwner.Brief
+	}
+	return nil
 }
 
 // waiting returns the decisions that can be answered now.
@@ -165,6 +173,8 @@ func (s *Service) schedule(ctx context.Context, decisions []string) error {
 func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claimed) error {
 	// What an alert says it is about.
 	troubled := strings.HasPrefix(next.task, trouble.Prefix)
+	// It is read now, only to be sent: it is neither stored nor logged.
+	var title string
 	if troubled {
 		// A case can be gone while the alerts before this one were sent.
 		names, err := s.Troubles(ctx)
@@ -176,6 +186,11 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 		if err != nil || !answerable(found.Msg.Task) {
 			return err
 		}
+		verb := "Decide"
+		if strings.HasPrefix(next.task, trouble.CardPrefix) {
+			verb = "Fix"
+		}
+		title = titleLine(verb, briefOf(found.Msg.Task).Title)
 	}
 	var sealed []byte
 	var reference string
@@ -200,6 +215,10 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 	says := map[string]string{"decision": reference}
 	if troubled {
 		says["trouble"] = reference
+	}
+	// A worker from before titles passes over it.
+	if title != "" {
+		says["title"] = title
 	}
 	message, _ := json.Marshal(says) // Text can be encoded.
 	// A repeat replaces a message that still waits at the push service, which

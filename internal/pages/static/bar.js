@@ -91,7 +91,7 @@
     going = true;
     close();
   });
-  narrow.addEventListener("change", close); // A wide window has no panels.
+  narrow.addEventListener("change", () => narrow.matches || close()); // A wide window has no panels.
 
   let last = scrollY;
   addEventListener("scroll", () => {

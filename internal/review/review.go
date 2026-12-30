@@ -290,6 +290,15 @@ func Available(m model.Model, plan string) work.Implementation {
 		}).Costing(m.MaxMicrodollars()).OnQuota(plan).Registered()
 }
 
+// Simplifications returns a way to look for what a change could do without, which
+// another provider than that of the search for defects may do.
+func Simplifications(m model.Model, plan string) work.Implementation {
+	return work.Implement(FindSimplifications, m.Name(), version,
+		func(ctx context.Context, t *work.Task, in *reviewv1.FindSimplificationsRequest) (work.Result[*reviewv1.Findings], error) {
+			return ask(ctx, t, m, simplifications, in.Material)
+		}).Costing(m.MaxMicrodollars()).OnQuota(plan)
+}
+
 // Implementations returns a way to fulfil every contract of a review but the
 // second opinion, with a model as the reviewer. The plan is the one that the model draws on, or "" if it
 // bills money.
@@ -297,17 +306,14 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 	return []work.Implementation{
 		work.Implement(ReviewChange, "plan", version, submitReview),
 		work.Implement(Prepare, "git", version, repositories.prepare),
-		work.Implement(ReadInvariant, "knowledge", version, repositories.readInvariant),
+		work.Implement(ReadInvariant, "project", version, readInvariant),
 		projectReviewer(m, plan),
 		work.Implement(ProjectFindings, "invariant", version, projectFindings),
 		work.Implement(FindDefects, m.Name(), version,
 			func(ctx context.Context, t *work.Task, in *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {
 				return ask(ctx, t, m, defects, in.Material)
 			}).Costing(m.MaxMicrodollars()).OnQuota(plan),
-		work.Implement(FindSimplifications, m.Name(), version,
-			func(ctx context.Context, t *work.Task, in *reviewv1.FindSimplificationsRequest) (work.Result[*reviewv1.Findings], error) {
-				return ask(ctx, t, m, simplifications, in.Material)
-			}).Costing(m.MaxMicrodollars()).OnQuota(plan),
+		Simplifications(m, plan),
 		work.Implement(Combine, "concatenate", version,
 			func(_ context.Context, _ *work.Task, in *reviewv1.CombineFindingsRequest) (work.Result[*reviewv1.Findings], error) {
 				return work.Return(both(in))

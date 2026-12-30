@@ -16,6 +16,11 @@ whether all is well and something moves. Now and then the owner leans over, zoom
 sees what it does or tells it something. So it stays light over many hours and needs no input. At rest it
 always shows everything that goes on at once, on a phone too, and gives up words before it cuts something off.
 
+A typical look lasts about a minute, is partly for fun, and asks two things: is the system stuck, and what is
+it working on? Both have to be answered without a tap. The first follows from what visibly changes, so idle
+must never look like stuck. The second follows from the titles of the cells alone, so where there is little
+room, the titles of work that is running are the last words to go. Zooming in is for the curious.
+
 ## Principles
 
 1. **Plain words.** Readable titles over the cells, in the language of the request, and no internal names.
@@ -36,6 +41,22 @@ always shows everything that goes on at once, on a phone too, and gives up words
    things behave.
 
 ## What A Cell Shows
+
+**The measure: a cell represents the whole request.** Somebody who has seen nothing else can tell its story
+from the cell alone:
+
+| Part of the story | What tells it, once somebody looks closer |
+| --- | --- |
+| Where it came from | Its own words, and whether they came from the box or a comment on GitHub |
+| What happened, and how it went on | Its tasks and rounds in their order, with the tries that failed or were given up and why, and what the owner was asked and answered |
+| What was pulled in | The knowledge, files and other sources that its tasks were given |
+| What came out | What it made, such as a pull request, a check or a commit on `main`, or else in one sentence why it ended without that |
+
+Something outside Denden has a shape of its own, unlike that of a task, joined to the tasks that used or made
+it. From afar the story folds away, and the title and the state are left. All of it comes from what is
+recorded. What is not recorded is said to be unknown, and is never guessed.
+
+At any distance, a cell shows its state:
 
 | State | How it looks |
 | --- | --- |
@@ -78,9 +99,11 @@ world, and one can go back by hand at any time.
 - **Detail follows zoom:** from far away one sees cells and their titles. The names of single steps appear
   only as one comes closer, except for what waits, failed, or is selected.
 
-**On a phone** the map fills the screen below one slim bar, and the page itself never scrolls: one finger moves
-the map, two zoom, and a tap opens. The box, the tabs, the legend and the inspector open over it when
-they are asked for.
+**The map fills the window** below one slim bar, on a large screen and on a phone, and the page of the world
+never scrolls. A drag moves the map, the wheel or two fingers zoom, and a click or tap opens the details in a
+panel: at the right of a wide window, and from the bottom of a narrow one. Only the panel scrolls, what was
+selected stays in view beside it, and Escape or a click on empty space closes it. A drag of the mouse never
+selects the map as text.
 
 ## Reaching In
 
@@ -104,7 +127,7 @@ this order, and [where things stand](standing.md) says how far each is:
    and then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
 
-After the first four this pauses, until more changes [land without a session](standing.md#what-comes-first).
+It goes on in a lane of its own, [beside the rest of the plan](standing.md#what-comes-first).
 What comes later is under [ideas](ideas.md#the-world-as-a-place).
 
 ## Still Open

@@ -98,7 +98,8 @@ func requestHelp(ctx context.Context, items knowledgev1connect.KnowledgeServiceC
 		return err
 	}
 	key := "help-" + head + "-" + strconv.Itoa(int(version))
-	if _, err := work.Submit(ctx, work.Client{Tasks: tasks}, key, RecordHelp, &reviewv1.RecordHelpRequest{Commit: head, Version: version}); err != nil {
+	client := work.Client{Tasks: tasks, Origin: &taskv1.Origin{Kind: "denden"}}
+	if _, err := work.Submit(ctx, client, key, RecordHelp, &reviewv1.RecordHelpRequest{Commit: head, Version: version}); err != nil {
 		return errUnavailable
 	}
 	return nil

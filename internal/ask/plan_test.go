@@ -173,9 +173,13 @@ func (p *planner) awaited() {
 	})
 }
 
-func (p *planner) submit(key string, text string) {
+func (p *planner) submit(origin, key, text string) {
 	p.t.Helper()
-	_, err := work.Submit(p.t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, key, develop.DevelopChange,
+	client := work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}
+	if origin != "" {
+		client.Origin = &taskv1.Origin{Kind: origin}
+	}
+	_, err := work.Submit(p.t.Context(), client, key, develop.DevelopChange,
 		&changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text, Repository: &changev1.Repository{Name: githubtest.Name}}})
 	if err != nil {
 		p.t.Fatal(err)
@@ -197,7 +201,7 @@ func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if asked.Request.Text != "Ring\n\nDo it.\n\nDenden chose this from docs/roadmap.md, which says:\nIt rings when asked." ||
-		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 12e6 {
+		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 12e6 || task.Origin.GetKind() != "denden" {
 		t.Errorf("asked for %v", task)
 	}
 
@@ -208,7 +212,7 @@ func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 	p.later(time.Hour)
 	p.chosen(3)
 	recent := p.choices()[2].Record.Recent
-	if len(recent) != 2 || !strings.HasPrefix(recent[0].Text, "Shine") || recent[0].State != planningv1.Work_STATE_LANDED || recent[1].DecidedBy != "It rings when asked." {
+	if len(recent) != 2 || recent[1].Text == "A private request." || !strings.HasPrefix(recent[0].Text, "Shine") || recent[0].State != planningv1.Work_STATE_LANDED || recent[1].DecidedBy != "It rings when asked." {
 		t.Errorf("the third choice knows of %v", recent)
 	}
 
@@ -267,7 +271,7 @@ func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
 	p.chooses(nil)
-	p.submit("ask-1", "Sing.")
+	p.submit("github", "ask-1", "Sing.")
 	p.plans(p.hub.Base)
 	p.chosen(0)
 	p.decide(approved("Ring"), func(string) *changev1.Developed { return opened(p.hub.Base, true) })
@@ -321,10 +325,13 @@ func TestAChoiceIsToldWhatBecameOfEarlierWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	box := propose.NewWishKey()
-	p.submit("ask-1", "Fail with "+strings.Repeat("x", 2000))
-	p.submit("ask-2", "Wait")
-	p.submit("fix-1-step-1", "Wait for this\n\nMy dog is called Tim.")
-	p.submit(box+"-step-1", "Fail in private\n\nMy cat is called Tom.")
+	p.submit("github", "ask-1", "Fail with "+strings.Repeat("x", 2000))
+	p.submit("github", "ask-2", "Wait")
+	p.submit("proposal", "fix-1-step-1", "Wait for this\n\nMy dog is called Tim.")
+	p.submit("proposal", box+"-step-1", "Fail in private\n\nMy cat is called Tom.")
+	// A name can be anybody's, and so says nothing.
+	p.submit("cli", "ask-4", "Fail on the server\n\nMy bird is called Pia.")
+	p.submit("", "next-2020010101-change", "Fail unnamed\n\nMy fish is called Bo.")
 	elsewhere := &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Not here.", Repository: &changev1.Repository{Name: "some/other"}}}
 	if _, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "ask-3", develop.DevelopChange, elsewhere); err != nil {
 		t.Fatal(err)
@@ -355,14 +362,16 @@ func TestAChoiceIsToldWhatBecameOfEarlierWork(t *testing.T) {
 	for _, w := range record.Recent {
 		said[w.Id] = w
 	}
-	if w := said["ask-1"]; len(record.Recent) != 4 || w.GetState() != planningv1.Work_STATE_FAILED || w.Ending != "did not end with a pull request\nno" || !strings.HasSuffix(w.Text, "x [...]") {
+	if w := said["ask-1"]; len(record.Recent) != 6 || w.GetState() != planningv1.Work_STATE_FAILED || w.Ending != "did not end with a pull request\nno" || !strings.HasSuffix(w.Text, "x [...]") {
 		t.Errorf("knows of %v", record.Recent)
 	}
 	if w := said["ask-2"]; w.GetState() != planningv1.Work_STATE_OPEN || w.Ending != "" {
 		t.Errorf("knows of the one that waits %v", w)
 	}
-	if w := said[box+"-step-1"]; w.GetText() != "A private request." || w.Ending != "" {
-		t.Errorf("knows of the private one %v", w)
+	for _, id := range []string{box + "-step-1", "ask-4", "next-2020010101-change"} {
+		if w := said[id]; w.GetText() != "A private request." || w.Ending != "" {
+			t.Errorf("knows of the private one %v", w)
+		}
 	}
 	if w := said["other"]; w.GetText() != "Wait for this" {
 		t.Errorf("knows of the other private one %v", w)
@@ -411,7 +420,7 @@ func (f *flaky) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestADeskThatCannotFindOutTriesAgain(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
-	p.submit("ask-1", "Wait")
+	p.submit("github", "ask-1", "Wait")
 	p.hub.Block("topic")
 	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
 		t.Fatal(err)

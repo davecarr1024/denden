@@ -834,7 +834,13 @@ func TestAFailedLookIsRepeated(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	out := &stopOnLog{stop: cancel}
-	docs := &answers{}
+	other, err := anypb.New(Definition())
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs := &answers{latest: &knowledgev1.Version{
+		Ref: &knowledgev1.Ref{Item: documents, Version: 1}, Value: other, Source: &knowledgev1.Source{},
+	}}
 	Watch(ctx, docs, b, hub, slog.New(slog.NewTextHandler(out, nil)))
 	if got := out.String(); !strings.Contains(got, "paused") || strings.Contains(got, "private") {
 		t.Errorf("log = %q", got)

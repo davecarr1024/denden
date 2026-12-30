@@ -17,11 +17,11 @@ func TestWhatIsSentDuringAnUpdateComesBack(t *testing.T) {
 	var failure error
 	handler := unlessUpdating(func(context.Context) (bool, time.Time, error) { return held, time.Time{}, failure },
 		next)
-	from := "same-origin"
+	from, kind := "same-origin", "application/x-www-form-urlencoded"
 	send := func(method, body string) *httptest.ResponseRecorder {
 		got := httptest.NewRecorder()
 		r := httptest.NewRequest(method, "/wish", strings.NewReader(body))
-		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Content-Type", kind)
 		r.Header.Set("Sec-Fetch-Site", from)
 		handler.ServeHTTP(got, r)
 		return got
@@ -53,6 +53,37 @@ func TestWhatIsSentDuringAnUpdateComesBack(t *testing.T) {
 			t.Error(body, page)
 		}
 	}
+	if page := send(http.MethodPost, "text=note").Body.String(); !strings.Contains(page, "can become public on GitHub") {
+		t.Error(page)
+	}
+	// What is not a form of a page is left to the handler, which can read it.
+	kind, taken = "application/json", 0
+	if send(http.MethodPost, "{}"); taken != 1 {
+		t.Fatal(taken)
+	}
+	kind = "application/x-www-form-urlencoded"
+	// An update that begins while the handler is at work gives back what it failed on.
+	for _, failed := range []bool{true, false} {
+		held = false
+		fails := unlessUpdating(func(context.Context) (bool, time.Time, error) { return held, time.Time{}, nil },
+			http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				held = true
+				if failed {
+					http.Error(w, "no", http.StatusServiceUnavailable)
+				} else {
+					http.Redirect(w, httptest.NewRequest(http.MethodGet, "/", nil), "/for-you", http.StatusSeeOther)
+				}
+			}))
+		r := httptest.NewRequest(http.MethodPost, "/wish", strings.NewReader("wish=late"))
+		r.Header.Set("Content-Type", kind)
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		got := httptest.NewRecorder()
+		fails.ServeHTTP(got, r)
+		if failed != strings.Contains(got.Body.String(), ">late</textarea>") || !failed && got.Code != http.StatusSeeOther {
+			t.Error(failed, got.Code, got.Body.String())
+		}
+	}
+	held = true
 	// What another site's page sent is not made into a form of Den's own.
 	from, taken = "cross-site", 0
 	if got := send(http.MethodPost, "wish=theirs"); taken != 1 || strings.Contains(got.Body.String(), "theirs") {

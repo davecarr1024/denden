@@ -150,6 +150,25 @@ func TestTheMenuAndTheBoxOpenAndCloseOnAPhone(t *testing.T) {
 	tab.Wait(`location.pathname === "/for-you" && !!document.getElementById("taken") && ` + shut + " && " + requestText + ` === ""`)
 }
 
+// The browser tells the page of its new width only with the next frame, and a panel
+// can be opened before that.
+func TestAPanelStaysOpenInAWindowThatHasJustBecomeNarrow(t *testing.T) {
+	builtFrom(t)
+	s := newSite(t, time.Hour)
+	tab := browser.Open(t, s.URL+"/overview")
+	for range 8 {
+		tab.Resize(1200, 800)
+		tab.Wait(`document.querySelector("nav").checkVisibility() && ` + shut)
+		tab.Resize(360, 640)
+		tap(tab, menuButton)
+		browser.Eval[bool](tab, `(window.drawn = false, requestAnimationFrame(() => requestAnimationFrame(() => drawn = true)), true)`)
+		tab.Wait(`drawn`)
+		if !browser.Eval[bool](tab, menuOpen) {
+			t.Fatal("the menu closed by itself")
+		}
+	}
+}
+
 func TestThePanelsOfAPhoneWorkWithoutScripts(t *testing.T) {
 	builtFrom(t)
 	s := newSite(t, time.Hour)

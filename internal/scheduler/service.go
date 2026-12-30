@@ -41,6 +41,8 @@ type Service struct {
 	standIns      []string
 	disabled      []string
 	paid          []string
+	// kept spares readings the records that have not changed.
+	kept *recordCache
 }
 
 // Options are the scheduler's settings.
@@ -73,6 +75,7 @@ type Options struct {
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
 	return &Service{
 		busyWait: cmp.Or(options.BusyWait, busyWait),
+		kept:     newRecordCache(),
 		pool:     pool, log: log, lease: options.Lease, human: options.Human,
 		monthlyBudget: options.MonthlyBudget, routes: options.Routes, standIns: options.StandIns, disabled: options.Disabled, paid: options.Paid,
 	}
@@ -126,7 +129,7 @@ func (s *Service) Submit(ctx context.Context, req *connect.Request[taskv1.Submit
 
 // Get returns a task as it is now.
 func (s *Service) Get(ctx context.Context, req *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
-	tasks, readAt, err := s.load(ctx, "get", "WHERE id = $1 ORDER BY position", req.Msg.Id)
+	tasks, readAt, err := s.load(ctx, "get", true, "WHERE id = $1 ORDER BY position", req.Msg.Id)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +150,9 @@ func (s *Service) List(ctx context.Context, req *connect.Request[taskv1.ListRequ
 	if err := value.CheckText("the start of an ID", req.Msg.IdPrefix); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
-	tasks, readAt, err := s.load(ctx, "list", `
+	// Any other list can need more than is kept, and would push out what pages use.
+	keep := req.Msg.Root != "" || req.Msg.Roots || req.Msg.WaitingForPerson
+	tasks, readAt, err := s.load(ctx, "list", keep, `
 		WHERE ($1 = '' OR root = $1) AND ($2 = 0 OR state = $2)
 			AND (NOT $3 OR (human AND state = $4)) AND (NOT $5 OR id = root)
 			AND ($6 = 0 OR ($6 = $7) = (state IN ($8, $9, $10))) AND starts_with(id, $13)
@@ -163,8 +168,9 @@ func (s *Service) List(ctx context.Context, req *connect.Request[taskv1.ListRequ
 	return connect.NewResponse(&taskv1.ListResponse{Tasks: tasks, ReadAt: readAt}), nil
 }
 
-// load returns tasks, and the time when they were read.
-func (s *Service) load(ctx context.Context, action, which, id string, args ...any) ([]*taskv1.Task, *timestamppb.Timestamp, error) {
+// load returns tasks, and the time when they were read. If keep is true, it uses
+// and adds to the records that are kept.
+func (s *Service) load(ctx context.Context, action string, keep bool, which, id string, args ...any) ([]*taskv1.Task, *timestamppb.Timestamp, error) {
 	if err := value.CheckText("the task ID", id); err != nil {
 		return nil, nil, rpcerr.Invalid("%w", err)
 	}
@@ -175,10 +181,16 @@ func (s *Service) load(ctx context.Context, action, which, id string, args ...an
 	err := pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
 		var stalled []string
 		// Naming the states, which are the only ones that stall, lets it use an index.
-		err := tx.QueryRow(ctx, "SELECT clock_timestamp(), array(SELECT id FROM tasks WHERE state IN ($1, $2) AND stalled)",
-			int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF)).Scan(&readAt, &stalled)
+		var started time.Time
+		err := tx.QueryRow(ctx, "SELECT clock_timestamp(), pg_postmaster_start_time(), array(SELECT id FROM tasks WHERE state IN ($1, $2) AND stalled)",
+			int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF)).Scan(&readAt, &started, &stalled)
 		if err == nil {
-			tasks, err = loadTasks(ctx, tx, which, append([]any{id}, args...)...)
+			all := append([]any{id}, args...)
+			if keep {
+				tasks, err = s.kept.load(ctx, tx, started, which, all...)
+			} else {
+				tasks, err = loadTasks(ctx, tx, which, all...)
+			}
 		}
 		var left int64
 		if err == nil {

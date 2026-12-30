@@ -18,6 +18,7 @@ import (
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/work"
+	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 const (
@@ -129,6 +130,11 @@ func startable(record *planningv1.Record, out *proposalv1.Step) error {
 	}
 	if err := develop.Permitted(out.MayChange); err != nil {
 		return err
+	}
+	for _, path := range out.MayChange {
+		if slices.ContainsFunc(workspace.Guarded(), func(folder string) bool { return strings.HasPrefix(path, folder) }) {
+			return fmt.Errorf("%q is guarded, so Denden does not ask by itself to change it", path)
+		}
 	}
 	for _, w := range record.GetRecent() {
 		if title, _, _ := strings.Cut(w.Text, "\n"); line(title) == line(out.Title) {
