@@ -30,6 +30,8 @@ type question struct {
 	Statement string
 	// Said is what the person answered, or nothing yet.
 	Said string
+	// Proposal says that a request for a proposal asks this.
+	Proposal bool
 }
 
 // proposal is what came of a request for one.
@@ -196,8 +198,9 @@ func saidIn(brief *decisionv1.Brief, r *decisionv1.Response) string {
 }
 
 // decision shows one question, and the form that answers it, which internal/decision
-// takes. It gathers nothing: all of it is in the brief. Nothing on it changes by itself,
-// because a page that is replaced loses what was typed.
+// takes. All that it says about the matter is in the brief, and it reads who asked only
+// to say who can read a note. Nothing on it changes by itself, because a page that is
+// replaced loses what was typed.
 func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	found, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: r.URL.Query().Get("id")}))
 	if err != nil {
@@ -206,6 +209,17 @@ func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	q, ok := questionOf(found.Msg.Task)
 	if !ok {
 		return page{}, connect.NewError(connect.CodeNotFound, errors.New("the task asks for no decision"))
+	}
+	// A proposal asks through a task that it submits, at first and in what follows. Only
+	// a form that can take a note needs to know it, so an answer shows without that read.
+	open := q.Task.Human && q.Task.Outcome == nil
+	if owner := task.Owner(q.Task.Id); owner != "" && open && q.Statement == "" {
+		asker, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: owner}))
+		if err != nil {
+			return page{}, err
+		}
+		contract := asker.Msg.Task.GetContract()
+		q.Proposal = contract == propose.Propose.Name || contract == propose.FollowUp.Name
 	}
 	return page{Title: q.Brief.GetTitle(), Name: "decision", Content: q}, nil
 }
