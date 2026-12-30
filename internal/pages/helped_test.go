@@ -3,6 +3,7 @@ package pages_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -120,6 +121,11 @@ func alone(number int32, at time.Time, task string) *reviewv1.LandedChange {
 
 func daysAgo(n int) time.Time { return noon.AddDate(0, 0, -n) }
 
+// byItself is how the board ends its sentence about the week.
+func byItself(counted string, share int) string {
+	return fmt.Sprintf("%s by itself, for a request in a person's words (%d%%).", counted, share)
+}
+
 func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 	t.Parallel()
 	knowledge := &ledger{versions: []*anypb.Any{
@@ -145,7 +151,7 @@ func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 		return `<a href="https://github.com/davecarr1024/denden/pull/` + number + `">#` + number + `</a>`
 	}
 	shows(t, body,
-		"needed no development agent: 3 of 8 (37%).",
+		"Denden wrote and landed 3 of 8 changes by itself, for a request in a person's words (37%).",
 		"Days without an agent's help on a landed change: <strong>1</strong>. The longest in the record: <strong>15</strong>.</p>",
 		"This is not yet the stretch of seven days with five releases",
 		"<summary>Request not traced to a person without agent help: 3</summary><p>Pull requests "+pull("4")+" "+pull("7")+" "+pull("9"),
@@ -177,16 +183,16 @@ func TestTheBoardSaysWhatThereIs(t *testing.T) {
 			"No landing recorded for the last 7 days.",
 		}},
 		"a person wrote and landed": {landedChange(1, noon, wording(byPerson, "wish-a"), writing(byPerson), landing(byPerson)), []string{
-			"0 of 1 (0%)", "Of the 1 that did not qualify, 0 count so only",
+			byItself("0 of 1 change", 0), "Of the 1 that did not qualify, 0 count so only",
 		}},
 		"only Denden worded it": {landedChange(1, noon, wording(byDenden, "wish-a-step-1"), writing(byDenden), landing(byDenden)), []string{
-			"0 of 1 (0%)", "Request not traced to a person without agent help: 1", "1 count so only",
+			byItself("0 of 1 change", 0), "Request not traced to a person without agent help: 1", "1 count so only",
 		}},
 		"an unknown request": {landedChange(1, noon, wording(byUnknown, ""), writing(byDenden), landing(byDenden)), []string{
-			"0 of 1 (0%)", "Request not traced to a person without agent help: 1", "1 count so only",
+			byItself("0 of 1 change", 0), "Request not traced to a person without agent help: 1", "1 count so only",
 		}},
 		"an unknown commit": {landedChange(1, noon, wording(byPerson, "wish-a"), writing(byUnknown), landing(byDenden)), []string{
-			"0 of 1 (0%)", "Not every commit is known to be Denden&#39;s: 1", "1 count so only",
+			byItself("0 of 1 change", 0), "Not every commit is known to be Denden&#39;s: 1", "1 count so only",
 		}},
 	} {
 		body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, test.change)}})()
@@ -216,7 +222,7 @@ func TestEachVersionOfTheRecordIsReadOnce(t *testing.T) {
 	read()
 	read()
 	knowledge.versions = append(knowledge.versions, helpVersion(t, alone(2, noon, "wish-b")))
-	shows(t, read(), "2 of 2 (100%)")
+	shows(t, read(), byItself("2 of 2 changes", 100))
 	if !slices.Equal(knowledge.read, []int32{2, 1, 3}) {
 		t.Errorf("the versions read are %v, want each once", knowledge.read)
 	}
@@ -254,12 +260,12 @@ func TestAPageReadsOnlySoManyVersions(t *testing.T) {
 	}
 	knowledge.versions = append(knowledge.versions, helpVersion(t, alone(2, noon, "wish-b")))
 	read := ledgerPage(t, knowledge)
-	shows(t, read(), "Only the newer part of the record is read so far", "1 of 1 (100%)")
+	shows(t, read(), "Only the newer part of the record is read so far", byItself("1 of 1 change", 100))
 	if len(knowledge.read) != 100 {
 		t.Errorf("one page read %d versions, want 100", len(knowledge.read))
 	}
 	body := read()
-	shows(t, body, "2 of 2 (100%)")
+	shows(t, body, byItself("2 of 2 changes", 100))
 	if len(knowledge.read) != 101 || strings.Contains(body, "Only the newer part") {
 		t.Errorf("after %d reads, want the whole record:\n%s", len(knowledge.read), body)
 	}
@@ -269,9 +275,9 @@ func TestHelpReadDeadlineKeepsTheNewerLandings(t *testing.T) {
 	t.Parallel()
 	knowledge := &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, noon, "wish-a")), helpVersion(t, alone(2, noon, "wish-b"))}, deadlineAt: 1}
 	read := ledgerPage(t, knowledge)
-	shows(t, read(), "including this week's share", "1 of 1 (100%)")
+	shows(t, read(), "including this week's share", byItself("1 of 1 change", 100))
 	knowledge.deadlineAt = 0
-	shows(t, read(), "2 of 2 (100%)")
+	shows(t, read(), byItself("2 of 2 changes", 100))
 	if !slices.Equal(knowledge.read, []int32{2, 1, 1}) {
 		t.Errorf("versions read: %v", knowledge.read)
 	}
@@ -298,7 +304,29 @@ func TestAPageDoesNotWaitLongForAnotherToReadTheRecord(t *testing.T) {
 	<-knowledge.reading
 	shows(t, read(), "Denden cannot read the record of who helped now.")
 	close(knowledge.release)
-	shows(t, <-first, "1 of 1 (100%)")
+	shows(t, <-first, byItself("1 of 1 change", 100))
+}
+
+func TestTheBoardCountsNothingAfterTheDayOfTheReading(t *testing.T) {
+	t.Parallel()
+	later := noon.Add(12 * time.Hour) // The next day begins.
+	body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t,
+		alone(1, later.Add(-time.Second), "wish-a"),
+		landedChange(2, later),
+	)}})()
+	shows(t, body, byItself("1 of 1 change", 100), "<li>2026-12-27: 1 of 1 without")
+	if strings.Contains(body, "2026-12-28") {
+		t.Errorf("a later landing is counted:\n%s", body)
+	}
+}
+
+func TestNoGraphIsShownWithoutALandingInIt(t *testing.T) {
+	t.Parallel()
+	body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, daysAgo(40), "wish-a"))}})()
+	shows(t, body, "No landing recorded for the last 7 days.")
+	if strings.Contains(body, "By day, in UTC") {
+		t.Errorf("an empty graph is shown:\n%s", body)
+	}
 }
 
 func TestTheListStaysWithoutTheRecord(t *testing.T) {
