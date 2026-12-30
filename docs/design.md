@@ -396,8 +396,9 @@ neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` is
 offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
 
-- The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
-  `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
+- The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, and
+  otherwise only the Claude plan. `compose.yaml` sets it to 0 until Codex's week
+  resets on 2027-01-06 UTC, to keep what is left of it for reviews. Nothing in
   `scripts/den.sh` sets it, so on Den a change of `compose.yaml` turns it off.
   Upgrade and migrate every server before replacing workers. Drain old
   servers before enabling routing. They could overwrite a plan wait when

@@ -66,8 +66,9 @@ services:
       # How the workers below call it, and the name of the proxy in front of it,
       # if there is one.
       DENDEN_SERVER_NAMES: server,entrance,${DENDEN_PUBLIC_NAME:-}
-      # Lets Codex write changes too, besides Claude. 0 leaves them to Claude.
-      DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-1}
+      # 1 lets Codex write changes too, besides Claude. 0, until Codex's week resets
+      # on 2027-01-06 UTC, keeps what is left of it for reviews.
+      DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-0}
       # Only with this name does it send alerts to phones.
       DENDEN_PUBLIC_NAME: ${DENDEN_PUBLIC_NAME:-}
       # Who may act on the pages. With a public name, everybody else only reads.
