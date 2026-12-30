@@ -44,10 +44,14 @@ services:
       - --collector.loadavg
       - --collector.meminfo
       - --collector.pressure
+      - --collector.textfile
+      - --collector.textfile.directory=/readings
       - --collector.time
       - --collector.vmstat
     volumes:
       - /:/host:ro
+      # What scripts/measure.sh noted of each container.
+      - ${DENDEN_READINGS:?scripts/measure.sh says where they are}:/readings:ro
     mem_limit: 64m
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
