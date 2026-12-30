@@ -71,10 +71,10 @@ var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.F
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who did what · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
-<script src="/static/times.js" defer></script>
+<script src="/static/page.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a>{{template "tabs" ""}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+<header><a class="name" href="/" aria-label="Denden world">{{template "logo"}} denden</a>{{template "tabs" ""}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Who did what</h1>
 <p>What people did here, latest first. <a href="/stop">Stop</a> has its own record, and requests from GitHub are on GitHub.</p>

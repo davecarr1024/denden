@@ -335,10 +335,6 @@ forgetDecided(document);
 restore();
 forgetTaken(); // Before the text is put back.
 restoreRequest();
-// Where the tabs are one line, it starts at the current one.
-const tabs = document.querySelector("header nav");
-const here = tabs?.querySelector("[aria-current]");
-if (here) tabs.scrollLeft = here.offsetLeft - tabs.offsetLeft;
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);
