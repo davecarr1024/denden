@@ -71,6 +71,10 @@ Combined unit and integration coverage of hand-written production code must be
 shared harnesses under `internal/testkit` so each test reads as set up, act,
 expect. Ordinary checks never spend money or call a model.
 
+A change to how a page behaves brings a test that [uses the page as a hand
+does](docs/developing.md#using-a-page-in-a-test), with real mouse or touch input, on the
+screens that it is for. It checks what a reader would notice, and fails without the change.
+
 ## Documents
 
 Each subject has one home, and other places link to it. The design says only what runs.
