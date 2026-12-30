@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:42 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:49 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -63,7 +63,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | A warning when a plan is on its way to run out. An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
-| 5. Updates | A secret for each kind of worker | Pages stay up during a release (#264), from the one after next. Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
+| 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01 | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | The first piece: when nothing runs, Denden picks its own next work. It never picks what somebody is on, what a proposal or a decision waits for, guarded files, or anything while a plan is about to run out | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
@@ -118,7 +118,8 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | --- | --- | --- |
 | Choosing the next work, row 6 | A session | Its first piece runs |
 | Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
-| Helpers for tests with a real browser, and looking at pictures of pages | A session | They are on `main` |
+| Repairs that Denden starts itself, among them a writer that touches the test harness or a file that its request does not name; and a check after each release that a change really works | A session, first piece in #280 | They run |
+| Looking at pictures of pages | A session | Codex has room again |
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
