@@ -33,6 +33,9 @@ const (
 	maxKinds   = 5
 	maxExcerpt = 4000 // bytes
 	maxClaim   = 1000 // bytes
+
+	// knowledgeDelay is how long a task waits before it asks Knowledge again.
+	knowledgeDelay = 30 * time.Second
 )
 
 // The contracts of status drift.
@@ -232,6 +235,18 @@ func (s store) remember(ctx context.Context, _ *work.Task, in *driftv1.RememberR
 	remembered := &driftv1.Remembered{}
 	save := func(item string, value proto.Message, from *driftv1.Repository) error {
 		ref, err := s.save(ctx, item, value, from)
+		// An outage is no fault of the task, so it costs no attempt.
+		if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
+			// A message can name an address, which can hold a password. A URL or
+			// a connection setting has one of these signs, and such a message is
+			// left out.
+			why := code.String()
+			var answer *connect.Error
+			if errors.As(err, &answer) && !strings.ContainsAny(answer.Message(), "/@=") {
+				why += ": " + answer.Message()
+			}
+			return &work.Postponement{Delay: knowledgeDelay, WaitingFor: "Knowledge to answer (" + why + ")"}
+		}
 		if err == nil {
 			remembered.Refs = append(remembered.Refs, ref)
 		}
@@ -253,7 +268,8 @@ func itemName(r *driftv1.Repository) string { return strings.ToLower(r.GetName()
 
 // save adds a version to an item, unless one already says the same. So a task
 // that is tried again, or a check of an older commit, never makes old facts the
-// latest once more. If another writer gets in between, the task is tried again.
+// latest once more. If another writer gets in between, the attempt breaks and
+// the task is tried again.
 func (s store) save(ctx context.Context, item string, value proto.Message, from *driftv1.Repository) (*knowledgev1.Ref, error) {
 	packed, packErr := anypb.New(value)
 	found, err := s.client.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: item}))
