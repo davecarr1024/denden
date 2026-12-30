@@ -41,8 +41,9 @@ type person struct {
 func Entrance(mayAct func(name string) bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			name := clean(r.Header.Get(login))
-			who := person{name: cmp.Or(name, Nameless), acts: mayAct(name)}
+			// The list is asked about the whole name, and only what is shown and kept is cut.
+			name := strings.TrimSpace(r.Header.Get(login))
+			who := person{name: cmp.Or(clean(name), Nameless), acts: mayAct(name)}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), personKey{}, who)))
 		})
 	}

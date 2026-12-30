@@ -91,6 +91,8 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 		"a name on the list":                    {http.MethodPost, "ann@example.com", "id", []string{"Ann@example.com"}, 303, 303, []string{"ann@example.com /form 7"}},
 		"a name that is not on the list":        {http.MethodPost, "eve@example.com", "id", []string{"ann@example.com"}, 0, 403, nil},
 		"whoever is on the machine, on no list": {http.MethodPost, "ann, on Den's machine", "id", []string{"bob@example.com"}, 303, 303, []string{"ann, on Den's machine /form 7"}},
+		"more than a name on the list":          {http.MethodPost, strings.Repeat("a", 200) + "@evil", "id", []string{strings.Repeat("a", 200)}, 0, 403, nil},
+		"a very long name on the list":          {http.MethodPost, strings.Repeat("a", 210), "id", []string{strings.Repeat("a", 210)}, 303, 303, []string{strings.Repeat("a", 200) + " /form 7"}},
 		"who only reads, where there is a list": {http.MethodGet, "", "id", []string{"Ann@example.com"}, 0, 200, nil},
 		"nobody who only reads":                 {http.MethodGet, "", "id", nil, 0, 200, nil},
 		"nobody who asks if it can":             {http.MethodHead, "", "id", nil, 0, 200, nil},

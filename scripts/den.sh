@@ -574,7 +574,7 @@ expect_none() {
 
 up() {
   local commit wanted="${1:-origin/main}"
-  name_the_owner
+  name_the_owner || exit 1
   go_back="${DENDEN_HOME_GO_BACK:-}"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
@@ -644,6 +644,8 @@ restore() {
   commit="$(version_of "$backup")"
   [ -n "$home_commit" ] || expect_none
   replace "$commit" "$backup"
+  # A list is not in a backup. Getting the data back does not wait for it.
+  name_the_owner || say "nobody is named to act on Den's pages yet"
   start
 }
 
@@ -735,13 +737,13 @@ are_people() { [[ "$1" =~ ^[^[:space:],@]+@[^[:space:],@]+(,[^[:space:],@]+@[^[:
 # whoever put this machine into their network. No name is ever said, because a log is read by
 # more people than Den's machine.
 name_the_owner() {
-  local owner
+  local owner names="Say who may act on Den's pages: scripts/den.sh people NAMES"
   [ -n "$public_name" ] && [ -z "$people" ] || return 0
   owner="$(tailscale status --json | python3 -I -c '
 import json, sys
 status = json.load(sys.stdin)
 print(status["User"][str(status["Self"]["UserID"])]["LoginName"])' 2>/dev/null)" && are_people "$owner" ||
-    fail "Tailscale does not say whose machine this is. Say who may act on Den's pages: scripts/den.sh people NAMES"
+    { say "Tailscale does not say whose machine this is. $names"; return 1; }
   write people "$owner"
   people="$owner"
 }
@@ -751,7 +753,11 @@ people() {
   are_people "$1" || fail "say their logins with commas between them, such as ann@example.com,bob@github"
   write people "$1"
   people="$1"
-  [ -z "$home_commit" ] || { need_volume; start; }
+  [ -n "$home_commit" ] || return 0
+  grep -q 'DENDEN_PEOPLE:' "$dir/versions/$home_commit.yaml" ||
+    fail "the list is kept, but the version that Den runs does not know it, so everyone with a name can still act: scripts/den.sh up"
+  need_volume
+  start
 }
 
 budget() {

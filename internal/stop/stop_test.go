@@ -164,25 +164,6 @@ func TestOnlyTheOwnerStarts(t *testing.T) {
 	}
 }
 
-func TestAStartNeedsAPersonBesideThePasskey(t *testing.T) {
-	t.Parallel()
-	key, logs := passkeytest.New(t), &servertest.Logs{}
-	d := &den{now: scheduler.Stopping{Stopped: true, Number: 7}}
-	workers := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger()))
-	t.Cleanup(workers.Close)
-	start := signed(key.Sign(stop.Statement(d.now)))
-	for name, test := range map[string]struct{ at, login string }{
-		"no name at the entrance":        {serve(t, d, key.Public()), ""},
-		"a name at the workers' address": {workers.URL, "ann@example.com"},
-	} {
-		status, body := send(t, http.MethodPost, test.at+stop.Path, start, "same-origin", test.login)
-		expect(t, status, body, http.StatusForbidden, "Den does not know who you are")
-		if !d.now.Stopped {
-			t.Fatalf("%s started it", name)
-		}
-	}
-}
-
 func TestAStopIsRecordedWithTheNameOfWhoPressedIt(t *testing.T) {
 	t.Parallel()
 	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "ann\u202e": "ann[U&#43;202E]"} {
@@ -196,18 +177,19 @@ func TestAReaderCanNeitherStopNorStart(t *testing.T) {
 	t.Parallel()
 	for name, why := range map[string]string{"eve@example.com": "Den&#39;s owner says who may act", "": "Den does not know who you are"} {
 		for _, stopped := range []bool{false, true} {
-			d := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7}}
-			key := passkeytest.New(t)
+			d, key := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7}}, passkeytest.New(t)
+			form := "to=stop"
+			if stopped {
+				form = signed(key.Sign(stop.Statement(d.now)))
+			}
 			at := serve(t, d, key.Public()) + stop.Path
 			status, body := send(t, http.MethodGet, at, "", "", name)
 			expect(t, status, body, http.StatusOK, why)
-			if strings.Contains(body, `action="/stop"`) {
-				t.Errorf("the page offers %q a button:\n%s", name, body)
+			if strings.Contains(body, `action="/stop"`) || strings.Contains(body, "You can still answer") {
+				t.Errorf("the page offers %q what a reader cannot do:\n%s", name, body)
 			}
-			for _, form := range []string{"to=stop", signed(key.Sign(stop.Statement(d.now)))} {
-				status, body := send(t, http.MethodPost, at, form, "same-origin", name)
-				expect(t, status, body, http.StatusForbidden, html.UnescapeString(why))
-			}
+			status, body = send(t, http.MethodPost, at, form, "same-origin", name)
+			expect(t, status, body, http.StatusForbidden, html.UnescapeString(why))
 			if d.now.Number != 7 {
 				t.Errorf("%q changed it: %+v", name, d.now)
 			}
@@ -215,17 +197,21 @@ func TestAReaderCanNeitherStopNorStart(t *testing.T) {
 	}
 }
 
-func TestAStopAtTheWorkersAddressIsTakenToo(t *testing.T) {
+// Workers ask whether it is stopped, and can do nothing else, whatever name they give.
+func TestTheWorkersAddressOnlySaysWhetherItIsStopped(t *testing.T) {
 	t.Parallel()
-	d, logs := &den{}, &servertest.Logs{}
-	server := httptest.NewServer(stop.Handler(d, stop.Owner{}, "", logs.Logger()))
-	t.Cleanup(server.Close)
-
-	status, body := send(t, http.MethodPost, server.URL+stop.Path, "to=stop", "same-origin", "ann@example.com")
-
-	expect(t, status, body, http.StatusOK, "Stopped by someone at the workers")
-	if strings.Contains(body, "ann") || strings.Contains(body, "Den knows you") {
-		t.Errorf("a name is believed where workers come in:\n%s", body)
+	key, logs := passkeytest.New(t), &servertest.Logs{}
+	for _, stopped := range []bool{false, true} {
+		d := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7}}
+		server := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger()))
+		t.Cleanup(server.Close)
+		for _, form := range []string{"to=stop", signed(key.Sign(stop.Statement(d.now)))} {
+			status, body := send(t, http.MethodPost, server.URL+stop.Path, form, "same-origin", "ann@example.com")
+			expect(t, status, body, http.StatusForbidden, "This address is for its workers")
+		}
+		if got, err := stop.Ask(http.DefaultClient, server.URL)(t.Context()); err != nil || got != stopped || d.now.Number != 7 {
+			t.Errorf("asked, it says %v, %v, and is %+v", got, err, d.now)
+		}
 	}
 }
 

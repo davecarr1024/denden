@@ -1,9 +1,8 @@
-// Package stop lets whoever reaches Denden stop it from a phone, and only its owner start
+// Package stop lets whoever may act in Denden stop it from a phone, and only its owner start
 // it again. It is apart from the pages, which Denden may change by itself.
 package stop
 
 import (
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -48,8 +47,6 @@ type Owner struct {
 const (
 	// byOwner is who a signed start is recorded as.
 	byOwner = "the owner, with a passkey"
-	// byWorker is who a stop is recorded as that did not come in by the entrance for people.
-	byWorker = "someone at the workers' address"
 )
 
 // Statement is the text that a start signs. It names one stop, so it starts nothing after
@@ -74,7 +71,7 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <header><a class="name" href="/" aria-label="Denden world">{{template "logo"}} denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
-<p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
+<p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes.{{if not .Refusal}} You can still answer and cancel.{{end}}{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
 {{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, <time datetime="{{.At}}">{{.At}}</time>.</p>
 {{end}}{{if .Refusal}}<p class="why">{{.Refusal}}</p>
 {{else if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
@@ -155,7 +152,7 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 // reader returns who sent a request, and why they may only read, if so.
 func reader(r *http.Request) (who, refusal string) {
 	who, acts := authority.Person(r.Context())
-	if who != "" && !acts {
+	if !acts {
 		refusal = authority.Refusal(who)
 	}
 	return who, refusal
@@ -169,28 +166,24 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	var err error
-	// A stop is taken from anyone but a reader, and at the address of the workers too.
+	// Workers only ask whether it is stopped.
 	who, refusal := reader(r)
 	if refusal != "" {
 		http.Error(w, refusal, http.StatusForbidden)
 		return
 	}
-	by := cmp.Or(who, byWorker)
 	to := r.PostFormValue("to")
 	switch to {
 	case "stop":
-		err = h.control.Stop(r.Context(), by)
+		err = h.control.Stop(r.Context(), who)
 	case "start":
-		by = byOwner
+		who = byOwner
 		err = h.start(r)
 	default:
 		http.Error(w, "Say stop or start.", http.StatusBadRequest)
 		return
 	}
 	switch {
-	case errors.Is(err, errNameless):
-		http.Error(w, "Den does not know who you are, and a start needs that and the owner's passkey. Open Den at its address in the private network, from a device where you are signed in.", http.StatusForbidden)
-		return
 	case errors.Is(err, errUnsigned):
 		h.log.WarnContext(r.Context(), "stop: a start was refused", "error", err)
 		http.Error(w, "Only the owner's passkey starts Denden again. Load the page again, and use it there.", http.StatusForbidden)
@@ -203,21 +196,15 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Without the name, because logs travel further than the record.
-	h.log.InfoContext(r.Context(), "stop: the page was used", "to", to, "owner", by == byOwner)
+	h.log.InfoContext(r.Context(), "stop: the page was used", "to", to, "owner", who == byOwner)
 	http.Redirect(w, r, Path, http.StatusSeeOther)
 }
 
 // errUnsigned means that a start did not come with the owner's signature for this stop.
 var errUnsigned = errors.New("no signature of the owner for this stop")
 
-// errNameless means that a start came from nobody who may do what is for people.
-var errNameless = errors.New("a start needs a person")
-
-// start starts Denden if a person sends it, and the owner signed that for the stop that holds now.
+// start starts Denden if the owner signed that for the stop that holds now.
 func (h handler) start(r *http.Request) error {
-	if _, acts := authority.Person(r.Context()); !acts {
-		return errNameless
-	}
 	now, err := h.control.Stopping(r.Context())
 	if err != nil {
 		return err

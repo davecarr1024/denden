@@ -342,15 +342,11 @@ func TestDenKeepsEverything(t *testing.T) {
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
 	broken := newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
-	// As scripts/host.sh does for a Den behind a proxy.
-	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	h.behindProxy()
 	// Nobody could act there, so nothing starts before somebody is named.
 	h.stub("tailscale", "echo '{}'\n")
 	h.refused("Tailscale does not say whose machine this is", "up", first)
-	h.stub("tailscale", `echo '{"Self": {"UserID": 7}, "User": {"7": {"LoginName": "owner@example.com"}, "8": {"LoginName": "eve@example.com"}}}'
-`)
+	h.behindProxy()
 	started := h.script("up", first)
 	h.path = ""
 	if !strings.Contains(started, "http://localhost:"+h.port) || strings.Contains(started, "owner@example.com") {
@@ -418,8 +414,12 @@ func TestDenKeepsEverything(t *testing.T) {
 		// Damaged data is a reason to restore, so it must not prevent that.
 		h.sql("DROP TABLE transitions, tasks, trees CASCADE")
 		h.sql("DROP SCHEMA public CASCADE")
+		h.behindProxy()
 		h.script("restore", backup)
+		h.path = ""
 		h.expectVersion(first)
+		// The backup does not say who may act, so the restore asks Tailscale.
+		h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
 	})
 	t.Run("broken", func(t *testing.T) {
 		t.Parallel()
@@ -736,6 +736,17 @@ func (h *home) failOnTheCopy(old string) {
 			h.t.Errorf("Den changed: %s", got)
 		}
 	}
+}
+
+// behindProxy gives Den a public name, as scripts/host.sh does, and stands in for the
+// Tailscale of the machine, which owner@example.com put into their network.
+func (h *home) behindProxy() {
+	h.t.Helper()
+	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+	h.stub("tailscale", `echo '{"Self": {"UserID": 7}, "User": {"7": {"LoginName": "owner@example.com"}, "8": {"LoginName": "eve@example.com"}}}'
+`)
 }
 
 // stub puts a program before the real one of that name, for the next command only.

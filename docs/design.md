@@ -580,8 +580,9 @@ else. It needs no sign-in and no passkey for each request.
   is a reader, who cannot even stop Den. The **Stop** page shows what Den knows me as, and
   why I can only read, if so. `scripts/den.sh people` changes the list. The first name on it
   is whoever put the machine into their network, which Tailscale says there. Den does not
-  start or upgrade while nobody is named. The names stay on the machine, and out of the logs.
-- A request at the workers' address can read and stop, and do nothing else as a person.
+  upgrade while nobody is named. A restore does not wait for a name, and says so if nobody can
+  act. The names stay on the machine, and out of the logs and the backups.
+- A request at the workers' address can read, and do nothing as a person.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.
 - Without the setting, one address serves all, as for development. A server with a public
