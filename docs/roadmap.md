@@ -120,8 +120,8 @@ I made these on 30 December. Denden builds them, and the
 [table](#moving-development-onto-denden) says where a session had to help:
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
-   opens what it shows, and becomes the first page. Next it names everything in plain words, and
-   then two fingers zoom and a tap goes to a part.
+   and opens what it shows. Next it names everything in plain words, then it becomes the first
+   page, and then two fingers zoom and a tap goes to a part.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
    Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
