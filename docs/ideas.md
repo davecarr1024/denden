@@ -217,6 +217,13 @@ Suggestions of 30 December for the world view, as input and not decided. They go
 requests as cells, to the tasks inside, to attempts with their inputs, outputs, and costs, to single
 pieces of knowledge and evidence. Zoomed out, each closes into one sign.
 
+- **One map for all layers.** Projects, the parts of a project's plan with how far each is, the requests of
+  a part as cells, the steps in a cell, and perhaps what a step made. Zooming moves between them, and each
+  layer is alive and can be acted on. So the progress of a plan is seen on the same kind of map as the
+  work, and this may become the main way to use Den.
+- **What it needs first:** the plan as data, which the [planner](standing.md#sketch-of-the-planner) begins, and
+  a map in which the layer decides what is shown, and not the scale in many places.
+
 *Later:*
 
 - **Replay:** the night in a minute, with pause, steps, and a jump to what mattered, and a look at a

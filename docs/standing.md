@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:25 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:32 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -70,8 +70,8 @@ The numbers are those of [the order](roadmap.md#the-order).
 ### What Comes First
 
 The goal is that Denden is bootstrapped, and I want to be held to it. Each new idea is asked whether it
-brings that closer. What helps me understand or decide does. What is only nice to look at waits, among the
-[ideas](ideas.md). So for now, three things
+brings that closer. What helps me understand or decide does. What is only nice to look at stands
+lower on the list, among the [ideas](ideas.md). So for now, three things
 go on beside each other. Pieces of other rows go on too, where they wait for nothing here and need no reading by Codex:
 
 1. **I can see the progress.** The page *How are we doing?* answers, one small part
@@ -95,6 +95,11 @@ Then, in no fixed order: the rest of the world's direction; a mark at the edge o
 how each request ended, for the [second goal](v2.md#two-goals-from-one-record); a place in Den for
 [what I type on the server](roadmap.md#what-sessions-still-do) (row 26); the box that sends what was on the
 screen, and after it the approved proposal `ask-8208629955` from its first step.
+
+Last on this list come the [ideas](ideas.md). They stand lower, and not later: nothing waits for the day on
+which Denden is bootstrapped. When nothing higher can go on, Denden takes the next one, also during the seven
+days without a session, since that work is what shows that it can. An idea that is a new feature reaches me
+as a proposal first. Looking at how Denden performs and proposing what to improve belongs to it.
 
 ### Not For Denden To Pick
 
@@ -275,7 +280,7 @@ Lines open for detail with a tap, and work without JavaScript. No model, no call
 <details><summary>The notification says what is needed</summary>
 
 ```text
-/denden change -cap 12 -may-change internal/push/push_integration_test.go -may-change internal/push/webpush_test.go -may-change internal/pages/alerts_integration_test.go -may-change internal/pages/alerts_upgrade_integration_test.go -may-change internal/trouble/card_integration_test.go -may-change docs/design.md
+/denden change -cap 12 -no-review -may-change internal/push/push_integration_test.go -may-change internal/push/webpush_test.go -may-change internal/pages/alerts_integration_test.go -may-change internal/pages/alerts_upgrade_integration_test.go -may-change internal/trouble/card_integration_test.go -may-change docs/design.md
 A notification on the phone should say in a few words what is needed, so that the owner knows from the lock screen whether it is worth picking up.
 
 Today docs/design.md, under "Alerts", allows only a random reference in an alert, and the phone shows only "Den needs a decision". The owner changes that rule: the title of the question may go along, and nothing else of it.
@@ -310,7 +315,7 @@ Today the title, the request box, the lines above the map, the legend and the in
 
 Only one panel is open at a time. The browser's button for going back closes an open panel first. Every control is at least 44 pixels in size where a finger is used, has a name for a screen reader, and works with a keyboard, and the focus goes into a panel and back. Without JavaScript the page looks and scrolls as now. The titles of cells whose work is running are the last words to go when there is little room.
 
-The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file. Use its real input in the tests, such as Tab.Drag in internal/testkit/browser, and not events made in the page, wherever it has what you need.
+Where you decide by the zoom what is shown, keep that in one place, since later more layers follow. The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file. Use its real input in the tests, such as Tab.Drag in internal/testkit/browser, and not events made in the page, wherever it has what you need.
 
 Test at 1280 by 800 with the mouse and at 360 by 640 and 640 by 360 by touch: that the document cannot scroll, that a drag moves a closer map and leaves the page in place and selects nothing, the wheel and two fingers zoom, a click and a tap open, a panel scrolls and the map behind it does not, what is selected is not covered, each panel opens and closes in each way, unsent text is kept, a new reading leaves an open panel and its text alone, and that the map gets at least four fifths of the height. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
