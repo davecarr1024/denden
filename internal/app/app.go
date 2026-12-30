@@ -157,10 +157,16 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 // in plain text.
 func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out, notes io.Writer) int {
 	cfg, err := config.LoadClient(getenv)
+	// said is where a failure is explained. The output of watch-cancel is kept in
+	// the log of a watch, which holds only JSON lines.
+	said := out
+	if name == "watch-cancel" {
+		said = notes
+	}
 	if err == nil {
 		// The output of a watch is kept as a log, which is to hold no server address,
 		// also if both streams go there.
-		if name != "watch" {
+		if name != "watch" && name != "watch-cancel" {
 			_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
 		}
 		client := &http.Client{Timeout: requestTimeout}
@@ -174,10 +180,10 @@ func runForPerson(ctx context.Context, name string, args []string, getenv func(s
 	}
 	switch {
 	case errors.Is(err, cli.ErrUsage):
-		_, _ = io.WriteString(out, usage)
+		_, _ = io.WriteString(said, usage)
 		return 2
 	case err != nil:
-		_, _ = fmt.Fprintf(out, "denden: %v\n", err)
+		_, _ = fmt.Fprintf(said, "denden: %v\n", err)
 		return 1
 	}
 	return 0

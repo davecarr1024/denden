@@ -154,7 +154,8 @@ What keeps the pages safe is [in the design](design.md#watching).
 
 ## Watching From A Session
 
-A development session can follow the requests of Den from a terminal. `denden watch` only
+A development session can follow the requests of Den from a terminal, and
+[cancel one](#cancelling-from-a-watch) on purpose. `denden watch` only
 reads the [public API](#watching-denden), of the server that the other commands use
 (`DENDEN_SERVER_URL`, or Den). It starts no worker, calls no model, changes nothing on the
 server, and runs no longer than its terminal does.
@@ -208,8 +209,60 @@ them. At its start, of what has ended it sees only what is among those 50 root t
 kind. That a request has no newer line never means that it is complete.
 
 **Inspect** the task that a line names with `denden task ID`, and `denden questions` for what
-waits for a person. Unlike the log, they show inputs, outcomes and explanations. The log
-holds only the fields above: no request text, error, server address, input or result.
+waits for a person. Unlike the log, they show inputs, outcomes and explanations. The lines
+of a watch hold only the fields above: no request text, error, server address, input or
+result.
+
+### Cancelling From A Watch
+
+`denden watch-cancel ROOT STATE CATEGORY` records a deliberate cancellation beside what was
+observed. `ROOT` is the `root` of a line and `STATE` its `state`, quoted if it is
+`"handed off"`. `CATEGORY` is `wrong-scope`, `repeated-failure`, or `no-longer-wanted`. For
+example, watch, inspect, and then cancel:
+
+```sh
+umask 077
+denden watch >> ~/den-watch.log                 # In one terminal.
+tail -n 5 ~/den-watch.log                       # In another.
+denden task ask-12
+denden watch-cancel ask-12 running repeated-failure >> ~/den-watch.log
+```
+
+It reads the root again and refuses, with a `cancel_refused` line that says `why`, a child
+(`not_a_root`), a root whose name is of no form that the watch [shows](#watching-from-a-session)
+(`not_a_request`), a root that is `missing`, `unread` or `ended`, an `unknown_state`, and a
+`changed_state`. Otherwise it writes these lines, and asks Den once to cancel that root and
+everything below it, as `denden cancel` does:
+
+- **`cancel_intent`**, before it asks. If this line cannot be written, it does not ask. `call`
+  is a random ID, which the reason that Den records holds too.
+- **`cancel_reply`**: `reply` is `received`, with the `state` that Den answered, or `unknown`
+  if the answer was lost or was an error.
+- **`cancel_observed`**: the `state` of the root when it is read once more, or `unknown`.
+
+A `cancelled` state has `cancelled_by`. It is `this_call` only if the task's record holds the
+`call`, and else `not_shown`. The command succeeds only with `this_call`. Otherwise it says
+why on standard error. It never tries again, so read the task before you do anything.
+
+**A reread is not a lock.** The task can change or end between the read and the arrival of
+the cancellation. Only an end leaves it as it is. A task whose state has merely changed, such
+as from ready to running, is still cancelled with everything below it, whatever `STATE` said.
+The check is of the state alone, not of what happens below the root. A cancellation whose reply
+was lost may still be on its way, so a
+root that is read as running can be cancelled after. A worker learns of it only when it next
+asks to keep its lease, so work, spending or an effect outside Den may already be under way,
+and is not undone.
+
+It cancels only when somebody runs it: no rule of the watch does. It answers no decision,
+raises no cap, and starts no replacement. It needs no permission of its own, and does not
+limit who may use `denden cancel`.
+
+**The log is yours.** It is a file on this machine. Nothing rotates, expires or uploads it, so
+delete it when you no longer need it. `umask 077` keeps a new file from other users, and does
+not change one that exists. A written line was handed to the system, not forced to disk, so
+a crash of the machine can lose it. A full disk can leave part of a line. Anyone who can write
+the file can change it, so it is no audit record. It holds task IDs, which whoever submitted a
+task chose. Den's history of the task stays the record of what happened.
 
 ## How Are We Doing?
 
