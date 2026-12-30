@@ -106,6 +106,9 @@ type CLI struct {
 	GitHub    drift.GitHub
 	// Person is who answers questions.
 	Person string
+	// Origin is where the requests that are started come from. Nil means the
+	// command line.
+	Origin *taskv1.Origin
 	// Command is how this program is called, for advice on what to run next.
 	Command string
 	// MaxCap is the highest cap that a request may name, in dollars.
@@ -320,7 +323,11 @@ func (c CLI) parse(flags *flag.FlagSet, args []string, dollars *float64) error {
 func start[In, Out proto.Message](ctx context.Context, c CLI, dollars float64, key string,
 	contract contract.Contract[In, Out], input In, again string,
 ) error {
-	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6))}
+	origin := c.Origin
+	if origin == nil {
+		origin = &taskv1.Origin{Kind: "cli"}
+	}
+	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6)), Origin: origin}
 	h, err := work.Submit(ctx, client, key, contract, input)
 	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
 		return err // The server refused it.

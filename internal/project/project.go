@@ -173,7 +173,8 @@ func requestDocuments(ctx context.Context, items knowledgev1connect.KnowledgeSer
 			return nil
 		}
 	}
-	_, err = work.Submit(ctx, work.Client{Tasks: tasks}, key(version), ReconcileDocuments, &reviewv1.ReconcileDocumentsRequest{Commit: head})
+	client := work.Client{Tasks: tasks, Origin: &taskv1.Origin{Kind: "denden"}}
+	_, err = work.Submit(ctx, client, key(version), ReconcileDocuments, &reviewv1.ReconcileDocumentsRequest{Commit: head})
 	if err != nil {
 		return errUnavailable
 	}

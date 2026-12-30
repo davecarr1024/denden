@@ -77,6 +77,7 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	later.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
 	whole := &taskv1.Task{
 		Id: "ask-1", Contract: "a.Contract", WaitingFor: "private", Unlike: []string{"b"},
+		Origin: &taskv1.Origin{Kind: "github", Link: "https://example.invalid/private"},
 		Input: pack(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{
 			Text: "private", MayChange: []string{"private", "private"}, Repository: &changev1.Repository{Name: "a/b", Commit: "abc"},
 		}}),
@@ -100,6 +101,7 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	for _, login := range []string{"eve", ""} {
 		want := &taskv1.Task{
 			Id: "ask-1", Contract: "a.Contract", WaitingFor: "…", Unlike: []string{"b"},
+			Origin: &taskv1.Origin{Kind: "github", Link: "…"},
 			Input: pack(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{
 				Text: "…", MayChange: []string{"…", "…"}, Repository: &changev1.Repository{Name: "a/b", Commit: "abc"},
 			}}),

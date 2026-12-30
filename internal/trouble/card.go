@@ -244,7 +244,8 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 			shown.Options = []*decisionv1.Option{{Key: dismiss, Label: "Not a problem"}}
 			shown.Summary = strings.TrimSuffix(shown.Summary, " "+propose.BoxWarning)
 		}
-		_, err = work.Submit(ctx, work.Client{Tasks: s.tasks}, id, decision.Decide,
+		client := work.Client{Tasks: s.tasks, Origin: &taskv1.Origin{Kind: "denden"}}
+		_, err = work.Submit(ctx, client, id, decision.Decide,
 			&decisionv1.DecideRequest{Brief: shown})
 	}
 	if err != nil {

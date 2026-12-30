@@ -29,6 +29,7 @@ const Hidden = "…"
 var plain = fields(map[protoreflect.FullName][]protoreflect.Name{
 	"denden.task.v1.Task":       {"id", "contract", "handed_off_to", "unlike"},
 	"denden.task.v1.Binding":    {"field", "from"},
+	"denden.task.v1.Origin":     {"kind"},
 	"denden.task.v1.Attempt":    {"implementation", "implementation_version", "build", "models", "quota", "stands_in_for"},
 	"denden.task.v1.Transition": {"task"},
 
