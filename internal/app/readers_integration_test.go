@@ -5,8 +5,10 @@ package app_test
 import (
 	"html"
 	"io"
+	"maps"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -95,9 +97,9 @@ func TestAReaderFindsNothingThatSomebodyWrote(t *testing.T) {
 
 	link := regexp.MustCompile(`(?:href|src)="(/[^"#]*)`)
 	// read is every page that somebody finds, by its path.
-	read := func(login string) map[string]string {
+	read := func(login string, also ...string) map[string]string {
 		client, found := &http.Client{Transport: signedIn(login)}, map[string]string{}
-		for next := []string{"/", "/stop", authority.ActsPath, "/item?name=notes&version=1", "/task?id=ask-1"}; len(next) > 0; next = next[1:] {
+		for next := slices.Concat(also, []string{"/", "/stop", authority.ActsPath}); len(next) > 0; next = next[1:] {
 			if _, ok := found[next[0]]; ok || strings.HasPrefix(next[0], "/static/") {
 				continue
 			}
@@ -119,7 +121,8 @@ func TestAReaderFindsNothingThatSomebodyWrote(t *testing.T) {
 		return found
 	}
 	telling := 0
-	for path, body := range read("ann") {
+	seen := read("ann", "/item?name=notes&version=1", "/task?id=ask-1")
+	for path, body := range seen {
 		if strings.Contains(body, written) {
 			telling++
 		}
@@ -130,7 +133,7 @@ func TestAReaderFindsNothingThatSomebodyWrote(t *testing.T) {
 	if telling < 5 {
 		t.Errorf("only %d pages show ann what was written, so this test shows little", telling)
 	}
-	for path, body := range read("eve") {
+	for path, body := range read("eve", slices.Collect(maps.Keys(seen))...) {
 		for _, private := range []string{written, "ann"} {
 			if words := regexp.MustCompile(`\b` + private).FindString(body); words != "" {
 				t.Errorf("%s shows eve %q:\n%s", path, private, body)

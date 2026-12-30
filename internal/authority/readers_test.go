@@ -63,10 +63,14 @@ func pack(t *testing.T, m proto.Message) *anypb.Any {
 
 func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	t.Parallel()
-	list, err := structpb.NewStruct(map[string]any{"private key": "private"})
+	list, err := structpb.NewValue([]any{"private", 4711.0, true})
 	if err != nil {
 		t.Fatal(err)
 	}
+	named := pack(t, &testingv1.Note{Text: "x"})
+	named.TypeUrl = "private/" + string(named.MessageName())
+	named.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
+	free := &structpb.Struct{Fields: map[string]*structpb.Value{"private": list}}
 	later := &taskv1.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "private", Cause: "private"}
 	later.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
 	whole := &taskv1.Task{
@@ -97,7 +101,7 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 			Input: pack(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{
 				Text: "…", MayChange: []string{"…", "…"}, Repository: &changev1.Repository{Name: "a/b", Commit: "abc"},
 			}}),
-			CompleteInput: &anypb.Any{TypeUrl: "type.googleapis.com/not.Known"},
+			CompleteInput: &anypb.Any{},
 			Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{
 				Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "…", Cause: "…",
 			}}},
@@ -110,13 +114,28 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 
 	for name, value := range map[string]proto.Message{
 		"a map":          &testingv1.DraftRequest{Style: "private"},
-		"free form":      list,
+		"a free value":   list,
+		"a free list":    list.GetListValue(),
+		"a free form":    free,
+		"the address":    named,
+		"a revision":     &knowledgev1.Source{Revision: "private"},
 		"a list of many": &decisionv1.Brief{Title: "private", Options: []*decisionv1.Option{{Key: "private", Label: "private"}, {Label: "private"}}},
 	} {
 		whole = &taskv1.Task{Input: pack(t, value)}
-		if got := get(comesIn(t, "eve")); strings.Contains(string(got.Input.Value), "private") {
-			t.Errorf("%s keeps a text: %q", name, got.Input.Value)
+		got := get(comesIn(t, "eve"))
+		inner, err := got.Input.UnmarshalNew()
+		if err != nil {
+			t.Fatal(err)
 		}
+		if text := protojson.Format(inner); strings.Contains(text, "private") || strings.Contains(text, "4711") || strings.Contains(text, "true") {
+			t.Errorf("%s keeps what it says: %s", name, text)
+		}
+	}
+	at := strings.Repeat("a1", 20)
+	whole = &taskv1.Task{Input: pack(t, &knowledgev1.Source{Uri: "private", Revision: at})}
+	source := &knowledgev1.Source{}
+	if err := get(comesIn(t, "eve")).Input.UnmarshalTo(source); err != nil || source.Revision != at {
+		t.Errorf("a commit is hidden: %v, %v", source, err)
 	}
 	missing := authority.ReadTasks{TaskServiceClient: oneTask{}}
 	if _, err := missing.Get(comesIn(t, "eve"), connect.NewRequest(&taskv1.GetRequest{})); connect.CodeOf(err) != connect.CodeNotFound {

@@ -2,11 +2,13 @@ package authority
 
 import (
 	"context"
+	"regexp"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
@@ -32,7 +34,6 @@ var plain = fields(map[protoreflect.FullName][]protoreflect.Name{
 
 	"denden.knowledge.v1.Ref":            {"item"},
 	"denden.knowledge.v1.Link":           {"relation", "item"},
-	"denden.knowledge.v1.Source":         {"revision"},
 	"denden.knowledge.v1.VersionSummary": {"type"},
 
 	"denden.view.v1.View":        {"contract"},
@@ -43,6 +44,11 @@ var plain = fields(map[protoreflect.FullName][]protoreflect.Name{
 	"denden.change.v1.PullRequest": {"url"},
 	"denden.change.v1.Landing":     {"commit"},
 })
+
+// revision is plain only if it is a commit, because whoever writes an item can put any text there.
+const revision = "denden.knowledge.v1.Source.revision"
+
+var commit = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 func fields(of map[protoreflect.FullName][]protoreflect.Name) map[protoreflect.FullName]bool {
 	all := map[protoreflect.FullName]bool{}
@@ -73,20 +79,29 @@ func hide[T any](ctx context.Context, response *connect.Response[T], err error) 
 }
 
 func hideIn(m protoreflect.Message) {
-	if packed, ok := m.Interface().(*anypb.Any); ok {
-		// What this program cannot read, it cannot take the texts out of.
-		inner, err := packed.UnmarshalNew()
-		packed.Value = nil
+	switch free := m.Interface().(type) {
+	case *anypb.Any:
+		inner, err := free.UnmarshalNew()
+		// Packed anew, because the address of a type and unknown fields can hold a text too.
+		// What this program cannot read goes whole.
+		proto.Reset(free)
 		if err == nil {
 			hideIn(inner.ProtoReflect())
-			packed.Value, _ = proto.Marshal(inner) // It has just been read, so it can be written.
+			_ = free.MarshalFrom(inner) // It has just been read, so it can be written.
 		}
+		return
+	case *structpb.Value:
+		free.Kind = &structpb.Value_StringValue{StringValue: Hidden}
+		return
+	case *structpb.ListValue:
+		proto.Reset(free)
 		return
 	}
 	m.SetUnknown(nil)
 	m.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
 		switch {
 		case plain[field.FullName()]:
+		case field.FullName() == revision && commit.MatchString(value.String()):
 		case field.IsMap(), field.Kind() == protoreflect.BytesKind:
 			m.Clear(field) // The keys of a map are texts too.
 		case field.Kind() == protoreflect.StringKind && field.IsList():
