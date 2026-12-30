@@ -11,8 +11,10 @@ import (
 
 // TrialEdit exercises the existing writer without changing the published
 // meaning of WriteChange. The extra source never enters the editable files.
-func (w Writer) TrialEdit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, path, source string) (*changev1.Patch, error) {
+func (w Writer) TrialEdit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, lookup *changev1.ResolveSourceRequest, ref *changev1.SourceReference) (*changev1.Patch, error) {
 	facts := asked(request)
-	facts["read_only_source"] = map[string]string{path: source}
+	if text := w.sourceText(ctx, lookup, ref); text != "" {
+		facts["read_only_source"] = map[string]string{ref.Path: text}
+	}
 	return w.edit(ctx, t, request, request.Repository.Commit, writePrompt, facts)
 }

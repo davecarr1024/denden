@@ -149,8 +149,19 @@ synthetic; the public record has no historical oversized-answer case.
 The [writer trial](roadmap.md#claude-and-codex-are-interchangeable) also
 exercises a possible recovery in `source_trial_integration_test.go`.
 A scripted writer requests one authorized Go file at the pinned commit.
-A separate task reads at most 16 KiB in ten seconds. The scheduler loses
-the reply to submitting the follow-up, then a replacement script edits
-the original target using the bound source. The test uses PostgreSQL,
-local Git, the production patch checks and test contracts. It exercises
-neither a live provider nor a change to the published writer contract.
+The trial registers `ResolveSource` v1 only on an isolated worker. The
+planner supplies one permitted path and the original repository. The need
+specifies that path, revision and a fixed reason. The reader checks at
+most 16 KiB in ten seconds and returns only the reference, or no source.
+The scheduler loses the reply to submitting the next question. A fresh
+writer rechecks the reference against the original scope, fetches and
+screens the file again with its own login, and changes the original target.
+No file contents pass through the lookup result or resumed input.
+
+This is still a scripted plan. The regular worker does not advertise
+the lookup. Before enabling it, verify the parent and first result from
+scheduler records, enforce one lookup per round, and handle omissions
+and the remaining cap in the plan. Neither published writer contract
+changes here. The cap trial shows that a second reservation over the cap
+leaves the task ready with its unaffordable amount and no new attempt.
+The planner still needs to end such a request with an explanation.

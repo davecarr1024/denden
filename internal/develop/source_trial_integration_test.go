@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"unicode/utf8"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -20,41 +19,20 @@ import (
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/model"
-	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
-	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 const (
 	trialSource = "internal/other/source.go"
 	trialTarget = "internal/example/example.go"
-	trialLimit  = 16 << 10
 )
 
-type sourceNeed struct{ Path, Commit, Reason string }
-
-// This trial authorizes exactly one file, independently of the writer.
-func (n sourceNeed) read(ctx context.Context, pin workspace.Source) (string, error) {
-	if n.Commit != pin.Base || n.Path != trialSource || strings.TrimSpace(n.Reason) == "" || len(n.Reason) > 256 {
-		return "", errors.New("outside trial scope")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	files, err := workspace.Open(ctx, pin)
-	if err != nil {
-		return "", err
-	}
-	content, ok, err := files.File(ctx, pin.Base, n.Path, trialLimit)
-	if err = errors.Join(err, files.Close()); err != nil {
-		return "", err
-	}
-	if !ok || content == "" || !utf8.ValidString(content) || publish.HoldsSecret(content) {
-		return "", errors.New("source unavailable")
-	}
-	return content, nil
+func trialLookup(pin *changev1.Repository) *changev1.ResolveSourceRequest {
+	return &changev1.ResolveSourceRequest{Repository: pin, AllowedPath: trialSource,
+		Need: &changev1.SourceNeed{Commit: pin.Commit, Path: trialSource, Reason: changev1.SourceNeed_REASON_DECLARATION}}
 }
 
 type trialAnswer struct{ base string }
@@ -80,11 +58,11 @@ func (a trialAnswer) Ask(_ context.Context, question, _ string) (model.Answer, e
 	return model.Answer{Usage: &taskv1.Usage{}, Output: []byte(`{"title":"Use the supplied value","explanation":"Match the other package.","edits":[{"path":"internal/example/example.go","contents":"package example\n\nconst Value = 42\n"}]}`)}, nil
 }
 
-// Study, Draft and Look are test contracts. The two Draft implementations
+// Study and Draft are test contracts. ResolveSource is a real contract. The two Draft implementations
 // are offline scripts. Neither has credentials or chooses its successor.
 func TestWriterResumesWithOneReadOnlySource(t *testing.T) {
 	hub := githubtest.New(t, map[string]string{trialSource: "package other\n\nconst Needed = 42\n", trialTarget: "package example\n\nconst Value = 0\n"})
-	pin := workspace.Source{Repository: githubtest.Name, Base: hub.Base, Head: hub.Base, LocalRepositories: hub.Repositories}
+
 	request := asking(hub.Base)
 	request.Repository.Name = githubtest.Name
 	request.Text = "Match the other package's value in " + trialTarget
@@ -101,16 +79,25 @@ func TestWriterResumesWithOneReadOnlySource(t *testing.T) {
 		if err != nil {
 			return work.Result[*testingv1.Note]{}, err
 		}
-		source := work.Step(p, "source", worktest.Look, &testingv1.LookRequest{Topic: need.Text})
-		if _, err = work.Outcome(p, source); err != nil {
+		lookup := trialLookup(request.Repository)
+		if err := protojson.Unmarshal([]byte(need.Text), lookup.Need); err != nil {
 			return work.Result[*testingv1.Note]{}, err
 		}
-		next := work.Step(p, "resume", worktest.Draft, &testingv1.DraftRequest{Style: in.Topic}, work.Bind("subject", source))
+		source := work.Step(p, "source", develop.ResolveSource, lookup)
+		resolved, err := work.Outcome(p, source)
+		if err != nil {
+			return work.Result[*testingv1.Note]{}, err
+		}
+		if resolved.Source == nil {
+			return work.Result[*testingv1.Note]{}, errors.New("no authorized source")
+		}
+		ref := resolved.Source
+		next := work.Step(p, "resume", worktest.Draft, &testingv1.DraftRequest{Style: in.Topic, Subject: tt.Note(ref.Path), Named: map[string]*testingv1.Note{"repository": tt.Note(ref.Repository.Name), "commit": tt.Note(ref.Repository.Commit)}})
 		return work.HandOff(next, p.Err)
 	})
 	o.Worker("planner", plan).Start()
 	first := o.Worker("first", work.Implement(worktest.Draft, "first", "1", func(_ context.Context, _ *work.Task, _ *testingv1.DraftRequest) (work.Result[*testingv1.Note], error) {
-		need, err := json.Marshal(sourceNeed{trialSource, hub.Base, "Check the value of Needed"})
+		need, err := protojson.Marshal(trialLookup(request.Repository).Need)
 		if err != nil {
 			return work.Result[*testingv1.Note]{}, err
 		}
@@ -125,17 +112,7 @@ func TestWriterResumesWithOneReadOnlySource(t *testing.T) {
 	first.Stop()
 	first.Wait()
 	o.Tasks.Next("Submit", worktest.AnswerLost)
-	o.Worker("reader", work.Implement(worktest.Look, "read", "1", func(ctx context.Context, _ *work.Task, in *testingv1.LookRequest) (work.Result[*testingv1.Note], error) {
-		var need sourceNeed
-		if err := json.Unmarshal([]byte(in.Topic), &need); err != nil {
-			return work.Result[*testingv1.Note]{}, err
-		}
-		text, err := need.read(ctx, pin)
-		if err != nil {
-			return work.Result[*testingv1.Note]{}, err
-		}
-		return work.Return(tt.Note(text))
-	})).Start()
+	o.Worker("reader", develop.SourceReader{LocalRepositories: hub.Repositories}.Implementation()).Start()
 	o.Until(h.ID+"/resume", "ready after lost reply", ready)
 	o.Until(h.ID, "replayed handoff", func(task *taskv1.Task) bool { return task.State == tt.HandedOff })
 	o.Worker("replacement", work.Implement(worktest.Draft, "replacement", "1", func(ctx context.Context, task *work.Task, in *testingv1.DraftRequest) (work.Result[*testingv1.Note], error) {
@@ -144,7 +121,8 @@ func TestWriterResumesWithOneReadOnlySource(t *testing.T) {
 		if err := protojson.Unmarshal([]byte(in.Style), pinned); err != nil {
 			return work.Result[*testingv1.Note]{}, err
 		}
-		patch, err := w.TrialEdit(ctx, task, pinned, trialSource, in.GetSubject().GetText())
+		ref := &changev1.SourceReference{Path: in.Subject.GetText(), Repository: &changev1.Repository{Name: in.Named["repository"].GetText(), Commit: in.Named["commit"].GetText()}}
+		patch, err := w.TrialEdit(ctx, task, pinned, trialLookup(pinned.Repository), ref)
 		if err != nil {
 			return work.Result[*testingv1.Note]{}, err
 		}
@@ -165,29 +143,25 @@ func TestWriterResumesWithOneReadOnlySource(t *testing.T) {
 			t.Errorf("%s attempts = %d", step, got)
 		}
 	}
+	for _, step := range []string{"source", "resume"} {
+		rec := o.Task(h.ID + "/" + step)
+		raw, err := proto.Marshal(rec)
+		if err != nil || strings.Contains(string(raw), "const Needed = 42") {
+			t.Fatalf("unexpected source in %s history or serialization error: %v", step, err)
+		}
+	}
 	if o.Tasks.Calls("Submit") < 5 {
 		t.Error("lost submission was not retried")
 	}
 }
 
-func TestSourceTrialRejectsUntrustedRequests(t *testing.T) {
-	hub := githubtest.New(t, map[string]string{trialSource: "package other\n", trialTarget: "package example\n"})
-	pin := workspace.Source{Repository: githubtest.Name, Base: hub.Base, Head: hub.Base, LocalRepositories: hub.Repositories}
-	for _, need := range []sourceNeed{
-		{trialTarget, hub.Base, "not authorized"},
-		{trialSource, hub.Base, " "},
-		{trialSource, "HEAD", "wrong revision"},
-		{"../" + trialSource, hub.Base, "outside scope"},
-	} {
-		if text, err := need.read(t.Context(), pin); err == nil || text != "" {
-			t.Errorf("accepted %v", need)
-		}
-	}
-	huge := githubtest.New(t, map[string]string{trialSource: strings.Repeat("x", trialLimit+1)})
-	need := sourceNeed{trialSource, huge.Base, "too large"}
-	text, err := need.read(t.Context(), workspace.Source{Repository: githubtest.Name, Base: huge.Base, Head: huge.Base, LocalRepositories: huge.Repositories})
-	var refused *workspace.Refusal
-	if !errors.As(err, &refused) || text != "" {
-		t.Fatalf("oversized lookup: %v", err)
+func TestSourceTrialOmitsUnavailableFile(t *testing.T) {
+	hub := githubtest.New(t, map[string]string{trialSource: strings.Repeat("x", 16<<10+1)})
+	o := worktest.Real(t, time.Minute)
+	o.Worker("reader", develop.SourceReader{LocalRepositories: hub.Repositories}.Implementation()).Start()
+	h := worktest.Ask(o, "omit", develop.ResolveSource, trialLookup(&changev1.Repository{Name: githubtest.Name, Commit: hub.Base}))
+	result, err := worktest.Await(o, h)
+	if err != nil || result.Source != nil || len(o.Task(h.ID).Attempts) != 1 {
+		t.Fatalf("expected an omitted file after one lookup: %v", err)
 	}
 }
