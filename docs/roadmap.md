@@ -83,11 +83,11 @@ without declaring that milestone complete.
 | Step | What to deliver on Den | How to challenge it |
 | --- | --- | --- |
 | 1. [The writer finds what it is missing](#claude-and-codex-are-interchangeable) | A bounded writer can ask for missing material. Keep provider details behind offers, record choices and [attempt costs](v2.md#learning-which-offer-to-take). Extend to repairs, reviews and the drafting of proposals. The scheduler cannot choose between providers for reviews and proposals yet, so on Den a full Codex plan holds them up. A login that fails pauses its own plan only. Other model work follows when something needs it. | Exchange, delay and remove providers. Trace a real refusal through replacement, checks and settlement. |
-| 2. A wish in Den | A box on *For you* takes a sentence of mine. It becomes a [proposal](design.md#proposals), and my yes starts the changes. | Take one wish from the box to the running Den without a session wording anything. Send it twice, and lose the reply. One proposal starts. |
+| 2. A request in Den | A box takes a sentence of mine. It becomes a [proposal](design.md#proposals), and my yes starts the changes. | Take one request from the box to the running Den without a session wording anything. Send it twice, and lose the reply. One proposal starts. |
 | 3. [Decisions](v2.md#settling-a-decision) and my stop | One open question for each head, with the answer bound to it. My key covers only the files that the standards name. Resolve the policy for one actual change with a program, and make the review plan and approval task from it. | Try an unauthorized override, contradictory reviews, exhausted quota and a stale signature. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). Test the owner stop below. Refuse a file outside the list. |
-| 4. Five wishes of mine | The [repeatable loop](#a-repeatable-development-loop), with the baseline it asks for. | Count the first five in order, also those that fail. |
+| 4. Five requests of mine | The [repeatable loop](#a-repeatable-development-loop), with the baseline it asks for. The five are [below](#my-five-requests). | Count the first five in order, also those that fail. |
 | 5. Denden's own queue | Choose a small request from the plan, check for duplication, store the logical steps and dispatch through ordinary tasks. Reconcile this roadmap, decisions, open requests and releases at a pinned revision. | Crash after submitting a child. Resume once. Change the available offers and preserve the obligation. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
-| 6. [Project Knowledge](bootstrap-knowledge.md) | A test that each table has one owner. Link the pieces, then run reviews of invariants, design and goal, then retrospectives. Keep invariants and settings as [state of the project](v2.md#who-owns-what), apart from Knowledge, with the files on `main` as their source. | Switch Knowledge off: other work goes on, and a review waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. Change one rule, interrupt reconciliation and prove that dependent documents and the next review use the accepted version. |
+| 6. [Project Knowledge](bootstrap-knowledge.md) | A test that each table has one owner. Link the pieces, then run reviews of invariants, design and goal, then retrospectives. [Upkeep](#upkeep) is one of these reviews. Keep invariants and settings as [state of the project](v2.md#who-owns-what), apart from Knowledge, with the files on `main` as their source. | Switch Knowledge off: other work goes on, and a review waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. Change one rule, interrupt reconciliation and prove that dependent documents and the next review use the accepted version. |
 | 7. Denden looks after itself | [Release only what changed](#den-stays-reachable). Notice what is stuck, also a program that hangs without ending, which nothing restarts today, and start it again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. Check that a change works after its release, send [reports](#milestone-6-reports-backups-and-rules), and keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. Replace one worker while another works. Restore the backup. |
 | 8. [The proof run](#the-proof-run) | Seven days and at least five releases without a session. | Its own conditions, below. |
 
@@ -112,7 +112,9 @@ throughout, and an answer of mine is never lost. If the measurements show that a
 release lost or held up an answer of mine, I am asked whether to move them up.
 
 **Phone alerts** are built, and one alert arrived. Their [trial](watching.md#acceptance-on-a-phone)
-is still open and runs beside these steps, with real decisions.
+is still open and runs beside these steps, with real decisions. It also has to show that alerts
+come again after the connection was interrupted, that a second tap opens the same question or says
+that it has ended, and that a missed alert can be found under *For you*.
 
 **Where steps depend on each other.** The live review exception remains
 open until step 3 can enforce it. Step 3 needs the approval backup from
@@ -125,6 +127,35 @@ spending and landings, reconcile effects in flight, retain commitments
 and allow cancellation and settlement. Do it once with both plans used up,
 because that is when I may need it. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
+
+### My Five Requests
+
+These are the first five for step 4, made on 30 December. Denden builds them, and the
+[table](#moving-development-onto-denden) says where a session had to help:
+
+1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
+   opens what it shows, and becomes the first page.
+2. A page that says how the development of Denden is doing: where it stands against its
+   [goals](#what-stays-firm), what improved lately, and the pace.
+3. The box for a request is at the top of every page, and is called that.
+4. A request carries what I was looking at. That gives it context, and no rights.
+5. The title of a page stays the same when I leave its browser tab.
+
+### Upkeep
+
+Requests for the pages add up to clutter, and changes add up to a design that no longer fits.
+Cleaning up is normal work, planned and done by Denden. One review looks at both: how well the
+pages hang together, and how well the code still fits the design.
+
+- It gathers evidence and judges, the planner turns what it finds into small requests, and those
+  go the ordinary way. To find nothing is a good result.
+- What changes nothing that I can do goes ahead. To remove or join something that I use is a
+  [proposal](design.md#proposals).
+- It runs after a number of landed changes, and only if they touched what it looks at, to spare
+  the plans.
+
+It comes with step 6, and first runs once my five requests have landed, because they all change
+the same pages.
 
 ### A Repeatable Development Loop
 
@@ -474,6 +505,8 @@ three stages:
    | The page of changes keeps what it read | `ask-8166629969` | none | | Asked again: a test that the request did not name stood against it, and the writer said so |
    | The same, with those tests named | `ask-8166665819` | #109, closed | 3 | Dropped: 575 lines for a small problem. A simpler wish became #111 |
    | A fixer can say that a request cannot be done | `ask-8166480581` | #110, closed | 3 | Dropped: too much for a case that has not happened |
+   | The world shows only running work, step 1 of my first request | `ask-8204266394-step-1` | none | | Asked again: Codex needed six files that the request did not name, and Claude found a test in the way that was not named |
+   | The same, with those tests named | `ask-8204427080` | none | 2 | Cancelled and asked again: tests still demanded that shapes keep their places, which my request had ended. The step should have said so. It wants row 1: the wording of a step is checked against the tests that it breaks |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,

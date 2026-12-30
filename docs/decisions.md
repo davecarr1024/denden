@@ -59,6 +59,7 @@ UTC. How it works is in the document that it links to.
 | How freely a project may be changed is a policy of that project. Some are locked down and others permissive, like the permission modes of an agent's session. | 2026-12-30 |
 | Denden's own mode is *reviewed*: another agent approves an ordinary change of a rule, and making a rule looser goes to me. Not built yet, so [today's standards](design.md#standards-of-approval) stay. [How](v2.md#settling-a-decision) | 2026-12-30 |
 | An agent that wants a rule changed, such as a new invariant, delegates that to new tasks. Policy picks the review: another agent, me, or none. [How](v2.md#when-a-task-wants-more-than-it-may) | 2026-12-30 |
+| Pages gather clutter and a design drifts, and cleaning up both is normal work. Denden plans it and does it. [How](roadmap.md#upkeep) | 2026-12-30 |
 | A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
@@ -77,6 +78,7 @@ UTC. How it works is in the document that it links to.
 | The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. When that is gone too, it is empty, but for decisions that wait for me. [What it does today](watching.md) | 2026-12-30 |
 | The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
 | In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
+| The box in which I write to Denden is at the top of every page, with the tabs, and what I write there is called a request. | 2026-12-30 |
 | The world is to become the first page of Den. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
@@ -104,6 +106,9 @@ Taken for now, until I say otherwise:
 
 Suggested, and not decided:
 
+- **A request knows what I was looking at,** such as the tasks, decisions and Knowledge on the
+  screen, and what I viewed shortly before, with less weight the longer ago. It helps Denden to
+  understand me. What I viewed stays private.
 - **Documents that follow a schema,** which the check enforces, so that a program can take what
   changed into Knowledge without a model. For the [pieces of Knowledge](v2.md#pieces-from-documents).
 - **The plan for the reviews made by a program,** if policy and risk lead straight to it.
