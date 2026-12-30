@@ -60,6 +60,14 @@ useful before the next one exists.
 
 These are code boundaries. They do not have to be separate services.
 
+There are already two kinds of choice in a [development request](developing.md).
+The steps of `DevelopChange` say when a patch needs checking or repair.
+The [scheduler](#choosing-an-implementation) chooses between registered
+writers for a ready task. The [model interface](#first-model-provider)
+passes a question with an answer schema and records reported usage.
+The distinction between required work and the attempt that performs it
+is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work).
+
 ## Knowledge
 
 - An item keeps its identity while its versions accumulate. Old versions are
@@ -306,6 +314,11 @@ view, if there was one.
   reports that it spent more than it reserved, that is counted, because it is
   true. Each attempt reports its total usage once, when it will spend no more.
   Until the attempt ends, its whole reservation still counts.
+- **What was used.** A report also counts tokens: all input and all output, and as parts
+  of those, where the provider says them, what was read from a cache, what was written to
+  one, and the reasoning. A part that was not reported is stored as absent, not as zero.
+  That Anthropic and
+  OpenAI send all of these parts in live answers is unconfirmed.
 - **Uncertain spending.** When a worker dies after sending a paid call, a retry
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
@@ -332,12 +345,12 @@ view, if there was one.
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
-- **Authority.** Current workers cannot change repositories. Model implementations
-  see only allow-listed files at pinned commits, in the work that a check plans.
-  Whoever can reach the API can also submit a comparison of other text, so it is
-  published only on the local machine. The exact text sent is not
-  stored, but can be made again from the task's pinned input and the version of
-  the implementation, which both are.
+- **Authority.** Only the [publisher](#publishing) has Denden's GitHub
+  write credential. A [writer](developing.md) returns a patch. In the
+  drift check, model implementations see only the selected material.
+  Whoever can reach the API can also submit a comparison of other text.
+  The comparison prompt can be reconstructed from the task's pinned input
+  and implementation version. Keep [access to Den](hosting.md) restricted.
   Denden allows only repositories that are already public.
 - **Files of a repository.** `internal/workspace`, which [writing](developing.md)
   and [publishing](#publishing) use, fetches
@@ -357,8 +370,9 @@ Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts.
 
-- The server admits the existing writer by default. Set
-  `DENDEN_ROUTE_WRITES=1` on the **server** to admit both subscriptions.
+- The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
+  `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
+  `scripts/den.sh` sets it, so on Den a change of `compose.yaml` turns it off.
   Upgrade and migrate every server before replacing workers. Drain old
   servers before enabling routing. They could overwrite a plan wait when
   expiring a lease. Reverse that order and drain routed work on rollback. Old
@@ -370,9 +384,22 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   in PostgreSQL. It refreshes unchanged entries at most once a second and
   ignores them after four seconds of silence. A registration reserves nothing.
 - Under the task tree lock the server checks contract, version, per-plan
-  retry times and remaining cap using database time. Among eligible plans it
-  prefers fewer previous attempts on that task, then a smaller reservation.
-  With equal bids it prefers the Claude plan. Either can go first when alone.
+  retry times and remaining cap using database time. It counts earlier
+  attempts at this task against each plan, except those with a plan retry
+  time. Among eligible plans it prefers the lower count, then the larger
+  share of the allowance [left](#plan-readings) below where Denden stops,
+  then the smaller reservation, and last the configured order. A window
+  that has reset since its reading counts as empty. A plan without a
+  reading in the last hour counts as having nothing left.
+- The history of the attempt says how the chosen plan stood against the
+  other. It distinguishes a plan waiting to
+  retry, one unable to take this input, one with no recent offer and one
+  whose offers all exceeded the remaining cap. It reports other refusals
+  as no eligible offer. When several offers from one plan qualify, the
+  history explains the choice against its smallest reservation. It names
+  the rule that settled a tie. It leaves out amounts and details from the
+  other worker because histories are posted on GitHub. Either plan can go
+  first when alone.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
@@ -511,7 +538,8 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) does.
+- Reading a page changes nothing. Only the form of a [decision](#decisions) and
+  the buttons for [alerts](#alerts) do.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -520,15 +548,16 @@ keeps them safe is a rule, and stays here:
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
-Push for Chrome on Android. This is the server's side only. **The pages have no button and
-no service worker yet, so no browser enrols by itself,** and nothing has been tried against
-a real push service or phone.
+Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. Automated
+checks use stand-ins for the push service and the notifications. [One phone received the alert](watching.md#acceptance-on-a-phone).
+The full trial is still open.
 
 | Route | Does |
 | --- | --- |
 | `POST /push/key` | Returns `{"publicKey": …}`, the VAPID key to subscribe with, making one first if needed |
 | `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, with the `publicKey` that the browser subscribed with added to it, and stores it; 204. Answers 409 if that is not the present key, and 507 if there is no room |
 | `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
+| `POST /push/test` | Takes the same as unsubscribing, and tries once to send a [test alert](#alerts) to the stored subscription with that endpoint; 204 once the push service accepts it. Answers 410 if that device can no longer be alerted, and 502 if the push service did not accept |
 | `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
 
 **Only a server with a public name has these routes and sends alerts.** `scripts/den.sh`
@@ -544,10 +573,11 @@ Making a key can remove subscriptions, so it takes a `POST`, and a page asks for
 once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
 reaches the server, so an alert gives no authority.
 
-A message holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
+The alert of a decision holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
 and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
 random: no brief, project, task name, or address is in it. The push service keeps it for a
-day if the phone is away.
+day if the phone is away. It is sent with `Urgency: high` (RFC 8030), so that the push service
+need not hold it back while the phone is idle.
 
 Every 10 seconds, and apart from all other work, each server looks at the 500 oldest tasks
 that wait for a person, and alerts those that are decisions with a brief, also ones that
@@ -562,9 +592,28 @@ each alert for each subscription and decision, so that several servers send it o
 - No answer, 408, 429, or 5xx is tried again after 30 seconds, 2, 8, and 32 minutes, and
   then each hour, 8 tries in all. Any other answer ends it at once.
 
-A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
+An alert of a decision whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
 has the same reference, with which a browser can show one notification. Its `Topic` is the
 same too, but differs for each subscription, and does not give the reference away.
+
+**Test alerts.** While this device's alerts are on, *Send test alert* asks for one. The
+request only picks the stored subscription: the address and keys are the stored ones, the
+message is fixed at `{"test": "alert"}`, and it never enrolls a device or turns to another.
+It goes through the same encryption and signing, once, for at most 10 seconds. It is not
+retried, records nothing, creates no decision, and removes no subscription. Its `Topic` is
+its own. Before asking, the page brings the service worker up to date, because an older one
+would show the test as a decision. The worker shows *Den test alert — no action needed.*,
+with a tag of its own, no actions, and nothing to open. An accepted test has not
+necessarily arrived.
+
+**The browser.** Loading a page only reads what the browser has. A tap on *Enable* asks for
+permission, fetches the key, registers a service worker, subscribes, and sends the
+subscription. The page says that alerts are on only after the server took it, which it
+remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
+none, and it caches nothing. About a decision it shows only *Den needs a decision*, tagged by
+the reference. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
+the headers of that route to learn which page it is, and focuses a tab that shows it. It
+opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
@@ -588,7 +637,9 @@ windows, the percent used and when it resets, when it was read, and the percent 
 which Denden stops asking. It counts everything that uses the plan. Workers that
 hold a login report it to the server, which never lets an older reading replace a
 newer one. A report that fails stops no work. The overview and `denden plans` show
-it. Nothing acts on it yet, and no model is ever asked only to read it.
+it, and say when a reading over an hour old is too old to choose by. The scheduler
+[chooses a writer](#choosing-an-implementation) by it, and no model is ever asked
+only to read it.
 
 - **ChatGPT:** the reviewer reads it from Codex's program before each question, and
   every 15 minutes, which uses none of the plan.
@@ -678,7 +729,7 @@ and hands off to the last.
    with its message and patch; the difference between the two trees; in full, as
    they are at the head, the files that differ or that some commit touched, also
    if the change as a whole does not keep that; and `AGENTS.md`, `CLAUDE.md`,
-   this design, and the documents on [developing](developing.md) and
+   the [decisions](decisions.md), this design, and the documents on [developing](developing.md) and
    [watching](watching.md) as they are at the base, so that a change cannot relax
    the rules of its own review. Files that the head does not have, and generated and binary
    files, are named but not shown in full. A change that does not fit in a stored
@@ -702,14 +753,14 @@ It asks whether workers still do one bounded operation each and the execution
 layer records how those operations compose. Its report records the base, head,
 Knowledge reference, verdict and explanation. Run `denden task ID/defects`
 with the review task ID to see the report. A pass or fail needs a literal
-quotation from a file shown at the head. This checks the citation, but the
+quotation from a file shown at the head. The reviewer is told to pass a change
+that has no bearing on the invariant. This checks the citation, but the
 judgment still depends on the reviewer. Missing or unverifiable evidence
 counts as unknown. `ProjectFindings` keeps every defect and adds a blocking
 finding for fail or unknown. Ordinary landing also requires the matching pass
 for this change and version. Changes to `internal/project/` require a person.
 
-This changes the meaning of `ReviewChange` and `LandChange`. Both now use
-version 2. Upgrade preflight refuses to proceed with unfinished older tasks, including any
+This changed the meaning of `ReviewChange` and `LandChange`, which got new versions for it. Upgrade preflight refuses to proceed with unfinished older tasks, including any
 ready or running parent that could resubmit an older child. Keep the old
 workers available to drain those tasks, then retry preflight. For projects with a configured invariant, a completed
 v1 review cannot authorize v2 landing.
@@ -735,7 +786,7 @@ A publisher is a worker of its own, started with `denden publisher`. It alone ho
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
 workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
-Its five publishing contracts are listed below.
+Its publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all
@@ -754,7 +805,10 @@ Its five publishing contracts are listed below.
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit. The pull request says who reviewed
   the head and what they found, as the server has it on record, or that nobody did.
-- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes).
+- `AskOwner` makes the question that [the owner](#the-owners-approval) has to answer before a
+  change may land, if there is one.
+- `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
+  of one that the owner approved.
 
 It refuses a patch whose added lines or words, as they came or as they would be
 published, look like a key or token. It pushes
@@ -766,17 +820,10 @@ who may bypass that rule. Check branches are kept.
 `NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
 all of this holds for exactly the opened head:
 
-- **The project allows it.** `.denden/project.json` says who lands, `denden` or `person`,
-  and lists the folders and files of an ordinary change. It is read at the commit that the
-  change is based on, so no change brings its own, and Denden's writer cannot touch it.
-  This repository says `denden`, for the pages, the words of the output, the drift check, and
-  the steps of a change, without the program that runs the writer's model, and for what
-  [watching](watching.md) and [developing](developing.md) say about them. A path that it does
-  not list waits for a person, so a new folder does too. Below that is a floor in the
-  code: what decides, guards, or tells reviewers what is right is never ordinary, whatever
-  the file lists. The documents on watching and developing are shown to reviewers and are
-  ordinary all the same: they describe what is built and may change with it, while the rules
-  for reviewing, publishing, and landing stay here.
+- **Who may approve it has.** `.denden/project.json` says who lands, `denden` or `person`,
+  and holds the [standards of approval](#standards-of-approval). Everything that the change
+  does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
+  approved it.
 - **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
@@ -788,10 +835,6 @@ all of this holds for exactly the opened head:
   the patch it repairs. So nobody can hand in a patch of their own, have the same one
   reviewed again until two reviewers find nothing, or widen on the way what the request may
   change.
-- **It takes nothing away, and is not large.** It deletes no file, and no test function
-  unless that moved to another file of its folder. It adds and deletes at most 400 lines,
-  because reviewers miss more in a large change. A row that is gone from a table of cases
-  is not noticed.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
   open, and is no draft.
@@ -802,6 +845,82 @@ all of this holds for exactly the opened head:
 If something does not hold, the value lists every reason, and the pull request stays open
 for a person. A failure of `LandChange` does the same. If the file says `person`, that is
 one of the reasons, so the others show what Denden would have done.
+
+#### Standards Of Approval
+
+A project says in `.denden/project.json` who has to approve what. Each policy names an
+effect, the files whose change can have it, and the lowest step that may approve it: a
+`rule`, a `model`, a `stronger model`, a `person`, or the `owner`. A higher step may say yes to
+whatever a lower one may. If several policies name a file, or a
+change touches several files, the highest step counts. The file is read at the commit that
+the change is based on, so no change brings its own, and Denden's writer cannot touch it.
+
+- **What nobody assigned goes to a person,** so a new folder does too. A project without
+  valid standards has a person land everything.
+- **Below that is a floor in the code** (`internal/approval`), which no setting lowers. The
+  standards, that floor, and `docs/decisions.md`, which is
+  reserved for what the owner has decided, need the owner.
+  What else holds the rules of approval, what enforces them, logins, secrets, what confines a program, and
+  limits on spending need a person. So do migrations, because a trigger in the database
+  keeps the monthly budget. Contracts, stored data, the page for decisions, and the
+  documents that say what is planned and how landing works need at least a stronger model.
+- **A large change, or one that takes something away, needs a model at least:** over 400
+  lines added and deleted, a deleted file, or a test function that is gone and not moved to
+  another file of its folder. Reviewers and the check easily miss these. A row that is gone
+  from a table of cases is not noticed.
+
+[Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
+a rule all the same: they describe what is built and may change with it.
+
+**The rule and the owner are built.** What needs a step in between waits as an open pull
+request, and the reasons name the step and the effect.
+
+#### The Owner's Approval
+
+Some changes only the project's owner may approve. `NextStep` gives a head that passed the
+check and both reviews to `AskOwner`, which reads the standards and returns a question if
+the owner's yes is all that is missing: `main` has not moved away, and GitHub's check passed
+each time that it ran. `Approve` puts it on [the page for
+decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
+and there is no pull request yet.
+
+- **A yes is signed.** The standards hold the address of the pages and the public keys of
+  the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
+  that the page shows: the title, the summary, and a hash of the whole question. The server
+  refuses a yes without a valid signature (`internal/passkey`). Every other answer needs none,
+  because it permits nothing.
+- **It is checked again where it counts.** `LandChange` looks the answer up in the same work,
+  verifies the signature itself, and takes the keys from the standards on `main`, never from
+  the question. It makes the question again from the records and compares all of it, so a
+  yes to a question that told something else about the change does not count.
+- **It is for one change in one request.** The question holds a hash of the request, the
+  title, the explanation, and the patch. A newer `main` does not alter that, as long as the
+  lines in and around the change stay the same, but the new head is checked and reviewed
+  again. Line numbers do not count, so the same lines at a like place would pass. Anything
+  else needs another request.
+- **It permits what the page listed.** If the standards on a newer `main` ask for something
+  else for this change, or name another key, the yes no longer counts and the question is put
+  again. Cancelling the request takes a yes back, until the change lands.
+- **It covers the whole change,** also what a person or a model could have approved. The page
+  lists all of it.
+- **A yes has no conditions.** Words can only go with another answer, and the pull request then
+  waits with them as a reason. *Not now* asks again, at the end of the list, for as long as the
+  tree of tasks has room.
+
+The owner makes a passkey on `/passkey`. Its public key is not sent anywhere: it goes into
+`.denden/project.json` by hand, in a change that Denden cannot make. Until then, what is left
+to the owner waits as an open pull request.
+
+Every script and style sheet runs on this page too, so all of them and the frame of the pages
+need at least a stronger model. **What this does not guard against:** the Go code and the
+other templates of the pages need only a rule, and could still show a question wrongly to
+have it signed. Only the two reviews and the check would see that.
+
+**A question that waits can hold up an upgrade.** Its request stays unfinished until the owner
+answers. If a new version of Denden no longer knows a contract that the request still needs,
+such as `NextStep`, the upgrade's preflight refuses. Then the question has to be answered, or its
+request cancelled, first. And a version that words the question otherwise does not take a yes
+to the old words: the change then waits as a pull request.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
@@ -924,14 +1043,14 @@ or answer in a person's name. Only the two reviews and the check would see that.
   a page of the same origin sent it. Browsers say so only over https, as on Den, and on
   the machine itself, so the form does not work elsewhere.
 
-**Who may answer: whoever reaches the server.** No sign-in tells a person from a program.
+**Who may answer: whoever reaches the server,** except for a yes that is left to [the
+owner](#the-owners-approval). No sign-in tells a person from a program.
 For Den that is every device in its Tailscale network, whoever has a shell on its
 machine, and each of its workers, because answering needs no secret. The programs of the
 models are given no way to do it: Claude Code gets only tools for files, and Codex only
 answers. But nothing would stop a worker that is taken over, or a program that breaks out
 of its limits, from saying yes, and the record would not show it. It only says that the
-answer came from a page. Until [passkeys](roadmap.md#milestone-5-my-approval-and-landing) prove
-who approved, a yes therefore must not open more than whoever reaches the server has
+answer came from a page. Without a signature, a yes therefore must not open more than whoever reaches the server has
 already. It does not: they can ask for the same changes, with a higher cap, without any
 proposal.
 

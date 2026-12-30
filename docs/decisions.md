@@ -1,0 +1,94 @@
+# What I Decided
+
+The decisions that hold for all work on Denden, newest first in each part. Whoever plans,
+writes, or reviews looks here before asking me. Each entry says what I decided and when, in
+UTC. How it works is in the document that it links to.
+
+- **A newer decision replaces an older one.** The older one is then taken out, and Git keeps it.
+- **What is not here is not decided.** The [roadmap](roadmap.md) is decided as a plan. A new
+  feature is a [proposal](design.md#proposals).
+- **Only what I said goes in,** in a few words that keep its limits. A guess at what I would
+  say is marked as one, under [Not Confirmed](#not-confirmed).
+- **This file is public.** A decision that names private things stays out.
+
+## The Goal
+
+| Decided | On |
+| --- | --- |
+| Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design and invariants in Knowledge, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
+| The proof is a week and at least five releases in which no session does anything for Denden. | 2026-12-29 |
+| Until then, sessions of Claude develop what Denden can't yet. The Codex session that worked beside them hands its work over to them. Codex stays one of Denden's models and a reviewer. | 2026-12-29 |
+| The architecture is a [hierarchy](v2.md#from-knowledge-to-work): policy goes down, and costs, abilities, and results come up. It is adopted now, in small additions to work that has a use already. A rewrite, a split into services, and a general planner wait until Denden is bootstrapped. What then turns out to be worth it, Denden does in small steps. | 2026-12-29 |
+| What each attempt used and led to is measured first, even while the rest is simple, because it cannot be recorded later. What a provider does not report stays unknown. | 2026-12-29 |
+| Five real wishes of mine test the loop before Denden's own queue and Knowledge are built. The [order](roadmap.md#the-order) lists every step. | 2026-12-29 |
+| Upgrades without a stop come after that week. Short stops are fine until then, and a safe way back is always there. | 2026-12-29 |
+| Denden is bootstrapped when it works dependably with me and without a development agent. My requests, judgment, and approvals are part of its normal work, and I may choose all of what it builds. | 2026-12-29 |
+| Bootstrapping comes first, and being able to look inside comes second. | 2026-12-28 |
+| Low cost of models and machines is a main goal, through planning and scaling. | 2026-12-28 |
+
+## How It Is Built
+
+| Decided | On |
+| --- | --- |
+| Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
+| Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
+| The documents are kept up to date with what I decide and suggest. | 2026-12-29 |
+| Knowledge is copied to a private repository, at intervals or when measurements call for it, as work of Denden's own. | 2026-12-29 |
+| Den may pause for a short time in an upgrade, best shown on the page, and without losing what somebody entered. | 2026-12-29 |
+| Workers are small, atomic, and interchangeable. The execution plane and the processor plane stay apart. | 2026-12-29 |
+| When a plan is used up, work falls back to another way instead of stopping. Definitions of tasks and the scheduler hold that logic, and never a worker. | 2026-12-29 |
+| Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and picks Codex as long as it has far more. | 2026-12-29 |
+| Nothing dead is built on the way to the goal, and nothing throwaway. | 2026-12-29 |
+| Knowledge is small pieces with rich links between them, each with versions of its own, such as the parts of a design and each invariant. That allows reuse of what has not changed, and work side by side, such as one reviewer for each invariant. Tasks are built the same way. | 2026-12-29 |
+| All of the project's configuration that is not code should move into Knowledge, so that Denden can act on it. I am open to counterarguments. | 2026-12-29 |
+| Fetching knowledge is one processor, with parameters for what and how much around it. Preparing it for whoever consumes it is another. | 2026-12-28 |
+| Retrospectives at the milestones look for lessons, missing features, and changes to the plan. | 2026-12-28 |
+
+## Who Decides
+
+| Decided | On |
+| --- | --- |
+| A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
+| Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
+| What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
+| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. Not built yet, so [the rules for landing](design.md#landing-ordinary-changes) stay. | 2026-12-29 |
+| What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
+| The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
+| Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
+| What the plan has decided goes ahead. A new feature is proposed to me first. Pull requests are not for me to read. | 2026-12-28 |
+| Merging is a setting of an organization, a project, or a person. In this project Denden may merge. | 2026-12-28 |
+| Nothing new that costs money starts without my yes. | 2026-12-28 |
+
+## What I See
+
+| Decided | On |
+| --- | --- |
+| Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
+| A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
+| Details open on demand instead of filling the page. | 2026-12-28 |
+| The use of a plan is shown as a share of it, and not as money. | 2026-12-28 |
+
+## Not Confirmed
+
+Taken for now, until I say otherwise:
+
+- Until Knowledge has reviews of its own, the files on `main` stay the original of whatever
+  gives or limits rights.
+- Raising a limit on spending, and changing the rules of approval, always reach me.
+- While Claude is out of quota: for a low impact, a second review by Codex. For more, waiting if
+  Claude is back within a few hours, and otherwise asking me.
+- A person is one more way to do a task. The scheduler never loosens what a task needs, and
+  falls back only as the policy says.
+- A task states what it needs, a worker what it offers, and no task names a provider.
+- Which kinds of Knowledge need a person: invariants, and my own decisions.
+
+## Ideas Of Mine
+
+Suggested, and not decided:
+
+- **Documents that follow a schema,** which the check enforces, so that a program can take what
+  changed into Knowledge without a model. For the [pieces of Knowledge](v2.md#pieces-from-documents).
+- **The plan for the reviews made by a program,** if policy and risk lead straight to it.
+- **A file of the design on GitHub that Denden watches,** to keep design and Knowledge the same,
+  if that is not too expensive.
+- **A person's review while a plan is used up,** as a fallback.

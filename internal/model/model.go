@@ -12,6 +12,17 @@ import (
 	"github.com/davecarr1024/denden/internal/work"
 )
 
+// Count reads one optional token count of a provider's answer. One that is
+// absent, or not a count, is not known. It is read apart from the rest, so that
+// an unexpected shape loses the count and not the answer or its cost.
+func Count(raw json.RawMessage) *int64 {
+	var n *int64
+	if json.Unmarshal(raw, &n) != nil || n == nil || *n < 0 {
+		return nil
+	}
+	return n
+}
+
 // Model answers questions with JSON that has a given schema.
 type Model interface {
 	Name() string

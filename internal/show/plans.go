@@ -6,6 +6,7 @@ import (
 	"time"
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/internal/plans/readingage"
 )
 
 // plans are the ones that Denden knows to draw on, each shown also before it has
@@ -33,10 +34,15 @@ func Plans(listed *planv1.ListReadingsResponse) []PlanRow {
 			rows = append(rows, PlanRow{Plan: name, Window: "-", Used: "not known", Stops: "-", Resets: "-", Read: "never"})
 			continue
 		}
+		age := now.Sub(r.ReadAt.AsTime())
+		when := ago(age)
+		if age > readingage.Limit {
+			when += ", too old to choose by"
+		}
 		for _, w := range r.Windows {
 			row := PlanRow{
 				Plan: name, Window: w.Name, Used: fmt.Sprintf("%d%%", w.UsedPercent), Stops: fmt.Sprintf("%d%%", r.StopPercent),
-				Resets: "not known", Read: ago(now.Sub(r.ReadAt.AsTime())),
+				Resets: "not known", Read: when,
 			}
 			if w.ResetsAt != nil {
 				if left := w.ResetsAt.AsTime().Sub(now); left > 0 {

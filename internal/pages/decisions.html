@@ -12,6 +12,16 @@
 {{else}}<p class="none">Nothing yet.</p>{{end}}</section>
 {{end}}
 
+{{define "alerts"}}
+<section id="alerts" aria-labelledby="alerts-title">
+<h2 id="alerts-title">Phone alerts</h2>
+<p role="status" data-state></p>
+<p><button type="button" data-enable hidden>Enable alerts</button> <button type="button" data-disable hidden>Turn off alerts</button> <button type="button" data-test hidden>Send test alert</button></p>
+<noscript><p class="why">Alerts need JavaScript, and so does a yes with your passkey. The list and the other answers work without it.</p></noscript>
+</section>
+<script src="/static/alerts.js" defer></script>
+{{end}}
+
 {{define "facts"}}{{with .GetFacts}}<dl class="facts">{{range .}}<div class="{{gauge .Level}}"><dt>{{text .Label}}</dt><dd>{{text .Value}}{{if .Level}} <i class="gauge" aria-hidden="true"><b></b><b></b><b></b></i>{{end}}</dd></div>{{end}}</dl>{{end}}{{end}}
 
 {{define "decision"}}
@@ -27,11 +37,25 @@
 {{if .Said}}<p class="said">{{text .Said}}</p><p><a href="/for-you">Back to what waits for you</a></p>
 {{else if and .Task.Human (not .Task.Outcome)}}<form method="post" action="/decide">
 <input type="hidden" name="id" value="{{.Task.Id}}">
-<div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}<button name="say" value="more">Tell me more</button><button name="say" value="defer">Not now</button></div>
+{{if .Statement}}<input type="hidden" name="asks" value="owner"><input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
+<p class="why">Only you can say yes, with your <a href="/passkey">passkey</a>.</p>
+<details><summary>What your yes signs</summary><pre id="statement">{{.Statement}}</pre></details>
+{{end}}<div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}{{if not .Statement}}<button name="say" value="more">Tell me more</button>{{end}}<button name="say" value="defer">Not now</button></div>
 <div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="Or say it in your own words"></textarea><button name="say" value="text">Send</button></div>
 <p class="why">What you write can become public on GitHub.</p>
 <div id="send-status" role="status"></div>
 <a id="check-answer" href="{{decisionlink .Task.Id}}" target="_blank" rel="noopener" hidden>Check the decision in a new tab</a>
 </form>{{end}}
+</article>
+{{end}}
+
+{{define "passkey"}}
+<article class="brief">
+<h1>Your passkey</h1>
+<p class="summary">With a passkey, only you can say yes to what is left to a project's owner.</p>
+<p>Make it on the device that you decide on. Your fingerprint, face, or PIN stays there.</p>
+<p><button id="make-passkey">Make a passkey</button></p>
+<p id="passkey-status" role="status"></p>
+<section id="passkey-made" hidden><p>This is its public key, which is no secret. It counts once the project's standards name it.</p><pre id="passkey-key"></pre></section>
 </article>
 {{end}}

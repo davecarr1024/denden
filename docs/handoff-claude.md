@@ -24,9 +24,12 @@ can. Record any intervention against the original request.
    `ask-8168853644` (planning), `ask-8168790681` (evidence) and
    `ask-8169033819` (routing). Resolve old proposals against Dave's current
    direction. Leave owner decisions to Dave. Keep private answers off GitHub.
-4. A 429 during submission leaves acceptance uncertain. Check the original
+4. A failed submission leaves acceptance uncertain. Check the original
    decision in Den before retrying. A successful POST can redirect to a
-   rate-limited page. [#119](https://github.com/davecarr1024/denden/pull/119)
+   page that fails. The lost answer was first put down to a 429. The owner
+   recalls only that Den was unavailable, which
+   [fits an upgrade](roadmap.md#den-stays-reachable). Nothing in Den's server
+   sends a 429. [#119](https://github.com/davecarr1024/denden/pull/119)
    protects drafts in the browser with JavaScript and leaves retry to the
    person. It cannot recover an earlier lost answer.
 
@@ -39,8 +42,8 @@ attempts and reservation costs. A generic 429 alone cannot establish a
 Claude quota window. Existing unclassified waits retain their deadlines.
 
 Upgrade servers before replacement workers and drain old schedulers before
-opting in. This session left the server switch `DENDEN_ROUTE_WRITES=1`
-**off by default** and did not change production settings. Disable routing
+opting in. The server switch `DENDEN_ROUTE_WRITES` was left off, and is on in
+`compose.yaml` since Den ran `da05fe2`. Disable routing
 and drain before reversing the rollout. Follow the [design](design.md).
 Check both registrations while idle. On a bounded request, record the
 original task, both attempts, quota evidence, selected implementation,

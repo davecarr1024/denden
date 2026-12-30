@@ -95,8 +95,8 @@ func TestSettingsChooseHowAWorkerCompares(t *testing.T) {
 					others++
 				}
 			}
-			if slices.Sort(compares); !slices.Equal(compares, want) || others != 7 {
-				t.Errorf("the worker offers %q and %d others, want %q and 7", compares, others, want)
+			if slices.Sort(compares); !slices.Equal(compares, want) || others != 8 {
+				t.Errorf("the worker offers %q and %d others, want %q and 8", compares, others, want)
 			}
 		})
 	}

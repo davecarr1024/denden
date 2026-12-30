@@ -35,6 +35,13 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
+A first head that fails the check is brought up too, if `main` has moved, and checked again
+before a fixer is asked. A request that waited for quota keeps its old base, on which the
+check can fail for a reason that no repair fixes, such as a contract that `main` published
+meanwhile. This is one of the two times. If `main` has not moved or the patch does not fit
+onto it, the head is repaired if another round remains. A failed head has nothing to fall
+back on, so if the new one ends without a value, so does the change.
+
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
 head is not reviewed again. The value of `DevelopChange` holds the last review of the head
@@ -60,20 +67,24 @@ answer.
 
 **Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
 the Codex worker can answer a question with replacement files. It has no
-editing tools. The question includes complete files named by path in the
-request or its permissions, the files of a patch under repair, and
-the agent guide, README, design and roadmap where present. A repair includes the earlier patch, check log and
-findings. At most 32 selected paths fit, and the question and answer each
-have a limit of 256 KiB. A request that names no files and has no earlier
-patch needs an editor with the full repository. Missing or oversized material defers the
-attempt without asking a model. An answer reporting insufficient material also
-defers it, keeping the reported cost. A repair with nothing to fix can return
-the incoming patch.
+editing tools. The question lists the files of the commit, without `gen/`, and includes
+complete those that the request or its permissions name by path, those of a patch under
+repair, and the agent guide, README, decisions, design and roadmap where present. A repair includes
+the earlier patch, check log and findings. At most 32 named files fit, and the question
+and answer each have a limit of 512 KiB. A named file that does not fit defers the
+attempt without asking a model. An answer reporting insufficient material also defers it,
+keeping the reported cost and what the writer said was missing. A repair with nothing to fix can return the incoming patch.
 
-Only existing regular files shown in the question can be replaced. A worker
-writes their contents as data and judges the whole patch by the same rules
-as for Claude, including formatting and generation. It refuses duplicate
-edits and known credential patterns. It never runs the returned code.
+Beside the Go files among them it is given the tests in the same directories, as far as
+they fit and hold nothing like a credential, to read and not to change. It is told which
+were left out. It also gets, as far as they fit, the names that the other Go files of those
+directories declare, so that a new name does not clash with one. That list may be
+incomplete, and GitHub's check still decides.
+
+It can replace the files that the request, its permissions, or the patch name, and add new
+ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
+the whole patch by the same rules as for Claude, including formatting and generation. It
+refuses duplicate edits and known credential patterns. It never runs the returned code.
 
 **A prescribed way is weighed against its purpose.** If the way that a request prescribes
 would not do what the request is for, the writer or fixer is told to choose one that does,
@@ -81,6 +92,12 @@ and to say in its explanation, which the commit and the pull request carry, what
 prescribed, why it does not fit, and what it did instead. A limit that the request sets,
 such as what not to add or change, still binds it: if nothing within the limits would do,
 it is told to change nothing, and say why.
+
+**It looks before it edits.** The writer and the fixer are told to check the tests that
+bear on the change first, and to look for a simpler way to meet the whole request within
+what they may write. One that is blocked is told to name in its explanation the specific
+obstacle and the smallest useful follow-up. That drops no part of the request, and lifts
+no limit or check.
 
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against
@@ -94,8 +111,8 @@ request allows to change. If it names a file that Denden may never write, such a
 the test harness, the writer fails the request before it asks a model, and says which file
 and why.
 
-**Not yet:** the reasons for not following a finding are lost if the fixer changed
-nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+**Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
+blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
 A head that passed waits with them, and cancelling the request gives it up; cancelling only
 the round or the review that waits has it opened.
 

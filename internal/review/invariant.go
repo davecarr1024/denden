@@ -93,9 +93,10 @@ type judgment struct {
 
 func invariantQuestion(rule *reviewv1.ProjectInvariant) string {
 	return "\n\nAlso assess this project invariant for this change: " + rule.Statement + "\n" + rule.Test +
-		" Give pass, fail or unknown. Name one file shown in full after the change, quote the relevant text exactly, " +
-		"and explain how it supports the verdict. If the change has no bearing on the invariant, explain why with evidence. " +
-		"If you cannot tell, give unknown and explain what is missing. Keep reporting all other defects."
+		" Give pass, fail or unknown. Name one file shown in full after the change, quote part of one of its lines " +
+		"character for character, and explain how it supports the verdict. If the change has no bearing on the invariant, " +
+		"such as one of documentation or looks, give pass, quote any line of the file, and explain why. " +
+		"Give unknown only if the change bears on the invariant and you cannot tell, and explain what is missing. Keep reporting all other defects."
 }
 
 func trusted(in *reviewv1.FindProjectDefectsRequest) bool {

@@ -25,6 +25,8 @@ type memory struct {
 	taskv1connect.TaskServiceClient // Any other method fails.
 
 	lease time.Duration
+	// human are the contracts that a person fulfils.
+	human []string
 
 	mu    sync.Mutex
 	trees map[string]*task.Tree
@@ -61,7 +63,7 @@ func (m *memory) apply(ctx context.Context, id string, command task.Command) (*t
 func (m *memory) env() task.Env {
 	return task.Env{
 		Now: time.Now(), Lease: m.lease, MonthlyBudget: math.MaxInt64,
-		Human:    func(string) bool { return false },
+		Human:    func(name string) bool { return slices.Contains(m.human, name) },
 		FindView: func(string, *anypb.Any) *task.View { return nil },
 	}
 }
@@ -99,6 +101,13 @@ func (m *memory) Cancel(ctx context.Context, q *connect.Request[taskv1.CancelReq
 	defer m.mu.Unlock()
 	stored, err := m.apply(ctx, q.Msg.Id, task.Cancel{Task: q.Msg.Id, Reason: q.Msg.Reason})
 	return connect.NewResponse(&taskv1.CancelResponse{Task: stored}), err
+}
+
+func (m *memory) Answer(ctx context.Context, q *connect.Request[taskv1.AnswerRequest]) (*connect.Response[taskv1.AnswerResponse], error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	stored, err := m.apply(ctx, q.Msg.Id, task.Answer{Task: q.Msg.Id, By: q.Msg.By, ContractVersion: q.Msg.ContractVersion, Value: q.Msg.Value})
+	return connect.NewResponse(&taskv1.AnswerResponse{Task: stored}), err
 }
 
 func (m *memory) Claim(ctx context.Context, q *connect.Request[taskv1.ClaimRequest]) (*connect.Response[taskv1.ClaimResponse], error) {

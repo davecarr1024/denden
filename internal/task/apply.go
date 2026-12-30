@@ -246,8 +246,8 @@ func (c Submit) apply(s *step) error {
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
-	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= maxDepth {
-		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, maxDepth)
+	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
+		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
 	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
 	s.tree.tasks[task.Id] = task
@@ -300,6 +300,8 @@ type Claim struct {
 	Offer  *taskv1.Offer
 	// Routed permits the scheduler to try this plan during a plan wait.
 	Routed bool
+	// Why says why the scheduler chose this offer over others, for the history.
+	Why string
 }
 
 // Claimable reports whether an offer may start a task now, and if not, why.
@@ -379,7 +381,11 @@ func (c Claim) apply(s *step) error {
 		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota,
 	}
 	task.Attempts = append(task.Attempts, attempt)
-	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
+	why := c.Why
+	if why != "" {
+		why = " (" + why + ")"
+	}
+	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s%s", attempt.Number, c.Worker, c.Offer.Implementation, why)
 	return nil
 }
 
@@ -681,7 +687,8 @@ func (c ReportUsage) apply(s *step) error {
 	if task == nil || c.Lease.Attempt < 1 || int(c.Lease.Attempt) > len(task.Attempts) {
 		return refuse(NotFound, "no attempt %d of %q", c.Lease.GetAttempt(), c.Lease.GetTask())
 	}
-	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens) < 0 {
+	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens,
+		c.Usage.GetCachedInputTokens(), c.Usage.GetCacheWriteInputTokens(), c.Usage.GetReasoningTokens()) < 0 {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]

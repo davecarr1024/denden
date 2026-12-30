@@ -1,13 +1,50 @@
 {
-  "landing": {
-    "by": "denden",
-    "ordinary": [
-      "docs/developing.md",
-      "docs/watching.md",
-      "internal/develop/",
-      "internal/drift/",
-      "internal/pages/",
-      "internal/show/"
-    ]
-  }
+  "landing": {"by": "denden"},
+  "approval": [
+    {
+      "effect": "no promise to a user is at risk",
+      "step": "rule",
+      "files": [
+        "docs/developing.md",
+        "docs/watching.md",
+        "internal/develop/",
+        "internal/drift/",
+        "internal/pages/",
+        "internal/show/"
+      ]
+    },
+    {
+      "effect": "a promise could be missed, and going back repairs it",
+      "step": "model",
+      "files": [
+        "README.md",
+        "docs/alignment.md",
+        "docs/bootstrap-knowledge.md",
+        "docs/design.md",
+        "docs/hosting.md",
+        "docs/ideas.md",
+        "docs/knowledge-sync.md",
+        "docs/roadmap.md",
+        "docs/v2.md",
+        "internal/build/",
+        "internal/rpcerr/",
+        "internal/strictjson/",
+        "internal/view/"
+      ]
+    },
+    {
+      "effect": "going back does not repair it, or nobody would notice",
+      "step": "stronger model",
+      "files": [
+        "gen/",
+        "internal/knowledge/",
+        "internal/pages/decisions.go",
+        "internal/pages/decisions.html",
+        "internal/pages/pages.html",
+        "internal/pages/static/",
+        "internal/value/",
+        "proto/"
+      ]
+    }
+  ]
 }

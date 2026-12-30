@@ -1,0 +1,50 @@
+// Shows the alerts that this server pushes, and leads from one to its decision.
+// It controls no page, keeps nothing, and answers nothing.
+"use strict";
+
+// What the server makes a reference of. Anything else leads nowhere.
+const reference = /^[A-Z2-7]{26}$/;
+
+self.addEventListener("push", (event) => {
+  let decision, test;
+  try {
+    ({ decision, test } = event.data.json());
+  } catch {
+    // A push must show something all the same.
+  }
+  // Its own tag replaces no decision, and without data a tap leads nowhere.
+  if (test === "alert") {
+    event.waitUntil(self.registration.showNotification("Den test alert — no action needed.", { tag: "den-test", data: {} }));
+    return;
+  }
+  const known = typeof decision === "string" && reference.test(decision);
+  // The same tag replaces a repeat, and keeps decisions apart. Nothing else of
+  // what was sent is shown.
+  event.waitUntil(self.registration.showNotification("Den needs a decision", {
+    tag: known ? `den-decision-${decision}` : "den-decision",
+    data: known ? { decision } : {},
+  }));
+});
+
+// Focuses the tab that shows the decision of a reference, or opens one.
+async function lead(decision) {
+  const way = `/push/decision?ref=${decision}`;
+  const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  if (tabs.length > 0) {
+    try {
+      // Only the headers, to learn where the way ends. No brief is fetched.
+      const answer = await fetch(way, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(3000) });
+      const tab = answer.ok && answer.redirected && tabs.find((one) => one.url === answer.url);
+      if (tab) return await tab.focus();
+    } catch {
+      // Without an answer, or if that tab was just closed, a new one opens.
+    }
+  }
+  return self.clients.openWindow(way);
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const decision = event.notification.data?.decision;
+  if (typeof decision === "string" && reference.test(decision)) event.waitUntil(lead(decision));
+});

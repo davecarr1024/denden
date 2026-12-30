@@ -16,12 +16,15 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
+	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -62,6 +65,10 @@ type team struct {
 	newer func(*changev1.Patch) (*changev1.Patch, error)
 	// land answers for the publisher. By default a person has to land every change.
 	land func(*changev1.LandChangeRequest) (*changev1.Landing, error)
+	// question is what the owner is asked. By default nothing needs the owner.
+	question *decisionv1.ApproveRequest
+	// askAgain says that an approval does not hold on another base.
+	askAgain bool
 	// shown is what the fixer was last told that reviewers found.
 	shown atomic.Pointer[[]*reviewv1.Finding]
 }
@@ -168,6 +175,17 @@ func (s *team) implementations() []work.Implementation {
 			}
 			return work.Return(&changev1.PullRequest{Number: 7, Head: in.Checked.Head})
 		}),
+		work.Implement(publish.AskOwner, "fake", "1", func(_ context.Context, t *work.Task, in *changev1.AskOwnerRequest) (work.Result[*changev1.Asked], error) {
+			if s.question == nil || in.Approved != "" && !s.askAgain {
+				return work.Return(&changev1.Asked{})
+			}
+			if s.question.Brief == nil {
+				return work.Result[*changev1.Asked]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no question"}
+			}
+			question := proto.CloneOf(s.question)
+			question.Subject = publish.Subject(task.Root(t.ID), in.Patch)
+			return work.Return(&changev1.Asked{Question: question})
+		}),
 		work.Implement(publish.LandChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.LandChangeRequest) (work.Result[*changev1.Landing], error) {
 			s.lands.Add(1)
 			if s.land == nil {
@@ -196,7 +214,7 @@ func found(reviewer func(string) ([]*reviewv1.Finding, error), change *reviewv1.
 func simulate(t *testing.T, test func(*testing.T, *worktest.Office)) {
 	t.Helper()
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) { test(t, worktest.Simulated(t, 3*time.Second)) })
+	synctest.Test(t, func(t *testing.T) { test(t, worktest.Simulated(t, 3*time.Second, decision.Approve.Name)) })
 }
 
 func ask(t *testing.T, o *worktest.Office, in *changev1.DevelopChangeRequest) work.Handle[*changev1.Developed] {
@@ -427,9 +445,9 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 1},
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
 		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
-		"a repair before its check":   {&team{good: "c1", newer: moving("c1")}, "c1", first, 2, 1, 1},
+		"a repair before its check":   {&team{good: "c1", newer: moving("", "c1")}, "c1", second, 2, 1, 1},
 		"in no round of its own":      {&team{good: "d1 c4", newer: moving("", "", "", "c4"), review: longer}, "c4", full("b4"), 3, 2, 2},
-		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 1},
+		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("", "c1", "c2", "c3")}, "c3", full("b4"), 2, 1, 1},
 		"but not if that conflicts":   {&team{good: "d2", newer: conflict}, "d2", base, 2, 1, 1},
 		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
 		"and back if that fails":      {&team{good: "d1", newer: moving("c1"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
@@ -462,7 +480,7 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 	// Two rounds, with a review of each and four looks at main submit
 	// this many tasks after the first.
-	const afterFirst = 21
+	const afterFirst = 22
 	for n := range afterFirst {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -558,12 +576,12 @@ func TestTheOpenedHeadIsAskedToBeLandedWithItsReview(t *testing.T) {
 func TestAPullRequestThatCannotBeOpenedFailsTheChange(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		implementations := (&team{good: "d1"}).implementations()
-		broken := work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
+		implementations[len(implementations)-3] = work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			return work.Result[*changev1.PullRequest]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		})
-		o.Worker("w", append(implementations[:len(implementations)-2], broken)...).Start()
-		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil {
-			t.Errorf("it ended with %v, want a failure", got)
+		o.Worker("w", implementations...).Start()
+		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil || !strings.Contains(err.Error(), "refused") {
+			t.Errorf("it ended with %v, %v, want the refusal", got, err)
 		}
 	})
 }

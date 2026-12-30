@@ -43,7 +43,7 @@ var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"text": visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
-	"commit": show.Commit, "models": show.Models, "owner": task.Owner, "key": key,
+	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
 }).ParseFS(source, "*.html"))
 
 // API is what the pages read.
@@ -63,6 +63,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
 	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
+	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))
 	mux.HandleFunc("GET /changes", p.show("page", p.changes))
 	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
