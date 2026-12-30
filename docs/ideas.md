@@ -160,6 +160,10 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 - **Backup as ordinary work,** budgeted, with a stated limit on loss.
 - **Knowledge as readable files in Git,** beyond the shared rules.
 - **Less trusted models** for narrow work, without the system's authority.
+- **Modes for how freely a project's rules may change,** like those for what an agent may do:
+  *locked*, *ask*, *reviewed* and *open*. Each is a named set of defaults for the [standards of
+  approval](design.md#standards-of-approval) and brings no checks of its own. *Not now: with one
+  project, its standards say it already.*
 
 ## Developing With Denden
 
