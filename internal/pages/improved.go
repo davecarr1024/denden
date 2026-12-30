@@ -2,9 +2,7 @@ package pages
 
 import (
 	"cmp"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -14,14 +12,12 @@ import (
 	"github.com/davecarr1024/denden/internal/publish"
 )
 
-const (
-	whoUnknown = "who did it: unknown"
-	whoHelped  = "Denden with help"
-)
-
 type improvement struct {
-	ID, Result, Who string
-	at              time.Time
+	ID, Result string
+	// Landed says that Denden landed it. Otherwise it was left to a person, and
+	// Den does not record whether the person did.
+	Landed bool
+	at     time.Time
 }
 
 type improvedDay struct {
@@ -30,58 +26,31 @@ type improvedDay struct {
 }
 
 type improvements struct {
-	Days          []improvedDay
-	Undated       []improvement
-	RoadmapUnread bool
+	Days    []improvedDay
+	Undated []improvement
 }
 
-// improvedBy uses only evidence already read for the changes and goals.
-func improvedBy(rows []changeRow, byHand map[string]int32) improvements {
-	// A hand landing may have only a PR number. Resolve it to the same
-	// head as another confirmed record before grouping, in either row order.
-	heads := map[int32]string{}
-	for _, row := range rows {
-		n := row.Pull.GetNumber()
-		commit := cmp.Or(row.developed.GetLanding().GetCommit(), row.Pull.GetHead().GetRepository().GetCommit())
-		if n > 0 && commit != "" && strings.EqualFold(row.repository, project.Repository) && (row.Landed != "" || byHand[row.Task.Id] == n) {
-			heads[n] = commit
-		}
-	}
+// improvedBy uses only what was already read for the list of changes.
+func improvedBy(rows []changeRow) improvements {
 	var found []*improvement
-	landed := map[string]*improvement{}
+	pulls := map[int32]*improvement{}
 	for _, row := range rows {
 		n := row.Pull.GetNumber()
-		helped := n > 0 && byHand[row.Task.Id] == n
-		if !strings.EqualFold(row.repository, project.Repository) || row.Landed == "" && !helped {
+		if n <= 0 || !strings.EqualFold(row.repository, project.Repository) {
 			continue
 		}
-		one := improvement{ID: row.Task.Id, Result: row.title, Who: whoUnknown, at: row.landedAt}
-		if one.Result == "" && row.Landed != "" {
-			one.Result = "Landed as " + row.Landed
-		}
-		pr := "#" + strconv.Itoa(int(n))
-		if one.Result == "" {
-			one.Result = "Pull request " + pr + " landed"
-		}
-		if helped {
-			one.Who = whoHelped
-		}
-		key := cmp.Or(heads[n], row.developed.GetLanding().GetCommit(), pr)
-		first := landed[key]
+		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt}
+		first := pulls[n]
 		if first == nil {
-			landed[key], found = &one, append(found, &one)
+			pulls[n], found = &one, append(found, &one)
 			continue
 		}
-		if first.Who == whoHelped {
-			one.Who = whoHelped
-		}
-		if !one.at.IsZero() && (first.at.IsZero() || one.at.Before(first.at)) {
+		if one.Landed && !first.Landed || !one.at.IsZero() && (first.at.IsZero() || one.at.Before(first.at)) {
 			*first = one
 		}
-		first.Who = one.Who
 	}
 	slices.SortStableFunc(found, func(a, b *improvement) int { return b.at.Compare(a.at) })
-	made := improvements{RoadmapUnread: byHand == nil}
+	made := improvements{}
 	for _, one := range found {
 		if one.at.IsZero() {
 			made.Undated = append(made.Undated, *one)
@@ -127,33 +96,4 @@ func landingOf(developed *changev1.Developed, tasks []*taskv1.Task, history []*t
 		}
 	}
 	return title, at
-}
-
-// Match completed steps in the records, not prose about a possible landing.
-var handLandingStep = regexp.MustCompile(`^(Review and landing|Landing)(, merged with (others|#[0-9]+)|, because (publishing|the desk that takes requests|the writer's own code) is closed(, merged with #[0-9]+)?|\. The first that both providers reviewed before it opened)?$`)
-
-func landedByHand(lines []string) map[string]int32 {
-	landed := map[string]int32{}
-	section, _ := roadmapSection(lines, "Moving Development Onto Denden", false)
-	fenced := false
-	for i, line := range section {
-		if fences(line) {
-			fenced = !fenced
-		}
-		if fenced || strings.TrimSpace(line) != "| Asked for | Task | Pull request | Rounds | Steps by hand after the request |" {
-			continue
-		}
-		rows, _ := tableAt(section, i)
-		for _, row := range rows[1:] {
-			if len(row) != 5 || !strings.HasPrefix(row[2], "#") || !handLandingStep.MatchString(row[4]) {
-				continue
-			}
-			number, err := strconv.ParseInt(row[2][1:], 10, 32)
-			if err == nil && number > 0 {
-				landed[strings.Trim(row[1], "`")] = int32(number)
-			}
-		}
-		break
-	}
-	return landed
 }

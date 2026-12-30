@@ -97,7 +97,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		content.Rows = append(content.Rows, row)
 	}
 	content.Goals = p.goals(ctx)
-	content.Improved = improvedBy(content.Rows, content.Goals.ByHand)
+	content.Improved = improvedBy(content.Rows)
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 

@@ -43,9 +43,6 @@ type goalReading struct {
 	Goal     []goalEntry
 	Firm     []goalEntry
 	Run      []goalEntry
-	// ByHand holds the pull requests that the roadmap records as landed by
-	// hand, under the task that asked for them.
-	ByHand map[string]int32
 }
 
 // goalEntry is a paragraph, an item of a list, or a row of a table.
@@ -120,7 +117,7 @@ func readingOf(version *knowledgev1.Version) goalReading {
 		return goalReading{Problem: "docs/roadmap.md is too large to show here."}
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	read := goalReading{ByHand: landedByHand(lines)}
+	read := goalReading{}
 	section := func(name string, whole bool) []goalEntry {
 		found, ok := roadmapSection(lines, name, whole)
 		if !ok {

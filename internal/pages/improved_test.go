@@ -89,21 +89,7 @@ func improvedPart(t *testing.T, scheduler landings) string {
 	return part
 }
 
-const byHandTable = `## Moving Development Onto Denden
-
-   | Asked for | Task | Pull request | Rounds | Steps by hand after the request |
-   | --- | --- | --- | --- | --- |
-   | a | ` + "`helped`" + ` | #3 | 1 | Landing, merged with others |
-   | b | ` + "`hand`" + ` | #4 | 1 | Review and landing |
-   | c | ` + "`bare`" + ` | #5 | 1 | Landing |
-   | d | ` + "`none`" + ` | #7 | 1 | None |
-   | e | ` + "`open`" + ` | #8 | 1 | None |
-   | f | ` + "`wrongpr`" + ` | #99 | 1 | Landing |
-   | g | ` + "`unpublished`" + ` | none | | Landing |
-   | short |
-`
-
-func TestWhatImprovedIsGroupedByDayAndSaysWhoOnlyOnEvidence(t *testing.T) {
+func TestWhatImprovedIsGroupedByDay(t *testing.T) {
 	t.Parallel()
 	midnight := noon.Add(-12 * time.Hour) // 2026-12-27T00:00:00Z
 	s := underWay{}
@@ -114,43 +100,53 @@ func TestWhatImprovedIsGroupedByDayAndSaysWhoOnlyOnEvidence(t *testing.T) {
 	add("again", "Reported later", "c1", 1, noon.Add(-time.Hour))
 	add("after", "Midnight <b>&\u202e", "c1", 1, midnight)
 	add("before", strings.Repeat("é", 101)+"\nsecond line", "c2", 2, midnight.Add(-time.Second))
-	add("beforeagain", "Reported later too", "c2", 2, noon)
-	add("helped", "Helped", "c3", 3, midnight.Add(10*time.Hour))
-	add("hand", "Landed by hand", "", 4, noon)
-	add("none", "Merged by itself", "c7", 7, midnight.Add(-10*time.Hour))
-	add("open", "Still open", "", 8, noon)
+	add("hand", "Handed over", "", 4, noon)
 	withLanding(t, &s, askedOf(t, "someone/else", "elsewhere", "c9", 9), "Another project", "c9", 9, noon)
-	add("helpedtwin", "Helped, reported later", "c3", 3, noon)
-	s.tasks = append(s.tasks,
-		askedOf(t, project.Repository, "bare", "", 5),
-		askedOf(t, project.Repository, "wrongpr", "", 6),
-		askedOf(t, project.Repository, "old", "0123456789abcdef", 10),
-	)
-	part := improvedPart(t, landings{underWay: s, shelf: roadmapOf(t, byHandTable), lists: new(int), histories: new(int)})
-
-	item := func(id, result, who string) string {
-		return fmt.Sprintf(`<li><a href="/task?id=%s">%s</a> — %s</li>`, id, result, who)
+	for i := range 5 {
+		add(fmt.Sprintf("more%d", i), "More", "m", int32(20+i), midnight.Add(-48*time.Hour))
 	}
-	const unknown, help = "who did it: unknown", "Denden with help"
+	s.tasks = append(s.tasks, askedOf(t, project.Repository, "old", "0123456789abcdef", 10), askedOf(t, project.Repository, "none", "", 0))
+	part := improvedPart(t, landings{underWay: s, shelf: roadmapOf(t, ""), lists: new(int), histories: new(int)})
+
+	item := func(id, result, how string) string {
+		return fmt.Sprintf(`<li><a href="/task?id=%s">%s</a>, %s</li>`, id, result, how)
+	}
+	const landed, left = "landed by Denden", "left for a person to land"
 	shows(t, part,
-		"<h3>2026-12-27 UTC</h3>\n<ul>"+item("helped", "Helped", help)+
-			item("after", "Midnight &lt;b&gt;&amp;[U&#43;202E]", unknown)+"</ul>",
-		"<h3>2026-12-26 UTC</h3>\n<ul>"+item("before", strings.Repeat("é", 100)+"…", unknown)+
-			item("none", "Merged by itself", unknown)+"</ul>",
-		"<h3>Confirmed on main, landing day not read</h3>\n<ul>"+item("hand", "Landed by hand", help)+
-			item("bare", "Pull request #5 landed", help)+item("old", "Landed as 0123456789ab", unknown)+"</ul>",
-		"work of sessions alone, may be missing", "not a verified deployment",
+		"<h3>2026-12-27 UTC</h3>\n<ul>"+item("after", "Midnight &lt;b&gt;&amp;[U&#43;202E]", landed)+"</ul>",
+		"<h3>2026-12-26 UTC</h3>\n<ul>"+item("before", strings.Repeat("é", 100)+"…", landed)+"</ul>",
+		"<h3>Without a day</h3>\n<ul>"+item("hand", "Handed over", left)+item("old", "the wish of old", landed)+"</ul>",
+		"not a verified deployment",
 	)
 	if strings.Index(part, "2026-12-27") > strings.Index(part, "2026-12-26") {
 		t.Errorf("the newest day is not first:\n%s", part)
 	}
-	if n := strings.Count(part, "<li>"); n != 7 {
-		t.Errorf("%d changes, want 7, each once:\n%s", n, part)
+	if n := strings.Count(part, "<li>"); n != 9 || strings.Contains(part, "Another project") {
+		t.Errorf("%d changes, want 9 of this project, each once:\n%s", n, part)
 	}
-	for _, not := range []string{"the wish", "Still open", "Another project", "wrongpr", "Denden alone", "a session"} {
-		if strings.Contains(part, not) {
-			t.Errorf("want nothing of %q:\n%s", not, part)
+}
+
+func TestOnlyTheRecordedLandingSuppliesTheTitle(t *testing.T) {
+	t.Parallel()
+	s := underWay{}
+	root := askedOf(t, project.Repository, "job", "c", 4)
+	withLanding(t, &s, root, "Landed title", "c", 4, noon)
+	for i, commit := range []string{"c", "other", "c"} {
+		var extra underWay
+		withLanding(t, &extra, root, "Wrong title", commit, 4, noon.Add(time.Hour))
+		land := extra.tasks[1]
+		land.Id += strings.Repeat("x", i+1)
+		extra.history[0].Task = land.Id
+		if i == 2 {
+			land.State = taskv1.State_STATE_FAILED
 		}
+		s.tasks = append(s.tasks, land)
+		s.history = append(s.history, extra.history...)
+	}
+	part := improvedPart(t, landings{underWay: s, shelf: roadmapOf(t, ""), lists: new(int), histories: new(int)})
+	shows(t, part, "Landed title</a>, landed by Denden")
+	if strings.Count(part, "<li>") != 1 || strings.Contains(part, "Wrong title") {
+		t.Fatal(part)
 	}
 }
 
@@ -174,7 +170,7 @@ func TestWhatImprovedReadsNoMoreThanTheListDoes(t *testing.T) {
 
 func TestNothingImprovedIsSaidSo(t *testing.T) {
 	t.Parallel()
-	s := underWay{tasks: []*taskv1.Task{askedOf(t, project.Repository, "open", "", 1)}}
+	s := underWay{tasks: []*taskv1.Task{askedOf(t, project.Repository, "open", "", 0)}}
 	part := improvedPart(t, landings{underWay: s, shelf: roadmapOf(t, ""), lists: new(int), histories: new(int)})
-	shows(t, part, "No change in this reading is confirmed on main.")
+	shows(t, part, "No change among the latest requests ended with a pull request.")
 }

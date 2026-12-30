@@ -126,29 +126,17 @@ from releases or ended requests.
 
 ## What Improved
 
-Below the goals, *Changes* lists the changes of Denden's own project that are confirmed on
-`main`, by the day in UTC on which the landing was recorded, the newest first. Each is listed
-once, and links to the page of its request. Open and failed requests stay in the list of
-changes only, also if their head passed the check. Landing on `main` is no verified deployment.
+Below the goals, *Changes* lists what Denden wrote for its own project and ended with a pull
+request, by the day in UTC on which Denden landed it, the newest first. Each pull request is
+listed once, under its title if that was read, and links to the page of its request. Open and
+failed requests are in the list of changes only.
 
-- **Confirmed.** The request records the commit that Denden landed, or the roadmap's table of
-  requests, in the edition that [the goals are read from](#how-are-we-doing), records that its
-  pull request was landed by hand.
-- **What is shown.** The title under which the pull request was asked to land. Without it, the
-  commit or the number of the pull request. The wish is not shown as proof of an effect.
-- **Day.** It is that of the task that landed the commit. The page reads it only of the ten
-  requests that ended last, with what it reads for their time and cost, and makes no other
-  call. Other confirmed changes are listed apart, as *landing day not read*. So are those
-  landed by hand, whose day Den does not record.
-- **Denden with help.** The roadmap's table says *Landing* or *Review and landing* under the
-  steps by hand, for that request and pull request.
-- **who did it: unknown.** Everything else. Den records neither who chose or narrowed a
-  request nor that no session helped, so an automatic merge or the owner's approval does not
-  show that Denden did it alone, and a missing task does not show that a session did.
-  For the same reason the page uses neither *Denden alone* nor *a session*.
-- **Coverage.** Only requests among the 200 that changed last are read. A change that was
-  landed by hand and is not in the table, and work that a session did outside Den's records,
-  are missing.
+- **Landed by Denden,** or **left for a person to land.** Den does not record whether the
+  person did, so such a change has no day.
+- **Coverage.** The day and the title are read only of the ten requests that ended last, with
+  what the list reads for their time and cost. Others stand under *Without a day*. Only
+  requests among the 200 that changed last are read, and work that a session did outside
+  Den's records is missing. Landing on `main` is no verified deployment.
 
 ## Phone Alerts
 

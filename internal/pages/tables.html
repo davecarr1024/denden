@@ -27,17 +27,16 @@
 {{define "improved"}}
 <section id="improved">
 <h2>What improved</h2>
-{{if .RoadmapUnread}}<p class="why">The checked roadmap was unavailable. Only task records are shown; hand landings and evidence of help may be missing.</p>{{end}}
 {{range .Days}}<h3>{{.Day}} UTC</h3>
 <ul>{{range .Changes}}{{template "improvement" .}}{{end}}</ul>
-{{end}}{{with .Undated}}<h3>Confirmed on main, landing day not read</h3>
+{{end}}{{with .Undated}}<h3>Without a day</h3>
 <ul>{{range .}}{{template "improvement" .}}{{end}}</ul>
-{{end}}{{if not (or .Days .Undated)}}<p class="none">No change in this reading is confirmed on main.</p>
-{{end}}<p class="why">Only changes among the latest requests that Den's records confirm on main. Changes landed by hand, and work of sessions alone, may be missing. A landing on main is not a verified deployment.</p>
+{{end}}{{if not (or .Days .Undated)}}<p class="none">No change among the latest requests ended with a pull request.</p>
+{{end}}<p class="why">Only what Denden wrote, among the latest requests. The work of sessions alone is missing. A landing on main is not a verified deployment.</p>
 </section>
 {{end}}
 
-{{define "improvement"}}<li><a href="{{link .ID}}">{{text .Result}}</a> — {{.Who}}</li>{{end}}
+{{define "improvement"}}<li><a href="{{link .ID}}">{{text .Result}}</a>, {{if .Landed}}landed by Denden{{else}}left for a person to land{{end}}</li>{{end}}
 
 {{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
 
