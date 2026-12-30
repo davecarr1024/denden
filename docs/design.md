@@ -415,6 +415,11 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   time. Among eligible plans it prefers the lower count, then the one
   heading to have more left, then the smaller reservation, and last the
   configured order.
+- A busy worker makes no offer. So when the plan that asks is heading to run
+  out before its reset, and one with more left has a running task and last
+  offered something that could take this one, the task waits for it, for up to
+  a quarter of an hour from when it became ready. A plan that was refused, or
+  whose worker runs nothing, is not waited for.
 - What a plan is heading to have left comes from its
   [reading](#plan-readings): for each window, the percent of the allowance
   below where Denden stops that will remain when it resets, at its pace so
@@ -584,7 +589,7 @@ default.
 | Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
 | Worker | A secret for its kind | Claim and finish only the tasks of its kind |
-| Reader | Reaches the pages, with another name or none | Read |
+| Reader | Reaches the pages, with another name or none | Read, but not what somebody wrote |
 
 Every act that changes something is recorded with the role and the name. This is the target,
 and the [roadmap](roadmap.md#the-order) has its steps.
@@ -602,6 +607,12 @@ else. It needs no sign-in and no passkey for each request.
   upgrade while nobody is named. A restore does not wait for a name, and says so if nobody can
   act. A version from before the list, as in an old backup, lets everyone with a name act. The
   list stays on the machine, and out of the logs and the backups.
+- **A reader sees what happens, and not what somebody wrote.** Requests, questions, answers,
+  results, reasons, documents, and the names of who acted show as `…`. States, times, costs,
+  and the names of programs, contracts and items stay, and so do IDs, commits and pull requests.
+  So nobody puts anything private into an ID or the name of an item. `internal/authority`
+  takes the texts out of every answer, for the pages and for calls alike. It hides each field
+  that it does not name, so a new one is hidden until somebody decides otherwise.
 - A request at the workers' address can read, and do nothing as a person.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.
@@ -870,9 +881,16 @@ devices use from `public-name` in Den's data directory, and the server accepts i
 follows `main`, [deploying](hosting.md#deployments) its newest commit once that has passed
 `presubmit`.
 
-An upgrade stops Den and backs it up. It rehearses a restore and migration
+An upgrade first holds Den still: the workers stop, and the database is made
+read-only, so that it refuses every write while the server goes on showing what it holds.
+What people send then comes back to them to send again, except a [Stop](#stopping-den), which
+is written all the same, and for which the upgrade gives up. The upgrade backs Den up, and
+rehearses a restore and migration
 in a new volume, checks the old contents and starts the server there before
-switching. A failure before the switch leaves the old volume intact. After
+switching. Only the switch itself leaves Den unreachable. A failure before it leaves the old
+volume intact, and Den takes writes again. A run of `den.sh` that was cut off can leave Den
+read-only: each deployment pass undoes that, the pages say so once it has lasted 20 minutes,
+and the [watcher outside](hosting.md#hear-when-den-is-silent) hears no heartbeat meanwhile. After
 the switch Den may have accepted new work, so going back needs an explicit
 restore. The previous volume survives to the next upgrade. Upgrades must
 descend from the installed commit. Complete or cancel any unfinished work
@@ -922,7 +940,9 @@ and hands off to the last.
    answer's schema lists the material's files, if there are 1 to 250 of them, so
    a model cannot name another one and lose the answer to it. Each finding has a
    rank (blocking, should fix, or minor), a file of the material, and the
-   problem.
+   problem. To cost less, `FindSimplifications` is shown only `AGENTS.md`,
+   `CLAUDE.md`, and the decisions of the rules, and is told which rule files were
+   left out, which its answer's schema does not list unless the change shows them.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 **Project invariants.** For a nonempty change to `davecarr1024/denden`,

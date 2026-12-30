@@ -3,6 +3,7 @@
 package scheduler
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ type Service struct {
 	// monthlyBudget is what all trees together may spend in a calendar month.
 	monthlyBudget int64
 	routes        map[string][]string
+	busyWait      time.Duration
 	standIns      []string
 	disabled      []string
 	paid          []string
@@ -62,12 +64,16 @@ type Options struct {
 	// StandIns are the routed contracts whose first plan does the work unless it is
 	// verifiably used up. Otherwise the plan with the most left goes first.
 	StandIns []string
+	// BusyWait is how long a ready task waits for a busy plan, rather than go to
+	// one that runs out before its reset. Zero means a quarter of an hour.
+	BusyWait time.Duration
 }
 
 // NewService returns a scheduler that stores its tasks through pool.
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
 	return &Service{
-		pool: pool, log: log, lease: options.Lease, human: options.Human,
+		busyWait: cmp.Or(options.BusyWait, busyWait),
+		pool:     pool, log: log, lease: options.Lease, human: options.Human,
 		monthlyBudget: options.MonthlyBudget, routes: options.Routes, standIns: options.StandIns, disabled: options.Disabled, paid: options.Paid,
 	}
 }

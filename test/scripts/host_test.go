@@ -20,6 +20,8 @@ import (
 // in "status". What the file has under "den: " counts as said by den.sh itself, and
 // a line under "child: " as another program's.
 const fakeDen = `#!/usr/bin/env bash
+# A deployment pass first lets Den take writes again, which is kept apart.
+[ "$1" != thaw ] || { echo thaw >>"$DENDEN_HOME_DIR/thaws"; exit 0; }
 echo "$*" >>"$DENDEN_HOME_DIR/asked"
 [ "$1" != backup ] || echo "${DENDEN_HOME_WAIT:-0}" >"$DENDEN_HOME_DIR/waits"
 [ "$1" = up ] || exit 0
@@ -197,6 +199,9 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.expect("up "+after, true)
 	if removed, err := os.ReadFile(filepath.Join(s.dir, "removed")); err != nil || string(removed) != "denden:home-old\ndenden:home-old-claude\n" {
 		t.Errorf("removed %q, %v; want only the image that neither version uses", removed, err)
+	}
+	if thaws, err := os.ReadFile(filepath.Join(s.dir, "thaws")); err != nil || len(thaws) == 0 {
+		t.Errorf("no pass let Den take writes again: %v", err)
 	}
 }
 

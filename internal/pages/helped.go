@@ -16,6 +16,7 @@ import (
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/project"
 )
 
@@ -117,6 +118,9 @@ type helpReason struct {
 
 // helped reads the record. A failure is something to say on the page.
 func (p pages) helped(ctx context.Context, now time.Time) helpBoard {
+	if authority.Reader(ctx) { // Nothing is kept for them, nor from what they get, which lacks its texts.
+		return helpBoard{Problem: "Only who may act here sees the record of who helped."}
+	}
 	ctx, cancel := context.WithTimeout(ctx, helpWait)
 	defer cancel()
 	unreadable := helpBoard{Problem: "Denden cannot read the record of who helped now."}

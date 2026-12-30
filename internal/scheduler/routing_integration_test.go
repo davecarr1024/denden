@@ -16,6 +16,7 @@ import (
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/plans"
+	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -93,6 +94,83 @@ func TestRoutingPrefersThePlanHeadingToHaveMoreLeft(t *testing.T) {
 	keepRecentOffers(t, pool, a.Quota, 1)
 	s.registered("job", b)
 	checkChoice(t, s, "codex-plan was heading to have more left")
+}
+
+// oneBusy leaves "second" ready while the writer of claude-plan is at work on
+// "first". Its last offer is old, as it is then.
+func oneBusy(t *testing.T, wait time.Duration, claudeUsed int32) (server, *pgxpool.Pool) {
+	t.Helper()
+	pool := dbtest.New(t)
+	s := writing(t, pool)
+	s.Service = scheduler.NewService(pool, s.logs.Logger(), scheduler.Options{
+		Lease: lease, Human: func(string) bool { return false }, BusyWait: wait,
+		Routes: map[string][]string{study: {"claude-plan", "codex-plan"}},
+	})
+	a := writer("claude-plan")
+	read := readings(t, pool)
+	read("claude-plan", 100, claudeUsed, time.Hour)
+	read("codex-plan", 80, 70, 6*24*time.Hour)
+	s.registered("", a)
+	s.submit("first", tt.Study("rail").Cap(1000))
+	s.registered("first", a)
+	s.submit("second", tt.Study("road").Cap(1000))
+	if _, err := pool.Exec(t.Context(), "UPDATE implementations SET seen_at='epoch'"); err != nil {
+		t.Fatal(err)
+	}
+	return s, pool
+}
+
+func TestATaskWaitsForABusyPlanRatherThanOneThatRunsOut(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		name    string
+		wait    time.Duration
+		used    int32
+		claimed string
+		why     string
+	}{
+		{"in time", time.Hour, 10, "", ""},
+		{"too long", time.Nanosecond, 10, "second", "claude-plan was busy"},
+		// The busy plan is used up, so it is no better than the one that asks.
+		{"no better", time.Hour, 100, "second", "claude-plan was busy"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			s, _ := oneBusy(t, test.wait, test.used)
+			s.registered(test.claimed, writer("codex-plan"))
+			if test.claimed == "" {
+				return
+			}
+			if got := fmt.Sprint(s.history("second")); !strings.Contains(got, test.why) {
+				t.Errorf("history = %v", got)
+			}
+		})
+	}
+}
+
+func TestAClaimFailsWhenABusyPlanCannotBeRead(t *testing.T) {
+	t.Parallel()
+	for name, damage := range map[string][]string{
+		"the running tasks": {`UPDATE tasks SET record='\xff' WHERE id='first'`},
+		"its last offer":    {`ALTER TABLE implementations ALTER COLUMN cost DROP NOT NULL`, `UPDATE implementations SET cost=NULL`},
+		"the history":       {`UPDATE transitions SET record='\xff' WHERE root='second'`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s, pool := oneBusy(t, time.Hour, 10)
+			for _, statement := range damage {
+				if _, err := pool.Exec(t.Context(), statement); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, err := s.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
+				Worker: "codex", Registrations: []*taskv1.Offer{writer("codex-plan")},
+			}))
+			if connect.CodeOf(err) != connect.CodeUnavailable {
+				t.Errorf("claim: %v", err)
+			}
+		})
+	}
 }
 
 func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {

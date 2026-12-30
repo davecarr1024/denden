@@ -94,7 +94,14 @@ func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 		}
 		others[e.Plan] = other
 	}
-	return why(s.routes[o.Contract], o.Quota, left, others, task.PlanWaits(t), now), nil
+	busy, err := s.busy(ctx, tx, tree, t, o, others, now)
+	if err != nil {
+		return "", err
+	}
+	if err := s.wait(ctx, tx, t, o, left, busy, now); err != nil {
+		return "", err
+	}
+	return why(s.routes[o.Contract], o.Quota, left, others, busy, task.PlanWaits(t), now), nil
 }
 
 type alternative struct {
@@ -104,7 +111,7 @@ type alternative struct {
 }
 
 // why uses only configured plan names and fixed phrases. Histories are public.
-func why(routes []string, chosen string, left map[string]int32, others map[string]alternative, waits map[string]time.Time, now time.Time) string {
+func why(routes []string, chosen string, left map[string]int32, others map[string]alternative, busy map[string]bool, waits map[string]time.Time, now time.Time) string {
 	var said []string
 	more, less := true, false
 	for _, plan := range routes {
@@ -115,6 +122,8 @@ func why(routes []string, chosen string, left map[string]int32, others map[strin
 				said = append(said, plan+" could not take this input")
 			case now.Before(waits[plan]):
 				said = append(said, plan+" was waiting to retry")
+			case busy[plan]:
+				said = append(said, plan+" was busy")
 			case !seen:
 				said = append(said, plan+" had no recent offer")
 			case other.overCap:
@@ -146,16 +155,7 @@ func why(routes []string, chosen string, left map[string]int32, others map[strin
 // If a loses, the second result explains why, except when the comparison
 // of readings already in the history settles it.
 func prefer(t *taskv1.Task, plans []string, left map[string]int32, a, b *taskv1.Offer) (bool, string) {
-	failures := func(plan string) int {
-		n := 0
-		for _, attempt := range t.Attempts {
-			if attempt.Quota == plan && attempt.PlanRetryAt == nil {
-				n++
-			}
-		}
-		return n
-	}
-	if x, y := failures(a.Quota), failures(b.Quota); x != y {
+	if x, y := counted(t, a.Quota), counted(t, b.Quota); x != y {
 		return x < y, "had more attempts counted against it"
 	}
 	if x, y := left[a.Quota], left[b.Quota]; x != y {
