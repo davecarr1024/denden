@@ -95,7 +95,7 @@ func (d Desk) planNext(ctx context.Context) error {
 			last, change = choice, started
 		}
 	}
-	if today >= d.planned.daily || choices >= d.planned.daily+spareChoices {
+	if today >= d.planned.daily {
 		return nil
 	}
 	// An older main may have decided otherwise by now, so its choice is not started.
@@ -107,7 +107,7 @@ func (d Desk) planNext(ctx context.Context) error {
 		return d.startChange(ctx, last.Id+changeEnd, base, choice)
 	}
 	key := choiceName(now)
-	if last.GetId() == key || d.planned.full == key {
+	if last.GetId() == key || choices >= d.planned.daily+spareChoices || d.planned.full == key {
 		return nil
 	}
 	record, waiting, err := d.record(ctx)
