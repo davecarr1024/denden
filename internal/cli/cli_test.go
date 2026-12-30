@@ -133,6 +133,13 @@ func TestAPersonChecksDriftFromStartToEnd(t *testing.T) {
 	c := open(t)
 
 	root := c.drift("dave/record", "dave/planes@"+newest)
+	stored, err := c.server.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: root}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stored.Msg.Task.Origin; got.GetKind() != "cli" || got.GetLink() != "" {
+		t.Errorf("got origin {%v}", got)
+	}
 	expect(t, c.run("tasks"), `^TASK +STATE +CONTRACT +SUBMITTED\n`+root+` +ready +CheckDrift +`+clock+`\n$`)
 	expect(t, c.run("task", root), root+` +ready +- +0 +\$0\.0000\n`, `Counted against the cap: \$0\.0000 of \$0\.0000\.`)
 	if got := c.run("questions"); got != "nothing waits for you\n" {

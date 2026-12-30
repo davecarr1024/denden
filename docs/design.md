@@ -306,6 +306,24 @@ view, if there was one.
   and commands on one tree are serialized by a database lock on its root. Time
   comes from the database clock. Correctness never depends on there being only
   one scheduler process.
+- **Origin.** A root task records where it came from: a kind, of 1 to 20
+  lower-case letters, and a link, which is empty or an https address of at most
+  500 characters. It is set when the task is submitted and never changes. A child
+  has none, and neither has a request that was made before this was recorded, or
+  by an older program. It gives no permission and is no part of the request: the
+  same key and input return the first task, whatever origin is given. A server
+  from before it ignores it in a submission and keeps it in a stored task.
+
+  | What asked | Kind | Link |
+  | --- | --- | --- |
+  | A comment on GitHub | `github` | The comment's web address |
+  | The box of a request, or a button that starts one as the box does | `box` | |
+  | `denden` on the command line | `cli` | |
+  | Denden by itself, such as a check of documents or a card about trouble | `denden` | |
+  | A step of a proposal, whose name leads to the proposal | `proposal` | |
+
+  No page and no answer on GitHub shows it. Whoever
+  [only reads](#who-may-do-what) gets the kind and not the link.
 - **Exclusive questions.** A contract can limit a question to one open task per
   key. Only a worker can submit one, as a child for a person with the whole
   input supplied. Bindings would defer the check until another task finishes.

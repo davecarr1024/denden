@@ -129,6 +129,13 @@ func TestARequestOnAWideWindowWithAndWithoutScripts(t *testing.T) {
 			if sent, made := s.requested.Load(), s.requests(); sent != 1 || made != 2 {
 				t.Errorf("the form was sent %d times, and there are %d requests; want 1, and the job and one more", sent, made)
 			}
+			listed, err := s.tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+			s.must(err)
+			for _, made := range listed.Msg.Tasks {
+				if strings.HasPrefix(made.Id, "wish-") && (made.Origin.GetKind() != "box" || made.Origin.GetLink() != "") {
+					t.Errorf("the request of the box has the origin {%v}", made.Origin)
+				}
+			}
 		})
 	}
 }

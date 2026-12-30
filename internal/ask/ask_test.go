@@ -155,6 +155,9 @@ func TestTheOwnerAsksForAChangeAndHearsHowItEnded(t *testing.T) {
 	if found.Msg.Task.CapMicrodollars != 5e6 {
 		t.Errorf("got cap %d", found.Msg.Task.CapMicrodollars)
 	}
+	if got := found.Msg.Task.Origin; got.GetKind() != "github" || got.GetLink() != "https://github.test/pull/7#issuecomment-1" {
+		t.Errorf("got origin {%v}", got)
+	}
 	o.hub.Comment(7, "/denden task ask-1")
 	expect(t, o.said(2), "denden outcome 3 ", "ask-1  ready", "History:")
 
@@ -386,6 +389,9 @@ func TestAnApprovedProposalIsCarriedOutStepByStep(t *testing.T) {
 	expect(t, asked.Request.Text, "Stop\n\nDo it.", "This was said on approving", "Softly.")
 	if asked.Request.Repository.Commit != o.hub.Base || len(asked.Request.MayChange) != 1 || found.Msg.Task.CapMicrodollars != 12e6 {
 		t.Errorf("asked for %v", found.Msg.Task)
+	}
+	if got := found.Msg.Task.Origin; got.GetKind() != "proposal" || got.GetLink() != "" {
+		t.Errorf("got origin {%v}", got)
 	}
 }
 
