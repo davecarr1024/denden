@@ -83,7 +83,9 @@ is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work)
   and claims taken from them. For Denden it also holds a [snapshot of public
   project documents and a versioned invariant](knowledge-sync.md). Only
   Denden's publisher offers `ReconcileDocuments`. Each task names one commit,
-  checks it against `main` and returns the recorded Knowledge reference.
+  checks it against `main` and returns the recorded Knowledge reference. The
+  publisher also offers `RecordHelp`, which stores
+  [who helped with each change](watching.md#who-helped) that landed.
 
 V1 selects knowledge by explicit refs and simple link lookups. Richer
 composition and automatic expansion wait for real need.
