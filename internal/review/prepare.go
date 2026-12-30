@@ -9,7 +9,6 @@ import (
 
 	"google.golang.org/protobuf/encoding/protojson"
 
-	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/work"
@@ -27,8 +26,6 @@ var generated = regexp.MustCompile(`(?m)^// Code generated .* DO NOT EDIT\.$`)
 
 // Repositories says where the repositories under review are read from.
 type Repositories struct {
-	// Knowledge supplies only the immutable versions chosen by the project.
-	Knowledge knowledgev1connect.KnowledgeServiceClient
 	// Local is for tests only, as in workspace.Source.
 	Local string
 }

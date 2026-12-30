@@ -81,7 +81,7 @@ is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work)
 - A link says which items belong together, not which version was relied on.
 - Repositories stay in Git. Knowledge stores their URL, commit, and the facts
   and claims taken from them. For Denden it also holds a [snapshot of public
-  project documents and a versioned invariant](knowledge-sync.md). Only
+  project documents](knowledge-sync.md). Only
   Denden's publisher offers `ReconcileDocuments`. Each task names one commit,
   checks it against `main` and returns the recorded Knowledge reference. The
   publisher also offers `RecordHelp`, which stores
@@ -955,18 +955,23 @@ and hands off to the last.
    alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
-**Project invariants.** For a nonempty change to `davecarr1024/denden`,
-`ReadInvariant` reads version 1 of
-`project/davecarr1024/denden/invariants/atomic-workers`. The deployed reviewer
-requires that exact definition, even if the proposed change edits the policy or
-Knowledge has a newer version. A missing or mismatched rule stops the review.
-If Knowledge cannot be reached or answers too late, `ReadInvariant` instead
-waits half a minute and reads again, which uses no attempt.
+**Project invariants.** The rules that every change is reviewed against are configuration of
+the project, in `.denden/invariants.json`. A program carries that file from the commit it was
+built from, and does not start if the file does not hold what reviews use. So a proposed
+change never chooses the rule that judges it, and no review runs without its rule. A change of
+the file needs the owner. Each version keeps its words, because records name the version, so
+new words are a new version. Today there is one rule, about workers.
+
+For a nonempty change to `davecarr1024/denden`, `ReadInvariant` returns the version that the
+review asked for. During an upgrade a program may be asked for a later version than it knows.
+Then the review waits until a newer program takes the task, which uses no attempt. For any
+other rule it fails. Nothing here asks Knowledge. The rule is still named like the Knowledge
+item that it once was, so that older reviews count and no contract changed.
 
 `FindProjectDefects` takes the place of `FindDefects` in the same model call.
 It asks whether workers still do one bounded operation each and the execution
 layer records how those operations compose. Its report records the base, head,
-Knowledge reference, verdict and explanation. Run `denden task ID/defects`
+the rule and its version, verdict and explanation. Run `denden task ID/defects`
 with the review task ID to see the report. A pass or fail needs a literal
 quotation from a file shown at the head. The reviewer is told to pass a change
 that has no bearing on the invariant. This checks the citation, but the

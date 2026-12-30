@@ -111,7 +111,7 @@ updates Knowledge or verifies the behavior described by a claim.
       "rule": {"item": "project/davecarr1024/denden/invariants/atomic-workers", "version": 1},
       "claim": "Workers perform bounded operations. Tasks record orchestration, retries and handoffs.",
       "requires": ["plan-selection"],
-      "watch": ["internal/project/project.go", "internal/review/invariant.go"],
+      "watch": [".denden/invariants.json", "internal/review/invariant.go"],
       "gap": "Repeat a handoff and a failure with a second implementation. Inspect both task histories."
     },
     "same-head": {
