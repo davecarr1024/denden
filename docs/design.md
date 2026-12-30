@@ -4,6 +4,7 @@ This describes what runs. What is planned is in the [roadmap](roadmap.md), and h
 should work in the [proposal](v2.md). The [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
 uses some [older names](#names).
 
+<a name="core-question"></a>
 ## Core Question
 
 Can AI-assisted work run as durable, typed tasks, where any implementation of a
@@ -19,6 +20,7 @@ people. Denden's own ground is interchangeable implementations behind one contra
 cost and cause recorded on every attempt. What decides what to run is a program with
 plain rules. Intelligence belongs in the work, not in the scheduler.
 
+<a name="names"></a>
 ## Names
 
 | Name | Meaning | Replaces |
@@ -46,6 +48,7 @@ plain rules. Intelligence belongs in the work, not in the scheduler.
 "Context" is avoided because Go uses `context.Context` everywhere. "Event" is
 kept for triggers from outside, which come later.
 
+<a name="layers"></a>
 ## Layers
 
 Denden is built from the bottom up. Each layer uses only those below it and is
@@ -68,6 +71,7 @@ passes a question with an answer schema and records reported usage.
 The distinction between required work and the attempt that performs it
 is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work).
 
+<a name="knowledge"></a>
 ## Knowledge
 
 - An item keeps its identity while its versions accumulate. Old versions are
@@ -90,6 +94,7 @@ is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work)
 V1 selects knowledge by explicit refs and simple link lookups. Richer
 composition and automatic expansion wait for real need.
 
+<a name="views"></a>
 ## Views
 
 A view answers: has this contract already been fulfilled for these inputs?
@@ -116,6 +121,7 @@ A view answers: has this contract already been fulfilled for these inputs?
 Programs can also call `view.Get` in process. The scheduler uses the same
 stored views. Two unfinished tasks can still do the same work.
 
+<a name="the-contract-rule"></a>
 ## The Contract Rule
 
 This is the hard requirement that everything else must fit:
@@ -151,6 +157,7 @@ The shared failure reasons are: invalid input, insufficient information, not
 possible, not permitted, budget exhausted, attempts exhausted, dependency
 failed, and cancelled. Each carries a readable explanation and its cause.
 
+<a name="tasks-children"></a>
 ## Tasks: Children
 
 A task can ask the scheduler for other work and use its outcome.
@@ -184,6 +191,7 @@ code around it. The scheduler needs no knowledge of those patterns.
   lease. The SDK releases the worker's execution slot meanwhile, so waiting
   parents cannot starve their children.
 
+<a name="tasks-handoff"></a>
 ## Tasks: Handoff
 
 A handoff finishes a task's own work by passing the obligation to one of its
@@ -215,6 +223,7 @@ produces something else needs a final task that converts it.
 A handoff is therefore how a task waits without staying alive. It suits long
 waits, especially for humans; `Await` suits short ones.
 
+<a name="tasks-structure-without-deadlock"></a>
 ## Tasks: Structure Without Deadlock
 
 - Every task except a root has one owner: the task that submitted it.
@@ -228,6 +237,7 @@ cannot be built. Unrelated tasks share finished work through views.
 When a task reaches a final state, its unfinished descendants are cancelled.
 `HandedOff` is not final, so the child and its dependencies keep running.
 
+<a name="tasks-states"></a>
 ## Tasks: States
 
 | From | Event | To |
@@ -286,6 +296,7 @@ These guarantees hold once no older scheduler is running, and Den's upgrade
 stops the servers first. The transition that makes a task Ready names a retired
 view, if there was one.
 
+<a name="tasks-execution-rules"></a>
 ## Tasks: Execution Rules
 
 - **Transitions are pure.** One function, `Apply(state, command, now)`, decides
@@ -388,6 +399,7 @@ view, if there was one.
   worker still has to confine the editor to its directory and end every process
   it leaves.
 
+<a name="choosing-an-implementation"></a>
 ### Choosing An Implementation
 
 Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
@@ -462,6 +474,7 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   [landing rules](#landing-ordinary-changes), where
   [Codex may stand in for Claude](#a-second-opinion-while-a-plan-is-used-up) on an ordinary one.
 
+<a name="preparing-material"></a>
 ## Preparing Material
 
 A task that thinks needs the right material, in a form that suits whoever does it. That is
@@ -485,6 +498,7 @@ files. `BriefProposal` prepares a proposal for a person. What a model is told is
 together inside the task that asks it, as in reviews and developing. Gathering from
 knowledge by its links, to a depth that the input gives, is not built.
 
+<a name="services"></a>
 ## Services
 
 Docker Compose runs the following parts locally.
@@ -503,6 +517,7 @@ if the build did not name one. It needs no server and no settings.
 Configuration chooses which implementation of a contract each worker offers.
 For [registered writes](#choosing-an-implementation) the scheduler chooses among plans.
 
+<a name="restart-and-recovery"></a>
 ### Restart And Recovery
 
 The following rules let workers and servers come and go.
@@ -525,11 +540,13 @@ The following rules let workers and servers come and go.
 - **Schema changes are a separate step**, not a side effect of starting a
   scheduler.
 
+<a name="task-api"></a>
 ### Task API
 
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
+<a name="the-workers-secrets"></a>
 ### The Workers' Secrets
 
 The server has one secret, `DENDEN_WORKER_SECRET`, and does not start without it. **Each kind
@@ -578,6 +595,7 @@ for development.
 Old and new workers do not mix here: a server that knows the secret refuses a worker that
 does not, which then does nothing. `den.sh` never runs two versions at once.
 
+<a name="who-may-do-what"></a>
 ### Who May Do What
 
 I asked on 2026-12-30 for discipline about roles and security. So being on Den's network is
@@ -630,6 +648,7 @@ twice. If writing fails, the act holds and the log says so. If the server is kil
 between, the act holds without a name. The names stay out of the records of tasks, which can
 become public.
 
+<a name="stopping-den"></a>
 ## Stopping Den
 
 The owner can stop Den from its **Stop** page, such as on a phone, and start it again
@@ -658,6 +677,7 @@ is signed names one stop, by its number and time, so a start that is sent again,
 comes after another stop, does nothing. Whoever runs the server can do without the passkey,
 with `scripts/den.sh start-again` on its machine, and the record says so.
 
+<a name="noticing-trouble"></a>
 ## Noticing Trouble
 
 Every minute each server looks at the tasks for states that are wrong. Its
@@ -698,6 +718,7 @@ A case starts no work by itself. A server that hangs cannot report itself, so af
 look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
 is alive. Only the copy that is relied on does.
 
+<a name="testing"></a>
 ## Testing
 
 Tests are part of the product, not a check on it.
@@ -717,6 +738,7 @@ Tests are part of the product, not a check on it.
 - **Model implementations** are tested with recorded responses. Ordinary checks
   never spend money or call a model.
 
+<a name="watching"></a>
 ## Watching
 
 The pages of Den and what they show have [a document of their own](watching.md). What
@@ -732,6 +754,7 @@ keeps them safe is a rule, and stays here:
 - Pages escape text from outside, show its control characters, cannot be framed, and load
   nothing from elsewhere.
 
+<a name="alerts"></a>
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
@@ -827,6 +850,7 @@ beside the same secret goes on as before, but may send again what was accepted a
 backup, and may bring back a subscription that was removed since. Elsewhere, with another
 secret, every browser enrols again.
 
+<a name="plan-readings"></a>
 ## Plan Readings
 
 Denden keeps the latest reading of each subscription plan: for each of its
@@ -849,6 +873,7 @@ A plan that was never read is *not known*, and so is a window that has reset sin
 it was read. Denden stops asking Claude only when the plan refuses, at 100%,
 because that plan is for Denden alone.
 
+<a name="den-and-backup"></a>
 ## Den And Backup
 
 [Den](../README.md#den), originally Home, runs apart from development copies.
@@ -905,6 +930,7 @@ only adds: tables, columns that may be left out when a row is written, and index
 refuse nothing. A test holds every new migration to this. A change that must do otherwise
 says so in that test, and Den has to be stopped for it.
 
+<a name="pull-requests"></a>
 ## Pull Requests
 
 [Delivery](../AGENTS.md#delivery) has the rules for people and agents. This is what the
@@ -923,12 +949,14 @@ scripts do for them:
   [not yet](roadmap.md#milestone-0-watch-it-run) refuse one without a pull request, and
   the pull request can still change between the last look and the push.
 
+<a name="developing-a-change"></a>
 ## Developing A Change
 
 How a request becomes a pull request, in rounds of writing, checking, and reviewing, has
 [a document of its own](developing.md). What follows here is what it relies on: the reviews,
 publishing, and landing.
 
+<a name="reviews"></a>
 ## Reviews
 
 `ReviewChange` reviews the commits from a base to a head of a public GitHub
@@ -999,6 +1027,7 @@ missing. `denden review` asks for no second opinion.
 
 No known cases yet show what such reviews find or miss.
 
+<a name="a-second-opinion-while-a-plan-is-used-up"></a>
 #### A Second Opinion While A Plan Is Used Up
 
 An ordinary change shall not wait for hours because one plan is used up. So a second review
@@ -1023,6 +1052,7 @@ scheduler wrote on the attempt. The pull request names both reviews and says whi
 a change can land without another provider having seen it. Nothing stands in for the first
 review, which waits for its own provider.
 
+<a name="publishing"></a>
 ## Publishing
 
 A publisher is a worker of its own, started with `denden publisher`. It alone holds
@@ -1058,6 +1088,7 @@ published, look like a key or token. It pushes
 and opens nothing until a ruleset restricts updates of `main`, but it cannot see
 who may bypass that rule. Check branches are kept.
 
+<a name="landing-ordinary-changes"></a>
 ### Landing Ordinary Changes
 
 `NextStep` asks `LandChange` to land the pull request that it opened. That happens only if
@@ -1090,6 +1121,7 @@ If something does not hold, the value lists every reason, and the pull request s
 for a person. A failure of `LandChange` does the same. If the file says `person`, that is
 one of the reasons, so the others show what Denden would have done.
 
+<a name="standards-of-approval"></a>
 #### Standards Of Approval
 
 A project says in `.denden/project.json` who has to approve what. Each policy names an
@@ -1119,6 +1151,7 @@ a rule all the same: they describe what is built and may change with it.
 **The rule and the owner are built.** What needs a step in between waits as an open pull
 request, and the reasons name the step and the effect. A model's step is on trial.
 
+<a name="a-models-opinion-on-landing"></a>
 #### A Model's Opinion On Landing
 
 If a change needs a model or a stronger model, and nothing else is in its way, a model says
@@ -1151,6 +1184,7 @@ The pull request does not check which findings and reasons the judge was shown.
 A repair that changes nothing loses the judgment of the head it started from. And a head that
 could not be brought up to a `main` that moved is judged all the same.
 
+<a name="the-owners-approval"></a>
 #### The Owner's Approval
 
 Some changes only the project's owner may approve. `NextStep` gives a head that passed the
@@ -1235,6 +1269,7 @@ check, if its key were stolen.
 **Not yet:** a setting of an organization or of a person. And a change that does not fit
 onto a moved `main` is left to a person, instead of being given to the fixer.
 
+<a name="asking-on-github"></a>
 ### Asking On GitHub
 
 The publisher also takes requests from comments on pull requests, so that work can
@@ -1310,6 +1345,7 @@ account. If an answer comes back under another account, the publisher takes no m
 requests, because it would repeat itself. When GitHub or the server does not answer, it
 looks again. An answer can appear twice if GitHub shows the first one late.
 
+<a name="proposals"></a>
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
@@ -1346,6 +1382,7 @@ once more. The publisher looks at the 200 requests that
 changed last. An approval that waits behind that many for a person to land something would
 be forgotten.
 
+<a name="decisions"></a>
 ### Decisions
 
 `Decide` takes a brief and returns the response: one of its options, putting it off, asking
@@ -1373,6 +1410,7 @@ ask for the same changes, with a higher cap, without a proposal, so a yes withou
 signature opens nothing more. The answer in the task says only that it came from a page. Who
 gave it is in the record of what people did.
 
+<a name="first-model-provider"></a>
 ## First Model Provider
 
 The first model implementation runs the unmodified Claude Code program under
