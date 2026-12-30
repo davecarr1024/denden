@@ -229,6 +229,10 @@ func TestAnUnreadableHistoryHidesNothing(t *testing.T) {
 	if got := look(2 * time.Minute); len(got) != 2 {
 		t.Fatal(got)
 	}
+	// Not past the day after it was found.
+	if got := look(25 * time.Hour); len(got) != 0 {
+		t.Fatal(got)
+	}
 }
 
 func TestACaseThatWasGoneForLongIsNamedAnew(t *testing.T) {

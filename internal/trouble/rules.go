@@ -161,14 +161,17 @@ func stuck(t *taskv1.Task, now time.Time) Case {
 		c.Key = "stuck|cap|" + task.Root(t.Id)
 		c.Title = fmt.Sprintf("Request %s is held by its cap", task.Root(t.Id))
 		c.Phone = owners(t.Id)
+	// A refused sign-in can be a routed task's plan wait too, and only the owner
+	// repairs it, so it is looked at first.
+	case t.NotBefore != nil && t.NotBefore.AsTime().After(now) && strings.Contains(t.WaitingFor, "login works"):
+		why := cause(t.WaitingFor)
+		c.Key, c.Title, c.Phone = "stuck|wait|"+why, "Work is postponed because of "+why, true
 	case task.PlanWindow(t):
 		plan := t.Attempts[len(t.Attempts)-1].Quota
 		c.Key, c.Title = "stuck|plan|"+plan, "Work waits for the plan "+plan
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(now):
 		why := cause(t.WaitingFor)
-		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why
-		// Only a sign-in is theirs to repair. Limits and other services pass.
-		c.Phone = strings.Contains(t.WaitingFor, "login works")
+		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why // Limits and other services pass.
 	default:
 		c.Key, c.Title, c.Phone = untaken+t.Contract, "No worker takes "+t.Contract, true
 	}

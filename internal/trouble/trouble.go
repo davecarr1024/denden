@@ -84,7 +84,8 @@ func (s *Service) Look(ctx context.Context) error {
 	} {
 		listed, err := s.tasks.List(ctx, connect.NewRequest(which))
 		if err != nil {
-			return fmt.Errorf("list tasks: %w", err)
+			// Only the code: the error can hold the server's address, and it is logged.
+			return fmt.Errorf("list tasks: %s", connect.CodeOf(err))
 		}
 		if now.IsZero() {
 			now = listed.Msg.ReadAt.AsTime() // Waiting is counted to the first of the reads.
@@ -147,7 +148,8 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, now tim
 	// A case that cannot be checked is not one that went away.
 	for _, root := range unread {
 		if _, err := tx.Exec(ctx, `UPDATE troubles SET seen_at = $2 WHERE key = $1
-			AND seen_at = (SELECT at FROM trouble_looks) AND seen_at <= $2`, "ended|"+root, now); err != nil {
+			AND seen_at = (SELECT at FROM trouble_looks) AND seen_at <= $2 AND found_at > $3`,
+			"ended|"+root, now, now.Add(-recent)); err != nil {
 			return fmt.Errorf("keep an unread case: %w", err)
 		}
 	}

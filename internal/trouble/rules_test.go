@@ -169,6 +169,9 @@ func TestOnlyWhatTheOwnerCanActOnIsForTheirPhone(t *testing.T) {
 	plan.NotBefore = ago(-time.Hour)
 	plan.Attempts = []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, Quota: "claude",
 		PlanRetryAt: ago(-time.Hour), EndedAt: ago(time.Minute)}}
+	// As the scheduler leaves a routed task whose sign-in was refused.
+	login.Attempts = []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, Quota: "claude",
+		PlanRetryAt: ago(-time.Minute), EndedAt: ago(time.Minute)}}
 	tasks := []*taskv1.Task{month, mine, theirs, login, limit, plan, ready("ask-7"),
 		failed("wish-8", "broke", time.Hour), failed("ask-9", "broke", time.Hour), failed("ask-9-step-1", "gave up", time.Hour)}
 	var told []string
