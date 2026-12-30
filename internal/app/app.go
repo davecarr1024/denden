@@ -255,7 +255,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	// What people send while an update holds Den still comes back to them.
 	held := func(h http.Handler, subject string) http.Handler {
-		return unlessUpdating(tasks.Updating, authority.People(h, subject, acts.Record))
+		// Whoever may not act is refused before anything they sent is shown back.
+		return authority.People(unlessUpdating(tasks.Updating, h), subject, acts.Record)
 	}
 	server.Handle("POST "+decision.Path, held(decision.Handler(tasks, log), "id"))
 	server.Handle("POST "+propose.WishPath, held(propose.WishHandler(tasks, build.Commit(), log), "key"))

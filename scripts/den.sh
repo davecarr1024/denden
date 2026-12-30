@@ -522,8 +522,8 @@ replace() {
     # A restart of Docker starts a stopped server again, and it may have accepted
     # something. So it goes for good, and then nothing may have changed. Without
     # containers, a restart of the machine cannot bring back the old Den either.
-    # shellcheck disable=SC2086 # One argument for each service.
     say "switching Den over"
+    # shellcheck disable=SC2086 # One argument for each service.
     quietly home --profile '*' rm --stop --force $users
     # With the server gone, nothing is left to write, and the volume that is kept
     # must not stay as it is.

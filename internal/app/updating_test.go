@@ -17,10 +17,12 @@ func TestWhatIsSentDuringAnUpdateComesBack(t *testing.T) {
 	var failure error
 	handler := unlessUpdating(func(context.Context) (bool, time.Time, error) { return held, time.Time{}, failure },
 		next)
+	from := "same-origin"
 	send := func(method, body string) *httptest.ResponseRecorder {
 		got := httptest.NewRecorder()
 		r := httptest.NewRequest(method, "/wish", strings.NewReader(body))
 		r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		r.Header.Set("Sec-Fetch-Site", from)
 		handler.ServeHTTP(got, r)
 		return got
 	}
@@ -41,5 +43,19 @@ func TestWhatIsSentDuringAnUpdateComesBack(t *testing.T) {
 	}
 	if got := send(http.MethodPost, "wish="+strings.Repeat("a", 70<<10)); got.Code != http.StatusServiceUnavailable || taken != 3 {
 		t.Fatal(got.Code)
+	}
+	for body, button := range map[string]string{
+		"choice=no":         "Send again: no<",
+		"say=defer":         "Send again: Not now<",
+		"say=text&text=why": "Send again<",
+	} {
+		if page := send(http.MethodPost, body).Body.String(); !strings.Contains(page, button) {
+			t.Error(body, page)
+		}
+	}
+	// What another site's page sent is not made into a form of Den's own.
+	from, taken = "cross-site", 0
+	if got := send(http.MethodPost, "wish=theirs"); taken != 1 || strings.Contains(got.Body.String(), "theirs") {
+		t.Fatal(taken, got.Body.String())
 	}
 }

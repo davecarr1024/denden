@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
@@ -24,7 +25,7 @@ import (
 func TestDenIsReadAndStoppedDuringAnUpdate(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.New(t)
-	server := servertest.Start(t, dbtest.URL(pool))
+	server := servertest.Start(t, dbtest.URL(pool), map[string]string{config.PublicName: "den.example.ts.net", config.PeopleAddr: "localhost:0", config.People: "ann@example.com"})
 	server.WaitReady()
 	freeze := func(since time.Time) {
 		t.Helper()
@@ -49,20 +50,22 @@ func TestDenIsReadAndStoppedDuringAnUpdate(t *testing.T) {
 		}
 		// The server meets each ended connection once, and then has new ones.
 		eventually.Within(t, 10*time.Second, "the server reads again", func() error {
-			if code, _ := servertest.Get(t, server.URL+"/overview"); code != http.StatusOK {
+			if code, _ := servertest.Get(t, server.Entrance+"/overview"); code != http.StatusOK {
 				return fmt.Errorf("the overview gave %d", code)
 			}
 			return nil
 		})
 	}
+	who := "ann@example.com"
 	post := func(path, form string) (int, string) {
 		t.Helper()
-		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+path, strings.NewReader(form))
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.Entrance+path, strings.NewReader(form))
 		if err != nil {
 			t.Fatal(err)
 		}
 		request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		request.Header.Set("Sec-Fetch-Site", "same-origin")
+		request.Header.Set("Tailscale-User-Login", who)
 		response, err := (&http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}).Do(request)
 		if err != nil {
 			t.Fatal(err)
@@ -77,25 +80,30 @@ func TestDenIsReadAndStoppedDuringAnUpdate(t *testing.T) {
 
 	freeze(time.Now())
 	for _, path := range []string{"/", "/overview", "/for-you", "/changes", "/trouble", "/tasks", stop.Path} {
-		if code, page := servertest.Get(t, server.URL+path); code != http.StatusOK || !strings.Contains(page, "Den is updating") {
+		if code, page := servertest.Get(t, server.Entrance+path); code != http.StatusOK || !strings.Contains(page, "Den is updating") {
 			t.Errorf("%s gave %d, or does not say that Den is updating", path, code)
 		}
 	}
 	if code, page := post("/wish", "key=wish-x&wish=Keep+this"); code != http.StatusServiceUnavailable || !strings.Contains(page, ">Keep this</textarea>") {
 		t.Errorf("a request during an update gave %d: %s", code, page)
 	}
+	who = "eve@example.com"
+	if code, page := post("/wish", "key=wish-y&wish=Mine"); code != http.StatusForbidden || strings.Contains(page, "Mine") {
+		t.Errorf("a request of somebody who may not act gave %d: %s", code, page)
+	}
+	who = "ann@example.com"
 	if code, _ := post(trouble.CardPath, "key=card-x"); code != http.StatusServiceUnavailable {
 		t.Errorf("a press for a card during an update gave %d", code)
 	}
 	if code, page := post(stop.Path, "to=stop"); code != http.StatusSeeOther {
 		t.Errorf("a stop during an update gave %d: %s", code, page)
 	}
-	if _, stopped := servertest.Get(t, server.URL+stop.StatePath); stopped != "true" {
+	if _, stopped := servertest.Get(t, server.Entrance+stop.StatePath); stopped != "true" {
 		t.Errorf("Den is stopped = %q", stopped)
 	}
 
 	freeze(time.Now().Add(-time.Hour))
-	if _, page := servertest.Get(t, server.URL+"/overview"); !strings.Contains(page, "longer than an update should") {
+	if _, page := servertest.Get(t, server.Entrance+"/overview"); !strings.Contains(page, "longer than an update should") {
 		t.Error("an update that never ended is not said")
 	}
 }
