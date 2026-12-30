@@ -13,9 +13,17 @@ The first real use is finding status drift. A check compares a written record
 of projects with their public repositories at pinned commits. I decide which
 differences matter. [Den](#den) shows that work as it happens.
 
-**Status:** version 1 works. Version 2 has begun: Denden is to show its work as a
-[living world](docs/v2.md#the-world-view), and to
-[develop itself](docs/roadmap.md#the-goal).
+**Version 2 is under way.** Denden can already [write, check and
+repair changes](docs/developing.md) and [land ordinary ones](docs/design.md#landing-ordinary-changes).
+The next test is a [repeatable development loop](docs/roadmap.md#a-repeatable-development-loop)
+under human direction. [Bootstrap](docs/roadmap.md#days-without-a-session) also
+requires sustained work and recovery without a development session.
+
+The [proposed architecture](docs/v2.md#from-knowledge-to-work) lets each
+part find cheaper or faster ways to do its job. Policy goes down. Offers
+and measured outcomes come back up. Start by asking why a writer got
+stuck and what the whole repair cost. The [world view](docs/v2.md#the-world-view)
+should let me trace that choice from a request to the resources it used.
 
 ## Run It
 
@@ -62,6 +70,8 @@ scripts/den.sh login claude     # let Den write changes with your Claude plan
 scripts/den.sh logout claude    # stop that, and forget the login
 scripts/den.sh login codex      # let Den review changes with your ChatGPT plan
 scripts/den.sh budget DOLLARS   # what Den may spend in a month, plans aside
+scripts/den.sh people NAMES     # who may act on its pages, if it is on a network
+scripts/den.sh stop             # let no work start, without the pages
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless
@@ -159,10 +169,13 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Design](docs/design.md) | What runs today: names, rules, and why. |
 | [Hosting](docs/hosting.md) | How to run Den on a server that only you reach. |
 | [Roadmap](docs/roadmap.md) | The one plan: what comes next, in which order, and its proof. |
+| [Decisions](docs/decisions.md) | What I decided that holds for all work. |
 | [Bootstrap review](docs/alignment.md) | Evidence, dependencies and incremental planning. |
-| [Claude handoff](docs/handoff-claude.md) | December 28, 2026 rollout checks and remaining work. |
-| [Proposal](docs/v2.md) | How the planned parts should work and look. |
+| [Where things stand](docs/standing.md) | Start here to go on: the state of each piece of work, and what waits for me. |
+| [Design reviews](docs/design-reviews.md) | What the daily look at the whole found, and what Denden needs to do it itself. |
+| [Proposed design](docs/v2.md) | Who makes each decision, how to compare execution plans and what a change must prove. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
+| [The world view](docs/world.md) | Its direction: how it is used, its principles, and its order of work. |
 | [Ideas](docs/ideas.md) | Everything further away, and what was decided about it. |
 | [V1 retrospective](docs/retrospective-v1.md) | What building v1 showed. |
 | [Live world retrospective](docs/retrospective-live-world.md) | What building the map and moving to the cloud showed. |

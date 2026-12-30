@@ -1,6 +1,7 @@
 package scripts_test
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -229,6 +230,52 @@ func TestHostWaitsToBackUp(t *testing.T) {
 	}
 	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n" {
 		t.Errorf("the backup waits %q, %v; want an hour", waits, err)
+	}
+}
+
+// A day of many deployments must not push out the backups of earlier days.
+func TestHostKeepsABackupOfEarlierDays(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	var want []string
+	add := func(name string, stays bool) {
+		s.write(filepath.Join(s.dir, "backups", name, "database"), "")
+		if stays {
+			want = append(want, name)
+		}
+	}
+	// Of 16 days, each with an earlier and a last backup, the newest 14 keep their
+	// last one. The oldest of all stays, because Den may have to go back to it.
+	add("20261201T010000Z-back", true)
+	add("20261201T020000Z-old", false)
+	add("20261202T020000Z-old", false)
+	for day := 3; day <= 16; day++ {
+		add(fmt.Sprintf("202612%02dT010000Z-early", day), false)
+		add(fmt.Sprintf("202612%02dT020000Z-last", day), true)
+	}
+	// Then one day with many, of which the newest 10 stay.
+	for minute := range 30 {
+		add(fmt.Sprintf("20261216T03%02d00Z-deploy", minute), minute >= 20)
+	}
+	// The last backup of that day is now one of those.
+	want = slices.DeleteFunc(want, func(name string) bool { return name == "20261216T020000Z-last" })
+	s.write(filepath.Join(s.dir, "back"), filepath.Join(s.dir, "backups", "20261201T010000Z-back")+"\n")
+
+	if _, ok := s.run("nightly"); !ok {
+		t.Fatal("nightly failed")
+	}
+
+	entries, err := os.ReadDir(filepath.Join(s.dir, "backups"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	for _, entry := range entries {
+		left = append(left, entry.Name())
+	}
+	slices.Sort(want)
+	if !slices.Equal(left, want) {
+		t.Errorf("left %q, want %q", left, want)
 	}
 }
 

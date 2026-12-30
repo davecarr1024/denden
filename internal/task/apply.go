@@ -47,12 +47,73 @@ func (s *step) forgetPrices() {
 		if price > 0 && (task.State != taskv1.State_STATE_READY || price <= s.tree.Left()) {
 			task.UnaffordableMicrodollars = 0
 		}
+		// Such a program may also have recorded a new price and kept the old
+		// time. An attempt that started after that time shows it.
+		last := len(task.Attempts) - 1
+		if task.UnaffordableMicrodollars == 0 || last >= 0 && task.Attempts[last].StartedAt.AsTime().After(task.UnaffordableSince.AsTime()) {
+			task.UnaffordableSince = nil
+		}
 		// Whether the month has enough again takes every tree to say, so that
 		// is left to whoever reads the task.
 		if task.State != taskv1.State_STATE_READY {
 			task.MonthlyHeldMicrodollars = 0
 		}
 	}
+}
+
+// priceWait is how long a task whose refused price is more than what is left of
+// the cap stays ready for a cheaper worker that was busy.
+const priceWait = 15 * time.Minute
+
+// GiveUp ends a task that waits for a price that the cap can no longer pay,
+// once nothing reserved in the tree can come back. If nothing at all is left, it
+// does so at once, because no paid attempt can ever fit. If something is left,
+// it first waits priceWait from the first refusal, or from the end of a pause or
+// the last start of work if that is later, and leaves a task alone that the
+// month's budget holds. It
+// refuses otherwise. A tree without a cap is left alone: free work may still
+// take its tasks.
+type GiveUp struct{ Task string }
+
+func (c GiveUp) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	price := task.UnaffordableMicrodollars // Apply keeps it only while it is more than what is left.
+	if task.State != taskv1.State_STATE_READY || price == 0 || !s.tree.settled() {
+		return refuse(Conflict, "%s may still be done", task.Id)
+	}
+	why := "the cap is used up, so no paid attempt can fit"
+	if left := s.tree.Left(); left > 0 {
+		if task.MonthlyHeldMicrodollars > 0 || !s.waitedForPrice(task) {
+			return refuse(Conflict, "%s may still be done", task.Id)
+		}
+		why = fmt.Sprintf("only %s was left of the cap, and the lowest price of an attempt was %s", dollars(left), dollars(price))
+	}
+	s.fail(task, &taskv1.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: why})
+	return nil
+}
+
+// waitedForPrice reports whether a task has had priceWait in which a cheaper
+// worker could take it. One without the time of a refusal has not.
+func (s *step) waitedForPrice(task *taskv1.Task) bool {
+	if task.UnaffordableSince == nil {
+		return false
+	}
+	from := task.UnaffordableSince.AsTime()
+	// No worker could take it during a pause, or while work was stopped.
+	for _, later := range []time.Time{task.NotBefore.AsTime(), s.env.Started} {
+		if later.After(from) {
+			from = later
+		}
+	}
+	return !s.env.Now.Before(from.Add(priceWait))
+}
+
+// dollars writes an amount of millionths of a dollar, which is not negative.
+func dollars(microdollars int64) string {
+	return fmt.Sprintf("$%d.%06d", microdollars/1_000_000, microdollars%1_000_000)
 }
 
 // Expire only does what Apply does before any command.
@@ -179,7 +240,7 @@ func (s *step) forward(task *taskv1.Task) bool {
 		// Both contracts have the same type of value, but this one may promise
 		// more. Its version is known, or the task would be stalled.
 		promised, _ := contractOf(task)
-		if _, err := promised.CheckOutput(task.CompleteInput, value); err != nil {
+		if _, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, value); err != nil {
 			s.fail(task, &taskv1.Failure{
 				Reason:      taskv1.Reason_REASON_DEPENDENCY_FAILED,
 				Explanation: fmt.Sprintf("%s took over, but its value will not do: %v", child.Id, err),
@@ -235,29 +296,70 @@ func (c Submit) apply(s *step) error {
 	}
 	task := &taskv1.Task{
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
-		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
+		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars, Unlike: slices.Clone(r.Unlike),
+	}
+	openKey, err := wanted.OpenKey(input)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
 	}
 	if existing := s.tree.Task(task.Id); existing != nil {
 		if !sameRequest(existing, task) {
+			if openKey != "" {
+				return QuestionTaken
+			}
 			return refuse(Conflict, "%s already exists and asks for something else", task.Id)
 		}
 		return nil
 	}
+	// A question must reserve its key at submission. Bindings would defer
+	// that decision until another task finished, when refusing is too late.
+	task.Human = s.env.Human(task.Contract)
+	if openKey != "" && (r.Owner == nil || !task.Human || len(task.Bindings) != 0) {
+		return refuse(Invalid, "an exclusive question must be a human child with no bindings")
+	}
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
-	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= maxDepth {
-		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, maxDepth)
+	for _, id := range task.Unlike {
+		if madeBy(s.tree.Task(id)) == "" {
+			return refuse(Invalid, "%s cannot be left to another provider than %q, of which no attempt here made a value", task.Id, id)
+		}
 	}
-	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
+	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
+		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
+	}
+	if openKey != "" {
+		if s.tree.openKeys == nil {
+			s.tree.openKeys = make(map[string]string)
+		}
+		s.tree.openKeys[task.Id] = openKey
+	}
+	task.SubmittedAt = s.now()
 	s.tree.tasks[task.Id] = task
 	s.move(task, taskv1.State_STATE_BLOCKED, "submitted")
 	return nil
 }
 
+// provider is who stands behind an implementation, such as "codex" for "codex/NAME".
+func provider(implementation string) string {
+	name, _, _ := strings.Cut(implementation, "/")
+	return name
+}
+
+// madeBy returns the provider whose attempt made a task's value, if one did. An attempt that
+// was refused, failed, or handed the task off made none.
+func madeBy(task *taskv1.Task) string {
+	for _, attempt := range task.GetAttempts() {
+		if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED {
+			return provider(attempt.Implementation)
+		}
+	}
+	return ""
+}
+
 func sameRequest(a, b *taskv1.Task) bool {
 	return a.Contract == b.Contract && a.ContractVersion == b.ContractVersion &&
-		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars &&
+		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars && slices.Equal(a.Unlike, b.Unlike) &&
 		slices.EqualFunc(a.Bindings, b.Bindings, func(x, y *taskv1.Binding) bool { return proto.Equal(x, y) })
 }
 
@@ -300,6 +402,10 @@ type Claim struct {
 	Offer  *taskv1.Offer
 	// Routed permits the scheduler to try this plan during a plan wait.
 	Routed bool
+	// Why says why the scheduler chose this offer over others, for the history.
+	Why string
+	// StandsInFor is the plan that this offer takes the place of, because it is used up.
+	StandsInFor string
 }
 
 // Claimable reports whether an offer may start a task now, and if not, why.
@@ -331,6 +437,11 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 		// Cut or dropped, it would read as money or as another plan.
 		return refuse(Invalid, "the name of a quota has at most %d bytes", maxQuotaLength)
 	}
+	for _, id := range task.Unlike {
+		if madeBy(t.Task(id)) == provider(offer.Implementation) {
+			return refuse(Conflict, "%s needs another provider than %s", task.Id, id)
+		}
+	}
 	// While servers are being replaced, one that lacks this version of the
 	// contract leaves the task to another, because it could not check the value.
 	wanted, err := contractOf(task)
@@ -361,9 +472,13 @@ func (c Claim) apply(s *step) error {
 		return refuse(Invalid, "a claim needs the name of the worker")
 	}
 	if err := s.tree.claimable(task, c.Offer, s.env.Now, c.Routed); err != nil {
-		lowest := task.UnaffordableMicrodollars
-		if errors.Is(err, ErrUnaffordable) && (lowest == 0 || c.Offer.MaxMicrodollars < lowest) {
-			task.UnaffordableMicrodollars = c.Offer.MaxMicrodollars
+		if errors.Is(err, ErrUnaffordable) {
+			if lowest := task.UnaffordableMicrodollars; lowest == 0 || c.Offer.MaxMicrodollars < lowest {
+				task.UnaffordableMicrodollars = c.Offer.MaxMicrodollars
+			}
+			if s.env.DatePrices && task.UnaffordableSince == nil {
+				task.UnaffordableSince = s.now()
+			}
 		}
 		return err
 	}
@@ -376,10 +491,14 @@ func (c Claim) apply(s *step) error {
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
 		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(), RetiredView: s.retiredView(task),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
-		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota,
+		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota, StandsInFor: c.StandsInFor,
 	}
 	task.Attempts = append(task.Attempts, attempt)
-	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s", attempt.Number, c.Worker, c.Offer.Implementation)
+	why := c.Why
+	if why != "" {
+		why = " (" + why + ")"
+	}
+	s.move(task, taskv1.State_STATE_RUNNING, "attempt %d by %s, using %s%s", attempt.Number, c.Worker, c.Offer.Implementation, why)
 	return nil
 }
 
@@ -469,7 +588,7 @@ func (c Finish) apply(s *step) error {
 		if err != nil {
 			return refuse(Elsewhere, "%v", err)
 		}
-		value, err := promised.CheckOutput(task.CompleteInput, result.Value)
+		value, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, result.Value)
 		if err != nil {
 			s.breakAttempt(task, attempt, err.Error())
 			break
@@ -512,6 +631,7 @@ func (c Finish) apply(s *step) error {
 			return refuse(Invalid, "postponing needs a delay and a reason")
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
+		attempt.QuotaLimited = result.Postpone.QuotaLimited && !result.Postpone.Incompatible
 		why := "postponed: " + waitingFor
 		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable || result.Postpone.Incompatible) &&
 			attempt.Quota != "" && c.Routed != nil && c.Routed(task.Contract, attempt.Quota) {
@@ -633,7 +753,7 @@ func (c Answer) apply(s *step) error {
 	if task.CompleteInput == nil {
 		return refuse(Conflict, "%s cannot be answered now: it is %s", task.Id, task.State)
 	}
-	value, err := promised.CheckOutput(task.CompleteInput, c.Value)
+	value, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, c.Value)
 	if err != nil {
 		return refuse(Invalid, "%v", err)
 	}
@@ -681,7 +801,8 @@ func (c ReportUsage) apply(s *step) error {
 	if task == nil || c.Lease.Attempt < 1 || int(c.Lease.Attempt) > len(task.Attempts) {
 		return refuse(NotFound, "no attempt %d of %q", c.Lease.GetAttempt(), c.Lease.GetTask())
 	}
-	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens) < 0 {
+	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens,
+		c.Usage.GetCachedInputTokens(), c.Usage.GetCacheWriteInputTokens(), c.Usage.GetReasoningTokens()) < 0 {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]

@@ -3,6 +3,7 @@ syntax = "proto3";
 package denden.change.v1;
 
 import "denden/contract/v1/contract.proto";
+import "denden/decision/v1/approve.proto";
 import "denden/review/v1/review.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
@@ -14,11 +15,13 @@ service ChangeService {
   // the check, or says why it stopped. It works in rounds: write or fix, publish,
   // check, and review. At the end it asks for that head to be landed. If main moves
   // meanwhile, the head can be on a newer commit than the request.
+  // Version 6 keeps the round and its approval steps on the same contracts.
+  // Version 7 keeps the round on the same contracts as the next step, and so does 8.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 4
+      version: 8
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -28,11 +31,13 @@ service ChangeService {
     };
   }
   // WriteChange makes a patch that does what a request asks for.
+  // Version 2 lets a writer that sees only some files ask once for more, by
+  // handing off to a second WriteChange that names them.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc WriteChange(WriteChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -56,11 +61,14 @@ service ChangeService {
   // NextStep ends a round: it has a head that passed the check reviewed, and then
   // opens the pull request, starts another round, or stops. A head that passed is
   // opened if no later round gets further, and LandChange is asked to land it.
+  // Version 6 asks for the exclusive decision on the reviewed head.
+  // Version 7 lets a second opinion on an ordinary change come from whoever is available.
+  // Version 8 asks a model whether a change may land that a model may approve.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 4
+      version: 8
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -107,13 +115,64 @@ service ChangeService {
     };
   }
   // OpenChange opens the pull request for a head that passed the check.
+  // Version 3 names a review that stood in.
+  // Version 4 says what a model answered to whether the change may land.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc OpenChange(OpenChangeRequest) returns (PullRequest) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 4
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE
+      ]
+    };
+  }
+  // AssessChange says whether a change is ordinary: whether a rule may approve
+  // everything that it does, by the project's standards where it began.
+  // Version 2 also says whether a model may approve it, and who wrote it.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AssessChange(AssessChangeRequest) returns (Assessment) {
+    option (denden.contract.v1.contract) = {
+      version: 2
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // JudgeChange has a model say whether a change may land. It is an opinion: nothing
+  // lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc JudgeChange(JudgeChangeRequest) returns (Judgment) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // AskOwner makes the question whether a head may land, if the project's standards
+  // leave that to its owner. It asks nothing if anything else keeps the head from
+  // landing.
+  // Version 2 names the repository and reviewed head in the question.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AskOwner(AskOwnerRequest) returns (Asked) {
+    option (denden.contract.v1.contract) = {
+      version: 2
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // Answered goes on after the owner has answered: a change that was put off is
+  // asked about again, after everything else that waits. Otherwise the next step
+  // opens the pull request, and LandChange reads the answer.
+  // Version 2 must be a child so a root cannot re-ask an arbitrary question.
+  // It keeps the reviewed head when the owner puts the question off.
+  // Version 3 goes on with that next step, and so does 4.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc Answered(AnsweredRequest) returns (Developed) {
+    option (denden.contract.v1.contract) = {
+      version: 4
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY,
+        EFFECT_PUBLISH_CHANGE,
+        EFFECT_LAND_CHANGE
       ]
     };
   }
@@ -121,10 +180,13 @@ service ChangeService {
   // setting on main allows that for every file of the change and nothing else is in
   // the way. Otherwise it leaves the pull request to a person, and says why.
   // Version 2 requires a matching passing invariant report where configured.
+  // Version 3 takes a signed approval where the standards leave it to the owner.
+  // Version 4 checks the signed repository and head against the original review.
+  // Version 5 accepts a review that stood in, for an ordinary change.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc LandChange(LandChangeRequest) returns (Landing) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 5
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_LAND_CHANGE
@@ -217,6 +279,8 @@ message OpenChangeRequest {
   // empty if nobody was asked to.
   string review = 3;
   string second_opinion = 4;
+  // The task that judged whether it may land, or empty if none did. It is looked up too.
+  string judgment = 5;
 }
 
 message PullRequest {
@@ -233,6 +297,67 @@ message LandChangeRequest {
   // The tasks that reviewed its head. They are looked up and not believed.
   string review = 3;
   string second_opinion = 4;
+  // The task in which the owner approved it, if one was asked. It is looked up too.
+  string approved = 5;
+}
+
+message AssessChangeRequest {
+  Patch patch = 1;
+}
+
+message Assessment {
+  bool ordinary = 1;
+  // Why it is not, or empty.
+  repeated string reasons = 2;
+  // The tasks that wrote the change, if a model may approve what a rule may not, and
+  // one provider wrote all of it. Otherwise it is empty.
+  repeated string writers = 3;
+}
+
+message JudgeChangeRequest {
+  Patch patch = 1;
+  // Why a rule may not approve it.
+  repeated string reasons = 2;
+  // What its reviewers found.
+  repeated denden.review.v1.Finding findings = 3;
+}
+
+message Judgment {
+  enum Answer {
+    ANSWER_UNSPECIFIED = 0;
+    ANSWER_YES = 1;
+    ANSWER_NO = 2;
+    // It cannot be told from what was shown, or somebody else has to choose.
+    ANSWER_UNSURE = 3;
+  }
+  Answer answer = 1;
+  string reason = 2;
+}
+
+message AskOwnerRequest {
+  Patch patch = 1;
+  // The tasks that reviewed its head, as in LandChangeRequest.
+  string review = 2;
+  string second_opinion = 3;
+  // The task in which the owner approved this patch on an earlier base, if one did. Nothing is
+  // asked if that approval still holds.
+  string approved = 4;
+  // The full commit ID of the head that passed the check and both reviews.
+  string head = 5;
+}
+
+message Asked {
+  // It is missing if there is nothing to ask.
+  denden.decision.v1.ApproveRequest question = 1;
+}
+
+message AnsweredRequest {
+  // The step that asked. A new one goes on from it.
+  NextStepRequest step = 1;
+  denden.decision.v1.ApproveRequest question = 2;
+  denden.decision.v1.Approval approval = 3;
+  // The task that asked the owner.
+  string approved = 4;
 }
 
 // Landing is what came of asking to land a change.
@@ -259,10 +384,16 @@ message DevelopChangeRequest {
   bool without_review = 7;
   // How often the change was brought up to a newer main.
   int32 updates = 8;
+  // The task in which the owner answered whether this change may land.
+  string approved = 9;
 }
 
 message WriteChangeRequest {
   ChangeRequest request = 1;
+  // Files that an earlier writer asked to see, on the second try. A writer with
+  // the whole repository pays no heed, and one without does not ask again.
+  // Whoever asks for a change leaves it out.
+  repeated string look_at = 2;
 }
 
 message FixChangeRequest {
@@ -281,6 +412,11 @@ message NextStepRequest {
   // What it came to.
   Patch patch = 2;
   Checked checked = 3;
+  // Why a repair of this head failed, if one did before this step.
+  string repair_failed = 4;
+  // The owner is not asked about this head, because another request's question
+  // about it was open.
+  bool without_question = 5;
 }
 
 // Developed is where the work on a change ended.

@@ -16,12 +16,16 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
+	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -54,6 +58,8 @@ type team struct {
 	// fix makes the next diff. By default it counts up: d1, d2, and so on. An empty
 	// one means that there was no patch that may be published.
 	fix func(diff string) string
+	// fixFails is why no fix can be made, if none can.
+	fixFails error
 	// check runs before a verdict is given.
 	check func(ctx context.Context) error
 	// calls count the attempts that did each step.
@@ -62,6 +68,14 @@ type team struct {
 	newer func(*changev1.Patch) (*changev1.Patch, error)
 	// land answers for the publisher. By default a person has to land every change.
 	land func(*changev1.LandChangeRequest) (*changev1.Landing, error)
+	// question is what the owner is asked. By default nothing needs the owner.
+	question *decisionv1.ApproveRequest
+	// ordinary says that a rule may approve the change.
+	ordinary bool
+	// writers are the tasks that wrote it, if a model may approve it.
+	writers []string
+	// askAgain says that an approval does not hold on another base.
+	askAgain bool
 	// shown is what the fixer was last told that reviewers found.
 	shown atomic.Pointer[[]*reviewv1.Finding]
 }
@@ -82,7 +96,7 @@ func moving(names ...string) func(*changev1.Patch) (*changev1.Patch, error) {
 			return old, nil
 		}
 		moved := patch(names[n-1])
-		moved.Request.Repository.Commit = full(fmt.Sprintf("b%d", n))
+		moved.Request.Repository.Commit = full(fmt.Sprintf("b%x", n))
 		return moved, nil
 	}
 }
@@ -106,6 +120,9 @@ func (s *team) implementations() []work.Implementation {
 			s.shown.Store(&in.Findings)
 			if in.Checked.Result == failed && in.Checked.Log != "broken "+text(in.Patch) {
 				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, text(in.Patch))
+			}
+			if s.fixFails != nil {
+				return work.Result[*changev1.Patch]{}, s.fixFails
 			}
 			if s.fix != nil {
 				diff := s.fix(text(in.Patch))
@@ -161,12 +178,36 @@ func (s *team) implementations() []work.Implementation {
 		work.Implement(review.SecondOpinion, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.SecondOpinionRequest) (work.Result[*reviewv1.Findings], error) {
 			return found(s.opinion, in.Material.Change)
 		}),
+		work.Implement(review.AvailableOpinion, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.AvailableOpinionRequest) (work.Result[*reviewv1.Findings], error) {
+			return found(s.opinion, in.Material.Change)
+		}),
+		work.Implement(publish.AssessChange, "fake", "1", func(context.Context, *work.Task, *changev1.AssessChangeRequest) (work.Result[*changev1.Assessment], error) {
+			if s.ordinary {
+				return work.Return(&changev1.Assessment{Ordinary: true})
+			}
+			return work.Return(&changev1.Assessment{Reasons: []string{"a person has to approve it"}, Writers: s.writers})
+		}),
 		work.Implement(publish.OpenChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			s.opens.Add(1)
 			if full(text(in.Patch)) != in.Checked.Head.Repository.Commit {
 				return work.Result[*changev1.PullRequest]{}, errors.New("the verdict is about another patch")
 			}
 			return work.Return(&changev1.PullRequest{Number: 7, Head: in.Checked.Head})
+		}),
+		work.Implement(publish.AskOwner, "fake", "1", func(_ context.Context, t *work.Task, in *changev1.AskOwnerRequest) (work.Result[*changev1.Asked], error) {
+			if s.question == nil || in.Approved != "" && !s.askAgain {
+				return work.Return(&changev1.Asked{})
+			}
+			if s.question.Brief == nil {
+				return work.Result[*changev1.Asked]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no question"}
+			}
+			question := proto.CloneOf(s.question)
+			question.Subject = publish.Subject(task.Root(t.ID), in.Patch)
+			question.Repository = in.Patch.Request.Repository.Name
+			if question.Head == "" {
+				question.Head = in.Head
+			}
+			return work.Return(&changev1.Asked{Question: question})
 		}),
 		work.Implement(publish.LandChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.LandChangeRequest) (work.Result[*changev1.Landing], error) {
 			s.lands.Add(1)
@@ -196,7 +237,7 @@ func found(reviewer func(string) ([]*reviewv1.Finding, error), change *reviewv1.
 func simulate(t *testing.T, test func(*testing.T, *worktest.Office)) {
 	t.Helper()
 	t.Parallel()
-	synctest.Test(t, func(t *testing.T) { test(t, worktest.Simulated(t, 3*time.Second)) })
+	synctest.Test(t, func(t *testing.T) { test(t, worktest.Simulated(t, 3*time.Second, decision.Approve.Name)) })
 }
 
 func ask(t *testing.T, o *worktest.Office, in *changev1.DevelopChangeRequest) work.Handle[*changev1.Developed] {
@@ -221,7 +262,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
 		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
-		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
+		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
 			team: &team{fix: func(diff string) string { return diff }}, rounds: 2, head: "d1", stopped: nothingChanged,
 		},
@@ -327,6 +368,12 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			team:   &team{good: "d1", review: in("d1", all[0]), fix: func(string) string { return "" }},
 			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
 		},
+		"a head that passed is not lost to a repair that cannot be paid": {
+			team: &team{good: "d1", review: in("d1", all[0]), fixFails: &work.Failure{
+				Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: "every price was refused",
+			}},
+			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
+		},
 		// Three rounds were begun, but the first one can only know of two.
 		"a repair that fails after a failed check counts as begun": {
 			team: &team{good: "d1", review: in("d1", all[0]), fix: func(diff string) string {
@@ -427,9 +474,9 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 		"twice":                       {&team{good: "d1 c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c2", second, 1, 0, 1},
 		"but not if it does not fit":  {&team{good: "d1", newer: conflict}, "d1", base, 1, 0, 1},
 		"but not if it is blocked":    {&team{good: "d1 c1", newer: moving("c1", "", "c2"), fix: func(string) string { return "c1" }, review: blocked}, "c1", first, 2, 1, 1},
-		"a repair before its check":   {&team{good: "c1", newer: moving("c1")}, "c1", first, 2, 1, 1},
+		"a repair before its check":   {&team{good: "c1", newer: moving("", "c1")}, "c1", second, 2, 1, 1},
 		"in no round of its own":      {&team{good: "d1 c4", newer: moving("", "", "", "c4"), review: longer}, "c4", full("b4"), 3, 2, 2},
-		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("c1", "c2", "c3")}, "c3", full("b3"), 2, 1, 1},
+		"which is not counted":        {&team{good: "c1 c2 c3", newer: moving("", "c1", "c2", "c3")}, "c3", full("b4"), 2, 1, 1},
 		"but not if that conflicts":   {&team{good: "d2", newer: conflict}, "d2", base, 2, 1, 1},
 		"and repaired if that breaks": {&team{good: "d1 c3", newer: moving("c1"), fix: func(string) string { return "c3" }}, "c3", first, 2, 1, 1},
 		"and back if that fails":      {&team{good: "d1", newer: moving("c1"), fix: func(old string) string { return old }}, "d1", base, 2, 1, 1},
@@ -462,7 +509,7 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 	// Two rounds, with a review of each and four looks at main submit
 	// this many tasks after the first.
-	const afterFirst = 21
+	const afterFirst = 24
 	for n := range afterFirst {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -484,8 +531,9 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < afterFirst+1 {
-					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
+				// The first case repeats nothing but the step that it lost.
+				if calls := o.Tasks.Calls("Submit"); n == 0 && calls != afterFirst+2 {
+					t.Errorf("%d calls submitted tasks, want %d, so that each case loses one", calls, afterFirst+2)
 				}
 			})
 		})
@@ -558,12 +606,12 @@ func TestTheOpenedHeadIsAskedToBeLandedWithItsReview(t *testing.T) {
 func TestAPullRequestThatCannotBeOpenedFailsTheChange(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		implementations := (&team{good: "d1"}).implementations()
-		broken := work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
+		implementations[len(implementations)-3] = work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			return work.Result[*changev1.PullRequest]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		})
-		o.Worker("w", append(implementations[:len(implementations)-2], broken)...).Start()
-		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil {
-			t.Errorf("it ended with %v, want a failure", got)
+		o.Worker("w", implementations...).Start()
+		if got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err == nil || !strings.Contains(err.Error(), "refused") {
+			t.Errorf("it ended with %v, %v, want the refusal", got, err)
 		}
 	})
 }
@@ -700,4 +748,97 @@ func check[In, Out proto.Message](t *testing.T, c contract.Contract[In, Out], in
 	}
 	_, err = c.CheckOutput(input, output)
 	return err
+}
+
+func TestOnlyAnOrdinaryChangeTakesAnyAvailableOpinion(t *testing.T) {
+	t.Parallel()
+	for ordinary, want := range map[bool]string{true: review.AvailableOpinion.Name, false: review.SecondOpinion.Name} {
+		o := worktest.Simulated(t, time.Minute)
+		s := &team{good: "d1", ordinary: ordinary}
+		o.Worker("w", s.implementations()...).Start()
+		if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err != nil {
+			t.Fatal(err)
+		}
+		if got := o.Task("change/next/second-opinion").Contract; got != want {
+			t.Errorf("ordinary: %t, and the second opinion is asked for as %s", ordinary, got)
+		}
+	}
+}
+
+// opinionated judges every change, or fails to.
+func opinionated(name string, err error) work.Implementation {
+	return work.Implement(judge.JudgeChange, name, "1", func(_ context.Context, _ *work.Task, in *changev1.JudgeChangeRequest) (work.Result[*changev1.Judgment], error) {
+		if err != nil {
+			return work.Result[*changev1.Judgment]{}, err
+		}
+		return work.Return(&changev1.Judgment{Answer: changev1.Judgment_ANSWER_NO, Reason: strings.Join(in.Reasons, "; ")})
+	})
+}
+
+func TestAModelThatDidNotWriteAChangeSaysWhetherItMayLand(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		s     *team
+		fails error
+		asked bool
+		want  string
+	}{
+		"a model may approve it": {&team{good: "d1", writers: []string{"change/write"}}, nil, true, "change/next/judge"},
+		"the judge fails":        {&team{good: "d1", writers: []string{"change/write"}}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}, true, ""},
+		"only a person may":      {&team{good: "d1"}, nil, false, ""},
+		"a review failed": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
+			return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+		}}, nil, false, ""},
+		"something is blocking it": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
+			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
+		}}, nil, false, ""},
+		"the judge cannot be paid": {&team{good: "d1", writers: []string{"change/write"}},
+			&work.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: "no price fits"}, true, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := worktest.Simulated(t, time.Minute)
+			// The writer of the team is "fake", so its own judge gets nothing.
+			o.Worker("w", append(test.s.implementations(), opinionated("fake/judge", errors.New("it judges its own work")))...).Start()
+			o.Worker("other", opinionated("other/judge", test.fails)).Start()
+			if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 1})); err != nil {
+				t.Fatal(err)
+			}
+			opened := &changev1.OpenChangeRequest{}
+			if err := o.Task("change/next/open").Input.UnmarshalTo(opened); err != nil {
+				t.Fatal(err)
+			}
+			_, err := o.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "change/next/judge"}))
+			if opened.Judgment != test.want || (err == nil) != test.asked {
+				t.Errorf("the pull request names the judgment %q, want %q, and one was asked for: %t", opened.Judgment, test.want, err == nil)
+			}
+			if test.want != "" {
+				if attempts := o.Task(test.want).Attempts; len(attempts) != 1 || attempts[0].Implementation != "other/judge" {
+					t.Errorf("it was judged by %v", attempts)
+				}
+			}
+		})
+	}
+}
+
+func TestAJudgmentThatCouldNotBeAskedForIsAskedForAgain(t *testing.T) {
+	t.Parallel()
+	for n := range 12 {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				s := &team{good: "d1", writers: []string{"change/write"}}
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 1})
+				through := func(_ context.Context, call func() error) error { return call() }
+				o.Tasks.Next("Submit", append(worktest.Times(n, through), worktest.Refused(connect.CodeInvalidArgument))...)
+				o.Worker("w", s.implementations()...).Start()
+				o.Worker("other", opinionated("other/judge", nil)).Start()
+				if got, err := worktest.Await(o, asked); err != nil || s.opens.Load() != 1 {
+					t.Errorf("it ended with %v, %v after %d pull requests", got, err, s.opens.Load())
+				}
+				if state := o.Task("change/next/judge").State; state != taskv1.State_STATE_SUCCEEDED {
+					t.Errorf("the judgment is %v", state)
+				}
+			})
+		})
+	}
 }

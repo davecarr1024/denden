@@ -3,18 +3,24 @@
 package review_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -100,6 +106,98 @@ func TestInvariantReviewIgnoresTheProposedRule(t *testing.T) {
 		!proto.Equal(report.Change, change) || !proto.Equal(report.Ref, ref) ||
 		report.Verdict != reviewv1.Verdict_VERDICT_FAIL || report.Evidence != "Retry policy is hidden in a worker." {
 		t.Fatalf("recorded assessment = %v (%v)", report, err)
+	}
+}
+
+// outage is a Knowledge store whose reads fail, one for each code that is
+// left, before they work again.
+type outage struct {
+	knowledgev1connect.KnowledgeServiceClient
+	codes chan connect.Code
+}
+
+func (o outage) GetVersion(ctx context.Context, req *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
+	select {
+	case code := <-o.codes:
+		return nil, connect.NewError(code, errors.New("no answer"))
+	default:
+		return o.KnowledgeServiceClient.GetVersion(ctx, req)
+	}
+}
+
+// hurried records what tasks wait for, and cuts the wait short.
+type hurried struct {
+	taskv1connect.TaskServiceClient
+	waits chan string
+}
+
+func (h hurried) Finish(ctx context.Context, req *connect.Request[taskv1.FinishRequest]) (*connect.Response[taskv1.FinishResponse], error) {
+	if later := req.Msg.GetPostpone(); later != nil {
+		select {
+		case h.waits <- later.WaitingFor:
+		default:
+		}
+		later.Delay = durationpb.New(time.Millisecond)
+	}
+	return h.TaskServiceClient.Finish(ctx, req)
+}
+
+// An outage that lasts for more reads than a task has attempts must not fail
+// the review.
+func TestInvariantReviewOutlastsAnOutageOfKnowledge(t *testing.T) {
+	o := newOrigin(t)
+	base := o.commit("start", map[string]string{"AGENTS.md": "Keep workers small."})
+	head := o.commit("add", map[string]string{"worker.go": "package worker\n"})
+	if err := os.MkdirAll(filepath.Join(o.root, "davecarr1024"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(o.root, repository), filepath.Join(o.root, denden)); err != nil {
+		t.Fatal(err)
+	}
+	srv := servertest.Start(t, dbtest.URL(dbtest.New(t)), nil)
+	srv.WaitReady()
+	ref := project.Composition(denden)
+	_, err := srv.Knowledge.PutVersion(t.Context(), connect.NewRequest(&knowledgev1.PutVersionRequest{
+		Item: ref.Item, Value: tasktest.Pack(project.Definition()), Source: &knowledgev1.Source{Uri: "project"},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := reviewer{
+		defects: `{"findings":[],
+		  "invariant":{"verdict":"pass","file":"worker.go","quote":"package worker","evidence":"Nothing is composed."}}`,
+		simplifications: `{"findings":[]}`,
+	}
+	codes := []connect.Code{
+		connect.CodeUnavailable, connect.CodeDeadlineExceeded, connect.CodeUnavailable, connect.CodeDeadlineExceeded,
+	}
+	store := outage{srv.Knowledge, make(chan connect.Code, len(codes))}
+	for _, code := range codes {
+		store.codes <- code
+	}
+	tasks := hurried{srv.Tasks, make(chan string, len(codes))}
+	s := &system{t, srv, work.Client{Tasks: srv.Tasks, CapMicrodollars: 1_000_000}}
+	startWorker(t, tasks, srv, review.Implementations(m, "plan", review.Repositories{Local: o.root, Knowledge: store})...)
+
+	found, err := run(s, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{
+		Change: &reviewv1.Change{Repository: denden, Base: base, Head: head},
+	})
+
+	if err != nil || len(found.Findings) != 0 {
+		t.Fatalf("findings = %v, %v", found, err)
+	}
+	if len(store.codes) != 0 || len(tasks.waits) != len(codes) {
+		t.Fatalf("%d failures are left after %d waits", len(store.codes), len(tasks.waits))
+	}
+	if waiting := <-tasks.waits; !strings.Contains(waiting, "Knowledge") {
+		t.Errorf("the task waits for %q", waiting)
+	}
+
+	// A version that does not exist is still a failure.
+	missing := proto.CloneOf(ref)
+	missing.Version++
+	if _, err := run(s, "missing", review.ReadInvariant, &reviewv1.ReadInvariantRequest{Ref: missing}); err == nil {
+		t.Error("read a version that does not exist")
 	}
 }
 

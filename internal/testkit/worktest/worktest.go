@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
@@ -64,10 +65,11 @@ func Real(t testing.TB, lease time.Duration, settings ...map[string]string) *Off
 }
 
 // Simulated returns an office whose scheduler applies the real rules in memory.
-// It suits tests with synctest, whose clock it follows.
-func Simulated(t testing.TB, lease time.Duration) *Office {
+// It suits tests with synctest, whose clock it follows. The contracts named last are for a
+// person to fulfil.
+func Simulated(t testing.TB, lease time.Duration, human ...string) *Office {
 	t.Helper()
-	return newOffice(t, &memory{lease: lease, trees: map[string]*task.Tree{}})
+	return newOffice(t, &memory{lease: lease, human: human, trees: map[string]*task.Tree{}})
 }
 
 func newOffice(t testing.TB, tasks taskv1connect.TaskServiceClient) *Office {
@@ -95,7 +97,12 @@ func Ask[In, Out proto.Message](o *Office, key string, c contract.Contract[In, O
 
 // Await returns the value of a task, or the error its caller would see.
 func Await[Out proto.Message](o *Office, handle work.Handle[Out]) (Out, error) {
-	ctx, cancel := context.WithTimeout(o.t.Context(), Limit)
+	return AwaitWithin(o, Limit, handle)
+}
+
+// AwaitWithin is Await for a task whose many steps take longer than one may.
+func AwaitWithin[Out proto.Message](o *Office, limit time.Duration, handle work.Handle[Out]) (Out, error) {
+	ctx, cancel := context.WithTimeout(o.t.Context(), limit)
 	defer cancel()
 	return work.Await(ctx, o.Client(), handle)
 }
@@ -158,6 +165,18 @@ func (o *Office) ExpectAttempts(id string, want ...taskv1.AttemptState) []*taskv
 		o.t.Fatalf("attempts at %s are %v, want %v", id, got, want)
 	}
 	return attempts
+}
+
+// Answer waits until a task waits for a person, and answers it.
+func (o *Office) Answer(id string, version int32, answer func(*taskv1.Task) proto.Message) error {
+	o.t.Helper()
+	waiting := o.Until(id, "waiting for a person", func(t *taskv1.Task) bool { return t.Human && t.State == taskv1.State_STATE_READY })
+	value, err := anypb.New(answer(waiting))
+	if err != nil {
+		return err
+	}
+	_, err = o.Tasks.Answer(o.t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: id, By: "a person", ContractVersion: version, Value: value}))
+	return err
 }
 
 // Cancel stops a task and everything below it.

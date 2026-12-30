@@ -15,12 +15,40 @@
 {{end}}
 
 {{define "changes"}}
-<h1>Changes</h1>
+{{template "goals" .}}
+{{template "improved" .Improved}}
+{{template "weekly" .Weekly}}
+<h1 id="list">Changes</h1>
 {{if .Rows}}<table><thead><tr><th>Asked for</th><th>State</th><th>What came of it</th><th>Rounds</th><th>Reviewers' findings</th><th>Submitted</th><th>Took</th><th>Cost</th></tr></thead><tbody>
 {{range .Rows}}<tr data-task="{{text .Task.Id}}"><td><a href="{{link .Task.Id}}">{{text .Asked}}</a></td><td class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}} {{template "why" .Sign}}{{range .Now}}<br>now {{.Doing}}{{with .Since}} since {{template "time" .}}{{end}}{{with .Held}} {{template "sign" .}} {{template "why" .}}{{end}}{{end}}</td><td>{{template "came" .}}</td><td>{{if .Rounds}}{{if .RepairFailed}}at least {{end}}{{.Rounds}}{{end}}</td><td>{{text .Findings}}</td><td>{{with .Task.SubmittedAt}}{{template "time" .}}{{end}}</td><td>{{.Took}}</td><td>{{text .Cost}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">{{if .More}}None among the latest requests.{{else}}None yet.{{end}}</p>{{end}}
 {{template "more" .More}}
 {{end}}
+
+{{define "improved"}}
+<section id="improved">
+<h2>What improved</h2>
+{{range .Days}}<h3>{{.Day}} UTC</h3>
+<ul>{{range .Changes}}{{template "improvement" .}}{{end}}</ul>
+{{end}}{{with .Undated}}<h3>Without a day</h3>
+<ul>{{range .}}{{template "improvement" .}}{{end}}</ul>
+{{end}}{{if not (or .Days .Undated)}}<p class="none">No change among the latest requests ended with a pull request.</p>
+{{end}}<p class="why">Only what Denden wrote, among the latest requests. The work of sessions alone is missing. A landing on main is not a verified deployment.</p>
+</section>
+{{end}}
+
+{{define "weekly"}}
+<section id="weekly">
+<h2>Weekly pace</h2>
+<ul>{{range .Weeks}}<li>{{.Monday}} to {{.Sunday}} UTC: {{if not .Incomplete}}{{.Landed}} landed by Denden, {{.Left}} left for a person to land{{else if or .Landed .Left}}incomplete, counted so far: {{.Landed}} landed by Denden, {{.Left}} left for a person to land{{else}}incomplete, not known{{end}}</li>
+{{end}}</ul>
+{{with .Undated}}<p class="none">Changes without a day, which count in no week: {{.}}.</p>
+{{end}}{{with .Tokens}}<p>{{if .Requests}}Requests read in detail with model attempts: {{.Requests}}. Tokens they used, input plus output: {{if .Sum}}{{if .Missing}}at least {{end}}{{.Sum}}{{else}}not known{{end}}.{{else}}No model attempts in the requests read in detail.{{end}}</p>
+{{end}}<p class="why">A change with no day of landing counts in the week its request ended, if that request is among the ten that ended last, which are read in detail. The tokens are of those ten, whatever their project.</p>
+</section>
+{{end}}
+
+{{define "improvement"}}<li><a href="{{link .ID}}">{{text .Result}}</a>, {{if .Landed}}landed by Denden{{else}}left for a person to land{{end}}</li>{{end}}
 
 {{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
 

@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -68,6 +69,9 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 		{"unreachable database", "migrate", env{config.DatabaseURL: unreachable}, "migrate:"},
 		{"no settings", "preflight", nil, "set DENDEN_DATABASE_URL"},
 		{"malformed database URL", "preflight", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"no settings", "start", nil, "set DENDEN_DATABASE_URL"},
+		{"malformed database URL", "start", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"unreachable database", "start", env{config.DatabaseURL: unreachable}, "read whether work is stopped"},
 		{"unreachable database", "preflight", env{config.DatabaseURL: unreachable}, "read unfinished tasks"},
 		{
 			"address in use", "serve",
@@ -79,6 +83,10 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 			env{config.DatabaseURL: unreachable, config.HumanContracts: "no.such.Contract"},
 			`read DENDEN_HUMAN_CONTRACTS: no contract named "no.such.Contract"`,
 		},
+		{"a public name without an entrance for people", "serve", env{config.DatabaseURL: unreachable, config.PublicName: "den.example"}, "set DENDEN_PEOPLE_ADDR"},
+		{"an entrance without a port", "serve", env{config.DatabaseURL: unreachable, config.ListenAddr: "127.0.0.1:0", config.PeopleAddr: "entrance"}, "DENDEN_PEOPLE_ADDR must be"},
+		{"an entrance that no name leads to", "serve", env{config.DatabaseURL: unreachable, config.ListenAddr: "127.0.0.1:0", config.PeopleAddr: "no such name:0"}, "DENDEN_PEOPLE_ADDR must be"},
+		{"an entrance on another machine", "serve", env{config.DatabaseURL: unreachable, config.ListenAddr: "127.0.0.1:0", config.PeopleAddr: "192.0.2.1:0"}, "DENDEN_PEOPLE_ADDR must be"},
 		{"no secret for workers", "serve", env{config.DatabaseURL: unreachable, config.WorkerSecret: ""}, "set DENDEN_WORKER_SECRET"},
 		{"no settings", "work", nil, "set DENDEN_SERVER_URL"},
 		{"no secret", "work", env{config.ServerURL: "http://127.0.0.1:1", config.WorkerSecret: ""}, "set DENDEN_WORKER_SECRET"},
@@ -184,6 +192,27 @@ func TestServeRefusesHugeRequests(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeResourceExhausted {
 			t.Errorf("5 MiB sent to %s = %v, want resource exhausted", service, err)
 		}
+	}
+}
+
+func TestServeTakesWishes(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, unreachable)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/wish", strings.NewReader("wish=more"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	// Tests are built without a commit, so it says that before it looks at anything else.
+	said, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode != http.StatusBadRequest || !strings.Contains(string(said), "which commit") {
+		t.Errorf("a wish gave %d %q %v", response.StatusCode, said, err)
 	}
 }
 

@@ -11,6 +11,11 @@
 #   scripts/den.sh login publisher  let Den publish changes with a GitHub App's key
 #   scripts/den.sh logout NAME      stop one of these, and forget the login
 #   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
+#   scripts/den.sh heartbeat        tell a watcher outside that Den is alive
+#   scripts/den.sh people [NAMES]   say who may act on Den's pages, with commas between them,
+#                                    or print who may
+#   scripts/den.sh stop             let no work start, without the pages
+#   scripts/den.sh start-again      let work start after a stop, without your passkey
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
@@ -44,9 +49,12 @@ go_back=""
 #   back         the backup to go back to, until Den has started with its new volume
 #   after        what the new volume held when Den changed to it, in short
 #   public-name  if Den is behind a proxy, the host name that browsers use there
+#   people       who may act on Den's pages, as Tailscale names them, if it is behind that
+#   heartbeat    the secret address that hears that Den is alive, if one is set
 #   logins/      the login of each private worker, which starts it with Den
-#   worker-secret  what Den's workers show its server. It is made here, and may be
-#                removed: the next up makes another and starts Den again with it
+#   worker-secret  the server's, from which each kind of worker gets one of its own to
+#                show. It is made here, and may be removed: the next up makes another and
+#                starts Den again with it
 #   monthly-budget  the dollars that Den may spend in a month, if any
 #   unfinished   a volume that was never Den's, and can be removed
 #   versions/    the Compose file of each commit
@@ -98,6 +106,10 @@ read_current() {
 read_current || exit 1
 public_name=""
 [ ! -e "$dir/public-name" ] || public_name="$(cat "$dir/public-name")"
+people=""
+[ ! -e "$dir/people" ] || people="$(cat "$dir/people")"
+heartbeat_url=""
+[ ! -e "$dir/heartbeat" ] || heartbeat_url="$(cat "$dir/heartbeat")"
 monthly_budget=""
 [ ! -e "$dir/monthly-budget" ] || monthly_budget="$(cat "$dir/monthly-budget")"
 worker_secret=""
@@ -107,6 +119,16 @@ if ! [[ "$worker_secret" =~ ^[0-9a-f]{64}$ ]]; then
   worker_secret="$(od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n')"
   [ "${#worker_secret}" = 64 ] && write worker-secret "$worker_secret" || fail "cannot make a secret for the workers"
 fi
+# secret_of KIND prints what a kind of worker shows the server, which makes it in the same
+# way (internal/authority). Compose gives it to that worker alone.
+secret_of() {
+  local sum
+  sum="$(printf '%s %s' "$1" "$worker_secret" | sha256sum)" && [[ "${sum%% *}" =~ ^[0-9a-f]{64}$ ]] && echo "${sum%% *}"
+}
+# Now, because without one of them Compose would give that worker the server's.
+programs_secret="$(secret_of worker)" && writer_secret="$(secret_of writer)" &&
+  reviewer_secret="$(secret_of reviewer)" && publisher_secret="$(secret_of publisher)" ||
+  fail "cannot make the secrets of the workers"
 rm -rf "$dir"/partial.* # Backups that were cut short.
 # The workers that get a login: whose login, and the service in compose.yaml. The stage
 # of the Dockerfile that has the program is named like the login.
@@ -130,11 +152,14 @@ publisher_login() {
 
 # home ARGS... and copy ARGS... run Compose on Den, and on the copy in which a new
 # volume is made ready. Den starts again with the machine, even if it was stopped.
-# The copy has no public name, so it sends no alerts.
+# The copy has no public name, so it sends no alerts, and no heartbeat.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
-    DENDEN_WORKER_SECRET="$worker_secret" \
+    DENDEN_HEARTBEAT_URL="$heartbeat_url" DENDEN_PEOPLE="$people" \
+    DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
+    DENDEN_WRITER_SECRET="$writer_secret" DENDEN_REVIEWER_SECRET="$reviewer_secret" \
+    DENDEN_PUBLISHER_SECRET="$publisher_secret" \
     DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
     DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
     DENDEN_PUBLISHER_IMAGE="denden:home-$home_commit-publisher" \
@@ -144,7 +169,7 @@ home() {
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME='' DENDEN_HEARTBEAT_URL='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
     DENDEN_WORKER_SECRET="$worker_secret" compose "$project-copy" "$copy_commit" "$@"
 }
 
@@ -247,6 +272,11 @@ columns="SELECT table_name, string_agg(quote_ident(column_name), ', ' ORDER BY o
   FROM information_schema.tables JOIN information_schema.columns USING (table_schema, table_name)
   WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_version' GROUP BY table_name"
 
+# The same without the tables of what is wrong, for telling whether Den has changed
+# since an upgrade. A server writes those by itself, also on the copy that it is
+# tried on, and they hold only what a look can find again.
+kept="SELECT * FROM ($columns) AS all_tables WHERE table_name NOT IN ('troubles', 'trouble_waits', 'trouble_looks')"
+
 # summarize SELECT prints the commands for psql that sum up the given columns of the
 # given tables. A migration may add columns and tables, and nothing else. One that
 # must change what is stored needs a change here in the same pull request.
@@ -260,8 +290,13 @@ END
 # same_contents home|copy BACKUP [SELECT] tells whether the one holds what the backup says, and
 # nothing else, unless it is asked for certain columns only.
 same_contents() {
-  local got
-  got="$(summarize "${3:-$columns}" | sql "$1")" || return 1
+  local got wanted="${3:-}"
+  if [ -z "$wanted" ]; then
+    # A backup that was made while these were left out does not list them.
+    wanted="$columns"
+    grep -q '^troubles|' "$2/contents" || wanted="$kept"
+  fi
+  got="$(summarize "$wanted" | sql "$1")" || return 1
   if [ "$got" != "$(cat "$2/contents")" ]; then
     if [ "$1" = home ]; then
       say "Den differs from the backup"
@@ -333,7 +368,7 @@ prepare() {
   uses_volume || { say "this version keeps its data outside Den's volume"; return 1; }
   copy run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
   if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
-  prepared="$(summarize "$columns" | sql copy)" && [ -n "$prepared" ] || return 1
+  prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
   quietly copy up --detach --no-build --wait server || { say "the server does not start"; return 1; }
   quietly copy down --volumes
 }
@@ -343,6 +378,11 @@ open_server() {
   has_volume "$home_volume" || return 1
   if ! quietly home up --detach --no-build --wait --remove-orphans server; then
     home logs --tail 20 >&2 || true
+    return 1
+  fi
+  # The server's own check cannot see whether people reach it, which depends on Docker too.
+  if ! quietly curl -fsS --noproxy localhost --retry 5 --retry-all-errors --retry-delay 1 --max-time 5 "http://localhost:$port/readyz"; then
+    say "nobody reaches Den at http://localhost:$port"
     return 1
   fi
 }
@@ -474,7 +514,7 @@ replace() {
 can_go_back() {
   local got
   [ -e "$dir/back" ] && [ -e "$dir/after" ] && [ -e "$(cat "$dir/back")/database" ] || return 1
-  got="$(summarize "$columns" | sql home)" && [ "$got" = "$(cat "$dir/after")" ]
+  got="$(summarize "$kept" | sql home)" && [ "$got" = "$(cat "$dir/after")" ]
 }
 
 # start starts Den and its workers, and does what an upgrade leaves for the end.
@@ -534,6 +574,7 @@ expect_none() {
 
 up() {
   local commit wanted="${1:-origin/main}"
+  name_the_owner || exit 1
   go_back="${DENDEN_HOME_GO_BACK:-}"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
@@ -603,6 +644,8 @@ restore() {
   commit="$(version_of "$backup")"
   [ -n "$home_commit" ] || expect_none
   replace "$commit" "$backup"
+  # A list is not in a backup. Getting the data back does not wait for it.
+  name_the_owner || say "nobody is named to act on Den's pages yet"
   start
 }
 
@@ -687,6 +730,36 @@ logout() {
   say "the login for $1 is gone from here. To end it for good, revoke it where you made it"
 }
 
+# are_people NAMES tells whether these are logins as Tailscale gives them.
+are_people() { [[ "$1" =~ ^[^[:space:],@]+@[^[:space:],@]+(,[^[:space:],@]+@[^[:space:],@]+)*$ ]]; }
+
+# Behind a proxy somebody has to be named, or nobody could act on the pages. The first is
+# whoever put this machine into their network. No name is ever said, because a log is read by
+# more people than Den's machine.
+name_the_owner() {
+  local owner names="Say who may act on Den's pages: scripts/den.sh people NAMES"
+  [ -n "$public_name" ] && [ -z "$people" ] || return 0
+  owner="$(tailscale status --json | python3 -I -c '
+import json, sys
+status = json.load(sys.stdin)
+print(status["User"][str(status["Self"]["UserID"])]["LoginName"])' 2>/dev/null)" && are_people "$owner" ||
+    { say "Tailscale does not say whose machine this is. $names"; return 1; }
+  write people "$owner" || { say "cannot keep who may act on Den's pages"; return 1; }
+  people="$owner"
+}
+
+people() {
+  [ -n "${1:-}" ] || { echo "$people"; return; }
+  are_people "$1" || fail "say their logins with commas between them, such as ann@example.com,bob@github"
+  write people "$1"
+  people="$1"
+  [ -n "$home_commit" ] || return 0
+  grep -q 'DENDEN_PEOPLE:' "$dir/versions/$home_commit.yaml" ||
+    fail "the list is kept, but the version that Den runs does not know it, so everyone with a name can still act: scripts/den.sh up"
+  need_volume
+  start
+}
+
 budget() {
   [[ "${1:-}" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]] || fail "say how many dollars: scripts/den.sh budget DOLLARS"
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
@@ -696,7 +769,34 @@ budget() {
   start
 }
 
+# The address is a secret, so it is asked for and never an argument. An empty one
+# ends the heartbeat.
+heartbeat() {
+  local given=""
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  need_volume
+  read -r -s -p "Paste the ping address, or nothing to stop. It is not shown: " given ||
+    fail "nothing was read, so the heartbeat stays as it was"
+  echo >&2
+  [ -z "$given" ] || [[ "$given" =~ ^https://[^/?#[:space:]]+[^[:space:]]*$ ]] || fail "this is not an https address"
+  write heartbeat "$given"
+  heartbeat_url="$given"
+  start
+}
+
+stop() {
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden stop || fail "Den did not take this"
+  say "Den is stopped"
+}
+
+start-again() {
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden start || fail "Den did not take this"
+  say "Den is not stopped"
+}
+
 case "${1:-}" in
-  up | backup | check | restore | login | logout | budget) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,13s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget | heartbeat | people | stop | start-again) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,18s/^# *//p' "$0"; exit 2 ;;
 esac

@@ -1,18 +1,20 @@
 # Runs Denden locally: docker compose up --build
 #
 # The server gets a free port on this machine, so that it can be scaled and
-# several projects can run at once. Find it with: docker compose port server 8080
+# several projects can run at once. Find it with: docker compose port server 8081
 #
 # scripts/den.sh runs the same file as Den, the copy that I rely on, with a
 # fixed port and an image of its own, and starts it again with the machine.
 
 x-database-url: &database-url
-  # The password is for local development only. The database is not published
-  # outside this project's network.
+  # The password is the same everywhere, so what guards the database is its network, which
+  # only the server and the migration join.
   DENDEN_DATABASE_URL: postgres://denden:development-only@postgres:5432/denden?sslmode=disable
 
 # What the server's workers show it. Only they may claim and finish tasks, for example.
-# This one is for development only. scripts/den.sh gives Den one of its own.
+# This one is for development only, and lets each do the work of all. scripts/den.sh gives
+# Den one of its own, which only the server gets, and each kind of worker another, made
+# from it, with which it can do only the work of its kind.
 x-worker-secret: &worker-secret ${DENDEN_WORKER_SECRET:-development-only}
 
 x-restart: &restart ${DENDEN_RESTART:-no}
@@ -25,6 +27,7 @@ services:
       POSTGRES_USER: denden
       POSTGRES_PASSWORD: development-only
       POSTGRES_DB: denden
+    networks: [database]
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -43,6 +46,7 @@ services:
     pull_policy: never
     command: ["migrate"]
     environment: *database-url
+    networks: [database]
     depends_on:
       postgres:
         condition: service_healthy
@@ -54,17 +58,25 @@ services:
     environment:
       <<: *database-url
       DENDEN_WORKER_SECRET: *worker-secret
-      # Every address of the container. Only this machine reaches its port.
+      # Every address of the container, for the workers below.
       DENDEN_LISTEN_ADDR: ":8080"
+      # For people: only the address in a network that no worker joins. Only this machine
+      # reaches its port, and the proxy there names who comes from elsewhere.
+      DENDEN_PEOPLE_ADDR: entrance:8081
       # How the workers below call it, and the name of the proxy in front of it,
       # if there is one.
-      DENDEN_SERVER_NAMES: server,${DENDEN_PUBLIC_NAME:-}
-      DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-0}
+      DENDEN_SERVER_NAMES: server,entrance,${DENDEN_PUBLIC_NAME:-}
+      # Lets Codex write changes too, besides Claude. 0 leaves them to Claude.
+      DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-1}
       # Only with this name does it send alerts to phones.
       DENDEN_PUBLIC_NAME: ${DENDEN_PUBLIC_NAME:-}
-      DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide
+      # Who may act on the pages. With a public name, everybody else only reads.
+      DENDEN_PEOPLE: ${DENDEN_PEOPLE:-}
+      # A secret address that hears that Den is alive (docs/hosting.md).
+      DENDEN_HEARTBEAT_URL: ${DENDEN_HEARTBEAT_URL:-}
+      DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide,denden.decision.v1.ApprovalService.Approve
       # For the commands that people run inside this container.
-      DENDEN_SERVER_URL: http://localhost:8080
+      DENDEN_SERVER_URL: http://entrance:8081
       DENDEN_PERSON: ${USER:-person}
       # Existing upgrade scripts already name Den's private volume.
       DENDEN_INSTANCE: ${DENDEN_INSTANCE:-${DENDEN_HOME_VOLUME:+Den}}
@@ -73,8 +85,15 @@ services:
       DENDEN_MONTHLY_BUDGET: ${DENDEN_MONTHLY_BUDGET:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
+    networks:
+      database:
+      # Workers reach it here.
+      default:
+      # Docker publishes the port in the network whose name comes first.
+      callers:
+        aliases: [entrance]
     ports:
-      - "127.0.0.1:${DENDEN_PORT:-}:8080"
+      - "127.0.0.1:${DENDEN_PORT:-}:8081"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -97,7 +116,7 @@ services:
     command: ["work"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_PROGRAMS_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       # rules, rules-per-project, or none to leave comparing to other workers.
       DENDEN_COMPARE: ${DENDEN_COMPARE:-rules}
     depends_on:
@@ -117,7 +136,7 @@ services:
     command: ["publisher"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_PUBLISHER_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       DENDEN_GITHUB_REPOSITORY: ${DENDEN_GITHUB_REPOSITORY:-davecarr1024/denden}
       DENDEN_GITHUB_APP_ID: ${DENDEN_GITHUB_APP_ID:-}
       DENDEN_GITHUB_INSTALLATION_ID: ${DENDEN_GITHUB_INSTALLATION_ID:-}
@@ -174,11 +193,12 @@ services:
     user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_WRITER_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       DENDEN_RUN_AS: node
       HOME: /home/node
       DENDEN_WRITE: claude
       DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
+      DENDEN_CLAUDE_JUDGE_MODEL: ${DENDEN_CLAUDE_JUDGE_MODEL:-opus}
       # What one patch may cost at list prices. It draws on the plan all the same.
       DENDEN_CLAUDE_BUDGET: ${DENDEN_WRITE_BUDGET:-4.00}
       DENDEN_CLAUDE_QUOTA: claude-plan
@@ -215,7 +235,7 @@ services:
     user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_REVIEWER_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       DENDEN_RUN_AS: node
       HOME: /home/node
       DENDEN_REVIEW: codex
@@ -236,6 +256,13 @@ services:
         condition: service_healthy
     # It finishes the question that it asked. Its server has to run until then.
     stop_grace_period: 12m
+
+networks:
+  # Only the server joins it, so only what this machine lets in comes that way.
+  callers:
+  # Without a way out, or to it from a worker.
+  database:
+    internal: true
 
 volumes:
   postgres-data:

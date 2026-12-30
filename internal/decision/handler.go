@@ -11,6 +11,7 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/passkey"
 )
 
 const (
@@ -22,6 +23,16 @@ const (
 	// it does not say who it was.
 	decider = "a person on the pages"
 )
+
+// signatureIn reads what the browser returned for a passkey, or nil if none was used for a
+// yes. A form keeps it after a yes that was lost, and another answer needs none.
+func signatureIn(r *http.Request) (*decisionv1.Signature, error) {
+	if r.PostFormValue("choice") != Yes || r.PostFormValue("signature") == "" {
+		return nil, nil
+	}
+	s, err := passkey.FromForm(r)
+	return &decisionv1.Signature{ClientData: s.ClientData, AuthenticatorData: s.AuthenticatorData, Signature: s.Signature}, err
+}
 
 // Handler takes what a person responds on a page, and records it as the answer to the
 // task that asked. A task's question never changes and is answered once, so a response is
@@ -49,10 +60,21 @@ func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handl
 		case "more":
 			response.TellMore = true
 		}
-		value, err := anypb.New(response)
+		var value *anypb.Any
+		var err error
+		version := Decide.Version
+		if r.PostFormValue("asks") == "owner" {
+			version = Approve.Version
+			var signature *decisionv1.Signature
+			if signature, err = signatureIn(r); err == nil {
+				value, err = anypb.New(&decisionv1.Approval{Response: response, Signature: signature})
+			}
+		} else {
+			value, err = anypb.New(response)
+		}
 		if err == nil {
 			_, err = tasks.Answer(r.Context(), connect.NewRequest(&taskv1.AnswerRequest{
-				Id: r.PostFormValue("id"), By: decider, ContractVersion: Decide.Version, Value: value,
+				Id: r.PostFormValue("id"), By: decider, ContractVersion: version, Value: value,
 			}))
 		}
 		if err != nil {

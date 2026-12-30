@@ -3,13 +3,11 @@ package publish
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io"
 	"net/http"
 	"path"
 	"slices"
@@ -22,70 +20,13 @@ import (
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
-
-// SettingFile is where a project says what Denden may do in it. Denden cannot
-// write a name that starts with a dot.
-const SettingFile = ".denden/project.json"
-
-// setting is a project's answer to who lands a change. The settings of an
-// organization and of a person can join it, and then the strictest one counts.
-type setting struct {
-	Landing struct {
-		// By is "denden" if it may land ordinary changes, or "person" if every
-		// change waits for one.
-		By string `json:"by"`
-		// Ordinary lists the files, and the folders with a slash at the end, that
-		// an ordinary change stays in.
-		Ordinary []string `json:"ordinary"`
-	} `json:"landing"`
-	Planning struct {
-		// By is "denden" if it may choose and start what the project's plan has
-		// decided on, or "person" or nothing if only a person starts work.
-		By string `json:"by"`
-	} `json:"planning"`
-}
-
-// parseSetting reports whether the text is a setting. It does not say what is wrong,
-// because whatever it is would be repeated in a task.
-func parseSetting(text string) (s setting, valid bool) {
-	decoder := json.NewDecoder(strings.NewReader(text))
-	decoder.DisallowUnknownFields()
-	err := decoder.Decode(&s)
-	_, after := decoder.Token()
-	return s, err == nil && errors.Is(after, io.EOF) && (s.Landing.By == "denden" || s.Landing.By == "person") &&
-		slices.Contains([]string{"", "denden", "person"}, s.Planning.By)
-}
-
-// MayPlan reports whether a project lets Denden choose and start its next piece of work.
-// text is what its file SettingFile holds.
-func MayPlan(text string) bool {
-	s, valid := parseSetting(text)
-	return valid && s.Planning.By == "denden"
-}
-
-// neverOrdinary is what decides, guards, or tells reviewers what is right. A line
-// too many in the setting does not open it.
-var neverOrdinary = append(workspace.Guarded(),
-	".denden/", ".github/", "AGENTS.md", "CLAUDE.md", "cmd/", "gen/", "proto/", "scripts/",
-	"docs/design.md", "docs/roadmap.md", "docs/v2.md",
-	"internal/app/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
-	"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/httpserver/", "internal/model/", "internal/pages/decisions.go", "internal/pages/decisions.html",
-	"internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/", "internal/push/", "internal/review/",
-	"internal/runas/", "internal/scheduler/", "internal/task/", "internal/testkit/", "internal/work/")
-
-// ordinary reports whether a change to a file needs no person.
-func (s setting) ordinary(name string) bool {
-	under := func(listed string) bool {
-		return name == listed || strings.HasSuffix(listed, "/") && strings.HasPrefix(name, listed)
-	}
-	return slices.ContainsFunc(s.Landing.Ordinary, under) && !slices.ContainsFunc(neverOrdinary, under)
-}
 
 func landedOrNot(in *changev1.LandChangeRequest, out *changev1.Landing) error {
 	return Landed(in.GetPullRequest().GetHead(), out)
@@ -132,7 +73,7 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	}
 	// The pull request comes last, so that closing it helps for as long as it can.
 	for _, look := range []func(context.Context, *work.Task, commit, *changev1.LandChangeRequest) ([]string, error){
-		p.unordinary, p.tooMuch, p.undeveloped, p.unreviewed, p.unchecked, p.unready,
+		p.unapproved, p.undeveloped, p.unreviewed, p.unchecked, p.unready,
 	} {
 		more, err := look(ctx, t, made, in)
 		if err != nil {
@@ -142,6 +83,18 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	}
 	if len(reasons) > 0 {
 		return work.Return(&changev1.Landing{Reasons: reasons})
+	}
+	// Asked last, so that a stop holds for a landing that was claimed before it.
+	if p.Stopped == nil {
+		return result, errors.New("there is no way to ask whether Denden is stopped, so nothing lands")
+	}
+	stopped, err := p.Stopped(ctx)
+	if err != nil {
+		return result, err
+	}
+	if stopped {
+		// It lands after a start, if everything still holds then.
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "Denden to be started again"}
 	}
 	err = p.Hub.Advance(ctx, mainBranch, made.id)
 	var refused *github.StatusError
@@ -272,7 +225,13 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	if project.Composition(p.Hub.Repository) != nil && !first.passed {
 		reasons = append(reasons, "no passing assessment of the pinned project invariant for this commit")
 	}
-	if first.provider == "" || second.provider == "" || first.provider == second.provider {
+	diverse := first.provider != second.provider
+	if !diverse && second.standsFor != "" {
+		assessed, _, assessErr := p.assessed(ctx, made, in.GetPatch())
+		err = errors.Join(err, assessErr)
+		diverse = assessed.GetOrdinary()
+	}
+	if first.provider == "" || second.provider == "" || !diverse {
 		reasons = append(reasons, "no reviews of this commit by two providers are recorded for the work that asks")
 	}
 	if slices.ContainsFunc(append(first.findings, second.findings...), func(f *reviewv1.Finding) bool {
@@ -301,6 +260,9 @@ func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
 		case review.SecondOpinion.Name:
 			asked := &reviewv1.SecondOpinionRequest{}
 			err, change = input.UnmarshalTo(asked), asked.GetMaterial().GetChange()
+		case review.AvailableOpinion.Name:
+			asked := &reviewv1.AvailableOpinionRequest{}
+			err, change = input.UnmarshalTo(asked), asked.GetMaterial().GetChange()
 		default:
 			continue
 		}
@@ -317,6 +279,8 @@ type opinion struct {
 	passed   bool // The project invariant, if required.
 	provider string
 	findings []*reviewv1.Finding
+	// standsFor is the plan that was used up when this one took its place.
+	standsFor string
 }
 
 // opinions looks up the two reviews of a commit. Only the work that asked for both
@@ -334,7 +298,10 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
 	defects, passed := look.defects(in.GetReview()+"/defects", change)
-	review2 := look.succeeded(in.GetSecondOpinion(), review.SecondOpinion.Name, nil)
+	review2 := look.task(in.GetSecondOpinion(), review.SecondOpinion.Name, review.AvailableOpinion.Name)
+	if review2.GetState() != taskv1.State_STATE_SUCCEEDED {
+		review2 = nil
+	}
 	// It was given material and no commit, so whoever gathered that says which.
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
@@ -343,8 +310,81 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	}
 	if material != nil {
 		second = opinionOf(review2, review2)
+		second.standsFor = replaced(review2)
 	}
 	return first, second, look.err
+}
+
+// replaced returns the plan in whose place the scheduler asked for an available opinion,
+// or nothing if the first plan gave it.
+func replaced(task *taskv1.Task) (plan string) {
+	for _, attempt := range task.GetAttempts() {
+		plan = attempt.StandsInFor
+	}
+	return plan
+}
+
+// assess says whether a change is ordinary, before anything is paid for its review.
+func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.AssessChangeRequest) (result work.Result[*changev1.Assessment], err error) {
+	made, err := p.make(ctx, in.GetPatch())
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, made.files.Close()) }()
+	assessed, byModel, err := p.assessed(ctx, made, in.Patch)
+	if err == nil && byModel {
+		assessed.Writers, err = p.writers(ctx, t, in.Patch)
+	}
+	if err != nil {
+		return result, err
+	}
+	return work.Return(assessed)
+}
+
+// writers returns the tasks that wrote a change, if one provider wrote all of it, so that
+// a model of another one can judge it.
+func (p Publisher) writers(ctx context.Context, t *work.Task, patch *changev1.Patch) (ids []string, err error) {
+	tasks, err := p.tree(ctx, t)
+	history, byID, providers := made{tasks: tasks, seen: map[*taskv1.Task]bool{}}, map[string]*taskv1.Task{}, map[string]bool{}
+	if !history.written(patch) {
+		return nil, err
+	}
+	for _, one := range tasks {
+		byID[one.Id] = one
+	}
+	for one := range history.seen {
+		if one.Contract == writeChange || one.Contract == fixChange {
+			for one.HandedOffTo != "" { // Whoever asked for more files wrote nothing.
+				one = byID[one.HandedOffTo]
+			}
+			ids, providers[provider(one)] = append(ids, one.Id), true
+		}
+	}
+	if len(providers) != 1 || providers[""] {
+		return nil, err
+	}
+	slices.Sort(ids) // The same change has to give the same answer.
+	return slices.Compact(ids), err
+}
+
+func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (assessed *changev1.Assessment, byModel bool, err error) {
+	_, needs, reasons, err := p.standards(ctx, made, patch)
+	settled, highest := err == nil && len(reasons) == 0, approval.Rule
+	for _, need := range needs {
+		highest = max(highest, need.Step)
+		if need.Step > approval.Rule {
+			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
+		}
+	}
+	byModel = settled && (highest == approval.Model || highest == approval.StrongerModel)
+	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, byModel, err
+}
+
+func ordinaryOrNot(_ *changev1.AssessChangeRequest, out *changev1.Assessment) error {
+	if out.Ordinary != (len(out.Reasons) == 0) {
+		return errors.New("a change is ordinary, or there are reasons why not")
+	}
+	return nil
 }
 
 // defects keeps the actual provider of the paid review, never the program
@@ -432,69 +472,113 @@ func provider(task *taskv1.Task) (name string) {
 	return name
 }
 
-// unordinary reads the setting where the change began, so that no change brings its
-// own.
-func (p Publisher) unordinary(ctx context.Context, _ *work.Task, made commit, _ *changev1.LandChangeRequest) (reasons []string, err error) {
-	text, found, err := made.files.File(ctx, made.source.Base, SettingFile, 64<<10)
+// standards reads who has to approve the change, where it began, so that no change brings
+// its own. The reasons are those that no approval removes.
+func (p Publisher) standards(ctx context.Context, made commit, patch *changev1.Patch) (standards approval.Standards, needs []approval.Need, reasons []string, err error) {
+	text, found, err := made.files.File(ctx, made.source.Base, approval.File, 64<<10)
 	if err != nil {
-		return nil, err
+		return standards, nil, nil, err
 	}
-	if !found {
-		return []string{"the project has no " + SettingFile}, nil
-	}
-	s, valid := parseSetting(text)
-	if !valid {
-		return []string{SettingFile + " is not a valid setting"}, nil
-	}
-	if s.Landing.By != "denden" {
+	standards, valid := approval.Parse(text)
+	needs = takesAway(made.changes, patch.GetDiff())
+	switch {
+	case !found:
+		return standards, needs, []string{"the project has no " + approval.File}, nil
+	case !valid:
+		return standards, needs, []string{approval.File + " is not a valid setting"}, nil
+	case standards.Landing.By != "denden":
 		reasons = append(reasons, "the project has a person land every change")
 	}
 	for _, c := range made.changes {
-		if !s.ordinary(c.Path) {
-			reasons = append(reasons, "a change to "+c.Path+" is not ordinary")
+		need := standards.ForFile(c.Path)
+		needs = append(needs, approval.Need{Step: need.Step, Why: c.Path + ": " + need.Why})
+	}
+	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
+	if forOwner && len(standards.Owner.Keys) > 0 {
+		for _, c := range made.changes {
+			if !standards.Signable(c.Path) {
+				reasons = append(reasons, "no signed yes may cover "+c.Path)
+			}
+		}
+	}
+	return standards, needs, reasons, nil
+}
+
+// unapproved finds what nobody has approved who may.
+func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
+	standards, needs, reasons, err := p.standards(ctx, made, in.GetPatch())
+	if err != nil {
+		return nil, err
+	}
+	approved := approval.Rule
+	if in.Approved != "" {
+		refusal, err := p.disapproved(ctx, t, ownerOf(standards), permits(needs), in)
+		switch {
+		case err != nil:
+			return nil, err
+		case refusal == "":
+			approved = approval.Owner
+		default:
+			reasons = append(reasons, refusal)
+		}
+	}
+	for _, need := range needs {
+		if need.Step > approved {
+			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
 		}
 	}
 	return reasons, nil
 }
 
-// maxLines is how many lines an ordinary change adds and deletes at most. Reviewers
-// miss more in a large one.
+// maxLines is how many lines a rule approves at most, added and deleted. Reviewers miss
+// more in a large change.
 const maxLines = 400
 
-// tooMuch finds what reviewers and a check easily miss: a change that is large, or that
+// takesAway finds what reviewers and a check easily miss: a change that is large, or that
 // takes away a file or a test. A test may move to another file of its folder.
-func (p Publisher) tooMuch(_ context.Context, _ *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
-	lines, inside := 0, false
-	for line := range strings.Lines(in.GetPatch().GetDiff()) {
+func takesAway(changes []workspace.Changed, diff string) (found []approval.Need) {
+	add := func(format string, args ...any) {
+		found = append(found, approval.Need{Step: approval.Model, Why: fmt.Sprintf(format, args...)})
+	}
+	added, removed := linesIn(diff)
+	if lines := added + removed; lines > maxLines {
+		add("it changes %d lines, which is more than %d", lines, maxLines)
+	}
+	left := map[string]bool{}
+	for _, c := range changes {
+		for _, test := range tests(c.Path, c.After) {
+			left[path.Join(path.Dir(c.Path), test)] = true
+		}
+	}
+	for _, c := range changes {
+		if c.Deleted {
+			add("it deletes %s", c.Path)
+		}
+		for _, test := range tests(c.Path, c.Before) {
+			if !left[path.Join(path.Dir(c.Path), test)] {
+				add("it takes %s out of %s", test, c.Path)
+			}
+		}
+	}
+	return found
+}
+
+// linesIn counts the lines that a difference adds and removes.
+func linesIn(diff string) (added, removed int) {
+	inside := false
+	for line := range strings.Lines(diff) {
 		switch {
 		case strings.HasPrefix(line, "diff "):
 			inside = false
 		case strings.HasPrefix(line, "@@ "):
 			inside = true
-		case inside && (line[0] == '+' || line[0] == '-'):
-			lines++
+		case inside && line[0] == '+':
+			added++
+		case inside && line[0] == '-':
+			removed++
 		}
 	}
-	if lines > maxLines {
-		reasons = append(reasons, fmt.Sprintf("it changes %d lines, which is more than %d", lines, maxLines))
-	}
-	left := map[string]bool{}
-	for _, c := range made.changes {
-		for _, test := range tests(c.Path, c.After) {
-			left[path.Join(path.Dir(c.Path), test)] = true
-		}
-	}
-	for _, c := range made.changes {
-		if c.Deleted {
-			reasons = append(reasons, "it deletes "+c.Path)
-		}
-		for _, test := range tests(c.Path, c.Before) {
-			if !left[path.Join(path.Dir(c.Path), test)] {
-				reasons = append(reasons, "it takes "+test+" out of "+c.Path)
-			}
-		}
-	}
-	return reasons, nil
+	return added, removed
 }
 
 // tests returns the test functions of a file, as package.name. Of a file that does not

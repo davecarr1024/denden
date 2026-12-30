@@ -1,6 +1,5 @@
 // Package ask lets the owner of the repository use Denden from GitHub: a comment
-// on a pull request is a command, and Denden answers there. If a project allows it, the
-// desk also starts the next piece of work itself when nothing else goes on.
+// on a pull request is a command, and Denden answers there.
 package ask
 
 import (
@@ -17,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/cli"
@@ -48,7 +48,9 @@ const usage = `A comment that asks for something starts with one of these lines:
   have a new feature proposed, about what the lines below it say, if there are any;
   what is approved in Den is then carried out
 /denden status
-  count unfinished tasks by activity or reason for waiting
+  count unfinished tasks by activity or reason for waiting, and list the requests
+  that are unfinished or ended in the last 24 hours, and how much of each model
+  plan is used
 /denden task ID
   show a task
 /denden cancel ID
@@ -70,6 +72,7 @@ type Desk struct {
 	// answers.
 	Login func(context.Context) (string, error)
 	Tasks taskv1connect.TaskServiceClient
+	Plans planv1connect.PlanServiceClient
 	Log   *slog.Logger
 	// Every is how long to wait between two looks.
 	Every time.Duration
@@ -77,10 +80,6 @@ type Desk struct {
 	// landed holds the heads that were seen on main after they were left to a person.
 	// A commit stays there, so GitHub is not asked about it again. Run makes it.
 	landed map[string]bool
-	// settings holds whether the project lets Denden plan, at the newest main.
-	settings map[string]bool
-	// Local is for tests only, as in workspace.Source.
-	Local string
 }
 
 // errStranger means that the desk would not know its own answer again, and would
@@ -89,8 +88,8 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
-	d.landed, d.settings = map[string]bool{}, map[string]bool{}
-	for looks := 0; ; looks++ {
+	d.landed = map[string]bool{}
+	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
 			d.Log.ErrorContext(ctx, "takes no more requests from GitHub", "error", err)
@@ -98,11 +97,6 @@ func (d Desk) Run(ctx context.Context) {
 		}
 		if err != nil && ctx.Err() == nil {
 			d.Log.WarnContext(ctx, "could not serve every request on GitHub, and will try again", "error", err)
-		}
-		if looks%planEvery == 0 {
-			if err := d.planNext(ctx); err != nil && ctx.Err() == nil {
-				d.Log.WarnContext(ctx, "could not plan the next piece of work, and will try again", "error", err)
-			}
 		}
 		select {
 		case <-ctx.Done():
@@ -200,13 +194,11 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 		if len(r.words) != 1 || r.text != "" {
 			return d.say(ctx, me, outcome, r, usage)
 		}
-		list, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{
-			Progress: taskv1.Progress_PROGRESS_UNFINISHED, LastChangedFirst: true, Limit: statusLimit + 1,
-		}))
+		text, err := d.status(ctx)
 		if err != nil {
 			return err
 		}
-		return d.say(ctx, me, outcome, r, statusText(list.Msg))
+		return d.say(ctx, me, outcome, r, text)
 	}
 	found, err := d.find(ctx, r.key())
 	if err != nil {

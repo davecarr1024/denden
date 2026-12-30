@@ -1,0 +1,176 @@
+# What I Decided
+
+The decisions that hold for all work on Denden, newest first in each part. Whoever plans,
+writes, or reviews looks here before asking me. Each entry says what I decided and when, in
+UTC. How it works is in the document that it links to.
+
+- **A newer decision replaces an older one.** The older one is then taken out, and Git keeps it.
+- **What is not here is not decided.** The [roadmap](roadmap.md) is decided as a plan. A new
+  feature is a [proposal](design.md#proposals).
+- **Only what I said goes in,** in a few words that keep its limits. A guess at what I would
+  say is marked as one, under [Not Confirmed](#not-confirmed).
+- **This file is public.** A decision that names private things stays out.
+
+## The Goal
+
+| Decided | On |
+| --- | --- |
+| Normal use of Denden needs no terminal. What I type on the server today gets a place in Den, with the right proof of who does it, and a record. Only the way in for an emergency stays a matter of the terminal. [How](roadmap.md#what-sessions-still-do) | 2026-12-30 |
+| The state of the work is kept in this repository, so that the loss of a conversation loses nothing. [Where things stand](standing.md) | 2026-12-30 |
+| The sessions set the order of the work. | 2026-12-30 |
+| Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
+| Work is [one prioritized list](roadmap.md#the-order), done from the top. Nothing is planned for after a test or a date. | 2026-12-30 |
+| The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
+| The sessions that develop Denden for now use their judgment, within what was decided and these documents, and may change or add goals. That gives Denden itself no such right. | 2026-12-30 |
+| Developing Denden is a pilot of using it, and a way to find out what it must be able to do. | 2026-12-30 |
+| Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
+| Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
+| Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design in Knowledge and the invariants with the project, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
+| Seven days and at least five releases in which no session does anything for Denden show that it is bootstrapped. That is [counted all the time](roadmap.md#days-without-a-session), and nothing waits for it. | 2026-12-30 |
+| Until then, sessions of Claude develop what Denden can't yet. The Codex session that worked beside them hands its work over to them. Codex stays one of Denden's models and a reviewer. | 2026-12-29 |
+| The architecture is a [hierarchy](v2.md#from-knowledge-to-work): policy goes down, and costs, abilities, and results come up. It is adopted now, in small additions to work that has a use already. There is no rewrite, and larger parts come in small steps. | 2026-12-29 |
+| What each attempt used and led to is measured first, even while the rest is simple, because it cannot be recorded later. What a provider does not report stays unknown. | 2026-12-29 |
+| Denden is bootstrapped when it works dependably with me and without a development agent. My requests, judgment, and approvals are part of its normal work, and I may choose all of what it builds. | 2026-12-29 |
+| Bootstrapping comes first, and being able to look inside comes second. | 2026-12-28 |
+| Low cost of models and machines is a main goal, through planning and scaling. | 2026-12-28 |
+
+## How It Is Built
+
+| Decided | On |
+| --- | --- |
+| Something outside the machine notices when Den is silent, for free. | 2026-12-30 |
+| At night Den has to get by without me. | 2026-12-30 |
+| Subsystems become services with clear interfaces and boundaries, so that each can be tested, copied, and changed alone, and Denden can change a feature by adding or removing an implementation. | 2026-12-30 |
+| Not all data of the running system may depend on one central store of Knowledge, because that is a risk to all of it. | 2026-12-30 |
+| An invariant is configuration of the project, and not Knowledge. That tasks read or change something does not make it Knowledge, which is more like the results of research. Tasks read and write what a project holds, and policies guard it. This replaces the wish to move all configuration into Knowledge. [How](v2.md#who-owns-what) | 2026-12-30 |
+| The goals for a service are about what its users care about: can they complete what they want to do? An alert comes when Den falls short of that over time, and at once when it is down in a way that matters. | 2026-12-30 |
+| The goal of being bootstrapped leads. What gives me an accurate picture of the work, or helps me decide, brings it closer, because my guidance depends on it. An idea that does neither, and is only nice to look at, goes to the ideas and is not started. The board of the way there comes beside the first steps of the world. | 2026-12-30 |
+| The page that says how Denden is doing answers, in this order: how close it is to being bootstrapped, what is happening now, the next goals and why, what was used, and what is left of the plans and of the budget. | 2026-12-30 |
+| How much of each plan is used, in percent, and when it resets may be public, so that work can be planned around the limits. Amounts, accounts and names of subscriptions may not. | 2026-12-30 |
+| How well Den works and how far the move of development onto Denden has come are two goals with their own meaning. Both read one record of each request: what came of it, and who helped. They are never one number, or a session's rescue would make Denden look healthier than it is. [How](v2.md#two-goals-from-one-record) | 2026-12-30 |
+| I am warned when a plan is on its way to run out before it resets. | 2026-12-30 |
+| Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is under way, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
+| Den is never restarted by the clock. A restart needs a reason. | 2026-12-30 |
+| Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
+| Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
+| Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
+| The documents are kept up to date with what I decide and suggest. | 2026-12-29 |
+| Knowledge is copied to a private repository, at intervals or when measurements call for it, as work of Denden's own. | 2026-12-29 |
+| Den may pause for a short time in an upgrade, best shown on the page, and without losing what somebody entered. | 2026-12-29 |
+| Workers are small, atomic, and interchangeable. The execution plane and the processor plane stay apart. | 2026-12-29 |
+| When a plan is used up, work falls back to another way instead of stopping. Definitions of tasks and the scheduler hold that logic, and never a worker. | 2026-12-29 |
+| Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and picks Codex as long as it has far more. | 2026-12-29 |
+| Nothing dead is built on the way to the goal, and nothing throwaway. | 2026-12-29 |
+| Knowledge is small pieces with rich links between them, each with versions of its own, such as the parts of a design. That allows reuse of what has not changed, and work side by side, such as one reviewer for each invariant. Tasks are built the same way. | 2026-12-29 |
+| Fetching knowledge is one processor, with parameters for what and how much around it. Preparing it for whoever consumes it is another. | 2026-12-28 |
+| Retrospectives at the milestones look for lessons, missing features, and changes to the plan. | 2026-12-28 |
+
+## Who Decides
+
+| Decided | On |
+| --- | --- |
+| Denden looks after its own deployment on three levels: alone if users notice nothing; with a person's approval if production is affected; and by proposing a step that a person takes, for the ways in and out, basic operations, and security. [How](v2.md#looking-after-its-own-deployment) | 2026-12-30 |
+| What it takes to tell people, programs and development sessions apart is built properly and is part of the plan: a list of who may act in Den with a role that only reads, the access rules of my private network as a reviewed file, and an identity on GitHub for sessions, if it makes sense. I take each step on my own accounts myself, and nothing is created there before. [The order](roadmap.md#the-order) | 2026-12-30 |
+| Roles and security are handled with discipline, also while I am the only one on Den's private network. | 2026-12-30 |
+| I use the box for my requests, and the sessions watch over what runs. | 2026-12-30 |
+| Denden may land changes to pages and documents once another model approves them. First comes a trial in which that model only says what it thinks, and a session decides. Files that need a person by the [standards](design.md#standards-of-approval) still do, and this says nothing yet about the other parts that the standards leave to a model. | 2026-12-30 |
+| The trial of [my signature](roadmap.md#the-first-signed-change), one small change to this document, is done. What else my signature may cover waits for the rehearsal. | 2026-12-30 |
+| How freely a project may be changed is a policy of that project. Some are locked down and others permissive, like the permission modes of an agent's session. | 2026-12-30 |
+| Denden's own mode is *reviewed*: another agent approves an ordinary change of a rule, and making a rule looser goes to me. Not built yet, so [today's standards](design.md#standards-of-approval) stay. [How](v2.md#settling-a-decision) | 2026-12-30 |
+| An agent that wants a rule changed, such as a new invariant, delegates that to new tasks. Policy picks the review: another agent, me, or none. [How](v2.md#when-a-task-wants-more-than-it-may) | 2026-12-30 |
+| Pages gather clutter and a design drifts, and cleaning up both is normal work. Denden plans it and does it. [How](roadmap.md#upkeep) | 2026-12-30 |
+| A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
+| Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
+| What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
+| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
+| What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
+| The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
+| Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
+| What the plan has decided goes ahead. A new feature is proposed to me first. Pull requests are not for me to read. | 2026-12-28 |
+| Merging is a setting of an organization, a project, or a person. In this project Denden may merge. | 2026-12-28 |
+| Nothing new that costs money starts without my yes. | 2026-12-28 |
+
+## What I See
+
+| Decided | On |
+| --- | --- |
+| The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. When that is gone too, it is empty, but for decisions that wait for me. [What it does today](watching.md) | 2026-12-30 |
+| In the world, a request fades as a whole, and not part by part. While it runs, all of it stays: what it did, what runs, and what is planned, as far as Denden knows that already. Each looks different. When the request has ended, its cluster fades in about a minute. | 2026-12-30 |
+| The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
+| In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
+| The box in which I write to Denden is at the top of every page, with the tabs, and what I write there is called a request. | 2026-12-30 |
+| The world becomes the first page of Den. I tried it on my phone and like it. | 2026-12-30 |
+| The world can be scanned: it says only in words for people what goes on, and shows the shape of the execution. I look there for whether all is well, that something is happening, and what each part is about, such as a feature that I asked for. | 2026-12-30 |
+| The world is artificial life: each cluster is a cell or an organism, made of the parts of a diagram. It lives by its layout and behavior. The look stays plain, in the direction that it has now, and is not heavily styled. | 2026-12-30 |
+| The world runs all day beside my other work. It can be read from a distance, stays light, and needs no input. I lean over to zoom in on something, and after about two minutes without input it drifts back to everything. | 2026-12-30 |
+| From a cell of the world I can see what a piece of information or a result really is. I can also hold its work, let it go on, stop it, or write to it, for that cell alone. What I write is recorded, appears in the cell, and changes what comes next. Denden proposes how. | 2026-12-30 |
+| A world that lost Den never looks like one that is quiet. When nothing runs, a sentence says why. Both come before the other changes to its look. | 2026-12-30 |
+| I can lock the view of the world on one thing for as long as I like. What I inspect stays in place, and the rest gives way around it. | 2026-12-30 |
+| Zooming in the world shows more, and not only larger. It begins with the names of single steps, which are seen only from nearby. | 2026-12-30 |
+| The world is a place: one learns its geography and recognizes who lives there. Its cream-colored, quiet look is part of what Denden is. | 2026-12-30 |
+| In the world, what waits for me and what is in trouble matter most and stand out by themselves. | 2026-12-30 |
+| In the world nothing jumps, and things push each other to make room. A new part pushes its neighbors, they push the border of their cell, and the cell pushes the cells beside it. When something ends, the others settle back. That shows how the system works together and changes. Readable titles over the cells, and a click for more, stay. | 2026-12-30 |
+| The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. With a mouse, dragging moves it and the wheel zooms. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
+| The page that says how Denden is doing becomes the board of its way to being [bootstrapped](roadmap.md#days-without-a-session): what has been done, and a graph of how much of its work needs no session, growing, and measured all the time by the running system. | 2026-12-30 |
+| That measure is strict: a change counts as helped if a development agent intervened or guided it in any way. My own part does not count as help, and is shown beside it, because one may shift to the other over time. | 2026-12-30 |
+| Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
+| A notification says in a few words what is needed, beginning with what I am to do, and they may be read on my locked phone. Nothing else of the question goes along. | 2026-12-30 |
+| How much of each model plan is used may be public, in the answer to `/denden status`: the provider, the window, the percentage, the percentage at which Denden stops, when it resets, and how old the reading is. Nothing else of a plan, and no amount of money. | 2026-12-30 |
+| A tap on a notification goes to its page in a page of Den that is open, and opens a new one only if there is none. | 2026-12-30 |
+| A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
+| A question that I do not answer expires after a while, and that is never a yes. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
+| A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
+| Details open on demand instead of filling the page. | 2026-12-28 |
+| The use of a plan is shown as a share of it, and not as money. | 2026-12-28 |
+
+## Not Confirmed
+
+Taken for now, until I say otherwise:
+
+- When [goals](roadmap.md#what-stays-firm) are in each other's way, being dependable comes first, then
+  Denden developing itself, then cost.
+- The reviewed files on `main` are the source of a project's rules and settings, and of whatever
+  gives or limits rights.
+- Raising a limit on spending, and changing the rules of approval, always reach me.
+- While Claude is out of quota, a change of more than a low impact waits if Claude is back
+  within a few hours. Otherwise I am asked.
+- A person is one more way to do a task. The scheduler never loosens what a task needs, and
+  falls back only as the policy says.
+- A task states what it needs, a worker what it offers, and no task names a provider.
+- Taking a rule away counts as making it looser. So does a change that cannot be told apart.
+- My own decisions, and a project's mode, change only with my yes.
+- On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
+  this project well: a brief has to be enough for somebody who does not.
+- In the world, cells that are being worked on breathe, and quiet ones stand still and are a bit dimmer.
+- In the world, a faint tint and the posture of a cell show its kind of work, such as writing or reviewing.
+  Both are the working design, and I judge them once I can see them.
+- If two ways are equally good, the better one is that which does not assume that every project is
+  code, or that Denden has one user.
+- At night Den recovers alone, or else stops safely without loss, and tells me in the morning.
+- What people want to do in Den is to ask, get it done, decide, see what goes on, and stop it. How each is
+  measured is open. Open too: an ordinary release goes out alone while people can
+  still do what they came for, and needs approval only if too much has gone wrong lately.
+- Knowledge in small pieces, and as a service of its own, stays last in the order, unless a review
+  finds a broken rule that nobody had noticed.
+
+## Ideas Of Mine
+
+Suggested, and not decided:
+
+- **A request knows what I was looking at,** such as the tasks, decisions and Knowledge on the
+  screen, and what I viewed shortly before, with less weight the longer ago. It helps Denden to
+  understand me. What I viewed stays private.
+- **A measurement can start work,** such as how Den is used, or how fast it changes. Above all, a
+  state that is wrong is detected and leads to finding the cause and a repair, perhaps with
+  Prometheus' Alertmanager or something like it, and retrospectives write the rules. The
+  [sketch](ideas.md#measurements-that-start-work) says how.
+- **Documents that follow a schema,** which the check enforces, so that a program can take what
+  changed into Knowledge without a model. For the [pieces of Knowledge](v2.md#pieces-from-documents).
+- **The plan for the reviews made by a program,** if policy and risk lead straight to it.
+- **A file of the design on GitHub that Denden watches,** to keep design and Knowledge the same,
+  if that is not too expensive.
+- **A person's review while a plan is used up,** as a fallback.
+- **Projects that are not code,** such as research, planning meals, or personal organization, with
+  requests that take a photo, and more services that Denden acts on than GitHub. They come after
+  bootstrapping and after another software project. The
+  [sketch](ideas.md#projects-that-are-not-code) says how they would fit.

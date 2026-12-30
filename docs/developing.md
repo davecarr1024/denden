@@ -9,7 +9,7 @@ check, and was reviewed. It works in rounds, and each step is a task:
 2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
-3. `NextStep` has a head that passed [reviewed](design.md#reviews) by both providers, and opens the
+3. `NextStep` has a head that passed [reviewed](design.md#reviews) twice, and opens the
    pull request if no finding is blocking. Then it asks for it to be
    [landed](design.md#landing-ordinary-changes). Otherwise it submits the next round. So it does,
    but only after the first review, for a finding ranked *should fix* in a file of the
@@ -35,6 +35,13 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
+A head that fails the check in any round is brought up if `main` has moved and an update
+remains. Even a repair can fail because `main` published a contract while its check ran.
+The new head is checked in the same round before a fixer is asked. This uses one of the
+two updates. If neither remains, `main` has not moved, or the patch does not fit, the
+usual repair and stopping rules apply. A failed head has nothing to fall
+back on, so if the new one ends without a value, so does the change.
+
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
 head is not reviewed again. The value of `DevelopChange` holds the last review of the head
@@ -59,21 +66,37 @@ task at once, because asking the same again would most likely cost the same for 
 answer.
 
 **Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
-the Codex worker can answer a question with replacement files. It has no
-editing tools. The question includes complete files named by path in the
-request or its permissions, the files of a patch under repair, and
-the agent guide, README, design and roadmap where present. A repair includes the earlier patch, check log and
-findings. At most 32 selected paths fit, and the question and answer each
-have a limit of 256 KiB. A request that names no files and has no earlier
-patch needs an editor with the full repository. Missing or oversized material defers the
-attempt without asking a model. An answer reporting insufficient material also
-defers it, keeping the reported cost. A repair with nothing to fix can return
-the incoming patch.
+the Codex worker can answer a question with new files and changes to the ones it is shown. It has no
+editing tools. The question lists the files of the commit, without `gen/`, and includes
+complete those that the request or its permissions name by path, those of a patch under
+repair, and the agent guide, README, decisions, design and roadmap where present. A repair includes
+the earlier patch, check log and findings. At most 32 named files fit, and the question
+and answer each have a limit of 512 KiB. A named file that does not fit defers the
+attempt without asking a model. An answer reporting insufficient material also defers it,
+keeping the reported cost and what the writer said was missing. A repair with nothing to fix can return the incoming patch.
 
-Only existing regular files shown in the question can be replaced. A worker
-writes their contents as data and judges the whole patch by the same rules
-as for Claude, including formatting and generation. It refuses duplicate
-edits and known credential patterns. It never runs the returned code.
+Beside the Go files among them it is given the tests in the same directories, as far as
+they fit and hold nothing like a credential, to read and not to change. It is told which
+were left out. It also gets, as far as they fit, the names that the other Go files of those
+directories declare, so that a new name does not clash with one. That list may be
+incomplete, and GitHub's check still decides.
+
+It can change the files that the request, its permissions, or the patch name, and add new
+ones, but not change a document that it was shown only as a guide. It cannot delete or rename.
+
+A change to a file is its complete new contents, or a list of pieces to replace, so that a
+long file need not be written out again. Each old piece must be in the file exactly once,
+after the pieces before it. If one is not, the attempt is deferred and nothing is changed.
+The patch that results is judged as any other.
+
+A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
+off to a second write that is shown them as well and cannot ask again, under the same cap.
+Files that are not there, would not fit, or are among the guides, defer the attempt as before. A repair cannot
+ask.
+
+A worker writes the contents as data and judges
+the whole patch by the same rules as for Claude, including formatting and generation. It
+refuses duplicate edits and known credential patterns. It never runs the returned code.
 
 **A prescribed way is weighed against its purpose.** If the way that a request prescribes
 would not do what the request is for, the writer or fixer is told to choose one that does,
@@ -81,6 +104,18 @@ and to say in its explanation, which the commit and the pull request carry, what
 prescribed, why it does not fit, and what it did instead. A limit that the request sets,
 such as what not to add or change, still binds it: if nothing within the limits would do,
 it is told to change nothing, and say why.
+
+**It looks before it edits.** The writer and the fixer are told to check the tests that
+bear on the change first, and to look for a simpler way to meet the whole request within
+what they may write. One that is blocked is told to name in its explanation the specific
+obstacle and the smallest useful follow-up. That drops no part of the request, and lifts
+no limit or check.
+
+**Go test setup.** The patch rules still refuse adding `TestMain` or `init` to any Go test
+file, even a new file or one the request explicitly permits. Both writers are told to call
+ a helper from each test that needs setup and register teardown with `t.Cleanup`. If that
+cannot test the requested behavior, the writer explains why instead of moving startup code
+into production or skipping a test.
 
 **A limitation:** the contract's rule also looks at what Denden may write, so a stricter
 policy changes the rule without a new version, against
@@ -94,10 +129,24 @@ request allows to change. If it names a file that Denden may never write, such a
 the test harness, the writer fails the request before it asks a model, and says which file
 and why.
 
-**Not yet:** the reasons for not following a finding are lost if the fixer changed
-nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
-A head that passed waits with them, and cancelling the request gives it up; cancelling only
-the round or the review that waits has it opened.
+**Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
+blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason at once. So does a review.
+It fails as *budget exhausted* [once the cap can no longer pay for it](design.md#tasks-execution-rules).
+A head that passed waits until then, and goes on to its pull request. Cancelling the request
+meanwhile gives it up; cancelling only the round or the review that waits has it opened.
+
+## Looking At A Page
+
+Tests say what a page holds, not how it looks. The first look of this kind, at the page that
+stops Denden, found its current tab out of sight on a phone and no picture before its name.
+
+1. Start a copy from the change, with a database of its own: `make up`, or without containers
+   `denden migrate` and `denden serve` with `DENDEN_DATABASE_URL`, `DENDEN_LISTEN_ADDR` and any
+   `DENDEN_WORKER_SECRET`. The request box shows only if the program knows its commit.
+2. Fill it with made-up data. Never copy anything from Den, whose pages hold private text.
+3. Look at 390 by 844 and at 1280 by 800 pixels, in each state that changed and with
+   everything open that a reader can open.
+4. Compare it with a page beside it: tabs, name, box, times, and the space between things.
 
 ## Rehearsing The Second Writer
 
@@ -112,9 +161,23 @@ go test -count=1 -tags integration -run 'TestPhoneEnrollmentWaitsForBothReviewsA
 The phone example tries both a first write and a repair. It changes workers
 after the refusal, repeats a finish whose reply was lost, and checks the
 resulting commit. Codex reviews it afresh. That is still the same provider.
-Landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
+After the first write Claude refuses the second opinion as well, and Codex stands in. After
+the repair landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
 a local repository, scripted answers and a stand-in for GitHub. They neither
 use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+## Pictures Of The Pages
+
+`TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,
+waiting for me, and in trouble, on a phone and on a large screen. It runs only if `DENDEN_TEST_PICTURES`
+names a folder that exists by its full path, and puts the pictures there, as in
+
+```sh
+mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
+```
+
+All that they show is made up. Never take such a picture of the real Den, because
+[whoever looks at them](design-reviews.md#looking-at-pages) finds them in a public place.

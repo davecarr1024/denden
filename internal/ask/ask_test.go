@@ -49,7 +49,7 @@ func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]
 	if f.unlisted.Load() {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no list"))
 	}
-	return f.Faulty.List(ctx, q)
+	return f.TaskServiceClient.List(ctx, q)
 }
 
 // late is an App that gets no token at first.
@@ -94,7 +94,7 @@ func (o office) start() <-chan struct{} {
 // run has a new desk look until stop is called or the test ends. done closes when
 // it has stopped.
 func (o office) run(hub github.Client, login func(context.Context) (string, error)) (stop func(), done <-chan struct{}) {
-	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now, Local: o.hub.Repositories}
+	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Plans: o.real.Plans, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
 	go func() { defer close(stopped); desk.Run(ctx) }()

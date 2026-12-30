@@ -38,6 +38,9 @@ const (
 	// exitDelay is how long the output of the program is still read once the
 	// program has ended.
 	exitDelay = 5 * time.Second
+	// effort is set because reviews and judgments are worth more thought than
+	// the program gives them by its own choice.
+	effort = `model_reasoning_effort="high"`
 )
 
 // disabled are the features of the program that would let it do more than
@@ -125,7 +128,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	for _, setting := range []string{
 		`approval_policy="never"`, "project_doc_max_bytes=0", "include_environment_context=false",
 		"include_permissions_instructions=false", "skills.include_instructions=false",
-		"model_instructions_file=" + strconv.Quote(system),
+		"model_instructions_file=" + strconv.Quote(system), effort,
 	} {
 		arguments = append(arguments, "-c", setting)
 	}
@@ -141,9 +144,8 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	}
 
 	said := read(stdout.Bytes())
-	answer := model.Answer{Usage: &taskv1.Usage{
-		Microdollars: c.Charge, InputTokens: said.inputTokens, OutputTokens: said.outputTokens,
-	}}
+	said.usage.Microdollars = c.Charge
+	answer := model.Answer{Usage: said.usage}
 	switch {
 	case said.completed && said.acted != "":
 		return answer, fmt.Errorf("the program used a tool that it was not to have: %s", clean(said.acted))
@@ -207,9 +209,10 @@ func (c CLI) command(ctx context.Context, dir string, arguments ...string) *exec
 
 // said is what Denden uses of the events that the program prints.
 type said struct {
-	completed                 bool
-	message, failure, acted   string
-	inputTokens, outputTokens int64
+	completed               bool
+	message, failure, acted string
+	// usage holds no tokens unless a turn completed.
+	usage *taskv1.Usage
 }
 
 // harmless are the kinds of items that show nothing done: what was said or
@@ -225,7 +228,7 @@ const noKind = "an item without a kind"
 // read reads the events, one JSON object on each line. Lines that are something
 // else are passed over.
 func read(events []byte) said {
-	var s said
+	s := said{usage: &taskv1.Usage{}}
 	for line := range strings.Lines(string(events)) {
 		var event struct {
 			Type    string `json:"type"`
@@ -237,9 +240,14 @@ func read(events []byte) said {
 				Type string `json:"type"`
 				Text string `json:"text"`
 			} `json:"item"`
+			// OpenAI counts the cached and written input within the input, and
+			// the reasoning within the output.
 			Usage struct {
-				InputTokens  int64 `json:"input_tokens"`
-				OutputTokens int64 `json:"output_tokens"`
+				InputTokens           int64           `json:"input_tokens"`
+				CachedInputTokens     json.RawMessage `json:"cached_input_tokens"`
+				CacheWriteInputTokens json.RawMessage `json:"cache_write_input_tokens"`
+				OutputTokens          int64           `json:"output_tokens"`
+				ReasoningOutputTokens json.RawMessage `json:"reasoning_output_tokens"`
 			} `json:"usage"`
 		}
 		if json.Unmarshal([]byte(line), &event) != nil {
@@ -259,7 +267,12 @@ func read(events []byte) said {
 			}
 		case "turn.completed":
 			s.completed = true
-			s.inputTokens, s.outputTokens = event.Usage.InputTokens, event.Usage.OutputTokens
+			s.usage = &taskv1.Usage{
+				InputTokens: event.Usage.InputTokens, OutputTokens: event.Usage.OutputTokens,
+				CachedInputTokens:     model.Count(event.Usage.CachedInputTokens),
+				CacheWriteInputTokens: model.Count(event.Usage.CacheWriteInputTokens),
+				ReasoningTokens:       model.Count(event.Usage.ReasoningOutputTokens),
+			}
 		case "turn.failed":
 			s.failure = event.Error.Message
 		case "error":
@@ -278,10 +291,11 @@ var usageLimit = regexp.MustCompile(`(?i)usage limit|\b429 Too Many Requests\b`)
 func refused(why string) error {
 	switch {
 	case noLogin.MatchString(why):
-		// Trying again cannot help, but another worker may be logged in.
-		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Codex login works"}
+		// Trying again cannot help, but another worker may be logged in, and
+		// another plan need not wait.
+		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Codex login works", Unavailable: true}
 	case usageLimit.MatchString(why):
-		return &work.Postponement{Delay: limitDelay, WaitingFor: "the Codex usage limit to reset"}
+		return &work.Postponement{Delay: limitDelay, WaitingFor: "the Codex usage limit to reset", Unavailable: true}
 	}
 	return nil
 }

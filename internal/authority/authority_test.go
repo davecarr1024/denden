@@ -1,6 +1,7 @@
 package authority_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -24,24 +25,55 @@ import (
 
 const secret = "the workers' secret"
 
-// workersOnly is every call of a worker's job. All others are open.
+// workersOnly is every call of a worker's job.
 var workersOnly = map[string]bool{
 	"Claim": true, "Renew": true, "Finish": true, "ReportUsage": true,
 	"PutVersion": true, "PutView": true, "ReportReading": true,
 }
 
+// byPeople is every call that people make, and whether a worker may make it too. All
+// others are open.
+var byPeople = map[string]bool{"Submit": true, "Cancel": true, "Answer": false, "RetireView": false}
+
+// nothing records nothing.
+func nothing(context.Context, authority.Act) {}
+
 // start serves every service with nothing behind it, so a call that is let
 // through is answered with "unimplemented".
-func start(t *testing.T) string {
+func start(t *testing.T) string { t.Helper(); return startWith(t, nothing) }
+
+// startWith has people come in with their name, and records what they do.
+func startWith(t *testing.T, record authority.Recorder) string {
 	t.Helper()
-	guard, mux := authority.Require(secret), http.NewServeMux()
+	guard, mux := authority.Require(authority.Workers{Secret: secret}, record), http.NewServeMux()
 	mux.Handle(taskv1connect.NewTaskServiceHandler(taskv1connect.UnimplementedTaskServiceHandler{}, guard))
 	mux.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledgev1connect.UnimplementedKnowledgeServiceHandler{}, guard))
 	mux.Handle(viewv1connect.NewViewServiceHandler(viewv1connect.UnimplementedViewServiceHandler{}, guard))
 	mux.Handle(planv1connect.NewPlanServiceHandler(planv1connect.UnimplementedPlanServiceHandler{}, guard))
-	server := httptest.NewServer(mux)
+	server := httptest.NewServer(twoDoors(mux))
 	t.Cleanup(server.Close)
 	return server.URL
+}
+
+// twoDoors has whoever names itself come in by the entrance for people.
+func twoDoors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Tailscale-User-Login") != "" {
+			authority.Entrance(func(name string) bool { return name != "" })(next).ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// as names who makes a call, as Tailscale's proxy does.
+func as(name string) connect.ClientOption {
+	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
+		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
+			request.Header().Set("Tailscale-User-Login", name)
+			return next(ctx, request)
+		}
+	}))
 }
 
 // call sends an empty request to a method, as any client could.
@@ -72,16 +104,33 @@ func TestOnlyWorkersDoAWorkersJob(t *testing.T) {
 			if method.IsStreamingClient() || method.IsStreamingServer() {
 				t.Errorf("%s streams, and nothing guards that", name)
 			}
-			want := connect.CodeUnimplemented
+			want, asWorker := connect.CodeUnimplemented, connect.CodeUnimplemented
 			if workersOnly[name] {
 				want = connect.CodeUnauthenticated
+			}
+			if worker, ok := byPeople[name]; ok && worker {
+				want = connect.CodeUnauthenticated
+			} else if ok {
+				want, asWorker = connect.CodePermissionDenied, connect.CodePermissionDenied
 			}
 			if err := call(t, url, method); connect.CodeOf(err) != want {
 				t.Errorf("%s without the secret = %v, want %v", name, err, want)
 			}
-			if err := call(t, url, method, authority.Show(secret)); connect.CodeOf(err) != connect.CodeUnimplemented {
-				t.Errorf("%s as a worker = %v, want it let through", name, err)
+			if err := call(t, url, method, authority.Show(secret)); connect.CodeOf(err) != asWorker {
+				t.Errorf("%s as a worker = %v, want %v", name, err, asWorker)
 			}
+			want = connect.CodeUnimplemented
+			if workersOnly[name] {
+				want = connect.CodeUnauthenticated
+			}
+			if err := call(t, url, method, as("ann")); connect.CodeOf(err) != want {
+				t.Errorf("%s as a person = %v, want %v", name, err, want)
+			}
+		}
+	}
+	for name := range byPeople {
+		if !seen[name] {
+			t.Errorf("there is no call %s", name)
 		}
 	}
 	for name := range workersOnly {
@@ -116,6 +165,11 @@ func TestOnlyWorkersSubmitChildren(t *testing.T) {
 	anyone := taskv1connect.NewTaskServiceClient(http.DefaultClient, url)
 	worker := taskv1connect.NewTaskServiceClient(http.DefaultClient, url, authority.Show(secret))
 
+	person := taskv1connect.NewTaskServiceClient(http.DefaultClient, url, as("ann"))
+
+	if _, err := person.Submit(t.Context(), child); connect.CodeOf(err) != connect.CodeUnauthenticated {
+		t.Errorf("a child from a person = %v, want a refusal", err)
+	}
 	_, refused := anyone.Submit(t.Context(), child)
 	_, accepted := worker.Submit(t.Context(), child)
 

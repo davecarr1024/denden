@@ -95,4 +95,38 @@ func TestABriefCanBeReadAtATerminal(t *testing.T) {
 	if got := show.Value(value); got != want {
 		t.Errorf("got %q", got)
 	}
+	if value, err = anypb.New(&decisionv1.ApproveRequest{Brief: brief}); err != nil {
+		t.Fatal(err)
+	}
+	if got := show.Value(value); got != want+"\n\nOnly the owner can say yes, on the page of this decision." {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestTokensKeepWhatIsNotKnownApartFromNothing(t *testing.T) {
+	t.Parallel()
+	for want, usage := range map[string]*taskv1.Usage{
+		"-":                      nil,
+		"none":                   {},
+		"not reported":           {Microdollars: 5},
+		"0 in (0 cached), 0 out": {CachedInputTokens: new(int64(0))},
+		"12 in, 3 out":           {InputTokens: 12, OutputTokens: 3},
+		"12 in (0 cached), 3 out (2 reasoning)": {
+			InputTokens: 12, OutputTokens: 3, CachedInputTokens: new(int64(0)), ReasoningTokens: new(int64(2)),
+		},
+		"12 in (4 cached, 5 cache write), 3 out": {
+			InputTokens: 12, OutputTokens: 3, CachedInputTokens: new(int64(4)), CacheWriteInputTokens: new(int64(5)),
+		},
+	} {
+		if got := show.Tokens(&taskv1.Attempt{Usage: usage}); got != want {
+			t.Errorf("{%v} is %q, want %q", usage, got, want)
+		}
+	}
+}
+
+func TestTextFromOutsideHidesNothing(t *testing.T) {
+	t.Parallel()
+	if got, want := show.Visible("a\u202eb\x07\n\tc"), "a[U+202E]b[U+0007]\n\tc"; got != want {
+		t.Errorf("shown as %q, want %q", got, want)
+	}
 }

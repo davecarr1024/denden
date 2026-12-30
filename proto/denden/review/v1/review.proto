@@ -62,6 +62,19 @@ service ReviewService {
       effects: [EFFECT_SPEND_MONEY]
     };
   }
+  // AvailableOpinion is a second opinion for a change that a rule may approve. It
+  // is given by another provider than FindDefects, like SecondOpinion. Only while
+  // that one's plan is verifiably used up may the provider of FindDefects stand in,
+  // with a fresh judgment that knows nothing of the first. The attempts say which
+  // it was. Every finding names a file of the material.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AvailableOpinion(AvailableOpinionRequest) returns (Findings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
   // CombineFindings puts two lists together and leaves out nothing.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -127,6 +140,10 @@ message FindSimplificationsRequest {
 }
 
 message SecondOpinionRequest {
+  Material material = 1;
+}
+
+message AvailableOpinionRequest {
   Material material = 1;
 }
 

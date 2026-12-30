@@ -18,10 +18,12 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/plans"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -54,6 +56,8 @@ type site struct {
 	scriptless atomic.Bool // Whether scripts cannot be had.
 
 	person atomic.Value // A contract that a person fulfils too, besides Review.
+
+	requested atomic.Int32 // How often the form of a request was sent.
 }
 
 func newSite(t *testing.T, lease time.Duration) *site {
@@ -66,6 +70,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	s.tasks = tasks
 	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: plans.NewService(pool, log)}, "scripts/denden", "", log)
 	decide := decision.Handler(tasks, log)
+	wishes := propose.WishHandler(tasks, build.Commit(), log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -89,6 +94,11 @@ func newSite(t *testing.T, lease time.Duration) *site {
 		}
 		if r.Method == http.MethodPost && r.URL.Path == decision.Path {
 			decide.ServeHTTP(w, r)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == propose.WishPath {
+			s.requested.Add(1)
+			wishes.ServeHTTP(w, r)
 			return
 		}
 		handler.ServeHTTP(w, r)
@@ -176,7 +186,7 @@ func TestAQuestionPulsesUntilItIsAnswered(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 
 	checkLightMode(t, tab)
 	tab.Wait(has("ask", "asks", "waits for you"))
@@ -238,7 +248,7 @@ func TestOldFactsGiveNoLight(t *testing.T) {
 	s.submit(nil, "ask", tt.Review("draft"))
 	s.submit(nil, "job", tt.Look("rail"))
 	s.claim("ann")
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	bright := has("job", "lit", "running") + " && " + has("ask", "asks", "waits for you") + " && !document.body.classList.contains('old')"
 	tab.Wait(bright)
 	if got := browser.Eval[string](tab, lamp("job", "boxShadow")); got == "none" {
@@ -266,23 +276,36 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	tab.Wait(has("ask", "asks", "waits for you"))
 	browser.Eval[any](tab, `Object.defineProperty(document, "hidden", { get: () => window.away }); window.away = true; document.dispatchEvent(new Event("visibilitychange"))`)
-	tab.Wait(dark + ` && document.title === "old: (1) Denden"`)
+	tab.Wait(dark + ` && document.title === "(1) Denden"`)
 
 	s.sayYes()
 	// Meanwhile the clock of the computer was set back.
 	browser.Eval[any](tab, `(() => { const now = Date.now; Date.now = () => now() - 3600e3 })()`)
 	browser.Eval[any](tab, `window.away = false; document.dispatchEvent(new Event("visibilitychange"))`)
 
-	tab.Wait(has("ask", "succeeded", "succeeded") + ` && !document.body.classList.contains("old")`)
+	tab.Wait(has("ask", "succeeded", "succeeded") + ` && !document.body.classList.contains("old") && document.getElementById("old").innerText === "" && document.title === "Denden"`)
+}
+
+func TestAPageOnWhichNothingChangesIsNotDrawnAnew(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "job", tt.Look("rail"))
+	s.claim("ann")
+	tab := browser.Open(t, s.URL+"/task?id=job")
+	browser.Eval[any](tab, `window.drawn = 0; document.addEventListener("pagechange", () => window.drawn++)`)
+	tab.Wait(`performance.getEntriesByType("resource").filter((r) => r.initiatorType === "fetch").length > 1`)
+	if !browser.Eval[bool](tab, `document.querySelectorAll("main time").length > 0 && window.drawn === 0`) {
+		t.Error("the page shows no time, or was drawn anew although nothing had changed")
+	}
 }
 
 func TestAPageGoesDarkWhenTheComputerSlept(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	browser.Eval[any](tab, `new MutationObserver(() => { window.wasDark ||= document.body.classList.contains("old") }).observe(document.body, { attributes: true })`)
 	// The timers of a sleeping computer stand still, and its clock does not.
 	browser.Eval[any](tab, `(() => { const now = Date.now; Date.now = () => now() + 3600e3 })()`)
@@ -293,9 +316,9 @@ func TestAPageThatArrivedLateIsDark(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.slow.Store(true)
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	arrived := time.Now()
-	tab.Wait(dark + ` && document.title === "old: Denden"`)
+	tab.Wait(dark + ` && document.title === "Denden"`)
 	// Without looking at its age, it goes dark when its first refresh fails.
 	if waited := time.Since(arrived); waited > 5*time.Second {
 		t.Errorf("the page was lit for another %v", waited)
@@ -308,7 +331,7 @@ func TestAPageWithoutItsScriptIsDark(t *testing.T) {
 	s.scriptless.Store(true)
 	s.submit(nil, "job", tt.Look("rail"))
 	s.claim("ann")
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	tab.Wait(has("job", "lit", "running") + ` && document.getElementById("old").innerText.includes("Not live")`)
 	if got := browser.Eval[string](tab, lamp("job", "boxShadow")); got != "none" {
 		t.Errorf("the lamp glows although nothing would put it out: %s", got)
@@ -319,7 +342,7 @@ func TestAnAnswerFromBeforeThePageWasHiddenGivesNoLight(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	// The next answer that arrives is held until the test releases it.
 	browser.Eval[any](tab, `(() => {
 		const real = window.fetch;
@@ -349,7 +372,7 @@ func TestRefreshingKeepsTheKeyboardWhereItWas(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	browser.Eval[any](tab, `document.querySelector("#unfinished a").focus()`)
 	s.submit(nil, "job", tt.Look("rail"))
 	tab.Wait(has("job", "dim", "ready"))

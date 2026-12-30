@@ -1,6 +1,7 @@
 package task_test
 
 import (
+	"errors"
 	"math"
 	"slices"
 	"strings"
@@ -785,4 +786,196 @@ func TestWhenAnOwnerGivesUpItsExpiredChildIsNotRetried(t *testing.T) {
 	s.ExpectFailure("job/child", cancelled, "job", "owner")
 	s.ExpectAttempts("job/child", tt.AttemptCancelled)
 	s.ExpectCommitted(10)
+}
+
+func TestATaskEndsOnceNothingIsLeftToPayForIt(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	giveUp := task.GiveUp{Task: "job"}
+	refused := func() {
+		t.Helper()
+		s.Refused(task.Conflict, "may still be done").Do(giveUp)
+	}
+	refused() // Nothing waits for a price.
+	first := s.ClaimCosting("job", 60)
+	first.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	refused() // What the first attempt reserved may come back.
+	first.Spent(60)
+	refused() // Something is left for a cheaper offer.
+	second := s.ClaimCosting("job", 40)
+	second.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	refused()
+	second.Spent(40)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	s.Do(giveUp)
+	s.ExpectFailure("job", taskv1.Reason_REASON_BUDGET_EXHAUSTED, "", "cap is used up")
+	s.Refused(task.NotFound, "no task").Do(task.GiveUp{Task: "nothing"})
+}
+
+func TestATaskWithoutACapIsNotGivenUp(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail"))
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+}
+
+// priceWait is how long a cheaper worker has before a task is given up.
+const priceWait = 15 * time.Minute
+
+// tooDear returns a task that has 40 of its cap left and waits for a price of 50
+// that was first refused now, as a server records it. Its one attempt reserved 60.
+func tooDear(s *tt.Scheduler) {
+	s.Submit("job", tt.Study("rail").Cap(100))
+	first := s.ClaimCosting("job", 60)
+	first.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	first.Spent(60)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.UnaffordableSince = timestamppb.New(s.Now()) })
+}
+
+func TestATaskEndsOnceACheaperWorkerHasHadItsTime(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	tooDear(s)
+	giveUp := task.GiveUp{Task: "job"}
+	s.Advance(priceWait - time.Nanosecond)
+	s.Refused(task.Conflict, "may still be done").Do(giveUp)
+	s.Advance(time.Nanosecond)
+	s.Do(giveUp)
+	s.ExpectFailure("job", taskv1.Reason_REASON_BUDGET_EXHAUSTED, "",
+		"only $0.000040 was left of the cap, and the lowest price of an attempt was $0.000050")
+	if since := s.Task("job").UnaffordableSince; since != nil {
+		t.Errorf("a failed task still waits since %v", since.AsTime())
+	}
+	s.Refused(task.Conflict, "may still be done").Do(giveUp) // Another server was as quick.
+}
+
+func TestTheWaitForACheaperWorkerCountsFromTheEndOfAPause(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	tooDear(s)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.NotBefore = timestamppb.New(s.Now().Add(time.Hour)) })
+	s.Advance(time.Hour + priceWait - time.Nanosecond)
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+	s.Advance(time.Nanosecond)
+	s.Do(task.GiveUp{Task: "job"})
+	s.ExpectState(tt.Failed, "job")
+}
+
+func TestATaskThatMayStillBeDoneOutlivesItsWait(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(*tt.Scheduler){
+		"a cheaper worker takes it": func(s *tt.Scheduler) { s.ClaimCosting("job", 40) },
+		"the month's budget holds it": func(s *tt.Scheduler) {
+			s.Rewrite("job", func(stored *taskv1.Task) { stored.MonthlyHeldMicrodollars = 30 })
+		},
+		"an older server refused it": func(s *tt.Scheduler) {
+			s.Rewrite("job", func(stored *taskv1.Task) { stored.UnaffordableSince = nil })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := tt.New(t)
+			tooDear(s)
+			change(s)
+			s.Advance(priceWait)
+			s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+		})
+	}
+}
+
+func TestATaskIsNotGivenUpWhileMoneyMayComeBack(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	first := s.ClaimCosting("job", 60)
+	first.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.UnaffordableSince = timestamppb.New(s.Now()) })
+	s.Advance(priceWait)
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+	first.Spent(10)
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+	if got := s.Task("job"); got.UnaffordableMicrodollars != 0 || got.UnaffordableSince != nil {
+		t.Errorf("a task that can be paid for still waits: {%v}", got)
+	}
+}
+
+// An older server can move a task on, record a new price, and keep the time of
+// the wait before. That time must not count.
+func TestATimeFromBeforeAnAttemptDoesNotCount(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	before := s.Now()
+	tooDear(s)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.UnaffordableSince = timestamppb.New(before.Add(-time.Hour)) })
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+	if since := s.Task("job").UnaffordableSince; since != nil {
+		t.Errorf("the task still waits since %v", since.AsTime())
+	}
+}
+
+// No worker could take the task while work was stopped.
+func TestTheWaitForACheaperWorkerCountsFromTheLastStart(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	tooDear(s)
+	tree := task.NewTree(s.Tasks()...)
+	started := s.Now().Add(time.Hour)
+	giveUp := func(after time.Duration) error {
+		_, err := task.Apply(tree, task.GiveUp{Task: "job"}, task.Env{Now: started.Add(after), Started: started})
+		return err
+	}
+	if err := giveUp(priceWait - time.Nanosecond); err == nil {
+		t.Error("the task was given up before a cheaper worker had its time")
+	}
+	if err := giveUp(priceWait); err != nil {
+		t.Errorf("the task was not given up: %v", err)
+	}
+}
+
+// The wait begins when a price is first refused, however long the task was
+// ready before, and a lower price does not begin it anew.
+func TestAPriceIsDatedWhenItIsFirstRefused(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	tree := task.NewTree(s.Tasks()...)
+	first := s.Now().Add(time.Hour)
+	apply := func(command task.Command, after time.Duration) error {
+		_, err := task.Apply(tree, command, task.Env{Now: first.Add(after), DatePrices: true})
+		return err
+	}
+	refuse := func(after time.Duration, price int64, since time.Duration, lowest int64) {
+		t.Helper()
+		err := apply(task.Claim{Task: "job", Worker: "ann", Offer: &taskv1.Offer{
+			Contract: writing + "Study", ContractVersion: 1, Implementation: "pen", ImplementationVersion: "1", MaxMicrodollars: price,
+		}}, after)
+		if !errors.Is(err, task.ErrUnaffordable) {
+			t.Fatalf("the claim returned %v", err)
+		}
+		got := tree.Task("job")
+		if got.UnaffordableMicrodollars != lowest || !got.UnaffordableSince.AsTime().Equal(first.Add(since)) {
+			t.Errorf("the task waits for %d since %v, want %d since %v", got.UnaffordableMicrodollars, got.UnaffordableSince.AsTime(), lowest, first.Add(since))
+		}
+	}
+	refuse(0, 300, 0, 300)
+	if err := apply(task.GiveUp{Task: "job"}, priceWait-time.Nanosecond); err == nil {
+		t.Error("the task was given up before a cheaper worker had its time")
+	}
+	refuse(time.Minute, 200, 0, 200)
+	// As a server from before the time was recorded leaves it.
+	tree.Task("job").UnaffordableSince = nil
+	refuse(2*time.Minute, 250, 2*time.Minute, 200)
+	if err := apply(task.GiveUp{Task: "job"}, 2*time.Minute+priceWait); err != nil {
+		t.Errorf("the task was not given up: %v", err)
+	}
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
@@ -34,6 +35,12 @@ var (
 	// UpdateChange gives a change that fits onto the newest main.
 	UpdateChange = contract.Must[*changev1.UpdateChangeRequest, *changev1.Patch]("denden.change.v1.ChangeService.UpdateChange").
 			Promising(sameChange)
+	// AskOwner makes the question whether a change may land.
+	AskOwner = contract.Must[*changev1.AskOwnerRequest, *changev1.Asked]("denden.change.v1.ChangeService.AskOwner").
+			Promising(aboutThatChange)
+	// AssessChange says whether a change is ordinary.
+	AssessChange = contract.Must[*changev1.AssessChangeRequest, *changev1.Assessment]("denden.change.v1.ChangeService.AssessChange").
+			Promising(ordinaryOrNot)
 	// LandChange moves main to a change that needs no person for that.
 	LandChange = contract.Must[*changev1.LandChangeRequest, *changev1.Landing]("denden.change.v1.ChangeService.LandChange").
 			Promising(landedOrNot)
@@ -108,17 +115,21 @@ type Publisher struct {
 	Wait time.Duration
 	// Now is the time, which says how long a run has not started.
 	Now func() time.Time
+	// Stopped reports whether the owner has stopped Denden. Without it, nothing lands.
+	Stopped func(context.Context) (bool, error)
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the five contracts.
+// Implementations returns a way to fulfil the six contracts.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
 		work.Implement(UpdateChange, "github", version, p.update),
 		work.Implement(PublishChange, "github", version, p.publish),
 		work.Implement(CheckChange, "github", version, p.check),
 		work.Implement(OpenChange, "github", version, p.open),
+		work.Implement(AskOwner, "github", version, p.askOwner),
+		work.Implement(AssessChange, "github", version, p.assess),
 		work.Implement(LandChange, "github", version, p.land),
 	}
 }
@@ -330,8 +341,12 @@ func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChan
 		if first, second, err = p.opinions(ctx, t, made, in); err == nil {
 			err = p.push(ctx, made, branch)
 		}
+		var judged string
 		if err == nil {
-			text := description(in.Patch, verdict.URL) + reviews(in, first, second)
+			judged, err = p.judged(ctx, t, in)
+		}
+		if err == nil {
+			text := description(in.Patch, verdict.URL) + reviews(in, first, second) + judged
 			pull, err = p.Hub.CreatePull(ctx, branch, mainBranch, title(in.Patch), text)
 		}
 	}
@@ -408,6 +423,25 @@ func description(patch *changev1.Patch, run string) string {
 		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
 }
 
+// judged says what a model answered to whether this change may land, if one was asked. The
+// input could name any task, so what counts is what that one was asked.
+func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenChangeRequest) (string, error) {
+	look := lookup{ctx: ctx, tasks: p.Tasks}
+	one := look.succeeded(in.Judgment, judge.JudgeChange.Name, nil)
+	asked, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
+	if one == nil || one.HandedOffTo != "" || one.Input.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, in.Patch) || !succeeded(one, said) {
+		return "", look.err
+	}
+	// Tasks name only others of their own work there, so this is a judgment of this work too.
+	writers, err := p.writers(ctx, t, in.Patch)
+	if len(writers) == 0 || !slices.Equal(one.Unlike, writers) {
+		return "", err
+	}
+	answer := strings.ToLower(strings.TrimPrefix(said.Answer.String(), "ANSWER_"))
+	return fmt.Sprintf("\n## May it land?\n\n%s, in task %s, says **%s**: %s\n\nThis is an opinion on trial. Nothing lands by it.\n",
+		Public(provider(one)), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
+}
+
 // reviews says who reviewed a head, and what they found.
 func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 	if in.GetReview() == "" && in.GetSecondOpinion() == "" {
@@ -429,6 +463,9 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 			fmt.Fprintf(&found, "- **%s**, %s: %s\n", rank, f.File, strings.Join(strings.Fields(f.Problem), " "))
 		}
 		task := Public(one.task)
+		if one.standsFor != "" {
+			fmt.Fprintf(&text, "\nThe next one stood in for %s, which was used up. That counts only for a change that a rule may approve.\n", one.standsFor)
+		}
 		switch {
 		case one.provider == "":
 			fmt.Fprintf(&text, "\nTask %s gave no review of this head.\n", task)

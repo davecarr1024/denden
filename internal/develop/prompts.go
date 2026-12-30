@@ -19,6 +19,10 @@ var guardedRule = "- The guarded folders are " + strings.Join(workspace.Guarded(
 var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. A test that the base
   commit has, the roadmap, docs/v2.md, and every contract file under proto/ can only be
   written if may_change names it. New tests go in new files, except in the guarded folders.
+- Do not add TestMain or init to any Go test file, even a new file or one the request
+  explicitly permits. Call a helper from each test that needs setup and register teardown
+  with t.Cleanup. If that cannot test the requested behavior, explain the obstacle rather
+  than move startup code into production or skip a test.
 ` + guardedRule + `- Leave gen/ alone. It is made again from the contract files after you finish, so write
   the code that uses it as if that had happened.
 - internal/contract/published-contracts.txt can only be added to, and only if may_change
@@ -46,11 +50,19 @@ const wayRule = `- Where the request prescribes how to do something, hold that w
   may write.
 `
 
+// lookRule has the tests read and a smaller way sought before an edit, so that a
+// session need not simplify the work afterwards.
+const lookRule = `- Before you edit, check the tests that bear on the change, and look for a simpler way to
+  meet the whole request within what you may write. If you are blocked, name in the
+  explanation the specific obstacle and the smallest useful follow-up. This drops no part
+  of the request, and lifts no limit or check.
+`
+
 var writePrompt = `Make the change to this repository that the request below asks for.
 
 - Read AGENTS.md first, and then the code and documents that the change touches.
 - Do all of what is asked and nothing else. Prefer the smallest change that is good.
-` + wayRule + `- Change the tests and documents that belong to it as well.
+` + wayRule + lookRule + `- Change the tests and documents that belong to it as well.
 - You cannot build or test. A check runs afterwards, with every linter and test, and
   wants every line of new code covered. Read carefully what you call.
 ` + compileRule + placeRule + `- If it cannot be done like that, change nothing, and say why in the explanation.
@@ -67,7 +79,7 @@ reviewers found something. Repair it.
   Repair what is right and within the request. If the head failed after a repair, the
   findings are about the change before that repair, and stay repaired.
 - Do not weaken a test to get past the check, and do not go beyond the request.
-` + wayRule + `- You cannot build or test. The check runs again afterwards.
+` + wayRule + lookRule + `- You cannot build or test. The check runs again afterwards.
 ` + compileRule + placeRule + `- Give the title and explanation of the whole change, not of this repair. End the
   explanation with each finding that you did not follow, and why.
 - If nothing in the change is at fault, change nothing.

@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,9 +11,11 @@ import (
 
 	"connectrpc.com/connect"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/task"
@@ -23,8 +26,12 @@ type question struct {
 	Task    *taskv1.Task
 	Request string
 	Brief   *decisionv1.Brief
+	// Statement is what a yes signs, if only the owner may say it.
+	Statement string
 	// Said is what the person answered, or nothing yet.
 	Said string
+	// Proposal says that a request for a proposal asks this.
+	Proposal bool
 }
 
 // proposal is what came of a request for one.
@@ -42,17 +49,61 @@ type step struct {
 	Sign sign
 }
 
+// undecided is a request for a proposal that has come to no decision.
+type undecided struct {
+	ID string
+	// Start is how its wish begins, or "" if it has none.
+	Start string
+	// Sign says how it ended, if it did.
+	Sign sign
+}
+
+// wishStart is how many characters of what a request asked for a page shows.
+const wishStart = 80
+
+// startOf is how the text of a request for a proposal or a change begins, or ""
+// for any other task.
+func startOf(t *taskv1.Task) string {
+	text := textOf(t)
+	if start := []rune(text); len(start) > wishStart {
+		return string(start[:wishStart]) + "…"
+	}
+	return text
+}
+
+// textOf is the text of a request for a proposal or a change, or "" for any
+// other task.
+func textOf(t *taskv1.Task) string {
+	proposed, change := &proposalv1.ProposeRequest{}, &changev1.DevelopChangeRequest{}
+	input := cmp.Or(t.GetCompleteInput(), t.GetInput())
+	switch {
+	case input.UnmarshalTo(proposed) == nil:
+		return proposed.Wish
+	case input.UnmarshalTo(change) == nil:
+		return change.Request.GetText()
+	}
+	return ""
+}
+
 type forYou struct {
 	Open []question
 	// Others are questions of other kinds, which are answered at a terminal.
 	Others  []*taskv1.Task
-	Pending []*taskv1.Task
-	Decided []proposal
+	Pending []undecided
+	// Unprepared are the requests from the box that failed or were cancelled.
+	Unprepared []undecided
+	Decided    []proposal
+	// Sent is the request that was just taken from the box, or "".
+	Sent string
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became
 // of what was decided.
-func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
+func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
+	// One decision that the address names is shown whole, as on its own page.
+	if r.URL.Query().Has("id") {
+		return p.decision(ctx, r)
+	}
 	// In this order, so that a question answered in between is not shown as open and decided.
 	roots, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows})
 	if err != nil {
@@ -76,12 +127,16 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 	for _, t := range roots.Tasks {
 		started[t.Id] = t
 	}
+	// The address can name anything, so only a proposal that is there is said to be taken.
+	if sent := started[r.URL.Query().Get("sent")]; sent.GetContract() == propose.Propose.Name {
+		content.Sent = sent.Id
+	}
 	for _, t := range roots.Tasks {
 		end := &proposalv1.Decided{}
 		switch {
 		case t.Contract != propose.Propose.Name:
 		case !task.Final(t.State) && !asked[t.Id]:
-			content.Pending = append(content.Pending, t)
+			content.Pending = append(content.Pending, undecided{ID: t.Id, Start: startOf(t)})
 		case t.Outcome.GetValue().UnmarshalTo(end) == nil:
 			made := proposal{Request: t.Id, Decided: end}
 			for i, s := range end.Proposal.GetSteps() {
@@ -92,6 +147,8 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 				made.Steps = append(made.Steps, one)
 			}
 			content.Decided = append(content.Decided, made)
+		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id):
+			content.Unprepared = append(content.Unprepared, undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())})
 		}
 	}
 	title := "For you"
@@ -103,14 +160,26 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 
 // questionOf reports whether a task asks for a decision, and which.
 func questionOf(t *taskv1.Task) (question, bool) {
-	asked, response := &decisionv1.DecideRequest{}, &decisionv1.Response{}
-	if t.CompleteInput.UnmarshalTo(asked) != nil {
+	q := question{Task: t, Request: task.Root(t.Id)}
+	asked, ofOwner := &decisionv1.DecideRequest{}, &decisionv1.ApproveRequest{}
+	response, approval := &decisionv1.Response{}, &decisionv1.Approval{}
+	switch {
+	case t.CompleteInput.UnmarshalTo(asked) == nil:
+		q.Brief = asked.Brief
+	case t.CompleteInput.UnmarshalTo(ofOwner) == nil:
+		q.Brief, q.Statement = ofOwner.Brief, decision.Statement(t.Id, ofOwner)
+	default:
 		return question{}, false
 	}
-	q := question{Task: t, Request: task.Root(t.Id), Brief: asked.Brief}
-	if t.Outcome.GetValue().UnmarshalTo(response) == nil {
-		q.Said = saidIn(asked.Brief, response)
+	if q.Brief == nil {
+		return question{}, false
 	}
+	if t.Outcome.GetValue().UnmarshalTo(approval) == nil {
+		response = approval.Response
+	} else if t.Outcome.GetValue().UnmarshalTo(response) != nil {
+		return q, true
+	}
+	q.Said = saidIn(q.Brief, response)
 	return q, true
 }
 
@@ -135,8 +204,9 @@ func saidIn(brief *decisionv1.Brief, r *decisionv1.Response) string {
 }
 
 // decision shows one question, and the form that answers it, which internal/decision
-// takes. It gathers nothing: all of it is in the brief. Nothing on it changes by itself,
-// because a page that is replaced loses what was typed.
+// takes. All that it says about the matter is in the brief, and it reads who asked only
+// to say who can read a note. Nothing on it changes by itself, because a page that is
+// replaced loses what was typed.
 func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	found, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: r.URL.Query().Get("id")}))
 	if err != nil {
@@ -146,7 +216,24 @@ func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	if !ok {
 		return page{}, connect.NewError(connect.CodeNotFound, errors.New("the task asks for no decision"))
 	}
+	// A proposal asks through a task that it submits, at first and in what follows. Only
+	// a form that can take a note needs to know it, so an answer shows without that read.
+	open := q.Task.Human && q.Task.Outcome == nil
+	if owner := task.Owner(q.Task.Id); owner != "" && open && q.Statement == "" {
+		asker, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: owner}))
+		if err != nil {
+			return page{}, err
+		}
+		contract := asker.Msg.Task.GetContract()
+		q.Proposal = contract == propose.Propose.Name || contract == propose.FollowUp.Name
+	}
 	return page{Title: q.Brief.GetTitle(), Name: "decision", Content: q}, nil
+}
+
+// passkey is where the owner makes a passkey. Its public key goes into the project's
+// standards by hand, so that whoever reaches this page gains nothing by it.
+func (p pages) passkey(context.Context, *http.Request) (page, error) {
+	return page{Title: "Your passkey", Name: "passkey"}, nil
 }
 
 func decisionLink(id string) string { return "/decision?id=" + url.QueryEscape(id) }

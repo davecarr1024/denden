@@ -18,21 +18,28 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 )
 
+// MaxDepth is how many levels a tree of tasks may have.
+const MaxDepth = 16
+
 // Limits that keep a mistaken program from growing a tree forever.
 const (
 	maxAttempts  = 3
-	maxDepth     = 16
 	maxTasks     = 1000
 	maxKeyLength = 60
 )
 
 var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-// Tree is a root task and all its descendants. Everything a command can affect
-// is in one tree, so commands on different trees never interfere.
+// Tree is a root task and all its descendants. A command changes only one
+// tree. Storage enforces limits shared across trees.
 type Tree struct {
-	tasks map[string]*taskv1.Task
+	tasks    map[string]*taskv1.Task
+	openKeys map[string]string
 }
+
+// OpenKey gives storage the key to insert for a newly submitted question.
+// A loaded task already has its key in storage, where it never changes.
+func (t *Tree) OpenKey(id string) string { return t.openKeys[id] }
 
 // NewTree returns a tree of the given tasks, which it then owns.
 func NewTree(tasks ...*taskv1.Task) *Tree {
@@ -113,6 +120,23 @@ func (t *Tree) Left() int64 {
 		}
 	}
 	return left
+}
+
+// settled reports whether a tree had money to spend and none of it can come
+// back: every attempt that reserved some has ended and said what it cost.
+func (t *Tree) settled() bool {
+	var limit int64
+	for id, task := range t.tasks {
+		if Owner(id) == "" {
+			limit += task.CapMicrodollars
+		}
+		for _, attempt := range task.Attempts {
+			if attempt.ReservedMicrodollars > 0 && (attempt.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE || attempt.Usage == nil) {
+				return false
+			}
+		}
+	}
+	return limit > 0
 }
 
 // Committed returns what the tree has spent or may still turn out to have
@@ -197,6 +221,13 @@ type Env struct {
 	// command is saved. It is only asked for a paid claim under a budget, and
 	// may be nil if there are no other trees.
 	SpentElsewhere func(since time.Time) int64
+	// DatePrices records on a task when a price was first refused for it. Now
+	// must then be a clock that all who change the tree share. Without that
+	// time, GiveUp ends a task only once nothing at all is left of the cap.
+	DatePrices bool
+	// Started is when work was last started again after a stop, or zero if it
+	// never was. Only GiveUp reads it.
+	Started time.Time
 }
 
 // View is a stored value that can stand in for doing the work.
@@ -244,6 +275,10 @@ var ErrUnaffordable = errors.New("more than what is left of the cap")
 // than what is left of the month's budget.
 var ErrOverMonthlyBudget = errors.New("more than what is left of the monthly budget")
 
+// QuestionTaken refuses an exclusive question because another open one has its key, or
+// because the caller has already asked for something else in its place.
+var QuestionTaken = &Refusal{Kind: Conflict, Message: "there is already an open question for this key, or something else in its place"}
+
 func refuse(kind Kind, format string, args ...any) error {
 	return &Refusal{Kind: kind, Message: fmt.Sprintf(format, args...)}
 }
@@ -262,7 +297,7 @@ func (s *step) move(task *taskv1.Task, to taskv1.State, format string, args ...a
 		Task: task.Id, From: task.State, To: to, At: s.now(), Why: fmt.Sprintf(format, args...),
 	})
 	task.State, task.NotBefore, task.WaitingFor, task.UnaffordableMicrodollars = to, nil, "", 0
-	task.MonthlyHeldMicrodollars = 0
+	task.UnaffordableSince, task.MonthlyHeldMicrodollars = nil, 0
 }
 
 func (s *step) succeed(task *taskv1.Task, value *anypb.Any, format string, args ...any) {

@@ -38,6 +38,7 @@ import (
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -124,7 +125,9 @@ func newDen(t *testing.T) *den {
 	d := &den{t: t, pool: dbtest.New(t), push: &service{}, logs: &servertest.Logs{}}
 	review := tt.Review("x").Request("x", nil).Contract
 	d.tasks = scheduler.NewService(d.pool, d.logs.Logger(), scheduler.Options{
-		Lease: time.Hour, Human: func(name string) bool { return name == decision.Decide.Name || name == review },
+		Lease: time.Hour, Human: func(name string) bool {
+			return name == decision.Decide.Name || name == decision.Approve.Name || name == review
+		},
 	})
 	return d
 }
@@ -243,6 +246,18 @@ func mac(key []byte, parts ...[]byte) []byte {
 // read decrypts a message as RFC 8291 tells a browser to, with its own HKDF.
 func (d *den) read(p phone, m sent) (reference string) {
 	d.t.Helper()
+	plain := d.plain(p, m)
+	var said map[string]string
+	d.must(json.Unmarshal(plain, &said))
+	if len(said) != 1 || said["decision"] == "" {
+		d.t.Fatalf("the message is %q, want only a reference", plain)
+	}
+	return said["decision"]
+}
+
+// plain returns what a message says to the phone that it was encrypted for.
+func (d *den) plain(p phone, m sent) []byte {
+	d.t.Helper()
 	salt, rest := m.body[:16], m.body[20:]
 	sender, sealed := rest[1:1+int(rest[0])], rest[1+int(rest[0]):]
 	from, err := ecdh.P256().NewPublicKey(sender)
@@ -261,12 +276,7 @@ func (d *den) read(p phone, m sent) (reference string) {
 	if plain[len(plain)-1] != 2 {
 		d.t.Fatalf("the record does not end as the last one: %q", plain)
 	}
-	var said map[string]string
-	d.must(json.Unmarshal(plain[:len(plain)-1], &said))
-	if len(said) != 1 || said["decision"] == "" {
-		d.t.Fatalf("the message is %q, want only a reference", plain)
-	}
-	return said["decision"]
+	return plain[:len(plain)-1]
 }
 
 // signedBy checks the VAPID header of a message against a public key.
@@ -344,7 +354,7 @@ func TestEachWaitingDecisionIsAlertedOnceAndLeadsToItsOwnPage(t *testing.T) {
 	for _, m := range messages {
 		d.signedBy(m, public)
 		reference := d.read(p, m)
-		if m.endpoint != p.endpoint || m.header.Get("Topic") == "" || m.header.Get("Topic") == reference || m.header.Get("TTL") == "" || m.header.Get("Content-Encoding") != "aes128gcm" {
+		if m.endpoint != p.endpoint || m.header.Get("Topic") == "" || m.header.Get("Topic") == reference || m.header.Get("TTL") == "" || m.header.Get("Urgency") != "high" || m.header.Get("Content-Encoding") != "aes128gcm" {
 			t.Errorf("the message went to %s with %v", m.endpoint, m.header)
 		}
 		got := d.call(alerts, http.MethodGet, "/push/decision?ref="+reference, "")
@@ -361,6 +371,21 @@ func TestEachWaitingDecisionIsAlertedOnceAndLeadsToItsOwnPage(t *testing.T) {
 	d.must(d.pool.QueryRow(t.Context(), "SELECT sealed FROM push_subscriptions").Scan(&stored))
 	if strings.Contains(string(stored), "fcm.googleapis.com") || strings.Contains(string(stored), b64.EncodeToString(p.auth)) {
 		t.Error("the subscription is stored as it is")
+	}
+}
+
+func TestTheOwnersQuestionsAreAlertedToo(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	alerts := d.alerts()
+	d.publicKey(alerts)
+	d.enrol(alerts, "one")
+	brief := &decisionv1.Brief{Title: "A change", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}}}
+	passkeytest.Ask(t, d.tasks, "a", &decisionv1.ApproveRequest{Brief: brief})
+	passkeytest.Ask(t, d.tasks, "b", &decisionv1.ApproveRequest{})
+	d.round(alerts)
+	if n := len(d.push.received()); n != 1 {
+		t.Errorf("%d alerts were sent, want one for the question that has a brief", n)
 	}
 }
 
@@ -817,6 +842,112 @@ func TestAFailingDatabaseIsReportedAndHoldsNothingUp(t *testing.T) {
 	}
 }
 
+func TestATestAlertGoesOnlyToTheStoredSubscriptionOfTheDeviceThatAsks(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	alerts := d.alerts()
+	public := d.publicKey(alerts)
+	one := d.enrol(alerts, "one")
+	d.enrol(alerts, "two")
+
+	// Keys and a message in the request count for nothing.
+	claimed := one
+	claimed.private = d.newPhone("other").private
+	d.expect(d.call(alerts, http.MethodPost, "/push/test", claimed.json()), http.StatusNoContent)
+	d.expect(d.call(alerts, http.MethodPost, "/push/test", `{"endpoint":"`+one.endpoint+`","message":"mine"}`), http.StatusBadRequest)
+
+	messages := d.push.received()
+	if len(messages) != 1 || messages[0].endpoint != one.endpoint {
+		t.Fatalf("the messages are %v, want one to the device that asked", messages)
+	}
+	d.signedBy(messages[0], public)
+	if got := string(d.plain(one, messages[0])); got != `{"test":"alert"}` {
+		t.Errorf("the message is %q", got)
+	}
+	if n := d.count("SELECT (SELECT count(*) FROM push_decisions) + (SELECT count(*) FROM push_deliveries)"); n != 0 {
+		t.Errorf("the test left %d records", n)
+	}
+
+	// A real alert is as before, and the test cannot replace it.
+	d.ask("first")
+	d.round(alerts)
+	alerted := d.push.received()[1:]
+	if len(alerted) != 2 {
+		t.Fatalf("%d alerts were sent about the decision", len(alerted))
+	}
+	for _, m := range alerted {
+		if m.header.Get("Topic") == messages[0].header.Get("Topic") || messages[0].header.Get("Topic") == "" {
+			t.Errorf("the topics are %q and %q", m.header.Get("Topic"), messages[0].header.Get("Topic"))
+		}
+		if m.endpoint == one.endpoint {
+			d.read(one, m)
+		}
+	}
+}
+
+func TestATestAlertThatCannotBeSentIsSaidToFail(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	alerts := d.alerts()
+	p := d.enrol(alerts, "private-endpoint")
+	try := func(s *push.Service, body string, want int, header ...string) {
+		t.Helper()
+		got := d.call(s, http.MethodPost, "/push/test", body, header...)
+		d.expect(got, want)
+		if strings.Contains(got.Body.String(), "private-endpoint") {
+			t.Errorf("the answer names the endpoint: %s", got.Body)
+		}
+	}
+
+	try(alerts, d.newPhone("unknown").json(), http.StatusGone)
+	for _, origin := range []string{"", "https://evil.example"} {
+		try(alerts, p.json(), http.StatusForbidden, "Origin", origin)
+	}
+	try(alerts, `{"endpoint":"`+strings.Repeat("a", 5000)+`"}`, http.StatusBadRequest)
+	for _, broken := range []string{"SELECT sealed FROM push_subscriptions", "SELECT sealed FROM push_key"} {
+		try(d.server(dbtest.Breaking(t, d.pool, broken), d.tasks, secret), p.json(), http.StatusServiceUnavailable)
+	}
+	if n := len(d.push.received()); n != 0 {
+		t.Fatalf("%d messages were sent", n)
+	}
+
+	for _, refusal := range []struct {
+		answer func() (int, error)
+		want   int
+	}{
+		{status(http.StatusGone), http.StatusGone},
+		{status(http.StatusNotFound), http.StatusGone},
+		{status(http.StatusInternalServerError), http.StatusBadGateway},
+		{status(http.StatusTemporaryRedirect), http.StatusBadGateway},
+		{func() (int, error) { return 0, errors.New("the reply was lost") }, http.StatusBadGateway},
+	} {
+		before := len(d.push.received())
+		d.push.answers(refusal.answer)
+		try(alerts, p.json(), refusal.want)
+		if n := len(d.push.received()) - before; n != 1 {
+			t.Errorf("%d attempts were made", n)
+		}
+	}
+	d.push.answers(nil)
+	if strings.Contains(d.logs.String(), "private-endpoint") {
+		t.Error("the log names an endpoint")
+	}
+	if n := d.count("SELECT count(*) FROM push_subscriptions"); n != 1 {
+		t.Fatalf("a test left %d subscriptions", n)
+	}
+
+	before := len(d.push.received())
+	d.exec("UPDATE push_key SET sealed = 'x'")
+	try(alerts, p.json(), http.StatusGone)
+	d.exec("DELETE FROM push_key")
+	try(alerts, p.json(), http.StatusGone)
+	d.expect(d.call(alerts, http.MethodPost, "/push/unsubscribe", p.json()), http.StatusNoContent)
+	try(alerts, p.json(), http.StatusGone)
+	if n := len(d.push.received()) - before; n != 0 {
+		t.Errorf("%d messages were sent without an enrolment", n)
+	}
+}
+
 func TestAServerKeepsLookingUntilItStops(t *testing.T) {
 	t.Parallel()
 	d := newDen(t)
@@ -843,4 +974,48 @@ func TestAServerKeepsLookingUntilItStops(t *testing.T) {
 	watch(alerts, "the alert", func() bool { return len(d.push.received()) == 1 })
 	watch(d.server(dbtest.Breaking(t, d.pool, "SELECT EXISTS"), d.tasks, secret), "the failure in the log",
 		func() bool { return strings.Contains(d.logs.String(), "a round failed") })
+}
+
+func TestACaseOfTroubleIsAlertedOnceAndLeadsToThePage(t *testing.T) {
+	d := newDen(t)
+	s := d.alerts()
+	p := d.enrol(s, "pixel")
+	s.Troubles = func(context.Context) ([]string, error) { return []string{"trouble:stuck|month@1"}, nil }
+	d.round(s)
+	d.later()
+	d.round(s)
+	messages := d.push.received()
+	if len(messages) != 1 {
+		t.Fatalf("%d messages", len(messages))
+	}
+	var said map[string]string
+	d.must(json.Unmarshal(d.plain(p, messages[0]), &said))
+	if said["trouble"] == "" || said["decision"] != said["trouble"] {
+		t.Fatalf("said %v", said)
+	}
+	got := d.call(s, http.MethodGet, "/push/decision?ref="+said["trouble"], "", "Sec-Fetch-Site", "none")
+	d.expect(got, http.StatusSeeOther)
+	if to := got.Header().Get("Location"); to != "/trouble" {
+		t.Errorf("leads to %q", to)
+	}
+	// A case that is gone before its alert is sent is not told.
+	looks := 0
+	s.Troubles = func(context.Context) ([]string, error) {
+		if looks++; looks > 1 {
+			return nil, nil
+		}
+		return []string{"trouble:stuck|month@2"}, nil
+	}
+	d.later()
+	d.round(s)
+	if n := len(d.push.received()); n != 1 {
+		t.Errorf("%d messages", n)
+	}
+	// Decisions are told even when the cases cannot be read.
+	s.Troubles = func(context.Context) ([]string, error) { return nil, errors.New("broken") }
+	d.ask("ask-1")
+	d.round(s)
+	if n := len(d.push.received()); n != 2 {
+		t.Errorf("%d messages", n)
+	}
 }

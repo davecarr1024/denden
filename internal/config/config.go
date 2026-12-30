@@ -22,6 +22,14 @@ const (
 	DatabaseURLFile = "DENDEN_DATABASE_URL_FILE"
 	// ListenAddr names the address the service listens on.
 	ListenAddr = "DENDEN_LISTEN_ADDR"
+	// PeopleAddr names the address of the entrance for people, apart from ListenAddr, where
+	// workers come in. No worker may reach it. Without it, ListenAddr serves both, which
+	// only a copy without a PublicName may, as for development. A name may stand for several
+	// addresses, of which the server takes its own.
+	PeopleAddr = "DENDEN_PEOPLE_ADDR"
+	// People names who may act on this copy, separated by commas, as its proxy names them. With
+	// a PublicName, everybody else only reads. The names are private, so none is logged.
+	People = "DENDEN_PEOPLE"
 	// Instance names this copy in the browser.
 	Instance = "DENDEN_INSTANCE"
 	// ServerNames names the hosts, besides localhost, under which clients reach
@@ -32,6 +40,9 @@ const (
 	// https. Only a copy that has one sends alerts, so that the copy on which an
 	// upgrade is tried, with the same data and secret, sends none.
 	PublicName = "DENDEN_PUBLIC_NAME"
+	// Heartbeat holds the address, which is a secret, that hears after each look for
+	// trouble that this copy is alive. Only the copy that is relied on has one.
+	Heartbeat = "DENDEN_HEARTBEAT_URL"
 	// HumanContracts names the contracts that a person fulfils, separated by
 	// commas.
 	HumanContracts = "DENDEN_HUMAN_CONTRACTS"
@@ -58,6 +69,8 @@ const (
 	Write = "DENDEN_WRITE"
 	// ClaudeModel names the model that Claude Code uses.
 	ClaudeModel = "DENDEN_CLAUDE_MODEL"
+	// JudgeModel names the model that Claude Code judges changes with, where it writes.
+	JudgeModel = "DENDEN_CLAUDE_JUDGE_MODEL"
 	// ClaudeBudget names what is set aside for one answer, in dollars.
 	ClaudeBudget = "DENDEN_CLAUDE_BUDGET"
 	// GitHubRepository names the repository that a publisher serves, as
@@ -121,6 +134,7 @@ const (
 	defaultCompare      = "rules"
 	defaultWrite        = "none"
 	defaultClaudeModel  = "sonnet"
+	defaultJudgeModel   = "opus"
 	defaultClaudeBudget = "0.50"
 	defaultReview       = "none"
 	defaultCodexModel   = "gpt-6.2-astra"
@@ -132,12 +146,16 @@ const (
 
 // Config holds the settings of a Denden server.
 type Config struct {
-	RouteWrites    bool
-	Instance       string
-	DatabaseURL    string
-	ListenAddr     string
-	ServerNames    []string
-	PublicName     string
+	RouteWrites bool
+	Instance    string
+	DatabaseURL string
+	ListenAddr  string
+	PeopleAddr  string
+	People      []string
+	ServerNames []string
+	PublicName  string
+	// Heartbeat is secret.
+	Heartbeat      string
 	Command        string
 	HumanContracts []string
 	Lease          time.Duration
@@ -152,6 +170,7 @@ type Worker struct {
 	Compare     string
 	Write       string
 	ClaudeModel string
+	JudgeModel  string
 	// ClaudeBudget is in millionths of a dollar.
 	ClaudeBudget int64
 	ClaudeQuota  string
@@ -292,6 +311,7 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		ServerURL: server, Name: getenv(WorkerName),
 		Compare: cmp.Or(getenv(Compare), defaultCompare), Write: cmp.Or(getenv(Write), defaultWrite),
 		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: budget,
+		JudgeModel:       cmp.Or(getenv(JudgeModel), defaultJudgeModel),
 		ClaudeQuota:      getenv(ClaudeQuota),
 		CodexPlanCeiling: ceiling,
 		Review:           cmp.Or(getenv(Review), defaultReview),
@@ -349,8 +369,11 @@ func Load(getenv func(string) string) (Config, error) {
 		RouteWrites:   getenv(RouteWrites) == "1",
 		MonthlyBudget: monthly,
 		Instance:      getenv(Instance),
+		PeopleAddr:    getenv(PeopleAddr),
+		People:        list(getenv(People)),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
+		Heartbeat: getenv(Heartbeat),
 	}, nil
 }
 

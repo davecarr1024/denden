@@ -69,7 +69,12 @@ func TestAnAnswerComesWithItsCost(t *testing.T) {
 		t.Errorf("answer = %s", got)
 	}
 	// The recording cost $0.0003604, which is rounded up.
-	want := &taskv1.Usage{Microdollars: 361, InputTokens: 1253, OutputTokens: 220}
+	// What was written to the cache is part of the input. The recording names no
+	// reasoning, so that is not known.
+	want := &taskv1.Usage{
+		Microdollars: 361, InputTokens: 1253, OutputTokens: 220,
+		CachedInputTokens: proto.Int64(0), CacheWriteInputTokens: proto.Int64(1251),
+	}
 	if !proto.Equal(usage, want) {
 		t.Errorf("usage = %v, want %v", usage, want)
 	}
@@ -176,6 +181,10 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			}
 			var postponement *work.Postponement
 			var failure *work.Failure
+			// Without a login, another plan need not wait.
+			if strings.Contains(test.want, "login") && errors.As(err, &postponement) && !postponement.Unavailable {
+				t.Error("the other plan would wait for this login")
+			}
 			_, wantPostponement := test.kind.(**work.Postponement)
 			_, wantFailure := test.kind.(**work.Failure)
 			if wantPostponement && (usage == nil || usage.Microdollars != 0) {

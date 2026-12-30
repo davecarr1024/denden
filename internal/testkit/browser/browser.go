@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/page"
+	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
 )
@@ -132,6 +134,19 @@ func (b *Tab) Resize(width, height int64) {
 	run(b, chromedp.EmulateViewport(width, height))
 }
 
+// Picture returns what the window shows now, as a WebP file, which is small.
+func (b *Tab) Picture() []byte {
+	b.t.Helper()
+	quality := int64(90)
+	shown, err := chromedp.Call(b.ctx, page.CaptureScreenshot, page.CaptureScreenshotParams{
+		Format: page.CaptureScreenshotFormatWebp, Quality: &quality,
+	})
+	if err != nil {
+		b.t.Fatalf("take a picture: %v", err)
+	}
+	return shown.Data
+}
+
 // Follow clicks what leads to another page, and waits until that has loaded.
 func (b *Tab) Follow(selector string) {
 	b.t.Helper()
@@ -144,6 +159,22 @@ func (b *Tab) Follow(selector string) {
 func (b *Tab) Press(key string) {
 	b.t.Helper()
 	run(b, chromedp.KeyEvent(key))
+}
+
+// AddPasskeys gives the browser a place that makes passkeys, and uses them without asking.
+func (b *Tab) AddPasskeys() {
+	b.t.Helper()
+	if _, err := chromedp.Call(b.ctx, webauthn.Enable, webauthn.EnableParams{}); err != nil {
+		b.t.Fatalf("permit passkeys: %v", err)
+	}
+	if _, err := chromedp.Call(b.ctx, webauthn.AddVirtualAuthenticator, webauthn.AddVirtualAuthenticatorParams{
+		Options: &webauthn.VirtualAuthenticatorOptions{
+			Protocol: webauthn.AuthenticatorProtocolCtap2, Transport: webauthn.AuthenticatorTransportInternal,
+			HasResidentKey: true, HasUserVerification: true, IsUserVerified: true, AutomaticPresenceSimulation: true,
+		},
+	}); err != nil {
+		b.t.Fatalf("add passkeys: %v", err)
+	}
 }
 
 // ReduceMotion makes the browser say that its user wants less motion.

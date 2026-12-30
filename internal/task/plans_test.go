@@ -220,3 +220,28 @@ func TestIncompatiblePlanDoesNotChargeAgainOrBlockAnotherPlan(t *testing.T) {
 	s.Refused(task.Conflict, "waiting for").Do(otherClaim(s))
 	s.ClaimOnQuota("job", 10, firstPlan).Return(tt.Note("done"))
 }
+
+func TestAPlanIsUsedUpUntilItsWindowOpensOrItIsTriedAgain(t *testing.T) {
+	t.Parallel()
+	s := monthly(t, 0)
+	s.ClaimOnQuota("job", 100, firstPlan)
+	refused := s.Now()
+	s.Do(holdPlan(s, time.Hour))
+	for after, want := range map[time.Duration]bool{0: true, time.Hour - 1: true, time.Hour: false} {
+		if got := task.UsedUp(s.Task("job"), firstPlan, refused.Add(after)); got != want {
+			t.Errorf("used up after %s: %t", after, got)
+		}
+	}
+	if task.UsedUp(s.Task("job"), otherPlan, refused) {
+		t.Error("a plan that was never tried is used up")
+	}
+	s.Advance(time.Hour)
+	s.ClaimOnQuota("job", 100, firstPlan)
+	// What cannot take the input says nothing about the quota.
+	f := holdPlan(s, time.Hour)
+	f.Request.GetPostpone().Incompatible = true
+	s.Do(f)
+	if task.UsedUp(s.Task("job"), firstPlan, s.Now()) {
+		t.Error("a plan that cannot take the input is used up")
+	}
+}

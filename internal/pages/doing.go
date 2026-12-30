@@ -7,7 +7,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/task"
@@ -16,18 +18,24 @@ import (
 // doingWords says what a change does while a task under a contract, or one below
 // it, is at work.
 var doingWords = map[string]string{
-	develop.DevelopChange.Name: "planning",
-	develop.WriteChange.Name:   "writing",
-	develop.FixChange.Name:     "fixing",
-	develop.NextStep.Name:      "deciding what comes next",
-	publish.PublishChange.Name: "publishing",
-	publish.CheckChange.Name:   "waiting for the check",
-	publish.UpdateChange.Name:  "being brought up to main",
-	publish.OpenChange.Name:    "opening the pull request",
-	publish.LandChange.Name:    "landing",
-	review.Prepare.Name:        "being reviewed",
-	review.ReviewChange.Name:   "being reviewed",
-	review.SecondOpinion.Name:  "being reviewed",
+	develop.DevelopChange.Name:   "planning",
+	develop.WriteChange.Name:     "writing",
+	develop.FixChange.Name:       "fixing",
+	develop.NextStep.Name:        "deciding what comes next",
+	develop.Answered.Name:        "taking your answer",
+	publish.PublishChange.Name:   "publishing",
+	publish.CheckChange.Name:     "waiting for the check",
+	publish.UpdateChange.Name:    "being brought up to main",
+	publish.OpenChange.Name:      "opening the pull request",
+	publish.LandChange.Name:      "landing",
+	publish.AskOwner.Name:        "asking you",
+	decision.Approve.Name:        "waiting for your answer",
+	review.Prepare.Name:          "being reviewed",
+	review.ReviewChange.Name:     "being reviewed",
+	review.SecondOpinion.Name:    "being reviewed",
+	review.AvailableOpinion.Name: "being reviewed",
+	publish.AssessChange.Name:    "being reviewed",
+	judge.JudgeChange.Name:       "being reviewed",
 }
 
 // activity is what a request for a change is doing now.

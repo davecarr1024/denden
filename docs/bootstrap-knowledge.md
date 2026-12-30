@@ -16,6 +16,29 @@ recover after a restart without asking a development session.
 | Design and operations | Reviewed README, design, hosting guide, related documents and runbooks | Trace a behavior to its implementation and reproduce the documented check on the recorded version. |
 | History | Past changes, incidents, interventions and retrospectives | Repeat the historical comparison from its pinned revisions, including unsuccessful requests. |
 
+## Recover A Decision
+
+Test the [proposed boundaries](v2.md#who-owns-what) with one request that
+has a finished review, a waiting decision and an interrupted paid attempt
+in its history. Begin in isolation with external effects disabled.
+
+1. Recover the original intent, pinned logical steps, selected offers,
+   review evidence, policy sources, attempts and outstanding commitments.
+   Reproduce the choice **as of then**. Report missing readings as unknown.
+2. Remove every warm session. With a newer rule or a revoked key, compute
+   what is allowed **now**. The historical choice should still be
+   explainable. An obsolete offer, approval or lease must not authorize
+   the next step. A missing final usage report must not free a reservation.
+3. Compare with the authoritative records, including any effect that
+   might have happened after the backup. Show what can safely resume,
+   what needs fresh evidence and what remains stopped. Repeat recovery.
+   Require the same accounting and no duplicate effect or question.
+
+Keep the source of each answer clear. Knowledge can recover a rule or
+observation. The task store, accounting records and current authority
+decide whether action is possible. A successful document import alone
+proves none of this.
+
 ## Reconcile A Change
 
 1. Pin a project, a trusted revision and the versions of the rules, decisions
@@ -32,8 +55,7 @@ recover after a restart without asking a development session.
    task for anything still unresolved. Test by changing a rule, restarting
    between steps, then trying the same update again.
 
-Move authority one subject at a time. Until an approved transition, keep
-reviewed files authoritative for file-backed rules. Ultimately the files
-people read should be reproducible from versioned Knowledge. Keep private
+Move authority one subject at a time. Rules and settings do not move: they are
+[state of the project](v2.md#who-owns-what), and their reviewed files on `main` stay the source. Keep private
 records scoped to the project and out of public review material. Secrets
 remain in their dedicated stores.

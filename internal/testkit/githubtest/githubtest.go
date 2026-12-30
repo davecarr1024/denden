@@ -412,14 +412,13 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 	case path == "/pulls" && r.Method == http.MethodGet:
 		open := []github.Pull{}
 		for _, pull := range g.pulls {
-			head := r.URL.Query().Get("head")
-			if head == "" && pull.State == "open" || head == "owner:"+g.heads[pull.Number] {
+			if "owner:"+g.heads[pull.Number] == r.URL.Query().Get("head") {
 				open = append(open, pull)
 			}
 		}
 		answer(http.StatusOK, open)
 	case path == "/pulls":
-		var asked struct{ Head, Base, Title, Body string }
+		var asked struct{ Head, Base, Body string }
 		_ = json.NewDecoder(r.Body).Decode(&asked)
 		for _, head := range g.heads {
 			if head == asked.Head {
@@ -427,18 +426,12 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		pull := github.Pull{Number: len(g.pulls) + 1, Title: asked.Title, State: "open"}
+		pull := github.Pull{Number: len(g.pulls) + 1, State: "open"}
 		pull.URL = "https://github.test/pull/" + strconv.Itoa(pull.Number)
 		pull.Head.SHA, pull.Base.Ref = g.Branches()[asked.Head], asked.Base
 		g.pulls = append(g.pulls, pull)
 		g.heads[pull.Number], g.bodies[pull.Number] = asked.Head, asked.Body
 		answer(http.StatusCreated, pull)
-	case scan(path, "/pulls/%d/files", &id):
-		files := []map[string]string{}
-		for name := range strings.FieldsSeq(g.git(g.dir(), "diff", "--name-only", "main..."+g.pulls[id-1].Head.SHA)) {
-			files = append(files, map[string]string{"filename": name})
-		}
-		answer(http.StatusOK, files)
 	case scan(path, "/pulls/%d", &id) && id <= len(g.pulls):
 		pull := g.pulls[id-1]
 		pull.Base.SHA = g.Branches()["main"]

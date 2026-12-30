@@ -1,0 +1,20 @@
+{{define "goalentry"}}<li>{{if .Summary}}<details><summary>{{text .Summary}}</summary><p>{{text .Text}}</p></details>{{else}}<p>{{text .Text}}</p>{{end}}{{if .Sign}}<p class="why">Not measured yet</p>{{end}}</li>
+{{end}}
+
+{{define "goals"}}
+<section id="goal">
+<h1>How are we doing?</h1>
+<p><a href="#list">Jump to the list of changes</a></p>
+<h2>Can Denden develop itself without a session?</h2>
+{{template "helped" .Help}}
+{{with .Goals}}{{with .Problem}}<p class="flag">{{.}}</p>
+{{else}}{{range .Missing}}<p class="flag">The roadmap has no “{{.}}” section, so nothing is shown from it.</p>
+{{end}}{{with .Goal}}<h2>The Goal</h2>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{with .Firm}}<h2>What Stays Firm</h2>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{with .Run}}<h2>Days Without A Session</h2>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{end}}{{if .Version}}<p class="why">From docs/roadmap.md at revision {{with .Revision}}{{text .}}{{else}}unknown{{end}}, version {{.Version}} of the project documents.</p>{{end}}{{end}}
+</section>
+{{end}}

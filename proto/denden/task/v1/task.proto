@@ -46,11 +46,17 @@ message Task {
   // is left of the cap. Zero if there is none, if there is enough left again, or
   // if the task is not ready.
   int64 unaffordable_microdollars = 18;
+  // When a price was first refused for unaffordable_microdollars, by the
+  // server's clock. It is set and cleared with that price, and a lower price
+  // does not set it anew. A server from before this field leaves it unset.
+  google.protobuf.Timestamp unaffordable_since = 21;
   // The lowest price of an attempt that was refused because it was more than
   // what is left of the budget that all tasks share for the calendar month.
   // Zero if there is none, if there is enough left again, or if the task is not
   // ready.
   int64 monthly_held_microdollars = 19;
+  // As in SubmitRequest.
+  repeated string unlike = 20;
 }
 
 // Binding fills one field of a task's input with the value of a sibling.
@@ -143,6 +149,12 @@ message Attempt {
   // An ordinary pause all routed offers must observe when the global
   // not_before also shields an older server from a longer plan wait.
   google.protobuf.Timestamp pause_until = 19;
+  // The provider refused this attempt because the plan's quota was used up. Only
+  // a confirmed refusal counts, as Postponement.quota_limited says.
+  bool quota_limited = 20;
+  // The plan that the scheduler gave this attempt in the place of, because it was used
+  // up at that moment. Empty for every other attempt.
+  string stands_in_for = 21;
 }
 
 enum AttemptState {
@@ -156,10 +168,21 @@ enum AttemptState {
   ATTEMPT_STATE_CANCELLED = 7;
 }
 
+// Usage is what an attempt used, as far as its provider said. A token is counted
+// once: the parts below are parts of the two totals, never additions to them. A
+// part that is absent is not known, which is not the same as zero.
 message Usage {
   int64 microdollars = 1;
+  // All input, also what was read from a cache or written to one.
   int64 input_tokens = 2;
+  // All output, also the reasoning.
   int64 output_tokens = 3;
+  // The part of the input that was read from a cache.
+  optional int64 cached_input_tokens = 4;
+  // The part of the input that was written to a cache.
+  optional int64 cache_write_input_tokens = 5;
+  // The part of the output that was reasoning.
+  optional int64 reasoning_tokens = 6;
 }
 
 // Transition is a recorded change of a task's state.
@@ -206,7 +229,20 @@ message SubmitRequest {
   // The version of the contract that the caller was built with. A server that
   // has another version refuses the request.
   int32 contract_version = 7;
+  // The IDs of tasks of the same tree, each with an attempt that made its value. Only
+  // an implementation of another provider than those of these attempts may claim this
+  // task, such as to judge what they made. The provider is what stands before the slash
+  // in an implementation's name. Only claims are checked, not a view that is reused, a
+  // person's answer, or a task that this one is handed off to.
+  repeated string unlike = 8;
 }
+
+// OpenQuestionConflict accompanies a failed-precondition response to Submit
+// when another human task holds this exclusive question's key, or when the
+// caller has already submitted something else instead of the question. So a
+// caller that starts over learns that it went on without the question.
+// It grants no access to the question or the answer.
+message OpenQuestionConflict {}
 
 message SubmitResponse {
   Task task = 1;

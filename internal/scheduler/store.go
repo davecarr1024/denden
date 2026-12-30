@@ -25,9 +25,10 @@ import (
 // commands on the same tree take turns, whichever server handles them, and
 // everything the command causes is saved together or not at all.
 //
-// A refused command returns a *task.Refusal. What happened before the refusal,
-// such as an expired lease, is saved all the same. If nothing did, nothing is
-// saved, not even a row for a tree that a refused request would have started.
+// A refused command returns a *task.Refusal. Earlier changes such as expired
+// leases are saved. A conflicting open question is only not inserted,
+// so other time-based changes in the tree remain durable. Without changes,
+// even a new tree's row is rolled back.
 func (s *Service) change(ctx context.Context, root string, command task.Command, seen *monthSeen) (*task.Tree, error) {
 	var tree *task.Tree
 	var refusal error
@@ -49,8 +50,29 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			before[t.Id] = encode(t)
 		}
 		tree = task.NewTree(tasks...)
+		if _, ok := command.(task.Claim); ok {
+			if err := refuseIfStopped(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if claim, ok := command.(task.Claim); ok && claim.Routed {
-			if err := s.choose(ctx, tx, tree, claim, now); err != nil {
+			var err error
+			if slices.Contains(s.standIns, claim.Offer.Contract) {
+				claim.StandsInFor, err = s.standsIn(tree.Task(claim.Task), claim.Offer, now)
+				if claim.StandsInFor != "" {
+					claim.Why = claim.Offer.Quota + " stood in, because " + claim.StandsInFor + " was used up"
+				}
+			} else {
+				claim.Why, err = s.choose(ctx, tx, tree, claim, now)
+			}
+			if err != nil {
+				return err
+			}
+			command = claim
+		}
+		var started time.Time
+		if _, ok := command.(task.GiveUp); ok {
+			if started, err = lastStart(ctx, tx); err != nil {
 				return err
 			}
 		}
@@ -58,7 +80,7 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 		var viewErr, spendErr error
 		var transitions []*taskv1.Transition
 		transitions, refusal = task.Apply(tree, command, task.Env{
-			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget,
+			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget, DatePrices: true, Started: started,
 			SpentElsewhere: func(since time.Time) int64 {
 				own := task.CommittedSince(tree.Tasks(), since)
 				if claim, ok := command.(task.Claim); ok && seen != nil && seen.since.Equal(since) &&
@@ -92,8 +114,15 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 		if refusal != nil && !slices.ContainsFunc(tree.Tasks(), func(t *taskv1.Task) bool { return !bytes.Equal(encode(t), before[t.Id]) }) {
 			return refusal
 		}
-		if err := saveTasks(ctx, tx, root, tree, before); err != nil {
+		collided, err := saveTasks(ctx, tx, root, tree, before)
+		if err != nil {
 			return err
+		}
+		if collided != "" {
+			refusal = task.QuestionTaken
+			transitions = slices.DeleteFunc(transitions, func(transition *taskv1.Transition) bool {
+				return transition.Task == collided
+			})
 		}
 		if err := saveTransitions(ctx, tx, root, transitions); err != nil {
 			return err
@@ -155,24 +184,34 @@ func committedSince(ctx context.Context, tx pgx.Tx, but string, since time.Time)
 	return task.CommittedSince(tasks, since), nil
 }
 
-func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, before map[string][]byte) error {
+func saveTasks(ctx context.Context, tx pgx.Tx, root string, tree *task.Tree, before map[string][]byte) (string, error) {
+	var collided string
 	for _, t := range tree.Tasks() {
 		record, stalled := encode(t), tree.Stalled(t)
 		if bytes.Equal(record, before[t.Id]) && !stalled {
 			continue
 		}
-		_, err := tx.Exec(ctx, `
-			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-			ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
-				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`,
+		saved := `ON CONFLICT (id) DO UPDATE SET state = excluded.state, not_before = excluded.not_before,
+				deadline = excluded.deadline, stalled = excluded.stalled, record = excluded.record, plan_wait = excluded.plan_wait`
+		// Only a submission gives a key, so the task is new. An update leaves the key alone,
+		// even on a server that does not know this version of the contract.
+		key := tree.OpenKey(t.Id)
+		if key != "" {
+			saved = `ON CONFLICT (contract, open_key) WHERE human AND state = 2 AND open_key IS NOT NULL DO NOTHING`
+		}
+		done, err := tx.Exec(ctx, `
+			INSERT INTO tasks (id, root, state, contract, contract_version, human, not_before, deadline, stalled, record, plan_wait, open_key)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULLIF($12, '')) `+saved,
 			t.Id, root, int32(t.State), t.Contract, t.ContractVersion, t.Human,
-			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t))
+			optionalTime(t.NotBefore), deadline(t), stalled, record, planWait(t), key)
 		if err != nil {
-			return fmt.Errorf("save task %s: %w", t.Id, err)
+			return "", fmt.Errorf("save task %s: %w", t.Id, err)
+		}
+		if done.RowsAffected() == 0 {
+			collided = t.Id
 		}
 	}
-	return nil
+	return collided, nil
 }
 
 func saveTransitions(ctx context.Context, tx pgx.Tx, root string, transitions []*taskv1.Transition) error {

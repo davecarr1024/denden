@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,7 +29,7 @@ import (
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-const ordinary = `{"landing": {"by": "denden", "ordinary": ["docs/", "internal/"]}}`
+const ordinary = `{"landing": {"by": "denden"}, "approval": [{"effect": "none", "step": "rule", "files": ["docs/", "internal/"]}]}`
 
 // opened starts with a project that has a setting, and brings a change to an open
 // pull request.
@@ -36,7 +37,7 @@ func opened(t *testing.T, setting, command string, mayChange ...string) (office,
 	t.Helper()
 	files := map[string]string{
 		"internal/a/a_test.go": "package a\n\nfunc TestA(t *T) {}\n\nfunc TestB(t *T) {}\n",
-		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "internal/publish/a.go": "package publish\n"}
+		"docs/a.md":            "a\n", "docs/roadmap.md": "r\n", "docs/decisions.md": "d\n", "internal/publish/a.go": "package publish\n"}
 	if setting != "" {
 		files[".denden/project.json"] = setting
 	}
@@ -114,7 +115,9 @@ func (o office) begin(key, head string, request *changev1.DevelopChangeRequest, 
 	if err != nil {
 		o.t.Fatal(err)
 	}
-	if _, err := worktest.Await(o.Office, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
+	// Two reviews and several landings, one after the other, take a busy machine longer than
+	// the one step that worktest.Await waits for.
+	if _, err := worktest.AwaitWithin(o.Office, 6*worktest.Limit, h); err == nil || !strings.HasSuffix(err.Error(), "done") {
 		o.t.Fatal(err)
 	}
 	worker.Stop()
@@ -152,6 +155,48 @@ func TestAnOrdinaryChangeLandsAsTheCommitThatWasChecked(t *testing.T) {
 	}
 }
 
+func TestAStopHoldsALandingUntilDendenIsStarted(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	commit := in.PullRequest.Head.Repository.Commit
+	var asked atomic.Int64
+	got, err := o.land(in, func() {
+		answer := func() (bool, error) {
+			if o.hub.Branches()["main"] != o.hub.Base {
+				t.Error("main moved before the answer that let it")
+			}
+			switch asked.Add(1) {
+			case 1:
+				return false, errors.New("no answer")
+			case 2:
+				return true, nil
+			}
+			return false, nil
+		}
+		o.stopped.Store(&answer)
+	})
+	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 3 {
+		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
+	}
+}
+
+// A publisher that cannot ask about a stop must not take a landing as allowed.
+func TestNothingLandsWithoutAWayToAskAboutAStop(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	o.first.Stop()
+	o.first.Wait()
+	o.Worker("deaf", publish.Publisher{
+		Hub: o.hub.Client(), Tasks: o.Tasks, Now: time.Now, LocalRepositories: o.hub.Repositories,
+	}.Implementations()...).Start()
+
+	got, err := o.land(in, func() {})
+
+	if err == nil || o.hub.Branches()["main"] != o.hub.Base {
+		t.Errorf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
+	}
+}
+
 func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 	t.Parallel()
 	const (
@@ -170,15 +215,16 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		want             string
 	}{
 		"no setting":                {"", edit, nil, leave, "the project has no .denden/project.json"},
+		"a file lost, no setting":   {"", "rm docs/a.md", nil, leave, "the project has no .denden/project.json; a model has to approve it: it deletes docs/a.md"},
 		"no valid setting":          {`{}`, edit, nil, leave, ".denden/project.json is not a valid setting"},
-		"a person lands":            {`{"landing": {"by": "person", "ordinary": ["docs/a.md"]}}`, edit, nil, leave, "the project has a person land every change"},
-		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a change to cmd/x is not ordinary"},
-		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a change to internal/publish/a.go is not ordinary"},
-		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a change to internal/develop/write.go is not ordinary"},
-		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "it deletes docs/a.md"},
-		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
-		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "it takes a.TestB out of internal/a/a_test.go"},
-		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "it changes 401 lines, which is more than 400"},
+		"a person lands":            {strings.Replace(ordinary, "denden", "person", 1), edit, nil, leave, "the project has a person land every change"},
+		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them"},
+		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a person has to approve it: internal/publish/a.go: it holds the rules of approval, or what enforces them"},
+		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a person has to approve it: internal/develop/write.go: it holds logins, secrets, or what confines a program"},
+		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "a model has to approve it: it deletes docs/a.md"},
+		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go"},
+		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go"},
+		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "a model has to approve it: it changes 401 lines, which is more than 400"},
 		"main moved":                {ordinary, edit, nil, func(o office) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
 		"main is open to all":       {ordinary, edit, nil, func(o office) { o.hub.Unguard(true) }, "no ruleset restricts updates of main"},
 		"a closed pull request":     {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), unready},
@@ -530,5 +576,10 @@ func (o office) replace(hub github.Client, tasks taskv1connect.TaskServiceClient
 	o.t.Helper()
 	o.first.Stop()
 	o.first.Wait()
-	o.Worker("other", publish.Publisher{Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
+	o.Worker("other", publish.Publisher{
+		Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories, Stopped: working,
+	}.Implementations()...).Start()
 }
+
+// working says that nobody has stopped Denden.
+func working(context.Context) (bool, error) { return false, nil }

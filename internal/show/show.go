@@ -124,6 +124,42 @@ func Models(a *taskv1.Attempt) string {
 	return drift.OneLine(strings.Join(a.Models, ", "))
 }
 
+// Tokens says what an attempt's models read and wrote. A part that is not named
+// is not known.
+func Tokens(a *taskv1.Attempt) string {
+	u := a.Usage
+	if u == nil {
+		return "-"
+	}
+	read := parts(part{u.CachedInputTokens, "cached"}, part{u.CacheWriteInputTokens, "cache write"})
+	wrote := parts(part{u.ReasoningTokens, "reasoning"})
+	switch {
+	case u.InputTokens > 0 || u.OutputTokens > 0 || read != "" || wrote != "":
+		return fmt.Sprintf("%d in%s, %d out%s", u.InputTokens, read, u.OutputTokens, wrote)
+	case u.Microdollars > 0: // A model was paid, and did not say how much it read.
+		return "not reported"
+	}
+	return "none"
+}
+
+type part struct {
+	tokens *int64
+	name   string
+}
+
+func parts(all ...part) string {
+	var known []string
+	for _, p := range all {
+		if p.tokens != nil {
+			known = append(known, fmt.Sprintf("%d %s", *p.tokens, p.name))
+		}
+	}
+	if len(known) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(known, ", ") + ")"
+}
+
 // MaySpend reports whether the contract of a task permits spending. The effects
 // can differ between versions, so it is false for a task of a version that this
 // server does not know, whatever that version permits.
@@ -193,6 +229,8 @@ func Value(value *anypb.Any) string {
 		return m.Text
 	case *decisionv1.DecideRequest:
 		return briefText(m.Brief)
+	case *decisionv1.ApproveRequest:
+		return briefText(m.Brief) + "\n\nOnly the owner can say yes, on the page of this decision."
 	case *driftv1.ChooseRequest:
 		var b strings.Builder
 		for i, f := range m.Findings.GetFindings() {
@@ -245,4 +283,18 @@ func briefText(brief *decisionv1.Brief) string {
 		}
 		return r
 	}, strings.Join(parts, "\n\n"))
+}
+
+// Visible shows the control and formatting characters in text, some of which
+// comes from strangers' repositories. They could otherwise hide or reorder it.
+func Visible(text string) string {
+	var b strings.Builder
+	for _, r := range text {
+		if r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf) {
+			_, _ = fmt.Fprintf(&b, "[U+%04X]", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }

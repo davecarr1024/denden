@@ -27,8 +27,14 @@ import (
 	"github.com/davecarr1024/denden/internal/workspace"
 )
 
+// Repository is this project's repository on GitHub.
+const Repository = "davecarr1024/denden"
+
+// Documents is the Knowledge item that holds the project's documents.
+const Documents = documents
+
 const (
-	repository = "davecarr1024/denden"
+	repository = Repository
 	prefix     = "project/" + repository + "/"
 	documents  = prefix + "documents"
 	origin     = "https://github.com/" + repository
@@ -76,6 +82,9 @@ func Watch(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient,
 		if err := observe(ctx, items, tasks, hub, ref); err != nil && ctx.Err() == nil {
 			log.WarnContext(ctx, "project sync paused", "reason", err)
 		}
+		if err := requestHelp(ctx, items, tasks, hub); err != nil && ctx.Err() == nil {
+			log.WarnContext(ctx, "the record of help paused", "reason", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -101,6 +110,35 @@ func observe(ctx context.Context, items knowledgev1connect.KnowledgeServiceClien
 	return requestDocuments(ctx, items, tasks, head)
 }
 
+// taskName names the reconciliation of a commit that was asked for when the
+// documents had a version, zero if there were none.
+func taskName(head string, version int32) string {
+	return "docs-" + head + "-" + strconv.Itoa(int(version))
+}
+
+// Reconciled reports whether a reconciliation at the revision of a version of
+// the documents recorded or confirmed that version. A version that was written
+// by hand has no such task.
+func Reconciled(ctx context.Context, tasks taskv1connect.TaskServiceClient, revision string, version int32) (bool, error) {
+	// The task that wrote a version saw the one before it. A later one saw the
+	// version itself.
+	for _, seen := range []int32{version - 1, version} {
+		got, err := tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: taskName(revision, seen)}))
+		if connect.CodeOf(err) == connect.CodeNotFound {
+			continue
+		}
+		if err != nil {
+			return false, errUnavailable
+		}
+		result := &reviewv1.ReconcileDocumentsResponse{}
+		value := got.Msg.GetTask().GetOutcome().GetValue()
+		if value != nil && value.UnmarshalTo(result) == nil && proto.Equal(result.Ref, &knowledgev1.Ref{Item: documents, Version: version}) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // The previous task can prove that it wrote the exact immutable version we
 // now see. A manual edit has another version and gets its own check.
 func requestDocuments(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, head string) error {
@@ -113,7 +151,7 @@ func requestDocuments(ctx context.Context, items knowledgev1connect.KnowledgeSer
 	default:
 		version = got.Msg.GetVersion().GetRef().GetVersion()
 	}
-	key := func(n int32) string { return "docs-" + head + "-" + strconv.Itoa(int(n)) }
+	key := func(n int32) string { return taskName(head, n) }
 	last, err := tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: key(max(0, version-1))}))
 	if err != nil && connect.CodeOf(err) != connect.CodeNotFound {
 		return errUnavailable

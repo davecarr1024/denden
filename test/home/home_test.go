@@ -201,6 +201,11 @@ func (h *home) denden(args ...string) string {
 	return run(h.t, h.dir, []string{"DENDEN_SERVER_URL=http://localhost:" + h.port}, h.program(), args...)
 }
 
+// tasks returns a client that submits as a person whom Den knows by name.
+func (h *home) tasks() taskv1connect.TaskServiceClient {
+	return taskv1connect.NewTaskServiceClient(&http.Client{Transport: authority.As("ann", http.DefaultTransport)}, "http://localhost:"+h.port)
+}
+
 // ask submits a drift check of projects that do not exist.
 func (h *home) ask(key string) {
 	h.t.Helper()
@@ -211,7 +216,7 @@ func (h *home) ask(key string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	tasks := h.tasks()
 	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
 		Key: key, Contract: "denden.drift.v1.DriftService.CheckDrift", ContractVersion: 1, Input: input,
 	})); err != nil {
@@ -262,7 +267,7 @@ func (h *home) expectCommit(commit string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	tasks := h.tasks()
 	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
 		Key: key, Contract: "denden.drift.v1.DriftService.Compare", ContractVersion: 1, Input: input,
 	})); err != nil {
@@ -305,6 +310,27 @@ func (h *home) expectNames(want map[string]int) {
 	}
 }
 
+// expectPeople sends an empty request as each of them, which only a person is told about.
+func (h *home) expectPeople(want map[string]int) {
+	h.t.Helper()
+	for login, status := range want {
+		request, err := http.NewRequestWithContext(h.t.Context(), http.MethodPost, "http://localhost:"+h.port+"/wish", http.NoBody)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		request.Header.Set("Sec-Fetch-Site", "same-origin")
+		request.Header.Set("Tailscale-User-Login", login)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != status {
+			h.t.Errorf("a request of %q gave %d, want %d", login, response.StatusCode, status)
+		}
+	}
+}
+
 // Starting a Den takes long, so one does it, and then three go through
 // everything at once: that one is upgraded, and two are made from its backup.
 // The upgrades of one all fail on the copy, and those of the other fail at home.
@@ -316,18 +342,44 @@ func TestDenKeepsEverything(t *testing.T) {
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
 	broken := newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
-	// As scripts/host.sh does for a Den behind a proxy.
-	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
-		t.Fatal(err)
+	h.behindProxy()
+	// Nobody could act there, so nothing starts before somebody is named.
+	h.stub("tailscale", "echo '{}'\n")
+	h.refused("Tailscale does not say whose machine this is", "up", first)
+	h.behindProxy()
+	started := h.script("up", first)
+	h.path = ""
+	if !strings.Contains(started, "http://localhost:"+h.port) || strings.Contains(started, "owner@example.com") {
+		t.Errorf("up does not say where Den is, or says who its owner is:\n%s", started)
 	}
-	if out := h.script("up", first); !strings.Contains(out, "http://localhost:"+h.port) {
-		t.Errorf("up does not say where Den is:\n%s", out)
+	h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "eve@example.com": http.StatusForbidden, "": http.StatusForbidden})
+	h.refused("say their logins", "people", "eve")
+	h.script("people", "owner@example.com,bob@github")
+	h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "bob@github": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
+	if out := h.script("people"); strings.TrimSpace(out) != "owner@example.com,bob@github" {
+		t.Errorf("the people are %q", out)
 	}
+	h.script("stop")
+	h.script("start-again")
 	h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
 	// Without it, Den would send no alerts.
 	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
 		// Not what it has instead, because the workers' secret is among it.
 		t.Error("the server does not know its public name")
+	}
+	// The address is asked for, kept on the machine, and given to the server alone.
+	if out, err := h.try("bash", "-c", `echo "https://127.0.0.1:1/ping?from=den" | scripts/den.sh heartbeat`); err != nil {
+		t.Fatalf("set the heartbeat: %v\n%s", err, out)
+	}
+	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_HEARTBEAT_URL=https://127.0.0.1:1/ping?from=den"`) {
+		t.Error("the server does not have the heartbeat address")
+	}
+	if out, err := h.try("bash", "-c", `echo http://watcher.example | scripts/den.sh heartbeat`); err == nil || !strings.Contains(out, "not an https address") {
+		t.Errorf("an address that is not of https: %v\n%s", err, out)
+	}
+	// Input that ends with nothing to read erases nothing.
+	if out, err := h.try("bash", "-c", `scripts/den.sh heartbeat </dev/null`); err == nil || !strings.Contains(out, "stays as it was") {
+		t.Errorf("closed input: %v\n%s", err, out)
 	}
 	h.ask("asked")
 	// Restart the server while the database and worker keep running.
@@ -362,8 +414,12 @@ func TestDenKeepsEverything(t *testing.T) {
 		// Damaged data is a reason to restore, so it must not prevent that.
 		h.sql("DROP TABLE transitions, tasks, trees CASCADE")
 		h.sql("DROP SCHEMA public CASCADE")
+		h.behindProxy()
 		h.script("restore", backup)
+		h.path = ""
 		h.expectVersion(first)
+		// The backup does not say who may act, so the restore asks Tailscale.
+		h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
 	})
 	t.Run("broken", func(t *testing.T) {
 		t.Parallel()
@@ -514,6 +570,11 @@ func (h *home) expectWriter(commit string) {
 	if env := inspect("writer", settings); !strings.Contains(env, login) || !strings.Contains(env, "DENDEN_WRITE=claude") {
 		h.t.Error("the writer does not have its login and its job")
 	}
+	for service, reaches := range map[string]bool{"server": true, "worker": false, "writer": false} {
+		if got := strings.Contains(inspect(service, "{{json .NetworkSettings.Networks}}"), h.project+"_database"); got != reaches {
+			h.t.Errorf("the %s is on the database's network: %v, want %v", service, got, reaches)
+		}
+	}
 	for _, service := range []string{"server", "worker"} {
 		if strings.Contains(inspect(service, settings), login) {
 			h.t.Errorf("the %s has the writer's login", service)
@@ -542,15 +603,20 @@ func (h *home) secret() string {
 	return strings.TrimSpace(string(secret))
 }
 
-// expectSecret expects that Den's server and workers share a secret, and that only
-// those who know it do a worker's job.
+// expectSecret expects that each of Den's workers has a secret of its kind, that only the
+// server has the one they are made from, and that only a worker does a worker's job.
 func (h *home) expectSecret() {
 	h.t.Helper()
 	secret := h.secret()
-	for _, service := range []string{"server", "worker", "writer"} {
+	for service, secret := range map[string]string{
+		"server": secret, "worker": authority.SecretOf("worker", secret), "writer": authority.SecretOf("writer", secret),
+	} {
 		env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-"+service+"-1")
 		if !strings.Contains(env, `"DENDEN_WORKER_SECRET=`+secret+`"`) {
-			h.t.Errorf("the %s does not have Den's secret", service)
+			h.t.Errorf("the %s does not have the secret of its kind", service)
+		}
+		if service != "server" && strings.Contains(env, h.secret()) {
+			h.t.Errorf("the %s has the server's secret", service)
 		}
 	}
 	claim := func(options ...connect.ClientOption) error {
@@ -672,6 +738,17 @@ func (h *home) failOnTheCopy(old string) {
 	}
 }
 
+// behindProxy gives Den a public name, as scripts/host.sh does, and stands in for the
+// Tailscale of the machine, which owner@example.com put into their network.
+func (h *home) behindProxy() {
+	h.t.Helper()
+	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+	h.stub("tailscale", `echo '{"Self": {"UserID": 7}, "User": {"7": {"LoginName": "owner@example.com"}, "8": {"LoginName": "eve@example.com"}}}'
+`)
+}
+
 // stub puts a program before the real one of that name, for the next command only.
 func (h *home) stub(name, script string) {
 	h.t.Helper()
@@ -736,11 +813,20 @@ PATH="${PATH#*:}" exec docker "$@"
 func (h *home) goBack(old, next, backup string) {
 	h.t.Helper()
 
+	// Its server is healthy, but the port on this machine leads nowhere.
+	run(h.t, h.source, nil, "sed", "-i", `s/^\(  *- "127.0.0.1:.*\):8081"$/\1:8099"/`, "compose.yaml")
+	unreachable := commit(h.t, h.source)
+	if out := h.refused("nobody reaches Den", "up", unreachable); !strings.Contains(out, "To go back") {
+		h.t.Errorf("a Den that nobody reaches is not called a failure:\n%s", out)
+	}
+
+	// Whatever fails after this, the way back stays the backup of the last Den that worked.
+	advice := "scripts/den.sh restore " + h.backup()
+
 	// Den alone has a fixed port, so this starts on the copy only.
 	run(h.t, h.source, nil, "sed", "-i", `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`, "compose.yaml")
 	broken := commit(h.t, h.source)
 	out := h.refused("To go back", "up", broken)
-	advice := "scripts/den.sh restore " + h.backup()
 	if !strings.Contains(out, advice) || !strings.HasSuffix(advice, next[:12]) {
 		h.t.Errorf("want the advice %q", advice)
 	}

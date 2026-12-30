@@ -3,6 +3,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -16,8 +17,10 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/davecarr1024/denden"
 	// The server can check only values and contracts whose types it was built
 	// with.
 	_ "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -27,6 +30,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
@@ -39,11 +43,12 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/heartbeat"
 	"github.com/davecarr1024/denden/internal/httpserver"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
-	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/project"
@@ -53,7 +58,9 @@ import (
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
 	"github.com/davecarr1024/denden/internal/scheduler"
+	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/strictjson"
+	"github.com/davecarr1024/denden/internal/trouble"
 	"github.com/davecarr1024/denden/internal/view"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -69,12 +76,17 @@ commands:
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
+  stop         let no work start, on Den's own machine
+  start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
 
 commands for people:
 ` + cli.Usage
 
 const (
+	// maxJudgment is the most that Claude's judgment of a change may cost, in millionths of
+	// a dollar. It is one answer without tools, and a patch may cost more.
+	maxJudgment        = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
 	requestTimeout = 10 * time.Second
@@ -96,6 +108,8 @@ const (
 	expiryInterval = time.Second
 	// alertInterval is how often a server looks for alerts to send.
 	alertInterval = 10 * time.Second
+	// lookInterval is how often a server looks for states that are wrong.
+	lookInterval = time.Minute
 	// checkWait is how long a publisher leaves a running check.
 	checkWait = 30 * time.Second
 	// askWait is how often a publisher looks for requests on GitHub.
@@ -118,6 +132,8 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"migrate":         migrate,
 		"healthcheck":     healthcheck,
 		"preflight":       preflight,
+		"start":           startAgain,
+		"stop":            stopHere,
 	}
 	// It reads no settings, so it works where nothing is set up.
 	if len(args) == 1 && args[0] == "version" {
@@ -143,9 +159,19 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 // in plain text.
 func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out, notes io.Writer) int {
 	cfg, err := config.LoadClient(getenv)
+	// said is where a failure is explained. The output of watch-cancel is kept in
+	// the log of a watch, which holds only JSON lines.
+	said := out
+	if name == "watch-cancel" {
+		said = notes
+	}
 	if err == nil {
-		_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
-		client := &http.Client{Timeout: requestTimeout}
+		// The output of a watch is kept as a log, which is to hold no server address,
+		// also if both streams go there.
+		if name != "watch" && name != "watch-cancel" {
+			_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
+		}
+		client := &http.Client{Timeout: requestTimeout, Transport: authority.As(cfg.Person, http.DefaultTransport)}
 		err = cli.CLI{
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
 			Knowledge: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL),
@@ -156,10 +182,10 @@ func runForPerson(ctx context.Context, name string, args []string, getenv func(s
 	}
 	switch {
 	case errors.Is(err, cli.ErrUsage):
-		_, _ = io.WriteString(out, usage)
+		_, _ = io.WriteString(said, usage)
 		return 2
 	case err != nil:
-		_, _ = fmt.Fprintf(out, "denden: %v\n", err)
+		_, _ = fmt.Fprintf(said, "denden: %v\n", err)
 		return 1
 	}
 	return 0
@@ -170,15 +196,24 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	if err != nil {
 		return err
 	}
+	// Otherwise a setting that was forgotten would make every worker a person.
+	if cfg.PublicName != "" && cfg.PeopleAddr == "" {
+		return fmt.Errorf("with %s, set %s to an address that no worker reaches", config.PublicName, config.PeopleAddr)
+	}
 	secret, err := config.LoadWorkerSecret(getenv)
 	if err != nil {
 		return err
 	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
-	if err != nil {
-		return err
+	// Knowledge has connections of its own. If it hangs, it uses up only those, and
+	// everything else goes on.
+	var pools [2]*pgxpool.Pool
+	for i := range pools {
+		if pools[i], err = postgres.Open(ctx, cfg.DatabaseURL); err != nil {
+			return err
+		}
+		defer pools[i].Close()
 	}
-	defer pool.Close()
+	pool, ofKnowledge := pools[0], pools[1]
 
 	for _, name := range cfg.HumanContracts {
 		if _, err := contract.Find(name); err != nil {
@@ -193,39 +228,84 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
-		Routes: map[string][]string{
-			develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
-			planning.PickNext.Name:   {codex.PlanName, "claude-plan"},
-			planning.WordChange.Name: {codex.PlanName, "claude-plan"},
+		// A comparison and its judge are left out: rules do them for nothing.
+		Paid: []string{
+			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
+			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
+			judge.JudgeChange.Name,
 		},
+		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers},
+		StandIns:      []string{review.AvailableOpinion.Name},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
+	acts := authority.Acts{Pool: pool, Log: log}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(secret))
-	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
+	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
-	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
+	server.Handle("POST "+decision.Path, authority.People(decision.Handler(tasks, log), "id", acts.Record))
+	server.Handle("POST "+propose.WishPath, authority.People(propose.WishHandler(tasks, build.Commit(), log), "key", acts.Record))
+	server.Handle("GET "+authority.ActsPath, acts)
 	alerts := push.New(pool, tasks, secret, log)
+	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
+	alerts.Troubles = noticing.ToTell
+	noticing.Ask = propose.Asker(tasks, build.Commit())
+	noticing.NoRequests = build.Commit() == build.Unknown
+	server.Handle("POST "+trouble.CardPath, authority.People(noticing.CardHandler(), "key", acts.Record))
+	if cfg.Heartbeat != "" {
+		// Den runs without a signal all the same: the watcher then says that it hears none.
+		if signal, err := heartbeat.New(cfg.Heartbeat); err != nil {
+			log.WarnContext(ctx, "no heartbeat", "error", err)
+		} else {
+			noticing.Alive = signal.Send
+		}
+	}
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
-		server.Handle(push.Path, alerts.Handler())
+		server.Handle(push.Path, authority.People(alerts.Handler(), "", acts.Record))
+		// A test alert changes nothing, so it is not recorded.
+		server.Handle(push.Path+"test", authority.People(alerts.Handler(), "", func(context.Context, authority.Act) {}))
 	}
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
+	// Apart from the pages, which Denden may change by itself.
+	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
+	server.Handle(stop.Path, stopping)
+	server.Handle(stop.StatePath, stopping)
+	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
+	}
+	doors := []httpserver.Door{{Listener: listener}}
+	// With a public name, Tailscale's proxy is in front and names who comes.
+	mayAct := authority.Anyone
+	if cfg.PublicName != "" {
+		mayAct = authority.Only(cfg.People)
+		if len(cfg.People) == 0 {
+			log.WarnContext(ctx, "nobody may act on the pages, because "+config.People+" names no one")
+		}
+	}
+	people := authority.Entrance(mayAct)
+	if cfg.PeopleAddr == "" {
+		doors[0].Through = people
+	} else {
+		entrance, err := listenAsOneOf(ctx, cfg.PeopleAddr)
+		if err != nil {
+			_ = listener.Close()
+			return err
+		}
+		doors = append(doors, httpserver.Door{Listener: entrance, Through: people})
 	}
 
 	watching, stopWatching := context.WithCancel(ctx)
@@ -235,9 +315,28 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		// Apart, so that a slow push service holds up nothing else.
 		watch.Go(func() { alerts.Watch(watching, alertInterval) })
 	}
+	watch.Go(func() { noticing.Watch(watching, lookInterval) })
 	defer watch.Wait()
 	defer stopWatching()
-	return server.Serve(ctx, listener)
+	return server.Serve(ctx, doors...)
+}
+
+// listenAsOneOf listens on the one of a name's addresses that is this machine's own. Every
+// copy of a server has the same name in a network of containers. An error does not hold the
+// address, because somebody could have put another setting there, such as one with a password.
+func listenAsOneOf(ctx context.Context, address string) (net.Listener, error) {
+	refused := errors.New(config.PeopleAddr + " must be a name or address of this machine with a port that is free")
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, refused
+	}
+	found, _ := net.DefaultResolver.LookupHost(ctx, host)
+	for _, each := range found {
+		if listener, err := net.Listen("tcp", net.JoinHostPort(each, port)); err == nil {
+			return listener, nil
+		}
+	}
+	return nil, refused
 }
 
 func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, implementations []work.Implementation) error {
@@ -271,10 +370,12 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
+		// A judgment may need a stronger model than the writing, and is asked for seldom.
+		judges := model
+		judges.Model, judges.Budget = cfg.JudgeModel, min(cfg.ClaudeBudget, maxJudgment)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(registered(writer), planning.Thinking(model, cfg.ClaudeQuota),
-			[]work.Implementation{review.Second(model, cfg.ClaudeQuota)})...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -292,7 +393,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		if err != nil {
 			return err
 		}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(), []work.Implementation{planning.Choose()},
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -320,14 +421,16 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	client := &http.Client{Timeout: requestTimeout}
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
-	offers := append(publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations(),
-		planning.Recorder{Hub: hub, Tasks: tasks}.Implementation())
+	offers := publish.Publisher{
+		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
+	}.Implementations()
 	if project.Composition(hub.Repository) != nil {
-		offers = append(offers, project.Reconciler(items, hub, log))
+		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, tasks, hub, log))
 	}
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
-	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
+	readings := planv1connect.NewPlanServiceClient(client, cfg.ServerURL)
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now}
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
@@ -432,6 +535,9 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 	var reviewer model.Model
 	var writes []work.Implementation
 	var plan string
+	// revision marks the versions of what asks a model, once the way in which
+	// that model answers has changed.
+	var revision string
 	watch := func(context.Context) {}
 	switch cfg.Review {
 	case "claude":
@@ -446,12 +552,18 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		}
 		reviewer = asked
 		plan = codex.PlanName
-		writes = registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"})
+		// Codex has been asked for high effort since this revision.
+		revision = ".1"
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), planning.Thinking(reviewer, plan), writes), watch, nil
+	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
+		propose.Implementations(reviewer, plan, propose.Repositories{}), writes)
+	for i := range offers {
+		offers[i] = offers[i].Revised(reviewer.Name(), revision)
+	}
+	return offers, watch, nil
 }
 
 // Both writers register the same contracts. The scheduler owns selection.
@@ -483,6 +595,58 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 	}
 	log.InfoContext(ctx, "schema is up to date")
 	return nil
+}
+
+// owner is who may start Denden from a page. The key is from the commit that this program
+// was built from, so nobody changes it while it runs.
+func owner() stop.Owner {
+	origin, keys := approval.Passkeys(denden.Project)
+	return stop.Owner{Origin: origin, Keys: keys}
+}
+
+// onItsMachine is how the person who runs the server starts it without a passkey.
+func onItsMachine(cfg config.Config) string {
+	if cfg.Instance == "" {
+		return cfg.Command + " start"
+	}
+	return "scripts/den.sh start-again"
+}
+
+// stopHere stops Denden without its pages, such as if nothing names who comes there.
+func stopHere(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	return onTheRecord(ctx, getenv, log, func(tasks *scheduler.Service, by string) error { return tasks.Stop(ctx, by) })
+}
+
+// startAgain is for the person who runs the server and has lost the passkey. It needs the
+// database's address, which no worker is given.
+func startAgain(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	return onTheRecord(ctx, getenv, log, func(tasks *scheduler.Service, by string) error {
+		now, err := tasks.Stopping(ctx)
+		if err != nil {
+			return err
+		}
+		if !now.Stopped {
+			log.InfoContext(ctx, "Denden is not stopped")
+			return nil
+		}
+		// If someone stops it at this moment, that holds, and this fails and says so.
+		return tasks.Start(ctx, now.Number, by)
+	})
+}
+
+// onTheRecord does what a person on Den's machine asks for in the database itself, and says
+// who that is.
+func onTheRecord(ctx context.Context, getenv func(string) string, log *slog.Logger, do func(tasks *scheduler.Service, by string) error) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return do(scheduler.NewService(pool, log, scheduler.Options{}), cmp.Or(getenv(config.Person), "someone")+authority.OnItsMachine)
 }
 
 // preflight fails if some unfinished task needs a version of a contract that this

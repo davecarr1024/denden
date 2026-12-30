@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -32,6 +33,11 @@ var (
 			return nil
 		})
 )
+
+// invariantDelay is how long ReadInvariant waits for Knowledge before it reads
+// again. It outlasts a restart of a few seconds and delays a review only a
+// little, while a long outage costs no more than two reads a minute.
+const invariantDelay = 30 * time.Second
 
 // The trusted deployment, never the proposed patch, chooses the knowledge version.
 // Bind both inputs separately so a reused PrepareReview cannot skip the rule.
@@ -60,6 +66,9 @@ func (r Repositories) readInvariant(ctx context.Context, _ *work.Task, in *revie
 	got, err := r.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{
 		Item: in.Ref.Item, Version: in.Ref.Version,
 	}))
+	if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
+		return none, &work.Postponement{Delay: invariantDelay, WaitingFor: "Knowledge to answer with the pinned project invariant"}
+	}
 	if err != nil {
 		return none, errors.New("cannot read the pinned project invariant")
 	}
@@ -93,9 +102,10 @@ type judgment struct {
 
 func invariantQuestion(rule *reviewv1.ProjectInvariant) string {
 	return "\n\nAlso assess this project invariant for this change: " + rule.Statement + "\n" + rule.Test +
-		" Give pass, fail or unknown. Name one file shown in full after the change, quote the relevant text exactly, " +
-		"and explain how it supports the verdict. If the change has no bearing on the invariant, explain why with evidence. " +
-		"If you cannot tell, give unknown and explain what is missing. Keep reporting all other defects."
+		" Give pass, fail or unknown. Name one file shown in full after the change, quote part of one of its lines " +
+		"character for character, and explain how it supports the verdict. If the change has no bearing on the invariant, " +
+		"such as one of documentation or looks, give pass, quote any line of the file, and explain why. " +
+		"Give unknown only if the change bears on the invariant and you cannot tell, and explain what is missing. Keep reporting all other defects."
 }
 
 func trusted(in *reviewv1.FindProjectDefectsRequest) bool {

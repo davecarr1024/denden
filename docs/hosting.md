@@ -49,8 +49,29 @@ that is an `e2-medium` in a region near you:
 
    These rules belong to the whole project, so give Den a project of its own.
 
-Whoever your tailnet lets reach the server can use Den, which has no sign-in. Keep
-only your own devices on it.
+Den has no sign-in. Whoever your tailnet lets reach the server can read its pages, which hold
+what you wrote, so keep only your own devices on it. Only you can act there. To let somebody
+else act too, name everyone who may, as Tailscale names them:
+
+```sh
+denden/scripts/den.sh people ann@example.com,bob@github
+```
+
+Without names it prints who may.
+
+**The rules of the network** are in [tailnet-policy.hujson](../scripts/tailnet-policy.hujson):
+your devices reach everything, and nothing else is allowed. No program applies them, so
+neither Den's server nor GitHub holds a key to your network. To use them:
+
+1. In Tailscale's admin console, check under **Users** that you are the Owner. Copy what is
+   under **Access controls** into a file of your own, because that is the way back.
+2. Paste the rules over it and save. If Tailscale refuses them, nothing has changed. Saving
+   can end an open SSH session, so do it while none matters.
+3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
+   your copy back. The console does not run in your network, so it stays within reach.
+
+Until Den's machine carries the tag `tag:den`, it counts as one of your own devices, and the
+rules let it reach the others.
 
 ## Let Den Write Changes
 
@@ -83,6 +104,27 @@ and type the code. Nothing is pasted anywhere else. The login stays on the serve
 volume that only the worker that reviews gets. To stop it, run
 `denden/scripts/den.sh logout codex`.
 
+## Hear When Den Is Silent
+
+Den cannot say that it is down, so something outside it must. After each look for
+[trouble](design.md#noticing-trouble), once a minute, Den can fetch a secret address.
+[Healthchecks.io](https://healthchecks.io) gives such addresses on its free plan, and
+tells you when one is no longer fetched. The request carries nothing about Den's work.
+
+1. Sign up, and open the check that is there, or add one.
+2. Set its period to 5 minutes and its grace to 10 minutes, so that it speaks after about
+   15 minutes of silence. A release stops Den for less than that.
+3. In a terminal on the server, run this, and paste the check's ping address. It is not
+   shown, and it stays on the server:
+
+```sh
+denden/scripts/den.sh heartbeat
+```
+
+The check turns green within a minute. It sends email unless you add another way. To stop
+the signal, run the command again and paste nothing. A backup does not hold the address, so
+after a move to another machine, set it anew there and stop it on the old one.
+
 ## Deployments
 
 Every five minutes the server looks at `main`. It deploys the newest commit there if
@@ -98,6 +140,9 @@ This also undoes a restore of an older version by hand. To stay on that version,
 the timer first with `sudo systemctl stop denden-deploy.timer`, and `start` it again
 when Den may follow `main`. A restart of the server starts it too.
 
+If Den was [stopped](design.md#stopping-den) and the passkey is lost or its page does not
+work, `scripts/den.sh start-again` on the server lets work start again.
+
 With the token, each deployment appears under **Deployments** on GitHub, for the
 environment `den`, with the reason if it failed. The full log is
 `journalctl -u denden-deploy` on the server.
@@ -106,7 +151,8 @@ The server runs whatever reaches `main`, so only what may run there may reach it
 
 ## Keep It
 
-A timer backs Den up daily and keeps the newest 14 backups on the server. The
+A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
+newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
 copy the newest directory from `~/.local/share/denden/home/backups`.
 

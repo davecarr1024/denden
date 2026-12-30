@@ -5,6 +5,7 @@ package scheduler_test
 import (
 	"context"
 	"errors"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -12,12 +13,14 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
@@ -801,6 +804,64 @@ func TestARefusedPriceIsStoredAlthoughNothingElseChanged(t *testing.T) {
 	right.expectHistory("job", "job blocked", "job ready")
 }
 
+func TestServersGiveUpOnceATaskHasWaitedForACheaperWorker(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	left.claim("", costing(study, 300))
+	first := right.get("job").UnaffordableSince
+	if first == nil {
+		t.Fatal("the task does not say since when it waits")
+	}
+	left.claim("", costing(study, 200))
+	if since := right.get("job").UnaffordableSince; !proto.Equal(since, first) {
+		t.Errorf("a lower price moved the time from %v to %v", first.AsTime(), since.AsTime())
+	}
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) {
+		job.UnaffordableSince = timestamppb.New(first.AsTime().Add(-15 * time.Minute))
+	})
+
+	race(left, right, func(s server, _ int) (*taskv1.Lease, error) {
+		response, err := s.tryClaim("ann", costing(study, 200))
+		return response.GetLease(), err
+	})
+
+	right.expectState("job", tt.Failed)
+	right.expectHistory("job", "job blocked", "job ready", "job failed")
+	failure := right.get("job").Outcome.GetFailure()
+	if want := "only $0.000100 was left of the cap, and the lowest price of an attempt was $0.000200"; failure.GetReason() != taskv1.Reason_REASON_BUDGET_EXHAUSTED || failure.GetExplanation() != want {
+		t.Errorf("it failed with {%v}, want %q", failure, want)
+	}
+}
+
+func TestTheWaitForACheaperWorkerBeginsAnewWhenWorkIsStartedAgain(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	left.claim("", costing(study, 300))
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) {
+		job.UnaffordableSince = timestamppb.New(job.UnaffordableSince.AsTime().Add(-15 * time.Minute))
+	})
+	left.stop(true)
+	left.stop(false)
+
+	right.claim("", costing(study, 300))
+	right.expectState("job", tt.Ready)
+
+	// When the start cannot be read, that is reported and the task is left.
+	broken := serve(t, dbtest.Breaking(t, left.pool, "SELECT max(at) FROM stop_changes"), lease)
+	if _, err := broken.tryClaim("worker", costing(study, 300)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
+	}
+
+	// As if the start were 15 minutes ago.
+	if _, err := left.pool.Exec(t.Context(), "UPDATE stop_changes SET at = at - interval '15 minutes'"); err != nil {
+		t.Fatal(err)
+	}
+	right.claim("", costing(study, 300))
+	right.expectState("job", tt.Failed)
+}
+
 func TestPreflightNamesUnfinishedTasksThatThisProgramCannotFinish(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
@@ -842,4 +903,56 @@ func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing
 	if err := scheduler.Preflight(t.Context(), left.pool); err != nil {
 		t.Errorf("handed off parent cannot replay its finished child: %v", err)
 	}
+}
+
+func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.spendCap("job")
+
+	// An offer that costs nothing, later in the same request, still takes it.
+	left.finish(left.claim("job", costing(study, 1), offer(study)), postpone(time.Nanosecond))
+
+	// A failure that cannot be saved is reported.
+	broken := serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
+	if _, err := broken.tryClaim("worker", costing(study, 1)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
+	}
+	// Nor is the task given up while the claim of another offer for it failed so.
+	broken = serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
+	if _, err := broken.tryClaim("worker", costing(study, 1), offer(study)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
+	}
+	if tried := broken.logs.Find("storage failed", servertest.Fields{"action": "give up"}); len(tried) != 0 {
+		t.Errorf("it was given up all the same: %v", tried)
+	}
+
+	left.claim("", costing(study, 1))
+	left.expectState("job", tt.Failed)
+}
+
+// A contract that can be done for nothing, such as a comparison by rules, waits
+// for whoever does that, however often the price is refused.
+func TestATaskThatCanBeDoneForFreeIsNotGivenUp(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.Service = scheduler.NewService(left.pool, left.logs.Logger(), scheduler.Options{
+		Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(string) bool { return false },
+	})
+	left.spendCap("job")
+
+	left.claim("", costing(study, 1))
+	left.claim("job", costing(study, 1), offer(study))
+}
+
+// spendCap submits a task, has one attempt use all of its cap, and leaves it
+// ready for another.
+func (s server) spendCap(id string) {
+	s.t.Helper()
+	s.submit(id, tt.Study("rail").Cap(100))
+	first := s.claim(id, costing(study, 100))
+	if err := s.tryReportUsage(first, 100); err != nil {
+		s.t.Fatal(err)
+	}
+	s.finish(first, postpone(time.Nanosecond))
 }

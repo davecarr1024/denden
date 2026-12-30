@@ -70,24 +70,47 @@ func (s *Server) Handle(pattern string, handler http.Handler) {
 	s.mux.Handle(pattern, handler)
 }
 
-// Serve answers requests until ctx ends, then lets running requests finish.
-func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
+// Door is where requests come in. Through, if there is one, sees them first.
+type Door struct {
+	Listener net.Listener
+	Through  func(http.Handler) http.Handler
+}
+
+type doorKey struct{}
+
+// Serve answers requests from every door until ctx ends, then lets running requests finish.
+func (s *Server) Serve(ctx context.Context, doors ...Door) error {
 	// Clients that speak gRPC need HTTP/2, here without encryption.
 	protocols := &http.Protocols{}
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
+	behind := map[net.Listener]http.Handler{}
+	for _, door := range doors {
+		behind[door.Listener] = s.mux
+		if door.Through != nil {
+			behind[door.Listener] = door.Through(s.mux)
+		}
+	}
 	server := &http.Server{
-		Handler:     s.logRequests(s.checkHost(s.mux)),
+		Handler: s.logRequests(s.checkHost(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Context().Value(doorKey{}).(http.Handler).ServeHTTP(w, r)
+		}))),
 		ReadTimeout: s.ReceiveTimeout,
 		ErrorLog:    slog.NewLogLogger(s.log.Handler(), slog.LevelError),
 		Protocols:   protocols,
+		BaseContext: func(l net.Listener) context.Context {
+			return context.WithValue(context.Background(), doorKey{}, behind[l])
+		},
 	}
-	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(listener) }()
-	s.log.InfoContext(ctx, "listening", "addr", listener.Addr().String())
+	failed := make(chan error, len(doors))
+	for _, door := range doors {
+		s.log.InfoContext(ctx, "listening", "addr", door.Listener.Addr().String())
+		go func() { failed <- server.Serve(door.Listener) }()
+	}
 
 	select {
 	case err := <-failed:
+		_ = server.Close() // The other doors too.
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
@@ -119,47 +142,50 @@ func (s *Server) checkHost(next http.Handler) http.Handler {
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		recorder := &StatusRecorder{ResponseWriter: w, Status: http.StatusOK}
 		// Deferred, so that a request whose handler panics is logged too. The
 		// panic itself goes on to net/http, which logs it and drops the
 		// connection.
 		finished := false
 		defer func() {
 			if !finished {
-				recorder.status = http.StatusInternalServerError
+				recorder.Status = http.StatusInternalServerError
 			}
 			s.log.InfoContext(r.Context(), "request",
 				"method", r.Method, "path", r.URL.Path,
-				"status", recorder.status, "duration", time.Since(start))
+				"status", recorder.Status, "duration", time.Since(start))
 		}()
 		next.ServeHTTP(recorder, r)
 		finished = true
 	})
 }
 
-// statusRecorder remembers the status code for the request log. As for the
+// StatusRecorder remembers the status code of an answer. As for the
 // client, the first one counts, and writing a body without one means 200.
-type statusRecorder struct {
+type StatusRecorder struct {
 	http.ResponseWriter
-	status int
+	// Status starts as 200, which a body without a status means.
+	Status int
 	sent   bool
 }
 
-func (r *statusRecorder) WriteHeader(status int) {
+// WriteHeader implements http.ResponseWriter.
+func (r *StatusRecorder) WriteHeader(status int) {
 	if !r.sent {
-		r.status = status
+		r.Status = status
 		r.sent = status >= http.StatusOK // Before that, it only announces more.
 	}
 	r.ResponseWriter.WriteHeader(status)
 }
 
-func (r *statusRecorder) Write(body []byte) (int, error) {
+// Write implements http.ResponseWriter.
+func (r *StatusRecorder) Write(body []byte) (int, error) {
 	r.sent = true
 	return r.ResponseWriter.Write(body)
 }
 
 // Unwrap lets http.ResponseController reach the real writer.
-func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+func (r *StatusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func reply(w http.ResponseWriter, status int, text string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

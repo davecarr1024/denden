@@ -89,7 +89,10 @@ func TestAnAnswerComesWithItsTokensAndCharge(t *testing.T) {
 	if err != nil || string(answer.Output) != `{"contradictions":[]}` || answer.Models != nil {
 		t.Errorf("answer %s by %q, %v", answer.Output, answer.Models, err)
 	}
-	want := &taskv1.Usage{Microdollars: 7, InputTokens: 1200, OutputTokens: 40}
+	want := &taskv1.Usage{
+		Microdollars: 7, InputTokens: 1200, OutputTokens: 40,
+		CachedInputTokens: proto.Int64(200), CacheWriteInputTokens: proto.Int64(0), ReasoningTokens: proto.Int64(10),
+	}
 	if !proto.Equal(answer.Usage, want) {
 		t.Errorf("usage = %v, want %v", answer.Usage, want)
 	}
@@ -129,7 +132,7 @@ cat '`+filepath.Join(must(t, os.Getwd), "testdata", "answer.jsonl")+`'`)
 	args := strings.ReplaceAll(read(t, out, "args"), "\n", "")
 	for _, want := range []string{
 		"[exec]", "[--json]", "[--ephemeral]", "[--ignore-user-config]", "[--sandbox][read-only]",
-		"[--web-search][disabled]", "[--no-subagents]", "[--model][made-up]", `[-c][approval_policy="never"]`,
+		"[--web-search][disabled]", "[--no-subagents]", "[--model][made-up]", `[-c][approval_policy="never"]`, `[-c][model_reasoning_effort="high"]`,
 		"[--disable][shell_tool]", "[--disable][unified_exec]", "[--disable][code_mode_host]", "[--disable][view_image]",
 	} {
 		if !strings.Contains(args, want) {
@@ -203,7 +206,11 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			}
 			var postponement *work.Postponement
 			if errors.As(err, &postponement) != test.postponed {
-				t.Errorf("error is a %T", err)
+				t.Fatalf("error is a %T", err)
+			}
+			// Another plan need not wait for this one's limit or login.
+			if test.postponed && !postponement.Unavailable {
+				t.Error("the other plan would wait for this one")
 			}
 			charged := int64(7)
 			if test.postponed {
@@ -301,6 +308,11 @@ func TestTheModelIsNotAskedWithoutRoomInThePlan(t *testing.T) {
 
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("error = %v, want %q", err, test.want)
+			}
+			// A login refused before the program starts holds only this plan too.
+			var postponement *work.Postponement
+			if test.want == "login works" && (!errors.As(err, &postponement) || !postponement.Unavailable) {
+				t.Errorf("error = %#v, want one that holds only this plan", err)
 			}
 			if !proto.Equal(answer.Usage, &taskv1.Usage{}) {
 				t.Errorf("usage = %v, want none", answer.Usage)

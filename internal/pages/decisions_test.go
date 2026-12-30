@@ -91,6 +91,8 @@ func TestADecisionShowsItsBrief(t *testing.T) {
 		"Make it ring.", `href="https://a.example/plan"`, `href="/task?id=other"`, `href="/item?name=facts%2Frail&amp;version=2"`, "Tell me more", "Not now")
 	s.submit(nil, "look", tt.Look("rail"))
 	s.expect("/decision?id=look", http.StatusNotFound, "There is no such decision.")
+	s.submit(nil, "nothing-asked", tt.Any(decision.Decide.Name, &decisionv1.DecideRequest{}))
+	s.expect("/decision?id=nothing-asked", http.StatusNotFound, "There is no such decision.")
 	s.expect("/decision?id=missing", http.StatusNotFound, "There is no such decision.")
 }
 

@@ -4,7 +4,9 @@ Everything that might come one day, and what was decided about it. Nothing here 
 planned: an idea needs evidence from use, and a proof in the [roadmap](roadmap.md),
 before it becomes work. A rejected idea stays, with the reason.
 
-One question runs through many of them: what does a result that I trust cost?
+What does a result I trust cost? The [proposed hierarchy](v2.md#from-knowledge-to-work)
+and [experiments](roadmap.md#experiments)
+now give that question a first workload. This page keeps the wider possibilities.
 
 These are condensed from the
 [original concept](https://github.com/davecarr1024/davecarr1024/blob/main/future-project-designs/denden-origin.md)
@@ -28,8 +30,8 @@ and two later concept texts, which the history of this directory keeps.
 - **More processors:** SDKs in other languages, short-lived and serverless workers,
   and large values in object storage.
 - **Contract conversions** as ordinary work.
-- **Independence as part of a contract,** shown by the scheduler, for reviews and
-  research. It must fit the contract rule.
+- Extend the [review independence tests](v2.md#ready) to research. Two
+  reviewers may have reasoned separately from the very same bad source.
 - **Values that carry their evidence:** checked, observed, claimed, or decided.
   *Not now: contract rules, refs, and approvals cover it.*
 
@@ -55,17 +57,19 @@ and two later concept texts, which the history of this directory keeps.
 - **Preparing ahead** with idle capacity. *Not now: one machine gains little, and it
   can use up a limit that real work needs.*
 - **A chart of time** and the price of speed: what the same work costs slow or fast.
-- **Optimization as a task** that proposes a schedule or plan with the same meaning
-  and rights, beside the requested one. A simple policy always works without it.
-- **Explaining the schedule:** why this ran and that did not.
+- **One offer for several tasks,** such as one call that analyzes a source for three siblings.
+  Only for siblings under one owner that change nothing outside, each with its own lease,
+  result and right to be cancelled, with shares of the cost agreed before it starts, and never for [reviews](v2.md#what-two-tasks-can-share).
+  *Not now: first measure that siblings share a large input that no cache already saves.*
+- **Searching among such offers,** with a limit on how long and at what cost. *Not now: first,
+  two batches written by hand have to compete for the same work.*
 
 ## Money And Quality
 
-- **Cheapest sufficient model,** escalating on evidence, under the
-  [model rule](v2.md#models-and-quota), with my time counted.
+- **What my attention is worth** when [comparing implementations](v2.md#learning-which-offer-to-take).
+  Can a measured delay tell us when to ask and when to spend another attempt?
 - **Budgets in levels:** month, project, request, resource, or provider, with soft
   limits that ask me.
-- **Cost of an accepted result,** counting failed and repeated work.
 - **A monthly budget for machines,** shared among projects.
 - **Other resources:** processor time, storage, network, and my attention.
 
@@ -78,6 +82,9 @@ and two later concept texts, which the history of this directory keeps.
   embeddings; self-hosted and shared, with batching and scaling to zero.
 - **Scaling** workers and models separately, and Kubernetes or another way to use
   several machines.
+- **A deployment described in files:** first Terraform for the machine and what is around it, and
+  Kubernetes once there is more than one machine. Then administration is indirect: a change of a file is
+  proposed, reviewed, and applied like any other, and one can go back.
 
 ## Knowledge
 
@@ -85,13 +92,15 @@ and two later concept texts, which the history of this directory keeps.
   examples, searched before a request is split.
 - **Knowledge of every kind:** projects, designs, decisions, preferences, documents,
   research, people, and results, linked.
+- **Vague notifications** as a setting of a project whose content is private: they then say only that something
+  waits.
 - **Settings in levels,** from organization to task. Defaults can be replaced, and
   requirements cannot be weakened.
 - **Selecting knowledge** by expressions over links, versions, relevance, freshness,
   and access, and preparing it for a model or a person with its sources.
-- **Getting more when it is not enough,** within limits.
-- **Knowing itself:** contracts, results, and costs as knowledge that tasks can read.
-  The scheduler stays the authority.
+- **Knowing itself.** Let tasks query historical capabilities, choices and
+  costs across projects within their rights. Keep [operational authority](v2.md#who-owns-what)
+  with the component responsible for each fact.
 - **What rested on this:** a value names what it rests on, and a change offers its
   users for another look. Nothing is reversed by itself, and Denden does not compute
   belief.
@@ -108,7 +117,8 @@ and two later concept texts, which the history of this directory keeps.
 - **Small pieces,** so that most of a repeated job is reused.
 - **Retiring in groups,** by contract, with a preview of what depends on it.
 - **Asking for a fresh result,** or checking whether an old one still holds.
-- **What reuse saved.**
+- **Prefetching.** When would the [measured savings](v2.md#what-two-tasks-can-share)
+  justify reserving resources for material that might go unused?
 
 ## People
 
@@ -125,6 +135,42 @@ and two later concept texts, which the history of this directory keeps.
 - **Several Dendens,** each with its own owner, offering contracts to the others.
   *Not now: callers need permissions first.*
 
+## Measurements That Start Work
+
+A measurement can start a request, much as a rule for an alert calls a person. It is one more kind
+of event for the desk that starts work, and needs no desk of its own.
+
+**One part starts work without being asked, and three things use it:** an alert, a measurement, and a
+[review that is due](design-reviews.md#what-denden-needs-to-do-this-itself) after so many landed changes. Each is a
+rule with a condition over what is recorded. The part looks at the rules at intervals, and for one that is
+met it submits the request of that rule, with a key made of the rule and of what met it. So a restart, or a
+second look, starts nothing twice. It decides nothing else: what to do is in the request, and
+whether there is room is for the scheduler. The first rule to use it brings it along. It is
+built once, and not for each of the three.
+
+- **A rule** names a measurement, a threshold, how long it has to hold, and the request that it
+  opens. Rules are state of the project, so they change as its
+  [other rules](v2.md#who-owns-what) do.
+- **Limits:** one open request for each rule, a pause after it ends, a cap from a budget that was
+  approved before, and the usual approvals for whatever the request wants to do.
+- **States that are wrong come first,** before thresholds that need tuning. An alert starts a task
+  that finds the cause with evidence. Its finding becomes a request for a repair, with the usual
+  approvals, and then a check that the alert has cleared. If that fails, or is out of reach, I
+  hear of it once.
+- **Retrospectives write the rules.** Each proposes one for a problem that could have been seen
+  earlier. The rule is first tried on past records, to see that it would have fired, and how
+  often wrongly.
+- **One loop for every signal:** notice it, act if a safe answer is known, check whether that helped, and
+  tell a person if it did not, with what was tried, and always where I asked for a warning, such as for the plans. Quick signals go to the scheduler: a plan that
+  runs low changes the choice for the next task. Patterns go to the planner, which may start work. There
+  is one attempt at a time for each kind of signal, with a small budget, and it never loosens its own
+  limits. The same signal coming back goes to a person.
+- **It has to help.** The request names the number that it should move, and that is measured after
+  the release. A rule whose requests do not help is reported, and not repeated.
+- **What Denden records already comes first.** A server for metrics needs a reason of its own.
+
+[Upkeep](roadmap.md#upkeep), started by the number of landed changes, would be the first to use it.
+
 ## The World Outside
 
 - **Events** from GitHub, timers, feeds, mail, calendars, builds, and monitoring,
@@ -132,7 +178,8 @@ and two later concept texts, which the history of this directory keeps.
 - **Chains that keep projects alive:** a repository change updates knowledge, finds
   an outdated document, and proposes a change, each step visible and limited.
 - **Text from outside is data,** never an instruction. *Holds from V1.*
-- **Effects outside** that survive a lost answer without happening twice.
+- **Effects outside** that survive a lost answer without happening twice, on
+  [more services](#projects-that-are-not-code) than GitHub.
 
 ## Seeing It
 
@@ -145,6 +192,45 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 - **Telemetry** with bounded retention, redacted details, and task IDs in traces.
   Summaries and evidence links are knowledge.
 
+### The World As A Place
+
+Suggestions of 30 December for the world view, as input and not decided. They go beyond its
+[direction](world.md).
+
+*Soon, once what is [decided](decisions.md#what-i-see) is built:*
+
+- **More that moves with a meaning:** an impulse along a line when work is handed out, a ripple when it
+  succeeds, a small one back for another try, and a cell that settles and shrinks when it is done.
+- **What work waits for is an object of its own,** fixed in place and unlike a cell: GitHub, each model's
+  plan, a person. Waiting work is connected to it, so that a bottleneck can be seen.
+- **Pointing at something says what it is,** and *Why?* leads from cause to cause, each a link to its
+  evidence: it waits for a review, the review for a plan, and the plan until a time. The inspector
+  answers in plain words what this is, why it exists, what it waits for, what depends on it, what comes
+  next, and what I can do.
+- **Selecting something dims the rest** and lights up what it depends on, or what would start to move if
+  it were resolved.
+- **Easier reading:** no line runs through a name, less important names go first when space is short, and
+  sleeping, blocked, and waiting for something outside look different, never by color alone.
+
+*The next large step:* **zoom shows more, and not only larger.** It begins with the
+[names of single steps](world.md#order-of-work). Then from projects and their health, to
+requests as cells, to the tasks inside, to attempts with their inputs, outputs, and costs, to single
+pieces of knowledge and evidence. Zoomed out, each closes into one sign.
+
+*Later:*
+
+- **Replay:** the night in a minute, with pause, steps, and a jump to what mattered, and a look at a
+  failure as it was then. It may lead to [practice and what-if](#replay-and-practice). The world itself
+  stays live, and no history.
+- **Modes of the map** on the same places: activity, health, cost, time, attention, knowledge, resources,
+  and permissions.
+- **Planned work as outlines,** dotted if it depends on a condition, and paler for alternatives.
+- **Places that last:** related work grows near one another, projects get quarters that one comes to know,
+  and a place can be pinned.
+
+*Left out until it is missed:* many shortcuts for mouse and keys, a full bar of resources, and a feed of
+events.
+
 ## Safety
 
 - **Recovery drills:** how long restoring takes, what a snapshot holds, and what
@@ -155,11 +241,16 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 - **Backup as ordinary work,** budgeted, with a stated limit on loss.
 - **Knowledge as readable files in Git,** beyond the shared rules.
 - **Less trusted models** for narrow work, without the system's authority.
+- **Modes for how freely a project's rules may change,** like those for what an agent may do:
+  *locked*, *ask*, *reviewed* and *open*. Each is a named set of defaults for the [standards of
+  approval](design.md#standards-of-approval) and brings no checks of its own. *Not now: with one
+  project, its standards say it already.*
 
 ## Developing With Denden
 
-- **One policy for the actual files:** settings resolved as typed work, explaining
-  each choice, refusing any weakening, and rechecked when acting.
+- **Previewing policy changes** across all projects. Extend [resolution for
+  one change](v2.md#resolving-policy) to show which queued work would wait,
+  what it would cost and which decisions would need to be made again.
 - **Administration** through pages and the command line with the same permissions.
 - **Other projects of mine,** each with its own process, and review rules as their
   settings.
@@ -229,6 +320,42 @@ Denden becomes more general by solving real problems, not imagined ones:
 **simulation** over many settings; **distributed systems** as a subject; **my
 projects as a whole**; **knowledge** gaps and staleness; and **intellectual work**,
 by changing one part and measuring.
+
+## Projects That Are Not Code
+
+Ideas for the time after bootstrapping, and after another software project. Nothing is built for
+them now. The kinds of project that come to mind are research and writing, with a manager of
+references as a source; planning meals; personal organization; and making images, which is more
+a step that other projects use than a project of its own.
+
+Planning meals shows that the parts would be the same as for code:
+
+| In the project | In Denden |
+| --- | --- |
+| What is there now | State of the project, with [one owner](v2.md#who-owns-what) |
+| This week's wishes, occasions, and goals | A [request](design.md#proposals) |
+| The pattern that each week follows | A standing [policy](v2.md#resolving-policy) of the project |
+| From the pattern to a finished plan | Small [tasks](design.md#tasks-children) in order |
+| What was tried, and how it went | [Knowledge](design.md#knowledge) |
+
+- **Ask only for what is new.** Denden knows the state and the pattern, and asks what is different
+  this time.
+- **I talk, and Denden keeps order.** A person uses plain words and looks at the state on a page,
+  without files, a console, or GitHub.
+- **Requests take a photo,** such as one of a page of notes. A task reads it, and the person sees
+  what was understood before it counts. What the photo says is
+  [data, and never an instruction](#the-world-outside).
+- **Bring in what exists.** Rules, items, history, and the usual steps come out of a chat that
+  works already, as one import. The person confirms rules before they become policy, in line with
+  [keeping what works](philosophy.md#keeping-what-works).
+- **Act on more services.** Each kind of action is a small worker with a declared contract that
+  says what it changes and whether that can be undone, and the
+  [policy](v2.md#resolving-policy) says who approves it. GitHub is the first such service and no
+  special case, so new code does not tie the planner or the scheduler to it.
+
+**Before a private project starts,** its data has to stay away from every public repository, in
+requests, results, logs, and backups. There have to be roles that say who and what may read and
+change it.
 
 ## Open Questions
 

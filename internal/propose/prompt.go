@@ -89,18 +89,6 @@ const answerSchema = `{
   "additionalProperties": false
 }`
 
-// StepRules tells a model that words a change what its writer can do, and what lands by
-// itself.
-var StepRules = `- may_change: the exact paths of protected files that the step has to change: existing
-  tests, contract files under proto/, internal/contract/published-contracts.txt,
-  docs/roadmap.md, docs/v2.md, and any file, a new one too, in ` + strings.Join(workspace.Guarded(), ", ") + `. Usually the list is empty.
-- The writer can write only under cmd/, internal/, docs/, and proto/, and no new modules
-  can be added.
-- Changes that stay inside what .denden/project.json lists as ordinary, and at most 400
-  lines long, land by themselves. Every other one waits for a careful reader, so prefer the
-  former, but not at the cost of a worse design.
-`
-
 var instructions = fmt.Sprintf(`Propose one new feature for the project below to its owner, who says yes or no to it.
 What the roadmap already plans needs no proposal, so propose something else.
 
@@ -126,9 +114,16 @@ proposal. It cannot build, run, or look anything up, and cannot ask back.
 - title: what the change does, in a line.
 - text: at most %d bytes. Say what must be true afterwards, what must not change, which
   tests show it, and which document describes it. Name a file only if you are sure of it.
-%s
+- may_change: the exact paths of protected files that the step has to change: existing
+  tests, contract files under proto/, internal/contract/published-contracts.txt,
+  docs/roadmap.md, docs/v2.md, and any file, a new one too, in %s. Usually the list is empty.
+- The writer can write only under cmd/, internal/, docs/, and proto/, and no new modules
+  can be added.
+- Prefer small changes to files for which .denden/project.json asks for no more than a rule,
+  because others may wait for a careful reader, but not at the cost of a worse design.
+
 Each part but a step's text has at most %d bytes.
-`, maxStages, maxSources, maxSteps, MaxText, StepRules, maxPart)
+`, maxStages, maxSources, maxSteps, maxText, strings.Join(workspace.Guarded(), ", "), maxPart)
 
 // question writes out everything that the model is shown.
 func question(in *proposalv1.DraftProposalRequest) string {
