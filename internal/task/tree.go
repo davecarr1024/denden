@@ -122,9 +122,9 @@ func (t *Tree) Left() int64 {
 	return left
 }
 
-// usedUp reports whether a tree had money to spend and has none, for good: every
-// attempt that reserved some has ended and said what it cost.
-func (t *Tree) usedUp() bool {
+// nothingComesBack reports whether a tree has a cap, and every attempt that
+// reserved some of it has ended and said what it cost.
+func (t *Tree) nothingComesBack() bool {
 	var limit int64
 	for id, task := range t.tasks {
 		if Owner(id) == "" {
@@ -136,7 +136,53 @@ func (t *Tree) usedUp() bool {
 			}
 		}
 	}
-	return limit > 0 && t.Left() <= 0
+	return limit > 0
+}
+
+// waitingSince returns a time from which a ready task has surely been free to
+// claim with no money moving in its tree. It is taken from what tasks record:
+// when the task and what it waited for were submitted and their attempts ended,
+// when a pause or a wait for a plan ran out, and when money last came back or
+// was reported. It may be in the future.
+func (t *Tree) waitingSince(task *taskv1.Task) time.Time {
+	var since time.Time
+	later := func(times ...*timestamppb.Timestamp) {
+		for _, at := range times {
+			if at.AsTime().After(since) {
+				since = at.AsTime()
+			}
+		}
+	}
+	seen := map[string]bool{}
+	var became func(*taskv1.Task)
+	became = func(of *taskv1.Task) {
+		if seen[of.Id] {
+			return
+		}
+		seen[of.Id] = true
+		later(of.SubmittedAt)
+		for _, attempt := range of.Attempts {
+			later(attempt.EndedAt)
+		}
+		for _, binding := range of.Bindings {
+			became(t.tasks[sibling(of.Id, binding.From)])
+		}
+		if of.HandedOffTo != "" {
+			became(t.tasks[of.HandedOffTo])
+		}
+	}
+	became(task)
+	// A postponed task is not before the latest retry of any plan that can still
+	// do it, so this covers the waits for plans too.
+	later(task.NotBefore)
+	for _, other := range t.tasks {
+		for _, attempt := range other.Attempts {
+			if attempt.ReservedMicrodollars > 0 || attempt.Usage.GetMicrodollars() > 0 {
+				later(attempt.EndedAt, attempt.UsageReportedAt)
+			}
+		}
+	}
+	return since
 }
 
 // Committed returns what the tree has spent or may still turn out to have
