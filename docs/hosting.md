@@ -195,6 +195,10 @@ you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 The backup of an upgrade that changes no stored data is from before its trial. Going back to
 it loses what Den accepted since, also while the upgrade waited for private workers.
 
+Before an upgrade, `den.sh` looks at the room on the disk. If there is too little, it gives
+up most of what earlier builds kept, and if that is not enough, Den stays as it is and the
+deployment on GitHub says why.
+
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
 
