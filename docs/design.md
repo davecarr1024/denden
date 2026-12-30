@@ -774,8 +774,8 @@ Denden keeps the latest reading of each subscription plan: for each of its
 windows, the percent used and when it resets, when it was read, and the percent at
 which Denden stops asking. It counts everything that uses the plan. Workers that
 hold a login report it to the server, which never lets an older reading replace a
-newer one. A report that fails stops no work. The overview and `denden plans` show
-it, and say when a reading over an hour old is too old to choose by. The scheduler
+newer one. A report that fails stops no work. The overview, `denden plans` and
+[`/denden status`](#asking-on-github) show it, and say when a reading over an hour old is too old to choose by. The scheduler
 [chooses a writer](#choosing-an-implementation) by it, and no model is ever asked
 only to read it.
 
@@ -1195,10 +1195,19 @@ Say here, in as many lines as it takes, what to change.
   shown. It reads the history of up to 100 ended requests, those that changed last first,
   to learn when each ended. If that does not reach back 24 hours, the answer says so, and
   its number of requests not shown is a minimum.
+  Last it says how much of each model plan is used, so that work can be planned to stay
+  clear of the limits, from the latest [readings](#plan-readings) that the server keeps. For the
+  Claude and Codex plans it gives a line for each 5-hour or weekly window: the percentage used,
+  the percentage at which Denden stops, when it resets, in UTC, and how many minutes ago it was
+  read. A reading that is too old to choose by says so. The use of a window that has reset
+  since is not known, and neither is a plan without a window to show. Other plans and windows
+  are only counted. If the readings cannot be had within 5 seconds, one line says so. These
+  values are public with the rest of the answer, and the percentage used counts everything that
+  uses the plan, also outside Denden.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-Status reads the tasks and their histories directly. The other commands run through the
+Status reads the tasks, their histories and the plans' readings directly. The other commands run through the
 [command line](#services). A line of
 three dashes ends the text, so that a signature can follow.
 
