@@ -111,7 +111,7 @@ func TestTheWorldCanBePicturedInEachOfItsStates(t *testing.T) {
 				// A page that opens in its window has nothing to arrange anew, so no shape glides.
 				s.broken.Store(false)
 				w.Resize(size[0], size[1])
-				w.Follow(`nav a[href="/world"]`)
+				load(w.Tab, `location.assign("/world")`)
 				w.Wait(live)
 				s.broken.Store(state.cutOff)
 				w.Wait(state.shown + ` && ` + rested)
