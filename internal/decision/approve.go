@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -23,9 +24,28 @@ const (
 // Approve is fulfilled by the owner of a project. The server checks the signature when the
 // answer arrives, so a yes that the owner did not sign is no answer.
 var Approve = contract.Must[*decisionv1.ApproveRequest, *decisionv1.Approval]("denden.decision.v1.ApprovalService.Approve").
-	Promising(approves)
+	PromisingForTask(approves).
+	Exclusive(approvalKey)
 
-func approves(in *decisionv1.ApproveRequest, out *decisionv1.Approval) error {
+var (
+	repositoryName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,38}/[a-z0-9_.][a-z0-9_.-]{0,99}$`)
+	commitID       = regexp.MustCompile(`^[0-9a-f]{40}$`)
+)
+
+// approvalKey distinguishes open questions by the reviewed head. The request
+// and findings still belong to the signed question but cannot open a second one.
+func approvalKey(in *decisionv1.ApproveRequest) (string, error) {
+	_, name, _ := strings.Cut(in.Repository, "/")
+	if !repositoryName.MatchString(in.Repository) || name == "." || name == ".." {
+		return "", errors.New("an approval needs a lowercase repository as owner/name")
+	}
+	if !commitID.MatchString(in.Head) {
+		return "", errors.New("an approval needs a full lowercase commit ID")
+	}
+	return in.Repository + "/" + in.Head, nil
+}
+
+func approves(id string, in *decisionv1.ApproveRequest, out *decisionv1.Approval) error {
 	r := out.Response
 	if r == nil {
 		return errors.New("the approval says nothing")
@@ -42,10 +62,12 @@ func approves(in *decisionv1.ApproveRequest, out *decisionv1.Approval) error {
 		return errors.New("only a yes is signed")
 	case r.Choice != Yes:
 		return nil
+	case id == "":
+		return errors.New("a yes needs the task that asked")
 	case out.Signature == nil:
 		return errors.New("a yes needs the owner's passkey")
 	}
-	challenge := sha256.Sum256([]byte(Statement(in)))
+	challenge := sha256.Sum256([]byte(Statement(id, in)))
 	s := out.Signature
 	return passkey.Verify(passkey.Signature{ClientData: s.ClientData, AuthenticatorData: s.AuthenticatorData, Signature: s.Signature},
 		challenge[:], in.Owner.GetOrigin(), in.Owner.GetKeys())
@@ -53,10 +75,10 @@ func approves(in *decisionv1.ApproveRequest, out *decisionv1.Approval) error {
 
 // Statement is the text that a yes signs. It names the question in words, and all of what
 // was asked by its hash.
-func Statement(in *decisionv1.ApproveRequest) string {
+func Statement(id string, in *decisionv1.ApproveRequest) string {
 	// It fails only for text that no stored question can hold.
 	all, _ := proto.MarshalOptions{Deterministic: true}.Marshal(in)
-	return fmt.Sprintf("Yes to: %s\n%s\nThe whole question: %x", visible(in.Brief.GetTitle()), visible(in.Brief.GetSummary()), sha256.Sum256(all))
+	return fmt.Sprintf("Yes to: %s\n%s\nThe whole question: %x\nTask: %s", visible(in.Brief.GetTitle()), visible(in.Brief.GetSummary()), sha256.Sum256(all), id)
 }
 
 // visible leaves out what a page would not show as it is.

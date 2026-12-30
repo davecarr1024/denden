@@ -292,6 +292,12 @@ view, if there was one.
   and commands on one tree are serialized by a database lock on its root. Time
   comes from the database clock. Correctness never depends on there being only
   one scheduler process.
+- **Exclusive questions.** A contract can limit a question to one open task per
+  key. Only a worker can submit one, as a child for a person with the whole
+  input supplied. Bindings would defer the check until another task finishes.
+  PostgreSQL enforces uniqueness of the contract and key among ready human
+  tasks in all trees. An answer or cancellation releases the key in the same
+  transaction. Repeating the original submission still returns its task.
 - **Order.** A claim takes the oldest of the ready tasks that match the worker's
   offers, and passes over one that is postponed or held back by its budget.
   Among the matching offers that fit the remaining budget, the first wins.
@@ -538,8 +544,9 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) and
-  the buttons for [alerts](#alerts) do.
+- Reading a page changes nothing. Only the form of a [decision](#decisions), the form
+  of a wish for a [proposal](#proposals), and the buttons for [alerts](#alerts) do. The
+  server takes either form only if a browser says it came from the same origin.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -884,9 +891,20 @@ each time that it ran. `Approve` puts it on [the page for
 decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
 and there is no pull request yet.
 
+- **One open question per head.** `NextStep` gives `AskOwner` the full commit ID
+  of the checked head. The contract accepts a question only if it names that
+  commit and the patch’s repository. Together they are its exclusive key, even across
+  requests or different findings. A competing submission receives an
+  `OpenQuestionConflict` detail, and cannot borrow the first answer. Then a `NextStep`
+  without a question takes its place among the children, also if the owner had put this
+  question off. It opens the checked pull request, which waits for a person. A step that
+  starts over finds it there, even if the other question has closed since. A new head has a
+  different key, while the rules for carrying an approval across a rebase still apply.
 - **A yes is signed.** The standards hold the address of the pages and the public keys of
   the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
-  that the page shows: the title, the summary, and a hash of the whole question. The server
+  that includes the title, summary, hash of the whole question and task ID.
+  A deferred question has a new ID, so it needs a fresh signature even if
+  the text stays the same. The server
   refuses a yes without a valid signature (`internal/passkey`). Every other answer needs none,
   because it permits nothing.
 - **It is checked again where it counts.** `LandChange` looks the answer up in the same work,
@@ -901,6 +919,10 @@ and there is no pull request yet.
 - **It permits what the page listed.** If the standards on a newer `main` ask for something
   else for this change, or name another key, the yes no longer counts and the question is put
   again. Cancelling the request takes a yes back, until the change lands.
+- **It covers only the files that the standards list for it.** The list stands beside the keys.
+  If a change touches any other file, the question is not put, a yes given earlier no longer
+  lands it, and the pull request waits for a person. Without a list a signed yes lands
+  nothing.
 - **It covers the whole change,** also what a person or a model could have approved. The page
   lists all of it.
 - **A yes has no conditions.** Words can only go with another answer, and the pull request then
@@ -921,6 +943,11 @@ answers. If a new version of Denden no longer knows a contract that the request 
 such as `NextStep`, the upgrade's preflight refuses. Then the question has to be answered, or its
 request cancelled, first. And a version that words the question otherwise does not take a yes
 to the old words: the change then waits as a pull request.
+
+Use Den’s stop-and-upgrade procedure for the change to version 2 of `Approve`.
+An old server can still write questions without a key. Stop all old writers
+before enabling the new ones. Preflight must pass on the migrated copy,
+including for requests that could repeat an old submission.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a
@@ -993,7 +1020,9 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a wish or none. Its steps are tasks:
+takes a repository at a commit, and a wish or none. A wish written on *For you* becomes one
+for this project at the commit that the server was built from, with a cap of 2 dollars; a
+server that does not know its commit takes none. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.

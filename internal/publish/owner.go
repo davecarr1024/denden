@@ -63,8 +63,15 @@ func placeless(diff string) string {
 }
 
 func aboutThatChange(in *changev1.AskOwnerRequest, out *changev1.Asked) error {
-	if out.Question != nil && !proto.Equal(out.Question.Subject, Subject(out.Question.Subject.GetRequest(), in.Patch)) {
+	q := out.Question
+	if q == nil {
+		return nil
+	}
+	if !proto.Equal(q.Subject, Subject(q.Subject.GetRequest(), in.Patch)) {
 		return errors.New("the question is about another change")
+	}
+	if q.Repository != strings.ToLower(in.GetPatch().GetRequest().GetRepository().GetName()) || q.Head != in.Head || !commitID.MatchString(q.Head) {
+		return errors.New("the question must name the repository and full commit ID of the reviewed head")
 	}
 	return nil
 }
@@ -117,8 +124,11 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 		Url: fmt.Sprintf("https://github.com/%s/compare/%s...%s", p.Hub.Repository, made.source.Base, made.id),
 	}})
 	return &decisionv1.ApproveRequest{
-		Brief: brief, Subject: Subject(task.Root(t.ID), in.Patch),
-		Owner: ownerOf(standards),
+		Brief:      brief,
+		Subject:    Subject(task.Root(t.ID), in.Patch),
+		Owner:      ownerOf(standards),
+		Repository: strings.ToLower(p.Hub.Repository),
+		Head:       made.id,
 	}, nil
 }
 
@@ -217,7 +227,7 @@ func (p Publisher) disapproved(ctx context.Context, t *work.Task, owner *decisio
 	switch {
 	case look.err != nil:
 		return "", look.err
-	case !asked || !strings.HasPrefix(in.Approved, root+"/") || !succeeded(asking, answer):
+	case !asked || asking.ContractVersion != decision.Approve.Version || !strings.HasPrefix(in.Approved, root+"/") || !succeeded(asking, answer):
 		return none, nil
 	case answer.Response.GetChoice() != decision.Yes:
 		return strings.TrimSpace("the owner did not say yes. " + quiet(strings.Join(strings.Fields(answer.Response.GetText()), " "))), nil
@@ -232,7 +242,7 @@ func (p Publisher) disapproved(ctx context.Context, t *work.Task, owner *decisio
 		return "the owner was shown something else than this change", err
 	}
 	// The server has checked this too, but whoever moves main does not rely on it.
-	_, unsigned := decision.Approve.CheckOutput(asking.CompleteInput, asking.Outcome.GetValue())
+	_, unsigned := decision.Approve.CheckTaskOutput(in.Approved, asking.CompleteInput, asking.Outcome.GetValue())
 	if unsigned != nil {
 		return "the owner's signature does not count: " + unsigned.Error(), nil //nolint:nilerr // It is a reason not to land, and no failure to look.
 	}
@@ -245,7 +255,7 @@ func (p Publisher) wasAsked(ctx context.Context, t *work.Task, question *decisio
 	tasks, err := p.tree(ctx, t)
 	for _, one := range tasks {
 		in := &changev1.AskOwnerRequest{}
-		if one.Contract != AskOwner.Name || one.CompleteInput.UnmarshalTo(in) != nil {
+		if one.Contract != AskOwner.Name || one.ContractVersion != AskOwner.Version || one.CompleteInput.UnmarshalTo(in) != nil || in.Head != question.Head {
 			continue
 		}
 		again, failed := p.question(ctx, t, in, nil)

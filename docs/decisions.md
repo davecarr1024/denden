@@ -15,7 +15,9 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
-| Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design and invariants in Knowledge, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
+| Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
+| Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
+| Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design in Knowledge and the invariants with the project, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
 | The proof is a week and at least five releases in which no session does anything for Denden. | 2026-12-29 |
 | Until then, sessions of Claude develop what Denden can't yet. The Codex session that worked beside them hands its work over to them. Codex stays one of Denden's models and a reviewer. | 2026-12-29 |
 | The architecture is a [hierarchy](v2.md#from-knowledge-to-work): policy goes down, and costs, abilities, and results come up. It is adopted now, in small additions to work that has a use already. A rewrite, a split into services, and a general planner wait until Denden is bootstrapped. What then turns out to be worth it, Denden does in small steps. | 2026-12-29 |
@@ -30,6 +32,10 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Subsystems become services with clear interfaces and boundaries, so that each can be tested, copied, and changed alone, and Denden can change a feature by adding or removing an implementation. | 2026-12-30 |
+| Not all data of the running system may depend on one central store of Knowledge, because that is a risk to all of it. | 2026-12-30 |
+| An invariant is configuration of the project, and not Knowledge. That tasks read or change something does not make it Knowledge, which is more like the results of research. Tasks read and write what a project holds, and policies guard it. This replaces the wish to move all configuration into Knowledge. [How](v2.md#who-owns-what) | 2026-12-30 |
+| Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
 | Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
 | Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
 | The documents are kept up to date with what I decide and suggest. | 2026-12-29 |
@@ -39,8 +45,7 @@ UTC. How it works is in the document that it links to.
 | When a plan is used up, work falls back to another way instead of stopping. Definitions of tasks and the scheduler hold that logic, and never a worker. | 2026-12-29 |
 | Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and picks Codex as long as it has far more. | 2026-12-29 |
 | Nothing dead is built on the way to the goal, and nothing throwaway. | 2026-12-29 |
-| Knowledge is small pieces with rich links between them, each with versions of its own, such as the parts of a design and each invariant. That allows reuse of what has not changed, and work side by side, such as one reviewer for each invariant. Tasks are built the same way. | 2026-12-29 |
-| All of the project's configuration that is not code should move into Knowledge, so that Denden can act on it. I am open to counterarguments. | 2026-12-29 |
+| Knowledge is small pieces with rich links between them, each with versions of its own, such as the parts of a design. That allows reuse of what has not changed, and work side by side, such as one reviewer for each invariant. Tasks are built the same way. | 2026-12-29 |
 | Fetching knowledge is one processor, with parameters for what and how much around it. Preparing it for whoever consumes it is another. | 2026-12-28 |
 | Retrospectives at the milestones look for lessons, missing features, and changes to the plan. | 2026-12-28 |
 
@@ -48,6 +53,9 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| How freely a project may be changed is a policy of that project. Some are locked down and others permissive, like the permission modes of an agent's session. | 2026-12-30 |
+| Denden's own mode is *reviewed*: another agent approves an ordinary change of a rule, and making a rule looser goes to me. Not built yet, so [today's standards](design.md#standards-of-approval) stay. [How](v2.md#settling-a-decision) | 2026-12-30 |
+| An agent that wants a rule changed, such as a new invariant, delegates that to new tasks. Policy picks the review: another agent, me, or none. [How](v2.md#when-a-task-wants-more-than-it-may) | 2026-12-30 |
 | A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
@@ -63,6 +71,10 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. When that is gone too, it is empty, but for decisions that wait for me. [What it does today](watching.md) | 2026-12-30 |
+| The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
+| In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
+| The world is to become the first page of Den. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
 | Details open on demand instead of filling the page. | 2026-12-28 |
@@ -72,7 +84,7 @@ UTC. How it works is in the document that it links to.
 
 Taken for now, until I say otherwise:
 
-- Until Knowledge has reviews of its own, the files on `main` stay the original of whatever
+- The reviewed files on `main` are the source of a project's rules and settings, and of whatever
   gives or limits rights.
 - Raising a limit on spending, and changing the rules of approval, always reach me.
 - While Claude is out of quota: for a low impact, a second review by Codex. For more, waiting if
@@ -80,7 +92,8 @@ Taken for now, until I say otherwise:
 - A person is one more way to do a task. The scheduler never loosens what a task needs, and
   falls back only as the policy says.
 - A task states what it needs, a worker what it offers, and no task names a provider.
-- Which kinds of Knowledge need a person: invariants, and my own decisions.
+- Taking a rule away counts as making it looser. So does a change that cannot be told apart.
+- My own decisions, and a project's mode, change only with my yes.
 
 ## Ideas Of Mine
 

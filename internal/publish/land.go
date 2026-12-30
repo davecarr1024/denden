@@ -394,6 +394,14 @@ func (p Publisher) standards(ctx context.Context, made commit, patch *changev1.P
 		need := standards.ForFile(c.Path)
 		needs = append(needs, approval.Need{Step: need.Step, Why: c.Path + ": " + need.Why})
 	}
+	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
+	if forOwner && len(standards.Owner.Keys) > 0 {
+		for _, c := range made.changes {
+			if !standards.Signable(c.Path) {
+				reasons = append(reasons, "no signed yes may cover "+c.Path)
+			}
+		}
+	}
 	return standards, needs, reasons, nil
 }
 

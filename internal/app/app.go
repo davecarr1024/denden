@@ -210,6 +210,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
+	server.Handle("POST "+propose.WishPath, propose.WishHandler(tasks, build.Commit(), log))
 	alerts := push.New(pool, tasks, secret, log)
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.

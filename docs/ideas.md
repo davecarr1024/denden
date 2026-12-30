@@ -57,8 +57,12 @@ and two later concept texts, which the history of this directory keeps.
 - **Preparing ahead** with idle capacity. *Not now: one machine gains little, and it
   can use up a limit that real work needs.*
 - **A chart of time** and the price of speed: what the same work costs slow or fast.
-- **How far to search** beyond [a few competing offers](v2.md#a-joint-offer).
-  Would forecasts across projects justify the cost of planning them together?
+- **One offer for several tasks,** such as one call that analyzes a source for three siblings.
+  Only for siblings under one owner that change nothing outside, each with its own lease,
+  result and right to be cancelled, with shares of the cost agreed before it starts, and never for [reviews](v2.md#what-two-tasks-can-share).
+  *Not now: first measure that siblings share a large input that no cache already saves.*
+- **Searching among such offers,** with a limit on how long and at what cost. *Not now: first,
+  two batches written by hand have to compete for the same work.*
 
 ## Money And Quality
 
@@ -156,6 +160,10 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 - **Backup as ordinary work,** budgeted, with a stated limit on loss.
 - **Knowledge as readable files in Git,** beyond the shared rules.
 - **Less trusted models** for narrow work, without the system's authority.
+- **Modes for how freely a project's rules may change,** like those for what an agent may do:
+  *locked*, *ask*, *reviewed* and *open*. Each is a named set of defaults for the [standards of
+  approval](design.md#standards-of-approval) and brings no checks of its own. *Not now: with one
+  project, its standards say it already.*
 
 ## Developing With Denden
 
