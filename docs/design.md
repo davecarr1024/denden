@@ -897,6 +897,11 @@ restore. The previous volume survives to the next upgrade. Upgrades must
 descend from the installed commit. Complete or cancel any unfinished work
 whose contract the new version lacks. See [recovery](../README.md#den).
 
+So that a later upgrade can leave the older server running beside the new one, a migration
+only adds: tables, columns that may be left out when a row is written, and indexes that
+refuse nothing. A test holds every new migration to this. A change that must do otherwise
+says so in that test, and Den has to be stopped for it.
+
 ## Pull Requests
 
 [Delivery](../AGENTS.md#delivery) has the rules for people and agents. This is what the
