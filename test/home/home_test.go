@@ -762,11 +762,13 @@ func (h *home) goBack(old, next, backup string) {
 		h.t.Errorf("a Den that nobody reaches is not called a failure:\n%s", out)
 	}
 
+	// Whatever fails after this, the way back stays the backup of the last Den that worked.
+	advice := "scripts/den.sh restore " + h.backup()
+
 	// Den alone has a fixed port, so this starts on the copy only.
 	run(h.t, h.source, nil, "sed", "-i", `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`, "compose.yaml")
 	broken := commit(h.t, h.source)
 	out := h.refused("To go back", "up", broken)
-	advice := "scripts/den.sh restore " + h.backup()
 	if !strings.Contains(out, advice) || !strings.HasSuffix(advice, next[:12]) {
 		h.t.Errorf("want the advice %q", advice)
 	}

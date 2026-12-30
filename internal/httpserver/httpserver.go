@@ -110,6 +110,7 @@ func (s *Server) Serve(ctx context.Context, doors ...Door) error {
 
 	select {
 	case err := <-failed:
+		_ = server.Close() // The other doors too.
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
@@ -141,47 +142,50 @@ func (s *Server) checkHost(next http.Handler) http.Handler {
 func (s *Server) logRequests(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		recorder := &StatusRecorder{ResponseWriter: w, Status: http.StatusOK}
 		// Deferred, so that a request whose handler panics is logged too. The
 		// panic itself goes on to net/http, which logs it and drops the
 		// connection.
 		finished := false
 		defer func() {
 			if !finished {
-				recorder.status = http.StatusInternalServerError
+				recorder.Status = http.StatusInternalServerError
 			}
 			s.log.InfoContext(r.Context(), "request",
 				"method", r.Method, "path", r.URL.Path,
-				"status", recorder.status, "duration", time.Since(start))
+				"status", recorder.Status, "duration", time.Since(start))
 		}()
 		next.ServeHTTP(recorder, r)
 		finished = true
 	})
 }
 
-// statusRecorder remembers the status code for the request log. As for the
+// StatusRecorder remembers the status code of an answer. As for the
 // client, the first one counts, and writing a body without one means 200.
-type statusRecorder struct {
+type StatusRecorder struct {
 	http.ResponseWriter
-	status int
+	// Status starts as 200, which a body without a status means.
+	Status int
 	sent   bool
 }
 
-func (r *statusRecorder) WriteHeader(status int) {
+// WriteHeader implements http.ResponseWriter.
+func (r *StatusRecorder) WriteHeader(status int) {
 	if !r.sent {
-		r.status = status
+		r.Status = status
 		r.sent = status >= http.StatusOK // Before that, it only announces more.
 	}
 	r.ResponseWriter.WriteHeader(status)
 }
 
-func (r *statusRecorder) Write(body []byte) (int, error) {
+// Write implements http.ResponseWriter.
+func (r *StatusRecorder) Write(body []byte) (int, error) {
 	r.sent = true
 	return r.ResponseWriter.Write(body)
 }
 
 // Unwrap lets http.ResponseController reach the real writer.
-func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+func (r *StatusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
 func reply(w http.ResponseWriter, status int, text string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")

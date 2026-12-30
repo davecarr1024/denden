@@ -123,3 +123,10 @@ func TestTokensKeepWhatIsNotKnownApartFromNothing(t *testing.T) {
 		}
 	}
 }
+
+func TestTextFromOutsideHidesNothing(t *testing.T) {
+	t.Parallel()
+	if got, want := show.Visible("a\u202eb\x07\n\tc"), "a[U+202E]b[U+0007]\n\tc"; got != want {
+		t.Errorf("shown as %q, want %q", got, want)
+	}
+}

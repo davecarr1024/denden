@@ -29,11 +29,11 @@ func TestThePageShowsWhoDidWhat(t *testing.T) {
 
 	gone, cancel := context.WithCancel(t.Context())
 	cancel() // Whoever closes the page has still done it.
-	acts.Record(gone, authority.Act{Who: "ann<b>", What: "/decide", Subject: "a\x00b"})
+	acts.Record(gone, authority.Act{Who: "ann<b>\u202e", What: "/decide", Subject: "a\x00b"})
 	acts.Record(t.Context(), authority.Act{Who: "bob", What: "Cancel", Subject: "c"})
 
 	status, body := show()
-	first, second := strings.Index(body, "<td>bob</td><td>Cancel</td><td>c</td>"), strings.Index(body, "<td>ann&lt;b&gt;</td><td>/decide</td><td>ab</td>")
+	first, second := strings.Index(body, "<td>bob</td><td>Cancel</td><td>c</td>"), strings.Index(body, "<td>ann&lt;b&gt;[U&#43;202E]</td><td>/decide</td><td>ab</td>")
 	if status != http.StatusOK || first < 0 || second < first {
 		t.Errorf("status %d, and the page does not show both, latest first:\n%s", status, body)
 	}

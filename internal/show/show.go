@@ -284,3 +284,17 @@ func briefText(brief *decisionv1.Brief) string {
 		return r
 	}, strings.Join(parts, "\n\n"))
 }
+
+// Visible shows the control and formatting characters in text, some of which
+// comes from strangers' repositories. They could otherwise hide or reorder it.
+func Visible(text string) string {
+	var b strings.Builder
+	for _, r := range text {
+		if r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf) {
+			_, _ = fmt.Fprintf(&b, "[U+%04X]", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}

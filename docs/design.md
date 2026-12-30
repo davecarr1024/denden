@@ -559,12 +559,15 @@ else. It needs no sign-in and no passkey for each request.
   **Stop** page shows what Den knows me as. Once my name is there, the nameless are refused.
 - Denden's command line on the machine names the user who runs it. Whoever has a shell
   there could write any name.
-- A server without the setting has one address for all, as for development.
+- Without the setting, one address serves all, as for development. A server with a public
+  name does not start so, because every worker would be a person there.
 
 **What people did is kept** with the name, the time, and what it was about, and the page
-**Who did what**, at `/acts`, shows the latest. It is written once the server has taken the
-act. If that fails, the act holds and the log says so. The names stay out of the records of
-tasks, which can become public.
+**Who did what**, at `/acts`, shows the latest. A test alert changes nothing and is left out.
+An act is written down once the server has taken it, so a form that is sent twice can show
+twice. If writing fails, the act holds and the log says so. If the server is killed in
+between, the act holds without a name. The names stay out of the records of tasks, which can
+become public.
 
 ## Stopping Den
 

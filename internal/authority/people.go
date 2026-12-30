@@ -5,6 +5,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"github.com/davecarr1024/denden/internal/httpserver"
 )
 
 // login is the header in which Tailscale's proxy names who sent a request. It takes away
@@ -58,9 +60,9 @@ func People(next http.Handler, field string, record Recorder) http.Handler {
 			http.Error(w, "Only a person may do this, on Den's own page. This address is for its workers.", http.StatusForbidden)
 			return
 		}
-		taken := &status{ResponseWriter: w, code: http.StatusOK}
+		taken := &httpserver.StatusRecorder{ResponseWriter: w, Status: http.StatusOK}
 		next.ServeHTTP(taken, r)
-		if taken.code < http.StatusBadRequest {
+		if taken.Status < http.StatusBadRequest {
 			act := Act{Who: who, What: r.URL.Path}
 			if field != "" {
 				act.Subject = r.PostFormValue(field)
@@ -68,17 +70,6 @@ func People(next http.Handler, field string, record Recorder) http.Handler {
 			record(r.Context(), act)
 		}
 	})
-}
-
-// status remembers what was answered.
-type status struct {
-	http.ResponseWriter
-	code int
-}
-
-func (s *status) WriteHeader(code int) {
-	s.code = code
-	s.ResponseWriter.WriteHeader(code)
 }
 
 // As has a client of the command line say who runs it.

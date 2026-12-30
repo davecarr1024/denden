@@ -259,6 +259,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
 		server.Handle(push.Path, authority.People(alerts.Handler(), "", acts.Record))
+		// A test alert changes nothing, so it is not recorded.
+		server.Handle(push.Path+"test", authority.People(alerts.Handler(), "", func(context.Context, authority.Act) {}))
 	}
 	// Apart from the pages, which Denden may change by itself.
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
@@ -277,7 +279,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		entrance, err := listenAsOneOf(ctx, cfg.PeopleAddr)
 		if err != nil {
 			_ = listener.Close()
-			return fmt.Errorf("listen for people: %w", err)
+			return err
 		}
 		doors = append(doors, httpserver.Door{Listener: entrance, Through: authority.Entrance})
 	}
@@ -296,23 +298,21 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 }
 
 // listenAsOneOf listens on the one of a name's addresses that is this machine's own. Every
-// copy of a server has the same name in a network of containers.
+// copy of a server has the same name in a network of containers. An error does not hold the
+// address, because somebody could have put another setting there, such as one with a password.
 func listenAsOneOf(ctx context.Context, address string) (net.Listener, error) {
+	refused := errors.New(config.PeopleAddr + " must be a name or address of this machine with a port that is free")
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
-		return nil, err
+		return nil, refused
 	}
-	found, err := net.DefaultResolver.LookupHost(ctx, host)
-	if err != nil {
-		return nil, err
-	}
+	found, _ := net.DefaultResolver.LookupHost(ctx, host)
 	for _, each := range found {
-		var listener net.Listener
-		if listener, err = net.Listen("tcp", net.JoinHostPort(each, port)); err == nil {
+		if listener, err := net.Listen("tcp", net.JoinHostPort(each, port)); err == nil {
 			return listener, nil
 		}
 	}
-	return nil, err
+	return nil, refused
 }
 
 func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, implementations []work.Implementation) error {

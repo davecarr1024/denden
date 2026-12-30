@@ -51,8 +51,8 @@ func TestLoad(t *testing.T) {
 		},
 		{
 			"names, contracts for a person, and the shortest lease",
-			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.PublicName: "den.example", config.Instance: "Den", config.Lease: "100ms"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{"server", "home"}, PublicName: "den.example", HumanContracts: []string{"a.B", "c.D"}, Instance: "Den", Lease: 100 * time.Millisecond},
+			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.PublicName: "den.example", config.PeopleAddr: "entrance:1", config.Instance: "Den", config.Lease: "100ms"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{"server", "home"}, PublicName: "den.example", PeopleAddr: "entrance:1", HumanContracts: []string{"a.B", "c.D"}, Instance: "Den", Lease: 100 * time.Millisecond},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -73,6 +73,11 @@ func TestLoadRejects(t *testing.T) {
 		want string
 	}{
 		{"no database", nil, "set DENDEN_DATABASE_URL or DENDEN_DATABASE_URL_FILE"},
+		{
+			"a public name without an entrance for people",
+			map[string]string{config.DatabaseURL: "postgres://env", config.PublicName: "den.example"},
+			"set DENDEN_PEOPLE_ADDR",
+		},
 		{
 			"two databases",
 			map[string]string{config.DatabaseURL: "postgres://env", config.DatabaseURLFile: "/file"},

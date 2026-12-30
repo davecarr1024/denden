@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -45,7 +44,7 @@ var source embed.FS
 var embedded embed.FS
 
 var templates = template.Must(template.Must(template.New("").Funcs(template.FuncMap{
-	"text": visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
+	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
 }).Parse(propose.BoxTemplate)).ParseFS(source, "*.html"))
 
@@ -548,20 +547,6 @@ func span(start, end *timestamppb.Timestamp) string {
 		return "under 1s"
 	}
 	return d.String()
-}
-
-// visible shows the control and formatting characters in text, some of which
-// comes from strangers' repositories. They could otherwise hide or reorder it.
-func visible(text string) string {
-	var b strings.Builder
-	for _, r := range text {
-		if r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf) {
-			_, _ = fmt.Fprintf(&b, "[U+%04X]", r)
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
 }
 
 func attemptName(s taskv1.AttemptState) string {

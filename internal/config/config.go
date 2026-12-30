@@ -23,9 +23,9 @@ const (
 	// ListenAddr names the address the service listens on.
 	ListenAddr = "DENDEN_LISTEN_ADDR"
 	// PeopleAddr names the address of the entrance for people, apart from ListenAddr, where
-	// workers come in. No worker may reach it. Without it, ListenAddr serves both, as where
-	// everything runs on a person's own machine. A name may stand for several addresses, of
-	// which the server takes its own.
+	// workers come in. No worker may reach it. Without it, ListenAddr serves both, which
+	// only a copy without a PublicName may, as for development. A name may stand for several
+	// addresses, of which the server takes its own.
 	PeopleAddr = "DENDEN_PEOPLE_ADDR"
 	// Instance names this copy in the browser.
 	Instance = "DENDEN_INSTANCE"
@@ -360,6 +360,10 @@ func Load(getenv func(string) string) (Config, error) {
 	monthly, err := loadMonthlyBudget(getenv)
 	if err != nil {
 		return Config{}, err
+	}
+	// Otherwise a setting that was forgotten would make every worker a person.
+	if getenv(PublicName) != "" && getenv(PeopleAddr) == "" {
+		return Config{}, fmt.Errorf("with %s, set %s to an address that no worker reaches", PublicName, PeopleAddr)
 	}
 	return Config{
 		RouteWrites:   getenv(RouteWrites) == "1",

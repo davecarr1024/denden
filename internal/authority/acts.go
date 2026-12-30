@@ -10,10 +10,15 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/davecarr1024/denden/internal/show"
 )
 
 // ActsPath is the page that lists what people did.
 const ActsPath = "/acts"
+
+// recordLimit is how long a person waits for the record of what was done.
+const recordLimit = 3 * time.Second
 
 // Act is something that a person did.
 type Act struct {
@@ -36,8 +41,10 @@ type Acts struct {
 
 // Record keeps an act. What was done stays done if that fails, so only the log says so.
 func (a Acts) Record(ctx context.Context, act Act) {
-	// Also if the person has closed the page by now.
-	_, err := a.Pool.Exec(context.WithoutCancel(ctx), "INSERT INTO acts (who, what, subject, at) VALUES ($1, $2, $3, clock_timestamp())",
+	// Also if the person has closed the page by now, but not for as long as it takes.
+	limited, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordLimit)
+	defer cancel()
+	_, err := a.Pool.Exec(limited, "INSERT INTO acts (who, what, subject, at) VALUES ($1, $2, $3, clock_timestamp())",
 		clean(act.Who), clean(act.What), clean(act.Subject))
 	if err != nil {
 		a.Log.ErrorContext(ctx, "what a person did was not recorded", "what", act.What, "error", err)
@@ -53,7 +60,7 @@ func (a Acts) latest(ctx context.Context) ([]Act, error) {
 	return acts, nil
 }
 
-var actsPage = template.Must(template.New("acts").Parse(`<!DOCTYPE html>
+var actsPage = template.Must(template.New("acts").Funcs(template.FuncMap{"text": show.Visible}).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -68,7 +75,7 @@ var actsPage = template.Must(template.New("acts").Parse(`<!DOCTYPE html>
 <p>What people did here, latest first. <a href="/stop">Stop</a> has its own record, and requests from GitHub are on GitHub.</p>
 {{if .}}<table>
 <tr><th>When</th><th>Who</th><th>What</th><th>About</th></tr>
-{{range .}}<tr><td>{{.At.UTC.Format "2006-01-02 15:04 UTC"}}</td><td>{{.Who}}</td><td>{{.What}}</td><td>{{.Subject}}</td></tr>
+{{range .}}<tr><td>{{.At.UTC.Format "2006-01-02 15:04 UTC"}}</td><td>{{text .Who}}</td><td>{{text .What}}</td><td>{{text .Subject}}</td></tr>
 {{end}}</table>{{else}}<p>Nothing yet.</p>{{end}}
 </main>
 </body>

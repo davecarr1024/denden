@@ -275,10 +275,15 @@ func TestServeReportsAFailedListener(t *testing.T) {
 	listener := listen(t)
 	_ = listener.Close()
 
-	err := httpserver.New((&servertest.Logs{}).Logger(), alwaysReady).Serve(t.Context(), httpserver.Door{Listener: listener})
+	other := listen(t)
+
+	err := httpserver.New((&servertest.Logs{}).Logger(), alwaysReady).Serve(t.Context(), httpserver.Door{Listener: other}, httpserver.Door{Listener: listener})
 
 	if !errors.Is(err, net.ErrClosed) {
 		t.Errorf("Serve = %v, want the listener's error", err)
+	}
+	if _, err := other.Accept(); !errors.Is(err, net.ErrClosed) {
+		t.Errorf("the other door is still open: %v", err)
 	}
 }
 

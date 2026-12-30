@@ -3,7 +3,6 @@
 package app_test
 
 import (
-	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -168,21 +167,14 @@ func TestOnlyTheEntranceForPeopleTakesWhatPeopleDecide(t *testing.T) {
 	url := dbtest.URL(dbtest.New(t))
 	server := servertest.Start(t, url, map[string]string{config.PeopleAddr: "localhost:0", config.PublicName: "den.example"})
 	server.WaitReady()
-	var entrance string
-	for _, listening := range server.Logs.Find("listening", nil) {
-		entrance = "http://" + fmt.Sprint(listening["addr"])
-	}
-	if entrance == server.URL {
-		t.Fatal("the server has one door")
-	}
 	// Its form is empty, so whoever gets through is told that the form is wrong.
 	for _, test := range []struct {
 		door, login string
 		want        int
 	}{
 		{server.URL, "ann", http.StatusForbidden},
-		{entrance, "", http.StatusBadRequest},
-		{entrance, "ann", http.StatusBadRequest},
+		{server.Entrance, "", http.StatusBadRequest},
+		{server.Entrance, "ann", http.StatusBadRequest},
 	} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, test.door+propose.WishPath, http.NoBody)
 		if err != nil {
