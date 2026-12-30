@@ -5,6 +5,7 @@ package scheduler_test
 import (
 	"context"
 	"errors"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -842,4 +843,47 @@ func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing
 	if err := scheduler.Preflight(t.Context(), left.pool); err != nil {
 		t.Errorf("handed off parent cannot replay its finished child: %v", err)
 	}
+}
+
+func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.spendCap("job")
+
+	// An offer that costs nothing, later in the same request, still takes it.
+	left.finish(left.claim("job", costing(study, 1), offer(study)), postpone(time.Nanosecond))
+
+	// A failure that cannot be saved is reported.
+	broken := serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
+	if _, err := broken.tryClaim("worker", costing(study, 1)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
+	}
+	left.claim("", costing(study, 1))
+	left.expectState("job", tt.Failed)
+}
+
+// A contract that can be done for nothing, such as a comparison by rules, waits
+// for whoever does that, however often the price is refused.
+func TestATaskThatCanBeDoneForFreeIsNotGivenUp(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.Service = scheduler.NewService(left.pool, left.logs.Logger(), scheduler.Options{
+		Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(string) bool { return false },
+	})
+	left.spendCap("job")
+
+	left.claim("", costing(study, 1))
+	left.claim("job", costing(study, 1), offer(study))
+}
+
+// spendCap submits a task, has one attempt use all of its cap, and leaves it
+// ready for another.
+func (s server) spendCap(id string) {
+	s.t.Helper()
+	s.submit(id, tt.Study("rail").Cap(100))
+	first := s.claim(id, costing(study, 100))
+	if err := s.tryReportUsage(first, 100); err != nil {
+		s.t.Fatal(err)
+	}
+	s.finish(first, postpone(time.Nanosecond))
 }

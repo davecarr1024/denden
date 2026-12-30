@@ -191,7 +191,12 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		disabled = nil
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
-		Disabled:      disabled,
+		Disabled: disabled,
+		// A comparison and its judge are left out: rules do them for nothing.
+		Paid: []string{
+			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
+			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name,
+		},
 		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,

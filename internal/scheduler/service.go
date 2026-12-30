@@ -37,6 +37,7 @@ type Service struct {
 	monthlyBudget int64
 	routes        map[string][]string
 	disabled      []string
+	paid          []string
 }
 
 // Options are the scheduler's settings.
@@ -51,6 +52,9 @@ type Options struct {
 	// Disabled lists plans whose registrations are turned off. Ordinary
 	// offers such as review still run. Unlisted custom quotas keep working.
 	Disabled []string
+	// Paid lists the contracts that no implementation does for nothing. Only
+	// their tasks end once nothing is left of the cap.
+	Paid []string
 	// Routes lists the plans compared for each shared contract, in tie-break
 	// order. With just one plan, normal postponement applies.
 	Routes map[string][]string
@@ -60,7 +64,7 @@ type Options struct {
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
 	return &Service{
 		pool: pool, log: log, lease: options.Lease, human: options.Human,
-		monthlyBudget: options.MonthlyBudget, routes: options.Routes, disabled: options.Disabled,
+		monthlyBudget: options.MonthlyBudget, routes: options.Routes, disabled: options.Disabled, paid: options.Paid,
 	}
 }
 
@@ -285,6 +289,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	}
 	var failure error // One tree that cannot be read must not hold up the others.
 	var seen monthSeen
+	var unpaid []string // Tasks of a paid contract that an offer was too dear for.
 	for _, c := range candidates {
 		offer := offers[c.Offer-1]
 		tree, err := s.doSeeing(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: offer, Routed: routed[c.Offer-1]}, &seen)
@@ -293,6 +298,9 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			failure = err
 			continue
 		case connect.CodeFailedPrecondition:
+			if errors.Is(err, task.ErrUnaffordable) && slices.Contains(s.paid, offer.Contract) {
+				unpaid = append(unpaid, c.ID)
+			}
 			continue
 		}
 		if err != nil {
@@ -304,6 +312,13 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			Lease:         &taskv1.Lease{Task: claimed.Id, Attempt: int32(len(claimed.Attempts))},
 			LeaseDuration: durationpb.New(s.lease),
 		}), nil
+	}
+	// A task that can never be paid for ends, and says why. Only now, so that no
+	// other offer of this request could still have taken it.
+	for _, id := range unpaid {
+		if _, err := s.do(ctx, "give up", id, task.GiveUp{Task: id}); connect.CodeOf(err) == connect.CodeUnavailable {
+			failure = err
+		}
 	}
 	if failure != nil {
 		return nil, failure
