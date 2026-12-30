@@ -1,20 +1,14 @@
 package review
 
 import (
-	"context"
 	"errors"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
-	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/work"
@@ -100,75 +94,33 @@ func TestInvariantRejectsChangedIdentityOrEvidence(t *testing.T) {
 	}
 }
 
-type noInvariant struct {
-	knowledgev1connect.KnowledgeServiceClient
-	err error
-}
-
-func (s noInvariant) GetVersion(context.Context, *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
-	return connect.NewResponse(&knowledgev1.GetVersionResponse{}), s.err
-}
-
-func TestInvariantReadWaitsOnlyForKnowledgeThatDoesNotAnswer(t *testing.T) {
-	release := make(chan struct{})
-	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
-	defer slow.Close()
-	defer close(release) // Before Close, which waits for the handler.
-	gone := httptest.NewServer(http.NotFoundHandler())
-	gone.Close()
-	answering := func(code connect.Code) knowledgev1connect.KnowledgeServiceClient {
-		return noInvariant{err: connect.NewError(code, errors.New("private-address"))}
+// During an upgrade an older program may be handed a version that only the newer one knows.
+func TestAReviewNeverGoesOnWithoutItsInvariant(t *testing.T) {
+	ref := sample().Ref
+	if _, err := readInvariant(t.Context(), nil, &reviewv1.ReadInvariantRequest{Ref: ref}); err != nil {
+		t.Fatal(err)
 	}
 	for name, test := range map[string]struct {
-		store knowledgev1connect.KnowledgeServiceClient
+		ref   *knowledgev1.Ref
 		waits bool
-		fails bool
 	}{
-		"no server": {store: knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, gone.URL), waits: true},
-		"too slow": {
-			store: knowledgev1connect.NewKnowledgeServiceClient(&http.Client{Timeout: 50 * time.Millisecond}, slow.URL),
-			waits: true,
-		},
-		"unavailable":  {store: answering(connect.CodeUnavailable), waits: true},
-		"deadline":     {store: answering(connect.CodeDeadlineExceeded), waits: true},
-		"not found":    {store: answering(connect.CodeNotFound)},
-		"refused":      {store: answering(connect.CodePermissionDenied)},
-		"internal":     {store: answering(connect.CodeInternal)},
-		"unknown":      {store: answering(connect.CodeUnknown)},
-		"wrong answer": {store: noInvariant{}, fails: true},
+		"a later version": {&knowledgev1.Ref{Item: ref.Item, Version: ref.Version + 1}, true},
+		"no version":      {&knowledgev1.Ref{Item: ref.Item}, false},
+		"another rule":    {&knowledgev1.Ref{Item: "private-item", Version: ref.Version}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := Repositories{Knowledge: test.store}
-			_, err := r.readInvariant(t.Context(), nil, &reviewv1.ReadInvariantRequest{Ref: sample().Ref})
+			_, err := readInvariant(t.Context(), nil, &reviewv1.ReadInvariantRequest{Ref: test.ref})
 			var later *work.Postponement
 			var failure *work.Failure
-			if err == nil || errors.As(err, &later) != test.waits || errors.As(err, &failure) != test.fails {
+			if errors.As(err, &later) != test.waits || errors.As(err, &failure) == test.waits {
 				t.Fatalf("error = %#v", err)
 			}
-			if test.waits && (later.Delay != invariantDelay || !strings.Contains(later.WaitingFor, "Knowledge")) {
-				t.Errorf("postponement = %v", later)
+			if test.waits && later.Delay != upgradeDelay {
+				t.Errorf("it waits for %v", later.Delay)
 			}
 			if strings.Contains(err.Error(), "private-") {
-				t.Error("the error exposed the transport error")
+				t.Error("the error exposed the item")
 			}
 		})
-	}
-}
-
-func TestInvariantReadCannotUseLatestOrMissingKnowledge(t *testing.T) {
-	for _, input := range []struct {
-		ref *knowledgev1.Ref
-		err error
-	}{
-		{&knowledgev1.Ref{Item: "a"}, nil},
-		{&knowledgev1.Ref{Item: "private-item", Version: 1}, errors.New("private-address")},
-		{sample().Ref, nil},
-	} {
-		r := Repositories{Knowledge: noInvariant{err: input.err}}
-		if _, err := r.readInvariant(t.Context(), nil, &reviewv1.ReadInvariantRequest{Ref: input.ref}); err == nil {
-			t.Error("read an unavailable or unpinned rule")
-		} else if strings.Contains(err.Error(), "private-") {
-			t.Fatal("failure exposed the item or transport error")
-		}
 	}
 }

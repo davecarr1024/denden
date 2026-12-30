@@ -9,3 +9,10 @@ import _ "embed"
 //
 //go:embed .denden/project.json
 var Project string
+
+// Invariants are the rules that every change of the project is reviewed against, from the
+// same commit. They are apart from the settings above, because a program that is older than
+// main reads those from main, and refuses a name that it does not know.
+//
+//go:embed .denden/invariants.json
+var Invariants string

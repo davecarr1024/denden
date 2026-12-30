@@ -380,7 +380,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 	case "none":
 		if cfg.Review != "none" {
 			// Apart too: it holds a login, and one login serves one task at a time.
-			reviews, watching, err := reviewing(cfg, readings, log, knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL))
+			reviews, watching, err := reviewing(cfg, readings, log)
 			if err != nil {
 				return err
 			}
@@ -531,7 +531,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
-func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items knowledgev1connect.KnowledgeServiceClient) ([]work.Implementation, func(context.Context), error) {
+func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
 	var reviewer model.Model
 	var writes []work.Implementation
 	var plan string
@@ -558,7 +558,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
+	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
 		propose.Implementations(reviewer, plan, propose.Repositories{}), writes)
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)

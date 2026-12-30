@@ -5,6 +5,7 @@
 !go.sum
 !project.go
 !.denden/project.json
+!.denden/invariants.json
 !cmd
 !gen
 !internal

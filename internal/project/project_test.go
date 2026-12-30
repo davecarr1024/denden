@@ -69,7 +69,7 @@ func (l *stopOnLog) Write(p []byte) (int, error) {
 	return l.Buffer.Write(p)
 }
 
-func TestOnlyDendenInstallsItsPinnedRuleEvenWhenGitHubIsDown(t *testing.T) {
+func TestOnlyDendenIsWatchedAndAFailureKeepsItsDetails(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	log := slog.New(slog.DiscardHandler)
@@ -77,20 +77,15 @@ func TestOnlyDendenInstallsItsPinnedRuleEvenWhenGitHubIsDown(t *testing.T) {
 	Watch(ctx, nil, nil, other, log)
 	hub := github.Client{Repository: "DaveCarr1024/Denden", Tokens: denied{}}
 	a := &answers{}
-	if err := observe(ctx, a, nil, hub, Composition(repository)); !errors.Is(err, errUnavailable) {
+	if err := observe(ctx, a, nil, hub); !errors.Is(err, errUnavailable) {
 		t.Fatalf("failed read: %v", err)
 	}
-	if a.put.Replaces != 0 || a.put.Source.Revision != "v1" || !proto.Equal(a.latest.Ref, Composition(repository)) {
-		t.Fatalf("unexpected invariant: %v", a.put)
-	}
-	rule := &reviewv1.ProjectInvariant{}
-	if err := a.put.Value.UnmarshalTo(rule); err != nil || !proto.Equal(rule, Definition()) || rule.Statement == "" || rule.Test == "" {
-		t.Errorf("rule = %v, %v", rule, err)
+	if a.put != nil {
+		t.Errorf("wrote %v without the documents", a.put)
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	out := &stopOnLog{stop: cancel}
-	a.writeErr = errors.New("a private response")
 	Watch(ctx, a, nil, hub, slog.New(slog.NewTextHandler(out, nil)))
 	if got := out.String(); !strings.Contains(got, "project sync paused") || strings.Contains(got, "private") {
 		t.Errorf("log = %q", got)
@@ -277,11 +272,11 @@ func TestTheObserverNeverRunsAnAttempt(t *testing.T) {
 		t.Errorf("monitor read: %v", err)
 	}
 	for _, m := range []monitorTasks{{submitErr: private}, {getErr: private}} {
-		if err := observe(ctx, &answers{}, m, client, Composition(repository)); !errors.Is(err, errUnavailable) {
+		if err := observe(ctx, &answers{}, m, client); !errors.Is(err, errUnavailable) {
 			t.Errorf("unexpected error: %v", err)
 		}
 	}
-	if err := observe(ctx, &answers{}, monitorTasks{}, client, Composition(repository)); err != nil {
+	if err := observe(ctx, &answers{}, monitorTasks{}, client); err != nil {
 		t.Fatal(err)
 	}
 }

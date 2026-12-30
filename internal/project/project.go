@@ -40,23 +40,6 @@ const (
 	origin     = "https://github.com/" + repository
 )
 
-// Composition names the immutable version that this program knows how to test.
-func Composition(name string) *knowledgev1.Ref {
-	if !strings.EqualFold(name, repository) {
-		return nil
-	}
-	return &knowledgev1.Ref{Item: prefix + "invariants/atomic-workers", Version: 1}
-}
-
-// Definition is version one. Neither a proposed change nor a later version
-// in Knowledge can choose the rule that judges a change.
-func Definition() *reviewv1.ProjectInvariant {
-	return &reviewv1.ProjectInvariant{
-		Statement: "Each worker performs one bounded operation under its contract. Complex behavior comes from composing tasks through the execution layer.",
-		Test:      "Trace a workflow from its request through its tasks. Check that orchestration, waiting, retries and handoffs are recorded by the execution layer. Look for a worker privately running a workflow or keeping progress only in memory.",
-	}
-}
-
 var (
 	errInconsistent = errors.New("project documents missing after a successful task, check database consistency")
 	errStale        = errors.New("the requested commit is no longer main")
@@ -71,15 +54,14 @@ var (
 // ReconcileDocuments records one edition at a verified main commit.
 var ReconcileDocuments = contract.Must[*reviewv1.ReconcileDocumentsRequest, *reviewv1.ReconcileDocumentsResponse]("denden.review.v1.ProjectService.ReconcileDocuments")
 
-// Watch installs the immutable rule and asks for one task per observed main and Knowledge version.
+// Watch asks for one task per observed main and Knowledge version.
 // It never fetches files or runs a task itself.
 func Watch(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client, log *slog.Logger) {
-	ref := Composition(hub.Repository)
-	if ref == nil {
+	if Composition(hub.Repository) == nil {
 		return
 	}
 	for {
-		if err := observe(ctx, items, tasks, hub, ref); err != nil && ctx.Err() == nil {
+		if err := observe(ctx, items, tasks, hub); err != nil && ctx.Err() == nil {
 			log.WarnContext(ctx, "project sync paused", "reason", err)
 		}
 		if err := requestHelp(ctx, items, tasks, hub); err != nil && ctx.Err() == nil {
@@ -93,16 +75,9 @@ func Watch(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient,
 	}
 }
 
-func observe(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client, ref *knowledgev1.Ref) error {
+func observe(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	rule, _ := anypb.New(Definition()) // only constant strings
-	if err := put(ctx, items, &knowledgev1.PutVersionRequest{
-		Item: ref.Item, Value: rule,
-		Source: &knowledgev1.Source{Uri: "denden:" + ref.Item, Revision: "v1"},
-	}); err != nil {
-		return err
-	}
 	head, found, err := hub.Branch(ctx, "main")
 	if err != nil || !found || !commit.MatchString(head) {
 		return errUnavailable
