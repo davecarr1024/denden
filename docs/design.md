@@ -1340,6 +1340,8 @@ that the real program printed for made-up answers. OpenAI
 [recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
 and describes a plan login as an advanced workflow for trusted, private runners.
 The login is never put in this repository or in GitHub's checks.
+Its program is always asked for high reasoning effort, and the versions of the
+implementations that ask it end in `.1` to set those attempts apart from earlier ones.
 
 **The plan ceiling.** A plan is shared with its owner's other work, so before
 Codex is asked, its program is asked how full each window of the plan is, which
