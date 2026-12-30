@@ -82,6 +82,18 @@ type Pull struct {
 		Ref string `json:"ref"`
 		SHA string `json:"sha"`
 	} `json:"base"`
+	// MergedAt is zero until the pull request is merged.
+	MergedAt time.Time `json:"merged_at"`
+	// MergeCommit is what brought a merged pull request to its base.
+	MergeCommit string `json:"merge_commit_sha"`
+}
+
+// Commit is a commit as GitHub lists it.
+type Commit struct {
+	SHA    string `json:"sha"`
+	Commit struct {
+		Message string `json:"message"`
+	} `json:"commit"`
 }
 
 // Comment is a comment on a pull request or an issue.
@@ -266,6 +278,54 @@ func (c Client) MergeBase(ctx context.Context, one, other string) (string, error
 	}
 	err := c.call(ctx, http.MethodGet, "/compare/"+one+"..."+other+"?per_page=1", nil, &answer)
 	return answer.Base.SHA, err
+}
+
+// Compare returns one page, counted from 1, of the commits that head has and base
+// has not, oldest first, and how many there are in all.
+func (c Client) Compare(ctx context.Context, base, head string, page, size int) ([]Commit, int, error) {
+	var answer struct {
+		Total   int      `json:"total_commits"`
+		Commits []Commit `json:"commits"`
+	}
+	query := url.Values{"page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(size)}}
+	err := c.call(ctx, http.MethodGet, "/compare/"+base+"..."+head+"?"+query.Encode(), nil, &answer)
+	return answer.Commits, answer.Total, err
+}
+
+// PullsOf returns the pull requests that GitHub associates with a commit.
+func (c Client) PullsOf(ctx context.Context, commit string) ([]Pull, error) {
+	var pulls []Pull
+	err := c.call(ctx, http.MethodGet, "/commits/"+commit+"/pulls?per_page=100", nil, &pulls)
+	return pulls, err
+}
+
+// PullCommits returns the commits of a pull request. GitHub lists at most 250.
+func (c Client) PullCommits(ctx context.Context, number int) ([]Commit, error) {
+	var all []Commit
+	for page := range 3 {
+		var some []Commit
+		path := "/pulls/" + strconv.Itoa(number) + "/commits?per_page=100&page=" + strconv.Itoa(page+1)
+		if err := c.call(ctx, http.MethodGet, path, nil, &some); err != nil {
+			return nil, err
+		}
+		all = append(all, some...)
+		if len(some) < 100 {
+			break
+		}
+	}
+	return all, nil
+}
+
+// CommentNumbered returns a comment on a pull request or an issue, and whether it
+// is still there.
+func (c Client) CommentNumbered(ctx context.Context, id int64) (Comment, bool, error) {
+	var comment Comment
+	err := c.call(ctx, http.MethodGet, "/issues/comments/"+strconv.FormatInt(id, 10), nil, &comment)
+	var status *StatusError
+	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+		return Comment{}, false, nil
+	}
+	return comment, err == nil, err
 }
 
 // Comments returns the newest comments of all pull requests and issues that were
