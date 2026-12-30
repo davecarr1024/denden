@@ -20,10 +20,9 @@ UTC. How it works is in the document that it links to.
 | Until then, sessions of Claude develop what Denden can't yet. The Codex session that worked beside them hands its work over to them. Codex stays one of Denden's models and a reviewer. | 2026-12-29 |
 | The architecture is a [hierarchy](v2.md#from-knowledge-to-work): policy goes down, and costs, abilities, and results come up. It is adopted now, in small additions to work that has a use already. A rewrite, a split into services, and a general planner wait until Denden is bootstrapped. What then turns out to be worth it, Denden does in small steps. | 2026-12-29 |
 | What each attempt used and led to is measured first, even while the rest is simple, because it cannot be recorded later. What a provider does not report stays unknown. | 2026-12-29 |
-| The order is: a writer that finds what it is missing, a box in Den for my wishes, my signature and a stop button, five wishes of mine as the test of the loop, then Denden's own queue, Knowledge of the project, and Denden looking after itself. The week without a session comes last. | 2026-12-29 |
+| Five real wishes of mine test the loop before Denden's own queue and Knowledge are built. The [order](roadmap.md#the-order) lists every step. | 2026-12-29 |
 | Upgrades without a stop come after that week. Short stops are fine until then, and a safe way back is always there. | 2026-12-29 |
-| Denden need not choose most of its own work to count as bootstrapped, because I am part of the loop. | 2026-12-29 |
-| Denden is bootstrapped when it works dependably with me and without a development agent. My requests, judgment, and approvals are part of its normal work. | 2026-12-29 |
+| Denden is bootstrapped when it works dependably with me and without a development agent. My requests, judgment, and approvals are part of its normal work, and I may choose all of what it builds. | 2026-12-29 |
 | Bootstrapping comes first, and being able to look inside comes second. | 2026-12-28 |
 | Low cost of models and machines is a main goal, through planning and scaling. | 2026-12-28 |
 

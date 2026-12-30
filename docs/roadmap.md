@@ -75,22 +75,22 @@ without declaring that milestone complete.
 Steps 1 and 2 go on side by side, because they touch different code. Step 3
 begins with the one open question for each head. From step 4 on, finish each
 before the next. The [attempt measurements](v2.md#learning-which-offer-to-take)
-run before step 4 starts, because they cannot be recorded later. Until step 5,
-sessions note each [intervention](#what-sessions-still-do) on its pull request.
+run before step 4 starts, because they cannot be recorded later. Sessions
+record each [intervention](#what-sessions-still-do) from now on, also where a
+request was held back or dropped and has no pull request.
 Keep authorization and checks in force throughout.
 
 **[Upgrades without a stop](#den-stays-reachable) come after the proof run.**
 A short stop is acceptable until then. A safe way back is required
-throughout, and an answer of mine is never lost. Move this up if
-disruption warrants it.
+throughout, and an answer of mine is never lost.
 
-**Phone alerts** reach my phone. The rest of the [trial](watching.md#acceptance-on-a-phone)
+**Phone alerts** are built. Their [trial](watching.md#acceptance-on-a-phone)
 runs beside these steps, with real decisions.
 
 **Where steps depend on each other.** The live review exception remains
 open until step 3 can enforce it. Step 3 needs the approval backup from
-milestone 5 before protected landing opens beyond its first short list of
-files, without waiting for routine reports or general settings.
+milestone 5 and follows its [rollout](#milestone-5-my-approval-and-landing),
+without waiting for routine reports or general settings.
 
 **Stopping from my phone belongs to step 3.** With a worker running and
 another task queued, exercise an authenticated stop. Prevent new claims,
