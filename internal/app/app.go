@@ -240,7 +240,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Names = cfg.ServerNames
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(secret, acts.Record))
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))

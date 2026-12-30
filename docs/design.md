@@ -503,14 +503,34 @@ The following rules let workers and servers come and go.
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
-### The Workers' Secret
+### The Workers' Secrets
 
-The server and its workers share one secret, `DENDEN_WORKER_SECRET`, and neither starts
-without it. Reading needs no secret. A worker's job does: claiming, renewing, and finishing
-tasks, reporting usage and readings of plans, submitting child tasks, and writing knowledge
-and views. The secret does not make anyone a person, so with it alone nobody answers a
-question or retires a view. The publisher submits and cancels with it, for requests from
-GitHub. A call that is added later needs the secret until `internal/authority` says otherwise.
+The server has one secret, `DENDEN_WORKER_SECRET`, and does not start without it. **Each kind
+of worker shows one of its own,** which `scripts/den.sh` makes from the server's. So whoever
+takes over one worker can do the work of its kind, and no more:
+
+| Kind | Holds | Fulfils |
+| --- | --- | --- |
+| `writer` | Claude's login | Writing, fixing, second opinions, judgments, in Claude's name |
+| `reviewer` | Codex's login | The same in Codex's name, reviews and their parts, proposals |
+| `publisher` | The key of the GitHub App | Everything on GitHub. It also submits and cancels, for requests from there |
+| `worker` | Nothing | The steps of a change, and the drift check |
+
+- The server looks at the contract and the implementation of each offer, and of the attempt
+  that is renewed, finished, paid for or given children. The name of a provider belongs to one
+  kind, because `LandChange` tells by it that two providers reviewed a change. So does its
+  plan: no other kind offers work on it or says how full it is.
+- A model's attempt can have only a child that asks for the same again, as a writer does that
+  needs more files. What programs ask for is for `LandChange` to check.
+- Reading needs no secret. No secret makes anyone a person, so with one alone nobody answers
+  a question or retires a view.
+- A call that is added later needs the server's own secret until `internal/authority` says
+  otherwise. A new contract is added to the kind that fulfils it, in `internal/app/kinds.go`.
+- Whoever shows the server's secret can do the work of all. That is how development works,
+  where every worker has it, and also Claude as a reviewer or for comparing, which Den does not
+  run. A worker of an earlier version still has it, and may finish.
+- To change them all, remove the file with the server's secret and run `den.sh up`. That also
+  ends the alerts, until each phone turns them on again.
 
 The server also derives from it the key that protects what [alerts](#alerts) store.
 
@@ -730,7 +750,7 @@ the headers of that route to learn which page it is, and focuses a tab that show
 opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
-a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
+a key derived for this purpose from [the workers' secret](#the-workers-secrets). A copy for
 development, whose secret everyone knows, so protects nothing. Logs name no endpoint, key,
 or message, and keep no error of a delivery, only the status of a refusal.
 
@@ -791,7 +811,7 @@ workers finish what they were paid for while Den goes on, for up to 36 minutes. 
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
 
-`den.sh` makes [the workers' secret](#the-workers-secret) by itself and keeps it in Den's data
+`den.sh` makes [the workers' secret](#the-workers-secrets) by itself and keeps it in Den's data
 directory too. It is in no backup. If the file is removed, the next `den.sh up` makes another
 and starts Den again with it. A server that is Den refuses the secret for development, which
 is what an older `den.sh` would give it.

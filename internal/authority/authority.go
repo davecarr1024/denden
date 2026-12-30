@@ -1,12 +1,10 @@
 // Package authority says who may do what. Whoever reaches the server may read. A worker's
-// job is for those who know the workers' secret, and what a person decides is for those who
+// job is for those who know the secret of its kind, and what a person decides is for those who
 // come in by the entrance for people, which records them.
 package authority
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
 	"path"
 	"strconv"
@@ -50,17 +48,13 @@ var ofPeople = map[string]bool{
 
 // Require has a server refuse the calls that are not the caller's to make, and record what
 // people did. It covers calls with one request and one answer, which all of Denden's are.
-func Require(secret string, record Recorder) connect.HandlerOption {
-	want := sha256.Sum256([]byte(value(secret)))
+func Require(workers Workers, record Recorder) connect.HandlerOption {
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
 			call := request.Spec().Procedure
 			if reads[call] {
 				return next(ctx, request)
 			}
-			// Of equal length, so that the time it takes tells nothing.
-			got := sha256.Sum256([]byte(request.Header().Get(header)))
-			worker := subtle.ConstantTimeCompare(got[:], want[:]) == 1
 			forWorkers, forPeople := ofPeople[call]
 			if submit, ok := request.Any().(*taskv1.SubmitRequest); ok && submit.Owner != nil {
 				forPeople = false // A child is for the worker of its parent to submit.
@@ -75,8 +69,9 @@ func Require(secret string, record Recorder) connect.HandlerOption {
 				return response, err
 			case forPeople && !forWorkers:
 				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person may do this, by the entrance for people"))
-			case !worker:
-				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("only a worker that knows the server's secret may do this"))
+			}
+			if err := workers.refuse(ctx, request.Header().Get(header), call, request.Any()); err != nil {
+				return nil, err
 			}
 			return next(ctx, request)
 		}

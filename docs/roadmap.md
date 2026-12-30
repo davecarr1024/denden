@@ -381,10 +381,9 @@ which of these hold:
 - A failed upgrade goes back by itself, and Den says so. An unsafe rollback instead stops effects
   and calls for [recovery](v2.md#upgrading-den).
 - A planned failure, such as a stopped worker or a version that does not start, was survived.
-- Each kind of worker has a secret of its own, which says what it may claim and for which
-  provider. Today all share one, and [landing](design.md#landing-ordinary-changes) believes the
-  name that a worker gives. In #59 a review found that secret in reach of a model's login, which
-  was repaired.
+- Each kind of worker has [a secret of its own](design.md#the-workers-secrets), which says what
+  it may claim and for which provider. This is built. In #59 a review found the one that all
+  shared in reach of a model's login, which was repaired.
 - I can stop all of it from my phone, and spending stays inside its limits without a session.
 - The sessions have handed over: nothing that they know and Denden needs is only with them.
 
@@ -727,7 +726,7 @@ fixes its own failures.
    rounds have cost far less than their cap, so it has not mattered yet.
 6. **A cap for each month** over all requests, which the server enforces before a
    paid attempt starts. It comes before the first paid run.
-7. **Protect the authority.** Keep the [workers' secret](design.md#the-workers-secret)
+7. **Protect the authority.** Keep the [workers' secret](design.md#the-workers-secrets)
    out of model programs and [one slot per writer](design.md#choosing-an-implementation).
    Two writers can now work on different requests.
 8. **A faster check:** every round waits for it: it took 44 of the 58 minutes of the first
