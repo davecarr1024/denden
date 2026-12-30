@@ -46,7 +46,11 @@ function replace(html) {
   // The map and its inspector stay scrolled to where the reader had them.
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
+  // What the reader opened of the goal stays open. It is found by its words, so
+  // that no other entry opens in its place when the roadmap changes.
+  const opened = new Set([...main.querySelectorAll("#goal details[open]")].map((part) => part.textContent));
   main.innerHTML = shown = html;
+  main.querySelectorAll("#goal details").forEach((part) => opened.has(part.textContent) && (part.open = true));
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;
