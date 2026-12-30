@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/scheduler"
@@ -159,4 +160,41 @@ func TestSchedulingCanBeDisabledWithoutDroppingCustomPlans(t *testing.T) {
 	s.finish(s.registered("review", writer("claude-plan"), review), note("reviewed"))
 	s.finish(s.registered("a", writer("custom")), quotaPause())
 	s.registered("", writer("claude-plan"))
+}
+
+func TestAnotherPlanStandsInOnlyWhileTheFirstIsUsedUp(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	s := serve(t, pool, lease)
+	s.Service = scheduler.NewService(pool, s.logs.Logger(), scheduler.Options{
+		Lease: lease, Human: func(string) bool { return false },
+		Routes: map[string][]string{study: {"claude-plan", "codex-plan"}}, StandIns: []string{study},
+	})
+	first, other := writer("claude-plan"), writer("codex-plan")
+	other.MaxMicrodollars = 1 // Being cheaper does not help it.
+	s.submit("a", tt.Study("first").Cap(2000))
+	// Nobody stands in for a plan that only is not there, or that waits for something else.
+	s.registered("", other)
+	unsure := quotaPause()
+	unsure.GetPostpone().QuotaLimited, unsure.GetPostpone().Unavailable = false, true
+	s.finish(s.registered("a", first), unsure)
+	s.registered("", other)
+
+	s.submit("b", tt.Study("second").Cap(2000))
+	s.finish(s.registered("b", first), quotaPause())
+	s.finish(s.registered("b", other), note("read"))
+	s.expectNote("b", "read")
+	attempts := s.get("b").Attempts
+	if len(attempts) != 2 || !attempts[0].QuotaLimited || attempts[1].QuotaLimited || attempts[1].Quota != other.Quota {
+		t.Errorf("attempts %v", attempts)
+	}
+
+	// Once the window has opened again, the first plan is asked.
+	s.submit("c", tt.Study("third").Cap(2000))
+	short := quotaPause()
+	short.GetPostpone().Delay = durationpb.New(time.Millisecond)
+	s.finish(s.registered("c", first), short)
+	time.Sleep(5 * time.Millisecond)
+	s.registered("", other)
+	s.registered("c", first)
 }

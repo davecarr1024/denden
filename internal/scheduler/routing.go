@@ -39,6 +39,15 @@ func (s *Service) register(ctx context.Context, o *taskv1.Offer) error {
 func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task.Claim, now time.Time) (string, error) {
 	o := c.Offer
 	t := tree.Task(c.Task)
+	if first := s.routes[o.Contract][0]; slices.Contains(s.standIns, o.Contract) {
+		switch {
+		case o.Quota == first:
+			return "", nil
+		case !task.UsedUp(t, first, now):
+			return "", &task.Refusal{Kind: task.Conflict, Message: "nobody stands in for a plan that is not used up"}
+		}
+		return o.Quota + " stood in, because " + first + " was used up", nil
+	}
 	rows, _ := tx.Query(ctx, `SELECT plan,implementation,version,cost FROM implementations
         WHERE contract=$1 AND contract_version=$2 AND seen_at > $3::timestamptz - interval '4 seconds'`, o.Contract, o.ContractVersion, now)
 	type entry struct {

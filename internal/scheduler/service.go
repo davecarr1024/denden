@@ -36,6 +36,7 @@ type Service struct {
 	// monthlyBudget is what all trees together may spend in a calendar month.
 	monthlyBudget int64
 	routes        map[string][]string
+	standIns      []string
 	disabled      []string
 }
 
@@ -54,13 +55,16 @@ type Options struct {
 	// Routes lists the plans compared for each shared contract, in tie-break
 	// order. With just one plan, normal postponement applies.
 	Routes map[string][]string
+	// StandIns are the routed contracts whose first plan does the work unless it is
+	// verifiably used up. Otherwise the plan with the most left goes first.
+	StandIns []string
 }
 
 // NewService returns a scheduler that stores its tasks through pool.
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
 	return &Service{
 		pool: pool, log: log, lease: options.Lease, human: options.Human,
-		monthlyBudget: options.MonthlyBudget, routes: options.Routes, disabled: options.Disabled,
+		monthlyBudget: options.MonthlyBudget, routes: options.Routes, standIns: options.StandIns, disabled: options.Disabled,
 	}
 }
 

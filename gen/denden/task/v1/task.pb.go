@@ -673,7 +673,10 @@ type Attempt struct {
 	PlanRetryAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=plan_retry_at,json=planRetryAt,proto3" json:"plan_retry_at,omitempty"`
 	// An ordinary pause all routed offers must observe when the global
 	// not_before also shields an older server from a longer plan wait.
-	PauseUntil    *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=pause_until,json=pauseUntil,proto3" json:"pause_until,omitempty"`
+	PauseUntil *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=pause_until,json=pauseUntil,proto3" json:"pause_until,omitempty"`
+	// The provider refused this attempt because the plan's quota was used up. Only
+	// a confirmed refusal counts, as Postponement.quota_limited says.
+	QuotaLimited  bool `protobuf:"varint,20,opt,name=quota_limited,json=quotaLimited,proto3" json:"quota_limited,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -839,6 +842,13 @@ func (x *Attempt) GetPauseUntil() *timestamppb.Timestamp {
 		return x.PauseUntil
 	}
 	return nil
+}
+
+func (x *Attempt) GetQuotaLimited() bool {
+	if x != nil {
+		return x.QuotaLimited
+	}
+	return false
 }
 
 // Usage is what an attempt used, as far as its provider said. A token is counted
@@ -1612,7 +1622,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xc7\x06\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xec\x06\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1636,7 +1646,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x05quota\x18\x11 \x01(\tR\x05quota\x12>\n" +
 	"\rplan_retry_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vplanRetryAt\x12;\n" +
 	"\vpause_until\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"pauseUntil\"\xe0\x02\n" +
+	"pauseUntil\x12#\n" +
+	"\rquota_limited\x18\x14 \x01(\bR\fquotaLimited\"\xe0\x02\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +

@@ -4,7 +4,7 @@
 #
 #   scripts/host.sh setup     install what Den needs, join Tailscale, and start Den
 #   scripts/host.sh deploy    bring Den to main, if main is new (a timer runs this)
-#   scripts/host.sh nightly   back up Den, and keep the newest 14 (a timer runs this)
+#   scripts/host.sh nightly   back up Den, and remove old backups (a timer runs this)
 #
 # docs/hosting.md says how to get the server.
 #
@@ -24,7 +24,10 @@ dir="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}"
 dir="$(realpath --canonicalize-missing "$dir")"
 token="$dir/github-token"
 api="${DENDEN_GITHUB_API:-https://api.github.com}"
-kept=14
+# Backups that stay: the newest ones, whatever their age, and the last of each of as
+# many days, so that a day of many deployments does not push the earlier days out.
+kept=10
+days=14
 # Every deployment stops Den for a moment, so this many minutes pass between two.
 pause=30
 USER="${USER:-$(id -un)}"
@@ -247,12 +250,19 @@ tidy() {
   return "$failed"
 }
 
-# prune_backups keeps the newest backups.
+# prune_backups removes the backups that neither rule keeps. A backup's name starts
+# with its day.
 prune_backups() {
   local back old
   [ -d "$dir/backups" ] || return 0
   back="$(content back)"
-  find "$dir/backups" -mindepth 1 -maxdepth 1 | sort | head --lines="-$kept" | while IFS= read -r old; do
+  find "$dir/backups" -mindepth 1 -maxdepth 1 | sort --reverse |
+    awk -F/ -v kept="$kept" -v days="$days" '{
+      day = substr($NF, 1, 8)
+      last = !(day in seen) && ++counted <= days
+      seen[day] = 1
+      if (NR > kept && !last) print
+    }' | while IFS= read -r old; do
     # den.sh may still need the one to go back to.
     [ "$old" = "$back" ] || rm -rf -- "$old"
   done

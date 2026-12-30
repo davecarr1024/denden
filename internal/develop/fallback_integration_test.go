@@ -38,6 +38,13 @@ func (r phoneReviewer) Ask(_ context.Context, question, _ string) (model.Answer,
 	return model.Answer{Output: []byte(`{"findings":[]}`), Usage: &taskv1.Usage{Microdollars: 5}}, nil
 }
 
+// usedUp is a reviewer whose provider refuses for the quota.
+type usedUp struct{ phoneReviewer }
+
+func (usedUp) Ask(context.Context, string, string) (model.Answer, error) {
+	return model.Answer{}, &work.Postponement{WaitingFor: "the Claude usage limit to reset", Delay: 30 * time.Minute, QuotaLimited: true}
+}
+
 type phoneEditor struct{ *editor }
 
 func (phoneEditor) Name() string { return "claude-code/scripted" }
@@ -48,6 +55,9 @@ func (phoneAnswer) Name() string { return "codex/scripted" }
 
 // GitHub and model responses are scripted. Planning, leases, accounting,
 // workspace edits, Git refs, checks, reviews and landing use the real code.
+//
+// The second opinion comes from Claude if it can give one. After a refusal for its quota
+// Codex stands in, because a rule may approve this change.
 func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 	for _, stage := range []string{"write", "fix"} {
 		t.Run(stage, func(t *testing.T) {
@@ -139,18 +149,28 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 				t.Fatalf("published %v, want one check per head", runs)
 			}
 			hub.Finish(result.Branch, "success")
-			o.Worker("codex-review", review.Implementations(phoneReviewer{"codex", head}, codex.PlanName, review.Repositories{Local: hub.Repositories})...).Start()
+			codexReviews := phoneReviewer{"codex", head}
+			o.Worker("codex-review", append(review.Implementations(codexReviews, codex.PlanName, review.Repositories{Local: hub.Repositories}),
+				review.Available(codexReviews, codex.PlanName))...).Start()
 			o.Until(round+"/next/review", tt.Succeeded.String(), func(t *taskv1.Task) bool { return t.State == tt.Succeeded })
 			o.Until(round+"/next/second-opinion", tt.Ready.String(), func(t *taskv1.Task) bool { return t.State == tt.Ready })
 			if pulls, _ := hub.Pulls(); len(pulls) != 0 || hub.Branches()["main"] != hub.Base {
 				t.Fatal("one review let the change through")
 			}
-			o.Worker("claude-review", review.Second(phoneReviewer{"claude-code", head}, "claude-plan")).Start()
+			var claudeReviews model.Model = phoneReviewer{"claude-code", head}
+			standsIn, onClaude, onCodex := stage == "write", 5, 2*5
+			if standsIn {
+				claudeReviews, onClaude, onCodex = usedUp{phoneReviewer{"claude-code", head}}, 0, 3*5
+			}
+			o.Worker("claude-review", review.Available(claudeReviews, "claude-plan")).Start()
 			end, err := worktest.Await(o, h)
 			if err != nil || end.GetLanding().GetCommit() != head || hub.Branches()["main"] != head || int(end.GetRounds()) != rounds {
 				t.Fatalf("result %v, error %v, want checked commit %s after %d rounds", end, err, head, rounds)
 			}
-			pulls, _ := hub.Pulls()
+			pulls, bodies := hub.Pulls()
+			if strings.Contains(bodies[pulls[0].Number], "stood in for claude-code, whose plan was used up") != standsIn {
+				t.Errorf("stood in: %t, and the pull request says %q", standsIn, bodies[pulls[0].Number])
+			}
 			if len(pulls) != 1 || pulls[0].Head.SHA != head {
 				t.Fatalf("pulls %v", pulls)
 			}
@@ -167,7 +187,7 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 				}
 			}
 			// Each edit cost 10 on Claude or 25 on Codex, each review question 5.
-			if spent["claude-plan"] != int64(rounds)*10+5 || spent[codex.PlanName] != 25+2*5 {
+			if spent["claude-plan"] != int64(rounds*10+onClaude) || spent[codex.PlanName] != int64(25+onCodex) {
 				t.Fatalf("wrong plan totals: %v", spent)
 			}
 		})

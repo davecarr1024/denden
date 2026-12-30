@@ -537,6 +537,7 @@ func (c Finish) apply(s *step) error {
 			return refuse(Invalid, "postponing needs a delay and a reason")
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
+		attempt.QuotaLimited = result.Postpone.QuotaLimited
 		why := "postponed: " + waitingFor
 		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable || result.Postpone.Incompatible) &&
 			attempt.Quota != "" && c.Routed != nil && c.Routed(task.Contract, attempt.Quota) {

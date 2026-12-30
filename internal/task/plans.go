@@ -23,6 +23,18 @@ func PlanWaits(t *taskv1.Task) map[string]time.Time {
 	return waits
 }
 
+// UsedUp reports whether the provider of a plan refused this task because the plan's quota
+// was used up, and the time to try again has not come.
+func UsedUp(t *taskv1.Task, plan string, now time.Time) bool {
+	limited := false
+	for _, a := range t.Attempts {
+		if a.Quota == plan {
+			limited = a.QuotaLimited
+		}
+	}
+	return limited && now.Before(PlanWaits(t)[plan])
+}
+
 // IncompatibleUntil marks a plan unable to handle this task's pinned input.
 // Only the per-plan index uses this sentinel. The global delay stays finite.
 func IncompatibleUntil() time.Time {

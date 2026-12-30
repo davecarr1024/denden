@@ -217,8 +217,16 @@ func TestASecondOpinionIsAskedForOnItsOwn(t *testing.T) {
 		t.Errorf("findings = %v, %v, want %v", got, err, want)
 	}
 	// Whoever reviews a change must not answer this too, or it is no second opinion.
-	if len(first.questions) != 0 || !strings.Contains(<-second.questions, "a first reviewer overlooks") {
+	question := <-second.questions
+	if len(first.questions) != 0 || !strings.Contains(question, "a first reviewer overlooks") {
 		t.Errorf("the first reviewer was asked %d times", len(first.questions))
+	}
+
+	// Whoever is available gets the very same question.
+	startWorker(t, s.server.Tasks, s.server, review.Available(second, "another-plan"))
+	got, err = run(s, "a", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{Material: material})
+	if err != nil || !proto.Equal(got, want) || <-second.questions != question {
+		t.Errorf("available findings = %v, %v, want %v after the same question", got, err, want)
 	}
 }
 
