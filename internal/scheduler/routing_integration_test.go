@@ -45,9 +45,12 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 
 	right.registered("", b)
 	left.submit("job", tt.Study("rail").Cap(1000))
+	keepRecentOffers(t, pool, b.Quota, 1)
 	left.registered("", a)
 	// Nothing is known of either plan, so the smaller reservation wins.
+	keepRecentOffers(t, pool, a.Quota, 1)
 	first := right.registered("job", b)
+	checkChoice(t, left, "claude-plan needed a larger reservation")
 	right.finish(first, retry)
 
 	// A plan with more left wins, though it reserves more.
@@ -70,7 +73,9 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	// An attempt that waited for something else does count against its plan.
 	right.finish(third, postpone(time.Nanosecond))
 	right.registered("", b)
-	left.finish(left.registered("job", a), note("done"))
+	last := left.registered("job", a)
+	checkChoice(t, right, "codex-plan had more attempts counted against it")
+	left.finish(last, note("done"))
 	left.expectNote("job", "done")
 }
 
@@ -136,6 +141,67 @@ func TestAPlanWaitIsNotReportedAsARefusalForCost(t *testing.T) {
 	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
 		t.Errorf("the other plan is waiting, history = %q", got)
 	}
+	checkChoice(t, s, "claude-plan was waiting to retry")
+}
+
+func checkChoice(t *testing.T, s server, want string) {
+	t.Helper()
+	history := s.history("job")
+	if got := history[len(history)-1].Why; !strings.Contains(got, want) {
+		t.Errorf("history = %q, want %q", got, want)
+	}
+}
+
+func TestRoutingExplainsATieAgainstTheBestEligibleOffer(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	s := writing(t, pool)
+	a, b := writer("claude-plan"), writer("codex-plan")
+	other := writer(b.Quota)
+	other.Implementation, other.MaxMicrodollars = "private-writer", b.MaxMicrodollars+1
+	s.registered("", other)
+	s.registered("", b)
+	s.submit("job", tt.Study("rail").Cap(1000))
+	keepRecentOffers(t, pool, b.Quota, 2)
+	s.registered("job", a)
+	checkChoice(t, s, "codex-plan came later in the configured order")
+	history := s.history("job")
+	if got := history[len(history)-1].Why; strings.Contains(got, other.Implementation) || strings.Contains(got, "larger reservation") {
+		t.Errorf("history reported the wrong competitor: %q", got)
+	}
+}
+
+func TestRoutingDistinguishesMissingAndIneligibleOffers(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct{ name, change, want string }{
+		{"stale", "seen_at='epoch'", "had no recent offer"},
+		{"another version", "contract_version=2", "had no recent offer"},
+		{"invalid", "version=''", "had no eligible offer"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			pool := dbtest.New(t)
+			s := writing(t, pool)
+			s.registered("", writer("codex-plan"))
+			s.submit("job", tt.Study("rail").Cap(1000))
+			keepRecentOffers(t, pool, "codex-plan", 1)
+			if _, err := pool.Exec(t.Context(), "UPDATE implementations SET "+test.change); err != nil {
+				t.Fatal(err)
+			}
+			s.registered("job", writer("claude-plan"))
+			checkChoice(t, s, "codex-plan "+test.want)
+		})
+	}
+}
+
+func TestRoutingExplainsAnIncompatiblePlanEvenAfterItStopsPolling(t *testing.T) {
+	t.Parallel()
+	s := writing(t, dbtest.New(t))
+	s.submit("job", tt.Study("rail").Cap(1000))
+	hold := postpone(time.Minute)
+	hold.GetPostpone().Incompatible = true
+	s.finish(s.registered("job", writer("codex-plan")), hold)
+	s.registered("job", writer("claude-plan"))
+	checkChoice(t, s, "codex-plan could not take this input")
 }
 
 func TestAClaimFailsIfTheReadingsCannotBeRead(t *testing.T) {

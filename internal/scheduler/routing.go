@@ -53,32 +53,58 @@ func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task
 	if err != nil {
 		return "", err
 	}
-	// A plan can have several implementations. Attribute its absence to the
-	// cap only when every recent offer was refused for that reason.
-	overCap := make(map[string]bool)
+	others := make(map[string]alternative)
 	for _, e := range entries {
 		alt := &taskv1.Offer{Contract: o.Contract, ContractVersion: o.ContractVersion, Quota: e.Plan, Implementation: e.Implementation, ImplementationVersion: e.Version, MaxMicrodollars: e.Cost}
 		if !s.routed(o.Contract, e.Plan) {
 			continue
 		}
 		refusal := tree.Routable(t, alt, now)
-		over, seen := overCap[e.Plan]
-		overCap[e.Plan] = (!seen || over) && errors.Is(refusal, task.ErrUnaffordable)
-		if refusal == nil && prefer(t, s.routes[o.Contract], left, alt, o) {
-			return "", &task.Refusal{Kind: task.Conflict, Message: "another registered implementation is preferred"}
+		other, seen := others[e.Plan]
+		other.overCap = (!seen || other.overCap) && errors.Is(refusal, task.ErrUnaffordable)
+		if refusal == nil {
+			ahead, reason := prefer(t, s.routes[o.Contract], left, alt, o)
+			if ahead {
+				return "", &task.Refusal{Kind: task.Conflict, Message: "another registered implementation is preferred"}
+			}
+			// Offers of one plan differ in rank only by reservation.
+			// Explain the best eligible one regardless of database order.
+			if other.best == nil || alt.MaxMicrodollars < other.best.MaxMicrodollars {
+				other.best, other.reason = alt, reason
+			}
 		}
+		others[e.Plan] = other
 	}
-	return why(s.routes[o.Contract], o.Quota, left, overCap), nil
+	return why(s.routes[o.Contract], o.Quota, left, others, task.PlanWaits(t), now), nil
 }
 
-// why says how the chosen plan stood against the others. It gives no numbers,
-// because histories are posted where anyone can read them.
-func why(routes []string, chosen string, left map[string]int32, overCap map[string]bool) string {
+type alternative struct {
+	overCap bool // Every recent offer was refused for cost.
+	best    *taskv1.Offer
+	reason  string
+}
+
+// why uses only configured plan names and fixed phrases. Histories are public.
+func why(routes []string, chosen string, left map[string]int32, others map[string]alternative, waits map[string]time.Time, now time.Time) string {
 	var said []string
 	more, less := true, false
 	for _, plan := range routes {
-		if plan != chosen && overCap[plan] {
-			said = append(said, plan+" had no offer within the remaining cap")
+		if plan != chosen {
+			other, seen := others[plan]
+			switch {
+			case waits[plan].Equal(task.IncompatibleUntil()):
+				said = append(said, plan+" could not take this input")
+			case now.Before(waits[plan]):
+				said = append(said, plan+" was waiting to retry")
+			case !seen:
+				said = append(said, plan+" had no recent offer")
+			case other.overCap:
+				said = append(said, plan+" had no offer within the remaining cap")
+			case other.best == nil:
+				said = append(said, plan+" had no eligible offer")
+			case other.reason != "":
+				said = append(said, plan+" "+other.reason)
+			}
 		}
 		if _, ok := left[plan]; !ok {
 			said = append(said, plan+" had no recent reading")
@@ -96,11 +122,11 @@ func why(routes []string, chosen string, left map[string]int32, overCap map[stri
 	return strings.Join(said, ", ")
 }
 
-// Prefer a plan that has not failed at this task, then the one with more of its
-// allowance left, then the smaller reservation. The configured order breaks a
-// tie. A plan without a recent reading counts as having nothing left. An attempt
-// that only turned the task away for a while is not held against its plan.
-func prefer(t *taskv1.Task, plans []string, left map[string]int32, a, b *taskv1.Offer) bool {
+// prefer reports whether a outranks b. Only attempts with a plan retry
+// time are left out of the failure count. A missing reading counts as zero.
+// If a loses, the second result explains why, except when the comparison
+// of readings already in the history settles it.
+func prefer(t *taskv1.Task, plans []string, left map[string]int32, a, b *taskv1.Offer) (bool, string) {
 	failures := func(plan string) int {
 		n := 0
 		for _, attempt := range t.Attempts {
@@ -111,13 +137,13 @@ func prefer(t *taskv1.Task, plans []string, left map[string]int32, a, b *taskv1.
 		return n
 	}
 	if x, y := failures(a.Quota), failures(b.Quota); x != y {
-		return x < y
+		return x < y, "had more attempts counted against it"
 	}
 	if x, y := left[a.Quota], left[b.Quota]; x != y {
-		return x > y
+		return x > y, ""
 	}
 	if a.MaxMicrodollars != b.MaxMicrodollars {
-		return a.MaxMicrodollars < b.MaxMicrodollars
+		return a.MaxMicrodollars < b.MaxMicrodollars, "needed a larger reservation"
 	}
-	return slices.Index(plans, a.Quota) < slices.Index(plans, b.Quota)
+	return slices.Index(plans, a.Quota) < slices.Index(plans, b.Quota), "came later in the configured order"
 }
