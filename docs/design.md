@@ -619,8 +619,10 @@ on its machine, and the record says so.
 ## Noticing Trouble
 
 Every minute each server looks at the tasks for states that are wrong. Its
-[Trouble page](watching.md#trouble) lists them, and a phone with [alerts](#alerts) on is told
-of each once. The rules are plain programs, so they use no model and work when both plans
+[Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
+of a case only if its owner can act on it or is losing something: a request from Den's box
+that ended with nothing or is held by its cap, work held by the month's budget, work that no
+worker takes, and a sign-in that no longer works. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, and all that are ready.
 
 | A case | When | One for each |
