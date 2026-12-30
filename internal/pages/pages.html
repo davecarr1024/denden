@@ -89,4 +89,5 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{define "trouble"}}<h1>What is wrong</h1>
 {{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so this may be out of date.</p>{{end}}
 {{range .Cases}}<p>{{text .Title}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a></p>
+{{if .Card}}<p><a href="/for-you">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><button>Give me a card</button></form>{{end}}
 {{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}{{end}}

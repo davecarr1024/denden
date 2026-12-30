@@ -39,14 +39,20 @@ type Service struct {
 	log     *slog.Logger
 	// Alive is told after each look that succeeded, if it is set.
 	Alive func(context.Context) error
-	mu    sync.Mutex
+	// Ask starts a request as the box would. With it, cases get cards.
+	Ask func(ctx context.Context, key, wish string) error
+	// Settle is how long the service runs before it asks or cancels a card by itself.
+	Settle  time.Duration
+	started time.Time
+	mu      sync.Mutex
 	// ended remembers when a request ended, which never changes.
 	ended map[string]time.Time
 }
 
 // New returns a service that looks at the tasks.
 func New(pool *pgxpool.Pool, tasks taskv1connect.TaskServiceClient, stopped func(context.Context) (bool, error), log *slog.Logger) *Service {
-	return &Service{pool: pool, tasks: tasks, stopped: stopped, log: log, ended: map[string]time.Time{}}
+	return &Service{pool: pool, tasks: tasks, stopped: stopped, log: log, ended: map[string]time.Time{},
+		Settle: settle, started: time.Now()}
 }
 
 // Watch looks again and again until ctx ends. A failure stops nothing else.
@@ -98,9 +104,13 @@ func (s *Service) Look(ctx context.Context) error {
 		}
 	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		return keep(ctx, tx, Find(tasks, ended, now, stopped), unread, now)
 	})
+	if err == nil && s.Ask != nil {
+		s.cards(ctx)
+	}
+	return err
 }
 
 // endings returns when each of these requests ended, and those it could not read.
@@ -141,7 +151,8 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, now tim
 	}
 	// A case that was gone for long comes back anew. One that the last look saw was
 	// not gone, however long ago that look was.
-	if _, err := tx.Exec(ctx, "DELETE FROM troubles WHERE seen_at < $1 AND seen_at < (SELECT at FROM trouble_looks)",
+	if _, err := tx.Exec(ctx, `DELETE FROM troubles WHERE seen_at < $1 AND seen_at < (SELECT at FROM trouble_looks)
+		AND (card = '' OR handled <> '')`,
 		now.Add(-forgotten)); err != nil {
 		return fmt.Errorf("forget old cases: %w", err)
 	}
@@ -192,6 +203,10 @@ type Open struct {
 	FoundAt          time.Time
 	// Quiet says that it is not to be told.
 	Quiet bool
+	// Card is the task that asks the owner about it now, if one does.
+	Card string
+	// Rounds is how many cards it has had.
+	Rounds int
 }
 
 // Report is what is wrong, as far as the last look that succeeded saw.
@@ -214,8 +229,8 @@ func (s *Service) Report(ctx context.Context) (Report, error) {
 			return fmt.Errorf("read the last look: %w", err)
 		}
 		// Query reports its own failure through the rows it returns.
-		found, _ := tx.Query(ctx, `SELECT key, title, task, found_at, quiet FROM troubles
-			WHERE seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
+		found, _ := tx.Query(ctx, `SELECT key, title, task, found_at, quiet, card, rounds FROM troubles
+			WHERE handled = '' AND seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
 		if report.Cases, err = pgx.CollectRows(found, pgx.RowToStructByPos[Open]); err != nil {
 			return fmt.Errorf("read the cases: %w", err)
 		}
@@ -238,7 +253,8 @@ func (s *Service) ToTell(ctx context.Context) ([]string, error) {
 	}
 	var names []string
 	for _, c := range report.Cases {
-		if c.Quiet {
+		// A card tells of itself. The fixed alert is for a case that got none in time.
+		if c.Quiet || c.Rounds > 0 || s.Ask != nil && time.Since(c.FoundAt) < cardWait {
 			continue
 		}
 		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, c.Key, c.FoundAt.Unix()))

@@ -1,0 +1,466 @@
+//go:build integration
+
+package trouble_test
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/protobuf/types/known/anypb"
+
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/propose"
+	"github.com/davecarr1024/denden/internal/scheduler"
+	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	"github.com/davecarr1024/denden/internal/trouble"
+)
+
+// faulty is the scheduler with calls that fail on demand.
+type faulty struct {
+	taskv1connect.TaskServiceClient
+	get, submit, cancel error
+	unread              string // Get fails for this task alone.
+}
+
+func (f *faulty) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	if f.get != nil {
+		return nil, f.get
+	}
+	if r.Msg.Id == f.unread {
+		return nil, errors.New("broken")
+	}
+	return f.TaskServiceClient.Get(ctx, r)
+}
+
+func (f *faulty) Submit(ctx context.Context, r *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
+	if f.submit != nil {
+		return nil, f.submit
+	}
+	return f.TaskServiceClient.Submit(ctx, r)
+}
+
+func (f *faulty) Cancel(ctx context.Context, r *connect.Request[taskv1.CancelRequest]) (*connect.Response[taskv1.CancelResponse], error) {
+	if f.cancel != nil {
+		return nil, f.cancel
+	}
+	return f.TaskServiceClient.Cancel(ctx, r)
+}
+
+// den is a Den that has already looked once, so that what comes next is told.
+type den struct {
+	t     *testing.T
+	pool  *pgxpool.Pool
+	tasks *faulty
+	s     *trouble.Service
+	asked map[string]string // The wish of each request that a button started.
+}
+
+func newDen(t *testing.T) *den {
+	t.Helper()
+	pool := dbtest.New(t)
+	log := slog.New(slog.DiscardHandler)
+	d := &den{t: t, pool: pool, asked: map[string]string{}}
+	d.tasks = &faulty{TaskServiceClient: scheduler.NewService(pool, log, scheduler.Options{
+		Lease: time.Hour, MonthlyBudget: math.MaxInt64,
+		Human: func(name string) bool { return name == decision.Decide.Name },
+	})}
+	d.s = d.service(pool)
+	d.look()
+	return d
+}
+
+func (d *den) service(pool *pgxpool.Pool) *trouble.Service {
+	s := trouble.New(pool, d.tasks, running, slog.New(slog.DiscardHandler))
+	s.Settle = 0
+	s.Ask = func(_ context.Context, key, wish string) error {
+		if !propose.FromBox(key) {
+			return errors.New("not a key of the box")
+		}
+		d.asked[key] = wish
+		return nil
+	}
+	return s
+}
+
+func (d *den) look() {
+	d.t.Helper()
+	if err := d.s.Look(d.t.Context()); err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+// fail makes a request of the box, or of a comment, that ends with nothing.
+func (d *den) fail(key, wish, why string) {
+	d.t.Helper()
+	ctx := d.t.Context()
+	if err := propose.Ask(ctx, d.tasks, key, strings.Repeat("a", 40), wish); err != nil {
+		d.t.Fatal(err)
+	}
+	claimed, err := d.tasks.Claim(ctx, connect.NewRequest(&taskv1.ClaimRequest{Worker: "w", Offers: []*taskv1.Offer{{
+		Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, Implementation: "i", ImplementationVersion: "1",
+	}}}))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	_, err = d.tasks.Finish(ctx, connect.NewRequest(&taskv1.FinishRequest{Lease: claimed.Msg.Lease,
+		Result: &taskv1.FinishRequest_Failure{Failure: &taskv1.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: why}}}))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+// card returns the card of the only case, and what it shows.
+func (d *den) card() (string, *decisionv1.Brief) {
+	d.t.Helper()
+	cases := report(d.t, d.s).Cases
+	if len(cases) != 1 || cases[0].Card == "" {
+		d.t.Fatalf("no card: %v", cases)
+	}
+	got, err := d.tasks.TaskServiceClient.Get(d.t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: cases[0].Card}))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	asked := &decisionv1.DecideRequest{}
+	if err := got.Msg.Task.CompleteInput.UnmarshalTo(asked); err != nil {
+		d.t.Fatal(err)
+	}
+	if err := decision.Complete(asked.Brief); err != nil {
+		d.t.Fatal(err)
+	}
+	return cases[0].Card, asked.Brief
+}
+
+func (d *den) answer(id string, response *decisionv1.Response) {
+	d.t.Helper()
+	value, err := anypb.New(response)
+	if err == nil {
+		_, err = d.tasks.Answer(d.t.Context(), connect.NewRequest(&taskv1.AnswerRequest{
+			Id: id, By: "a person", ContractVersion: decision.Decide.Version, Value: value}))
+	}
+	if err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+func (d *den) exec(sql string, args ...any) {
+	d.t.Helper()
+	if _, err := d.pool.Exec(d.t.Context(), sql, args...); err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+func (d *den) told() []string {
+	d.t.Helper()
+	names, err := d.s.ToTell(d.t.Context())
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	return names
+}
+
+func optionKeys(b *decisionv1.Brief) string {
+	var all []string
+	for _, o := range b.Options {
+		all = append(all, o.Key)
+	}
+	return strings.Join(all, " ")
+}
+
+func TestAFailedRequestGetsACardAndItsButtonsAct(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		response *decisionv1.Response
+		asked    []string
+	}{
+		{"try again", &decisionv1.Response{Choice: "again"}, []string{"Make the ring quieter."}},
+		{"fix", &decisionv1.Response{Choice: "fix", Text: "soon"}, []string{"needs a repair", "it **broke**"[5:9], "The owner adds: soon"}},
+		{"not a problem", &decisionv1.Response{Choice: "no"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			d := newDen(t)
+			d.fail(propose.NewWishKey(), "Make the ring quieter.", "it **broke** `here`")
+			d.look()
+			id, brief := d.card()
+			if optionKeys(brief) != "again fix no" || !strings.Contains(brief.Summary, "Make the ring quieter.") ||
+				brief.Sections[0].Text != "it broke here" || len(d.told()) != 0 {
+				t.Fatal(brief, d.told())
+			}
+			d.look() // An open card stays.
+			if again, _ := d.card(); again != id {
+				t.Fatal(again)
+			}
+			d.answer(id, c.response)
+			d.look()
+			d.look()
+			if got := report(t, d.s).Cases; len(got) != 0 || len(d.asked) != min(1, len(c.asked)) {
+				t.Fatal(got, d.asked)
+			}
+			for _, wish := range d.asked {
+				for _, part := range c.asked {
+					if !strings.Contains(wish, part) {
+						t.Errorf("%q lacks %q", wish, part)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestACardThatIsPutOffOrAskedAbout(t *testing.T) {
+	d := newDen(t)
+	d.fail(propose.NewWishKey(), "A wish.", strings.Repeat("é", 5000))
+	d.look()
+	first, _ := d.card()
+	d.answer(first, &decisionv1.Response{TellMore: true})
+	d.look()
+	second, brief := d.card()
+	if second == first || brief.Reply == "" || len(brief.Sections[0].Text) > 4000 {
+		t.Fatal(second, brief.Reply)
+	}
+	d.answer(second, &decisionv1.Response{Defer: true})
+	d.look()
+	d.look()
+	// It stays listed without a card, and the phone is not told again.
+	if got := report(t, d.s).Cases; len(got) != 1 || got[0].Card != "" || len(d.told()) != 0 {
+		t.Fatal(got, d.told())
+	}
+}
+
+func TestACaseWithoutACardIsStillToldInTime(t *testing.T) {
+	d := newDen(t)
+	d.s.Settle = time.Hour // A server that has just started asks nothing by itself.
+	d.fail(propose.NewWishKey(), "A wish.", "broke")
+	d.look()
+	if got := report(t, d.s).Cases; len(got) != 1 || got[0].Card != "" || len(d.told()) != 0 {
+		t.Fatal(got, d.told())
+	}
+	d.exec("UPDATE troubles SET found_at = found_at - interval '6 minutes'")
+	if got := d.told(); len(got) != 1 {
+		t.Fatal(got)
+	}
+}
+
+func tap(t *testing.T, s *trouble.Service, site, key string) int {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodPost, trouble.CardPath, strings.NewReader(url.Values{"key": {key}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Sec-Fetch-Site", site)
+	got := httptest.NewRecorder()
+	s.CardHandler().ServeHTTP(got, r)
+	return got.Code
+}
+
+func TestACaseThatIsOnlyListedGetsACardWhenAsked(t *testing.T) {
+	d := newDen(t)
+	d.fail("ask-1", "Review this.", "too large")
+	d.look()
+	got := report(t, d.s).Cases
+	if len(got) != 1 || got[0].Card != "" || len(d.asked) != 0 {
+		t.Fatal(got)
+	}
+	key := got[0].Key
+	if code := tap(t, d.s, "cross-site", key); code != http.StatusForbidden {
+		t.Error(code)
+	}
+	if code := tap(t, d.s, "same-origin", "gone"); code != http.StatusNotFound {
+		t.Error(code)
+	}
+	d.tasks.submit = errors.New("broken")
+	if code := tap(t, d.s, "same-origin", key); code != http.StatusServiceUnavailable {
+		t.Error(code)
+	}
+	d.tasks.submit = nil
+	for range 2 {
+		if code := tap(t, d.s, "same-origin", key); code != http.StatusSeeOther {
+			t.Error(code)
+		}
+	}
+	// It was not asked in the box, so there is nothing to try again as it was.
+	id, brief := d.card()
+	if optionKeys(brief) != "fix no" {
+		t.Fatal(brief)
+	}
+	d.answer(id, &decisionv1.Response{Text: "what is this?"})
+	d.look()
+	if again, _ := d.card(); again == id {
+		t.Fatal(again)
+	}
+}
+
+func TestARequestIsStartedOnceUnderItsName(t *testing.T) {
+	d := newDen(t)
+	ask := func(commit, wish string) error {
+		return propose.Asker(d.tasks, strings.Repeat(commit, 40))(t.Context(), "wish-"+strings.Repeat("a", 26), wish)
+	}
+	if err := ask("a", "A wish."); err != nil {
+		t.Fatal(err)
+	}
+	// A later version of the server asks at its own commit, for the same request.
+	if err := ask("b", "A wish."); err != nil {
+		t.Fatal(err)
+	}
+	if err := ask("b", "Another wish."); err == nil {
+		t.Fatal("one name took two wishes")
+	}
+}
+
+func TestACardShowsWhatTheLastAttemptSaid(t *testing.T) {
+	d := newDen(t)
+	wish := propose.NewWishKey()
+	if err := propose.Ask(t.Context(), d.tasks, wish, strings.Repeat("a", 40), "A wish."); err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := d.tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{Worker: "w", Offers: []*taskv1.Offer{{
+		Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, Implementation: "i", ImplementationVersion: "1",
+	}}}))
+	if err == nil {
+		_, err = d.tasks.Finish(t.Context(), connect.NewRequest(&taskv1.FinishRequest{Lease: claimed.Msg.Lease,
+			Result: &taskv1.FinishRequest_RetryBecause{RetryBecause: "the `model` stopped"}}))
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
+		SELECT 'twice|x', 'Title', $1, now(), at, true FROM trouble_looks`, wish)
+	tap(t, d.s, "same-origin", "twice|x")
+	if _, brief := d.card(); brief.Sections[0].Text != "the model stopped" {
+		t.Fatal(brief.Sections[0].Text)
+	}
+}
+
+func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
+	d := newDen(t)
+	wish := propose.NewWishKey()
+	d.fail(wish, "A wish.", "broke")
+	d.look()
+	d.exec("DELETE FROM troubles")
+	for key, want := range map[string]string{
+		"stuck|month":        "fix no",
+		"stuck|cap|" + wish:  "again no",
+		"stuck|untaken|x":    "fix no",
+		"stuck|wait|a login": "fix no",
+		"twice|broke":        "fix no",
+	} {
+		d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
+			SELECT $1, 'Title', $2, now(), at, true FROM trouble_looks`, key, wish)
+		if code := tap(t, d.s, "same-origin", key); code != http.StatusSeeOther {
+			t.Fatal(key, code)
+		}
+		var id string
+		if err := d.pool.QueryRow(t.Context(), "SELECT card FROM troubles WHERE key = $1", key).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		got, err := d.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		asked := &decisionv1.DecideRequest{}
+		if err := got.Msg.Task.CompleteInput.UnmarshalTo(asked); err != nil || optionKeys(asked.Brief) != want {
+			t.Error(key, optionKeys(asked.Brief), err)
+		}
+		d.exec("DELETE FROM troubles")
+	}
+}
+
+func TestTheCardOfATroubleThatWentAwayIsWithdrawn(t *testing.T) {
+	d := newDen(t)
+	d.fail("ask-1", "Review this.", "too large")
+	d.look()
+	key := report(t, d.s).Cases[0].Key
+	tap(t, d.s, "same-origin", key)
+	id, _ := d.card()
+	state := func() taskv1.State {
+		got, err := d.tasks.TaskServiceClient.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.Msg.Task.State
+	}
+	// The same card under a case that no look finds any more.
+	d.exec("UPDATE troubles SET key = 'gone', seen_at = seen_at - interval '1 hour'")
+	d.s.Settle = time.Hour
+	d.look()
+	if state() != taskv1.State_STATE_READY {
+		t.Fatal("a server that has just started withdrew it")
+	}
+	d.s.Settle = 0
+	d.tasks.cancel = errors.New("broken")
+	d.look()
+	d.tasks.cancel = nil
+	d.look()
+	if state() != taskv1.State_STATE_CANCELLED {
+		t.Fatal(state())
+	}
+	// A card that somebody cancelled is let go of.
+	d.exec("UPDATE troubles SET card = $1, seen_at = now() WHERE key = 'gone'", id)
+	d.look()
+	var card string
+	if err := d.pool.QueryRow(t.Context(), "SELECT card FROM troubles WHERE key = 'gone'").Scan(&card); err == nil && card != "" {
+		t.Fatal(card)
+	}
+}
+
+func TestACardThatFailsStopsNothing(t *testing.T) {
+	d := newDen(t)
+	wish := propose.NewWishKey()
+	d.fail(wish, "A wish.", "broke")
+	broken := errors.New("broken")
+	// The card cannot be asked for, and the look succeeds all the same.
+	d.tasks.submit = broken
+	d.look()
+	d.tasks.submit, d.tasks.unread = nil, wish
+	d.look() // Nor can what it is about be read.
+	d.tasks.unread = ""
+	broke := func(text string) { // Each of these fails inside a look or a tap.
+		s := d.service(dbtest.Breaking(t, d.pool, text))
+		if err := s.Look(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	broke("SELECT key, title, task")
+	broke("SET card")
+	d.look() // What was asked and not noted is noted.
+	d.card()
+	d.tasks.get = broken
+	d.look()
+	// The card of a case that gets no look at what it is about.
+	d.exec("UPDATE troubles SET card = '', rounds = 0")
+	d.look()
+	d.tasks.get = nil
+	// Nor can what it is about be read, for a card or for an answer.
+	d.tasks.unread = wish
+	d.look()
+	d.tasks.unread = ""
+	d.look()
+	id, _ := d.card()
+	d.answer(id, &decisionv1.Response{Choice: "fix"})
+	d.tasks.unread = wish
+	d.look()
+	d.tasks.unread = ""
+	d.s.Ask = func(context.Context, string, string) error { return broken }
+	d.look()
+	if got := report(t, d.s).Cases; len(got) != 1 {
+		t.Fatal("an answer that could not be acted on was lost", got)
+	}
+	if code := tap(t, d.service(dbtest.Breaking(t, d.pool, "SET handled")), "same-origin", "ended|"+wish); code != http.StatusSeeOther {
+		t.Error("an open card", code)
+	}
+	d.exec("UPDATE troubles SET card = ''")
+	if code := tap(t, d.service(dbtest.Breaking(t, d.pool, "SET handled")), "same-origin", "ended|"+wish); code != http.StatusServiceUnavailable {
+		t.Error(code)
+	}
+}

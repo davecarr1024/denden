@@ -52,6 +52,25 @@ const BoxTemplate = `{{define "request-box"}}
 </form>
 {{end}}`
 
+// Ask starts a request as the box does, for the same most, under a key in the form
+// that NewWishKey makes. Asking again with the same key and wish starts nothing new.
+func Ask(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, commit, wish string) error {
+	_, err := work.Submit(ctx, work.Client{Tasks: tasks, CapMicrodollars: wishCap}, key, Propose,
+		&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish})
+	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
+		// It was started by an earlier version of this server, at its own commit.
+		if same, _ := wished(ctx, tasks, key, wish); same {
+			return nil
+		}
+	}
+	return err
+}
+
+// Asker is Ask for a server built from one commit.
+func Asker(tasks taskv1connect.TaskServiceClient, commit string) func(context.Context, string, string) error {
+	return func(ctx context.Context, key, wish string) error { return Ask(ctx, tasks, key, commit, wish) }
+}
+
 // wished reports whether the task of a key asks for a proposal about this wish for this
 // project, at whatever commit. A failed lookup leaves that question open.
 func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wish string) (bool, error) {
