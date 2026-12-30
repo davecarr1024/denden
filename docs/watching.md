@@ -137,6 +137,15 @@ failed requests are in the list of changes only.
   what the list reads for their time and cost. Others stand under *Without a day*. Only
   requests among the 200 that changed last are read, and work that a session did outside
   Den's records is missing. Landing on `main` is no verified deployment.
+- **Weekly pace.** Below the days, the last eight weeks, Monday to Sunday in UTC, the newest
+  first, count the same changes: landed by Denden, and left for a person to land. A change
+  with no day of landing counts in the week its request ended, if that is among the ten that
+  ended last. Otherwise it counts in no week, and the page says how many do.
+  - A week is **incomplete** if requests other than those ten may have ended in it.
+  - **Tokens,** input plus output, are what the model attempts of those ten requests used
+    together, of any project, with the number of requests that had such attempts. *At least*
+    means that a count is missing, and *not known* that nothing was counted. A count of zero
+    is taken as missing.
 
 ## Phone Alerts
 

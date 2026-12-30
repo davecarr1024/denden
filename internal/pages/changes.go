@@ -60,11 +60,18 @@ type changeRow struct {
 	// title and landedAt are read only of the requests that ended last.
 	title    string
 	landedAt time.Time
+	// measured says that the request was read in detail, which also gives when
+	// it ended, when any of its tasks last changed state, and the tokens that
+	// it used.
+	measured       bool
+	ended, changed time.Time
+	tokens         tokenUse
 }
 
 type changeTable struct {
 	Goals    goalReading
 	Improved improvements
+	Weekly   weeklyPace
 	Rows     []changeRow
 	More     bool
 }
@@ -98,6 +105,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	}
 	content.Goals = p.goals(ctx)
 	content.Improved = improvedBy(content.Rows)
+	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 
@@ -135,9 +143,16 @@ func (p pages) measure(ctx context.Context, row *changeRow) error {
 		if change.Task == root.Id && task.Final(change.To) {
 			ended = change.At
 		}
+		if at := change.At.AsTime(); at.After(row.changed) {
+			row.changed = at
+		}
 	}
 	row.Took, row.Cost = span(root.SubmittedAt, ended), used
 	row.title, row.landedAt = landingOf(row.developed, tasks, history.Msg.Transitions)
+	row.measured, row.tokens = true, tokensOf(whole.Attempts)
+	if ended != nil {
+		row.ended = ended.AsTime()
+	}
 	return nil
 }
 

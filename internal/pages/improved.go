@@ -18,6 +18,8 @@ type improvement struct {
 	// Den does not record whether the person did.
 	Landed bool
 	at     time.Time
+	// ended is when its request ended, if that was read.
+	ended time.Time
 }
 
 type improvedDay struct {
@@ -39,15 +41,27 @@ func improvedBy(rows []changeRow) improvements {
 		if n <= 0 || !strings.EqualFold(row.repository, project.Repository) {
 			continue
 		}
-		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt}
+		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt, ended: row.ended}
 		first := pulls[n]
 		if first == nil {
 			pulls[n], found = &one, append(found, &one)
 			continue
 		}
-		if one.Landed && !first.Landed || !one.at.IsZero() && (first.at.IsZero() || one.at.Before(first.at)) {
+		// The end counts only of a request with the outcome that is counted.
+		if one.Landed != first.Landed {
+			if one.Landed {
+				*first = one
+			}
+			continue
+		}
+		ended := first.ended
+		if ended.IsZero() || !one.ended.IsZero() && one.ended.Before(ended) {
+			ended = one.ended
+		}
+		if !one.at.IsZero() && (first.at.IsZero() || one.at.Before(first.at)) {
 			*first = one
 		}
+		first.ended = ended
 	}
 	slices.SortStableFunc(found, func(a, b *improvement) int { return b.at.Compare(a.at) })
 	made := improvements{}
