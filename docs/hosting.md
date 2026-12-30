@@ -58,9 +58,13 @@ neither Den's server nor GitHub holds a key to your network. To use them:
 
 1. In Tailscale's admin console, check under **Users** that you are the Owner. Copy what is
    under **Access controls** into a file of your own, because that is the way back.
-2. Paste the rules over it and save. If Tailscale refuses them, nothing has changed.
+2. Paste the rules over it and save. If Tailscale refuses them, nothing has changed. Saving
+   can end an open SSH session, so do it while none matters.
 3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
    your copy back. The console does not run in your network, so it stays within reach.
+
+Until Den's machine carries the tag `tag:den`, it counts as one of your own devices, and the
+rules let it reach the others.
 
 ## Let Den Write Changes
 
