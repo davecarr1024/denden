@@ -1279,7 +1279,8 @@ three dashes ends the text, so that a signature can follow.
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
 that an App makes under its own account. One that an App makes for the owner counts as the
-owner's, which is how a session asks. Nothing else on GitHub gives Denden work. A cap can
+owner's, which is how a session asks. Nothing else on GitHub gives Denden work, but for
+[the plan itself](#choosing-what-comes-next). A cap can
 be at most 15 dollars, and the [monthly budget](#tasks-execution-rules) and the ceiling of a
 plan hold as for every request.
 
@@ -1344,13 +1345,14 @@ is not held up by something that starts just before it. A proposal that waits do
 a change that waits for the owner's answer does. Then it asks for a choice, at most once in an hour:
 
 1. **Record.** The publisher gives the choice what became of the last 25 changes, and the titles
-   of the open pull requests. Of what came from a request in the box, that is only the title,
-   because the choice becomes public. If three changes that Denden chose wait for a person, it
+   of the open pull requests from this repository. A stranger's would let them steer the choice.
+   The choice becomes public, so of a request that was not, such as one from the box, it is told
+   the title once there is a pull request, and otherwise only that it failed. If three changes that Denden chose wait for a person, it
    asks for nothing.
 2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on which
-   work failed twice.
+   work failed twice among those changes.
 3. **Word.** A model words the request, with the documents that say how things are built. A title
    that an earlier request had is refused.
 
