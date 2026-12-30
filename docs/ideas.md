@@ -150,6 +150,11 @@ of event for the desk that starts work, and needs no desk of its own.
 - **Retrospectives write the rules.** Each proposes one for a problem that could have been seen
   earlier. The rule is first tried on past records, to see that it would have fired, and how
   often wrongly.
+- **One loop for every signal:** notice it, act if a safe answer is known, check whether that helped, and
+  tell a person only if it did not, with what was tried. Quick signals go to the scheduler: a plan that
+  runs low changes the choice for the next task. Patterns go to the planner, which may start work. There
+  is one attempt at a time for each kind of signal, with a small budget, and it never loosens its own
+  limits. The same signal coming back goes to a person.
 - **It has to help.** The request names the number that it should move, and that is measured after
   the release. A rule whose requests do not help is reported, and not repeated.
 - **What Denden records already comes first.** A server for metrics needs a reason of its own.

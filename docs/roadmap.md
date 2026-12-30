@@ -1,8 +1,7 @@
 # Roadmap
 
-**V2 is open.** Start with [one writer that needs more material](#claude-and-codex-are-interchangeable).
-The [order](#the-order) sets priorities across milestones 0 to 3 and the
-parts of 4 and 5 already under way. V1 is done. The [design](design.md)
+**V2 is open.** [What comes first](standing.md#what-comes-first) says what to work on now, and
+[the order](#the-order) what the whole list is. V1 is done. The [design](design.md)
 says what runs. The [proposal](v2.md) explains how the planned parts fit.
 Treat unmarked work as planned. Revisit the mechanisms at each retrospective.
 
@@ -493,7 +492,7 @@ another with no step by hand, and show the list:
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) was brought forward and landed |
 | [Repeatable loop](#a-repeatable-development-loop) | Rows 1 and 2 of [the order](#the-order), milestone 4, and safe recovery | Open |
-| [Bootstrapped](#days-without-a-session) | Repeatable loop, protected delivery from 5, required backups, and seven days without a session | Open |
+| [Bootstrapped](#days-without-a-session) | The mark there: seven days without a session, with at least five releases and what is said there about them | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 **Cost matters throughout.** Extend the [attempt record](v2.md#learning-which-offer-to-take)

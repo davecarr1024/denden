@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 17:43 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 17:44 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -57,7 +57,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
-| 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December |  | An alert starts a request that finds the cause |
+| 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | A warning when a plan is on its way to run out | An alert starts a request that finds the cause |
 | 5. Updates | A secret for each kind of worker | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
@@ -108,8 +108,8 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 ## What Waits For Me
 
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
-- **Two suggestions** that are not built until I say yes: the sessions leave the last fifth of
-  Claude's plan to Denden, and an alert comes when a plan is on its way to run out.
+- **A suggestion** that is not built until I say yes: the sessions leave the last fifth of Claude's plan
+  to Denden.
 - **Questions that hold nothing up:** which promise of Denden's matters most to me; which number
   should be the first to start work by itself (suggested: how often a request needs a second try);
   whether finished parts of a large request fold together in the world (suggested: yes); whether
