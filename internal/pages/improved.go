@@ -18,6 +18,8 @@ type improvement struct {
 	// Den does not record whether the person did.
 	Landed bool
 	at     time.Time
+	// ended is when its request ended, if that was read.
+	ended time.Time
 }
 
 type improvedDay struct {
@@ -28,6 +30,8 @@ type improvedDay struct {
 type improvements struct {
 	Days    []improvedDay
 	Undated []improvement
+	// all holds each change once, with a day or without.
+	all []*improvement
 }
 
 // improvedBy uses only what was already read for the list of changes.
@@ -39,18 +43,23 @@ func improvedBy(rows []changeRow) improvements {
 		if n <= 0 || !strings.EqualFold(row.repository, project.Repository) {
 			continue
 		}
-		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt}
+		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt, ended: row.ended}
 		first := pulls[n]
 		if first == nil {
 			pulls[n], found = &one, append(found, &one)
 			continue
 		}
+		ended := first.ended
+		if ended.IsZero() || !one.ended.IsZero() && one.ended.Before(ended) {
+			ended = one.ended
+		}
 		if one.Landed && !first.Landed || !one.at.IsZero() && (first.at.IsZero() || one.at.Before(first.at)) {
 			*first = one
 		}
+		first.ended = ended
 	}
 	slices.SortStableFunc(found, func(a, b *improvement) int { return b.at.Compare(a.at) })
-	made := improvements{}
+	made := improvements{all: found}
 	for _, one := range found {
 		if one.at.IsZero() {
 			made.Undated = append(made.Undated, *one)
