@@ -121,7 +121,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | --- | --- | --- |
 | Choosing the next work, row 6 | A session | Its first piece runs |
 | Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
-| Repairs that Denden starts itself, among them a writer that touches the test harness or a file that its request does not name; and a check after each release that a change really works | A session, first piece in #280 | They run |
+| Repairs that Denden starts itself, among them a writer that touches the test harness or a file that its request does not name; and a check after each release that a change really works. What to look at on Den, what should be seen and how long to wait is fixed when the change is worded, or that it can't be checked. So this waits until the planner, #283, has finished a few changes | A session, first piece in #280 | They run |
 | Looking at pictures of pages | A session | Codex has room again |
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
