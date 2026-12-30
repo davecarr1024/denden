@@ -55,8 +55,7 @@ proves none of this.
    task for anything still unresolved. Test by changing a rule, restarting
    between steps, then trying the same update again.
 
-Move authority one subject at a time. Until an approved transition, keep
-reviewed files authoritative for file-backed rules. Rules and settings are
-[state of the project](v2.md#who-owns-what) and stay with those files. Keep private
+Move authority one subject at a time. Rules and settings do not move: they are
+[state of the project](v2.md#who-owns-what), and their reviewed files on `main` stay the source. Keep private
 records scoped to the project and out of public review material. Secrets
 remain in their dedicated stores.
