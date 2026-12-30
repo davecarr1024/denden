@@ -1,6 +1,7 @@
 package develop_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -9,7 +10,27 @@ import (
 	"github.com/davecarr1024/denden/internal/workspace"
 )
 
-func TestBothPromptsNameTheGuardedFolders(t *testing.T) {
+// closedFolder is where no request can have a file written.
+const closedFolder = "internal/testkit/"
+
+// What the prompts say of closedFolder has to stay true.
+func TestNothingInTheClosedFolderMayBeWritten(t *testing.T) {
+	t.Parallel()
+	for _, change := range []workspace.Changed{
+		{Path: closedFolder + "eventually/another.go", Added: true},
+		{Path: closedFolder + "eventually/eventually.go"},
+	} {
+		for _, named := range [][]string{nil, {change.Path}} {
+			err := workspace.Allowed(named)(change)
+			var refusal *workspace.Refusal
+			if !errors.As(err, &refusal) {
+				t.Errorf("%s, with %v named: %v, want a refusal", change.Path, named, err)
+			}
+		}
+	}
+}
+
+func TestBothPromptsNameTheGuardedAndClosedFolders(t *testing.T) {
 	t.Parallel()
 	root, base, head := repository(t)
 	w := func(e *editor) develop.Writer { return develop.Writer{Editor: e, LocalRepositories: root} }
@@ -37,7 +58,7 @@ func TestBothPromptsNameTheGuardedFolders(t *testing.T) {
 		if !found {
 			t.Fatalf("the %s question has no JSON:\n%s", name, question)
 		}
-		for _, folder := range folders {
+		for _, folder := range append(folders, closedFolder) {
 			if !strings.Contains(prompt, folder) {
 				t.Errorf("the %s prompt does not name %s:\n%s", name, folder, prompt)
 			}
