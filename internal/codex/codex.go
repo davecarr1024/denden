@@ -288,10 +288,11 @@ var usageLimit = regexp.MustCompile(`(?i)usage limit|\b429 Too Many Requests\b`)
 func refused(why string) error {
 	switch {
 	case noLogin.MatchString(why):
-		// Trying again cannot help, but another worker may be logged in.
-		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Codex login works"}
+		// Trying again cannot help, but another worker may be logged in, and
+		// another plan need not wait.
+		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Codex login works", Unavailable: true}
 	case usageLimit.MatchString(why):
-		return &work.Postponement{Delay: limitDelay, WaitingFor: "the Codex usage limit to reset"}
+		return &work.Postponement{Delay: limitDelay, WaitingFor: "the Codex usage limit to reset", Unavailable: true}
 	}
 	return nil
 }

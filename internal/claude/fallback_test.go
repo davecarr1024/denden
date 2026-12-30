@@ -29,8 +29,8 @@ func TestOnlyAConfirmedPlanRefusalAllowsAnotherWriter(t *testing.T) {
 			cli, _ := program(t, "cat >/dev/null; echo '"+c.events+"'; echo '"+c.result+"'; exit 1")
 			_, err := cli.Edit(t.Context(), "?", "{}", in(t.TempDir()))
 			var delay *work.Postponement
-			if !errors.As(err, &delay) || delay.QuotaLimited != c.fallback {
-				t.Fatalf("got %#v, want quota refusal %v", err, c.fallback)
+			if !errors.As(err, &delay) || delay.QuotaLimited != c.fallback || !delay.Unavailable {
+				t.Fatalf("got %#v, want verified quota refusal %v, and no other plan held", err, c.fallback)
 			}
 		})
 	}

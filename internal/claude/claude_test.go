@@ -181,6 +181,10 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			}
 			var postponement *work.Postponement
 			var failure *work.Failure
+			// Without a login, another plan need not wait.
+			if strings.Contains(test.want, "login") && errors.As(err, &postponement) && !postponement.Unavailable {
+				t.Error("the other plan would wait for this login")
+			}
 			_, wantPostponement := test.kind.(**work.Postponement)
 			_, wantFailure := test.kind.(**work.Failure)
 			if wantPostponement && (usage == nil || usage.Microdollars != 0) {
