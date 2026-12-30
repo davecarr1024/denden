@@ -172,6 +172,9 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case errors.Is(err, errNameless):
+		http.Error(w, "Den does not know who you are, and a start needs that and the owner's passkey. Open Den at its address in the private network, from a device where you are signed in.", http.StatusForbidden)
+		return
 	case errors.Is(err, errUnsigned):
 		h.log.WarnContext(r.Context(), "stop: a start was refused", "error", err)
 		http.Error(w, "Only the owner's passkey starts Denden again. Load the page again, and use it there.", http.StatusForbidden)
@@ -191,8 +194,14 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 // errUnsigned means that a start did not come with the owner's signature for this stop.
 var errUnsigned = errors.New("no signature of the owner for this stop")
 
-// start starts Denden if the owner signed that for the stop that holds now.
+// errNameless means that a start came from nobody who may do what is for people.
+var errNameless = errors.New("a start needs a person")
+
+// start starts Denden if a person sends it, and the owner signed that for the stop that holds now.
 func (h handler) start(r *http.Request) error {
+	if _, acts := authority.Person(r.Context()); !acts {
+		return errNameless
+	}
 	now, err := h.control.Stopping(r.Context())
 	if err != nil {
 		return err

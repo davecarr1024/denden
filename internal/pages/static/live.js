@@ -331,7 +331,6 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) hidings++;
   refresh();
 });
-localize();
 forgetDecided(document);
 restore();
 forgetTaken(); // Before the text is put back.

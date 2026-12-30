@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
@@ -31,7 +32,7 @@ func TestTheOwnerStartsWithAPasskeyInABrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux.Handle(stop.Path, stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", logs.Logger()))
+	mux.Handle(stop.Path, authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", logs.Logger())))
 
 	tab.Follow(`a[href="/stop"]`)
 	tab.Follow(`[value="stop"]`) // No passkey is asked for.

@@ -1,4 +1,5 @@
-// Shows each time of a page as the clock of whoever reads it does.
+// Shows each time of a page as the clock of whoever reads it does. It comes after live.js,
+// which first keeps the page as the server wrote it, to compare later readings with.
 "use strict";
 
 function localize() {
