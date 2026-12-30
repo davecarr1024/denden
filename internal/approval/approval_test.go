@@ -90,7 +90,7 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 	floor := map[approval.Step][]string{
 		approval.Owner: {".denden/", "docs/decisions.md", "internal/approval/"},
 		approval.Person: {
-			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js",
+			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
 			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
 			"internal/model/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",

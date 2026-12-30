@@ -28,6 +28,7 @@ var owners = map[string]string{
 	"transitions":        "scheduler",
 	"implementations":    "scheduler",
 	"stop":               "scheduler",
+	"stop_changes":       "scheduler",
 	"plan_readings":      "plans",
 	"push_key":           "push",
 	"push_subscriptions": "push",

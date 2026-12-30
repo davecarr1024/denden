@@ -7,8 +7,8 @@
 # fixed port and an image of its own, and starts it again with the machine.
 
 x-database-url: &database-url
-  # The password is for local development only. The database is not published
-  # outside this project's network.
+  # The password is the same everywhere, so what guards the database is its network, which
+  # only the server and the migration join.
   DENDEN_DATABASE_URL: postgres://denden:development-only@postgres:5432/denden?sslmode=disable
 
 # What the server's workers show it. Only they may claim and finish tasks, for example.
@@ -25,6 +25,7 @@ services:
       POSTGRES_USER: denden
       POSTGRES_PASSWORD: development-only
       POSTGRES_DB: denden
+    networks: [database]
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -43,6 +44,7 @@ services:
     pull_policy: never
     command: ["migrate"]
     environment: *database-url
+    networks: [database]
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,6 +78,8 @@ services:
       DENDEN_MONTHLY_BUDGET: ${DENDEN_MONTHLY_BUDGET:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
+    # Workers reach it by the default network.
+    networks: [default, database]
     ports:
       - "127.0.0.1:${DENDEN_PORT:-}:8080"
     depends_on:
@@ -240,6 +244,11 @@ services:
         condition: service_healthy
     # It finishes the question that it asked. Its server has to run until then.
     stop_grace_period: 12m
+
+networks:
+  # Without a way out, or to it from a worker.
+  database:
+    internal: true
 
 volumes:
   postgres-data:

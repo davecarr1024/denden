@@ -3,6 +3,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/davecarr1024/denden"
 	// The server can check only values and contracts whose types it was built
 	// with.
 	_ "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -28,6 +30,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
@@ -73,6 +76,7 @@ commands:
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
+  start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
 
 commands for people:
@@ -127,6 +131,7 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"migrate":         migrate,
 		"healthcheck":     healthcheck,
 		"preflight":       preflight,
+		"start":           startAgain,
 	}
 	// It reads no settings, so it works where nothing is set up.
 	if len(args) == 1 && args[0] == "version" {
@@ -254,7 +259,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		server.Handle(push.Path, alerts.Handler())
 	}
 	// Apart from the pages, which Denden may change by itself.
-	stopping := stop.Handler(tasks, log)
+	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
@@ -523,6 +528,46 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 	}
 	log.InfoContext(ctx, "schema is up to date")
 	return nil
+}
+
+// owner is who may start Denden from a page. The key is from the commit that this program
+// was built from, so nobody changes it while it runs.
+func owner() stop.Owner {
+	standards, _ := approval.Parse(denden.Project) // Of no standards, which a test excludes, no key.
+	return stop.Owner{Origin: standards.Owner.Origin, Keys: standards.Owner.Keys}
+}
+
+// onItsMachine is how the person who runs the server starts it without a passkey.
+func onItsMachine(cfg config.Config) string {
+	if cfg.Instance == "" {
+		return cfg.Command + " start"
+	}
+	return "scripts/den.sh start-again"
+}
+
+// startAgain is for the person who runs the server and has lost the passkey. It needs the
+// database's address, which no worker is given.
+func startAgain(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	tasks := scheduler.NewService(pool, log, scheduler.Options{})
+	now, err := tasks.Stopping(ctx)
+	if err != nil {
+		return err
+	}
+	if !now.Stopped {
+		log.InfoContext(ctx, "Denden is not stopped")
+		return nil
+	}
+	// If someone stops it at this moment, that holds, and this fails and says so.
+	return tasks.Start(ctx, now.Number, cmp.Or(getenv(config.Person), "someone")+", on Den's machine")
 }
 
 // preflight fails if some unfinished task needs a version of a contract that this

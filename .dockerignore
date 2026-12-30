@@ -3,6 +3,8 @@
 *
 !go.mod
 !go.sum
+!project.go
+!.denden/project.json
 !cmd
 !gen
 !internal
