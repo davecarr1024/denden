@@ -93,10 +93,15 @@ const hexWidth = size => Math.max(18, Math.round(size.shape * .6));
 // The room that a shape takes. One that showed reuse has its mark beside it.
 function footprint(point, level) {
   const size = sizes[level];
-  const named = level < last || point.look === "lit" || point.look === "asks";
-  let width = named ? size.width : size.shape + 4;
+  const asks = point.look === "asks";
+  const named = level < last || point.look === "lit" || asks;
+  // A question is larger than any other shape, and has room for its ring.
+  const shape = asks ? Math.round(size.shape * 1.35) : size.shape;
+  const ring = asks ? 6 : 0;
+  let width = named ? Math.max(size.width, shape + 2 * ring) : shape + 4;
   if (point.reused) width = Math.max(width, size.shape * 1.5 + hexWidth(size));
-  return {named, width, height: named ? size.height : size.shape + 4, item: !!point.item};
+  const height = (named ? size.height + shape - size.shape : shape + 4) + 2 * ring;
+  return {named, shape, ring, width, height, item: !!point.item};
 }
 
 // The tasks of a request, around its middle. Each takes the free place that is
@@ -217,7 +222,7 @@ function arrange(regions, width, height) {
   // Which shapes are named matters only where not all of them are. The order of
   // the requests does not: one that ends is read after those that have not.
   const key = level => JSON.stringify([width, height, regions.map(({root, own}) => [root, own.map(point =>
-    [point.task, level === last && footprint(point, level)])]).sort(([a], [b]) => a < b ? -1 : 1)]);
+    [point.task, point.look === "asks", level === last && footprint(point, level)])]).sort(([a], [b]) => a < b ? -1 : 1)]);
   if (arranged && key(arranged.level) === arranged.key) return arranged;
   const same = arranged?.width === width && arranged.height === height;
   const wanted = new Map([...arranged?.centres ?? []].map(([root, {x, y}]) =>
@@ -228,7 +233,12 @@ function arrange(regions, width, height) {
       return sum + box.width * box.height;
     }, 0);
     if (level < last && area > width * height) continue;
-    const kept = arranged?.level === level;
+    // Places made for a width or height that differs by more than a quarter, such
+    // as before a phone was turned, are not kept: a new arrangement fits better.
+    // Small changes are measured from the room in which the places were made.
+    const near = (now, then) => Math.abs(now - then) <= then / 4;
+    const kept = arranged?.level === level && near(width, arranged.basis.width) && near(height, arranged.basis.height);
+    const basis = kept ? arranged.basis : {width, height};
     const clusters = regions.map(({root, own}) =>
       ({root, ...cluster(own, level, width / 2 - gap, kept ? arranged.clusters.get(root) ?? new Map() : new Map())}));
     if (level < last && clusters.some(made => !made.round)) continue;
@@ -255,7 +265,7 @@ function arrange(regions, width, height) {
       }
     }
     const tall = Math.ceil(Math.max(height, ...clusters.map(made => centres.get(made.root).y + made.ry)));
-    arranged = {key: key(level), width, height, tall, level, centres,
+    arranged = {key: key(level), width, height, basis, tall, level, centres,
       clusters: new Map(clusters.map(made => [made.root, made.spots])),
       radii: new Map(clusters.map(made => [made.root, made]))};
     return arranged;
@@ -365,8 +375,9 @@ function place() {
     const {rx, ry} = made;
     for (const point of own) {
       const spot = plan.clusters.get(root).get(point.task);
-      Object.assign(point, {radius: size.shape / 2, x: Math.round(centre.x + spot.x),
-        y: Math.round(centre.y + spot.y - (spot.height - size.shape) / 2)});
+      Object.assign(point, {radius: spot.shape / 2, x: Math.round(centre.x + spot.x),
+        y: Math.round(centre.y + spot.y - spot.height / 2 + spot.ring + spot.shape / 2)});
+      point.node.style.setProperty("--shape", spot.shape + "px");
       point.node.classList.toggle("nameless", !spot.named);
       put(before, point.node, point.task, point.x, point.y);
     }
@@ -589,7 +600,8 @@ function draw(live) {
     const held = chosen?.look === "asks" ? heldUp(facts, selected) : new Set();
     for (const point of points.values()) {
       const current = point.task === selected;
-      point.node.querySelector("a").setAttribute("aria-pressed", current);
+      // A question is a link to For you, not a button.
+      if (point.look !== "asks") point.node.querySelector("a").setAttribute("aria-pressed", current);
       point.node.classList.toggle("chosen", current);
       point.node.classList.toggle("held", held.has(point.task));
       if (current) inspect.append(point.node.querySelector("template").content.cloneNode(true));
@@ -717,7 +729,8 @@ function draw(live) {
       wire(id, {name: "view " + point.reused}, point, "reuse", before ? !before.reused : known,
         {view: point.reused, hex});
     }
-    pressable(point.node.querySelector("a"), point.task);
+    // Selecting a question leads to its decision.
+    if (point.look !== "asks") pressable(point.node.querySelector("a"), point.task);
   }
   previous = facts;
   place();
@@ -742,7 +755,7 @@ function draw(live) {
     : points.has(pinned) ? pinned
     : pinned ? undefined
     : (canvas.querySelector('[data-look="asks"].point') ?? canvas.querySelector(".point")).dataset.task;
-  // Another fragment, such as the list of questions, is left alone.
+  // A fragment that names nothing on the map is left alone.
   if (selected !== undefined && (!location.hash || named)) remember(selected);
   render();
   refocus(viewport);

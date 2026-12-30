@@ -183,7 +183,9 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	w.expectPulses("plan handed off to plan/report")
 
 	// The question holds up what needs its answer, and what was handed to that.
-	w.click(`[data-task="plan/ask"] .select`)
+	// Its shape leads to For you, so the inspector reaches it from its line.
+	w.click(`.wires a.input[aria-label^="plan/ask"]`)
+	w.click(`#inspect [role="button"][href="#plan/ask"]`)
 	w.inspects("Holds up", "plan/report", "Look · v1", "Read the question")
 	w.Wait(`!!document.querySelector('#inspect a[href="#plan/report"]') && !!document.querySelector('#inspect a[href="#plan"]')`)
 
