@@ -92,6 +92,8 @@ and two later concept texts, which the history of this directory keeps.
   examples, searched before a request is split.
 - **Knowledge of every kind:** projects, designs, decisions, preferences, documents,
   research, people, and results, linked.
+- **Vague notifications** as a setting of a project whose content is private: they then say only that something
+  waits.
 - **Settings in levels,** from organization to task. Defaults can be replaced, and
   requirements cannot be weakened.
 - **Selecting knowledge** by expressions over links, versions, relevance, freshness,
