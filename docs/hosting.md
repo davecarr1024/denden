@@ -106,7 +106,8 @@ The server runs whatever reaches `main`, so only what may run there may reach it
 
 ## Keep It
 
-A timer backs Den up daily and keeps the newest 14 backups on the server. The
+A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
+newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
 copy the newest directory from `~/.local/share/denden/home/backups`.
 
