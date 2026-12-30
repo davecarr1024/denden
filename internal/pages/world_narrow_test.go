@@ -17,6 +17,7 @@ func TestTheWorldDoesNotCutOffWhatIsLeftOutOfANarrowRequest(t *testing.T) {
 	s := newSite(t, time.Hour)
 	s.submit(nil, "plan", tt.Any("denden.drift.v1.DriftService.WriteReport",
 		&driftv1.WriteReportRequest{Evidence: &driftv1.Remembered{Refs: manyRefs(21)}}))
+	s.takeUnder("ann", "denden.drift.v1.DriftService.WriteReport")
 	w := watch(t, s.URL+"/world")
 	// The name of a request is as wide as the cells that it stands over, which
 	// may be only one.
@@ -43,6 +44,8 @@ func TestTheWorldGivesThePlaceOfWhatFallsOutToWhatComesIn(t *testing.T) {
 	s.submit(plan, "remember", tt.Any(remember, &driftv1.RememberRequest{}))
 	refs := manyRefs(21)
 	s.submit(plan, "report", tt.Any(report, &driftv1.WriteReportRequest{Evidence: &driftv1.Remembered{Refs: refs}}))
+	remembering := s.takeUnder("bob", remember)
+	s.takeUnder("cat", report)
 	w := watch(t, s.URL+"/world")
 	w.Wait(`document.querySelectorAll(".point.known.placed").length === 20`)
 	place := func(item int) string {
@@ -52,7 +55,7 @@ func TestTheWorldGivesThePlaceOfWhatFallsOutToWhatComesIn(t *testing.T) {
 	left, around := browser.Eval[string](w.Tab, place(19)), browser.Eval[string](w.Tab, outline)
 
 	// The earlier task stores the version that was left out, so another falls out.
-	s.gives(s.takeUnder("bob", remember), &driftv1.Remembered{Refs: refs[20:]})
+	s.gives(remembering, &driftv1.Remembered{Refs: refs[20:]})
 	w.Wait(fmt.Sprintf(`%s === %q && %s === ""`, place(20), left, place(19)))
 	if got := browser.Eval[string](w.Tab, outline); got != around {
 		t.Errorf("the request changed its outline from %s to %s", around, got)

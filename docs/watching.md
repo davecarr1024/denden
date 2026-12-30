@@ -25,10 +25,21 @@ Whatever glows or moves on them stands for something recorded.
   Below the list, a wish can be written and sent, which Denden makes a
   [proposal](design.md#proposals) from; it needs no script, and what is written can become
   public on GitHub.
-- **The world** draws the requests of the overview as a map, with as many list calls.
-  Each request is a region, and each task in it a shape that differs for each sign.
+- **The world** draws what is live among the requests of the overview as a map, with as
+  many list calls. A task is shown while a running attempt at it holds its lease, while it is
+  a question that waits for a person, and for less than 60 seconds after it finished, by the
+  database's clock. A finished shape fades with age. A wait, an expired lease or a handoff is
+  no finish. A finish with no recorded time of its own, such as of a task that handed off,
+  takes that of what ended it. A task that never ran ended when it was submitted, or when
+  what it waited for did, and one cancelled while it waited leaves without fading.
+  Each request with a shown task is a region, and each such task in it a shape that differs
+  for each sign. Lines join only what is shown.
+  *Nothing running* is said only by a fresh and complete reading with no task to show. Until
+  the script has judged the reading the page says that it is loading, and old facts say that
+  they are old. Only the ten requests that ended last are read, so if the last of those ten
+  finished within 60 seconds the map says that it may be incomplete.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
-  the request's tasks name, in the order in which those tasks were submitted.
+  the request's shown tasks name, in the order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.
   While the page is open, an earlier task may come to name a new version, which then takes the
   place of another.
@@ -38,8 +49,10 @@ Whatever glows or moves on them stands for something recorded.
   readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
   stored or given.
   With less motion, what changed is marked instead. Selecting a shape or line shows its
-  record, and for a question what it holds up. No shape moves while the page is open;
-  *Fit* and reloading arrange the map anew.
+  record, and for a question what it holds up, also what is not on the map. When what is
+  selected leaves the map, the inspector is cleared. A reading that shows the same shapes
+  moves none. Shapes may move when the set of shown shapes changes, and *Fit* and reloading
+  arrange the map anew.
   A task stored a version if its contract permits storing knowledge and its value
   names the version, although it may have found it stored already. A server that does
   not know the task's version of the contract cannot tell, and shows nothing as stored

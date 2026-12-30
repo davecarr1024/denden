@@ -44,6 +44,7 @@ function replace(html) {
   // The map and its inspector stay scrolled to where the reader had them.
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
+  document.dispatchEvent(new Event("pagereplace"));
   main.innerHTML = shown = html;
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
