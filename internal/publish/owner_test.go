@@ -359,7 +359,7 @@ func TestAYesHoldsOnceMainHasMovedUnlessItWouldPermitMore(t *testing.T) {
 	}{
 		"the same is permitted": {"docs/roadmap.md", "n\n", "", false},
 		"a policy has changed":  {".denden/project.json", strings.Replace(owned, `"rule", "files"`, `"rule", "files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it", true},
-		"a yes covers less now": {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/decisions.md"]`, 1), "no signed yes may cover docs/a.md", false},
+		"a yes covers less now": {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/decisions.md"]`, 1), "unauthorized: no signed yes may cover docs/a.md", false},
 		"the key was replaced":  {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since", true},
 	} {
 		t.Run(name, func(t *testing.T) {

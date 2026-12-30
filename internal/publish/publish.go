@@ -15,6 +15,7 @@ import (
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/judge"
@@ -153,6 +154,8 @@ type commit struct {
 	files  *workspace.Workspace
 	// changes are the files that the patch changes, as they were and are.
 	changes []workspace.Changed
+	// policy is what the project asks of the change, once somebody has looked it up.
+	policy approval.Resolved
 }
 
 // make turns a patch into its commit. The same patch always gives the same one.

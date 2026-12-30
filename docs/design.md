@@ -965,9 +965,10 @@ all of this holds for exactly the opened head:
   and holds the [standards of approval](#standards-of-approval). Everything that the change
   does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
   approved it.
-- **Two providers reviewed it,** or [one stood in](#a-second-opinion-while-a-plan-is-used-up)
-  for the other, and neither found anything blocking. `LandChange` looks
-  up both tasks at the server and does not believe its input. Only the task that asked for
+- **It has the reviews that it needs,** which are two by different providers unless the
+  [standards](#standards-of-approval) ask for fewer or [one stood
+  in](#a-second-opinion-while-a-plan-is-used-up), and none found anything blocking. `LandChange`
+  looks up the tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
   other review of that commit. A finding that the fixer disputed still blocks.
 - **Denden wrote it, as it was asked.** All of it began with a request to `DevelopChange`,
@@ -1013,6 +1014,20 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 
 [Watching](watching.md) and [developing](developing.md) are shown to reviewers and need only
 a rule all the same: they describe what is built and may change with it.
+
+- **A policy may ask for fewer reviews** of what a rule may approve, such as
+  `"reviews": {"judgments": 2, "providers": 1}`. It counts judgments and the providers they come
+  from, one or two of each. If several policies name the files, the most that any of them asks
+  for counts, and one that says nothing asks for two by two providers. So does everything that
+  needs more than a rule. Denden's own standards ask for no fewer.
+
+**One program works this out** (`approval.Resolve`). From the standards at the base, the files,
+and what the change takes away, it makes one result: each step that is needed with its reason
+and the source of the rule, the reviews, and what is wrong with the rules themselves. That is
+*invalid* if the file cannot be read, *unauthorized* if nobody has permitted it, and
+*contradictory* if a policy wants two providers for one review. No yes and no retry helps with
+those. `AskOwner` and `LandChange` both use that result, and `LandChange` repeats what is
+missing in its reasons.
 
 **The rule and the owner are built.** What needs a step in between waits as an open pull
 request, and the reasons name the step and the effect. A model's step is on trial.

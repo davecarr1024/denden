@@ -48,14 +48,14 @@ func standingIn(t *testing.T, plan string) func(any) {
 func TestAReviewStandsInOnlyForAnOrdinaryChangeAndAUsedUpPlan(t *testing.T) {
 	t.Parallel()
 	const (
-		undiverse = "no reviews of this commit by two providers are recorded for the work that asks"
+		undiverse = "it needs 2 reviews by 2 providers, and the work that asks has 2 by 1"
 		edit      = "echo b >> docs/a.md"
 	)
 	for name, test := range map[string]struct {
 		command, plan, want string
 	}{
 		"an ordinary change":          {edit, "claude-plan", ""},
-		"a protected file":            {edit + "; mkdir cmd; echo x > cmd/x", "claude-plan", "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them; " + undiverse},
+		"a protected file":            {edit + "; mkdir cmd; echo x > cmd/x", "claude-plan", "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them (the floor in the code); " + undiverse},
 		"a plan that was not used up": {edit, "", undiverse},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -101,8 +101,8 @@ func TestAChangeIsOrdinaryIfARuleMayApproveAllOfIt(t *testing.T) {
 		want             *changev1.Assessment
 	}{
 		"ordinary":       {ordinary, "echo b >> docs/a.md", &changev1.Assessment{Ordinary: true}},
-		"a deleted file": {ordinary, "rm docs/a.md", &changev1.Assessment{Reasons: []string{"a model has to approve it: it deletes docs/a.md"}}},
-		"no standards":   {"", "echo b >> docs/a.md", &changev1.Assessment{Reasons: []string{"the project has no .denden/project.json"}}},
+		"a deleted file": {ordinary, "rm docs/a.md", &changev1.Assessment{Reasons: []string{"a model has to approve it: it deletes docs/a.md (the floor in the code)"}}},
+		"no standards":   {"", "echo b >> docs/a.md", &changev1.Assessment{Reasons: []string{"unauthorized: the project has no .denden/project.json"}}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

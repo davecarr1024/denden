@@ -214,17 +214,17 @@ func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 		between          func(office)
 		want             string
 	}{
-		"no setting":                {"", edit, nil, leave, "the project has no .denden/project.json"},
-		"a file lost, no setting":   {"", "rm docs/a.md", nil, leave, "the project has no .denden/project.json; a model has to approve it: it deletes docs/a.md"},
-		"no valid setting":          {`{}`, edit, nil, leave, ".denden/project.json is not a valid setting"},
-		"a person lands":            {strings.Replace(ordinary, "denden", "person", 1), edit, nil, leave, "the project has a person land every change"},
-		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them"},
-		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a person has to approve it: internal/publish/a.go: it holds the rules of approval, or what enforces them"},
-		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a person has to approve it: internal/develop/write.go: it holds logins, secrets, or what confines a program"},
-		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "a model has to approve it: it deletes docs/a.md"},
-		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go"},
-		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go"},
-		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "a model has to approve it: it changes 401 lines, which is more than 400"},
+		"no setting":                {"", edit, nil, leave, "unauthorized: the project has no .denden/project.json"},
+		"a file lost, no setting":   {"", "rm docs/a.md", nil, leave, "unauthorized: the project has no .denden/project.json; a model has to approve it: it deletes docs/a.md (the floor in the code)"},
+		"no valid setting":          {`{}`, edit, nil, leave, "invalid: .denden/project.json is not a valid setting"},
+		"a person lands":            {strings.Replace(ordinary, "denden", "person", 1), edit, nil, leave, "unauthorized: the project has a person land every change"},
+		"an unlisted file":          {ordinary, edit + "; mkdir cmd; echo x > cmd/x", nil, leave, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them (the floor in the code)"},
+		"a guarded file":            {ordinary, edit + "; echo // >> internal/publish/a.go", []string{"internal/publish/a.go"}, leave, "a person has to approve it: internal/publish/a.go: it holds the rules of approval, or what enforces them (the floor in the code)"},
+		"the writer's program":      {ordinary, edit + "; mkdir internal/develop; echo // | tee internal/develop/write.go >internal/develop/develop.go", nil, leave, "a person has to approve it: internal/develop/write.go: it holds logins, secrets, or what confines a program (the floor in the code)"},
+		"a deleted file":            {ordinary, "rm docs/a.md", nil, leave, "a model has to approve it: it deletes docs/a.md (the floor in the code)"},
+		"a test that is gone":       {ordinary, edit + "; sed -i '/TestB/d' internal/a/a_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go (the floor in the code)"},
+		"a test in another folder":  {ordinary, edit + "; sed -i /TestB/d internal/a/a_test.go; mkdir internal/b; printf 'package b\n\nfunc TestB(t *T) {}\n' >internal/b/b_test.go", []string{"internal/a/a_test.go"}, leave, "a model has to approve it: it takes a.TestB out of internal/a/a_test.go (the floor in the code)"},
+		"a large change":            {ordinary, edit + "; seq 400 >docs/b.md; touch docs/empty.md", nil, leave, "a model has to approve it: it changes 401 lines, which is more than 400 (the floor in the code)"},
 		"main moved":                {ordinary, edit, nil, func(o office) { o.hub.Commit("docs/a.md", "c\n") }, "main is no longer at the base of the change"},
 		"main is open to all":       {ordinary, edit, nil, func(o office) { o.hub.Unguard(true) }, "no ruleset restricts updates of main"},
 		"a closed pull request":     {ordinary, edit, nil, pull(func(p *github.Pull) { p.State = "closed" }), unready},
@@ -386,7 +386,8 @@ func TestACommitIsReviewedOnlyOnce(t *testing.T) {
 func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 	t.Parallel()
 	const (
-		unreviewed = "no reviews of this commit by two providers are recorded for the work that asks"
+		unreviewed = "it needs 2 reviews by 2 providers, and the work that asks has 0 by 0"
+		half       = "it needs 2 reviews by 2 providers, and the work that asks has 1 by 1"
 	)
 	const undeveloped = "it did not begin with a request to develop a change"
 	o, in := opened(t, ordinary, "echo b >> docs/a.md")
@@ -411,20 +412,26 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 		}
 	})
 	o.round("round", commit, func(p *work.Plan) {
-		for key, test := range map[string]struct{ first, second string }{
-			"none":                 {"", ""},
-			"others":               {"elsewhere/next/review", "elsewhere/next/second"},
-			"a-mixture":            {"round/next/review", "elsewhere/next/second"},
-			"no-such-task":         {"round/next/none", "round/next/second"},
-			"another-kind-of-task": {"round/next/prepare", "round/next/second"},
-			"no-second-opinion":    {"round/next/review", "round/next/none"},
-			"one-provider-twice":   {"round/next/review", "round/next/review"},
+		for key, test := range map[string]struct{ first, second, want string }{
+			"none":                 {"", "", unreviewed},
+			"others":               {"elsewhere/next/review", "elsewhere/next/second", unreviewed},
+			"a-mixture":            {"round/next/review", "elsewhere/next/second", unreviewed},
+			"no-such-task":         {"round/next/none", "round/next/second", half},
+			"another-kind-of-task": {"round/next/prepare", "round/next/second", half},
+			"no-second-opinion":    {"round/next/review", "round/next/none", half},
+			"one-review-twice":     {"round/next/review", "round/next/review", half},
 		} {
 			in.Review, in.SecondOpinion = test.first, test.second
-			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
+			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != test.want {
 				t.Errorf("%s gave %v, %v", key, got, err)
 			}
 		}
+		in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
+		o.Tasks.Alter(byCodexAlone)
+		if got, err := landing(p, "one-provider", in); err != nil || strings.Join(got.Reasons, "; ") != "it needs 2 reviews by 2 providers, and the work that asks has 2 by 1" {
+			t.Errorf("two reviews by one provider gave %v, %v", got, err)
+		}
+		o.Tasks.Alter(nil)
 		if main := o.hub.Branches()["main"]; main != o.hub.Base {
 			t.Errorf("main moved to %s", main)
 		}
@@ -433,6 +440,38 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 			t.Errorf("both reviews gave %v, %v", got, err)
 		}
 	})
+}
+
+// byCodexAlone has every task look as if a model of Codex had done it.
+func byCodexAlone(response any) {
+	if got, ok := response.(*taskv1.GetResponse); ok {
+		for _, attempt := range got.Task.GetAttempts() {
+			attempt.Implementation = "codex/a"
+		}
+	}
+}
+
+func TestAProjectMayAskForFewerReviews(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		reviews, second string
+		lies            func(any)
+	}{
+		"one review":                  {`{"judgments": 1, "providers": 1}`, "round/next/none", nil},
+		"two reviews by one provider": {`{"judgments": 2, "providers": 1}`, "round/next/second", byCodexAlone},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, strings.Replace(ordinary, `"rule"`, `"rule", "reviews": `+test.reviews, 1), "echo b >> docs/a.md")
+			o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
+				in.Review, in.SecondOpinion = "round/next/review", test.second
+				o.Tasks.Alter(test.lies)
+				if got, err := landing(p, "land", in); err != nil || got.Commit == "" {
+					t.Errorf("got %v, %v", got, err)
+				}
+			})
+		})
+	}
 }
 
 func TestAPullRequestSaysWhatItsReviewersFound(t *testing.T) {

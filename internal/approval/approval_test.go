@@ -32,10 +32,13 @@ func TestWhatHoldsStandards(t *testing.T) {
 		strings.Replace(good, "None", strings.Repeat("x", 201), 1):                                                false,
 		"":          false,
 		good + good: false,
-		strings.Replace(good, `"step": "rule"`, `"step": "person", "step": "rule"`, 1):      false,
-		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "robot"}]}`:  false,
-		`{"landing": {"by": "denden"}, "approval": [{"step": "rule", "files": ["docs/"]}]}`: false,
-		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule"}]}`:   false,
+		strings.Replace(good, `"step": "rule"`, `"step": "person", "step": "rule"`, 1):            false,
+		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "robot"}]}`:        false,
+		`{"landing": {"by": "denden"}, "approval": [{"step": "rule", "files": ["docs/"]}]}`:       false,
+		strings.Replace(good, `"rule"`, `"rule", "reviews": {"judgments": 2, "providers": 1}`, 1): true,
+		strings.Replace(good, `"rule"`, `"rule", "reviews": {"judgments": 2}`, 1):                 false,
+		strings.Replace(good, `"rule"`, `"rule", "reviews": {"judgments": 3, "providers": 1}`, 1): false,
+		`{"landing": {"by": "denden"}, "approval": [{"effect": "None", "step": "rule"}]}`:         false,
 	} {
 		if _, valid := approval.Parse(text); valid != want {
 			t.Errorf("%s is valid: %t, want %t", text, valid, want)
@@ -58,24 +61,24 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 		unseen = "a mistake in it could pass unseen, or last"
 	)
 	for name, want := range map[string]approval.Need{
-		"docs/a.md":             {Step: approval.Rule},
-		"README.md":             {Step: approval.Rule},
-		"internal/drift/a.go":   {Step: approval.Model, Why: "some"},
-		"internal/drift/own.go": {Step: approval.Person, Why: "mine"},
+		"docs/a.md":             {Step: approval.Rule, Source: approval.File},
+		"README.md":             {Step: approval.Rule, Source: approval.File},
+		"internal/drift/a.go":   {Step: approval.Model, Why: "some", Source: approval.File},
+		"internal/drift/own.go": {Step: approval.Person, Why: "mine", Source: approval.File},
 		// Nobody has said what these can do.
-		"README.md.go":    {Step: approval.Person, Why: "no policy names it"},
-		"cmd/a.go":        {Step: approval.Person, Why: rules},
-		"other/docs/a.md": {Step: approval.Person, Why: "no policy names it"},
+		"README.md.go":    {Step: approval.Person, Why: "no policy names it", Source: approval.File},
+		"cmd/a.go":        {Step: approval.Person, Why: rules, Source: approval.Floor},
+		"other/docs/a.md": {Step: approval.Person, Why: "no policy names it", Source: approval.File},
 		// Whatever the standards say, these stay.
-		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen},
-		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen},
-		".denden/project.json":           {Step: approval.Owner, Why: owner},
-		"internal/approval/approval.go":  {Step: approval.Owner, Why: owner},
-		"internal/publish/land.go":       {Step: approval.Person, Why: rules},
-		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending"},
-		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
-		"internal/develop/write.go":      {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
-		"internal/develop/write_test.go": {Step: approval.Rule},
+		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen, Source: approval.Floor},
+		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen, Source: approval.Floor},
+		".denden/project.json":           {Step: approval.Owner, Why: owner, Source: approval.Floor},
+		"internal/approval/approval.go":  {Step: approval.Owner, Why: owner, Source: approval.Floor},
+		"internal/publish/land.go":       {Step: approval.Person, Why: rules, Source: approval.Floor},
+		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending", Source: approval.Floor},
+		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program", Source: approval.Floor},
+		"internal/develop/write.go":      {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program", Source: approval.Floor},
+		"internal/develop/write_test.go": {Step: approval.Rule, Source: approval.File},
 	} {
 		if got := s.ForFile(name); got != want {
 			t.Errorf("%s needs %v, want %v", name, got, want)
@@ -144,7 +147,7 @@ func TestThisProjectsStandards(t *testing.T) {
 		}
 	}
 	// The trial of a signature is over. Whoever lets one cover files again changes this too.
-	if len(s.Owner.Files) != 0 || s.Signable("docs/decisions.md") {
+	if len(s.Owner.Files) != 0 {
 		t.Errorf("a signed yes may cover %q", s.Owner.Files)
 	}
 	for name, want := range map[string]approval.Step{

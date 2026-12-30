@@ -100,11 +100,10 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, made.files.Close()) }()
-	standards, needs, reasons, standardsErr := p.standards(ctx, made, in.Patch)
+	made.policy, err = p.policy(ctx, made, in.Patch)
 	land := &changev1.LandChangeRequest{Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion}
-	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
-	if standardsErr != nil || len(reasons) > 0 || !forOwner || len(standards.Owner.Keys) == 0 {
-		return nil, standardsErr
+	if err != nil || len(made.policy.Problems) > 0 || !made.policy.For(approval.Owner) || len(made.policy.Standards.Owner.Keys) == 0 {
+		return nil, err
 	}
 	undeveloped, developedErr := p.undeveloped(ctx, t, made, land)
 	unreviewed, reviewedErr := p.unreviewed(ctx, t, made, land)
@@ -119,14 +118,14 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	if err != nil || len(missing) > 0 {
 		return nil, err
 	}
-	brief := briefOf(in, len(made.changes), needs, first, second)
+	brief := briefOf(in, len(made.changes), made.policy.Needs, first, second)
 	brief.Links = append(brief.Links, &decisionv1.Link{Label: "The change on GitHub", Target: &decisionv1.Link_Url{
 		Url: fmt.Sprintf("https://github.com/%s/compare/%s...%s", p.Hub.Repository, made.source.Base, made.id),
 	}})
 	return &decisionv1.ApproveRequest{
 		Brief:      brief,
 		Subject:    Subject(task.Root(t.ID), in.Patch),
-		Owner:      ownerOf(standards),
+		Owner:      ownerOf(made.policy.Standards),
 		Repository: strings.ToLower(p.Hub.Repository),
 		Head:       made.id,
 	}, nil
