@@ -105,14 +105,14 @@ func (p pages) timeEnds(ctx context.Context, r *request) bool {
 	return read
 }
 
-// fallsShort says whether a request that ended within liveFor may be missing from
-// a full list of those that ended last. Those not in the list changed before any
-// that is, so the last one that has a time of its finish says how far back the
-// list reaches. If none has one, it may be missing.
-func fallsShort(done []request) bool {
+// fallsShort says whether a request that ended within a window may be missing
+// from a full list of those that ended last. Those not in the list changed before
+// any that is, so the last one that has a time of its finish says how far back
+// the list reaches. If none has one, it may be missing.
+func fallsShort(done []request, window time.Duration) bool {
 	for _, r := range slices.Backward(done) {
 		if at, _ := r.end(); !at.IsZero() {
-			return r.ReadAt.Sub(at) < liveFor
+			return r.ReadAt.Sub(at) < window
 		}
 	}
 	return true

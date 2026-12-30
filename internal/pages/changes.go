@@ -69,12 +69,13 @@ type changeRow struct {
 }
 
 type changeTable struct {
-	Help     helpBoard
-	Goals    goalReading
-	Improved improvements
-	Weekly   weeklyPace
-	Rows     []changeRow
-	More     bool
+	Help      helpBoard
+	Happening happeningBoard
+	Goals     goalReading
+	Improved  improvements
+	Weekly    weeklyPace
+	Rows      []changeRow
+	More      bool
 }
 
 // changes lists the requests for a change that are among the requests that
@@ -105,6 +106,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		content.Rows = append(content.Rows, row)
 	}
 	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
+	content.Happening = p.happening(ctx, content.Rows)
 	content.Goals = p.goals(ctx)
 	content.Improved = improvedBy(content.Rows)
 	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())

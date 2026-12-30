@@ -21,6 +21,10 @@ type noting struct {
 }
 
 func (n noting) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	// What is happening now reads trees of its own, which are not counted here.
+	if r.Msg.Progress != taskv1.Progress_PROGRESS_UNSPECIFIED {
+		return connect.NewResponse(&taskv1.ListResponse{}), nil
+	}
 	if r.Msg.Root != "" {
 		*n.trees = append(*n.trees, r.Msg.Root)
 	}
