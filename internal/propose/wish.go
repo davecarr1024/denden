@@ -37,12 +37,17 @@ var wishKey = regexp.MustCompile(`^wish-[a-z2-7]{26}$`)
 func NewWishKey() string { return "wish-" + strings.ToLower(rand.Text()[:26]) }
 
 // wished reports whether the task of a key asks for a proposal about this wish for this
-// project, at whatever commit.
-func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wish string) bool {
+// project, at whatever commit. A failed lookup leaves that question open.
+func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wish string) (bool, error) {
 	found, err := tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: key}))
+	if err != nil {
+		return false, err
+	}
+	task := found.Msg.Task
 	asked := &proposalv1.ProposeRequest{}
-	return err == nil && found.Msg.Task.GetInput().UnmarshalTo(asked) == nil &&
-		asked.Wish == wish && asked.Repository.GetName() == project.Repository
+	return task.GetContract() == Propose.Name && task.GetContractVersion() == Propose.Version &&
+		task.GetCapMicrodollars() == wishCap && task.GetInput().UnmarshalTo(asked) == nil &&
+		asked.Wish == wish && asked.Repository.GetName() == project.Repository, nil
 }
 
 // WishHandler takes what a person wishes for on a page, and asks for a proposal about
@@ -85,15 +90,16 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 			// Only the code, so that nothing of the wish can get into the log.
 			code := connect.CodeOf(err)
 			log.WarnContext(r.Context(), "a wish was not taken", "key", key, "code", code.String())
-			// The key names another request: another text, or an earlier commit.
 			if code == connect.CodeFailedPrecondition {
-				// The server was upgraded since the wish was first taken. It was taken.
-				if wished(r.Context(), tasks, key, wish) {
+				same, readErr := wished(r.Context(), tasks, key, wish)
+				if same {
 					http.Redirect(w, r, "/for-you", http.StatusSeeOther)
 					return
 				}
-				http.Error(w, "This form was sent before. Look under Being prepared for you on For you. For a new wish, load that page again.", http.StatusConflict)
-				return
+				if readErr == nil || connect.CodeOf(readErr) == connect.CodeNotFound {
+					http.Error(w, "This form was sent before. Look under Being prepared for you on For you. For a new wish, load that page again.", http.StatusConflict)
+					return
+				}
 			}
 			http.Error(w, "Denden could not confirm that it took your wish. Reload this page to send it again: one form starts one proposal.", http.StatusServiceUnavailable)
 			return
