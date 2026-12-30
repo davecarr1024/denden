@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 21:06 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 21:09 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -132,6 +132,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | What is happening now | `ask-8233608231` | It has landed |
 | The notification says what is needed; repairs of `denden watch` and of `/denden status` | Sent after the release of 83c9c01, with `-no-review` | A second reading, and Codex's for the notification, then landed |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
+| Where a request came from | `ask-8234637592` | It has landed |
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -318,6 +319,27 @@ On the page For you, show below the open decisions what waits for the owner outs
 - A test that runs in GitHub's check reads the real docs/standing.md and fails if the section is missing or an entry has no title.
 
 Test each of these. It works without JavaScript. No model, no call outside Den, no write, no new dependency, no contract. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>Five principles, each with a number</summary>
+
+```text
+/denden change -cap 12 -no-review -may-change internal/pages/helped_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/goals_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
+On the page Changes, under How are we doing?, show below what says how close Denden is to developing itself how it stands on five principles of operation. docs/design-reviews.md, "Principles Of Operation", names them.
+
+- Five lines in the order of that table, each with the principle, one measured number of the last 7 days, and what the number means. A line opens for how it is counted. A number is always counted from records. It is never a grade and never given by a model.
+  1. Observability: of the things that went wrong, how many Den noticed before a person or a session did.
+  2. Controllability: of the interventions, how many could be done in Den, and how many needed a terminal or a session.
+  3. Graceful degradation: for how much of the time during releases, full plans and outages the pages could be read and other work went on.
+  4. Scalability: how long work waited for a free worker, against how long it ran.
+  5. Replication: how long the last real drill of a restore took, and how much would have been lost.
+- Only the fourth can be counted today. Count it from the attempts and the history of the requests that this page reads already, with no further reading of tasks: for each attempt that drew on a plan and began in the last 7 days, the time since its task last became ready, and the time that it ran. The history also becomes ready again after a wait for a limit or for GitHub: a time that was postponed is not waiting for a worker. Show the median of each and how many attempts were counted. If not all requests of the 7 days were read, say that it is counted from a part. Below 5 attempts say "Too few to say".
+- Each of the other four says "Not measured yet" and nothing else that could look like a number. Do not count them in another way.
+- Say above them that they are signs beside the main count, seven days and five releases without a development agent, and that none of them is a condition for it.
+
+It is quiet, with no color of a warning, and works without JavaScript and on a narrow phone. No contract, no migration, no write, no model, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test the count with a task that waited, one that was postponed and went on, one that still runs, an attempt before the 7 days, too few, and a part. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

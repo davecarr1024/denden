@@ -36,6 +36,17 @@ This is how far Denden was on 30 December 2026:
 
 A design that makes one of them worse says so and says why.
 
+Each gets one measured number among the signs of how close Denden is to being bootstrapped, never a grade from a
+model. None is a condition for it: [days without a session](roadmap.md#days-without-a-session) stay the only test.
+
+| Principle | The number, for a week | What has to be recorded first |
+| --- | --- | --- |
+| Observability | Of what went wrong, how much Den noticed before a person or a session | Each fault with who noticed it first, and when |
+| Controllability | Of the interventions, how many were possible in Den, and how many took a terminal or a session | Each intervention, with the way that it took |
+| Graceful degradation | During releases, full plans and outages, for how much of the time pages could be read and other work went on | When each of these began and ended, and whether pages answered |
+| Scalability | How long work waited for a free worker, against how long it ran | Nothing: the history of each task holds it |
+| Replication | How long the last real restore took, and how much would have been lost | Each drill, with its times |
+
 ## 30 December 2026
 
 *Reviewed: `769c4d4` to `8c563e8`, about 70 landings. Codex read a part of #201 (`ask-8229121413`) and
