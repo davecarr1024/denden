@@ -46,7 +46,7 @@ var embedded embed.FS
 var templates = template.Must(template.Must(template.New("").Funcs(template.FuncMap{
 	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []show.Tab { return show.Tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
-}).Parse(propose.BoxTemplate+show.TabsTemplate)).ParseFS(source, "*.html"))
+}).Parse(propose.BoxTemplate+show.TabsTemplate+show.HeaderTemplate)).ParseFS(source, "*.html"))
 
 // API is what the pages read.
 type API struct {
@@ -56,6 +56,9 @@ type API struct {
 	Plans     planv1connect.PlanServiceClient
 	// Trouble says what is wrong. Without it, nothing is noticed.
 	Trouble func(context.Context) (trouble.Report, error)
+	// Needs reads what needs the owner. Without it, the bar of a narrow window
+	// says nothing of it.
+	Needs show.ReadNeeds
 }
 
 // Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
@@ -120,6 +123,8 @@ type page struct {
 	Problem string
 	// RequestKey is the key of the form of a request, or "" if none can be taken.
 	RequestKey string
+	// Needs is what needs the owner, or nil if nothing reads it.
+	Needs *show.Needs
 }
 
 // show writes the page that makePage returns, or says why there is none. The kind
@@ -135,6 +140,7 @@ func (p pages) show(kind string, makePage func(context.Context, *http.Request) (
 			}
 		}
 		made.Instance = p.instance
+		made.Needs = p.Needs.Now(r.Context())
 		// A proposal is about the commit that the server was built from.
 		if build.Commit() != build.Unknown {
 			made.RequestKey = propose.NewWishKey()

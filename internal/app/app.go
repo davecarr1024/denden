@@ -253,9 +253,12 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	server.Handle("POST "+decision.Path, authority.People(decision.Handler(tasks, log), "id", acts.Record))
 	server.Handle("POST "+propose.WishPath, authority.People(propose.WishHandler(tasks, build.Commit(), log), "key", acts.Record))
-	server.Handle("GET "+authority.ActsPath, acts)
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
+	// The bar of a narrow window says on every page what needs the owner.
+	needs := pages.Needs(tasks, noticing.Report)
+	acts.Needs = needs
+	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.
@@ -273,10 +276,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		server.Handle(push.Path+"test", authority.People(alerts.Handler(), "", func(context.Context, authority.Act) {}))
 	}
 	// Apart from the pages, which Denden may change by itself.
-	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
+	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), needs, log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
+	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report, Needs: needs}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
