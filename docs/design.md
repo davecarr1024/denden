@@ -1020,6 +1020,15 @@ Say here, in as many lines as it takes, what to change.
   It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
   time includes the earliest plan retry. A plan wait may still permit another
   implementation to take the task.
+  After the counts it lists at most 20 unfinished requests, the tasks without a parent,
+  newest first: the name, how long ago it was submitted, and what it waits for, by the
+  same labels. The label is that of the task of the request that it waits on most directly:
+  running, then waiting for a person, then a plan wait, quota or postponement, which
+  includes a wait for GitHub, then ready, an expired lease, budget, an unavailable contract
+  or another state, then blocked, and last handed off. A name is shown only in a form that
+  Denden makes: `ask-NUMBER`, `wish-` and its 26 characters, or either with `-step-NUMBER`.
+  Every other request is `other`. The answer says how many requests it does not show. When
+  it is partial, that number is a minimum, and a label may miss tasks that were not read.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
