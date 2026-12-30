@@ -379,15 +379,22 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   in PostgreSQL. It refreshes unchanged entries at most once a second and
   ignores them after four seconds of silence. A registration reserves nothing.
 - Under the task tree lock the server checks contract, version, per-plan
-  retry times and remaining cap using database time. Among eligible plans it
-  takes one that has not failed at this task, then the one with the larger
-  share of its allowance [left](#plan-readings) below where Denden stops, then
-  the smaller reservation, and last the configured order. A window that has
-  reset since its reading counts as empty. A plan without a reading of the last
-  hour counts as having nothing left, and an attempt that was only turned away
-  by a full plan counts as no failure. The history of the attempt says how the
-  chosen plan stood against the other, without numbers, because histories are
-  posted on GitHub. Either plan can go first when alone.
+  retry times and remaining cap using database time. It counts earlier
+  attempts at this task against each plan, except those with a plan retry
+  time. Among eligible plans it prefers the lower count, then the larger
+  share of the allowance [left](#plan-readings) below where Denden stops,
+  then the smaller reservation, and last the configured order. A window
+  that has reset since its reading counts as empty. A plan without a
+  reading in the last hour counts as having nothing left.
+- The history of the attempt says how the chosen plan stood against the
+  other. It distinguishes a plan waiting to
+  retry, one unable to take this input, one with no recent offer and one
+  whose offers all exceeded the remaining cap. It reports other refusals
+  as no eligible offer. When several offers from one plan qualify, the
+  history explains the choice against its smallest reservation. It names
+  the rule that settled a tie. It leaves out amounts and details from the
+  other worker because histories are posted on GitHub. Either plan can go
+  first when alone.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a

@@ -164,7 +164,9 @@ inside the existing permissions, checks, round limit and cap.
 registered writers using the room left under plan ceilings. Codex can
 [add files](developing.md) and wrote #138 and #142, tests and documentation.
 Those do not establish that it can write a program change from scratch.
-The choice history also omits reasons such as a cap excluding an offer.
+The history of a started attempt now explains ties settled by configured
+order and offers excluded by the remaining cap. If no attempt starts,
+there is still no selection record.
 
 Then extend matching to drafting, fixing, reviewing and assessing risk
 where still missing. Ask for abilities and independence at the task,
