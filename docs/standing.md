@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:32 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:34 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -171,23 +171,6 @@ a new trial too.
 Written and not sent. Each is sent as a comment when the one that changes the same page has landed.
 The world pauses after *The inspector shows contents*.
 
-<details><summary>Claude looks for simplifications, and Codex for defects</summary>
-
-```text
-/denden change -cap 12 -may-change internal/app/revision_integration_test.go -may-change internal/review/review_test.go -may-change internal/scheduler/routing_integration_test.go -may-change docs/design.md -may-change docs/developing.md
-Let Claude do the search for simplifications of a first review, and Codex only while Claude's plan is used up. The search for defects stays with Codex. The owner decided that on 30 December, because reviews use most of Codex's week.
-
-- The worker that holds Claude's login for writing also fulfils review.FindSimplifications, as it fulfils review.AvailableOpinion today: in internal/app/app.go, in the list of what that worker may fulfil in internal/app/kinds.go, and with a small function in internal/review/review.go beside Available. It asks the same question about the same material.
-- The scheduler offers the task to Claude's plan first. Codex gets it only as a stand-in, under the rule that is there for AvailableOpinion: after an attempt on this very task that Claude's provider refused for its quota. While the one Claude worker is busy, the task waits for it. With DENDEN_ROUTE_WRITES off, choose what never leaves the search without a worker, and say which.
-- Nothing else about reviews changes. FindDefects and the review of the project's invariant stay with Codex, the second opinion stays as it is, and LandChange still takes the provider of the first review from the search for defects. No contract, message or migration changes, and no limit gets looser.
-
-The worker learns nothing of the writing when it searches: it gets the question and the material only, as for a second opinion.
-
-Prefer the smallest change. Test that Claude's worker gets the search while Codex offers it too, that Codex gets it after a refusal for quota and not while Claude is only busy, and that Codex's worker still gets the search for defects. Test too that LandChange counts the provider of the first review from the search for defects alone: a change that Claude wrote, searched for simplifications and gave the second opinion on still needs Codex's search for defects, and two answers of Claude never count as two providers. Correct the parts of docs/design.md under "Reviews" and "A Second Opinion While A Plan Is Used Up" that say otherwise. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
 <details><summary>The questions of reviews begin alike, for the provider's cache</summary>
 
 ```text
@@ -239,25 +222,6 @@ No cap, limit or budget gets looser, no attempt is paid for that would not be to
 
 </details>
 
-<details><summary>What is happening now</summary>
-
-```text
-/denden change -cap 14 -may-change internal/pages/helped_test.go -may-change internal/pages/goals_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/app/tasks_integration_test.go
-On the page Changes, under How are we doing?, say what is happening now, below how close Denden is to being bootstrapped.
-
-- One line for each open request, in the words that the world view has for names and states: what it is about, and whether it is being worked on, waits for the owner, waits for something else and for what, or is held up. What waits for the owner comes first, then what runs. At most seven lines, and then how many more there are.
-- Then what ended in the last 24 hours, one line each: landed, left for a person to land, ended well without a change, such as a review that gave its findings or a proposal that was answered with no, or ended without a result, with the reason in plain words. If the reading does not reach back that far, it says so.
-- Each line leads to where the page or Den shows the details already: the same request in the list of changes below, or else its own page. It shows no second list of details.
-- Use the reading and the words that the world and the list of changes have already. Make no second rule for a state. If something cannot be read, that part says so, and the rest stays. If nothing runs, it says so in one sentence.
-- Repair with it what the reviews of #260 found in the board above: its first sentence says "needed no development agent", but it also leaves out a change that a person wrote or landed, so say what it counts, such as "Denden wrote and landed 3 of 12 changes by itself, for a request in a person's words"; count nothing after the day of the reading; classify each recorded landing once, when its version is read, and keep only what the page needs of old ones; and show no graph when no day of it has a landing.
-
-Test each state, more than seven requests, a name that is given twice, a reading that fails, and nothing at all.
-
-It works without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
 <details><summary>What comes next, and why</summary>
 
 ```text
@@ -277,21 +241,19 @@ Lines open for detail with a tap, and work without JavaScript. No model, no call
 
 </details>
 
-<details><summary>The notification says what is needed</summary>
+<details><summary>What waits for the owner outside Den</summary>
 
 ```text
-/denden change -cap 12 -no-review -may-change internal/push/push_integration_test.go -may-change internal/push/webpush_test.go -may-change internal/pages/alerts_integration_test.go -may-change internal/pages/alerts_upgrade_integration_test.go -may-change internal/trouble/card_integration_test.go -may-change docs/design.md
-A notification on the phone should say in a few words what is needed, so that the owner knows from the lock screen whether it is worth picking up.
+/denden change -cap 12 -no-review -may-change internal/pages/goals_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
+On the page For you, show below the open decisions what waits for the owner outside Den, and only they can do.
 
-Today docs/design.md, under "Alerts", allows only a random reference in an alert, and the phone shows only "Den needs a decision". The owner changes that rule: the title of the question may go along, and nothing else of it.
+- The source is one place in the repository: the section "What Waits For Me" of docs/standing.md, a list whose entries begin with a short title in bold. The page keeps no list of its own.
+- It shows the titles in their order, and each opens for the rest, with links as plain text. Under it stand the revision of main and the time when that was read. It is quiet: no color of a warning, and it does not count as an open decision, in the tab, in the world view or in an alert.
+- Read it as the page Changes already reads docs/standing.md and docs/roadmap.md, with the same code and the same kept copy, and with the same refusal for who only reads.
+- If the section is missing, empty or in another form, the page says so in one line, and the decisions stay as they are. A failure to read it never keeps a decision from being shown or answered.
+- A test that runs in GitHub's check reads the real docs/standing.md and fails if the section is missing or an entry has no title.
 
-- The notification begins with what to do: "Decide: " and the title of the decision's brief, or "Fix: " and the title if the decision is the card of a trouble case. For example "Decide: May a second model approve pages?". At most about 60 characters after the verb, cut at a word, on one line. No model is asked for it.
-- The title is text only. A title that holds a link, a path of a web address or an e-mail address is not sent, and the notification says what it says now. So does one without a title, and one that a server or a worker of the older version is part of. Control characters and marks that change the direction of writing are taken out.
-- It is read when the alert is sent, from the decision itself. It is stored nowhere else and written to no log. It goes only inside the message that is encrypted for that browser, whose size stays within what Web Push allows. What the push service can see, the topic and the address, does not change.
-- A tap still goes by the reference alone, and still answers nothing. A repeat replaces its notification, also if the title has changed. The test alert stays as it is.
-- Repair with it what the review of #258 found in internal/pages/static/alerts/worker.js: a tab that says no gets no permission to go, so that one tap never opens the page twice; if the tab that was used last says no or a visible one is silent, the others are asked, all within the time that a tap allows, before a new page opens; and a page that shows that an answer is not confirmed says no.
-
-Change the rule in docs/design.md: an alert may hold the title of the question, and no brief, task name, address or link, and say that it can be read on a locked phone. Correct docs/watching.md under "Phone Alerts" too, where a trial on a phone still expects only "Den needs a decision"; leave the row on what was seen. No new contract and no migration. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a decision and a trouble card, a long title, one with a link, one with an e-mail address, one without a title, and that nothing else of the brief is in the message. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+Test each of these. It works without JavaScript. No model, no call outside Den, no write, no new dependency, no contract. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

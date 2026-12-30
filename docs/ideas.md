@@ -330,8 +330,8 @@ by changing one part and measuring.
 
 ## Projects That Are Not Code
 
-Ideas for the time after bootstrapping, and after another software project. Nothing is built for
-them now. The kinds of project that come to mind are research and writing, with a manager of
+Ideas that stand [lower on the list](standing.md#what-comes-first), after another software project.
+Nothing is built for them now. The kinds of project that come to mind are research and writing, with a manager of
 references as a source; planning meals; personal organization; and making images, which is more
 a step that other projects use than a project of its own.
 
