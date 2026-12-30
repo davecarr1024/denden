@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/cli"
@@ -48,7 +49,8 @@ const usage = `A comment that asks for something starts with one of these lines:
   what is approved in Den is then carried out
 /denden status
   count unfinished tasks by activity or reason for waiting, and list the requests
-  that are unfinished or ended in the last 24 hours
+  that are unfinished or ended in the last 24 hours, and how much of each model
+  plan is used
 /denden task ID
   show a task
 /denden cancel ID
@@ -70,6 +72,7 @@ type Desk struct {
 	// answers.
 	Login func(context.Context) (string, error)
 	Tasks taskv1connect.TaskServiceClient
+	Plans planv1connect.PlanServiceClient
 	Log   *slog.Logger
 	// Every is how long to wait between two looks.
 	Every time.Duration

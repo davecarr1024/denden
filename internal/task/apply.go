@@ -47,6 +47,12 @@ func (s *step) forgetPrices() {
 		if price > 0 && (task.State != taskv1.State_STATE_READY || price <= s.tree.Left()) {
 			task.UnaffordableMicrodollars = 0
 		}
+		// Such a program may also have recorded a new price and kept the old
+		// time. An attempt that started after that time shows it.
+		last := len(task.Attempts) - 1
+		if task.UnaffordableMicrodollars == 0 || last >= 0 && task.Attempts[last].StartedAt.AsTime().After(task.UnaffordableSince.AsTime()) {
+			task.UnaffordableSince = nil
+		}
 		// Whether the month has enough again takes every tree to say, so that
 		// is left to whoever reads the task.
 		if task.State != taskv1.State_STATE_READY {
@@ -55,10 +61,18 @@ func (s *step) forgetPrices() {
 	}
 }
 
-// GiveUp ends a task that waits for a price although nothing at all is left of
-// the cap and nothing reserved in the tree can come back, so that no paid
-// attempt can ever fit. It refuses otherwise. A tree without a cap is left
-// alone: free work may still take its tasks.
+// priceWait is how long a task whose refused price is more than what is left of
+// the cap stays ready for a cheaper worker that was busy.
+const priceWait = 15 * time.Minute
+
+// GiveUp ends a task that waits for a price that the cap can no longer pay,
+// once nothing reserved in the tree can come back. If nothing at all is left, it
+// does so at once, because no paid attempt can ever fit. If something is left,
+// it first waits priceWait from the first refusal, or from the end of a pause or
+// the last start of work if that is later, and leaves a task alone that the
+// month's budget holds. It
+// refuses otherwise. A tree without a cap is left alone: free work may still
+// take its tasks.
 type GiveUp struct{ Task string }
 
 func (c GiveUp) apply(s *step) error {
@@ -66,14 +80,40 @@ func (c GiveUp) apply(s *step) error {
 	if task == nil {
 		return refuse(NotFound, "no task %q", c.Task)
 	}
-	if task.State != taskv1.State_STATE_READY || task.UnaffordableMicrodollars == 0 || !s.tree.usedUp() {
+	price := task.UnaffordableMicrodollars // Apply keeps it only while it is more than what is left.
+	if task.State != taskv1.State_STATE_READY || price == 0 || !s.tree.settled() {
 		return refuse(Conflict, "%s may still be done", task.Id)
 	}
-	s.fail(task, &taskv1.Failure{
-		Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
-		Explanation: "the cap is used up, so no paid attempt can fit",
-	})
+	why := "the cap is used up, so no paid attempt can fit"
+	if left := s.tree.Left(); left > 0 {
+		if task.MonthlyHeldMicrodollars > 0 || !s.waitedForPrice(task) {
+			return refuse(Conflict, "%s may still be done", task.Id)
+		}
+		why = fmt.Sprintf("only %s was left of the cap, and the lowest price of an attempt was %s", dollars(left), dollars(price))
+	}
+	s.fail(task, &taskv1.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: why})
 	return nil
+}
+
+// waitedForPrice reports whether a task has had priceWait in which a cheaper
+// worker could take it. One without the time of a refusal has not.
+func (s *step) waitedForPrice(task *taskv1.Task) bool {
+	if task.UnaffordableSince == nil {
+		return false
+	}
+	from := task.UnaffordableSince.AsTime()
+	// No worker could take it during a pause, or while work was stopped.
+	for _, later := range []time.Time{task.NotBefore.AsTime(), s.env.Started} {
+		if later.After(from) {
+			from = later
+		}
+	}
+	return !s.env.Now.Before(from.Add(priceWait))
+}
+
+// dollars writes an amount of millionths of a dollar, which is not negative.
+func dollars(microdollars int64) string {
+	return fmt.Sprintf("$%d.%06d", microdollars/1_000_000, microdollars%1_000_000)
 }
 
 // Expire only does what Apply does before any command.
@@ -432,9 +472,13 @@ func (c Claim) apply(s *step) error {
 		return refuse(Invalid, "a claim needs the name of the worker")
 	}
 	if err := s.tree.claimable(task, c.Offer, s.env.Now, c.Routed); err != nil {
-		lowest := task.UnaffordableMicrodollars
-		if errors.Is(err, ErrUnaffordable) && (lowest == 0 || c.Offer.MaxMicrodollars < lowest) {
-			task.UnaffordableMicrodollars = c.Offer.MaxMicrodollars
+		if errors.Is(err, ErrUnaffordable) {
+			if lowest := task.UnaffordableMicrodollars; lowest == 0 || c.Offer.MaxMicrodollars < lowest {
+				task.UnaffordableMicrodollars = c.Offer.MaxMicrodollars
+			}
+			if s.env.DatePrices && task.UnaffordableSince == nil {
+				task.UnaffordableSince = s.now()
+			}
 		}
 		return err
 	}

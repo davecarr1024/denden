@@ -1,8 +1,7 @@
 # Roadmap
 
-**V2 is open.** Start with [one writer that needs more material](#claude-and-codex-are-interchangeable).
-The [order](#the-order) sets priorities across milestones 0 to 3 and the
-parts of 4 and 5 already under way. V1 is done. The [design](design.md)
+**V2 is open.** [What comes first](standing.md#what-comes-first) says what to work on now, and
+[the order](#the-order) what the whole list is. V1 is done. The [design](design.md)
 says what runs. The [proposal](v2.md) explains how the planned parts fit.
 Treat unmarked work as planned. Revisit the mechanisms at each retrospective.
 
@@ -113,7 +112,16 @@ Still open: the same with both plans used up.
 **Roles.** I asked on 2026-12-30 for discipline about roles and security, so being on Den's
 network is not to be enough to act.
 [Who may do what](design.md#who-may-do-what) names the roles, and each step brings Den closer
-to them. Start comes first.
+to them. On the same day I asked to build what these roles need properly, in this order:
+
+1. Roles in Den. The [list of who may act](design.md#who-may-do-what) is built, and everybody
+   else only reads, without Stop. Next, a reader does not see what I wrote, so that a program
+   can look at the pages.
+2. The access rules of my network as a reviewed file, applied without giving Den's server any
+   power over the network.
+3. An identity on GitHub for development sessions, apart from mine.
+
+For the last two I get small steps, and nothing is created before I take them.
 
 ### My Five Requests
 
@@ -122,8 +130,9 @@ I made these on 30 December. Denden builds them, and the
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
    and opens what it shows. Next it names everything in plain words, then it becomes the first
-   page, and then come the steps of its [direction](world.md#order-of-work), before the board of
-   the second request.
+   page, and then come the steps of its [direction](world.md#order-of-work). The first four go on
+   beside the board of the second request, and the others wait, as
+   [what comes first](standing.md#what-comes-first) says.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
    Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
@@ -170,6 +179,8 @@ pages hang together, and how well the code still fits the design.
   [proposal](design.md#proposals).
 - It runs after a number of landed changes, and only if they touched what it looks at, to spare
   the plans.
+- A session does this daily until then. [What it found, and what Denden needs](design-reviews.md) to take
+  it over, has its own page.
 
 It comes with [planning](#the-order), and first runs once my five requests have landed, because they
 all change the same pages.
@@ -301,13 +312,13 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | A box that makes each text a proposal is there. Sorting needs 1 |
 | 12 | Changes what no request can open today: `scripts/`, `internal/testkit/`, the workflow, the Dockerfile, `compose.yaml`, `go.mod`, `.denden/project.json`, `AGENTS.md`, and the README | The same writers. A request may open such a file, and [the approval path](v2.md#settling-a-decision) decides about it like any other | After 2 |
 | 13 | Knows what was decided and learned, and why, and looks there before asking me. A newer decision replaces an older one | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | All documents are stored as one item, and one invariant as its own. They are to become [small linked items](v2.md#what-the-design-rests-on). Decisions are [on a page](decisions.md). Lessons are not stored |
-| 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the project's [invariants](v2.md#who-owns-what), and the design and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is begun and not on `main`. It lands with what starts it |
+| 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the project's [invariants](v2.md#who-owns-what), and the design and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is begun and not on `main`. It lands with what starts it. A session [reviews the design daily](design-reviews.md) until then |
 | 15 | Checks, before work starts, that it is not done or under way, and which open changes touch the same files | A program that compares a new request with the open ones, the open pull requests, and `main`. The planner drops, joins, or orders them | Open. With 1. A proposal of 29 December asked for what #118 had built |
 | 16 | Carries a new decision to all the work that it affects | Recording a decision lists the unfinished requests it bears on, and the planner settles each | Open. After 1 and 13 |
 | 17 | Corrects what was believed or reported wrongly | A claim keeps its evidence. A review that refutes it changes the document, and tells whoever was told | Open. With 14 |
 | 18 | Finds out what the repository does not say, by looking it up, measuring, or trying the real program | Tasks of their own: one looks something up and keeps the source, one runs a named measurement in isolation. No writer gets a network | Open |
 | 19 | Fits together changes that conflict | A change that does not fit a `main` that moved goes to the fixer, instead of to a person | Partly there: one that still fits is brought up to date, also when its first check failed on an old base. One that does not fit was refused again in every round while its repairs went on (`ask-8206613019`) |
-| 20 | Looks at a change as it will run: how the server starts it, and what a page looks like | Reviewers get the files of the deployment for changes that need them. A check draws the changed pages, and a model looks at them | Open. In #114 this found an alert that a trial copy would have sent |
+| 20 | Looks at a change as it will run: how the server starts it, and what a page looks like | Reviewers get the files of the deployment for changes that need them. A check draws the changed pages, and a model looks at them | Open. [Tasks that carry pictures](design-reviews.md#looking-at-pages) come first. In #114 this found an alert that a trial copy would have sent |
 | 21 | Makes sure that something works on Den after its release, not only that it landed | Each request says what will show that it works, and a check after the release looks for that | Open. With 7 |
 | 22 | Prepares what only I can do | One list in Den: each entry with its current steps, its date if it has one, and what waits for it. A program checks it once it is done | Open. With 8 |
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
@@ -343,7 +354,7 @@ result:
   an unsure on a good change is never wrong, only less useful.
 - **Passed:** ten in a row without a wrong yes, at least three of them with a real fault
   and at least three good ones. At least seven are new changes. Old ones with a known fault may fill up the rest, if the question
-  was not tried on them before. Another question or another model starts a new trial.
+  was not tried on them before. Another question, another model or another effort starts a new trial.
 - **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
   judge. I am told of every wrong yes, also if the judge passes.
 - **Useful:** a yes to at least half of the good ones.
@@ -492,7 +503,7 @@ another with no step by hand, and show the list:
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) was brought forward and landed |
 | [Repeatable loop](#a-repeatable-development-loop) | Rows 1 and 2 of [the order](#the-order), milestone 4, and safe recovery | Open |
-| [Bootstrapped](#days-without-a-session) | Repeatable loop, protected delivery from 5, required backups, and seven days without a session | Open |
+| [Bootstrapped](#days-without-a-session) | The mark there, seven days with at least five releases. The repeatable loop, protected delivery from 5 and the backups are conditions for it | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 **Cost matters throughout.** Extend the [attempt record](v2.md#learning-which-offer-to-take)
@@ -574,6 +585,8 @@ three stages:
    | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
    | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
    | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
+   | More of what reviews find is repaired | `ask-8228815386` | none | 1 | Asked again in two parts, the first as `ask-8228985514`, and that once more as `ask-8230689026`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
+   | The world follows a mouse | `ask-8228985171` | none | 3 | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check, and the fixer had nothing to repair. #251 lets such a head be brought up in every round |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,

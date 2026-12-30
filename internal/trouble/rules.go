@@ -35,9 +35,18 @@ type Case struct {
 	Phone bool
 }
 
-// owners reports whether the owner asked for a request themselves, in Den's box.
-// What is asked on GitHub is answered there, to whoever asked.
-func owners(id string) bool { return strings.HasPrefix(id, "wish-") }
+// signIn is in what a task waits for when a sign-in no longer works.
+const signIn = "login works"
+
+// repairPrefix names a request that a card started in words of Denden's own. It is not
+// the name of one from the box, which says that a person worded it.
+const repairPrefix = "fix-"
+
+// owners reports whether a request was started in Den, in its box or by a button of
+// a card. What is asked on GitHub is answered there, to whoever asked.
+func owners(id string) bool {
+	return strings.HasPrefix(id, "wish-") || strings.HasPrefix(id, repairPrefix)
+}
 
 var varying = regexp.MustCompile(`"[^"]*"|'[^']*'|\S*[0-9/]\S*`)
 
@@ -163,7 +172,7 @@ func stuck(t *taskv1.Task, now time.Time) Case {
 		c.Phone = owners(t.Id)
 	// A refused sign-in can be a routed task's plan wait too, and only the owner
 	// repairs it, so it is looked at first.
-	case t.NotBefore != nil && t.NotBefore.AsTime().After(now) && strings.Contains(t.WaitingFor, "login works"):
+	case t.NotBefore != nil && t.NotBefore.AsTime().After(now) && strings.Contains(t.WaitingFor, signIn):
 		why := cause(t.WaitingFor)
 		c.Key, c.Title, c.Phone = "stuck|wait|"+why, "Work is postponed because of "+why, true
 	case task.PlanWindow(t):

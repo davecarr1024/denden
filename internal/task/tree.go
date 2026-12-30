@@ -122,9 +122,9 @@ func (t *Tree) Left() int64 {
 	return left
 }
 
-// usedUp reports whether a tree had money to spend and has none, for good: every
-// attempt that reserved some has ended and said what it cost.
-func (t *Tree) usedUp() bool {
+// settled reports whether a tree had money to spend and none of it can come
+// back: every attempt that reserved some has ended and said what it cost.
+func (t *Tree) settled() bool {
 	var limit int64
 	for id, task := range t.tasks {
 		if Owner(id) == "" {
@@ -136,7 +136,7 @@ func (t *Tree) usedUp() bool {
 			}
 		}
 	}
-	return limit > 0 && t.Left() <= 0
+	return limit > 0
 }
 
 // Committed returns what the tree has spent or may still turn out to have
@@ -221,6 +221,13 @@ type Env struct {
 	// command is saved. It is only asked for a paid claim under a budget, and
 	// may be nil if there are no other trees.
 	SpentElsewhere func(since time.Time) int64
+	// DatePrices records on a task when a price was first refused for it. Now
+	// must then be a clock that all who change the tree share. Without that
+	// time, GiveUp ends a task only once nothing at all is left of the cap.
+	DatePrices bool
+	// Started is when work was last started again after a stop, or zero if it
+	// never was. Only GiveUp reads it.
+	Started time.Time
 }
 
 // View is a stored value that can stand in for doing the work.
@@ -290,7 +297,7 @@ func (s *step) move(task *taskv1.Task, to taskv1.State, format string, args ...a
 		Task: task.Id, From: task.State, To: to, At: s.now(), Why: fmt.Sprintf(format, args...),
 	})
 	task.State, task.NotBefore, task.WaitingFor, task.UnaffordableMicrodollars = to, nil, "", 0
-	task.MonthlyHeldMicrodollars = 0
+	task.UnaffordableSince, task.MonthlyHeldMicrodollars = nil, 0
 }
 
 func (s *step) succeed(task *taskv1.Task, value *anypb.Any, format string, args ...any) {

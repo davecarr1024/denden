@@ -11,7 +11,9 @@ import (
 
 	"connectrpc.com/connect"
 
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/plans/readingage"
 	"github.com/davecarr1024/denden/internal/task"
 )
 
@@ -23,6 +25,8 @@ const (
 	endedRead = 100
 	// endedSince is how long an ended request is listed.
 	endedSince = 24 * time.Hour
+	// plansWait is how long the readings of the plans are waited for.
+	plansWait = 5 * time.Second
 )
 
 // madeName checks a request name's form, not its origin.
@@ -119,7 +123,59 @@ func (d Desk) status(ctx context.Context) (string, error) {
 		return "", err
 	}
 	ended, err := d.endedText(ctx)
-	return statusText(unfinished.Msg) + ended, err
+	if err != nil {
+		return "", err
+	}
+	return statusText(unfinished.Msg) + ended + d.plansText(ctx), nil
+}
+
+// plansText says how much of each model plan is used. The answer is public, so it
+// shows only fixed words, percentages and times, and is silent about any other plan
+// or window.
+func (d Desk) plansText(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, plansWait)
+	defer cancel()
+	listed, err := d.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
+	if err != nil {
+		return "The use of the model plans cannot be read.\n"
+	}
+	now := listed.Msg.ReadAt.AsTime()
+	readings := map[string]*planv1.Reading{}
+	for _, r := range listed.Msg.Readings {
+		readings[r.Plan] = r
+	}
+	var out strings.Builder
+	out.WriteString("Use of the model plans:\n")
+	for _, plan := range []struct{ name, provider string }{{"claude-plan", "Claude"}, {"codex-plan", "Codex"}} {
+		r := readings[plan.name]
+		known := false
+		for _, w := range r.GetWindows() {
+			// The name is one of these two, so it can be shown.
+			if w.Name != "5-hour" && w.Name != "weekly" {
+				continue
+			}
+			known = true
+			used, resets := fmt.Sprintf("%d%% used", w.UsedPercent), "reset time not known"
+			if w.ResetsAt != nil {
+				if at := w.ResetsAt.AsTime(); at.After(now) {
+					resets = "resets " + at.Format(time.RFC3339)
+				} else {
+					used, resets = "use not known", "reset since it was read"
+				}
+			}
+			age := max(now.Sub(r.ReadAt.AsTime()), 0)
+			old := ""
+			if age > readingage.Limit {
+				old = ", too old to choose by"
+			}
+			fmt.Fprintf(&out, "%s, %s: %s, Denden stops at %d%%, %s, read %dm ago%s.\n",
+				plan.provider, w.Name, used, r.StopPercent, resets, age/time.Minute, old)
+		}
+		if !known {
+			fmt.Fprintf(&out, "%s: not known.\n", plan.provider)
+		}
+	}
+	return out.String()
 }
 
 // endedText lists the requests that ended lately. The answer is public, so like

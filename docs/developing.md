@@ -124,10 +124,23 @@ the test harness, the writer fails the request before it asks a model, and says 
 and why.
 
 **Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
-blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
-Once nothing at all is left of the cap for good, it fails as *budget exhausted*.
-A head that passed waits with them, and cancelling the request gives it up; cancelling only
-the round or the review that waits has it opened.
+blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason at once. So does a review.
+It fails as *budget exhausted* [once the cap can no longer pay for it](design.md#tasks-execution-rules).
+A head that passed waits until then, and goes on to its pull request. Cancelling the request
+meanwhile gives it up; cancelling only the round or the review that waits has it opened.
+
+## Looking At A Page
+
+Tests say what a page holds, not how it looks. The first look of this kind, at the page that
+stops Denden, found its current tab out of sight on a phone and no picture before its name.
+
+1. Start a copy from the change, with a database of its own: `make up`, or without containers
+   `denden migrate` and `denden serve` with `DENDEN_DATABASE_URL`, `DENDEN_LISTEN_ADDR` and any
+   `DENDEN_WORKER_SECRET`. The request box shows only if the program knows its commit.
+2. Fill it with made-up data. Never copy anything from Den, whose pages hold private text.
+3. Look at 390 by 844 and at 1280 by 800 pixels, in each state that changed and with
+   everything open that a reader can open.
+4. Compare it with a page beside it: tabs, name, box, times, and the space between things.
 
 ## Rehearsing The Second Writer
 
@@ -149,3 +162,16 @@ use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+## Pictures Of The Pages
+
+`TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,
+waiting for me, and in trouble, on a phone and on a large screen. It runs only if `DENDEN_TEST_PICTURES`
+names a folder that exists by its full path, and puts the pictures there, as in
+
+```sh
+mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
+```
+
+All that they show is made up. Never take such a picture of the real Den, because
+[whoever looks at them](design-reviews.md#looking-at-pages) finds them in a public place.

@@ -237,7 +237,7 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Blocked | last dependency succeeds | Ready, or Succeeded if a reusable view matches |
 | Blocked | a dependency fails or is cancelled | Failed, naming the cause |
 | Ready | claimed, and any cost reservation fits | Running |
-| Ready | its contract always costs, a claim is refused for its price, and nothing is left of a cap for good (see Money) | Failed |
+| Ready | its contract always costs, a claim is refused for its price, and the cap can no longer pay for it (see Money) | Failed |
 | Ready, human | valid answer | Succeeded |
 | Running | valid value | Succeeded |
 | Running | valid handoff | HandedOff, and children it does not need are cancelled |
@@ -323,11 +323,19 @@ view, if there was one.
   reports that it spent more than it reserved, that is counted, because it is
   true. Each attempt reports its total usage once, when it will spend no more.
   Until the attempt ends, its whole reservation still counts.
-  A task that the rest of its cap cannot pay for waits, and says so. Once nothing at all
-  is left, and every attempt that reserved money has ended and reported its cost, it
-  fails as *budget exhausted*, because no paid attempt could ever fit. A task whose
-  contract can be done for nothing, such as a comparison by rules, keeps waiting
-  instead. The server is told which contracts always cost.
+  A task that the rest of its cap cannot pay for waits, and says so. Once every attempt
+  that reserved money has ended and reported its cost, nothing can come back. If nothing
+  at all is left then, the task fails as *budget exhausted*, because no paid attempt could
+  ever fit. If something is left, but less than the lowest price that was refused, it
+  fails so only 15 minutes after a price was first refused, or after its pause ended or
+  work was last started again if that is later, so that a cheaper worker that was busy has
+  its chance. The failure says
+  what was left and what the lowest price was. The server's clock counts, and a lower
+  price does not begin the wait anew. A task held by the month's budget keeps waiting
+  while something is left of its cap. The server looks only when a worker is refused
+  for the price, so a task that no worker asks about waits on. A task whose contract can
+  be done for nothing, such as a comparison by rules, keeps waiting instead. The server
+  is told which contracts always cost.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
   of those, where the provider says them, what was read from a cache, what was written to
   one, and the reasoning. A part that was not reported is stored as absent, not as zero.
@@ -404,11 +412,22 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
 - Under the task tree lock the server checks contract, version, per-plan
   retry times and remaining cap using database time. It counts earlier
   attempts at this task against each plan, except those with a plan retry
-  time. Among eligible plans it prefers the lower count, then the larger
-  share of the allowance [left](#plan-readings) below where Denden stops,
-  then the smaller reservation, and last the configured order. A window
-  that has reset since its reading counts as empty. A plan without a
-  reading in the last hour counts as having nothing left.
+  time. Among eligible plans it prefers the lower count, then the one
+  heading to have more left, then the smaller reservation, and last the
+  configured order.
+- What a plan is heading to have left comes from its
+  [reading](#plan-readings): for each window, the percent of the allowance
+  below where Denden stops that will remain when it resets, at its pace so
+  far. The window with the least counts. A negative value means that it runs
+  out before the reset. The share of the window that had passed at the
+  reading is `share`, and the pace is
+  `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use early in a
+  window says little. What is left is `stop - used - pace * (1 - share)`,
+  rounded down. A window's length is the last word of its name, `5-hour` or
+  `weekly`. Without that or a reset time, what was left at the reading
+  counts. A window that has reset since its reading counts as empty. A plan
+  with a window that is used up to where Denden stops, or without a reading
+  in the last hour, ranks below every plan with room.
 - The history of the attempt says how the chosen plan stood against the
   other. It distinguishes a plan waiting to
   retry, one unable to take this input, one with no recent offer and one
@@ -562,10 +581,10 @@ default.
 | Role | How it is known | What it may do |
 | --- | --- | --- |
 | Owner | A person, with the passkey | All of the below, and alone: start again, approve what is left to the owner |
-| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches | Ask, answer, cancel, stop |
+| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
 | Worker | A secret for its kind | Claim and finish only the tasks of its kind |
-| Reader | Reaches the pages | Read, and stop |
+| Reader | Reaches the pages, with another name or none | Read |
 
 Every act that changes something is recorded with the role and the name. This is the target,
 and the [roadmap](roadmap.md#the-order) has its steps.
@@ -576,11 +595,16 @@ proxy passes on what comes from my devices. The proxy names who sent each reques
 takes away such a name if a device wrote it. So Den believes the name there and nowhere
 else. It needs no sign-in and no passkey for each request.
 
-- A request at the workers' address can read and stop, and do nothing else as a person.
-- A request at the entrance without a name can do no more, where Den has a public name and so
-  a proxy that gives names. The **Stop** page shows what Den knows me as.
-- Denden's command line on the machine names the user who runs it. Whoever has a shell
-  there could write any name.
+- **A list says who may act,** in `DENDEN_PEOPLE`. Whoever comes in with another name or none
+  is a reader, who cannot even stop Den. The **Stop** page shows what Den knows me as, and
+  why I can only read, if so. `scripts/den.sh people` changes the list. The first name on it
+  is whoever put the machine into their network, which Tailscale says there. Den does not
+  upgrade while nobody is named. A restore does not wait for a name, and says so if nobody can
+  act. A version from before the list, as in an old backup, lets everyone with a name act. The
+  list stays on the machine, and out of the logs and the backups.
+- A request at the workers' address can read, and do nothing as a person.
+- Denden's command line on the machine names the user who runs it, and needs no place on the
+  list. Whoever has a shell there could write any name.
 - Without the setting, one address serves all, as for development. A server with a public
   name does not start so, because every worker would be a person there.
 
@@ -609,8 +633,9 @@ there. While it is stopped:
 The stop is stored in the database, so it holds across restarts and upgrades. It uses
 no model, so it works when both plans are used up.
 
-**Whoever reaches Den can stop it,** because a stop must be quick and harms little. Each
-stop is recorded with the time and the name.
+**Whoever may act can stop it,** without a passkey, because a stop must be quick and harms
+little. Each stop is recorded with the time and the name. If the pages do not know me,
+`scripts/den.sh stop` on the machine does it.
 
 **Only the owner starts it again,** as a person whom Den knows and with the passkey of
 `.denden/project.json`. The server carries that file from the commit it was built from. What
@@ -641,7 +666,20 @@ back. If no look has succeeded for 3 minutes, the page says since when, and noth
 What the very first look finds is listed and not told, so that old failures send no burst of
 alerts.
 
-A case starts no work by itself yet. A server that hangs cannot report itself, so after each
+Each case that the phone would be told of gets a card: a [decision](#decisions) like any other,
+with what happened, what Denden suggests, and *Try again*, *Let Denden fix it*, and *Not a
+problem* as far as each applies. What only a person can do on the server, as for a used-up
+budget or a sign-in, gets no button that starts work. A case that is only listed gets a card
+when a person asks on the Trouble page. The card's text is made by rules, without a model, since
+what is wrong may be what keeps a model from answering. *Try again* and *Let Denden fix it*
+start a request as the box of a request does, with its cap, from what the card showed, and only
+on a person's press; a repair that Denden worded is not named as a request from the box. A case that was acted on or dismissed leaves the list, a card that is put
+off comes again after all that wait, and an open card is withdrawn if its case goes away. If a
+case has no card 5 minutes after one could be asked, the phone gets the plain alert. In its
+first 10 minutes a server asks, withdraws, and acts on no card by itself, so that an upgrade can
+still go back.
+
+A case starts no work by itself. A server that hangs cannot report itself, so after each
 look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
 is alive. Only the copy that is relied on does.
 
@@ -670,10 +708,10 @@ The pages of Den and what they show have [a document of their own](watching.md).
 keeps them safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
-  of a request for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
-  for [alerts](#alerts) do. The server takes each form only if a browser says it came from
-  the same origin, and from [a person](#who-may-do-what) unless it stops Den. Every page lets
-  its forms be sent only to Den itself.
+  of a request for a [proposal](#proposals), the one that asks for a card about a trouble,
+  [Stop and Start](#stopping-den), and the buttons for [alerts](#alerts) do. The server takes
+  each form only if a browser says it came from the same origin, and from
+  [a person](#who-may-do-what). Every page lets its forms be sent only to Den itself.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -750,8 +788,14 @@ subscription. The page says that alerts are on only after the server took it, wh
 remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
 none, and it caches nothing. About a decision it shows only *Den needs a decision*, tagged by
 the reference. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
-the headers of that route to learn which page it is, and focuses a tab that shows it. It
-opens no address that a message holds.
+the headers of that route to learn which page it is, and focuses a tab that shows it.
+Otherwise it sends the reference alone to the most recently focused window. The page has a
+second to say whether it can leave. If it cannot, or is visible and does not answer, a new
+window opens. A hidden page that does not answer is focused all the same, and acts when it
+wakes. If it has not answered five seconds later, the notification stays, to be tapped
+again. The page accepts only a reference from Den's alerts worker and follows the local
+route itself. It never follows an address from a message or sends an answer. Trouble uses
+the same path.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secrets). A copy for
@@ -774,8 +818,8 @@ Denden keeps the latest reading of each subscription plan: for each of its
 windows, the percent used and when it resets, when it was read, and the percent at
 which Denden stops asking. It counts everything that uses the plan. Workers that
 hold a login report it to the server, which never lets an older reading replace a
-newer one. A report that fails stops no work. The overview and `denden plans` show
-it, and say when a reading over an hour old is too old to choose by. The scheduler
+newer one. A report that fails stops no work. The overview, `denden plans` and
+[`/denden status`](#asking-on-github) show it, and say when a reading over an hour old is too old to choose by. The scheduler
 [chooses a writer](#choosing-an-implementation) by it, and no model is ever asked
 only to read it.
 
@@ -1195,10 +1239,19 @@ Say here, in as many lines as it takes, what to change.
   shown. It reads the history of up to 100 ended requests, those that changed last first,
   to learn when each ended. If that does not reach back 24 hours, the answer says so, and
   its number of requests not shown is a minimum.
+  Last it says how much of each model plan is used, so that work can be planned to stay
+  clear of the limits, from the latest [readings](#plan-readings) that the server keeps. For the
+  Claude and Codex plans it gives a line for each 5-hour or weekly window: the percentage used,
+  the percentage at which Denden stops, when it resets, in UTC, and how many minutes ago it was
+  read. A reading that is too old to choose by says so. The use of a window that has reset
+  since is not known, and neither is a plan without a window to show. Nothing is
+  said of other plans and windows. If the readings cannot be had within 5 seconds, one line says so. These
+  values are public with the rest of the answer, and the percentage used counts everything that
+  uses the plan, also outside Denden.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-Status reads the tasks and their histories directly. The other commands run through the
+Status reads the tasks, their histories and the plans' readings directly. The other commands run through the
 [command line](#services). A line of
 three dashes ends the text, so that a signature can follow.
 
@@ -1322,6 +1375,8 @@ that the real program printed for made-up answers. OpenAI
 [recommends API keys for automation](https://learn.chatgpt.com/docs/auth/ci-cd-auth)
 and describes a plan login as an advanced workflow for trusted, private runners.
 The login is never put in this repository or in GitHub's checks.
+Its program is always asked for high reasoning effort, and the versions of the
+implementations that ask it end in `.1` to set those attempts apart from earlier ones.
 
 **The plan ceiling.** A plan is shared with its owner's other work, so before
 Codex is asked, its program is asked how full each window of the plan is, which

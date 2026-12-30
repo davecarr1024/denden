@@ -3,16 +3,55 @@ package plans
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/internal/plans/readingage"
 )
 
-// Left returns, for each plan with a recent reading, the percent of its
-// allowance that is left below where Denden stops, in the window that has the
-// least. A window that has reset since the reading is empty.
+// AtReset returns the percent of the allowance below where Denden stops that a
+// window will have left when it resets, at its pace so far. A negative value
+// means that it runs out before. A window that has reset is empty. Without a
+// reset time, or a name whose last word is its length, the pace is not known,
+// and left is what was left at the reading.
+func AtReset(window *planv1.Window, stopPercent int32, readAt, now time.Time) (left int32, known bool) {
+	if hasReset(window, now) {
+		return stopPercent, true
+	}
+	var length time.Duration
+	// The whole last word counts, so that a "15-hour" window is not taken for a
+	// "5-hour" one.
+	switch window.Name[strings.LastIndex(window.Name, " ")+1:] {
+	case "5-hour":
+		length = 5 * time.Hour
+	case "weekly":
+		length = 7 * 24 * time.Hour
+	}
+	left = stopPercent - window.UsedPercent
+	if length == 0 || window.ResetsAt == nil {
+		return left, false
+	}
+	// The share of the window that had passed is 1 - toGo/length. The pace
+	// leans towards using half of stopPercent, with the weight of a fifth of a
+	// window: (used + 0.2*stopPercent/2) / (share + 0.2). What it adds until the
+	// reset, pace * (1 - share), is the fraction more/per. Whole numbers keep
+	// the rounding exact, and a week in nanoseconds still fits.
+	toGo := min(max(window.ResetsAt.AsTime().Sub(readAt), 0), length)
+	more := int64(10*window.UsedPercent+stopPercent) * int64(toGo)
+	per := int64(12*length - 10*toGo)
+	return left - int32((more+per-1)/per), true
+}
+
+func hasReset(window *planv1.Window, now time.Time) bool {
+	return window.ResetsAt != nil && !window.ResetsAt.AsTime().After(now)
+}
+
+// Left returns, for each plan with a recent reading, a number that ranks it for
+// routing. A plan with a window that is used up gets 0. Any other gets 1000
+// plus what AtReset gives for the window that has the least.
 func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, error) {
 	// Query reports its own failure through the rows it returns.
 	rows, _ := tx.Query(ctx, `
@@ -24,13 +63,16 @@ func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, erro
 	}
 	left := map[string]int32{}
 	for _, r := range readings {
-		room := r.StopPercent
+		least, usedUp := r.StopPercent, false
 		for _, w := range r.Windows {
-			if w.ResetsAt == nil || w.ResetsAt.AsTime().After(now) {
-				room = min(room, max(r.StopPercent-w.UsedPercent, 0))
-			}
+			expected, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
+			least = min(least, max(expected, -999))
+			usedUp = usedUp || !hasReset(w, now) && w.UsedPercent >= r.StopPercent
 		}
-		left[r.Plan] = room
+		left[r.Plan] = 1000 + least
+		if usedUp {
+			left[r.Plan] = 0
+		}
 	}
 	return left, nil
 }

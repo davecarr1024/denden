@@ -96,16 +96,40 @@ func (w watched) do(script string) {
 func phone(t *testing.T) (s *site, w watched, plan, other *taskv1.Lease) {
 	t.Helper()
 	s = newSite(t, time.Hour)
-	s.submit(nil, "plan", tt.Draft("plan"))
-	plan = s.take("ann")
-	s.submit(nil, "other", tt.Draft("other"))
-	other = s.take("ann")
-	s.submit(plan, "part", tt.Draft("part"))
+	plan, other = twoRequests(s)
 	w = watch(t, s.URL+"/world")
 	w.Resize(390, 844)
 	browser.Eval[any](w.Tab, touching)
 	w.Wait(`document.querySelectorAll(".point.placed").length === 3 && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
 	return s, w, plan, other
+}
+
+// twoRequests submits a plan with a part, and another that runs by itself.
+func twoRequests(s *site) (plan, other *taskv1.Lease) {
+	s.submit(nil, "plan", tt.Draft("plan"))
+	plan = s.take("ann")
+	s.submit(nil, "other", tt.Draft("other"))
+	other = s.take("ann")
+	s.submit(plan, "part", tt.Draft("part"))
+	return plan, other
+}
+
+// onePlanThatFills opens the world at a phone's size, with one request that is so
+// large that it fills the map.
+func onePlanThatFills(t *testing.T) (s *site, w watched, plan *taskv1.Lease) {
+	t.Helper()
+	s = newSite(t, time.Hour)
+	s.submit(nil, "plan", tt.Draft("plan"))
+	plan = s.take("ann")
+	for i := range 35 {
+		s.submit(plan, fmt.Sprintf("part-%d", i), tt.Draft(fmt.Sprint(i)))
+		s.take("bob")
+	}
+	w = watch(t, s.URL+"/world")
+	w.Resize(390, 800)
+	browser.Eval[any](w.Tab, touching)
+	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
+	return s, w, plan
 }
 
 const (
@@ -206,17 +230,7 @@ func TestACrowdedWorldNamesTheTasksOfTheRequestThatIsGoneTo(t *testing.T) {
 
 func TestATapOnARequestThatFillsTheWorldNamesItsTasks(t *testing.T) {
 	t.Parallel()
-	s := newSite(t, time.Hour)
-	s.submit(nil, "plan", tt.Draft("plan"))
-	plan := s.take("ann")
-	for i := range 35 {
-		s.submit(plan, fmt.Sprintf("part-%d", i), tt.Draft(fmt.Sprint(i)))
-		s.take("bob")
-	}
-	w := watch(t, s.URL+"/world")
-	w.Resize(390, 800)
-	browser.Eval[any](w.Tab, touching)
-	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
+	_, w, _ := onePlanThatFills(t)
 
 	const near = `document.querySelector('.region[data-root="plan"]').classList.contains("near")`
 	w.do(`const name = '.region[data-root="plan"] h2 a';
@@ -236,16 +250,16 @@ func TestTheWorldGoesBackToTheWholeMap(t *testing.T) {
 	_, w, _, _ := phone(t)
 	w.do(`tap(` + blank + `);`)
 	w.Wait(closerMap)
-	w.staysCloser(20000)
+	w.staysCloser(110000)
 	browser.Eval[any](w.Tab, `pass(11000)`)
 	w.Wait(wholeMap)
 
-	// Not while the inspector is open. Escape goes back all the same.
+	// Not while something is selected. Escape goes back all the same.
 	w.do(`tap(` + blank + `);`)
 	w.Wait(closerMap)
 	w.do(`tap(middle('[data-task="plan/part"] .shape'));`)
 	w.inspects("plan/part")
-	w.staysCloser(31000)
+	w.staysCloser(121000)
 	w.Press("\u001b")
 	w.Wait(wholeMap)
 

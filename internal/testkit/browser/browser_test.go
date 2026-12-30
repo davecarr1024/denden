@@ -30,6 +30,10 @@ func TestATabShowsAPageAndItsUsersWishes(t *testing.T) {
 	tab.Wait("window.later")
 	tab.Resize(390, 800)
 	tab.Wait("innerWidth === 390")
+	// A WebP file says what it is after the length of the rest.
+	if got := tab.Picture(); len(got) < 12 || string(got[:4]) != "RIFF" || string(got[8:12]) != "WEBP" {
+		t.Errorf("the picture begins with %q", got[:min(len(got), 12)])
+	}
 	browser.Eval[any](tab, `addEventListener("keydown", event => { window.pressed = event.key })`)
 	tab.Press("x")
 	tab.Wait(`window.pressed === "x"`)

@@ -70,6 +70,8 @@ scripts/den.sh login claude     # let Den write changes with your Claude plan
 scripts/den.sh logout claude    # stop that, and forget the login
 scripts/den.sh login codex      # let Den review changes with your ChatGPT plan
 scripts/den.sh budget DOLLARS   # what Den may spend in a month, plans aside
+scripts/den.sh people NAMES     # who may act on its pages, if it is on a network
+scripts/den.sh stop             # let no work start, without the pages
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless
@@ -170,7 +172,7 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Decisions](docs/decisions.md) | What I decided that holds for all work. |
 | [Bootstrap review](docs/alignment.md) | Evidence, dependencies and incremental planning. |
 | [Where things stand](docs/standing.md) | Start here to go on: the state of each piece of work, and what waits for me. |
-| [Claude handoff](docs/handoff-claude.md) | December 28, 2026 rollout checks and remaining work. |
+| [Design reviews](docs/design-reviews.md) | What the daily look at the whole found, and what Denden needs to do it itself. |
 | [Proposed design](docs/v2.md) | Who makes each decision, how to compare execution plans and what a change must prove. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
 | [The world view](docs/world.md) | Its direction: how it is used, its principles, and its order of work. |
