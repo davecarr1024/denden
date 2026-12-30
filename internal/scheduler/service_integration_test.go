@@ -945,6 +945,134 @@ func TestATaskThatCanBeDoneForFreeIsNotGivenUp(t *testing.T) {
 	left.claim("job", costing(study, 1), offer(study))
 }
 
+// fetch is the statement that reads the records that a server does not hold.
+const fetch = "SELECT id, record FROM tasks"
+
+// listAll returns every task as a list shows it.
+func (s server) listAll() []*taskv1.Task {
+	s.t.Helper()
+	response, err := s.List(s.t.Context(), connect.NewRequest(&taskv1.ListRequest{}))
+	if err != nil {
+		s.t.Fatalf("list: %v", err)
+	}
+	return response.Msg.Tasks
+}
+
+func sameTasks(a, b []*taskv1.Task) bool {
+	return slices.EqualFunc(a, b, func(a, b *taskv1.Task) bool { return proto.Equal(a, b) })
+}
+
+func TestASecondReadingFetchesNoRecordAgain(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	left.submit("other", tt.Look("sea"))
+	pool, fetches := dbtest.Counting(t, left.pool, fetch)
+	reader := serve(t, pool, lease)
+
+	first := reader.listAll()
+	again := reader.listAll()
+	one := reader.get("other")
+
+	if got := fetches(); got != 1 {
+		t.Errorf("records were fetched %d times, want once", got)
+	}
+	// The same as from a server that has kept nothing.
+	if want := right.listAll(); !sameTasks(first, want) || !sameTasks(again, want) || !proto.Equal(one, want[1]) {
+		t.Errorf("read %v, then %v and %v; want %v", first, again, one, want)
+	}
+}
+
+func TestATaskChangedByAnotherServerIsReadAnew(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Look("rail"))
+	left.submit("other", tt.Look("sea"))
+	pool, fetches := dbtest.Counting(t, left.pool, fetch)
+	reader := serve(t, pool, lease)
+	reader.listAll()
+
+	right.claim("job", offer(look))
+
+	got := reader.listAll()
+	if got[0].State != tt.Running || !sameTasks(got, right.listAll()) || fetches() != 2 {
+		t.Errorf("read %v after %d fetches, want the claim after 2", got, fetches())
+	}
+}
+
+func TestACallerWhoChangesItsAnswerChangesNoLaterOne(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("job", tt.Look("rail"))
+	// The first answer is made of a fetched record, the second of a kept one.
+	for range 2 {
+		got := left.get("job")
+		want := proto.CloneOf(got)
+		got.State = tt.Failed
+		clear(got.Input.Value)
+
+		if again := left.get("job"); !proto.Equal(again, want) {
+			t.Errorf("read {%v}, want {%v}", again, want)
+		}
+	}
+}
+
+func TestReadingsAtTheSameTimeSeeEveryTask(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	ids := []string{"a", "b", "c"}
+	for _, id := range ids {
+		left.submit(id, tt.Look(id))
+	}
+
+	var readings []func() error
+	for range 8 {
+		readings = append(readings, background(t, func() error {
+			for range 10 {
+				response, err := left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{}))
+				if err != nil {
+					return err
+				}
+				if !slices.EqualFunc(response.Msg.Tasks, ids, func(got *taskv1.Task, id string) bool { return got.Id == id }) {
+					return errors.New("a reading did not see every task in order")
+				}
+			}
+			return nil
+		}))
+	}
+	for _, id := range ids {
+		if err := right.tryCancel(id); err != nil {
+			t.Error(err)
+		}
+	}
+	for _, finished := range readings {
+		if err := finished(); err != nil {
+			t.Error(err)
+		}
+	}
+
+	if got := left.listAll(); !sameTasks(got, right.listAll()) || got[2].State != taskv1.State_STATE_CANCELLED {
+		t.Errorf("read %v, want every task cancelled", got)
+	}
+}
+
+func TestAFailedReadingIsReported(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("job", tt.Look("rail"))
+	for _, statement := range []string{"SELECT id, xmin", fetch} {
+		broken := serve(t, dbtest.Breaking(t, left.pool, statement), lease)
+		_, err := broken.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{}))
+		broken.expectHiddenFailure("list", err, "load tasks", "canceled")
+	}
+
+	if _, err := left.pool.Exec(t.Context(), `UPDATE tasks SET record = '\xff'`); err != nil {
+		t.Fatal(err)
+	}
+	_, err := left.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "job"}))
+	left.expectHiddenFailure("get", err, "load tasks")
+}
+
 // spendCap submits a task, has one attempt use all of its cap, and leaves it
 // ready for another.
 func (s server) spendCap(id string) {

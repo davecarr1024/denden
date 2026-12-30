@@ -41,6 +41,7 @@ type Service struct {
 	standIns      []string
 	disabled      []string
 	paid          []string
+	records       *recordCache // Only load uses it.
 }
 
 // Options are the scheduler's settings.
@@ -73,6 +74,7 @@ type Options struct {
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
 	return &Service{
 		busyWait: cmp.Or(options.BusyWait, busyWait),
+		records:  newRecordCache(keptLimit),
 		pool:     pool, log: log, lease: options.Lease, human: options.Human,
 		monthlyBudget: options.MonthlyBudget, routes: options.Routes, standIns: options.StandIns, disabled: options.Disabled, paid: options.Paid,
 	}
@@ -171,11 +173,12 @@ func (s *Service) load(ctx context.Context, action, which, id string, args ...an
 	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 	err := pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
 		var stalled []string
+		var started time.Time // Of PostgreSQL, which what is kept must not outlive.
 		// Naming the states, which are the only ones that stall, lets it use an index.
-		err := tx.QueryRow(ctx, "SELECT clock_timestamp(), array(SELECT id FROM tasks WHERE state IN ($1, $2) AND stalled)",
-			int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF)).Scan(&readAt, &stalled)
+		err := tx.QueryRow(ctx, "SELECT clock_timestamp(), pg_postmaster_start_time(), array(SELECT id FROM tasks WHERE state IN ($1, $2) AND stalled)",
+			int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF)).Scan(&readAt, &started, &stalled)
 		if err == nil {
-			tasks, err = loadTasks(ctx, tx, which, append([]any{id}, args...)...)
+			tasks, err = s.loadKept(ctx, tx, started, which, append([]any{id}, args...)...)
 		}
 		var left int64
 		if err == nil {

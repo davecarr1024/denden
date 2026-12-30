@@ -530,6 +530,11 @@ The following rules let workers and servers come and go.
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
+`Get` and `List` keep up to 64 MB of stored records in the server's memory, and fetch only
+those that it does not hold by their ID and row version (`xmin`). A [restore](#den-and-backup)
+can bring both back with other content, so what was kept counts only until PostgreSQL next
+starts, which each restore by `den.sh` brings about.
+
 ### The Workers' Secrets
 
 The server has one secret, `DENDEN_WORKER_SECRET`, and does not start without it. **Each kind
