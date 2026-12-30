@@ -416,7 +416,8 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   expiring a lease. Reverse that order and drain routed work on rollback. Old
   servers ignore registrations, and old workers can still offer work.
   Turning the setting off stops new Codex writes and drafts. A deployment with only
-  a Codex reviewer therefore needs `DENDEN_ROUTE_WRITES=1` to draft proposals.
+  a Codex reviewer therefore needs `DENDEN_ROUTE_WRITES=1` to draft proposals, and 0 for
+  [reviews that end](#reviews), because with 1 half of each waits for a Claude worker.
   Existing leases and ordinary review offers are unchanged.
 - Workers ask for work while free. Ordinary work, including reviews, takes
   priority. If nothing starts, the server records the available implementations
@@ -555,7 +556,7 @@ takes over one worker can do the work of its kind, and no more:
 
 | Kind | Holds | Fulfils |
 | --- | --- | --- |
-| `writer` | Claude's login | Writing, fixing, proposal drafts, second opinions, judgments, in Claude's name |
+| `writer` | Claude's login | Writing, fixing, proposal drafts, second opinions, searches for simplifications, judgments, in Claude's name |
 | `reviewer` | Codex's login | The same in Codex's name, reviews and their parts, proposals |
 | `publisher` | The key of the GitHub App | Everything on GitHub. It also submits and cancels, for requests from there |
 | `worker` | Nothing | The steps of a change, and the drift check |
@@ -980,6 +981,10 @@ and hands off to the last.
    problem. To cost less, `FindSimplifications` is shown only `AGENTS.md`,
    `CLAUDE.md`, and the decisions of the rules, and is told which rule files were
    left out, which its answer's schema does not list unless the change shows them.
+   The [scheduler chooses](#choosing-an-implementation) between Claude and Codex for
+   this search, as for writing, so that no plan runs out over reviews. `FindDefects` stays
+   with the reviewer's provider, and `LandChange` takes the provider of a review from that
+   alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 **Project invariants.** The rules that every change is reviewed against are configuration of
@@ -1013,7 +1018,10 @@ workers available to drain those tasks, then retry preflight. For projects with 
 v1 review cannot authorize v2 landing.
 
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
-[proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts
+[proposal](#proposals) takes, one task at a time. With `DENDEN_ROUTE_WRITES` on, the writer's worker
+does the search for simplifications instead, and Codex does it only
+[while Claude's plan is used up](#a-second-opinion-while-a-plan-is-used-up). So a review waits while that worker writes
+something else, and does not end without it. The attempts of all of these
 are recorded as drawing on that provider's plan, so they do not count against the
 monthly budget. If a person asked for the review, that person decides what to do about
 it.

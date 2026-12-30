@@ -84,8 +84,8 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxShortAnswer caps a Claude draft or judgment, in millionths of a dollar.
-	// Both take one answer without tools; a patch may cost more.
+	// maxShortAnswer caps a Claude draft, judgment or search for simplifications, in
+	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
 	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
@@ -226,6 +226,17 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		writers = append(writers, codex.PlanName)
 		disabled = nil
 	}
+	routes := map[string][]string{
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
+		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+	}
+	standIns := []string{review.AvailableOpinion.Name}
+	if cfg.RouteWrites {
+		// Claude does this, and Codex only while Claude's plan is used up. Otherwise
+		// whoever reviews does it too, so that a review never lacks a reviewer.
+		routes[review.FindSimplifications.Name] = writers
+		standIns = append(standIns, review.FindSimplifications.Name)
+	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
 		// A comparison and its judge are left out: rules do them for nothing.
@@ -234,11 +245,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name,
 		},
-		Routes: map[string][]string{
-			develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
-			propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
-		},
-		StandIns:      []string{review.AvailableOpinion.Name},
+		Routes:        routes,
+		StandIns:      standIns,
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
@@ -392,7 +400,10 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
-			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
+			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
+			// A review asks for this search beside the one for defects, which stays with Codex.
+			// With a price like Codex's it also fits a review's small cap.
+			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
