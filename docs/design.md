@@ -320,6 +320,11 @@ view, if there was one.
   reports that it spent more than it reserved, that is counted, because it is
   true. Each attempt reports its total usage once, when it will spend no more.
   Until the attempt ends, its whole reservation still counts.
+- **What was used.** A report also counts tokens: all input and all output, and as parts
+  of those, where the provider says them, what was read from a cache, what was written to
+  one, and the reasoning. A part that was not reported is stored as absent, not as zero.
+  That Anthropic and
+  OpenAI send all of these parts in live answers is unconfirmed.
 - **Uncertain spending.** When a worker dies after sending a paid call, a retry
   is allowed only if its own reservation also fits under the cap. The first
   reservation still counts, so uncertainty can waste money but not exceed the
@@ -385,15 +390,22 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   in PostgreSQL. It refreshes unchanged entries at most once a second and
   ignores them after four seconds of silence. A registration reserves nothing.
 - Under the task tree lock the server checks contract, version, per-plan
-  retry times and remaining cap using database time. Among eligible plans it
-  takes one that has not failed at this task, then the one with the larger
-  share of its allowance [left](#plan-readings) below where Denden stops, then
-  the smaller reservation, and last the configured order. A window that has
-  reset since its reading counts as empty. A plan without a reading of the last
-  hour counts as having nothing left, and an attempt that was only turned away
-  by a full plan counts as no failure. The history of the attempt says how the
-  chosen plan stood against the other, without numbers, because histories are
-  posted on GitHub. Either plan can go first when alone.
+  retry times and remaining cap using database time. It counts earlier
+  attempts at this task against each plan, except those with a plan retry
+  time. Among eligible plans it prefers the lower count, then the larger
+  share of the allowance [left](#plan-readings) below where Denden stops,
+  then the smaller reservation, and last the configured order. A window
+  that has reset since its reading counts as empty. A plan without a
+  reading in the last hour counts as having nothing left.
+- The history of the attempt says how the chosen plan stood against the
+  other. It distinguishes a plan waiting to
+  retry, one unable to take this input, one with no recent offer and one
+  whose offers all exceeded the remaining cap. It reports other refusals
+  as no eligible offer. When several offers from one plan qualify, the
+  history explains the choice against its smallest reservation. It names
+  the rule that settled a tie. It leaves out amounts and details from the
+  other worker because histories are posted on GitHub. Either plan can go
+  first when alone.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
@@ -532,8 +544,9 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) and
-  the buttons for [alerts](#alerts) do.
+- Reading a page changes nothing. Only the form of a [decision](#decisions), the form
+  of a wish for a [proposal](#proposals), and the buttons for [alerts](#alerts) do. The
+  server takes either form only if a browser says it came from the same origin.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -542,15 +555,16 @@ keeps them safe is a rule, and stays here:
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
-Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. **Automated
-checks use stand-ins for the push service and the notifications, and no trial with a real
-push service or phone has been recorded.**
+Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. Automated
+checks use stand-ins for the push service and the notifications. [One phone received the alert](watching.md#acceptance-on-a-phone).
+The full trial is still open.
 
 | Route | Does |
 | --- | --- |
 | `POST /push/key` | Returns `{"publicKey": …}`, the VAPID key to subscribe with, making one first if needed |
 | `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, with the `publicKey` that the browser subscribed with added to it, and stores it; 204. Answers 409 if that is not the present key, and 507 if there is no room |
 | `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
+| `POST /push/test` | Takes the same as unsubscribing, and tries once to send a [test alert](#alerts) to the stored subscription with that endpoint; 204 once the push service accepts it. Answers 410 if that device can no longer be alerted, and 502 if the push service did not accept |
 | `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
 
 **Only a server with a public name has these routes and sends alerts.** `scripts/den.sh`
@@ -566,10 +580,11 @@ Making a key can remove subscriptions, so it takes a `POST`, and a page asks for
 once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
 reaches the server, so an alert gives no authority.
 
-A message holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
+The alert of a decision holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
 and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
 random: no brief, project, task name, or address is in it. The push service keeps it for a
-day if the phone is away.
+day if the phone is away. It is sent with `Urgency: high` (RFC 8030), so that the push service
+need not hold it back while the phone is idle.
 
 Every 10 seconds, and apart from all other work, each server looks at the 500 oldest tasks
 that wait for a person, and alerts those that are decisions with a brief, also ones that
@@ -584,17 +599,28 @@ each alert for each subscription and decision, so that several servers send it o
 - No answer, 408, 429, or 5xx is tried again after 30 seconds, 2, 8, and 32 minutes, and
   then each hour, 8 tries in all. Any other answer ends it at once.
 
-A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
+An alert of a decision whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
 has the same reference, with which a browser can show one notification. Its `Topic` is the
 same too, but differs for each subscription, and does not give the reference away.
+
+**Test alerts.** While this device's alerts are on, *Send test alert* asks for one. The
+request only picks the stored subscription: the address and keys are the stored ones, the
+message is fixed at `{"test": "alert"}`, and it never enrolls a device or turns to another.
+It goes through the same encryption and signing, once, for at most 10 seconds. It is not
+retried, records nothing, creates no decision, and removes no subscription. Its `Topic` is
+its own. Before asking, the page brings the service worker up to date, because an older one
+would show the test as a decision. The worker shows *Den test alert — no action needed.*,
+with a tag of its own, no actions, and nothing to open. An accepted test has not
+necessarily arrived.
 
 **The browser.** Loading a page only reads what the browser has. A tap on *Enable* asks for
 permission, fetches the key, registers a service worker, subscribes, and sends the
 subscription. The page says that alerts are on only after the server took it, which it
 remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
-none, and it caches nothing. It shows only *Den needs a decision*, tagged by the reference. A
-tap opens `/push/decision`. If Den has tabs open, it first asks for the headers of that route
-to learn which page it is, and focuses a tab that shows it. It opens no address that a message holds.
+none, and it caches nothing. About a decision it shows only *Den needs a decision*, tagged by
+the reference. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
+the headers of that route to learn which page it is, and focuses a tab that shows it. It
+opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
@@ -994,7 +1020,9 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a wish or none. Its steps are tasks:
+takes a repository at a commit, and a wish or none. A wish written on *For you* becomes one
+for this project at the commit that the server was built from, with a cap of 2 dollars; a
+server that does not know its commit takes none. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.

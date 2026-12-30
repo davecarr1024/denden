@@ -43,7 +43,7 @@ var embedded embed.FS
 
 var templates = template.Must(template.New("").Funcs(template.FuncMap{
 	"text": visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
-	"commit": show.Commit, "models": show.Models, "owner": task.Owner, "key": key,
+	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
 }).ParseFS(source, "*.html"))
 
 // API is what the pages read.
@@ -83,7 +83,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		form := "'none'"
-		if r.URL.Path == "/decision" {
+		if r.URL.Path == "/decision" || r.URL.Path == "/for-you" { // Where a form is.
 			form = "'self'"
 		}
 		for name, value := range map[string]string{

@@ -27,8 +27,11 @@ import (
 	"github.com/davecarr1024/denden/internal/workspace"
 )
 
+// Repository is this project's repository on GitHub.
+const Repository = "davecarr1024/denden"
+
 const (
-	repository = "davecarr1024/denden"
+	repository = Repository
 	prefix     = "project/" + repository + "/"
 	documents  = prefix + "documents"
 	origin     = "https://github.com/" + repository

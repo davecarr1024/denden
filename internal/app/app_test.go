@@ -1,6 +1,7 @@
 package app_test
 
 import (
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -184,6 +185,27 @@ func TestServeRefusesHugeRequests(t *testing.T) {
 		if connect.CodeOf(err) != connect.CodeResourceExhausted {
 			t.Errorf("5 MiB sent to %s = %v, want resource exhausted", service, err)
 		}
+	}
+}
+
+func TestServeTakesWishes(t *testing.T) {
+	t.Parallel()
+	server := servertest.Start(t, unreachable)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/wish", strings.NewReader("wish=more"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request.Header.Set("Sec-Fetch-Site", "same-origin")
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = response.Body.Close() }()
+	// Tests are built without a commit, so it says that before it looks at anything else.
+	said, err := io.ReadAll(response.Body)
+	if err != nil || response.StatusCode != http.StatusBadRequest || !strings.Contains(string(said), "which commit") {
+		t.Errorf("a wish gave %d %q %v", response.StatusCode, said, err)
 	}
 }
 

@@ -89,7 +89,10 @@ func TestAnAnswerComesWithItsTokensAndCharge(t *testing.T) {
 	if err != nil || string(answer.Output) != `{"contradictions":[]}` || answer.Models != nil {
 		t.Errorf("answer %s by %q, %v", answer.Output, answer.Models, err)
 	}
-	want := &taskv1.Usage{Microdollars: 7, InputTokens: 1200, OutputTokens: 40}
+	want := &taskv1.Usage{
+		Microdollars: 7, InputTokens: 1200, OutputTokens: 40,
+		CachedInputTokens: proto.Int64(200), CacheWriteInputTokens: proto.Int64(0), ReasoningTokens: proto.Int64(10),
+	}
 	if !proto.Equal(answer.Usage, want) {
 		t.Errorf("usage = %v, want %v", answer.Usage, want)
 	}

@@ -6,10 +6,14 @@ import (
 	"crypto/ecdh"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -31,18 +35,37 @@ import (
 	"github.com/davecarr1024/denden/internal/view"
 )
 
-// alertDen is a site that alerts too. What it pushes goes nowhere.
+// alertDen is a site that alerts too. What it pushes goes no further than here.
 type alertDen struct {
 	*site
 	alerts  *push.Service
 	pool    *pgxpool.Pool
 	refused atomic.Bool // Whether registering a subscription fails.
+	sink    *pushSink
 }
 
-type pushSink struct{}
+// pushSink stands in for the push service, and notes where messages went.
+type pushSink struct {
+	mu      sync.Mutex
+	to      []string
+	failing atomic.Bool
+}
 
-func (pushSink) RoundTrip(*http.Request) (*http.Response, error) {
-	return &http.Response{StatusCode: http.StatusCreated, Body: http.NoBody}, nil
+func (s *pushSink) RoundTrip(r *http.Request) (*http.Response, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.to = append(s.to, r.URL.String())
+	status := http.StatusCreated
+	if s.failing.Load() {
+		status = http.StatusInternalServerError
+	}
+	return &http.Response{StatusCode: status, Body: http.NoBody}, nil
+}
+
+func (s *pushSink) sent() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.to)
 }
 
 func newAlertDen(t *testing.T, keys ...string) *alertDen {
@@ -54,7 +77,8 @@ func newAlertDen(t *testing.T, keys ...string) *alertDen {
 	s.person.Store(decision.Decide.Name)
 	s.tasks = scheduler.NewService(pool, log, scheduler.Options{Lease: time.Hour, MonthlyBudget: math.MaxInt64, Human: func(name string) bool { return name == s.person.Load() }})
 	d := &alertDen{site: s, pool: pool, alerts: push.New(pool, s.tasks, "a secret", log)}
-	d.alerts.Transport = pushSink{}
+	d.sink = &pushSink{}
+	d.alerts.Transport = d.sink
 	shown := pages.Handler(pages.API{Tasks: s.tasks, Knowledge: items, Views: views, Plans: plans.NewService(pool, log)}, "scripts/denden", "", log)
 	alerts, decide := d.alerts.Handler(), decision.Handler(s.tasks, log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -155,6 +179,119 @@ func TestAlertsAreTurnedOnAndOffByATap(t *testing.T) {
 	if gone := browser.Eval[bool](tab, "window.subscription === null"); !gone || d.subscriptions() != 0 {
 		t.Errorf("after turning off, the browser is rid of it: %v, and the server keeps %d", gone, d.subscriptions())
 	}
+}
+
+// enrolOther enrols a second device, without a browser.
+func (d *alertDen) enrolOther() {
+	d.t.Helper()
+	post := func(path, body string) (int, []byte) {
+		d.t.Helper()
+		request, err := http.NewRequestWithContext(d.t.Context(), http.MethodPost, d.URL+path, strings.NewReader(body))
+		d.must(err)
+		request.Header.Set("Origin", d.URL)
+		response, err := http.DefaultClient.Do(request)
+		d.must(err)
+		answer, err := io.ReadAll(response.Body)
+		d.must(err)
+		d.must(response.Body.Close())
+		return response.StatusCode, answer
+	}
+	var said struct{ PublicKey string }
+	_, answer := post("/push/key", "")
+	d.must(json.Unmarshal(answer, &said))
+	key, err := ecdh.P256().GenerateKey(rand.Reader)
+	d.must(err)
+	status, _ := post("/push/subscribe", `{"endpoint":"https://fcm.googleapis.com/fcm/send/another-phone","keys":{"p256dh":"`+
+		base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes())+`","auth":"`+
+		base64.RawURLEncoding.EncodeToString(make([]byte, 16))+`"},"publicKey":"`+said.PublicKey+`"}`)
+	if status != http.StatusNoContent {
+		d.t.Fatalf("enrolling gave %d", status)
+	}
+}
+
+// loadAgain runs the script of the alerts afresh, as loading does, in the page
+// that has the stand-ins, and notes what it and later taps request.
+const loadAgain = `new Promise((done) => {
+	window.requests = [];
+	const real = window.fetch;
+	window.fetch = (path, options) => { window.requests.push(path); return real(path, options); };
+	const box = document.getElementById("alerts").cloneNode(true);
+	box.querySelector("[data-state]").textContent = "";
+	box.querySelectorAll("button").forEach((button) => { button.hidden = true; });
+	document.getElementById("alerts").replaceWith(box);
+	const script = document.createElement("script");
+	script.src = "/static/alerts.js";
+	script.onload = () => done(true);
+	document.body.append(script);
+})`
+
+const testHidden = `document.querySelector("[data-test]").hidden`
+
+func TestATapSendsOneTestAlertToItsOwnDevice(t *testing.T) {
+	t.Parallel()
+	d := newAlertDen(t) // No decision waits.
+	tab := d.phone()
+	tab.Wait(testHidden)
+	tapAlerts(tab, "data-enable", "Alerts are on")
+	d.enrolOther()
+
+	tab.Wait(loadAgain)
+	tab.Wait(`document.querySelector("#alerts [data-state]").textContent === "Alerts are on for this device."`)
+	tab.Wait(`!` + testHidden)
+	tab.Wait(`window.requests.length === 0 && window.asked === 1 && window.subscribed === 1`)
+	if sent := d.sink.sent(); len(sent) != 0 {
+		t.Fatalf("loading sent %v", sent)
+	}
+
+	// A second tap while the first is pending does nothing.
+	if pending := browser.Eval[bool](tab, `(() => {
+		const button = document.querySelector("[data-test]");
+		button.click();
+		const pending = button.disabled;
+		button.click();
+		return pending;
+	})()`); !pending {
+		t.Error("the button can be tapped again while the request is pending")
+	}
+	tab.Wait(`document.querySelector("#alerts [data-state]").textContent.includes("Check your phone") && !document.querySelector("[data-test]").disabled`)
+	tab.Wait(`window.requests.join() === "/push/test"`)
+	if sent := d.sink.sent(); !slices.Equal(sent, []string{"https://fcm.googleapis.com/fcm/send/this-phone"}) {
+		t.Fatalf("one tap sent %v", sent)
+	}
+
+	d.sink.failing.Store(true)
+	tapAlerts(tab, "data-test", "could not be confirmed")
+	tab.Wait(`!` + testHidden)
+
+	_, err := d.pool.Exec(t.Context(), "DELETE FROM push_subscriptions")
+	d.must(err)
+	tapAlerts(tab, "data-test", "Turn off alerts, then Enable alerts")
+	tab.Wait(testHidden)
+	if n := len(d.sink.sent()); n != 2 {
+		t.Errorf("%d messages were sent, want none without an enrolment", n)
+	}
+	tapAlerts(tab, "data-disable", "Alerts are off for this device.")
+	tab.Wait(testHidden)
+	tapAlerts(tab, "data-enable", "Alerts are on")
+	tab.Wait(`!` + testHidden)
+}
+
+func TestATestAlertLooksLikeNoDecisionAndLeadsNowhere(t *testing.T) {
+	t.Parallel()
+	d := enrolled(t, "ask")
+	reference := d.reference("ask")
+	tab := d.worker(reference)
+	decision := "den-decision-" + reference
+
+	tab.Wait(`window.send('{"test":"alert"}')`)
+	tab.Wait(`window.shown.size === 2 && window.shown.get("den-test").title === "Den test alert — no action needed."`)
+	tab.Wait(`!window.shown.get("den-test").body && !window.shown.get("den-test").actions`)
+	tab.Wait(`window.shown.get("` + decision + `").title === "Den needs a decision"`)
+
+	tab.Wait(`window.tap("den-test")`)
+	tab.Wait(`window.opened.length === 0`)
+	tab.Wait(`window.tap("` + decision + `")`)
+	tab.Wait(`window.opened.length === 1 && window.opened[0] === "/push/decision?ref=` + reference + `"`)
 }
 
 func TestARefusalLeavesAlertsOff(t *testing.T) {
