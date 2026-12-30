@@ -84,7 +84,8 @@ func (s *Service) Look(ctx context.Context) error {
 	} {
 		listed, err := s.tasks.List(ctx, connect.NewRequest(which))
 		if err != nil {
-			return fmt.Errorf("list tasks: %w", err)
+			// Only the code: the error can hold the server's address, and it is logged.
+			return fmt.Errorf("list tasks: %s", connect.CodeOf(err))
 		}
 		if now.IsZero() {
 			now = listed.Msg.ReadAt.AsTime() // Waiting is counted to the first of the reads.
@@ -96,24 +97,27 @@ func (s *Service) Look(ctx context.Context) error {
 			}
 		}
 	}
-	ended := s.endings(ctx, EndedWithout(tasks))
+	ended, unread := s.endings(ctx, EndedWithout(tasks))
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return keep(ctx, tx, Find(tasks, ended, now, stopped), now)
+		return keep(ctx, tx, Find(tasks, ended, now, stopped), unread, now)
 	})
 }
 
-// endings returns when each of these requests ended.
-func (s *Service) endings(ctx context.Context, roots []string) map[string]time.Time {
+// endings returns when each of these requests ended, and those it could not read.
+func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.Time, []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	found := map[string]time.Time{}
+	var unread []string
 	for _, root := range roots {
 		at, known := s.ended[root]
 		if !known {
 			history, err := s.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
 			if err != nil {
 				// One request that cannot be read does not stop the look at the others.
-				s.log.WarnContext(ctx, "trouble: a history could not be read", "task", root, "error", err)
+				// Only the code: the error can hold the server's address.
+				s.log.WarnContext(ctx, "trouble: a history could not be read", "task", root, "code", connect.CodeOf(err).String())
+				unread = append(unread, root)
 				continue
 			}
 			for _, step := range history.Msg.Transitions {
@@ -126,11 +130,11 @@ func (s *Service) endings(ctx context.Context, roots []string) map[string]time.T
 		found[root] = at
 	}
 	s.ended = found // Those that left the look are forgotten.
-	return found
+	return found, unread
 }
 
 // keep records what a look at a time found.
-func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
+func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, now time.Time) error {
 	var looked bool
 	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM trouble_looks)").Scan(&looked); err != nil {
 		return fmt.Errorf("read whether there was a look: %w", err)
@@ -140,6 +144,14 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
 	if _, err := tx.Exec(ctx, "DELETE FROM troubles WHERE seen_at < $1 AND seen_at < (SELECT at FROM trouble_looks)",
 		now.Add(-forgotten)); err != nil {
 		return fmt.Errorf("forget old cases: %w", err)
+	}
+	// A case that cannot be checked is not one that went away.
+	for _, root := range unread {
+		if _, err := tx.Exec(ctx, `UPDATE troubles SET seen_at = $2 WHERE key = $1
+			AND seen_at = (SELECT at FROM trouble_looks) AND seen_at <= $2 AND found_at > $3`,
+			"ended|"+root, now, now.Add(-recent)); err != nil {
+			return fmt.Errorf("keep an unread case: %w", err)
+		}
 	}
 	for _, c := range cases {
 		if c.Waits {
@@ -157,8 +169,9 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
 		}
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO troubles AS t (key, title, task, found_at, seen_at, quiet) VALUES ($1, $2, $3, $4, $4, $5)
-			ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task, seen_at = excluded.seen_at
-			WHERE excluded.seen_at >= t.seen_at`, c.Key, c.Title, c.Task, now, !looked); err != nil {
+			ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task, seen_at = excluded.seen_at,
+				quiet = t.quiet OR excluded.quiet
+			WHERE excluded.seen_at >= t.seen_at`, c.Key, c.Title, c.Task, now, !looked || !c.Phone); err != nil {
 			return fmt.Errorf("keep a case: %w", err)
 		}
 	}

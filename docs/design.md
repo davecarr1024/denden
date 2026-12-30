@@ -619,8 +619,10 @@ on its machine, and the record says so.
 ## Noticing Trouble
 
 Every minute each server looks at the tasks for states that are wrong. Its
-[Trouble page](watching.md#trouble) lists them, and a phone with [alerts](#alerts) on is told
-of each once. The rules are plain programs, so they use no model and work when both plans
+[Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
+of a case only if its owner can act on it or is losing something: a request from Den's box
+that ended with nothing or is held by its cap, work held by the month's budget, work that no
+worker takes, and a sign-in that no longer works. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, and all that are ready.
 
 | A case | When | One for each |
@@ -1185,10 +1187,16 @@ Say here, in as many lines as it takes, what to change.
   Denden makes: `ask-NUMBER`, `wish-` and its 26 characters, or either with `-step-NUMBER`.
   Every other request is `other`. The answer says how many requests it does not show. When
   it is partial, that number is a minimum, and a label may miss tasks that were not read.
+  Below them it lists at most 20 requests that ended in the last 24 hours, newest first:
+  the name in the same forms, whether it succeeded, failed or was cancelled, how long ago,
+  and for a failure the fixed name of its reason. No explanation or other text of a task is
+  shown. It reads the history of up to 100 ended requests, those that changed last first,
+  to learn when each ended. If that does not reach back 24 hours, the answer says so, and
+  its number of requests not shown is a minimum.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-Status reads the unfinished tasks directly. The other commands run through the
+Status reads the tasks and their histories directly. The other commands run through the
 [command line](#services). A line of
 three dashes ends the text, so that a signature can follow.
 
