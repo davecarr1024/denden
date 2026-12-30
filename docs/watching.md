@@ -6,7 +6,9 @@ Whatever glows or moves on them stands for something recorded.
 - **The overview** starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
-  that ended last.
+  that ended last. The knowledge items and the stored views are counted apart, each within
+  a second. A count that fails or takes longer reads *not available*, and the rest of the
+  overview shows as usual.
 - **For you** lists the questions that wait for a person, the oldest first. One with a
   [brief](design.md#decisions) has a page made for a phone: the facts at a glance, a
   picture of the stages, the rest to be opened, links, and the ways to respond, which are its
