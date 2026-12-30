@@ -221,6 +221,8 @@ func (s *Service) send(ctx context.Context, key *ecdsa.PrivateKey, id, sealed []
 		"Content-Encoding": "aes128gcm",
 		"Content-Type":     "application/octet-stream",
 		"TTL":              messageLife,
+		// An alert is always shown, so it should not wait for an idle phone to wake.
+		"Urgency": "high",
 		// A repeat replaces a message that still waits at the push service, which
 		// learns nothing else from it.
 		"Topic": base64url.EncodeToString(derive([]byte(reference), id, "denden web push topic v1", 24)),
