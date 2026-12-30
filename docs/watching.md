@@ -446,10 +446,11 @@ The list and the answers need neither alerts nor JavaScript, except a yes that n
 passkey: that needs JavaScript.
 
 - **Tap a decision or trouble alert.** Den brings its page forward if it is open. Otherwise
-  it uses the Den window you used last; Back returns to the page you left. If there is no
-  window, or the page cannot leave safely, or a visible one does not answer within a second,
-  a new one opens. A sleeping window wakes first. If it cannot keep your text, it stays put
-  and shows a link to open the notification separately. If the alert stays after the tap,
+  it uses the Den window you used last; Back returns to the page you left. If that page cannot
+  leave safely, or is visible and does not answer within a second, Den asks your other
+  windows. If there is no window that can, a new one opens. A sleeping window wakes first. If
+  it then cannot keep your text, it stays put and shows a link to open the notification
+  separately. If the alert stays after the tap,
   Den could not tell that the page received it: tap it again. A tap never sends what you
   typed.
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
@@ -487,7 +488,9 @@ This trial is by hand. On a real Android phone, in Chrome:
 1. Connect private access, open *For you*, and enable alerts.
 2. Close every Den tab.
 3. Let a decision become ready.
-4. Check that the alert says only *Den needs a decision* and has no answer buttons.
+4. Check that the alert says *Decide:* and the title of the question, or *Fix:* for the card
+   of a trouble case, or only *Den needs a decision* if the [title is not
+   sent](design.md#alerts), and that it has no answer buttons.
 5. With private access still connected, tap the alert.
 6. Check that the page shows that decision's question, and that it is still unanswered.
 

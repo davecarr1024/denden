@@ -29,6 +29,8 @@ import (
 // record of who pressed and the alert are those of decisions. Its text is made here
 // by rules, without a model: what is wrong may be what keeps a model from answering.
 const (
+	// CardPrefix begins the name of each card, which tells it from other decisions.
+	CardPrefix = "trouble-"
 	// CardPath is where the Trouble page asks for the card of a case.
 	CardPath = "/trouble/card"
 	// cardWait is how long the fixed alert of a case waits for its card.
@@ -230,7 +232,7 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 
 // ask puts a case in front of the owner.
 func (s *Service) ask(ctx context.Context, c row, more bool) error {
-	id := "trouble-" + name(fmt.Sprintf("%s|%d|%d", c.Key, c.FoundAt.UnixNano(), c.Rounds))[:26]
+	id := CardPrefix + name(fmt.Sprintf("%s|%d|%d", c.Key, c.FoundAt.UnixNano(), c.Rounds))[:26]
 	// A card that was asked and not noted is noted, whatever it says by now.
 	found, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
 	if err == nil && found.Msg.Task.Contract != decision.Decide.Name {
