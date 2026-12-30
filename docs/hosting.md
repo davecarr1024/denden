@@ -70,6 +70,9 @@ neither Den's server nor GitHub holds a key to your network. To use them:
 3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
    your copy back. The console does not run in your network, so it stays within reach.
 
+Somebody else who is to use Den needs a rule here that lets their devices reach it, beside
+their name in `scripts/den.sh people`.
+
 Until Den's machine carries the tag `tag:den`, it counts as one of your own devices, and the
 rules let it reach the others.
 
