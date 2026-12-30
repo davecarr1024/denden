@@ -190,10 +190,12 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit running previous out number status=0 reason
+  local commit running previous out number status=0 reason said
   # A run of den.sh that was cut off may have left Den taking no writes. While
   # one is at work, this does nothing.
-  scripts/den.sh thaw >/dev/null 2>&1 || true
+  if ! said="$(scripts/den.sh thaw 2>&1)" && [[ $said != *"another den.sh is at work"* ]]; then
+    echo "host: Den may still take no writes: $said" >&2
+  fi
   git fetch --quiet origin main || fail "cannot fetch main"
   commit="$(git rev-parse FETCH_HEAD)"
   running="$(den_commit)"

@@ -823,7 +823,14 @@ heartbeat() {
 
 # For scripts/host.sh, and for a person after a run that was cut off.
 thaw-den() {
+  local mark
   [ -n "$home_commit" ] || return 0
+  # The running database says whether it was left held still, and mostly it was not.
+  # One that cannot say is started, and asked no more.
+  if mark="$(docker exec "$project-postgres-1" psql --username denden --dbname denden --no-align --tuples-only \
+    --command "SELECT current_setting('denden.frozen_at', true)" 2>/dev/null)" && [ -z "$mark" ]; then
+    return 0
+  fi
   need_volume
   build "$home_commit"
   start_database home

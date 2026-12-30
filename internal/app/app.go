@@ -244,7 +244,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
-	acts := authority.Acts{Pool: pool, Log: log}
+	acts := authority.Acts{Pool: pool, Log: log, Updating: tasks.Updating}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
 	// Compressing a small answer, such as that there is no work, costs more than it
