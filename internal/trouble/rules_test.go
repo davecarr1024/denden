@@ -130,8 +130,12 @@ func TestAReadyTaskWaitsForSomething(t *testing.T) {
 	// waits for GitHub are.
 	person, check, branch := ready("ask-7"), ready("ask-8"), ready("ask-9")
 	person.Human, check.WaitingFor = true, "GitHub's check"
+	check.NotBefore = ago(time.Minute)
+	overdue := ready("ask-10")
+	overdue.NotBefore, overdue.WaitingFor = ago(time.Hour), "GitHub's check"
 	branch.NotBefore, branch.WaitingFor = ago(-time.Minute), "GitHub to show the pushed branch"
 	expect(t, []*taskv1.Task{person, check, branch}, "stuck|wait|GitHub to show the pushed branch")
+	expect(t, []*taskv1.Task{overdue}, "stuck|untaken|denden.Write")
 	// While Denden is stopped, nothing is expected to move.
 	if got := find(all, true); len(got) != 0 {
 		t.Errorf("stopped: %q", keys(got))

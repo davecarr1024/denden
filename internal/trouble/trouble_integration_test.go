@@ -60,7 +60,8 @@ func TestACaseIsNamedOnceWhileItLasts(t *testing.T) {
 	}
 	look := func(ago time.Duration, ready ...string) []string {
 		t.Helper()
-		tasks.at, tasks.tasks = time.Now().Add(-ago), nil
+		// Ahead of the clock, so that no look is stale.
+		tasks.at, tasks.tasks = time.Now().Add(40*time.Minute-ago), nil
 		for _, id := range ready {
 			tasks.tasks = append(tasks.tasks, &taskv1.Task{Id: id, Contract: "denden.Write", State: taskv1.State_STATE_READY})
 		}
@@ -114,27 +115,47 @@ func TestACaseIsNamedOnceWhileItLasts(t *testing.T) {
 	}
 }
 
-func TestACaseThatComesBackLateIsNamedAnew(t *testing.T) {
+func TestWhatIsOldOrWasThereFromTheStartIsShownAndNotTold(t *testing.T) {
 	pool := dbtest.New(t)
-	tasks := &lister{tasks: []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}}
 	now := time.Now()
-	tasks.history = []*taskv1.Transition{{Task: "ask-1", At: timestamppb.New(now.Add(-time.Hour))}}
+	tasks := &lister{history: []*taskv1.Transition{{Task: "ask-1", At: timestamppb.New(now.Add(-2 * time.Hour))},
+		{Task: "ask-2", At: timestamppb.New(now.Add(-time.Hour))}}}
 	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
-	var names []string
-	for _, at := range []time.Time{now.Add(-time.Hour), now} {
-		tasks.at = at
+	look := func(at time.Time, failed ...string) []string {
+		t.Helper()
+		tasks.at, tasks.tasks = at, nil
+		for _, id := range failed {
+			tasks.tasks = append(tasks.tasks, &taskv1.Task{Id: id, State: taskv1.State_STATE_FAILED})
+		}
 		if err := s.Look(t.Context()); err != nil {
 			t.Fatal(err)
 		}
-		told, err := s.ToTell(t.Context())
+		names, err := s.ToTell(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
-		names = append(names, told...)
+		return names
 	}
-	// A failure without an attempt is seen, and its history is read once.
-	if len(names) != 2 || names[0] == names[1] || tasks.asked != 1 {
-		t.Fatal(names, tasks.asked)
+	// The very first look tells nothing of what it finds. A failure without an
+	// attempt is seen, and its history is read once.
+	for range 2 {
+		if names := look(now, "ask-1"); len(names) != 0 {
+			t.Fatal(names)
+		}
+	}
+	// The other request and the same trouble twice are news, and ask-1 stays quiet.
+	if names := look(now, "ask-1", "ask-2"); len(names) != 1 || !strings.HasPrefix(names[0], "trouble:ended|ask-2@") {
+		t.Fatal(names)
+	}
+	if got := report(t, s); len(got.Cases) != 2 || tasks.asked != 2 {
+		t.Fatal(got, tasks.asked)
+	}
+	// What was seen too long ago is shown as old, and not told.
+	if _, err := pool.Exec(t.Context(), "UPDATE trouble_looks SET at = at - interval '1 hour'"); err != nil {
+		t.Fatal(err)
+	}
+	if names, err := s.ToTell(t.Context()); err != nil || len(names) != 0 || !report(t, s).Stale {
+		t.Fatal(names, err)
 	}
 }
 
@@ -151,6 +172,7 @@ func TestFailuresAreReported(t *testing.T) {
 		"stop":    trouble.New(pool, &lister{}, func(context.Context) (bool, error) { return false, broken }, log),
 		"list":    trouble.New(pool, &lister{err: broken}, running, log),
 		"history": trouble.New(pool, &lister{tasks: []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}, historys: broken}, running, log),
+		"first":   breaking("FROM trouble_looks", &lister{}),
 		"wait":    breaking("INSERT INTO trouble_waits", &lister{tasks: ready}),
 		"keep": breaking("INSERT INTO troubles", &lister{tasks: []*taskv1.Task{{Id: "ask-2", State: taskv1.State_STATE_FAILED}},
 			history: []*taskv1.Transition{{Task: "ask-2", At: timestamppb.Now()}}}),

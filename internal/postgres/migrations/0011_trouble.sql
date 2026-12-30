@@ -5,7 +5,9 @@ CREATE TABLE troubles (
     title    text NOT NULL,
     task     text NOT NULL,
     found_at timestamptz NOT NULL,
-    seen_at  timestamptz NOT NULL
+    seen_at  timestamptz NOT NULL,
+    -- What was already so at the very first look is shown and not told.
+    quiet    boolean NOT NULL
 );
 
 -- How long each task that is owed has been waiting, as far as the looks saw.

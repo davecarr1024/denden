@@ -57,7 +57,7 @@ func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopp
 	busy, served := map[string]bool{}, map[string][]string{}
 	for _, t := range tasks {
 		for _, a := range t.Attempts {
-			served[t.Contract] = append(served[t.Contract], a.Implementation)
+			served[kind(t)] = append(served[kind(t)], a.Implementation)
 			if a.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE {
 				busy[a.Implementation] = true
 			}
@@ -74,9 +74,9 @@ func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopp
 				cases = append(cases, Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id})
 			}
 		}
-		if !stopped && t.State == taskv1.State_STATE_READY && !t.Human && t.WaitingFor != check {
+		if !stopped && t.State == taskv1.State_STATE_READY && !t.Human && !checking(t, now) {
 			// Work that waits its turn behind a busy worker is not stuck.
-			behind := slices.ContainsFunc(served[t.Contract], func(name string) bool { return busy[name] })
+			behind := slices.ContainsFunc(served[kind(t)], func(name string) bool { return busy[name] })
 			if c := stuck(t, now); !behind || !strings.HasPrefix(c.Key, untaken) {
 				cases = append(cases, c)
 			}
@@ -89,6 +89,15 @@ func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopp
 	}
 	slices.SortFunc(cases, func(a, b Case) int { return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.Task, b.Task)) })
 	return cases
+}
+
+// kind names what a task asks, in its version.
+func kind(t *taskv1.Task) string { return fmt.Sprintf("%s@%d", t.Contract, t.ContractVersion) }
+
+// checking reports whether GitHub checks a commit for a task. Once the next look
+// at the check is long overdue, nobody is waiting for it.
+func checking(t *taskv1.Task, now time.Time) bool {
+	return t.WaitingFor == check && now.Sub(t.NotBefore.AsTime()) < unmoved
 }
 
 // brokeOrHandedBack reports whether an attempt went wrong. A wait is not, but

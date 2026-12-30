@@ -570,7 +570,9 @@ A cause is the explanation with its numbers, names in quotes, and words with dig
 slashes left out. The ten minutes are counted for each task from the first look that saw it
 ready, so postponing it again and again does not look like progress, and a gap of less than
 3 minutes does not end them. A case that was gone for 30 minutes is told anew when it comes
-back. If no look has succeeded for 3 minutes, the page says since when.
+back. If no look has succeeded for 3 minutes, the page says since when, and nothing is told.
+What the very first look finds is listed and not told, so that old failures send no burst of
+alerts.
 
 A case starts no work by itself yet. A server that hangs cannot report itself.
 

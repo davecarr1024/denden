@@ -26,7 +26,8 @@ const (
 	// gap is how long a task may be missing from the looks and still have waited.
 	// One that is taken and soon waits again has not moved.
 	gap = 3 * time.Minute
-	// forgotten is how long a case must be gone before it can be told again.
+	// forgotten is how long a case must be gone from the looks before it can be
+	// told again.
 	forgotten = 30 * time.Minute
 )
 
@@ -79,7 +80,9 @@ func (s *Service) Look(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("list tasks: %w", err)
 		}
-		now = listed.Msg.ReadAt.AsTime()
+		if now.IsZero() {
+			now = listed.Msg.ReadAt.AsTime() // Waiting is counted to the first of the reads.
+		}
 		for _, t := range listed.Msg.Tasks {
 			if !seen[t.Id] {
 				seen[t.Id] = true
@@ -117,11 +120,16 @@ func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.
 		}
 		found[root] = at
 	}
+	s.ended = found // Those that left the look are forgotten.
 	return found, nil
 }
 
 // keep records what a look at a time found.
 func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
+	var looked bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM trouble_looks)").Scan(&looked); err != nil {
+		return fmt.Errorf("read whether there was a look: %w", err)
+	}
 	for _, c := range cases {
 		if c.Waits {
 			var since time.Time
@@ -137,11 +145,9 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
 			}
 		}
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO troubles AS t (key, title, task, found_at, seen_at) VALUES ($1, $2, $3, $4, $4)
-			ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task,
-				seen_at = greatest(t.seen_at, excluded.seen_at),
-				found_at = CASE WHEN excluded.seen_at - t.seen_at > make_interval(secs => $5) THEN excluded.found_at ELSE t.found_at END`,
-			c.Key, c.Title, c.Task, now, forgotten.Seconds()); err != nil {
+			INSERT INTO troubles AS t (key, title, task, found_at, seen_at, quiet) VALUES ($1, $2, $3, $4, $4, $5)
+			ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task, seen_at = excluded.seen_at
+			WHERE excluded.seen_at >= t.seen_at`, c.Key, c.Title, c.Task, now, !looked); err != nil {
 			return fmt.Errorf("keep a case: %w", err)
 		}
 	}
@@ -165,6 +171,8 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
 type Open struct {
 	Key, Title, Task string
 	FoundAt          time.Time
+	// Quiet says that it is not to be told.
+	Quiet bool
 }
 
 // Report is what is wrong, as far as the last look that succeeded saw.
@@ -179,26 +187,41 @@ type Report struct {
 // Report returns it.
 func (s *Service) Report(ctx context.Context) (Report, error) {
 	var report Report
-	err := s.pool.QueryRow(ctx, "SELECT at FROM trouble_looks").Scan(&report.Looked)
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return Report{}, fmt.Errorf("read the last look: %w", err)
+	// Both are read as they were at the same moment.
+	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, "SELECT at FROM trouble_looks").Scan(&report.Looked)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read the last look: %w", err)
+		}
+		// Query reports its own failure through the rows it returns.
+		found, _ := tx.Query(ctx, `SELECT key, title, task, found_at, quiet FROM troubles
+			WHERE seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
+		if report.Cases, err = pgx.CollectRows(found, pgx.RowToStructByPos[Open]); err != nil {
+			return fmt.Errorf("read the cases: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Report{}, err
 	}
 	report.Stale = time.Since(report.Looked) > gap
-	// Query reports its own failure through the rows it returns.
-	found, _ := s.pool.Query(ctx, `SELECT key, title, task, found_at FROM troubles
-		WHERE seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
-	if report.Cases, err = pgx.CollectRows(found, pgx.RowToStructByPos[Open]); err != nil {
-		return Report{}, fmt.Errorf("read the cases: %w", err)
-	}
 	return report, nil
 }
 
 // ToTell names the cases that are to be told about. A name stands for one time that
-// a case happened, so whoever tells each name once tells each case once.
+// a case happened, so whoever tells each name once tells each case once. What was
+// seen too long ago is not told.
 func (s *Service) ToTell(ctx context.Context) ([]string, error) {
 	report, err := s.Report(ctx)
+	if report.Stale {
+		return nil, err
+	}
 	var names []string
 	for _, c := range report.Cases {
+		if c.Quiet {
+			continue
+		}
 		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, c.Key, c.FoundAt.Unix()))
 	}
 	return names, err

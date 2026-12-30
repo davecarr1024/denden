@@ -17,7 +17,7 @@ type troubles struct {
 }
 
 func (p pages) trouble(ctx context.Context, _ *http.Request) (page, error) {
-	var content troubles
+	content := troubles{Report: trouble.Report{Stale: true}}
 	if p.Trouble != nil {
 		report, err := p.Trouble(ctx)
 		if err != nil {
