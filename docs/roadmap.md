@@ -63,19 +63,21 @@ without declaring that milestone complete.
 
 | Step | What to deliver on Den | How to challenge it |
 | --- | --- | --- |
-| 1. [The writer finds what it is missing](#claude-and-codex-are-interchangeable) | A bounded writer can ask for missing material. Keep provider details behind offers, record choices and [attempt costs](v2.md#learning-which-offer-to-take). Extend to repairs and reviews. Other model work follows when something needs it. | Exchange, delay and remove providers. Trace a real refusal through replacement, checks and settlement. |
+| 1. [The writer finds what it is missing](#claude-and-codex-are-interchangeable) | A bounded writer can ask for missing material. Keep provider details behind offers, record choices and [attempt costs](v2.md#learning-which-offer-to-take). Extend to repairs, reviews and the drafting of proposals, which only Codex's worker does today. A login that fails pauses its own plan only. Other model work follows when something needs it. | Exchange, delay and remove providers. Trace a real refusal through replacement, checks and settlement. |
 | 2. A wish in Den | A box on *For you* takes a sentence of mine. It becomes a [proposal](design.md#proposals), and my yes starts the changes. | Take one wish from the box to the running Den without a session wording anything. Send it twice, and lose the reply. One proposal starts. |
-| 3. [Decisions](v2.md#settling-a-decision) and my stop | One open question for each head, with the answer bound to it. My key covers only the files that the standards name. Resolve the policy for one actual change with a program, and make the review plan and approval task from it. | Try an unauthorized override, contradictory reviews, exhausted quota and a stale signature. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). Test the owner stop below.  Refuse a file outside the list. |
+| 3. [Decisions](v2.md#settling-a-decision) and my stop | One open question for each head, with the answer bound to it. My key covers only the files that the standards name. Resolve the policy for one actual change with a program, and make the review plan and approval task from it. | Try an unauthorized override, contradictory reviews, exhausted quota and a stale signature. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). Test the owner stop below. Refuse a file outside the list. |
 | 4. Five wishes of mine | The [repeatable loop](#a-repeatable-development-loop), with the baseline it asks for. | Count the first five in order, also those that fail. |
-| 5. Denden's own queue | Choose a small request from the plan, check for duplication, store the logical steps and dispatch through ordinary tasks. Reconcile this roadmap, decisions, open requests and releases at a pinned revision. | Crash after submitting a child. Resume once. Change the available offers and preserve the obligation. Repair or explain a failed request without a session rewriting it.  Detect a finished request and one already under way without starting either again. |
+| 5. Denden's own queue | Choose a small request from the plan, check for duplication, store the logical steps and dispatch through ordinary tasks. Reconcile this roadmap, decisions, open requests and releases at a pinned revision. | Crash after submitting a child. Resume once. Change the available offers and preserve the obligation. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
 | 6. [Project Knowledge](bootstrap-knowledge.md) | Link the pieces, then run reviews of invariants, design and goal, then retrospectives. Move settings only when unauthorized writes are refused. | Restore on a fresh installation. Change one rule, interrupt reconciliation and prove that dependent documents and the next review use the accepted version. |
-| 7. Denden looks after itself | Notice what is stuck, check that a change works after its release, send [reports](#milestone-6-reports-backups-and-rules), and keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Stop a worker and break a release on purpose. Both are noticed and told. Restore the backup. |
+| 7. Denden looks after itself | Notice what is stuck, also a program that hangs without ending, which nothing restarts today. Check that a change works after its release, send [reports](#milestone-6-reports-backups-and-rules), and keep a [backup away from the machine](v2.md#backup-away-from-the-machine). Of the backups on the machine, keep one for each of the last days: each deployment removes all but the newest 14, so a busy day can push out the older ones. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. Restore the backup. |
 | 8. [The proof run](#the-proof-run) | Seven days and at least five releases without a session. | Its own conditions, below. |
 
 Steps 1 and 2 go on side by side, because they touch different code. Step 3
 begins with the one open question for each head. From step 4 on, finish each
 before the next. The [attempt measurements](v2.md#learning-which-offer-to-take)
-run before step 4 starts, because they cannot be recorded later. Sessions
+run before step 4 starts, because they cannot be recorded later. They include
+how full each plan was over time. Den keeps only the latest reading, so nobody
+can look back at how a plan ran out. Sessions
 record each [intervention](#what-sessions-still-do) on its pull request.
 Where there is none, as for a request that was held back or dropped, it goes
 into the [table of requests](#moving-development-onto-denden).
@@ -96,7 +98,8 @@ without waiting for routine reports or general settings.
 **Stopping from my phone belongs to step 3.** With a worker running and
 another task queued, exercise an authenticated stop. Prevent new claims,
 spending and landings, reconcile effects in flight, retain commitments
-and allow cancellation and settlement. Require an authorized restart.
+and allow cancellation and settlement. Do it once with both plans used up,
+because that is when I may need it. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
 
 ### A Repeatable Development Loop
@@ -267,6 +270,10 @@ of this is true:
 - A failed upgrade goes back by itself, and Den says so.
   Demonstrate that an unsafe rollback instead stops effects and calls
   for [recovery](v2.md#upgrading-den).
+- Each kind of worker has a secret of its own, which says what it may claim and for which
+  provider. Today all share one, and [landing](design.md#landing-ordinary-changes) believes the
+  name that a worker gives. In #59 a review found that secret in reach of a model's login, which
+  was repaired.
 - I can stop all of it from my phone, and spending stays inside its limits without a session.
 - The sessions have handed over: nothing that they know and Denden needs is only with them.
 
@@ -880,24 +887,20 @@ duty over to Denden. Everything further away is in [ideas](ideas.md).
 
 ### Experiments After Bootstrap
 
-Use Denden to improve Denden. **Candidates only.** A new feature still
-needs an approved proposal. Try these in dependency order. Promote one through the usual
-[planning decision](#who-decides-what-is-built) only when a recorded cost
-or failure justifies it. Run each as an independently reversible change.
-Keep the ordinary path as the comparison and the way back.
+**Candidates only.** Each waits for its trigger, a cost or failure that Den has recorded, and
+then goes through the usual [planning decision](#who-decides-what-is-built). Try one at a time,
+beside the ordinary path, which stays as the comparison and the way back.
 
-| Question | Smallest comparison and reason to stop |
+| Trigger | Smallest comparison, and reason to stop |
 | --- | --- |
-| Which estimate would change a choice? | Compare forecast and settlement on real repairs. Refine the provider, policy, material and accounting contracts where a decision was wrong. Keep components together unless independent recovery, trust or load requires separation. |
-| Would less material or a different task size help? | Replay [#77](retrospective-first-landings.md#what-went-well) at each pinned base and head. Compare one writer with a diagnosis and a fresh writer, then bounded lookup with a stable working set. Hold checks and rights fixed. Reject a saving that drops required evidence or overwrites an intervening edit. |
-| What can two reviews [share](v2.md#what-two-tasks-can-share)? | Count View hits first, then measure assembly and transfer of identical passages, then reported prefix reuse. Compare cold starts, isolated branches and only where permitted sequential use. Evict all warm state and revoke access mid-run. Stop on leakage or a weaker review. |
-| Can a [joint offer](v2.md#a-joint-offer) outperform independent work? | Start with read-only siblings and compare independent calls to one partial batch. Include planning, lost leases, cancellation and shared charges. Reject an unexplained result or a duplicated charge. |
-| Is [bounded search](v2.md#a-joint-offer) worth its cost? | Compare one whole offer and ordinary dispatch with limited partitions on the same workloads. Expire an offer before admission. Keep the simpler policy unless savings survive replanning, capacity loss and waiting. |
-| Can Den [tune its choices](v2.md#learning-which-offer-to-take)? | Compare a deterministic baseline with an assessment by a program or model. Charge for assessment, hold back unseen cases and watch later repairs. Roll back a regression. Consider local inference, device placement or saved inference state only when supported and measurable. |
+| Writers often fail or cost much because of what they were given | Replay [#77](retrospective-first-landings.md#what-went-well) at its pinned bases and heads: one writer with a diagnosis against a fresh writer, then with the bounded lookup. Stop if a saving drops required evidence. |
+| Review questions about one change are sent whole each time, and the provider reports little from its cache | Put the [shared material](v2.md#what-two-tasks-can-share) first in each question, and compare the reported cached tokens and the findings on known cases. Reviews stay in separate sessions. Stop if a review gets weaker. |
+| The records show choices of a writer that turned out wrong | Replay them with [another rule](v2.md#learning-which-offer-to-take), then try it on new work beside the old one. Stop unless it gains at the same quality. |
+| One part has harmed the others, or meets another reason to [split it off](v2.md#when-to-split-off-a-service) | Move that part alone, and compare failures and recovery before and after. Go back if the whole is no steadier. |
 
-A general planner, automatic batching of arbitrary tasks, a complete policy
-language, auctions and a fleet of services can wait. No experiment is a
-condition for running the development loop.
+Batches and a search among them are [ideas](ideas.md#scheduling) until something is measured.
+A general planner and a policy language wait as well. No experiment is a condition for the
+development loop.
 
 ### V3: Several Changes At Once
 

@@ -57,8 +57,12 @@ and two later concept texts, which the history of this directory keeps.
 - **Preparing ahead** with idle capacity. *Not now: one machine gains little, and it
   can use up a limit that real work needs.*
 - **A chart of time** and the price of speed: what the same work costs slow or fast.
-- **How far to search** beyond [a few competing offers](v2.md#a-joint-offer).
-  Would forecasts across projects justify the cost of planning them together?
+- **One offer for several tasks,** such as one call that analyzes a source for three siblings.
+  Only for siblings under one owner that change nothing outside, each with its own lease,
+  result and right to be cancelled, and never for [reviews](v2.md#what-two-tasks-can-share).
+  *Not now: first measure that siblings share a large input that no cache already saves.*
+- **Searching among such offers,** with a limit on how long and at what cost. *Not now: first,
+  two batches written by hand have to compete for the same work.*
 
 ## Money And Quality
 
