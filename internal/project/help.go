@@ -33,6 +33,9 @@ const Help = prefix + "help"
 const (
 	// helpBatch is about how many commits of main one task records.
 	helpBatch = 50
+	// helpStart is the commit of main after which the record begins: the one
+	// before the first change that Denden wrote.
+	helpStart = "0444c610555e0929b858c324df53284339ca80eb"
 	// helpWindow is how long before a landing a request may last have changed
 	// for its tasks to be read.
 	helpWindow = 14 * 24 * time.Hour
@@ -101,7 +104,7 @@ func requestHelp(ctx context.Context, items knowledgev1connect.KnowledgeServiceC
 
 // Recorder is offered only by Denden's publisher.
 func Recorder(items knowledgev1connect.KnowledgeServiceClient, tasks taskv1connect.TaskServiceClient, hub github.Client, log *slog.Logger) work.Implementation {
-	return work.Implement(RecordHelp, "github", "v1", recorder{items: items, tasks: tasks, hub: hub, log: log}.record)
+	return work.Implement(RecordHelp, "github", "v1", recorder{items: items, tasks: tasks, hub: hub, log: log, start: helpStart}.record)
 }
 
 type recorder struct {
@@ -109,6 +112,9 @@ type recorder struct {
 	tasks taskv1connect.TaskServiceClient
 	hub   github.Client
 	log   *slog.Logger
+	// start is the commit after which the first record begins. Without one that
+	// is the newest commit and what it merged.
+	start string
 }
 
 func (r recorder) record(ctx context.Context, _ *work.Task, in *reviewv1.RecordHelpRequest) (work.Result[*reviewv1.RecordHelpResponse], error) {
@@ -179,8 +185,8 @@ func (r recorder) store(ctx context.Context, pin string, from int32) (*knowledge
 // landed returns the commits that came to main after last, along helpBatch
 // commits of its first-parent line, and the newest of those. It takes more until
 // that one contains last, or else what was recorded would come again. Without a
-// last one, that is only the pinned commit and what it merged. An empty result
-// says that there is nothing new.
+// last one it begins after the start, and without a start it is only the pinned
+// commit and what it merged. An empty result says that there is nothing new.
 func (r recorder) landed(ctx context.Context, last, pin string) (string, []string, error) {
 	base, err := r.hub.MergeBase(ctx, pin, "main")
 	if err != nil {
@@ -189,6 +195,7 @@ func (r recorder) landed(ctx context.Context, last, pin string) (string, []strin
 	if base != pin {
 		return "", nil, errConflict
 	}
+	last = cmp.Or(last, r.start)
 	if last == "" {
 		tip, err := r.hub.GetCommit(ctx, pin)
 		if err != nil {

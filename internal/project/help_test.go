@@ -484,6 +484,25 @@ func TestTheFirstRecordStartsAtTheNewestCommit(t *testing.T) {
 	}
 }
 
+func TestTheFirstRecordBeginsAfterTheStart(t *testing.T) {
+	t.Parallel()
+	f := newForge()
+	for n := 2; n <= 4; n++ {
+		f.add(n, n-1)
+		f.pull(n)
+	}
+	l := from(t, 0)
+	r := recording(t, f, newBoard(), l)
+	r.start = sha(2)
+	if _, err := r.store(t.Context(), sha(4), 0); err != nil {
+		t.Fatal(err)
+	}
+	// Those after it, and not the one that landed with it.
+	if changes := l.last(t).Changes; len(changes) != 2 || changes[0].Number != 2 || changes[1].Number != 3 {
+		t.Errorf("changes = %v", changes)
+	}
+}
+
 func TestTheFirstRecordOfACommitWithoutParents(t *testing.T) {
 	t.Parallel()
 	f := newForge()
