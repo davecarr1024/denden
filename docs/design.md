@@ -754,6 +754,8 @@ and hands off to the last.
 `project/davecarr1024/denden/invariants/atomic-workers`. The deployed reviewer
 requires that exact definition, even if the proposed change edits the policy or
 Knowledge has a newer version. A missing or mismatched rule stops the review.
+If Knowledge cannot be reached or answers too late, `ReadInvariant` instead
+waits half a minute and reads again, which uses no attempt.
 
 `FindProjectDefects` takes the place of `FindDefects` in the same model call.
 It asks whether workers still do one bounded operation each and the execution
