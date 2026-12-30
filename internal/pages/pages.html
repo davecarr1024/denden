@@ -32,7 +32,7 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 <main>
 {{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "for-you"}}{{template "for-you" .Content}}{{else if eq .Name "decision"}}{{template "decision" .Content}}{{else if eq .Name "passkey"}}{{template "passkey"}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>
-{{/* Outside main, which the live script replaces. */}}{{if eq .Name "for-you"}}{{template "alerts"}}{{end}}
+{{/* Outside main, which the live script replaces. */}}{{if eq .Name "for-you"}}{{with .Content.Wish}}{{template "wish" .}}{{end}}{{template "alerts"}}{{end}}
 </body>
 </html>
 {{end}}

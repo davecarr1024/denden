@@ -20,6 +20,9 @@ Whatever glows or moves on them stands for something recorded.
   once the answer is confirmed, or once the tab sees that the decision no longer waits.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
+  Below the list, a wish can be written and sent, which Denden makes a
+  [proposal](design.md#proposals) from; it needs no script, and what is written can become
+  public on GitHub.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
