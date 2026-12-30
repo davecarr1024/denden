@@ -991,7 +991,8 @@ request shows it, so that it can be compared with what became of the change.
   and reviews. `DENDEN_CLAUDE_JUDGE_MODEL` names another, and one judgment may cost 1 dollar of
   the plan. Codex has one model here. So one judge serves both steps.
 - The pull request shows a judgment only if it is of the same work, about this very patch, and
-  was kept from the writers of the change.
+  was kept from the writers of the change. One that its judge handed off is not shown, because
+  whoever took over was kept from nobody.
 - If a review failed or the judge fails, the change goes on without an opinion. If the judge's
   plan is used up, the request waits as it does for a second opinion.
 
