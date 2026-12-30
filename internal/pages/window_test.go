@@ -113,8 +113,8 @@ func TestTheWorldSaysWhatARequestWaitsFor(t *testing.T) {
 		tasks []*taskv1.Task
 		want  []string
 	}{
-		"a worker":            {[]*taskv1.Task{passed, ready, blocked}, []string{`job/a</a>, ready:`}},
-		"a question is first": {[]*taskv1.Task{passed, ready, blocked, question}, []string{`job/ask</a>, waits for you:`, "(1 more task waits too)"}},
+		"a worker":            {[]*taskv1.Task{passed, ready, blocked}, []string{`job/a</span>, ready:`}},
+		"a question is first": {[]*taskv1.Task{passed, ready, blocked, question}, []string{`job/ask</span>, waits for you:`, "(1 more task waits too)"}},
 		"something runs":      {[]*taskv1.Task{running("job"), ready}, nil},
 	} {
 		world := &clocked{}
