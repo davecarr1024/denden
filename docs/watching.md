@@ -11,8 +11,8 @@ proposal count up to 2 dollars. It takes 1333 characters, so that a text in any 
 that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer
 paste without a word. Once it is taken, For you says so and links to
 where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
-cancelled, For you shows it under Ended without a proposal, with its outcome, as long as it is
-among the requests that the page reads. Sending needs no script, and going back in the browser
+cancelled, also after its proposal was drafted, For you shows it under Failed or cancelled
+requests, with its outcome, as long as it is among the requests that the page reads. Sending needs no script, and going back in the browser
 does not empty the box. With scripts on, a half-written request is kept in the tab's
 session storage, so that it is still there after a reload, on another page, and on coming
 back. A request that was sent and not confirmed is kept with its key, so that sending the same
@@ -51,13 +51,21 @@ not know which commit it was built from shows no box.
   only if the end of the request depends on such a task. A task that never ran ended when it
   was submitted, or when what it waited for did.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
-  with its state in words. A blocked one is hollow, and a question has a ring around it.
-  Lines join only what is shown.
+  with its state in words. A blocked one is hollow. Lines join only what is shown.
+  **What waits for a person** in an open request stands above the map, also when nothing
+  runs: what is asked, and which task of which request asks. Of more than three, the first
+  three are shown, with how many more For you has. In the map, a question is larger than any
+  other shape and has a ring around it, so that neither color nor motion is needed to see it.
+  Either one leads to the question on For you. A decision with a brief is shown there by
+  itself, in full and with its ways to respond, at `/for-you?id=…`. A question that is
+  answered at a terminal is found in the list there.
   A region has room for 40 tasks: questions come first, then what runs, then what waits or
   is blocked, then the rest, each in the order of submission. The request's name says how
   many others are left out.
   Below the map, a request of which nothing runs says what it waits for: a question, or else
   a task that does not merely wait for the values of others.
+  The inspector says for a task how the text of its request begins, the first 80 characters,
+  if that request asked for a proposal or for a change.
   *Nothing running* is said only by a fresh and complete reading with no request that goes
   on or ended within 60 seconds. Until the script has judged the reading the page says that
   it is loading, and old facts say that they are old. Only the ten requests that ended last
@@ -75,7 +83,9 @@ not know which commit it was built from shows no box.
   readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
   stored or given.
   With less motion, what changed is marked instead. Selecting a shape or line shows its
-  record, and for a question what it holds up, also what is not on the map. When what is
+  record, except that the shape of a question leads to For you. The map selects a question by
+  itself when the address names nothing else, and a line or the inspector can lead to one. The
+  inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
   The map arranges itself for the room that it has, without a zoom; the browser's own
   magnification works as on any page. Each request is a round cluster, in which a task stands
@@ -85,10 +95,12 @@ not know which commit it was built from shows no box.
   are not drawn; the inspector has both. If even that is too much, the map grows downwards,
   never sideways. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
-  It is arranged again when shapes arrive or leave and when its room changes, such as when a
-  phone is turned or the inspector is closed, and in a crowded map also when which shapes are
-  named changes. A shape stays near where it was where it can, and else moves there smoothly,
-  or at once with less motion. The same shapes in the same room stay where they are. Moving is
+  It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
+  does, and when its room changes, such as when a phone is turned or the inspector is closed,
+  and in a crowded map also when which shapes are named changes. A shape stays near where it
+  was where it can, and else moves there smoothly, or at once with less motion. But once the
+  width or height differs by more than a quarter from what the places were made for, each
+  request is arranged anew. The same shapes in the same room stay where they are. Moving is
   no pulse. Reloading arranges the map anew.
   A task stored a version if its contract permits storing knowledge and its value
   names the version, although it may have found it stored already. A server that does

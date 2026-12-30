@@ -357,7 +357,7 @@ func TestForYouShowsHowARequestBeginsAndHowItEnded(t *testing.T) {
 	wish("typed", "A ring from a terminal.")
 	cancel("typed")
 
-	s.expect("/for-you", http.StatusOK, "Ended without a proposal", "A ring that sings.", ">failed</span>", "Rings cannot sing.",
+	s.expect("/for-you", http.StatusOK, "Failed or cancelled requests", "A ring that sings.", ">failed</span>", "Rings cannot sing.",
 		"A ring that hums.", ">cancelled</span>", "Not wanted after all.", "Being prepared for you", strings.Repeat("é", 80)+"…")
 	s.lacks("/for-you", "and the rest")
 	s.lacks("/for-you", "A ring from a terminal.")

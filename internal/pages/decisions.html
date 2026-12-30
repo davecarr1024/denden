@@ -2,12 +2,12 @@
 {{with .Sent}}<p class="said" id="taken" data-key="{{.}}" role="status">Your request was taken. <a href="{{link .}}">See where it is prepared</a>.</p>
 {{end}}<section id="open"><h1>Waits for you</h1>
 {{range .Open}}<article class="card"><h2><a href="{{decisionlink .Task.Id}}">{{text .Brief.GetTitle}}</a></h2><p>{{text .Brief.GetSummary}}</p>{{template "facts" .Brief}}<p><a class="button" href="{{decisionlink .Task.Id}}">Open</a></p></article>
-{{end}}{{range .Others}}<article class="card"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
+{{end}}{{range .Others}}<article class="card" id="ask-{{.Id}}"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
 {{end}}{{if not (or .Open .Others)}}<p class="none">Nothing.</p>{{end}}</section>
 {{with .Pending}}<section id="pending"><h1>Being prepared for you</h1>
 {{range .}}<p><a href="{{link .ID}}">{{text .ID}}</a>{{with .Start}} <span class="why">{{text .}}</span>{{end}}</p>
 {{end}}</section>{{end}}
-{{with .Unprepared}}<section id="unprepared"><h1>Ended without a proposal</h1>
+{{with .Unprepared}}<section id="unprepared"><h1>Failed or cancelled requests</h1>
 {{range .}}<article class="card"><p><a href="{{link .ID}}">{{text (or .Start .ID)}}</a></p><p>{{template "sign" .Sign}} {{template "why" .Sign}}</p></article>
 {{end}}</section>{{end}}
 <section id="decided"><h1>Decided</h1>

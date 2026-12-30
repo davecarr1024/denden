@@ -10,6 +10,14 @@
 .world.read .loading, .world:not(.read) :is(.feed, .nothing) :is(.fresh, .stale) { display: none; }
 .nothing .fresh { color: inherit; }
 .incomplete { font-weight: 700; }
+/* What waits for a person stands before all else, and is short enough for a phone. */
+#waits { margin-top: .75rem; }
+#waits ul { margin: 0; padding: 0; list-style: none; }
+#waits li + li { margin-top: .4rem; }
+#waits li a { display: block; padding: .3rem .8rem; border: 2px solid var(--asks); border-left-width: .6rem; border-radius: .5rem; background: var(--asks-soft); text-decoration: none; }
+#waits strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+#waits .why { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: .8rem; }
+#waits p { margin: .3rem 0 0; font-weight: 600; }
 /* The world takes the whole window. */
 body:has(.world) { max-width: none; }
 .map-layout { position: relative; }
@@ -114,8 +122,11 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .asks .select .sign { color: var(--asks); }
 /* The halo is around the shape, because a clipped shape would clip its own. */
 .halo { display: block; width: fit-content; margin: auto; }
-/* A question stands out from all that stays around it. */
+/* A question stands out from all that stays around it. The script makes its shape
+   larger than any other, and this gives room to its ring. */
 .point.asks .halo { position: relative; }
+.point.placed.asks { transform: translate(-50%, calc(var(--shape) / -2 - 6px)); }
+.point.placed.asks .halo { margin-block: 6px; }
 .point.asks .halo::after { content: ""; position: absolute; inset: -6px; border: 3px solid var(--asks); border-radius: 50%; }
 .point.asks .select .sign { font-weight: 700; }
 .old .point.asks .halo::after { display: none; }

@@ -155,6 +155,8 @@ type node struct {
 	Contract string
 	Sign     sign
 	Selected bool
+	// Asked is how the text of what its request asked for begins, if it has one.
+	Asked    string
 	Children []*node
 	// Order counts the tasks of a request in the order of submission.
 	Order int
@@ -174,6 +176,23 @@ type node struct {
 	// Blocked says that it waits to be given values, and Behind that some of
 	// those are of tasks that are not done.
 	Blocked, Behind bool
+}
+
+// ForYou is where For you shows what a task asks: the decision by itself, or its
+// place in the list if it is answered at a terminal.
+func (n *node) ForYou() string {
+	if _, ok := questionOf(n.Task); ok {
+		return "/for-you?id=" + url.QueryEscape(n.Id)
+	}
+	return "/for-you#ask-" + n.Id
+}
+
+// Question says in a few words what a task asks.
+func (n *node) Question() string {
+	if q, ok := questionOf(n.Task); ok {
+		return q.Brief.GetTitle()
+	}
+	return n.Key + " asks for " + n.Contract
 }
 
 // request is a root task with everything below it.
@@ -300,6 +319,14 @@ type world struct {
 	counts
 }
 
+// waitingShown is how many questions stand above the map.
+const waitingShown = 3
+
+// First are the questions that stand above the map, and More counts the others.
+func (w world) First() []*node { return w.Asks[:min(len(w.Asks), waitingShown)] }
+
+func (w world) More() int { return len(w.Asks) - len(w.First()) }
+
 // world also shows the request of the task that the address names, so that it
 // stays when it leaves the overview.
 func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
@@ -367,13 +394,14 @@ func (p pages) request(ctx context.Context, root, selected string) (request, *ta
 // arrange makes a request from all of its tasks.
 func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) request {
 	tree := task.NewTree(tasks...)
+	asked := startOf(tree.Task(root))
 	nodes := map[string]*node{}
 	r := request{ID: root, Committed: tree.Committed(), ReadAt: readAt}
 	for i, t := range tasks { // An owner comes before its children.
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
 			Sign: signOf(tree, t, readAt), Selected: t.Id == selected,
-			Order: i, Cost: cost(t),
+			Order: i, Cost: cost(t), Asked: asked,
 			Blocked: t.State == taskv1.State_STATE_BLOCKED,
 		}
 		n.Behind = n.Blocked && !t.Stalled && len(unfinishedInputs(tree, t)) > 0
