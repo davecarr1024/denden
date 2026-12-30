@@ -537,7 +537,7 @@ takes over one worker can do the work of its kind, and no more:
 
 | Kind | Holds | Fulfils |
 | --- | --- | --- |
-| `writer` | Claude's login | Writing, fixing, second opinions, judgments, in Claude's name |
+| `writer` | Claude's login | Writing, fixing, second opinions, searches for simplifications, judgments, in Claude's name |
 | `reviewer` | Codex's login | The same in Codex's name, reviews and their parts, proposals |
 | `publisher` | The key of the GitHub App | Everything on GitHub. It also submits and cancels, for requests from there |
 | `worker` | Nothing | The steps of a change, and the drift check |
@@ -943,6 +943,10 @@ and hands off to the last.
    problem. To cost less, `FindSimplifications` is shown only `AGENTS.md`,
    `CLAUDE.md`, and the decisions of the rules, and is told which rule files were
    left out, which its answer's schema does not list unless the change shows them.
+   The [scheduler chooses](#choosing-an-implementation) between Claude and Codex for
+   this search, as for writing, so that no plan runs out over reviews. `FindDefects` stays
+   with the reviewer's provider, and `LandChange` takes the provider of a review from that
+   alone, so two answers of one provider never count as two.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 **Project invariants.** For a nonempty change to `davecarr1024/denden`,
@@ -971,7 +975,8 @@ workers available to drain those tasks, then retry preflight. For projects with 
 v1 review cannot authorize v2 landing.
 
 A worker with `DENDEN_REVIEW` as `codex` or `claude` offers all of these and what a
-[proposal](#proposals) takes, one task at a time, so both reviews then come from one provider. Its attempts
+[proposal](#proposals) takes, one task at a time. With `DENDEN_ROUTE_WRITES` on, the writer's worker may
+do the search for simplifications instead. Its attempts
 are recorded as drawing on that provider's plan, so they do not count against the
 monthly budget. If a person asked for the review, that person decides what to do about
 it.

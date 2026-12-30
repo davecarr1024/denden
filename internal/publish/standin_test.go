@@ -132,3 +132,38 @@ func TestAnAssessmentSaysOneThing(t *testing.T) {
 		t.Error("an ordinary change with a reason against it was accepted")
 	}
 }
+
+// The first review counts as the one of whoever looked for defects, so two answers of
+// one provider never count as two.
+func TestAReviewIsOfTheProviderThatLookedForDefects(t *testing.T) {
+	t.Parallel()
+	for part, want := range map[string]string{
+		"simplifications": "",
+		"defects":         "no reviews of this commit by two providers are recorded for the work that asks",
+	} {
+		t.Run(part, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, ordinary, "echo b >> docs/a.md")
+			byClaude := func(one *taskv1.Task) {
+				if strings.HasSuffix(one.GetId(), "/next/review/"+part) && len(one.Attempts) > 0 {
+					one.Attempts = []*taskv1.Attempt{{Implementation: "claude-code/b", State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
+				}
+			}
+			got, err := o.land(in, func() {
+				o.Tasks.Alter(func(response any) {
+					switch got := response.(type) {
+					case *taskv1.GetResponse:
+						byClaude(got.Task)
+					case *taskv1.ListResponse:
+						for _, one := range got.Tasks {
+							byClaude(one)
+						}
+					}
+				})
+			})
+			if err != nil || strings.Join(got.GetReasons(), "; ") != want || (got.GetCommit() != "") != (want == "") {
+				t.Errorf("got %v, %v, want %q", got, err, want)
+			}
+		})
+	}
+}
