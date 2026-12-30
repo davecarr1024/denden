@@ -65,7 +65,8 @@ Whatever glows or moves on them stands for something recorded.
   on it if nobody does. Each of the ten that ended last says how long it took from its
   submission to its end, and what the attempts of all its tasks cost, in the words of a task's
   page: the money, and for each plan what counts against the cap. Older ones leave both empty.
-  Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it.
+  Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it, and
+  between the two is [what improved](#what-improved).
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -118,6 +119,32 @@ from releases or ended requests.
 - **Failures.** If the documents are not synced, cannot be read within two seconds, or
   hold a roadmap over 256 KiB, the section says so, and the list of changes is still shown.
   A version that was read is kept in memory and used again until there is a newer one.
+
+## What Improved
+
+Below the goals, *Changes* lists the changes of Denden's own project that are confirmed on
+`main`, by the day in UTC on which the landing was recorded, the newest first. Each is listed
+once, and links to the page of its request. Open and failed requests stay in the list of
+changes only, also if their head passed the check. Landing on `main` is no verified deployment.
+
+- **Confirmed.** The request records the commit that Denden landed, or the roadmap's table of
+  requests, in the edition that [the goals are read from](#how-are-we-doing), records that its
+  pull request was landed by hand.
+- **What is shown.** The title under which the pull request was asked to land. Without it, the
+  commit or the number of the pull request. The wish is not shown as proof of an effect.
+- **Day.** It is that of the task that landed the commit. The page reads it only of the ten
+  requests that ended last, with what it reads for their time and cost, and makes no other
+  call. Other confirmed changes are listed apart, as *landing day not read*. So are those
+  landed by hand, whose day Den does not record.
+- **Denden with help.** The roadmap's table says *Landing* or *Review and landing* under the
+  steps by hand, for that request and pull request.
+- **who did it: unknown.** Everything else. Den records neither who chose or narrowed a
+  request nor that no session helped, so an automatic merge or the owner's approval does not
+  show that Denden did it alone, and a missing task does not show that a session did.
+  For the same reason the page uses neither *Denden alone* nor *a session*.
+- **Coverage.** Only requests among the 200 that changed last are read. A change that was
+  landed by hand and is not in the table, and work that a session did outside Den's records,
+  are missing.
 
 ## Phone Alerts
 
