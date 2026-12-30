@@ -42,10 +42,11 @@ body:has(.world) { max-width: none; }
 .canvas { position: relative; transform-origin: 0 0; }
 /* One finger scrolls while the whole map shows, and moves it once it is closer.
    Two are the map's own. */
-.viewport { touch-action: pan-x pan-y; }
-.viewport.closer { overflow: hidden; touch-action: none; user-select: none; cursor: grab; }
+/* A drag of the mouse never selects the map as text, also where it moves nothing. */
+.viewport { touch-action: pan-x pan-y; user-select: none; }
+.viewport.closer { overflow: hidden; touch-action: none; cursor: grab; }
 .viewport.closer:active { cursor: grabbing; }
-.viewport.closer a { -webkit-user-drag: none; }
+.viewport a { -webkit-user-drag: none; }
 .outlines, .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }
 .outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
