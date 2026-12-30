@@ -151,7 +151,7 @@ of event for the desk that starts work, and needs no desk of its own.
   earlier. The rule is first tried on past records, to see that it would have fired, and how
   often wrongly.
 - **One loop for every signal:** notice it, act if a safe answer is known, check whether that helped, and
-  tell a person only if it did not, with what was tried. Quick signals go to the scheduler: a plan that
+  tell a person if it did not, with what was tried, and always where I asked for a warning, such as for the plans. Quick signals go to the scheduler: a plan that
   runs low changes the choice for the next task. Patterns go to the planner, which may start work. There
   is one attempt at a time for each kind of signal, with a small budget, and it never loosens its own
   limits. The same signal coming back goes to a person.

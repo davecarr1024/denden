@@ -492,7 +492,7 @@ another with no step by hand, and show the list:
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) was brought forward and landed |
 | [Repeatable loop](#a-repeatable-development-loop) | Rows 1 and 2 of [the order](#the-order), milestone 4, and safe recovery | Open |
-| [Bootstrapped](#days-without-a-session) | The mark there: seven days without a session, with at least five releases and what is said there about them | Open |
+| [Bootstrapped](#days-without-a-session) | The mark there, seven days with at least five releases. The repeatable loop, protected delivery from 5 and the backups are conditions for it | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 **Cost matters throughout.** Extend the [attempt record](v2.md#learning-which-offer-to-take)
@@ -575,6 +575,7 @@ three stages:
    | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
    | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
    | More of what reviews find is repaired | `ask-8228815386` | none | 1 | Asked again in two parts, the first as `ask-8228985514`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
+   | The world follows a mouse | `ask-8228985171` | none | 3 | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check, and the fixer had nothing to repair. `ask-8229591004` lets such a head be brought up in every round |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,

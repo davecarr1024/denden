@@ -49,7 +49,7 @@ UTC. How it works is in the document that it links to.
 | How much of each plan is used, in percent, and when it resets may be public, so that work can be planned around the limits. Amounts, accounts and names of subscriptions may not. | 2026-12-30 |
 | How well Den works and how far the move of development onto Denden has come are two goals with their own meaning. Both read one record of each request: what came of it, and who helped. They are never one number, or a session's rescue would make Denden look healthier than it is. [How](v2.md#two-goals-from-one-record) | 2026-12-30 |
 | I am warned when a plan is on its way to run out before it resets. | 2026-12-30 |
-| Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is built now, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
+| Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is under way, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
 | Den is never restarted by the clock. A restart needs a reason. | 2026-12-30 |
 | Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
 | Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
