@@ -274,6 +274,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
+	noticing.Commit = build.Commit()
 	noticing.NoRequests = build.Commit() == build.Unknown
 	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {

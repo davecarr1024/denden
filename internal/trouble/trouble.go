@@ -43,6 +43,8 @@ type Service struct {
 	Ask func(ctx context.Context, key, wish string) error
 	// NoRequests says that no request can be started, so no card offers to.
 	NoRequests bool
+	// Commit is what the server was built from.
+	Commit string
 	// Settle is how long the service runs before it asks or cancels a card by itself.
 	Settle  time.Duration
 	started time.Time
@@ -107,7 +109,7 @@ func (s *Service) Look(ctx context.Context) error {
 	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return keep(ctx, tx, Find(tasks, ended, now, stopped), unread, now)
+		return keep(ctx, tx, Release{s.Commit, s.started}.Released(Find(tasks, ended, now, stopped), tasks, now), unread, now)
 	})
 	if err == nil && s.Ask != nil {
 		s.cards(ctx)
