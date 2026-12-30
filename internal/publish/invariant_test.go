@@ -57,13 +57,15 @@ func TestInvariantRequiredToLand(t *testing.T) {
 	tasks["round/s"].Bindings = []*taskv1.Binding{{From: "m"}}
 	p := Publisher{Hub: github.Client{Repository: repo}, Tasks: reviewsOnly{tasks: tasks}}
 	for name, alter := range map[string]func(*reviewv1.ProjectReport){
-		"pass":            func(*reviewv1.ProjectReport) {},
-		"unknown":         func(r *reviewv1.ProjectReport) { r.Verdict = reviewv1.Verdict_VERDICT_UNKNOWN },
-		"another version": func(r *reviewv1.ProjectReport) { r.Ref.Version++ },
-		"another head":    func(r *reviewv1.ProjectReport) { r.Change.Head = "c" },
-		"older reviewer":  nil,
-		"absent reviewer": nil,
-		"old contract":    func(*reviewv1.ProjectReport) {},
+		"pass":                            func(*reviewv1.ProjectReport) {},
+		"pass by whoever is available":    func(*reviewv1.ProjectReport) {},
+		"unknown to whoever is available": func(r *reviewv1.ProjectReport) { r.Verdict = reviewv1.Verdict_VERDICT_UNKNOWN },
+		"unknown":                         func(r *reviewv1.ProjectReport) { r.Verdict = reviewv1.Verdict_VERDICT_UNKNOWN },
+		"another version":                 func(r *reviewv1.ProjectReport) { r.Ref.Version++ },
+		"another head":                    func(r *reviewv1.ProjectReport) { r.Change.Head = "c" },
+		"older reviewer":                  nil,
+		"absent reviewer":                 nil,
+		"old contract":                    func(*reviewv1.ProjectReport) {},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r := &reviewv1.ProjectReport{Change: proto.CloneOf(change), Ref: project.Composition(repo), Verdict: reviewv1.Verdict_VERDICT_PASS,
@@ -80,13 +82,16 @@ func TestInvariantRequiredToLand(t *testing.T) {
 			default:
 				alter(r)
 				tasks["round/r/defects"] = done(review.FindProjectDefects.Name, &reviewv1.FindProjectDefectsRequest{}, r, "codex/a")
+				if strings.HasSuffix(name, "available") {
+					tasks["round/r/defects"].Contract = availableDefects
+				}
 			}
 			reasons, err := p.unreviewed(t.Context(), &work.Task{ID: "round/land"}, commit{id: "b", source: workspace.Source{Base: "a"}},
 				&changev1.LandChangeRequest{Review: "round/r", SecondOpinion: "round/s"})
 			if name == "older reviewer" && len(reasons) != 1 {
 				t.Errorf("legacy provider did review the change: %v", reasons)
 			}
-			if err != nil || (name == "pass" && len(reasons) != 0) || (name != "pass" && !strings.Contains(strings.Join(reasons, " "), "project invariant")) {
+			if err != nil || (strings.HasPrefix(name, "pass") && len(reasons) != 0) || (!strings.HasPrefix(name, "pass") && !strings.Contains(strings.Join(reasons, " "), "project invariant")) {
 				t.Errorf("reasons = %v, error = %v", reasons, err)
 			}
 		})

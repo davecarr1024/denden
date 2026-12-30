@@ -442,6 +442,10 @@ func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenCh
 		Public(provider(one)), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
 }
 
+// ReadAgain marks a pull request that the first provider is to read once its plan is open
+// again. Whoever does that looks for these words.
+const ReadAgain = "To read again"
+
 // reviews says who reviewed a head, and what they found.
 func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 	if in.GetReview() == "" && in.GetSecondOpinion() == "" {
@@ -449,6 +453,9 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 	}
 	var text strings.Builder
 	text.WriteString("\n## What the reviewers found\n")
+	if first.standsFor != "" && first.provider == second.provider {
+		fmt.Fprintf(&text, "\n**%s:** only %s has seen this change, because %s was used up.\n", ReadAgain, first.provider, first.standsFor)
+	}
 	for _, one := range []struct {
 		task string
 		opinion

@@ -460,7 +460,7 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
 - A provider still checks its own limits before spending. A checked patch
   written by Codex still needs both reviews under the
   [landing rules](#landing-ordinary-changes), where
-  [Codex may stand in for Claude](#a-second-opinion-while-a-plan-is-used-up) on an ordinary one.
+  [one provider is enough](#a-second-opinion-while-a-plan-is-used-up) for an ordinary one while the other plan is used up.
 
 ## Preparing Material
 
@@ -998,27 +998,32 @@ No known cases yet show what such reviews find or miss.
 
 #### A Second Opinion While A Plan Is Used Up
 
-An ordinary change shall not wait for hours because one plan is used up. So a second review
-by the provider of the first may stand in, and only then:
+Two providers are to review every change. An ordinary one shall not wait for days because one
+plan is used up, so for that alone one provider is enough. It then gives both reviews, and
+another plan's review may be stood in for only like this:
 
 - **The change is ordinary.** `AssessChange`, a program of the publisher, reads the
   [standards](#standards-of-approval) at the base before anything is paid for the review. If a
-  rule may approve everything that the change does, `NextStep` asks for an `AvailableOpinion`.
-  Otherwise it asks for a `SecondOpinion`, which waits for the other provider as before.
+  rule may approve everything that the change does, the first review asks for
+  `AvailableProjectDefects`, and `NextStep` for an `AvailableOpinion`. Otherwise they ask for
+  `FindProjectDefects` and a `SecondOpinion`, which wait for their own provider. So changes of
+  security, spending, the rules for landing, and updates always have both.
 - **The other plan is verifiably used up.** The scheduler offers the task to the first plan of
-  its list, which is Claude's. Another plan gets it only after an attempt on this very task
-  that Claude's provider refused for its quota, and only until that attempt may be repeated.
-  A worker that is not there, a login that fails, or an unclear message are no such refusal.
-  The scheduler then writes on the attempt for whom it stood in. A plan that is not on the
-  list gets no such task at all, and Claude never stands in for Codex.
+  its list: Codex's for the first review, Claude's for the second opinion. Another plan gets
+  it only after an attempt on this very task that the first one's provider refused for its
+  quota, and only until that attempt may be repeated. A worker that is not there or only
+  busy, a login that fails, or an unclear message are no such refusal. The scheduler then
+  writes on the attempt for whom it stood in. A plan that is not on the list gets no such task.
 - **It is a fresh judgment.** Whoever stands in gets the same question and material as the
-  other provider would, and nothing of what the first review found.
+  other provider would, and nothing of what the other review found or of the writing. The
+  verdict on the [project's invariant](#reviews) is never left out.
 
 `LandChange` believes none of this. It assesses the change again and looks up what the
-scheduler wrote on the attempt. The pull request names both reviews and says which one stood in. With
+scheduler wrote on the attempts. The pull request names both reviews and says which one stood
+in. If Claude gave both, it also says **To read again**, and Codex reads the change once its
+plan starts anew, because one provider can miss the same fault twice. With
 `DENDEN_ROUTE_WRITES` off nobody stands in. The writer may be of the same provider too, so such
-a change can land without another provider having seen it. Nothing stands in for the first
-review, which waits for its own provider.
+a change can land without another provider having seen it.
 
 ## Publishing
 

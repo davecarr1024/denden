@@ -226,7 +226,7 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 		reasons = append(reasons, "no passing assessment of the pinned project invariant for this commit")
 	}
 	diverse := first.provider != second.provider
-	if !diverse && second.standsFor != "" {
+	if !diverse && (first.standsFor != "" || second.standsFor != "") {
 		assessed, _, assessErr := p.assessed(ctx, made, in.GetPatch())
 		err = errors.Join(err, assessErr)
 		diverse = assessed.GetOrdinary()
@@ -306,6 +306,7 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
 		first = opinionOf(defects, review1)
+		first.standsFor = replaced(defects)
 		first.passed = passed && review1.ContractVersion == review.ReviewChange.Version
 	}
 	if material != nil {
@@ -315,8 +316,8 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	return first, second, look.err
 }
 
-// replaced returns the plan in whose place the scheduler asked for an available opinion,
-// or nothing if the first plan gave it.
+// replaced returns the plan in whose place the scheduler asked for a review, or nothing if
+// the first plan gave it.
 func replaced(task *taskv1.Task) (plan string) {
 	for _, attempt := range task.GetAttempts() {
 		plan = attempt.StandsInFor
@@ -387,6 +388,10 @@ func ordinaryOrNot(_ *changev1.AssessChangeRequest, out *changev1.Assessment) er
 	return nil
 }
 
+// availableDefects is the first review of a change that a rule may approve, which the other
+// provider may give while the first one's plan is used up.
+const availableDefects = "denden.review.v1.ReviewService.AvailableProjectDefects"
+
 // defects keeps the actual provider of the paid review, never the program
 // that turned its judgment into findings. An older review has no assessment.
 func (l *lookup) defects(id string, change *reviewv1.Change) (*taskv1.Task, bool) {
@@ -394,7 +399,7 @@ func (l *lookup) defects(id string, change *reviewv1.Change) (*taskv1.Task, bool
 	if ref == nil {
 		return l.succeeded(id, review.FindDefects.Name, nil), false
 	}
-	task := l.task(id, review.FindProjectDefects.Name, review.FindDefects.Name)
+	task := l.task(id, review.FindProjectDefects.Name, availableDefects, review.FindDefects.Name)
 	if task.GetState() != taskv1.State_STATE_SUCCEEDED {
 		return nil, false
 	}

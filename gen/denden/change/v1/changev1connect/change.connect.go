@@ -151,7 +151,8 @@ type ChangeServiceClient interface {
 	// Version 2 requires a matching passing invariant report where configured.
 	// Version 3 takes a signed approval where the standards leave it to the owner.
 	// Version 4 checks the signed repository and head against the original review.
-	// Version 5 accepts a review that stood in, for an ordinary change.
+	// Version 5 accepts a second opinion that stood in, for an ordinary change.
+	// Version 6 accepts a first review that stood in too.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -411,7 +412,8 @@ type ChangeServiceHandler interface {
 	// Version 2 requires a matching passing invariant report where configured.
 	// Version 3 takes a signed approval where the standards leave it to the owner.
 	// Version 4 checks the signed repository and head against the original review.
-	// Version 5 accepts a review that stood in, for an ordinary change.
+	// Version 5 accepts a second opinion that stood in, for an ordinary change.
+	// Version 6 accepts a first review that stood in too.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
