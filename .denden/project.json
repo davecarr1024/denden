@@ -1,10 +1,5 @@
 {
   "landing": {"by": "denden"},
-  "owner": {
-    "origin": "https://den.tail72b9d5.ts.net",
-    "keys": ["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3qCcAOBkDhhI+suRfEo6pSxozqyc9TlQQn9FvUTyRpfvvYmXajvkyFCbFHd66OYh2c8mEikni6q6Ozo0yMB9qA=="],
-    "files": ["docs/decisions.md"]
-  },
   "approval": [
     {
       "effect": "no promise to a user is at risk",
