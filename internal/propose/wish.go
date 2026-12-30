@@ -27,6 +27,9 @@ const (
 	maxWish = 4000
 	// wishCap is the most that the proposal of a wish may count: 2 dollars.
 	wishCap = 2_000_000
+	// BoxWarning is what to say beside a button that starts a request.
+	BoxWarning = "A button that starts a request lets its proposal count up to 2 dollars, " +
+		"and what it says can become public on GitHub."
 )
 
 // wishKey is the form of the keys that NewWishKey makes.

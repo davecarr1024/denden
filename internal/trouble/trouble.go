@@ -254,7 +254,13 @@ func (s *Service) ToTell(ctx context.Context) ([]string, error) {
 	var names []string
 	for _, c := range report.Cases {
 		// A card tells of itself. The fixed alert is for a case that got none in time.
-		if c.Quiet || c.Rounds > 0 || s.Ask != nil && time.Since(c.FoundAt) < cardWait {
+		// The wait counts from when its card could first be asked, so that a server
+		// that has just started does not tell a case twice.
+		from := c.FoundAt
+		if due := s.started.Add(s.Settle); due.After(from) {
+			from = due
+		}
+		if c.Quiet || c.Rounds > 0 || s.Ask != nil && time.Since(from) < cardWait {
 			continue
 		}
 		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, c.Key, c.FoundAt.Unix()))

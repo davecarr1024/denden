@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,6 +19,7 @@ import (
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -30,7 +32,8 @@ const (
 	// cardWait is how long the fixed alert of a case waits for its card.
 	cardWait = 5 * time.Minute
 	// settle is how long a server runs before it asks or cancels a card by itself.
-	// Until then an upgrade may go back, which it can only if nothing was written.
+	// Until then an upgrade may go back, which it can only if nothing was written:
+	// it asks, cancels, and acts on nothing.
 	settle = 10 * time.Minute
 
 	again   = "again"
@@ -82,13 +85,15 @@ func (s *Service) failed(ctx context.Context, key string, err error) {
 	s.log.WarnContext(ctx, "trouble: a card failed", "case", key, "code", connect.CodeOf(err).String())
 }
 
-// follow acts on the card of a case.
+// follow acts on the card of a case. Until the server has settled, it writes
+// nothing but what it keeps about troubles.
 func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Card}))
 	if err != nil {
 		return err
 	}
-	switch got.Msg.Task.State {
+	card := got.Msg.Task
+	switch card.State {
 	case taskv1.State_STATE_SUCCEEDED:
 	case taskv1.State_STATE_FAILED, taskv1.State_STATE_CANCELLED:
 		return s.settleCard(ctx, c, "")
@@ -97,54 +102,68 @@ func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 			return nil
 		}
 		// What it asks about went away.
-		_, err := s.tasks.Cancel(ctx, connect.NewRequest(&taskv1.CancelRequest{Id: c.Card, Reason: "the trouble went away"}))
+		cancelled, err := s.tasks.Cancel(ctx, connect.NewRequest(&taskv1.CancelRequest{Id: c.Card, Reason: "the trouble went away"}))
 		if err != nil {
 			return err
 		}
+		// Somebody can have answered meanwhile: the next look takes the answer.
+		if cancelled.Msg.Task.State != taskv1.State_STATE_CANCELLED {
+			return nil
+		}
 		return s.settleCard(ctx, c, "")
 	}
-	answer := &decisionv1.Response{}
-	// The scheduler takes only a Response as the answer of this contract.
-	_ = got.Msg.Task.GetOutcome().GetValue().UnmarshalTo(answer)
+	asked, answer := &decisionv1.DecideRequest{}, &decisionv1.Response{}
+	// The scheduler holds each to the types of the contract.
+	_ = card.GetCompleteInput().UnmarshalTo(asked)
+	_ = card.GetOutcome().GetValue().UnmarshalTo(answer)
+	choice := answer.Choice // The scheduler takes only one of the options that were shown.
 	switch {
-	case answer.Choice == dismiss:
+	case choice == dismiss:
 		return s.settleCard(ctx, c, dismiss)
-	case answer.Choice == again || answer.Choice == fix:
-		if err := s.act(ctx, c, answer); err != nil {
+	case !settled:
+		return nil
+	case choice != "":
+		if err := s.act(ctx, c.Card, asked.Brief, choice, answer.Text); err != nil {
 			return err
 		}
-		return s.settleCard(ctx, c, answer.Choice)
-	case answer.Defer:
-		return s.settleCard(ctx, c, "")
+		return s.settleCard(ctx, c, choice)
 	}
-	// Asked for more, or said something without a button: the card comes again.
-	return s.ask(ctx, c, true)
+	// Put off, asked for more, or said something without a button: the card comes
+	// again, after all that wait already.
+	return s.ask(ctx, c, !answer.Defer)
 }
 
-// settleCard closes a card and notes what the owner chose, unless another server did first.
+// settleCard closes a card and notes what was chosen, unless another server did first.
 func (s *Service) settleCard(ctx context.Context, c row, handled string) error {
 	_, err := s.pool.Exec(ctx, "UPDATE troubles SET card = '', handled = $3 WHERE key = $1 AND card = $2",
 		c.Key, c.Card, handled)
 	return err
 }
 
-// act starts what a button stands for, as a request from the box would. The name of
-// the request follows from the card, so that it starts once.
-func (s *Service) act(ctx context.Context, c row, answer *decisionv1.Response) error {
-	asked, err := s.about(ctx, c)
-	if err != nil {
-		return err
+// The headings under which a card holds what a button acts on.
+const (
+	whatAsked    = "What you asked"
+	whatHappened = "What happened"
+)
+
+// act starts what a button stands for, as a request from the box would. It takes
+// all from the card, so that it does what the card showed, however the case has
+// changed, and starts it once.
+func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, choice, added string) error {
+	shown := map[string]string{}
+	for _, section := range b.Sections {
+		shown[section.Heading] = section.Text
 	}
-	wish := asked.wish
-	if answer.Choice == fix || wish == "" {
-		wish = "Something in Denden went wrong and needs a repair: " + c.Title +
-			"\n\nWhat happened:\n" + asked.happened +
+	wish := shown[whatAsked]
+	if choice == fix {
+		wish = "Something in Denden went wrong and needs a repair: " + b.Title +
+			"\n\nWhat happened:\n" + shown[whatHappened] +
 			"\n\nStop it from happening again, or say why it should stay."
 	}
-	if answer.Text != "" {
-		wish += "\n\nThe owner adds: " + answer.Text
+	if added != "" {
+		wish += "\n\nAlso said: " + added
 	}
-	return s.Ask(ctx, "wish-"+name(c.Card + answer.Choice)[:26], short(wish, 3900))
+	return s.Ask(ctx, "wish-"+name(card + choice)[:26], short(wish, 3900))
 }
 
 // subject is what a case is about.
@@ -177,7 +196,10 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 func (s *Service) ask(ctx context.Context, c row, more bool) error {
 	id := "trouble-" + name(fmt.Sprintf("%s|%d|%d", c.Key, c.FoundAt.UnixNano(), c.Rounds))[:26]
 	// A card that was asked and not noted is noted, whatever it says by now.
-	_, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
+	found, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
+	if err == nil && found.Msg.Task.Contract != decision.Decide.Name {
+		return connect.NewError(connect.CodeAlreadyExists, errors.New("another task has the name of the card"))
+	}
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		var about subject
 		if about, err = s.about(ctx, c); err != nil {
@@ -214,6 +236,7 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 	case "month":
 		b.Title, b.Summary = "The month's budget is used up", "No paid work starts until the budget is raised on the server "+
 			"or the month ends. Only you can raise it."
+		b.Options = []*decisionv1.Option{leave}
 	case "cap":
 		b.Title, b.Summary = "A request has used all it may spend", "It cannot go on. Ask it again as a new request, or leave it."
 		if about.wish != "" {
@@ -223,9 +246,19 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 		b.Title, b.Summary = "Part of Den is not running", "Some work has no worker to do it, so it waits. "+
 			"I suggest letting Denden propose a repair."
 	case "wait":
-		b.Title, b.Summary = "Work is waiting on something outside Den", "If it is a sign-in, only you can renew it, on the server."
+		b.Title, b.Summary = "Work is waiting on something outside Den", "It goes on by itself once that is back."
+		if strings.Contains(c.Key, signIn) {
+			b.Title, b.Summary = "A sign-in no longer works", "Only you can renew it, on the server."
+			b.Options = []*decisionv1.Option{leave}
+		}
 	}
-	b.Sections = []*decisionv1.Section{{Heading: "What happened", Text: short(about.happened, 4000)}}
+	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: short(about.happened, 4000)}}
+	if about.wish != "" {
+		b.Sections = append(b.Sections, &decisionv1.Section{Heading: whatAsked, Text: about.wish})
+	}
+	if slices.ContainsFunc(b.Options, func(o *decisionv1.Option) bool { return o.Key != dismiss }) {
+		b.Summary += " " + propose.BoxWarning
+	}
 	if c.Task != "" {
 		b.Links = []*decisionv1.Link{{Label: "The work it is about", Target: &decisionv1.Link_Task{Task: c.Task}}}
 	}
@@ -274,11 +307,13 @@ func (s *Service) CardHandler() http.Handler {
 			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
 			return
 		}
+		// A page from before the answer opens nothing again.
+		if err == nil && c.Handled != "" {
+			http.Error(w, "That was answered already. Go back and reload.", http.StatusConflict)
+			return
+		}
 		if err == nil && c.Card == "" {
-			// Asking again for one that was answered makes it open again.
-			if _, err = s.pool.Exec(r.Context(), "UPDATE troubles SET handled = '' WHERE key = $1", c.Key); err == nil {
-				err = s.ask(r.Context(), c, false)
-			}
+			err = s.ask(r.Context(), c, false)
 		}
 		if err != nil {
 			s.failed(r.Context(), c.Key, err)

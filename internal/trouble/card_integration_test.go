@@ -33,6 +33,8 @@ type faulty struct {
 	taskv1connect.TaskServiceClient
 	get, submit, cancel error
 	unread              string // Get fails for this task alone.
+	other               bool   // A card is found to be some other task.
+	onCancel            func() // Happens just before a cancellation.
 }
 
 func (f *faulty) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
@@ -42,7 +44,11 @@ func (f *faulty) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest])
 	if r.Msg.Id == f.unread {
 		return nil, errors.New("broken")
 	}
-	return f.TaskServiceClient.Get(ctx, r)
+	got, err := f.TaskServiceClient.Get(ctx, r)
+	if err == nil && f.other && strings.HasPrefix(r.Msg.Id, "trouble-") {
+		got.Msg.Task.Contract = "something.else"
+	}
+	return got, err
 }
 
 func (f *faulty) Submit(ctx context.Context, r *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
@@ -55,6 +61,9 @@ func (f *faulty) Submit(ctx context.Context, r *connect.Request[taskv1.SubmitReq
 func (f *faulty) Cancel(ctx context.Context, r *connect.Request[taskv1.CancelRequest]) (*connect.Response[taskv1.CancelResponse], error) {
 	if f.cancel != nil {
 		return nil, f.cancel
+	}
+	if f.onCancel != nil {
+		f.onCancel()
 	}
 	return f.TaskServiceClient.Cancel(ctx, r)
 }
@@ -186,7 +195,7 @@ func TestAFailedRequestGetsACardAndItsButtonsAct(t *testing.T) {
 		asked    []string
 	}{
 		{"try again", &decisionv1.Response{Choice: "again"}, []string{"Make the ring quieter."}},
-		{"fix", &decisionv1.Response{Choice: "fix", Text: "soon"}, []string{"needs a repair", "it **broke**"[5:9], "The owner adds: soon"}},
+		{"fix", &decisionv1.Response{Choice: "fix", Text: "soon"}, []string{"needs a repair", "it **broke**"[5:9], "Also said: soon"}},
 		{"not a problem", &decisionv1.Response{Choice: "no"}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -196,7 +205,7 @@ func TestAFailedRequestGetsACardAndItsButtonsAct(t *testing.T) {
 			d.look()
 			id, brief := d.card()
 			if optionKeys(brief) != "again fix no" || !strings.Contains(brief.Summary, "Make the ring quieter.") ||
-				brief.Sections[0].Text != "it broke here" || len(d.told()) != 0 {
+				brief.Sections[0].Text != "it broke here" || !strings.Contains(brief.Summary, "public on GitHub") || len(d.told()) != 0 {
 				t.Fatal(brief, d.told())
 			}
 			d.look() // An open card stays.
@@ -233,24 +242,46 @@ func TestACardThatIsPutOffOrAskedAbout(t *testing.T) {
 	}
 	d.answer(second, &decisionv1.Response{Defer: true})
 	d.look()
-	d.look()
-	// It stays listed without a card, and the phone is not told again.
-	if got := report(t, d.s).Cases; len(got) != 1 || got[0].Card != "" || len(d.told()) != 0 {
-		t.Fatal(got, d.told())
+	// It comes again, after all that wait already, and the plain alert is not sent.
+	if third, brief := d.card(); third == second || brief.Reply != "" || len(d.told()) != 0 {
+		t.Fatal(third, brief.Reply, d.told())
 	}
 }
 
 func TestACaseWithoutACardIsStillToldInTime(t *testing.T) {
 	d := newDen(t)
-	d.s.Settle = time.Hour // A server that has just started asks nothing by itself.
 	d.fail(propose.NewWishKey(), "A wish.", "broke")
+	d.tasks.submit = errors.New("broken")
 	d.look()
-	if got := report(t, d.s).Cases; len(got) != 1 || got[0].Card != "" || len(d.told()) != 0 {
-		t.Fatal(got, d.told())
-	}
 	d.exec("UPDATE troubles SET found_at = found_at - interval '6 minutes'")
+	// A server that has just started could not have asked for the card yet.
+	d.s.Settle = 0
+	if got := d.told(); len(got) != 0 {
+		t.Fatal(got)
+	}
+	d.s.Settle = -time.Hour
 	if got := d.told(); len(got) != 1 {
 		t.Fatal(got)
+	}
+}
+
+func TestAServerThatHasJustStartedWritesNoTask(t *testing.T) {
+	d := newDen(t)
+	d.fail(propose.NewWishKey(), "A wish.", "broke")
+	d.look()
+	id, _ := d.card()
+	d.s.Settle = time.Hour
+	for _, response := range []*decisionv1.Response{{Choice: "again"}} {
+		d.answer(id, response)
+	}
+	d.look()
+	if len(d.asked) != 0 || report(t, d.s).Cases[0].Card != id {
+		t.Fatal(d.asked)
+	}
+	d.s.Settle = 0
+	d.look()
+	if len(d.asked) != 1 {
+		t.Fatal(d.asked)
 	}
 }
 
@@ -342,6 +373,28 @@ func TestACardShowsWhatTheLastAttemptSaid(t *testing.T) {
 	}
 }
 
+func TestAnotherTaskIsNoCardAndAnAnswerStaysGiven(t *testing.T) {
+	d := newDen(t)
+	d.fail("ask-1", "Review this.", "too large")
+	d.look()
+	key := report(t, d.s).Cases[0].Key
+	tap(t, d.s, "same-origin", key)
+	// Something else under the name of the card is not taken for it.
+	d.exec("UPDATE troubles SET card = '', rounds = 0")
+	d.tasks.other = true
+	if code := tap(t, d.s, "same-origin", key); code != http.StatusServiceUnavailable {
+		t.Error(code)
+	}
+	d.tasks.other = false
+	tap(t, d.s, "same-origin", key)
+	id, _ := d.card()
+	d.answer(id, &decisionv1.Response{Choice: "no"})
+	d.look()
+	if code := tap(t, d.s, "same-origin", key); code != http.StatusConflict || len(report(t, d.s).Cases) != 0 {
+		t.Error(code)
+	}
+}
+
 func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
 	d := newDen(t)
 	wish := propose.NewWishKey()
@@ -349,11 +402,12 @@ func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
 	d.look()
 	d.exec("DELETE FROM troubles")
 	for key, want := range map[string]string{
-		"stuck|month":        "fix no",
-		"stuck|cap|" + wish:  "again no",
-		"stuck|untaken|x":    "fix no",
-		"stuck|wait|a login": "fix no",
-		"twice|broke":        "fix no",
+		"stuck|month":       "no",
+		"stuck|cap|" + wish: "again no",
+		"stuck|untaken|x":   "fix no",
+		"stuck|wait|a worker whose Claude login works": "no",
+		"stuck|wait|the usage limit to reset":          "fix no",
+		"twice|broke":                                  "fix no",
 	} {
 		d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
 			SELECT $1, 'Title', $2, now(), at, true FROM trouble_looks`, key, wish)
@@ -448,19 +502,31 @@ func TestACardThatFailsStopsNothing(t *testing.T) {
 	d.look()
 	id, _ := d.card()
 	d.answer(id, &decisionv1.Response{Choice: "fix"})
-	d.tasks.unread = wish
-	d.look()
-	d.tasks.unread = ""
 	d.s.Ask = func(context.Context, string, string) error { return broken }
 	d.look()
 	if got := report(t, d.s).Cases; len(got) != 1 {
 		t.Fatal("an answer that could not be acted on was lost", got)
 	}
-	if code := tap(t, d.service(dbtest.Breaking(t, d.pool, "SET handled")), "same-origin", "ended|"+wish); code != http.StatusSeeOther {
+	if code := tap(t, d.service(dbtest.Breaking(t, d.pool, "SET card")), "same-origin", "ended|"+wish); code != http.StatusSeeOther {
 		t.Error("an open card", code)
 	}
 	d.exec("UPDATE troubles SET card = ''")
-	if code := tap(t, d.service(dbtest.Breaking(t, d.pool, "SET handled")), "same-origin", "ended|"+wish); code != http.StatusServiceUnavailable {
+	if code := tap(t, d.service(dbtest.Breaking(t, d.pool, "SET card")), "same-origin", "ended|"+wish); code != http.StatusServiceUnavailable {
 		t.Error(code)
+	}
+}
+
+func TestAnAnswerThatBeatsTheWithdrawalIsKept(t *testing.T) {
+	d := newDen(t)
+	d.fail(propose.NewWishKey(), "A wish.", "broke")
+	d.look()
+	id, _ := d.card()
+	d.exec("UPDATE troubles SET key = 'gone', seen_at = seen_at - interval '1 hour'")
+	d.tasks.onCancel = func() { d.answer(id, &decisionv1.Response{Choice: "again"}) }
+	d.look()
+	d.tasks.onCancel = nil
+	d.look()
+	if len(d.asked) != 1 {
+		t.Fatal(d.asked)
 	}
 }
