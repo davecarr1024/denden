@@ -83,6 +83,7 @@ UTC. How it works is in the document that it links to.
 | The box in which I write to Denden is at the top of every page, with the tabs, and what I write there is called a request. | 2026-12-30 |
 | The world becomes the first page of Den. I tried it on my phone and like it. | 2026-12-30 |
 | The world can be scanned: it says only in words for people what goes on, and shows the shape of the execution. I look there for whether all is well, that something is happening, and what each part is about, such as a feature that I asked for. | 2026-12-30 |
+| The world is artificial life: each cluster is a cell or an organism, made of the parts of a diagram. It lives by its layout and behavior. The look stays plain, in the direction that it has now, and is not heavily styled. | 2026-12-30 |
 | The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
