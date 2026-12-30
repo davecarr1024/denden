@@ -44,6 +44,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Denden may land one small change to this document once I have signed a yes to it, before the [proofs](roadmap.md#the-first-signed-change) that the plan asked for first. Two reviews by models and GitHub's check are still needed. What else my signature may cover waits for the rehearsal. | 2026-12-29 |
 | A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |

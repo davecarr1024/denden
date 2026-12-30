@@ -3,6 +3,7 @@ package approval_test
 import (
 	"encoding/base64"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -135,6 +136,10 @@ func TestThisProjectsStandards(t *testing.T) {
 				t.Errorf("%q is no file, or no folder with a slash at its end: %v", name, err)
 			}
 		}
+	}
+	// A signature is tried on this one alone.
+	if !slices.Equal(s.Owner.Files, []string{"docs/decisions.md"}) || !s.Signable("docs/decisions.md") || s.Signable("docs/design.md") {
+		t.Errorf("a signed yes may cover %q", s.Owner.Files)
 	}
 	for name, want := range map[string]approval.Step{
 		"docs/watching.md": approval.Rule, "internal/pages/pages.go": approval.Rule, "internal/develop/develop.go": approval.Rule,

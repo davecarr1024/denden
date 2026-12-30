@@ -61,6 +61,9 @@ type Standards struct {
 		Origin string `json:"origin"`
 		// Keys are the public keys of the owner's passkeys.
 		Keys [][]byte `json:"keys"`
+		// Files lists, as in a policy, everything that a change may touch for a signed yes to
+		// land it. Without them a signed yes lands nothing.
+		Files []string `json:"files"`
 	} `json:"owner"`
 	Policies []Policy `json:"approval"`
 }
@@ -122,6 +125,9 @@ func (s Standards) ForFile(name string) Need {
 	}
 	return need
 }
+
+// Signable reports whether a signed yes may cover a change to a file.
+func (s Standards) Signable(name string) bool { return lists(s.Owner.Files, name) }
 
 func lists(files []string, name string) bool {
 	return slices.ContainsFunc(files, func(listed string) bool {
