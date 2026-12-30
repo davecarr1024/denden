@@ -5,7 +5,7 @@ planned: an idea needs evidence from use, and a proof in the [roadmap](roadmap.m
 before it becomes work. A rejected idea stays, with the reason.
 
 What does a result I trust cost? The [proposed hierarchy](v2.md#from-knowledge-to-work)
-and [experiments after bootstrap](roadmap.md#experiments-after-bootstrap)
+and [experiments](roadmap.md#experiments)
 now give that question a first workload. This page keeps the wider possibilities.
 
 These are condensed from the
@@ -129,6 +129,29 @@ and two later concept texts, which the history of this directory keeps.
 - **Several people** with identity, permissions, and audit.
 - **Several Dendens,** each with its own owner, offering contracts to the others.
   *Not now: callers need permissions first.*
+
+## Measurements That Start Work
+
+A measurement can start a request, much as a rule for an alert calls a person. It is one more kind
+of event for the desk that starts work, and needs no desk of its own.
+
+- **A rule** names a measurement, a threshold, how long it has to hold, and the request that it
+  opens. Rules are state of the project, so they change as its
+  [other rules](v2.md#who-owns-what) do.
+- **Limits:** one open request for each rule, a pause after it ends, a cap from a budget that was
+  approved before, and the usual approvals for whatever the request wants to do.
+- **States that are wrong come first,** before thresholds that need tuning. An alert starts a task
+  that finds the cause with evidence. Its finding becomes a request for a repair, with the usual
+  approvals, and then a check that the alert has cleared. If that fails, or is out of reach, I
+  hear of it once.
+- **Retrospectives write the rules.** Each proposes one for a problem that could have been seen
+  earlier. The rule is first tried on past records, to see that it would have fired, and how
+  often wrongly.
+- **It has to help.** The request names the number that it should move, and that is measured after
+  the release. A rule whose requests do not help is reported, and not repeated.
+- **What Denden records already comes first.** A server for metrics needs a reason of its own.
+
+[Upkeep](roadmap.md#upkeep), started by the number of landed changes, would be the first to use it.
 
 ## The World Outside
 
