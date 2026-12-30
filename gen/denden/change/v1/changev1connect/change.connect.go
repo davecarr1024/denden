@@ -75,6 +75,8 @@ type ChangeServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
 	// WriteChange makes a patch that does what a request asks for.
+	// Version 2 lets a writer that sees only some files ask once for more, by
+	// handing off to a second WriteChange that names them.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -293,6 +295,8 @@ type ChangeServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
 	// WriteChange makes a patch that does what a request asks for.
+	// Version 2 lets a writer that sees only some files ask once for more, by
+	// handing off to a second WriteChange that names them.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)

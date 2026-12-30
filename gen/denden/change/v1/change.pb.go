@@ -1231,8 +1231,12 @@ func (x *DevelopChangeRequest) GetApproved() string {
 }
 
 type WriteChangeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Request       *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Request *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
+	// Files that an earlier writer asked to see, on the second try. A writer with
+	// the whole repository pays no heed, and one without does not ask again.
+	// Whoever asks for a change leaves it out.
+	LookAt        []string `protobuf:"bytes,2,rep,name=look_at,json=lookAt,proto3" json:"look_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1270,6 +1274,13 @@ func (*WriteChangeRequest) Descriptor() ([]byte, []int) {
 func (x *WriteChangeRequest) GetRequest() *ChangeRequest {
 	if x != nil {
 		return x.Request
+	}
+	return nil
+}
+
+func (x *WriteChangeRequest) GetLookAt() []string {
+	if x != nil {
+		return x.LookAt
 	}
 	return nil
 }
@@ -1636,9 +1647,10 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\rlast_reviewed\x18\x06 \x01(\v2\x1a.denden.change.v1.ReviewedR\flastReviewed\x12%\n" +
 	"\x0ewithout_review\x18\a \x01(\bR\rwithoutReview\x12\x18\n" +
 	"\aupdates\x18\b \x01(\x05R\aupdates\x12\x1a\n" +
-	"\bapproved\x18\t \x01(\tR\bapproved\"O\n" +
+	"\bapproved\x18\t \x01(\tR\bapproved\"h\n" +
 	"\x12WriteChangeRequest\x129\n" +
-	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\"\xad\x01\n" +
+	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x17\n" +
+	"\alook_at\x18\x02 \x03(\tR\x06lookAt\"\xad\x01\n" +
 	"\x10FixChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x123\n" +
 	"\achecked\x18\x02 \x01(\v2\x19.denden.change.v1.CheckedR\achecked\x125\n" +
@@ -1665,7 +1677,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\rChangeService\x12b\n" +
 	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12X\n" +
 	"\vWriteChange\x12$.denden.change.v1.WriteChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12T\n" +
+	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12T\n" +
 	"\tFixChange\x12\".denden.change.v1.FixChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12X\n" +
 	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12Y\n" +
