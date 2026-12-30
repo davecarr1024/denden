@@ -1,0 +1,139 @@
+//go:build integration
+
+package pages_test
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/testkit/browser"
+	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
+)
+
+// wronglyDrawn is JavaScript for what is wrong with a map that shows much work at
+// once: what is outside its window, what covers what, and names of tasks that are
+// drawn.
+const wronglyDrawn = `(() => {
+	const frame = document.querySelector(".viewport").getBoundingClientRect();
+	const map = document.querySelector(".canvas");
+	const wrong = [...map.querySelectorAll(".outlines path, .point .shape")].filter((n) => {
+		const b = n.getBoundingClientRect();
+		return b.left < frame.left - 1 || b.right > frame.right + 1 || b.top < frame.top - 1 || b.bottom > frame.bottom + 1;
+	}).map((n) => "outside: " + (n.closest("[data-task]")?.dataset.task ?? n.dataset.of));
+	const paths = [...map.querySelectorAll(".outlines path")];
+	for (const [i, a] of paths.entries()) {
+		const round = Array.from({length: 48}, (_, at) => a.getPointAtLength(a.getTotalLength() * at / 48));
+		for (const b of paths.slice(i + 1)) {
+			if (round.some((point) => b.isPointInFill(point))) wrong.push("outlines: " + a.dataset.of + " " + b.dataset.of);
+		}
+	}
+	const names = [...map.querySelectorAll(".region h2")].filter((n) => getComputedStyle(n).opacity !== "0");
+	if (!names.length) wrong.push("no request is named");
+	for (const [i, name] of names.entries()) {
+		const a = name.getBoundingClientRect();
+		for (const other of names.slice(i + 1)) {
+			const b = other.getBoundingClientRect();
+			if (a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5) {
+				wrong.push("names: " + name.innerText + " " + other.innerText);
+			}
+		}
+	}
+	const tasks = [...map.querySelectorAll(".point strong")].filter((n) => n.getBoundingClientRect().width > 1);
+	if (tasks.length) wrong.push(tasks.length + " names of tasks are drawn");
+	return wrong;
+})()`
+
+const (
+	allShown  = `!document.querySelector(".viewport.closer") && ` + rested
+	lookedAt  = `!!document.querySelector(".viewport.closer") && ` + rested
+	arranging = `(() => { arranged = undefined; const from = performance.now(); place(); document.body.offsetHeight; return performance.now() - from })()`
+)
+
+// showsAll checks the whole map, and how long it takes to arrange it.
+func (w watched) showsAll(screen string) {
+	w.t.Helper()
+	if got := browser.Eval[[]string](w.Tab, wronglyDrawn); len(got) > 0 {
+		w.t.Errorf("on the %s: %q", screen, got)
+	}
+	if took := browser.Eval[float64](w.Tab, arranging); took >= 200 {
+		w.t.Errorf("on the %s, arranging took %.0f ms", screen, took)
+	}
+	browser.Eval[any](w.Tab, `document.querySelector(".viewport").scrollIntoView({block: "end"})`)
+}
+
+func TestTheWorldShowsMuchWorkAllAtOnce(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	// 25 requests of 15 tasks, one of which is a question.
+	s.submit(nil, "request-0", tt.Look("rail"))
+	plan := s.claim("ann")
+	leases := []*taskv1.Lease{plan}
+	for i := range 24 {
+		s.submit(nil, fmt.Sprintf("request-%d", i+1), tt.Draft(fmt.Sprint("request", i)))
+		leases = append(leases, s.take("ann"))
+	}
+	s.person.Store(look)
+	s.submit(plan, "ask", tt.Look("which"))
+	for i, lease := range leases {
+		parts := 14
+		if i == 0 {
+			parts = 13
+		}
+		for j := range parts {
+			s.submit(lease, fmt.Sprint("part-", j), tt.Draft(fmt.Sprint(i, "-", j)))
+		}
+	}
+
+	w := watch(t, s.URL+"/overview")
+	w.Resize(1440, 900)
+	load(w.Tab, `location.assign("/world")`)
+	w.Wait(`document.querySelectorAll(".point.placed").length === 375 && !!document.querySelector(".canvas.far") && ` + rested)
+	w.showsAll("desk")
+
+	at := w.Middle(".viewport")
+	in := func() {
+		w.Wheel(at, -100)
+		w.Wait(lookedAt)
+	}
+	in()
+	w.Wheel(at, 100)
+	w.Wait(allShown)
+	in()
+	w.Click(w.Middle("[data-everything]"))
+	w.Wait(allShown)
+	in()
+	w.Press("\u001b")
+	w.Wait(allShown)
+
+	w.Phone(360, 640)
+	w.Wait(`document.querySelector(".canvas").getBoundingClientRect().width < 360 && ` + rested)
+	w.showsAll("phone")
+	at = w.Middle(".viewport")
+	w.Pinch(at, 80, 200)
+	w.Wait(lookedAt)
+	w.Pinch(at, 260, 40)
+	w.Wait(allShown)
+
+	// A tap on a shape goes to its request, where everything has its name.
+	w.Tap(w.Middle(`[data-task="request-7"] .shape`))
+	w.Wait(lookedAt + ` && ` + scale + ` >= 1 && !!document.querySelector(".region.near")`)
+	w.Tap(w.Middle("[data-everything]"))
+	w.Wait(allShown)
+
+	// A map without a height arranges nothing, and a tiny one comes to an end.
+	const resize = `Object.assign(document.querySelector(".viewport").style, {minHeight: "0", padding: "0", width: %q, height: %q})`
+	if !browser.Eval[bool](w.Tab, `(() => { `+fmt.Sprintf(resize, "", "0px")+`; arranged = undefined; place(); return arranged === undefined })()`) {
+		t.Error("a map without a height is arranged")
+	}
+	browser.Eval[any](w.Tab, fmt.Sprintf(resize, "120px", "120px"))
+	w.Wait(`document.querySelector(".canvas").getBoundingClientRect().width <= 121 && ` + rested)
+
+	// The question is tapped on the phone.
+	browser.Eval[any](w.Tab, `document.querySelector(".viewport").removeAttribute("style")`)
+	w.Wait(`document.querySelector(".canvas").getBoundingClientRect().width > 200 && ` + rested)
+	browser.Eval[any](w.Tab, `document.querySelector(".viewport").scrollIntoView({block: "end"})`)
+	w.Tap(w.Middle(".point.asks .shape"))
+	w.Arrives("/for-you")
+}
