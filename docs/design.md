@@ -415,6 +415,11 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   time. Among eligible plans it prefers the lower count, then the one
   heading to have more left, then the smaller reservation, and last the
   configured order.
+- A busy worker makes no offer. So when the plan that asks is heading to run
+  out before its reset, and one with more left has a running task and last
+  offered something that could take this one, the task waits for it, for up to
+  a quarter of an hour from when it became ready. A plan that was refused, or
+  whose worker runs nothing, is not waited for.
 - What a plan is heading to have left comes from its
   [reading](#plan-readings): for each window, the percent of the allowance
   below where Denden stops that will remain when it resets, at its pace so
