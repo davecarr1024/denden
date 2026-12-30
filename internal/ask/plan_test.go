@@ -3,11 +3,15 @@
 package ask_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,42 +21,63 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-const planned = `{"landing": {"by": "person"}, "planning": {"by": "denden"}}`
-
-// planner is an office whose project lets Denden plan, with a worker that makes the
-// given choices one after another, and then finds nothing.
+// planner is an office whose project lets Denden start so many changes in a day. Its
+// clock is moved by hand.
 type planner struct {
 	office
-	mu   sync.Mutex
-	made int
+	ahead atomic.Int64
+	// looks counts how often the desk has looked.
+	looks atomic.Int64
+	// through is the way to GitHub, if it is not the usual one.
+	through *http.Client
+	mu      sync.Mutex
+	// asked holds what each choice was asked with.
+	asked []*planningv1.ChooseNextRequest
 }
 
-func plan(t *testing.T, choices ...*planningv1.Choice) *planner {
+func plan(t *testing.T, daily int) *planner {
 	t.Helper()
 	p := &planner{office: open(t)}
-	p.hub.Commit(".denden/project.json", planned)
-	p.work(work.Implement(planning.ChooseNext, "fake", "1", func(context.Context, *work.Task, *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
+	p.hub = githubtest.New(t, map[string]string{
+		"docs/a.md": "a\n", ".denden/project.json": fmt.Sprintf(`{"landing": {"by": "person"}, "planning": {"daily": %d}}`, daily),
+	})
+	return p
+}
+
+// chooses has a worker make these choices one after another, and then find nothing. A
+// change of which end makes nothing goes on for good.
+func (p *planner) chooses(end func(text string) *changev1.Developed, titles ...string) {
+	p.work(work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
-		p.made++
-		if p.made <= len(choices) {
-			return work.Return(choices[p.made-1])
+		p.asked = append(p.asked, in)
+		if n := len(p.asked); n <= len(titles) {
+			return work.Return(&planningv1.Choice{
+				Pick:   &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "It rings.", Path: "docs/roadmap.md", Words: "It rings when asked."}},
+				Change: &proposalv1.Step{Title: titles[n-1], Text: "Do it.", MayChange: []string{"internal/a_test.go"}},
+			})
 		}
-		return work.Return(&planningv1.Choice{Pick: &planningv1.Pick{Reason: "All is done.", Next: &planningv1.Pick_Nothing{Nothing: "All is done."}}})
+		return work.Return(&planningv1.Choice{Pick: &planningv1.Pick{Reason: "All is done."}})
 	}))
-	return p
+	if end != nil {
+		p.decide(approved("Ring"), end)
+	}
 }
 
 // work runs a worker until the test ends.
 func (o office) work(offers ...work.Implementation) {
-	worker := work.NewWorker("w", o.real.Tasks, o.logs.Logger(), offers...)
+	worker := work.NewWorker("chooser", o.real.Tasks, o.logs.Logger(), offers...)
 	worker.Poll = 5 * time.Millisecond
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -60,111 +85,326 @@ func (o office) work(offers ...work.Implementation) {
 	o.t.Cleanup(func() { stop(); <-done })
 }
 
-// develops has every change land at once.
-func (p *planner) develops() {
-	p.work(work.Implement(develop.DevelopChange, "fake", "1", func(context.Context, *work.Task, *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
-		return work.Return(opened(p.hub.Base, true))
-	}))
+// plans has a desk of a program built from this commit look until stop is called.
+func (p *planner) plans(commit string) (stop func()) {
+	hub := p.hub.Client()
+	hub.HTTP = cmp.Or(p.through, hub.HTTP)
+	login := func(ctx context.Context) (string, error) {
+		p.looks.Add(1)
+		return p.hub.App().Login(ctx)
+	}
+	desk := ask.Desk{
+		Hub: hub, Login: login, Tasks: p.tasks, Plans: p.real.Plans, Log: p.logs.Logger(),
+		Every: 5 * time.Millisecond, Commit: commit, Local: p.hub.Repositories,
+		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); desk.Run(ctx) }()
+	stop = func() { cancel(); <-done }
+	p.t.Cleanup(stop)
+	return stop
+}
+
+// later moves the desk's clock.
+func (p *planner) later(by time.Duration) { p.ahead.Add(int64(by)) }
+
+func (p *planner) choices() []*planningv1.ChooseNextRequest {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return slices.Clone(p.asked)
 }
 
 // chosen waits until so many choices were made, and checks that no more follow.
 func (p *planner) chosen(count int) {
 	p.t.Helper()
-	made := func() int {
-		p.mu.Lock()
-		defer p.mu.Unlock()
-		return p.made
-	}
 	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("choice %d", count), func() error {
-		if made() < count {
-			return fmt.Errorf("there are %d; the log says %s", made(), p.logs)
+		if made := len(p.choices()); made < count {
+			return fmt.Errorf("there are %d; the log says %s", made, p.logs)
 		}
 		return nil
 	})
-	looked := p.tasks.Calls("List")
+	looked := p.looks.Load()
 	eventually.Within(p.t, 30*time.Second, "the desk to look again", func() error {
-		if p.tasks.Calls("List") < looked+12 {
+		if p.looks.Load() < looked+4 {
 			return errors.New("not yet")
 		}
 		return nil
 	})
-	if made() != count {
-		p.t.Errorf("%d choices were made, want %d", made(), count)
+	if made := len(p.choices()); made != count {
+		p.t.Fatalf("%d choices were made, want %d", made, count)
 	}
 }
 
-// started waits for the request that a choice started, and returns it.
-func (p *planner) started(end string) (found *taskv1.Task) {
+// changes waits until Denden has started so many changes by itself, and returns them, the
+// latest first.
+func (p *planner) changes(count int) (found []*taskv1.Task) {
 	p.t.Helper()
-	eventually.Within(p.t, 30*time.Second, "a request "+end, func() error {
-		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("change %d", count), func() error {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true}))
 		if err != nil {
 			return err
 		}
-		for _, t := range listed.Msg.Tasks {
-			if strings.HasPrefix(t.Id, "next-") && strings.HasSuffix(t.Id, end) {
-				found = t
-				return nil
-			}
+		found = slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !strings.HasSuffix(t.Id, "-change") })
+		if len(found) != count {
+			return fmt.Errorf("there are %d; the log says %s", len(found), p.logs)
 		}
-		return errors.New("there is none; the log says " + p.logs.String())
+		return nil
 	})
 	return found
 }
 
-func aChange() *planningv1.Choice {
-	return &planningv1.Choice{
-		Pick: &planningv1.Pick{Reason: "It is first.", Next: &planningv1.Pick_Piece{Piece: &planningv1.Piece{Aim: "It rings.",
-			DecidedBy: &planningv1.Basis{Path: "docs/roadmap.md", Commit: "abc", Words: "It rings when asked."}}}},
-		Change: &proposalv1.Step{Title: "Ring", Text: "Do it.", MayChange: []string{"internal/a_test.go"}},
+func (p *planner) submit(key string, text string) {
+	p.t.Helper()
+	_, err := work.Submit(p.t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, key, develop.DevelopChange,
+		&changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text, Repository: &changev1.Repository{Name: githubtest.Name}}})
+	if err != nil {
+		p.t.Fatal(err)
 	}
 }
 
 func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 	t.Parallel()
-	p := plan(t, aChange())
-	// The answer to starting it is lost.
-	p.tasks.Next("Submit", nil, worktest.AnswerLost)
-	p.start()
+	p := plan(t, 3)
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring", "Shine")
+	// The answers to asking for a choice and to starting it are lost.
+	p.tasks.Next("Submit", worktest.AnswerLost, worktest.AnswerLost)
+	p.plans(p.hub.Base)
 
-	task := p.started("-change")
+	task := p.changes(1)[0]
 	asked := &changev1.DevelopChangeRequest{}
 	if err := task.Input.UnmarshalTo(asked); err != nil {
 		t.Fatal(err)
 	}
-	expect(t, asked.Request.Text, "Ring\n\nDo it.", "docs/roadmap.md decides on this, at abc, with these words:\nIt rings when asked.")
-	if asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 12e6 {
+	if asked.Request.Text != "Ring\n\nDo it.\n\nDenden chose this from docs/roadmap.md, which says:\nIt rings when asked." ||
+		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 12e6 {
 		t.Errorf("asked for %v", task)
 	}
-	p.chosen(1) // It goes on, so nothing else is chosen.
-	p.develops()
-	p.chosen(2)
 
-	// A newer main is weighed anew.
-	p.hub.Commit("docs/a.md", "b\n")
-	p.chosen(3)
-}
-
-func TestAWishBecomesAProposalThatHoldsUpNothing(t *testing.T) {
-	t.Parallel()
-	p := plan(t, &planningv1.Choice{Pick: &planningv1.Pick{Reason: "Nothing is left.", Next: &planningv1.Pick_Wish{Wish: "ringing"}}})
-	p.start()
-	asked := &proposalv1.ProposeRequest{}
-	if err := p.started("-propose").Input.UnmarshalTo(asked); err != nil || asked.Wish != "ringing" {
-		t.Errorf("asked for %v, %v", asked, err)
-	}
-	p.chosen(2)
-}
-
-func TestTheDeskPlansOnlyWhereItMay(t *testing.T) {
-	t.Parallel()
-	p := plan(t)
-	p.hub.Commit(".denden/project.json", `{"landing": {"by": "person"}}`)
-	p.start()
-	p.chosen(0)
-	p.hub.Commit(".denden/project.json", strings.Repeat(" ", 70<<10)+planned)
-	p.logged("could not plan the next piece of work")
-	p.chosen(0)
-	p.hub.Commit(".denden/project.json", planned)
+	// Not twice in an hour.
 	p.chosen(1)
+	p.later(time.Hour)
+	p.changes(2)
+	p.later(time.Hour)
+	p.chosen(3)
+	recent := p.choices()[2].Record.Recent
+	if len(recent) != 2 || !strings.HasPrefix(recent[0].Text, "Shine") || recent[0].State != planningv1.Work_STATE_LANDED || recent[1].DecidedBy != "It rings when asked." {
+		t.Errorf("the third choice knows of %v", recent)
+	}
+
+	// The same plan is not weighed again on the same day.
+	p.later(5 * time.Hour)
+	p.chosen(3)
+	p.later(20 * time.Hour)
+	p.chosen(4)
+}
+
+func TestOnlySoManyChangesAreStartedInADay(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring", "Shine")
+	p.plans(p.hub.Base)
+	p.changes(1)
+	p.later(20 * time.Hour)
+	p.chosen(1)
+	p.later(5 * time.Hour)
+	p.changes(2)
+}
+
+func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil)
+	p.submit("ask-1", "Sing.")
+	p.plans(p.hub.Base)
+	p.chosen(0)
+	p.decide(approved("Ring"), func(string) *changev1.Developed { return opened(p.hub.Base, true) })
+	p.chosen(1)
+}
+
+func TestTheDeskPlansOnlyWhereItMayAndWhereItIsCurrent(t *testing.T) {
+	t.Parallel()
+	for name, setting := range map[string]string{
+		"not at all":  `{"landing": {"by": "denden"}}`,
+		"not a valid": `{"landing": {"by": "denden"}, "planning": {"daily": -1}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := plan(t, 3)
+			p.hub.Commit(".denden/project.json", setting)
+			p.chooses(nil)
+			p.plans(p.hub.Base)
+			p.chosen(0)
+		})
+	}
+	p := plan(t, 3)
+	p.chooses(nil, "Ring")
+	old := p.hub.Base
+	p.hub.Commit("docs/a.md", "b\n")
+	stop := p.plans(old)
+	p.chosen(0)
+	stop()
+	stop = p.plans("unknown")
+	p.chosen(0)
+	stop()
+
+	// What was chosen for an older main is not started.
+	stop = p.plans(p.hub.Base)
+	p.chosen(1)
+	p.changes(1)
+	stop()
+}
+
+func TestAChoiceForAnOlderMainIsNotStarted(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	stop := p.plans(p.hub.Base)
+	eventually.Within(t, 30*time.Second, "a choice to be asked for", func() error {
+		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+		if err == nil && len(listed.Msg.Tasks) == 0 {
+			err = errors.New("not yet")
+		}
+		return err
+	})
+	stop()
+	p.hub.Commit("docs/a.md", "b\n")
+	p.chooses(nil, "Ring")
+	p.later(time.Hour)
+	p.plans(p.hub.Base)
+	p.chosen(2)
+	p.changes(0)
+}
+
+func TestAChoiceIsToldWhatBecameOfEarlierWork(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	box := propose.NewWishKey()
+	p.submit("ask-1", "Fail with "+strings.Repeat("x", 2000))
+	p.submit("ask-2", "Wait")
+	p.submit(box+"-step-1", "Fail in private\n\nMy cat is called Tom.")
+	elsewhere := &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Not here.", Repository: &changev1.Repository{Name: "some/other"}}}
+	if _, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "ask-3", develop.DevelopChange, elsewhere); err != nil {
+		t.Fatal(err)
+	}
+	p.hub.Commit("docs/a.md", "b\n")
+	// What waits is on top of main, so it is not there yet.
+	waits := p.hub.Aside()
+	p.chooses(func(text string) *changev1.Developed {
+		if strings.HasPrefix(text, "Fail") {
+			return nil
+		}
+		return opened(waits, false)
+	})
+	p.plans(p.hub.Base)
+	p.chosen(1)
+
+	record := p.choices()[0].Record
+	if !slices.Equal(record.Open, []string{"#1, Sing"}) {
+		t.Errorf("knows of the pull requests %q", record.Open)
+	}
+	said := map[string]*planningv1.Work{}
+	for _, w := range record.Recent {
+		said[w.Id] = w
+	}
+	if w := said["ask-1"]; len(record.Recent) != 3 || w.GetState() != planningv1.Work_STATE_FAILED || w.Ending != "did not end with a pull request\nno" || !strings.HasSuffix(w.Text, "x [...]") {
+		t.Errorf("knows of %v", record.Recent)
+	}
+	if w := said["ask-2"]; w.GetState() != planningv1.Work_STATE_OPEN || w.Ending != "" {
+		t.Errorf("knows of the one that waits %v", w)
+	}
+	if w := said[box+"-step-1"]; w.GetText() != "Fail in private" || w.Ending != "" {
+		t.Errorf("knows of the private one %v", w)
+	}
+}
+
+func TestNothingMoreIsStartedWhileTooMuchWaitsForAPerson(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	waits := p.hub.Aside()
+	p.chooses(func(string) *changev1.Developed { return opened(waits, false) }, "a", "b", "c", "d")
+	p.plans(p.hub.Base)
+	for n := range 3 {
+		p.changes(n + 1)
+		p.later(time.Hour)
+	}
+	p.chosen(3)
+	p.hub.ChangePull(1, func(pull *github.Pull) { pull.State = "closed" })
+	p.changes(4)
+}
+
+// flaky fails each call to a part of GitHub once, and one after the other.
+type flaky struct {
+	http.RoundTripper
+	mu    sync.Mutex
+	parts []string
+}
+
+func (f *flaky) RoundTrip(r *http.Request) (*http.Response, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.parts) > 0 && strings.Contains(r.URL.String(), f.parts[0]) {
+		f.parts = f.parts[1:]
+		return nil, errors.New("no way there")
+	}
+	return f.RoundTripper.RoundTrip(r)
+}
+
+func TestADeskThatCannotFindOutTriesAgain(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.submit("ask-1", "Wait")
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	waits := p.hub.Aside()
+	p.chooses(func(string) *changev1.Developed { return opened(waits, false) }, "Ring")
+	parts := &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/heads/main", "state=open&sort", "/compare/"}}
+	p.through = &http.Client{Transport: parts}
+	p.plans(p.hub.Base)
+	p.changes(1)
+	parts.mu.Lock()
+	defer parts.mu.Unlock()
+	if len(parts.parts) > 0 {
+		t.Errorf("GitHub was never asked for %s", parts.parts)
+	}
+}
+
+func TestADeskThatCannotReadTheProjectStartsNothing(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.hub.Commit(".denden/project.json", strings.Repeat(" ", 70<<10)+`{"landing": {"by": "person"}, "planning": {"daily": 3}}`)
+	p.chooses(nil, "Ring")
+	p.plans(p.hub.Base)
+	p.logged("could not serve every request")
+	p.chosen(0)
+}
+
+func TestADeskOfAnUnknownCommitStartsNothing(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil, "Ring")
+	p.plans("0000000000000000000000000000000000000000")
+	p.logged("could not serve every request")
+	p.chosen(0)
+}
+
+func TestADeskThatCannotListTheTasksStartsNothing(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil, "Ring")
+	p.tasks.unlisted.Store(true)
+	p.plans(p.hub.Base)
+	p.logged("no list")
+	p.chosen(0)
+	p.tasks.unlisted.Store(false)
+	p.changes(1)
 }

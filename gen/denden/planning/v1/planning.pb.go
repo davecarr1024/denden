@@ -12,7 +12,6 @@ import (
 	v11 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -29,47 +28,27 @@ type Work_State int32
 
 const (
 	Work_STATE_UNSPECIFIED Work_State = 0
-	// It goes on.
-	Work_STATE_RUNNING Work_State = 1
 	// It is on main.
-	Work_STATE_LANDED Work_State = 2
-	// Its pull request passed, and waits for somebody to land it.
-	Work_STATE_OPEN Work_State = 3
-	// It ended, and nothing of it is on main.
-	Work_STATE_FAILED Work_State = 4
-	// It failed, and an earlier choice was not to try it again.
-	Work_STATE_GIVEN_UP Work_State = 5
-	// It is a proposal that the owner has not decided on.
-	Work_STATE_UNDECIDED Work_State = 6
-	// It is a proposal that the owner approved. Its changes start by themselves.
-	Work_STATE_APPROVED Work_State = 7
-	// It is a proposal that the owner did not approve.
-	Work_STATE_DECLINED Work_State = 8
+	Work_STATE_LANDED Work_State = 1
+	// Its pull request passed, and waits for a person to land it.
+	Work_STATE_OPEN Work_State = 2
+	// Nothing of it will be on main.
+	Work_STATE_FAILED Work_State = 3
 )
 
 // Enum value maps for Work_State.
 var (
 	Work_State_name = map[int32]string{
 		0: "STATE_UNSPECIFIED",
-		1: "STATE_RUNNING",
-		2: "STATE_LANDED",
-		3: "STATE_OPEN",
-		4: "STATE_FAILED",
-		5: "STATE_GIVEN_UP",
-		6: "STATE_UNDECIDED",
-		7: "STATE_APPROVED",
-		8: "STATE_DECLINED",
+		1: "STATE_LANDED",
+		2: "STATE_OPEN",
+		3: "STATE_FAILED",
 	}
 	Work_State_value = map[string]int32{
 		"STATE_UNSPECIFIED": 0,
-		"STATE_RUNNING":     1,
-		"STATE_LANDED":      2,
-		"STATE_OPEN":        3,
-		"STATE_FAILED":      4,
-		"STATE_GIVEN_UP":    5,
-		"STATE_UNDECIDED":   6,
-		"STATE_APPROVED":    7,
-		"STATE_DECLINED":    8,
+		"STATE_LANDED":      1,
+		"STATE_OPEN":        2,
+		"STATE_FAILED":      3,
 	}
 )
 
@@ -97,12 +76,13 @@ func (x Work_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Work_State.Descriptor instead.
 func (Work_State) EnumDescriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{4, 0}
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{2, 0}
 }
 
 type ChooseNextRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Repository    *v1.Repository         `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Record        *Record                `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -144,83 +124,27 @@ func (x *ChooseNextRequest) GetRepository() *v1.Repository {
 	return nil
 }
 
-type GatherRecordRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Its commit does not matter, because the record is of now.
-	Repository *v1.Repository `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
-	// The most requests to return. Proposals that wait for the owner do not count.
-	Most int32 `protobuf:"varint,2,opt,name=most,proto3" json:"most,omitempty"`
-	// Leaves out what was submitted before this time, if it is set.
-	Since         *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GatherRecordRequest) Reset() {
-	*x = GatherRecordRequest{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GatherRecordRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GatherRecordRequest) ProtoMessage() {}
-
-func (x *GatherRecordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[1]
+func (x *ChooseNextRequest) GetRecord() *Record {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GatherRecordRequest.ProtoReflect.Descriptor instead.
-func (*GatherRecordRequest) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *GatherRecordRequest) GetRepository() *v1.Repository {
-	if x != nil {
-		return x.Repository
+		return x.Record
 	}
 	return nil
 }
 
-func (x *GatherRecordRequest) GetMost() int32 {
-	if x != nil {
-		return x.Most
-	}
-	return 0
-}
-
-func (x *GatherRecordRequest) GetSince() *timestamppb.Timestamp {
-	if x != nil {
-		return x.Since
-	}
-	return nil
-}
-
+// Record is what is known of earlier work when something is chosen.
 type Record struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	ReadAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=read_at,json=readAt,proto3" json:"read_at,omitempty"`
-	// The latest request comes first.
-	Recent []*Work `protobuf:"bytes,2,rep,name=recent,proto3" json:"recent,omitempty"`
-	// The open pull requests, whoever made them.
-	Open          []*OpenPull `protobuf:"bytes,3,rep,name=open,proto3" json:"open,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Requests for changes that have ended, the latest first.
+	Recent []*Work `protobuf:"bytes,1,rep,name=recent,proto3" json:"recent,omitempty"`
+	// The titles of the open pull requests, whoever made them.
+	Open          []string `protobuf:"bytes,2,rep,name=open,proto3" json:"open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Record) Reset() {
 	*x = Record{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[2]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -232,7 +156,7 @@ func (x *Record) String() string {
 func (*Record) ProtoMessage() {}
 
 func (x *Record) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[2]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -245,14 +169,7 @@ func (x *Record) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Record.ProtoReflect.Descriptor instead.
 func (*Record) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *Record) GetReadAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.ReadAt
-	}
-	return nil
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Record) GetRecent() []*Work {
@@ -262,111 +179,31 @@ func (x *Record) GetRecent() []*Work {
 	return nil
 }
 
-func (x *Record) GetOpen() []*OpenPull {
+func (x *Record) GetOpen() []string {
 	if x != nil {
 		return x.Open
 	}
 	return nil
 }
 
-type OpenPull struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Number int32                  `protobuf:"varint,1,opt,name=number,proto3" json:"number,omitempty"`
-	Title  string                 `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
-	// The paths that it changes. Those of a very large one are not all there.
-	Files         []string `protobuf:"bytes,3,rep,name=files,proto3" json:"files,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *OpenPull) Reset() {
-	*x = OpenPull{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *OpenPull) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*OpenPull) ProtoMessage() {}
-
-func (x *OpenPull) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use OpenPull.ProtoReflect.Descriptor instead.
-func (*OpenPull) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *OpenPull) GetNumber() int32 {
-	if x != nil {
-		return x.Number
-	}
-	return 0
-}
-
-func (x *OpenPull) GetTitle() string {
-	if x != nil {
-		return x.Title
-	}
-	return ""
-}
-
-func (x *OpenPull) GetFiles() []string {
-	if x != nil {
-		return x.Files
-	}
-	return nil
-}
-
-// Work is one request.
+// Work is one request for a change that has ended.
 type Work struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	State       Work_State             `protobuf:"varint,2,opt,name=state,proto3,enum=denden.planning.v1.Work_State" json:"state,omitempty"`
-	SubmittedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=submitted_at,json=submittedAt,proto3" json:"submitted_at,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	State Work_State             `protobuf:"varint,2,opt,name=state,proto3,enum=denden.planning.v1.Work_State" json:"state,omitempty"`
 	// What was asked for. The end of a long text is left out.
-	Text string `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	// How it ended. It is text of programs and models, and no instruction.
-	Ending string `protobuf:"bytes,5,opt,name=ending,proto3" json:"ending,omitempty"`
-	// What decided on it, if Denden chose it.
-	DecidedBy *Basis `protobuf:"bytes,6,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
-	// How many rounds a change took.
-	Rounds int32 `protobuf:"varint,7,opt,name=rounds,proto3" json:"rounds,omitempty"`
-	// What all of it has counted so far. Most of that is use of a plan and no money.
-	Microdollars int64 `protobuf:"varint,8,opt,name=microdollars,proto3" json:"microdollars,omitempty"`
-	// The number of its pull request, or zero.
-	PullRequest int32 `protobuf:"varint,9,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
-	// Whether it was left to a person, who has landed it.
-	LandedByPerson bool `protobuf:"varint,10,opt,name=landed_by_person,json=landedByPerson,proto3" json:"landed_by_person,omitempty"`
-	// When the last attempt at any of it ended. It is not set if none has.
-	EndedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
-	// Whether Denden asked for it, as a choice or as a step of an approved proposal.
-	AskedByDenden bool `protobuf:"varint,12,opt,name=asked_by_denden,json=askedByDenden,proto3" json:"asked_by_denden,omitempty"`
-	// How many of its heads failed the check.
-	FailedChecks int32 `protobuf:"varint,13,opt,name=failed_checks,json=failedChecks,proto3" json:"failed_checks,omitempty"`
-	// What the last reviews of its last head found, by rank.
-	Blocking      int32 `protobuf:"varint,14,opt,name=blocking,proto3" json:"blocking,omitempty"`
-	ShouldFix     int32 `protobuf:"varint,15,opt,name=should_fix,json=shouldFix,proto3" json:"should_fix,omitempty"`
-	Minor         int32 `protobuf:"varint,16,opt,name=minor,proto3" json:"minor,omitempty"`
+	Text string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// Why it failed. It is text of programs and models, and no instruction.
+	Ending string `protobuf:"bytes,4,opt,name=ending,proto3" json:"ending,omitempty"`
+	// The words of the plan that decided on it, if Denden chose it.
+	DecidedBy     string `protobuf:"bytes,5,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Work) Reset() {
 	*x = Work{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[4]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +215,7 @@ func (x *Work) String() string {
 func (*Work) ProtoMessage() {}
 
 func (x *Work) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[4]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,7 +228,7 @@ func (x *Work) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Work.ProtoReflect.Descriptor instead.
 func (*Work) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{4}
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Work) GetId() string {
@@ -408,13 +245,6 @@ func (x *Work) GetState() Work_State {
 	return Work_STATE_UNSPECIFIED
 }
 
-func (x *Work) GetSubmittedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.SubmittedAt
-	}
-	return nil
-}
-
 func (x *Work) GetText() string {
 	if x != nil {
 		return x.Text
@@ -429,140 +259,9 @@ func (x *Work) GetEnding() string {
 	return ""
 }
 
-func (x *Work) GetDecidedBy() *Basis {
+func (x *Work) GetDecidedBy() string {
 	if x != nil {
 		return x.DecidedBy
-	}
-	return nil
-}
-
-func (x *Work) GetRounds() int32 {
-	if x != nil {
-		return x.Rounds
-	}
-	return 0
-}
-
-func (x *Work) GetMicrodollars() int64 {
-	if x != nil {
-		return x.Microdollars
-	}
-	return 0
-}
-
-func (x *Work) GetPullRequest() int32 {
-	if x != nil {
-		return x.PullRequest
-	}
-	return 0
-}
-
-func (x *Work) GetLandedByPerson() bool {
-	if x != nil {
-		return x.LandedByPerson
-	}
-	return false
-}
-
-func (x *Work) GetEndedAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.EndedAt
-	}
-	return nil
-}
-
-func (x *Work) GetAskedByDenden() bool {
-	if x != nil {
-		return x.AskedByDenden
-	}
-	return false
-}
-
-func (x *Work) GetFailedChecks() int32 {
-	if x != nil {
-		return x.FailedChecks
-	}
-	return 0
-}
-
-func (x *Work) GetBlocking() int32 {
-	if x != nil {
-		return x.Blocking
-	}
-	return 0
-}
-
-func (x *Work) GetShouldFix() int32 {
-	if x != nil {
-		return x.ShouldFix
-	}
-	return 0
-}
-
-func (x *Work) GetMinor() int32 {
-	if x != nil {
-		return x.Minor
-	}
-	return 0
-}
-
-// Basis is the words of a project that work rests on, at one version.
-type Basis struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	Commit        string                 `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
-	Words         string                 `protobuf:"bytes,3,opt,name=words,proto3" json:"words,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Basis) Reset() {
-	*x = Basis{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Basis) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Basis) ProtoMessage() {}
-
-func (x *Basis) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Basis.ProtoReflect.Descriptor instead.
-func (*Basis) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *Basis) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *Basis) GetCommit() string {
-	if x != nil {
-		return x.Commit
-	}
-	return ""
-}
-
-func (x *Basis) GetWords() string {
-	if x != nil {
-		return x.Words
 	}
 	return ""
 }
@@ -577,7 +276,7 @@ type PickNextRequest struct {
 
 func (x *PickNextRequest) Reset() {
 	*x = PickNextRequest{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[6]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -589,7 +288,7 @@ func (x *PickNextRequest) String() string {
 func (*PickNextRequest) ProtoMessage() {}
 
 func (x *PickNextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[6]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -602,7 +301,7 @@ func (x *PickNextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PickNextRequest.ProtoReflect.Descriptor instead.
 func (*PickNextRequest) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{6}
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *PickNextRequest) GetProject() *v11.Project {
@@ -622,23 +321,17 @@ func (x *PickNextRequest) GetRecord() *Record {
 // Pick is what comes next.
 type Pick struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Types that are valid to be assigned to Next:
-	//
-	//	*Pick_Piece
-	//	*Pick_Wish
-	//	*Pick_Nothing
-	Next isPick_Next `protobuf_oneof:"next"`
-	// Why this comes before anything else.
-	Reason string `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	// Failed work that is not to be tried again.
-	GivenUp       []*GivenUp `protobuf:"bytes,5,rep,name=given_up,json=givenUp,proto3" json:"given_up,omitempty"`
+	// Not set if there is nothing to do now.
+	Piece *Piece `protobuf:"bytes,1,opt,name=piece,proto3" json:"piece,omitempty"`
+	// Why this comes before anything else, or why there is nothing to do.
+	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Pick) Reset() {
 	*x = Pick{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[7]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -650,7 +343,7 @@ func (x *Pick) String() string {
 func (*Pick) ProtoMessage() {}
 
 func (x *Pick) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[7]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -663,41 +356,14 @@ func (x *Pick) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Pick.ProtoReflect.Descriptor instead.
 func (*Pick) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *Pick) GetNext() isPick_Next {
-	if x != nil {
-		return x.Next
-	}
-	return nil
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Pick) GetPiece() *Piece {
 	if x != nil {
-		if x, ok := x.Next.(*Pick_Piece); ok {
-			return x.Piece
-		}
+		return x.Piece
 	}
 	return nil
-}
-
-func (x *Pick) GetWish() string {
-	if x != nil {
-		if x, ok := x.Next.(*Pick_Wish); ok {
-			return x.Wish
-		}
-	}
-	return ""
-}
-
-func (x *Pick) GetNothing() string {
-	if x != nil {
-		if x, ok := x.Next.(*Pick_Nothing); ok {
-			return x.Nothing
-		}
-	}
-	return ""
 }
 
 func (x *Pick) GetReason() string {
@@ -707,51 +373,21 @@ func (x *Pick) GetReason() string {
 	return ""
 }
 
-func (x *Pick) GetGivenUp() []*GivenUp {
-	if x != nil {
-		return x.GivenUp
-	}
-	return nil
-}
-
-type isPick_Next interface {
-	isPick_Next()
-}
-
-type Pick_Piece struct {
-	// Work that the project's plan has decided on already.
-	Piece *Piece `protobuf:"bytes,1,opt,name=piece,proto3,oneof"`
-}
-
-type Pick_Wish struct {
-	// What to propose to the owner, because the plan does not decide it.
-	Wish string `protobuf:"bytes,2,opt,name=wish,proto3,oneof"`
-}
-
-type Pick_Nothing struct {
-	// Why there is nothing to do now.
-	Nothing string `protobuf:"bytes,3,opt,name=nothing,proto3,oneof"`
-}
-
-func (*Pick_Piece) isPick_Next() {}
-
-func (*Pick_Wish) isPick_Next() {}
-
-func (*Pick_Nothing) isPick_Next() {}
-
 // Piece is work of the size of one change.
 type Piece struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// What is to be true afterwards, and what is left for later.
-	Aim           string `protobuf:"bytes,1,opt,name=aim,proto3" json:"aim,omitempty"`
-	DecidedBy     *Basis `protobuf:"bytes,2,opt,name=decided_by,json=decidedBy,proto3" json:"decided_by,omitempty"`
+	Aim string `protobuf:"bytes,1,opt,name=aim,proto3" json:"aim,omitempty"`
+	// The document of the project that decides on it, and the words in it that do.
+	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	Words         string `protobuf:"bytes,3,opt,name=words,proto3" json:"words,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Piece) Reset() {
 	*x = Piece{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[8]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -763,7 +399,7 @@ func (x *Piece) String() string {
 func (*Piece) ProtoMessage() {}
 
 func (x *Piece) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[8]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -776,7 +412,7 @@ func (x *Piece) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Piece.ProtoReflect.Descriptor instead.
 func (*Piece) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{8}
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Piece) GetAim() string {
@@ -786,62 +422,16 @@ func (x *Piece) GetAim() string {
 	return ""
 }
 
-func (x *Piece) GetDecidedBy() *Basis {
+func (x *Piece) GetPath() string {
 	if x != nil {
-		return x.DecidedBy
-	}
-	return nil
-}
-
-type GivenUp struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// As in Work.
-	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Reason        string `protobuf:"bytes,2,opt,name=reason,proto3" json:"reason,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GivenUp) Reset() {
-	*x = GivenUp{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GivenUp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GivenUp) ProtoMessage() {}
-
-func (x *GivenUp) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GivenUp.ProtoReflect.Descriptor instead.
-func (*GivenUp) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *GivenUp) GetId() string {
-	if x != nil {
-		return x.Id
+		return x.Path
 	}
 	return ""
 }
 
-func (x *GivenUp) GetReason() string {
+func (x *Piece) GetWords() string {
 	if x != nil {
-		return x.Reason
+		return x.Words
 	}
 	return ""
 }
@@ -857,7 +447,7 @@ type WordChangeRequest struct {
 
 func (x *WordChangeRequest) Reset() {
 	*x = WordChangeRequest{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[10]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -869,7 +459,7 @@ func (x *WordChangeRequest) String() string {
 func (*WordChangeRequest) ProtoMessage() {}
 
 func (x *WordChangeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[10]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -882,7 +472,7 @@ func (x *WordChangeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WordChangeRequest.ProtoReflect.Descriptor instead.
 func (*WordChangeRequest) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{10}
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WordChangeRequest) GetProject() *v11.Project {
@@ -909,8 +499,7 @@ func (x *WordChangeRequest) GetPiece() *Piece {
 // Choice is what to do next, ready to be started.
 type Choice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// What was picked, and why.
-	Pick *Pick `protobuf:"bytes,1,opt,name=pick,proto3" json:"pick,omitempty"`
+	Pick  *Pick                  `protobuf:"bytes,1,opt,name=pick,proto3" json:"pick,omitempty"`
 	// The request, if a piece of work was picked.
 	Change        *v11.Step `protobuf:"bytes,2,opt,name=change,proto3" json:"change,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -919,7 +508,7 @@ type Choice struct {
 
 func (x *Choice) Reset() {
 	*x = Choice{}
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[11]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -931,7 +520,7 @@ func (x *Choice) String() string {
 func (*Choice) ProtoMessage() {}
 
 func (x *Choice) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_planning_v1_planning_proto_msgTypes[11]
+	mi := &file_denden_planning_v1_planning_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -944,7 +533,7 @@ func (x *Choice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Choice.ProtoReflect.Descriptor instead.
 func (*Choice) Descriptor() ([]byte, []int) {
-	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{11}
+	return file_denden_planning_v1_planning_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Choice) GetPick() *Pick {
@@ -965,89 +554,49 @@ var File_denden_planning_v1_planning_proto protoreflect.FileDescriptor
 
 const file_denden_planning_v1_planning_proto_rawDesc = "" +
 	"\n" +
-	"!denden/planning/v1/planning.proto\x12\x12denden.planning.v1\x1a\x1ddenden/change/v1/change.proto\x1a!denden/contract/v1/contract.proto\x1a!denden/proposal/v1/proposal.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"Q\n" +
+	"!denden/planning/v1/planning.proto\x12\x12denden.planning.v1\x1a\x1ddenden/change/v1/change.proto\x1a!denden/contract/v1/contract.proto\x1a!denden/proposal/v1/proposal.proto\"\x85\x01\n" +
 	"\x11ChooseNextRequest\x12<\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x1c.denden.change.v1.RepositoryR\n" +
-	"repository\"\x99\x01\n" +
-	"\x13GatherRecordRequest\x12<\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\v2\x1c.denden.change.v1.RepositoryR\n" +
-	"repository\x12\x12\n" +
-	"\x04most\x18\x02 \x01(\x05R\x04most\x120\n" +
-	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xa1\x01\n" +
-	"\x06Record\x123\n" +
-	"\aread_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x120\n" +
-	"\x06recent\x18\x02 \x03(\v2\x18.denden.planning.v1.WorkR\x06recent\x120\n" +
-	"\x04open\x18\x03 \x03(\v2\x1c.denden.planning.v1.OpenPullR\x04open\"N\n" +
-	"\bOpenPull\x12\x16\n" +
-	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x14\n" +
-	"\x05title\x18\x02 \x01(\tR\x05title\x12\x14\n" +
-	"\x05files\x18\x03 \x03(\tR\x05files\"\x88\x06\n" +
+	"repository\x122\n" +
+	"\x06record\x18\x02 \x01(\v2\x1a.denden.planning.v1.RecordR\x06record\"N\n" +
+	"\x06Record\x120\n" +
+	"\x06recent\x18\x01 \x03(\v2\x18.denden.planning.v1.WorkR\x06recent\x12\x12\n" +
+	"\x04open\x18\x02 \x03(\tR\x04open\"\xeb\x01\n" +
 	"\x04Work\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x124\n" +
-	"\x05state\x18\x02 \x01(\x0e2\x1e.denden.planning.v1.Work.StateR\x05state\x12=\n" +
-	"\fsubmitted_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\vsubmittedAt\x12\x12\n" +
-	"\x04text\x18\x04 \x01(\tR\x04text\x12\x16\n" +
-	"\x06ending\x18\x05 \x01(\tR\x06ending\x128\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x1e.denden.planning.v1.Work.StateR\x05state\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x16\n" +
+	"\x06ending\x18\x04 \x01(\tR\x06ending\x12\x1d\n" +
 	"\n" +
-	"decided_by\x18\x06 \x01(\v2\x19.denden.planning.v1.BasisR\tdecidedBy\x12\x16\n" +
-	"\x06rounds\x18\a \x01(\x05R\x06rounds\x12\"\n" +
-	"\fmicrodollars\x18\b \x01(\x03R\fmicrodollars\x12!\n" +
-	"\fpull_request\x18\t \x01(\x05R\vpullRequest\x12(\n" +
-	"\x10landed_by_person\x18\n" +
-	" \x01(\bR\x0elandedByPerson\x125\n" +
-	"\bended_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12&\n" +
-	"\x0fasked_by_denden\x18\f \x01(\bR\raskedByDenden\x12#\n" +
-	"\rfailed_checks\x18\r \x01(\x05R\ffailedChecks\x12\x1a\n" +
-	"\bblocking\x18\x0e \x01(\x05R\bblocking\x12\x1d\n" +
-	"\n" +
-	"should_fix\x18\x0f \x01(\x05R\tshouldFix\x12\x14\n" +
-	"\x05minor\x18\x10 \x01(\x05R\x05minor\"\xb6\x01\n" +
+	"decided_by\x18\x05 \x01(\tR\tdecidedBy\"R\n" +
 	"\x05State\x12\x15\n" +
-	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
-	"\rSTATE_RUNNING\x10\x01\x12\x10\n" +
-	"\fSTATE_LANDED\x10\x02\x12\x0e\n" +
+	"\x11STATE_UNSPECIFIED\x10\x00\x12\x10\n" +
+	"\fSTATE_LANDED\x10\x01\x12\x0e\n" +
 	"\n" +
-	"STATE_OPEN\x10\x03\x12\x10\n" +
-	"\fSTATE_FAILED\x10\x04\x12\x12\n" +
-	"\x0eSTATE_GIVEN_UP\x10\x05\x12\x13\n" +
-	"\x0fSTATE_UNDECIDED\x10\x06\x12\x12\n" +
-	"\x0eSTATE_APPROVED\x10\a\x12\x12\n" +
-	"\x0eSTATE_DECLINED\x10\b\"I\n" +
-	"\x05Basis\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
-	"\x06commit\x18\x02 \x01(\tR\x06commit\x12\x14\n" +
-	"\x05words\x18\x03 \x01(\tR\x05words\"|\n" +
+	"STATE_OPEN\x10\x02\x12\x10\n" +
+	"\fSTATE_FAILED\x10\x03\"|\n" +
 	"\x0fPickNextRequest\x125\n" +
 	"\aproject\x18\x01 \x01(\v2\x1b.denden.proposal.v1.ProjectR\aproject\x122\n" +
-	"\x06record\x18\x02 \x01(\v2\x1a.denden.planning.v1.RecordR\x06record\"\xc3\x01\n" +
-	"\x04Pick\x121\n" +
-	"\x05piece\x18\x01 \x01(\v2\x19.denden.planning.v1.PieceH\x00R\x05piece\x12\x14\n" +
-	"\x04wish\x18\x02 \x01(\tH\x00R\x04wish\x12\x1a\n" +
-	"\anothing\x18\x03 \x01(\tH\x00R\anothing\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\x126\n" +
-	"\bgiven_up\x18\x05 \x03(\v2\x1b.denden.planning.v1.GivenUpR\agivenUpB\x06\n" +
-	"\x04next\"S\n" +
+	"\x06record\x18\x02 \x01(\v2\x1a.denden.planning.v1.RecordR\x06record\"O\n" +
+	"\x04Pick\x12/\n" +
+	"\x05piece\x18\x01 \x01(\v2\x19.denden.planning.v1.PieceR\x05piece\x12\x16\n" +
+	"\x06reason\x18\x02 \x01(\tR\x06reason\"C\n" +
 	"\x05Piece\x12\x10\n" +
-	"\x03aim\x18\x01 \x01(\tR\x03aim\x128\n" +
-	"\n" +
-	"decided_by\x18\x02 \x01(\v2\x19.denden.planning.v1.BasisR\tdecidedBy\"1\n" +
-	"\aGivenUp\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06reason\x18\x02 \x01(\tR\x06reason\"\xaf\x01\n" +
+	"\x03aim\x18\x01 \x01(\tR\x03aim\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
+	"\x05words\x18\x03 \x01(\tR\x05words\"\xaf\x01\n" +
 	"\x11WordChangeRequest\x125\n" +
 	"\aproject\x18\x01 \x01(\v2\x1b.denden.proposal.v1.ProjectR\aproject\x122\n" +
 	"\x06record\x18\x02 \x01(\v2\x1a.denden.planning.v1.RecordR\x06record\x12/\n" +
 	"\x05piece\x18\x03 \x01(\v2\x19.denden.planning.v1.PieceR\x05piece\"h\n" +
 	"\x06Choice\x12,\n" +
 	"\x04pick\x18\x01 \x01(\v2\x18.denden.planning.v1.PickR\x04pick\x120\n" +
-	"\x06change\x18\x02 \x01(\v2\x18.denden.proposal.v1.StepR\x06change2\xfe\x02\n" +
+	"\x06change\x18\x02 \x01(\v2\x18.denden.proposal.v1.StepR\x06change2\x9e\x02\n" +
 	"\x0fPlanningService\x12[\n" +
 	"\n" +
 	"ChooseNext\x12%.denden.planning.v1.ChooseNextRequest\x1a\x1a.denden.planning.v1.Choice\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12^\n" +
-	"\fGatherRecord\x12'.denden.planning.v1.GatherRecordRequest\x1a\x1a.denden.planning.v1.Record\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12T\n" +
+	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12T\n" +
 	"\bPickNext\x12#.denden.planning.v1.PickNextRequest\x1a\x18.denden.planning.v1.Pick\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12X\n" +
 	"\n" +
 	"WordChange\x12%.denden.planning.v1.WordChangeRequest\x1a\x18.denden.proposal.v1.Step\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02BBZ@github.com/davecarr1024/denden/gen/denden/planning/v1;planningv1b\x06proto3"
@@ -1065,60 +614,45 @@ func file_denden_planning_v1_planning_proto_rawDescGZIP() []byte {
 }
 
 var file_denden_planning_v1_planning_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_denden_planning_v1_planning_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_denden_planning_v1_planning_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_denden_planning_v1_planning_proto_goTypes = []any{
-	(Work_State)(0),               // 0: denden.planning.v1.Work.State
-	(*ChooseNextRequest)(nil),     // 1: denden.planning.v1.ChooseNextRequest
-	(*GatherRecordRequest)(nil),   // 2: denden.planning.v1.GatherRecordRequest
-	(*Record)(nil),                // 3: denden.planning.v1.Record
-	(*OpenPull)(nil),              // 4: denden.planning.v1.OpenPull
-	(*Work)(nil),                  // 5: denden.planning.v1.Work
-	(*Basis)(nil),                 // 6: denden.planning.v1.Basis
-	(*PickNextRequest)(nil),       // 7: denden.planning.v1.PickNextRequest
-	(*Pick)(nil),                  // 8: denden.planning.v1.Pick
-	(*Piece)(nil),                 // 9: denden.planning.v1.Piece
-	(*GivenUp)(nil),               // 10: denden.planning.v1.GivenUp
-	(*WordChangeRequest)(nil),     // 11: denden.planning.v1.WordChangeRequest
-	(*Choice)(nil),                // 12: denden.planning.v1.Choice
-	(*v1.Repository)(nil),         // 13: denden.change.v1.Repository
-	(*timestamppb.Timestamp)(nil), // 14: google.protobuf.Timestamp
-	(*v11.Project)(nil),           // 15: denden.proposal.v1.Project
-	(*v11.Step)(nil),              // 16: denden.proposal.v1.Step
+	(Work_State)(0),           // 0: denden.planning.v1.Work.State
+	(*ChooseNextRequest)(nil), // 1: denden.planning.v1.ChooseNextRequest
+	(*Record)(nil),            // 2: denden.planning.v1.Record
+	(*Work)(nil),              // 3: denden.planning.v1.Work
+	(*PickNextRequest)(nil),   // 4: denden.planning.v1.PickNextRequest
+	(*Pick)(nil),              // 5: denden.planning.v1.Pick
+	(*Piece)(nil),             // 6: denden.planning.v1.Piece
+	(*WordChangeRequest)(nil), // 7: denden.planning.v1.WordChangeRequest
+	(*Choice)(nil),            // 8: denden.planning.v1.Choice
+	(*v1.Repository)(nil),     // 9: denden.change.v1.Repository
+	(*v11.Project)(nil),       // 10: denden.proposal.v1.Project
+	(*v11.Step)(nil),          // 11: denden.proposal.v1.Step
 }
 var file_denden_planning_v1_planning_proto_depIdxs = []int32{
-	13, // 0: denden.planning.v1.ChooseNextRequest.repository:type_name -> denden.change.v1.Repository
-	13, // 1: denden.planning.v1.GatherRecordRequest.repository:type_name -> denden.change.v1.Repository
-	14, // 2: denden.planning.v1.GatherRecordRequest.since:type_name -> google.protobuf.Timestamp
-	14, // 3: denden.planning.v1.Record.read_at:type_name -> google.protobuf.Timestamp
-	5,  // 4: denden.planning.v1.Record.recent:type_name -> denden.planning.v1.Work
-	4,  // 5: denden.planning.v1.Record.open:type_name -> denden.planning.v1.OpenPull
-	0,  // 6: denden.planning.v1.Work.state:type_name -> denden.planning.v1.Work.State
-	14, // 7: denden.planning.v1.Work.submitted_at:type_name -> google.protobuf.Timestamp
-	6,  // 8: denden.planning.v1.Work.decided_by:type_name -> denden.planning.v1.Basis
-	14, // 9: denden.planning.v1.Work.ended_at:type_name -> google.protobuf.Timestamp
-	15, // 10: denden.planning.v1.PickNextRequest.project:type_name -> denden.proposal.v1.Project
-	3,  // 11: denden.planning.v1.PickNextRequest.record:type_name -> denden.planning.v1.Record
-	9,  // 12: denden.planning.v1.Pick.piece:type_name -> denden.planning.v1.Piece
-	10, // 13: denden.planning.v1.Pick.given_up:type_name -> denden.planning.v1.GivenUp
-	6,  // 14: denden.planning.v1.Piece.decided_by:type_name -> denden.planning.v1.Basis
-	15, // 15: denden.planning.v1.WordChangeRequest.project:type_name -> denden.proposal.v1.Project
-	3,  // 16: denden.planning.v1.WordChangeRequest.record:type_name -> denden.planning.v1.Record
-	9,  // 17: denden.planning.v1.WordChangeRequest.piece:type_name -> denden.planning.v1.Piece
-	8,  // 18: denden.planning.v1.Choice.pick:type_name -> denden.planning.v1.Pick
-	16, // 19: denden.planning.v1.Choice.change:type_name -> denden.proposal.v1.Step
-	1,  // 20: denden.planning.v1.PlanningService.ChooseNext:input_type -> denden.planning.v1.ChooseNextRequest
-	2,  // 21: denden.planning.v1.PlanningService.GatherRecord:input_type -> denden.planning.v1.GatherRecordRequest
-	7,  // 22: denden.planning.v1.PlanningService.PickNext:input_type -> denden.planning.v1.PickNextRequest
-	11, // 23: denden.planning.v1.PlanningService.WordChange:input_type -> denden.planning.v1.WordChangeRequest
-	12, // 24: denden.planning.v1.PlanningService.ChooseNext:output_type -> denden.planning.v1.Choice
-	3,  // 25: denden.planning.v1.PlanningService.GatherRecord:output_type -> denden.planning.v1.Record
-	8,  // 26: denden.planning.v1.PlanningService.PickNext:output_type -> denden.planning.v1.Pick
-	16, // 27: denden.planning.v1.PlanningService.WordChange:output_type -> denden.proposal.v1.Step
-	24, // [24:28] is the sub-list for method output_type
-	20, // [20:24] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	9,  // 0: denden.planning.v1.ChooseNextRequest.repository:type_name -> denden.change.v1.Repository
+	2,  // 1: denden.planning.v1.ChooseNextRequest.record:type_name -> denden.planning.v1.Record
+	3,  // 2: denden.planning.v1.Record.recent:type_name -> denden.planning.v1.Work
+	0,  // 3: denden.planning.v1.Work.state:type_name -> denden.planning.v1.Work.State
+	10, // 4: denden.planning.v1.PickNextRequest.project:type_name -> denden.proposal.v1.Project
+	2,  // 5: denden.planning.v1.PickNextRequest.record:type_name -> denden.planning.v1.Record
+	6,  // 6: denden.planning.v1.Pick.piece:type_name -> denden.planning.v1.Piece
+	10, // 7: denden.planning.v1.WordChangeRequest.project:type_name -> denden.proposal.v1.Project
+	2,  // 8: denden.planning.v1.WordChangeRequest.record:type_name -> denden.planning.v1.Record
+	6,  // 9: denden.planning.v1.WordChangeRequest.piece:type_name -> denden.planning.v1.Piece
+	5,  // 10: denden.planning.v1.Choice.pick:type_name -> denden.planning.v1.Pick
+	11, // 11: denden.planning.v1.Choice.change:type_name -> denden.proposal.v1.Step
+	1,  // 12: denden.planning.v1.PlanningService.ChooseNext:input_type -> denden.planning.v1.ChooseNextRequest
+	4,  // 13: denden.planning.v1.PlanningService.PickNext:input_type -> denden.planning.v1.PickNextRequest
+	7,  // 14: denden.planning.v1.PlanningService.WordChange:input_type -> denden.planning.v1.WordChangeRequest
+	8,  // 15: denden.planning.v1.PlanningService.ChooseNext:output_type -> denden.planning.v1.Choice
+	5,  // 16: denden.planning.v1.PlanningService.PickNext:output_type -> denden.planning.v1.Pick
+	11, // 17: denden.planning.v1.PlanningService.WordChange:output_type -> denden.proposal.v1.Step
+	15, // [15:18] is the sub-list for method output_type
+	12, // [12:15] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_denden_planning_v1_planning_proto_init() }
@@ -1126,18 +660,13 @@ func file_denden_planning_v1_planning_proto_init() {
 	if File_denden_planning_v1_planning_proto != nil {
 		return
 	}
-	file_denden_planning_v1_planning_proto_msgTypes[7].OneofWrappers = []any{
-		(*Pick_Piece)(nil),
-		(*Pick_Wish)(nil),
-		(*Pick_Nothing)(nil),
-	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_planning_v1_planning_proto_rawDesc), len(file_denden_planning_v1_planning_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   12,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

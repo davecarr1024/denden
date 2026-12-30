@@ -49,6 +49,7 @@ import (
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/project"
@@ -232,9 +233,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
-			judge.JudgeChange.Name,
+			judge.JudgeChange.Name, planning.PickNext.Name, planning.WordChange.Name,
 		},
-		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers},
+		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers, planning.PickNext.Name: writers, planning.WordChange.Name: writers},
 		StandIns:      []string{review.AvailableOpinion.Name},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
@@ -370,12 +371,13 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
-		// A judgment may need a stronger model than the writing, and is asked for seldom.
+		// A judgment, also of what comes next, may need a stronger model than the writing, and is asked for seldom.
 		judges := model
 		judges.Model, judges.Budget = cfg.JudgeModel, min(cfg.ClaudeBudget, maxJudgment)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota),
+			planning.Pick(judges, cfg.ClaudeQuota), planning.Word(model, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -393,7 +395,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		if err != nil {
 			return err
 		}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(), []work.Implementation{planning.Choose()},
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -430,7 +432,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
 	readings := planv1connect.NewPlanServiceClient(client, cfg.ServerURL)
-	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now}
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now, Commit: build.Commit()}
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
@@ -554,7 +556,8 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan),
+			planning.Pick(asked, plan), planning.Word(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}

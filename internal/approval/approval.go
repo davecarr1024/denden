@@ -65,6 +65,11 @@ type Standards struct {
 		// land it. Without them a signed yes lands nothing.
 		Files []string `json:"files"`
 	} `json:"owner"`
+	// Planning says how much Denden may start by itself of what the plan has decided.
+	Planning struct {
+		// Daily is the most changes that it starts in 24 hours. Without it, it starts none.
+		Daily int `json:"daily"`
+	} `json:"planning"`
 	Policies []Policy `json:"approval"`
 }
 
@@ -83,7 +88,7 @@ func Parse(text string) (s Standards, valid bool) {
 	// A name that is there twice is refused too, because the later value would win.
 	err := json.Unmarshal([]byte(text), &s, json.RejectUnknownMembers(true))
 	return s, err == nil && (s.Landing.By == "denden" || s.Landing.By == "person") &&
-		(len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
+		s.Planning.Daily >= 0 && (len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
 		!slices.ContainsFunc(s.Owner.Keys, func(key []byte) bool { _, err := passkey.Key(key); return err != nil }) &&
 		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
 			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0

@@ -70,6 +70,7 @@ type Step struct {
 // Pull is a pull request.
 type Pull struct {
 	Number int    `json:"number"`
+	Title  string `json:"title"`
 	URL    string `json:"html_url"`
 	State  string `json:"state"`
 	Draft  bool   `json:"draft"`
@@ -257,6 +258,12 @@ func (c Client) OpenPull(ctx context.Context, branch, base string) (Pull, bool, 
 		return Pull{}, false, err
 	}
 	return pulls[0], true, nil
+}
+
+// OpenPulls returns the open pull requests that changed last, whoever made them, at
+// most a page of them.
+func (c Client) OpenPulls(ctx context.Context) (pulls []Pull, err error) {
+	return pulls, c.call(ctx, http.MethodGet, "/pulls?state=open&sort=updated&direction=desc&per_page=50", nil, &pulls)
 }
 
 // CreatePull opens a pull request.

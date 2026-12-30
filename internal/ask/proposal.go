@@ -103,13 +103,20 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 		}
 		return "", false, err
 	}
-	end := &changev1.Developed{}
 	switch {
 	case !asksFor(found, wanted):
 		return "another request has this name", false, nil
 	case !task.Final(found.State):
 		return "", false, nil
-	case !returned(found, end) || end.GetPullRequest() == nil:
+	}
+	return d.became(ctx, found)
+}
+
+// became says what came of a request for a change that has ended, and nothing while its
+// pull request waits for a person.
+func (d Desk) became(ctx context.Context, ended *taskv1.Task) (how string, onMain bool, err error) {
+	end := &changev1.Developed{}
+	if !returned(ended, end) || end.GetPullRequest() == nil {
 		return "did not end with a pull request", false, nil
 	}
 	pull := end.GetPullRequest()

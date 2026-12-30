@@ -37,9 +37,6 @@ const (
 	// PlanningServiceChooseNextProcedure is the fully-qualified name of the PlanningService's
 	// ChooseNext RPC.
 	PlanningServiceChooseNextProcedure = "/denden.planning.v1.PlanningService/ChooseNext"
-	// PlanningServiceGatherRecordProcedure is the fully-qualified name of the PlanningService's
-	// GatherRecord RPC.
-	PlanningServiceGatherRecordProcedure = "/denden.planning.v1.PlanningService/GatherRecord"
 	// PlanningServicePickNextProcedure is the fully-qualified name of the PlanningService's PickNext
 	// RPC.
 	PlanningServicePickNextProcedure = "/denden.planning.v1.PlanningService/PickNext"
@@ -53,11 +50,7 @@ type PlanningServiceClient interface {
 	// ChooseNext chooses the next piece of work of a project at one commit, and words it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ChooseNext(context.Context, *connect.Request[v1.ChooseNextRequest]) (*connect.Response[v1.Choice], error)
-	// GatherRecord reads what became of earlier work, and what is still open. It judges
-	// nothing, so whoever looks back at a project can use it as well.
-	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-	GatherRecord(context.Context, *connect.Request[v1.GatherRecordRequest]) (*connect.Response[v1.Record], error)
-	// PickNext picks what comes next from the plan and the record.
+	// PickNext picks what comes next from the plan and from what became of earlier work.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	PickNext(context.Context, *connect.Request[v1.PickNextRequest]) (*connect.Response[v1.Pick], error)
 	// WordChange words the request for a piece of work that was picked.
@@ -82,12 +75,6 @@ func NewPlanningServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(planningServiceMethods.ByName("ChooseNext")),
 			connect.WithClientOptions(opts...),
 		),
-		gatherRecord: connect.NewClient[v1.GatherRecordRequest, v1.Record](
-			httpClient,
-			baseURL+PlanningServiceGatherRecordProcedure,
-			connect.WithSchema(planningServiceMethods.ByName("GatherRecord")),
-			connect.WithClientOptions(opts...),
-		),
 		pickNext: connect.NewClient[v1.PickNextRequest, v1.Pick](
 			httpClient,
 			baseURL+PlanningServicePickNextProcedure,
@@ -105,20 +92,14 @@ func NewPlanningServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 
 // planningServiceClient implements PlanningServiceClient.
 type planningServiceClient struct {
-	chooseNext   *connect.Client[v1.ChooseNextRequest, v1.Choice]
-	gatherRecord *connect.Client[v1.GatherRecordRequest, v1.Record]
-	pickNext     *connect.Client[v1.PickNextRequest, v1.Pick]
-	wordChange   *connect.Client[v1.WordChangeRequest, v11.Step]
+	chooseNext *connect.Client[v1.ChooseNextRequest, v1.Choice]
+	pickNext   *connect.Client[v1.PickNextRequest, v1.Pick]
+	wordChange *connect.Client[v1.WordChangeRequest, v11.Step]
 }
 
 // ChooseNext calls denden.planning.v1.PlanningService.ChooseNext.
 func (c *planningServiceClient) ChooseNext(ctx context.Context, req *connect.Request[v1.ChooseNextRequest]) (*connect.Response[v1.Choice], error) {
 	return c.chooseNext.CallUnary(ctx, req)
-}
-
-// GatherRecord calls denden.planning.v1.PlanningService.GatherRecord.
-func (c *planningServiceClient) GatherRecord(ctx context.Context, req *connect.Request[v1.GatherRecordRequest]) (*connect.Response[v1.Record], error) {
-	return c.gatherRecord.CallUnary(ctx, req)
 }
 
 // PickNext calls denden.planning.v1.PlanningService.PickNext.
@@ -136,11 +117,7 @@ type PlanningServiceHandler interface {
 	// ChooseNext chooses the next piece of work of a project at one commit, and words it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ChooseNext(context.Context, *connect.Request[v1.ChooseNextRequest]) (*connect.Response[v1.Choice], error)
-	// GatherRecord reads what became of earlier work, and what is still open. It judges
-	// nothing, so whoever looks back at a project can use it as well.
-	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
-	GatherRecord(context.Context, *connect.Request[v1.GatherRecordRequest]) (*connect.Response[v1.Record], error)
-	// PickNext picks what comes next from the plan and the record.
+	// PickNext picks what comes next from the plan and from what became of earlier work.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	PickNext(context.Context, *connect.Request[v1.PickNextRequest]) (*connect.Response[v1.Pick], error)
 	// WordChange words the request for a piece of work that was picked.
@@ -161,12 +138,6 @@ func NewPlanningServiceHandler(svc PlanningServiceHandler, opts ...connect.Handl
 		connect.WithSchema(planningServiceMethods.ByName("ChooseNext")),
 		connect.WithHandlerOptions(opts...),
 	)
-	planningServiceGatherRecordHandler := connect.NewUnaryHandler(
-		PlanningServiceGatherRecordProcedure,
-		svc.GatherRecord,
-		connect.WithSchema(planningServiceMethods.ByName("GatherRecord")),
-		connect.WithHandlerOptions(opts...),
-	)
 	planningServicePickNextHandler := connect.NewUnaryHandler(
 		PlanningServicePickNextProcedure,
 		svc.PickNext,
@@ -183,8 +154,6 @@ func NewPlanningServiceHandler(svc PlanningServiceHandler, opts ...connect.Handl
 		switch r.URL.Path {
 		case PlanningServiceChooseNextProcedure:
 			planningServiceChooseNextHandler.ServeHTTP(w, r)
-		case PlanningServiceGatherRecordProcedure:
-			planningServiceGatherRecordHandler.ServeHTTP(w, r)
 		case PlanningServicePickNextProcedure:
 			planningServicePickNextHandler.ServeHTTP(w, r)
 		case PlanningServiceWordChangeProcedure:
@@ -200,10 +169,6 @@ type UnimplementedPlanningServiceHandler struct{}
 
 func (UnimplementedPlanningServiceHandler) ChooseNext(context.Context, *connect.Request[v1.ChooseNextRequest]) (*connect.Response[v1.Choice], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.planning.v1.PlanningService.ChooseNext is not implemented"))
-}
-
-func (UnimplementedPlanningServiceHandler) GatherRecord(context.Context, *connect.Request[v1.GatherRecordRequest]) (*connect.Response[v1.Record], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.planning.v1.PlanningService.GatherRecord is not implemented"))
 }
 
 func (UnimplementedPlanningServiceHandler) PickNext(context.Context, *connect.Request[v1.PickNextRequest]) (*connect.Response[v1.Pick], error) {

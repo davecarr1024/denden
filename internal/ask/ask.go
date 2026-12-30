@@ -1,5 +1,6 @@
 // Package ask lets the owner of the repository use Denden from GitHub: a comment
-// on a pull request is a command, and Denden answers there.
+// on a pull request is a command, and Denden answers there. If a project allows it, the
+// desk also starts the next piece of its plan when no change goes on.
 package ask
 
 import (
@@ -80,6 +81,13 @@ type Desk struct {
 	// landed holds the heads that were seen on main after they were left to a person.
 	// A commit stays there, so GitHub is not asked about it again. Run makes it.
 	landed map[string]bool
+	// Commit is what this program was built from.
+	Commit string
+	// daily is how many changes the project lets Denden start in a day, once it was read
+	// at Commit. Run makes it.
+	daily *int
+	// Local is for tests only, as in workspace.Source.
+	Local string
 }
 
 // errStranger means that the desk would not know its own answer again, and would
@@ -88,7 +96,8 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
-	d.landed = map[string]bool{}
+	d.landed, d.daily = map[string]bool{}, new(int)
+	*d.daily = unread
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
@@ -179,7 +188,8 @@ func (d Desk) look(ctx context.Context) error {
 			return errors.Join(failed...)
 		}
 	}
-	return errors.Join(append(failed, d.goOn(ctx, seen))...)
+	// After the steps of a proposal, which are as good as begun.
+	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx))...)
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
