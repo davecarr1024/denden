@@ -36,6 +36,7 @@ var tabs = []tab{
 	{"knowledge", "/knowledge", "Knowledge"},
 	{"views", "/views", "Views"},
 	{"stop", "/stop", "Stop"},
+	{"trouble", "/trouble", "Trouble"},
 }
 
 // countPatience is how long each of the two counts of what is stored may take. A

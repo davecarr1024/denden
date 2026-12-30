@@ -242,10 +242,13 @@ start_database() { quietly "$1" up --detach --no-build --wait postgres; }
 
 sql() { "$1" exec --no-TTY postgres psql --username denden --dbname denden --quiet --no-align --tuples-only --set ON_ERROR_STOP=1; }
 
-# The columns of each table, except the schema version, which an upgrade changes.
+# The columns of each table, except the schema version, which an upgrade changes,
+# and the tables of what is wrong. A server writes those by itself, also on the copy
+# that it is tried on, and they hold only what a look can find again.
 columns="SELECT table_name, string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) AS columns
   FROM information_schema.tables JOIN information_schema.columns USING (table_schema, table_name)
-  WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_version' GROUP BY table_name"
+  WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name NOT IN ('schema_version', 'troubles', 'trouble_waits', 'trouble_looks')
+  GROUP BY table_name"
 
 # summarize SELECT prints the commands for psql that sum up the given columns of the
 # given tables. A migration may add columns and tables, and nothing else. One that

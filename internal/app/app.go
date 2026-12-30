@@ -56,6 +56,7 @@ import (
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/strictjson"
+	"github.com/davecarr1024/denden/internal/trouble"
 	"github.com/davecarr1024/denden/internal/view"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -98,6 +99,8 @@ const (
 	expiryInterval = time.Second
 	// alertInterval is how often a server looks for alerts to send.
 	alertInterval = 10 * time.Second
+	// lookInterval is how often a server looks for states that are wrong.
+	lookInterval = time.Minute
 	// checkWait is how long a publisher leaves a running check.
 	checkWait = 30 * time.Second
 	// askWait is how often a publisher looks for requests on GitHub.
@@ -227,6 +230,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
 	server.Handle("POST "+propose.WishPath, propose.WishHandler(tasks, build.Commit(), log))
 	alerts := push.New(pool, tasks, secret, log)
+	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
+	alerts.Troubles = noticing.ToTell
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
@@ -236,7 +241,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	stopping := stop.Handler(tasks, log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
+	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
@@ -250,6 +255,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		// Apart, so that a slow push service holds up nothing else.
 		watch.Go(func() { alerts.Watch(watching, alertInterval) })
 	}
+	watch.Go(func() { noticing.Watch(watching, lookInterval) })
 	defer watch.Wait()
 	defer stopWatching()
 	return server.Serve(ctx, listener)

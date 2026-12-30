@@ -32,6 +32,7 @@ import (
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
+	"github.com/davecarr1024/denden/internal/trouble"
 )
 
 // recentRequests is how many ended requests the overview shows.
@@ -54,6 +55,8 @@ type API struct {
 	Knowledge knowledgev1connect.KnowledgeServiceClient
 	Views     viewv1connect.ViewServiceClient
 	Plans     planv1connect.PlanServiceClient
+	// Trouble says what is wrong. Without it, nothing is noticed.
+	Trouble func(context.Context) (trouble.Report, error)
 }
 
 // Handler serves the overview at /, what waits for a person, a table for each part of Denden, and a page
@@ -71,6 +74,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
 	mux.HandleFunc("GET /knowledge", p.show("page", p.knowledge))
 	mux.HandleFunc("GET /views", p.show("page", p.views))
+	mux.HandleFunc("GET /trouble", p.show("page", p.trouble))
 	mux.HandleFunc("GET /world", p.show("task", p.world))
 	mux.HandleFunc("GET /task", p.show("task", p.task))
 	mux.HandleFunc("GET /item", p.show("item", p.item))

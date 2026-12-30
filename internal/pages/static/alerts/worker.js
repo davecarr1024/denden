@@ -6,15 +6,22 @@
 const reference = /^[A-Z2-7]{26}$/;
 
 self.addEventListener("push", (event) => {
-  let decision, test;
+  let decision, test, trouble;
   try {
-    ({ decision, test } = event.data.json());
+    ({ decision, test, trouble } = event.data.json());
   } catch {
     // A push must show something all the same.
   }
   // Its own tag replaces no decision, and without data a tap leads nowhere.
   if (test === "alert") {
     event.waitUntil(self.registration.showNotification("Den test alert — no action needed.", { tag: "den-test", data: {} }));
+    return;
+  }
+  if (typeof trouble === "string" && reference.test(trouble)) {
+    // The way to a decision leads to what is wrong too, by the reference.
+    event.waitUntil(self.registration.showNotification("Something is wrong in Den", {
+      tag: `den-trouble-${trouble}`, data: { decision: trouble },
+    }));
     return;
   }
   const known = typeof decision === "string" && reference.test(decision);

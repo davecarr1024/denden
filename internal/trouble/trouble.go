@@ -1,0 +1,228 @@
+// Package trouble notices states that are wrong, and keeps each as a case while
+// it lasts.
+package trouble
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+)
+
+const (
+	// Prefix starts the name of a case that is to be told.
+	Prefix = "trouble:"
+	// looked bounds the tasks that one look reads, the latest changed first.
+	looked = 2000
+	// gap is how long a task may be missing from the looks and still have waited.
+	// One that is taken and soon waits again has not moved.
+	gap = 3 * time.Minute
+	// forgotten is how long a case must be gone from the looks before it can be
+	// told again.
+	forgotten = 30 * time.Minute
+)
+
+// Service finds and keeps the cases.
+type Service struct {
+	pool    *pgxpool.Pool
+	tasks   taskv1connect.TaskServiceClient
+	stopped func(context.Context) (bool, error)
+	log     *slog.Logger
+	mu      sync.Mutex
+	// ended remembers when a request ended, which never changes.
+	ended map[string]time.Time
+}
+
+// New returns a service that looks at the tasks.
+func New(pool *pgxpool.Pool, tasks taskv1connect.TaskServiceClient, stopped func(context.Context) (bool, error), log *slog.Logger) *Service {
+	return &Service{pool: pool, tasks: tasks, stopped: stopped, log: log, ended: map[string]time.Time{}}
+}
+
+// Watch looks again and again until ctx ends. A failure stops nothing else.
+func (s *Service) Watch(ctx context.Context, every time.Duration) {
+	ticker := time.NewTicker(every)
+	defer ticker.Stop()
+	for {
+		if err := s.Look(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "trouble: a look failed", "error", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// Look finds what is wrong now, and forgets what has been gone for a while.
+func (s *Service) Look(ctx context.Context) error {
+	stopped, err := s.stopped(ctx)
+	if err != nil {
+		return err
+	}
+	var tasks []*taskv1.Task
+	var now time.Time
+	seen := map[string]bool{}
+	for _, which := range []*taskv1.ListRequest{
+		{LastChangedFirst: true, Limit: looked},
+		{State: taskv1.State_STATE_READY}, // One can wait for long with nothing changing.
+	} {
+		listed, err := s.tasks.List(ctx, connect.NewRequest(which))
+		if err != nil {
+			return fmt.Errorf("list tasks: %w", err)
+		}
+		if now.IsZero() {
+			now = listed.Msg.ReadAt.AsTime() // Waiting is counted to the first of the reads.
+		}
+		for _, t := range listed.Msg.Tasks {
+			if !seen[t.Id] {
+				seen[t.Id] = true
+				tasks = append(tasks, t)
+			}
+		}
+	}
+	ended, err := s.endings(ctx, EndedWithout(tasks))
+	if err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		return keep(ctx, tx, Find(tasks, ended, now, stopped), now)
+	})
+}
+
+// endings returns when each of these requests ended.
+func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := map[string]time.Time{}
+	for _, root := range roots {
+		at, known := s.ended[root]
+		if !known {
+			history, err := s.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+			if err != nil {
+				return nil, fmt.Errorf("read the history of %s: %w", root, err)
+			}
+			for _, step := range history.Msg.Transitions {
+				if step.Task == root {
+					at = step.At.AsTime() // The last one is its end.
+				}
+			}
+			s.ended[root] = at
+		}
+		found[root] = at
+	}
+	s.ended = found // Those that left the look are forgotten.
+	return found, nil
+}
+
+// keep records what a look at a time found.
+func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
+	var looked bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM trouble_looks)").Scan(&looked); err != nil {
+		return fmt.Errorf("read whether there was a look: %w", err)
+	}
+	for _, c := range cases {
+		if c.Waits {
+			var since time.Time
+			if err := tx.QueryRow(ctx, `
+				INSERT INTO trouble_waits AS w (task, since, seen_at) VALUES ($1, $2, $2)
+				ON CONFLICT (task) DO UPDATE SET seen_at = greatest(w.seen_at, excluded.seen_at),
+					since = CASE WHEN excluded.seen_at - w.seen_at > make_interval(secs => $3) THEN excluded.since ELSE w.since END
+				RETURNING since`, c.Task, now, gap.Seconds()).Scan(&since); err != nil {
+				return fmt.Errorf("keep a wait: %w", err)
+			}
+			if now.Sub(since) < unmoved {
+				continue
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO troubles AS t (key, title, task, found_at, seen_at, quiet) VALUES ($1, $2, $3, $4, $4, $5)
+			ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task, seen_at = excluded.seen_at
+			WHERE excluded.seen_at >= t.seen_at`, c.Key, c.Title, c.Task, now, !looked); err != nil {
+			return fmt.Errorf("keep a case: %w", err)
+		}
+	}
+	for _, old := range []struct {
+		table string
+		after time.Duration
+	}{{"DELETE FROM troubles", forgotten}, {"DELETE FROM trouble_waits", gap}} {
+		if _, err := tx.Exec(ctx, old.table+" WHERE seen_at < $1", now.Add(-old.after)); err != nil {
+			return fmt.Errorf("forget what is old: %w", err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO trouble_looks AS l (at) VALUES ($1)
+		ON CONFLICT (only_one) DO UPDATE SET at = greatest(l.at, excluded.at)`, now); err != nil {
+		return fmt.Errorf("keep the time of a look: %w", err)
+	}
+	return nil
+}
+
+// Open is a case that the latest look found.
+type Open struct {
+	Key, Title, Task string
+	FoundAt          time.Time
+	// Quiet says that it is not to be told.
+	Quiet bool
+}
+
+// Report is what is wrong, as far as the last look that succeeded saw.
+type Report struct {
+	// Looked is when that was, or zero if there was none.
+	Looked time.Time
+	// Stale says that it was too long ago to tell what is wrong now.
+	Stale bool
+	Cases []Open
+}
+
+// Report returns it.
+func (s *Service) Report(ctx context.Context) (Report, error) {
+	var report Report
+	// Both are read as they were at the same moment.
+	snapshot := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+	err := pgx.BeginTxFunc(ctx, s.pool, snapshot, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, "SELECT at FROM trouble_looks").Scan(&report.Looked)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return fmt.Errorf("read the last look: %w", err)
+		}
+		// Query reports its own failure through the rows it returns.
+		found, _ := tx.Query(ctx, `SELECT key, title, task, found_at, quiet FROM troubles
+			WHERE seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
+		if report.Cases, err = pgx.CollectRows(found, pgx.RowToStructByPos[Open]); err != nil {
+			return fmt.Errorf("read the cases: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return Report{}, err
+	}
+	report.Stale = time.Since(report.Looked) > gap
+	return report, nil
+}
+
+// ToTell names the cases that are to be told about. A name stands for one time that
+// a case happened, so whoever tells each name once tells each case once. What was
+// seen too long ago is not told.
+func (s *Service) ToTell(ctx context.Context) ([]string, error) {
+	report, err := s.Report(ctx)
+	if report.Stale {
+		return nil, err
+	}
+	var names []string
+	for _, c := range report.Cases {
+		if c.Quiet {
+			continue
+		}
+		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, c.Key, c.FoundAt.Unix()))
+	}
+	return names, err
+}
