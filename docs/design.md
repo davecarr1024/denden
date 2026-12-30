@@ -1153,8 +1153,8 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
 takes a repository at a commit, and a request or none. A request written at the top of
 [a page](watching.md) becomes one for this project at the commit that the server was built
-from, with a cap of 2 dollars; a server that does not know its commit takes none. Its steps
-are tasks:
+from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
+only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.

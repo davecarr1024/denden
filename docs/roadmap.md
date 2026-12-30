@@ -1089,6 +1089,7 @@ Separate ideas, none planned. One is promoted when its evidence appears.
 | Choosing implementations automatically | Results show where a cheaper one is good enough. |
 | Approximate reuse of views | The same work is repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
+| [Projects that are not code](ideas.md#projects-that-are-not-code) | Denden is bootstrapped, another software project runs on it, and private data and roles are ready. |
 | Several people | Someone else needs to decide something. |
 | [Practice incidents](ideas.md#replay-and-practice) | Three failures of Denden have a known cause and recorded evidence. |
 | [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |
