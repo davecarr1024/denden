@@ -132,7 +132,7 @@ cat '`+filepath.Join(must(t, os.Getwd), "testdata", "answer.jsonl")+`'`)
 	args := strings.ReplaceAll(read(t, out, "args"), "\n", "")
 	for _, want := range []string{
 		"[exec]", "[--json]", "[--ephemeral]", "[--ignore-user-config]", "[--sandbox][read-only]",
-		"[--web-search][disabled]", "[--no-subagents]", "[--model][made-up]", `[-c][approval_policy="never"]`,
+		"[--web-search][disabled]", "[--no-subagents]", "[--model][made-up]", `[-c][approval_policy="never"]`, `[-c][model_reasoning_effort="high"]`,
 		"[--disable][shell_tool]", "[--disable][unified_exec]", "[--disable][code_mode_host]", "[--disable][view_image]",
 	} {
 		if !strings.Contains(args, want) {

@@ -38,6 +38,9 @@ const (
 	// exitDelay is how long the output of the program is still read once the
 	// program has ended.
 	exitDelay = 5 * time.Second
+	// effort is set because reviews and judgments are worth more thought than
+	// the program gives them by its own choice.
+	effort = `model_reasoning_effort="high"`
 )
 
 // disabled are the features of the program that would let it do more than
@@ -125,7 +128,7 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 	for _, setting := range []string{
 		`approval_policy="never"`, "project_doc_max_bytes=0", "include_environment_context=false",
 		"include_permissions_instructions=false", "skills.include_instructions=false",
-		"model_instructions_file=" + strconv.Quote(system),
+		"model_instructions_file=" + strconv.Quote(system), effort,
 	} {
 		arguments = append(arguments, "-c", setting)
 	}
