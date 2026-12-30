@@ -67,11 +67,11 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Stopped}}Stopped{{else}}Working{{end}} · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
-<script src="/static/times.js" defer></script>
+<script src="/static/page.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+<header><a class="name" href="/" aria-label="Denden world">{{template "logo"}} denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>

@@ -39,6 +39,9 @@ func TestTheOwnerStartsWithAPasskeyInABrowser(t *testing.T) {
 	if tabs := tab.Text("nav [aria-current]"); tabs != "Stop" {
 		t.Errorf("the page marks the tab %q", tabs)
 	}
+	if !browser.Eval[bool](tab, `(() => { const tab = document.querySelector("nav [aria-current]").getBoundingClientRect(); return tab.left >= 0 && tab.right <= innerWidth })()`) {
+		t.Error("the tab of the page is out of sight on a phone")
+	}
 	tab.Wait(`document.querySelector("time").textContent === new Date("2026-12-30T14:00:00Z").toLocaleString()`)
 	if gap := browser.Eval[float64](tab, `(document.querySelector("details").open = true,
 		document.querySelector('[value="start"]').getBoundingClientRect().top - document.getElementById("statement").getBoundingClientRect().bottom)`); gap < 8 {
