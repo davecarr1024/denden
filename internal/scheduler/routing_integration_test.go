@@ -59,7 +59,7 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	right.registered("", b)
 	second := left.registered("job", a)
 	left.finish(second, retry)
-	if history := left.history("job"); !strings.Contains(fmt.Sprint(history), "(claude-plan had more left)") {
+	if history := left.history("job"); !strings.Contains(fmt.Sprint(history), "(claude-plan was heading to have more left)") {
 		t.Errorf("history = %v", history)
 	}
 
@@ -77,6 +77,22 @@ func TestRoutingFollowsWhatIsLeftOfEachPlan(t *testing.T) {
 	checkChoice(t, right, "codex-plan had more attempts counted against it")
 	left.finish(last, note("done"))
 	left.expectNote("job", "done")
+}
+
+func TestRoutingPrefersThePlanHeadingToHaveMoreLeft(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	s := writing(t, pool)
+	a, b := writer("claude-plan"), writer("codex-plan")
+	read := readings(t, pool)
+	// The first plan has more left now, but runs out long before its reset.
+	read("claude-plan", 100, 30, 6*24*time.Hour)
+	read("codex-plan", 100, 60, time.Hour)
+	s.registered("", a)
+	s.submit("job", tt.Study("rail").Cap(1000))
+	keepRecentOffers(t, pool, a.Quota, 1)
+	s.registered("job", b)
+	checkChoice(t, s, "codex-plan was heading to have more left")
 }
 
 func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
@@ -100,7 +116,7 @@ func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
 	keepRecentOffers(t, pool, "claude-plan", 1)
 	s.registered("job", b)
 	history := s.history("job")
-	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading, codex-plan was taken although another had more left)"
+	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading, codex-plan was taken although another was heading to have more left)"
 	if got := history[len(history)-1].Why; !strings.HasSuffix(got, want) {
 		t.Errorf("history = %q, want suffix %q", got, want)
 	}
@@ -228,7 +244,7 @@ func readings(t *testing.T, pool *pgxpool.Pool) func(plan string, stop, used int
 		t.Helper()
 		_, err := service.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
 			Plan: plan, ReadAt: timestamppb.Now(), StopPercent: stop,
-			Windows: []*planv1.Window{{Name: "week", UsedPercent: used, ResetsAt: timestamppb.New(time.Now().Add(resets))}},
+			Windows: []*planv1.Window{{Name: "weekly", UsedPercent: used, ResetsAt: timestamppb.New(time.Now().Add(resets))}},
 		}}))
 		if err != nil {
 			t.Fatal(err)

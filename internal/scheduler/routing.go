@@ -134,9 +134,9 @@ func why(routes []string, chosen string, left map[string]int32, others map[strin
 	}
 	switch {
 	case more:
-		said = append(said, chosen+" had more left")
+		said = append(said, chosen+" was heading to have more left")
 	case less:
-		said = append(said, chosen+" was taken although another had more left")
+		said = append(said, chosen+" was taken although another was heading to have more left")
 	}
 	return strings.Join(said, ", ")
 }
