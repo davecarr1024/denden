@@ -82,6 +82,21 @@ const saidSchema = `{
 }`
 
 func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
+	// An earlier attempt may have asked for more files and stopped before it
+	// handed off. Asking a model again would be paid again, and other names would
+	// not fit what was submitted.
+	if len(in.LookAt) == 0 {
+		again, found, err := work.Submitted[*changev1.Patch](ctx, t, "again")
+		if err != nil {
+			return work.Result[*changev1.Patch]{}, err
+		}
+		if found {
+			if err := t.ReportUsage(ctx, &taskv1.Usage{}); err != nil {
+				return work.Result[*changev1.Patch]{}, err
+			}
+			return work.HandOff(again, nil)
+		}
+	}
 	facts := asked(in.Request)
 	if w.Answerer != nil {
 		facts["may_need"] = len(in.LookAt) == 0
@@ -306,6 +321,9 @@ to read. Otherwise set need to null.
 }`
 )
 
+// guideFiles are shown to be read. One can be changed only if the request names it.
+var guideFiles = []string{"AGENTS.md", "README.md", "docs/decisions.md", "docs/design.md", "docs/roadmap.md"}
+
 var fileWord = regexp.MustCompile(`[A-Za-z0-9_./-]+`)
 
 // material selects complete files from the pinned commit: those that the request
@@ -343,7 +361,7 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 	shown := map[string]string{}
 	left := materialLimit
 	selected := len(names)
-	for _, name := range []string{"AGENTS.md", "README.md", "docs/decisions.md", "docs/design.md", "docs/roadmap.md"} {
+	for _, name := range guideFiles {
 		if has(name) && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
@@ -552,16 +570,17 @@ const lookLimit = 8
 
 // fits reports whether a writer may be shown the files that it asks for: a few
 // files of the commit that it does not have yet, which a second question of
-// about the same size still has room for.
+// about the same size still has room for. A guide is not one: asking for it would
+// make it a file that may be changed.
 func fits(ctx context.Context, files *workspace.Workspace, head string, tree, need []string, shown map[string]string, asked int) bool {
-	if len(need) == 0 || len(need) > lookLimit {
+	if len(need) == 0 || len(need) > lookLimit || len(shown)+len(need) > fileLimit {
 		return false
 	}
 	// The tests and the declared names give way to files.
 	left := materialLimit - len(question("", map[string]any{"files": shown})) - min(asked, materialLimit/4)
 	for _, name := range need {
 		_, seen := shown[name]
-		if _, found := slices.BinarySearch(tree, name); !found || seen || strings.HasPrefix(name, "gen/") {
+		if _, found := slices.BinarySearch(tree, name); !found || seen || strings.HasPrefix(name, "gen/") || slices.Contains(guideFiles, name) {
 			return false
 		}
 		content, ok, err := files.File(ctx, head, name, max(left, 0))
@@ -583,8 +602,8 @@ func printable(r rune) rune {
 
 // piece is a part of a file that an answer replaces.
 type piece struct {
-	Old string `json:"old"`
-	New string `json:"new"`
+	Old string  `json:"old"`
+	New *string `json:"new"`
 }
 
 // replaced returns a file with its pieces replaced, one after another. It reports
@@ -594,10 +613,10 @@ func replaced(contents string, pieces []piece) (string, bool) {
 	for _, p := range pieces {
 		at := strings.Index(contents, p.Old)
 		// Searched from the next byte, so that overlapping matches count too.
-		if p.Old == "" || at < 0 || strings.Contains(contents[at+1:], p.Old) || len(contents) > materialLimit {
+		if p.Old == "" || at < 0 || strings.Contains(contents[at+1:], p.Old) {
 			return "", false
 		}
-		contents = contents[:at] + p.New + contents[at+len(p.Old):]
+		contents = contents[:at] + *p.New + contents[at+len(p.Old):]
 	}
 	return contents, len(pieces) > 0
 }
@@ -643,12 +662,16 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		if edit.Contents != nil {
 			contents = *edit.Contents
 		} else {
+			// A missing text would delete the piece without saying so.
+			if slices.ContainsFunc(*edit.Replace, func(p piece) bool { return p.New == nil }) {
+				return said{}, nil, nil, bad
+			}
 			var matched bool
 			if contents, matched = replaced(shown[edit.Path], *edit.Replace); !matched {
 				unmatched = edit.Path
 			}
 		}
-		if publish.HoldsSecret(contents) || len(contents) > materialLimit {
+		if publish.HoldsSecret(contents) {
 			return said{}, nil, nil, bad
 		}
 		edits[edit.Path] = contents
