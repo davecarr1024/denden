@@ -97,8 +97,8 @@ Taken for now, until I say otherwise:
 - The reviewed files on `main` are the source of a project's rules and settings, and of whatever
   gives or limits rights.
 - Raising a limit on spending, and changing the rules of approval, always reach me.
-- While Claude is out of quota: for a low impact, a second review by Codex. For more, waiting if
-  Claude is back within a few hours, and otherwise asking me.
+- While Claude is out of quota, a change of more than a low impact waits if Claude is back
+  within a few hours. Otherwise I am asked.
 - A person is one more way to do a task. The scheduler never loosens what a task needs, and
   falls back only as the policy says.
 - A task states what it needs, a worker what it offers, and no task names a provider.
