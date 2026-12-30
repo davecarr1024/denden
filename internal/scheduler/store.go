@@ -50,6 +50,11 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			before[t.Id] = encode(t)
 		}
 		tree = task.NewTree(tasks...)
+		if _, ok := command.(task.Claim); ok {
+			if err := refuseIfStopped(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if claim, ok := command.(task.Claim); ok && claim.Routed {
 			why, err := s.choose(ctx, tx, tree, claim, now)
 			if err != nil {

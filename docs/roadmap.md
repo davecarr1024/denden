@@ -107,6 +107,9 @@ and allow cancellation and settlement. Do it once with both plans used up,
 because that is when I may need it. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
 
+[Stop and Start](design.md#stopping-den) are built. Still open: the authorized
+restart, which waits for my key, and the exercise on Den with both plans used up.
+
 ### A Repeatable Development Loop
 
 This first checkpoint is open. I choose the problem and judge the

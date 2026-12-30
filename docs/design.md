@@ -520,6 +520,27 @@ for development.
 Old and new workers do not mix here: a server that knows the secret refuses a worker that
 does not, which then does nothing. `den.sh` never runs two versions at once.
 
+## Stopping Den
+
+The owner can stop Den from its **Stop** page, such as on a phone, and start it again
+there. While it is stopped:
+
+- No server hands out work, so no attempt starts, nothing new is spent, and nothing
+  lands. A claim reads this in its own transaction, so a stop and a claim at the same
+  moment cannot both win.
+- A landing that was claimed before the stop asks again just before it moves `main`,
+  and waits for a start. One that is already past that question finishes.
+- Running attempts go on to their end and are settled. A task that waits for a child
+  keeps waiting.
+- Cancelling, answering, submitting, and alerts work as before. Requests from GitHub
+  are taken in and wait.
+
+The stop is stored in the database, so it holds across restarts and upgrades. It uses
+no model, so it works when both plans are used up.
+
+Start is only as protected as [an answer on the pages](#decisions): whoever reaches
+Den can start it again. An authorized restart waits for the owner's key.
+
 ## Testing
 
 Tests are part of the product, not a check on it.

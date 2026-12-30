@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -151,6 +152,31 @@ func TestAnOrdinaryChangeLandsAsTheCommitThatWasChecked(t *testing.T) {
 				t.Errorf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
 			}
 		})
+	}
+}
+
+func TestAStopHoldsALandingUntilDendenIsStarted(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	commit := in.PullRequest.Head.Repository.Commit
+	var asked atomic.Int64
+	got, err := o.land(in, func() {
+		answer := func() (bool, error) {
+			if o.hub.Branches()["main"] != o.hub.Base {
+				t.Error("main moved before the answer that let it")
+			}
+			switch asked.Add(1) {
+			case 1:
+				return false, errors.New("no answer")
+			case 2:
+				return true, nil
+			}
+			return false, nil
+		}
+		o.stopped.Store(&answer)
+	})
+	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 3 {
+		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
 	}
 }
 

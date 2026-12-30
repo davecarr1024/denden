@@ -52,6 +52,7 @@ import (
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
 	"github.com/davecarr1024/denden/internal/scheduler"
+	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/strictjson"
 	"github.com/davecarr1024/denden/internal/view"
 	"github.com/davecarr1024/denden/internal/work"
@@ -217,6 +218,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	if cfg.PublicName != "" {
 		server.Handle(push.Path, alerts.Handler())
 	}
+	// Apart from the pages, which Denden may change by itself.
+	stopping := stop.Handler(tasks, tasks, log)
+	server.Handle(stop.Path, stopping)
+	server.Handle(stop.StatePath, stopping)
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
@@ -315,7 +320,9 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	client := &http.Client{Timeout: requestTimeout}
 	tasks := taskv1connect.NewTaskServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
-	offers := publish.Publisher{Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now}.Implementations()
+	offers := publish.Publisher{
+		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
+	}.Implementations()
 	if project.Composition(hub.Repository) != nil {
 		offers = append(offers, project.Reconciler(items, hub, log))
 	}
