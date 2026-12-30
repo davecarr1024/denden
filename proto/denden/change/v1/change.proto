@@ -279,6 +279,8 @@ message AskOwnerRequest {
   // The task in which the owner approved this patch on an earlier base, if one did. Nothing is
   // asked if that approval still holds.
   string approved = 4;
+  // The full commit ID of the head that passed the check and both reviews.
+  string head = 5;
 }
 
 message Asked {

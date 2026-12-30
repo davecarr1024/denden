@@ -52,7 +52,7 @@ func TestTheOwnerSaysYesWithAPasskey(t *testing.T) {
 	if wide := browser.Eval[bool](tab, `document.documentElement.scrollWidth > innerWidth`); wide {
 		t.Error("the page is wider than the phone")
 	}
-	if got := browser.Eval[string](tab, `document.querySelector("form pre").textContent`); got != decision.Statement(question) {
+	if got := browser.Eval[string](tab, `document.querySelector("form pre").textContent`); got != decision.Statement("a/approve", question) {
 		t.Errorf("the page shows %q to sign", got)
 	}
 	const (

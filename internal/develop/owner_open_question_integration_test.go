@@ -6,7 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/protobuf/proto"
+
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/decision"
@@ -55,5 +58,44 @@ func TestAnotherOpenApprovalLeavesCheckedChangeUnapproved(t *testing.T) {
 	}
 	if pending := o.Task(firstID); pending.State != taskv1.State_STATE_READY {
 		t.Fatalf("the first request's question was consumed: %v", pending)
+	}
+}
+
+func TestAnotherRequestTakesTheHeadDuringDeferral(t *testing.T) {
+	o := worktest.Real(t, time.Minute, map[string]string{config.HumanContracts: decision.Approve.Name})
+	const first = "change/next/approve"
+	s := &team{good: "d1", question: asksOwner(passkeytest.New(t)), land: func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+		if in.Approved != first {
+			t.Errorf("landing used %q, want the original deferral %q", in.Approved, first)
+		}
+		return &changev1.Landing{Reasons: []string{"the owner did not say yes"}}, nil
+	}}
+	w := o.Worker("planner", s.implementations()...).Start()
+	asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+	o.Until("change/next", "handed off to the answer", func(task *taskv1.Task) bool {
+		return task.State == taskv1.State_STATE_HANDED_OFF
+	})
+	// Hold Answered until the second request has the same key.
+	w.Stop()
+	w.Wait()
+	q := &decisionv1.ApproveRequest{}
+	if err := o.Answer(first, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+		if err := waiting.CompleteInput.UnmarshalTo(q); err != nil {
+			t.Fatal(err)
+		}
+		return &decisionv1.Approval{Response: &decisionv1.Response{Defer: true}}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	q.Subject.Request = "other"
+	passkeytest.AskForHead(t, o.Tasks, "other", q)
+	o.Worker("resume", s.implementations()...).Start()
+	got, err := worktest.Await(o, asked)
+	if err != nil || got.GetPullRequest().GetHead().GetRepository().GetCommit() != full("d1") ||
+		got.GetLanding().GetCommit() != "" || len(got.GetLanding().GetReasons()) == 0 || s.lands.Load() != 1 {
+		t.Fatalf("the deferred request lost its checked pull request: %v, %v", got, err)
+	}
+	if pending := o.Task("other/approve"); pending.State != taskv1.State_STATE_READY {
+		t.Fatalf("the other request's question was consumed: %v", pending)
 	}
 }

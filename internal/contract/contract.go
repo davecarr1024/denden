@@ -55,27 +55,39 @@ func (d Definition) CheckInput(input *anypb.Any) (*anypb.Any, error) {
 // CheckOutput returns the canonical form of a value that this contract promises
 // for an input, which CheckInput has accepted.
 func (d Definition) CheckOutput(input, output *anypb.Any) (*anypb.Any, error) {
+	return d.CheckTaskOutput("", input, output)
+}
+
+// CheckTaskOutput also supplies the scheduler's task ID for promises that
+// depend on it. A caller outside execution has no task ID.
+func (d Definition) CheckTaskOutput(id string, input, output *anypb.Any) (*anypb.Any, error) {
 	canonical, err := check("output", d.Output, output)
 	if rule := rules[d.Name]; err == nil && rule != nil {
-		err = rule(input, canonical)
+		err = rule(id, input, canonical)
 	}
 	return canonical, err
 }
 
 // rules are what contracts promise beyond their types. They are only added
 // while a program starts, so reading them needs no lock.
-var rules = map[string]func(input, output *anypb.Any) error{}
+var rules = map[string]func(string, *anypb.Any, *anypb.Any) error{}
 
 // Promising adds a rule that ties every value of the contract to its input,
 // whoever or whatever made the value. Use it where the contract is declared.
 func (c Contract[In, Out]) Promising(rule func(In, Out) error) Contract[In, Out] {
-	rules[c.Name] = func(input, output *anypb.Any) error {
+	return c.PromisingForTask(func(_ string, in In, out Out) error { return rule(in, out) })
+}
+
+// PromisingForTask ties an answer to the exact task that asked for it.
+// This is for non-reusable work such as a signed decision.
+func (c Contract[In, Out]) PromisingForTask(rule func(string, In, Out) error) Contract[In, Out] {
+	rules[c.Name] = func(id string, input, output *anypb.Any) error {
 		in, inErr := input.UnmarshalNew()
 		out, outErr := output.UnmarshalNew()
 		if err := errors.Join(inErr, outErr); err != nil {
 			return err
 		}
-		if err := rule(in.(In), out.(Out)); err != nil {
+		if err := rule(id, in.(In), out.(Out)); err != nil {
 			return fmt.Errorf("%s promises more: %w", c.Name, err)
 		}
 		return nil

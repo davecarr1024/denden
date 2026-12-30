@@ -13,7 +13,8 @@ service ApprovalService {
   // passkeys over exactly this question: over the text that
   // Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
   // because it permits nothing.
-  // Version 2 allows one open question per repository and head across requests.
+  // Version 2 allows one open question per repository and head across requests
+  // and binds the signature to the ID of the task asking it.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Approve(ApproveRequest) returns (Approval) {
     option (denden.contract.v1.contract) = {version: 2};

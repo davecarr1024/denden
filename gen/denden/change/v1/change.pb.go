@@ -872,7 +872,9 @@ type AskOwnerRequest struct {
 	SecondOpinion string `protobuf:"bytes,3,opt,name=second_opinion,json=secondOpinion,proto3" json:"second_opinion,omitempty"`
 	// The task in which the owner approved this patch on an earlier base, if one did. Nothing is
 	// asked if that approval still holds.
-	Approved      string `protobuf:"bytes,4,opt,name=approved,proto3" json:"approved,omitempty"`
+	Approved string `protobuf:"bytes,4,opt,name=approved,proto3" json:"approved,omitempty"`
+	// The full commit ID of the head that passed the check and both reviews.
+	Head          string `protobuf:"bytes,5,opt,name=head,proto3" json:"head,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -931,6 +933,13 @@ func (x *AskOwnerRequest) GetSecondOpinion() string {
 func (x *AskOwnerRequest) GetApproved() string {
 	if x != nil {
 		return x.Approved
+	}
+	return ""
+}
+
+func (x *AskOwnerRequest) GetHead() string {
+	if x != nil {
+		return x.Head
 	}
 	return ""
 }
@@ -1589,12 +1598,13 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\fpull_request\x18\x02 \x01(\v2\x1d.denden.change.v1.PullRequestR\vpullRequest\x12\x16\n" +
 	"\x06review\x18\x03 \x01(\tR\x06review\x12%\n" +
 	"\x0esecond_opinion\x18\x04 \x01(\tR\rsecondOpinion\x12\x1a\n" +
-	"\bapproved\x18\x05 \x01(\tR\bapproved\"\x9b\x01\n" +
+	"\bapproved\x18\x05 \x01(\tR\bapproved\"\xaf\x01\n" +
 	"\x0fAskOwnerRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x12\x16\n" +
 	"\x06review\x18\x02 \x01(\tR\x06review\x12%\n" +
 	"\x0esecond_opinion\x18\x03 \x01(\tR\rsecondOpinion\x12\x1a\n" +
-	"\bapproved\x18\x04 \x01(\tR\bapproved\"G\n" +
+	"\bapproved\x18\x04 \x01(\tR\bapproved\x12\x12\n" +
+	"\x04head\x18\x05 \x01(\tR\x04head\"G\n" +
 	"\x05Asked\x12>\n" +
 	"\bquestion\x18\x01 \x01(\v2\".denden.decision.v1.ApproveRequestR\bquestion\"\xde\x01\n" +
 	"\x0fAnsweredRequest\x125\n" +

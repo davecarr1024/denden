@@ -14,6 +14,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/scheduler"
+	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
@@ -147,6 +148,36 @@ func TestAnExclusiveQuestionNeedsAnOwnerAndCompleteInput(t *testing.T) {
 			t.Errorf("%s gave %v, want an invalid request mentioning %q", test.request.Key, err, test.want)
 		}
 	}
+}
+
+func TestOpenQuestionSavepointFailuresSaveNothing(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left = approvals(left)
+	left.submit("job", tt.Study("one"))
+	owner := left.claim("job", offer(study))
+	open := question("owner/project", strings.Repeat("a", 40))
+	fresh := question("owner/project", strings.Repeat("b", 40))
+	left.submitChild(owner, "first", open)
+	before := contents(t, left.pool)
+
+	for _, step := range []struct {
+		name, statement, logged string
+		ask                     tt.Work
+	}{
+		{"save", "SAVEPOINT open_question", "save open-question savepoint", fresh},
+		{"release after insert", "RELEASE SAVEPOINT open_question", "release open-question savepoint", fresh},
+		{"rollback", "ROLLBACK TO SAVEPOINT open_question", "recover open-question conflict", open},
+		{"release after conflict", "RELEASE SAVEPOINT open_question", "release open-question savepoint", open},
+	} {
+		t.Run(step.name, func(t *testing.T) {
+			broken := approvals(serve(t, dbtest.Breaking(t, left.pool, step.statement), lease))
+			_, err := broken.trySubmit(step.ask.Request("second", owner))
+			broken.expectHiddenFailure("submit", err, step.logged)
+			left.in(t).expectContents(before)
+		})
+	}
+	left.submitChild(owner, "second", fresh)
 }
 
 func TestAnUnrelatedUniqueViolationIsStillAStorageFailure(t *testing.T) {

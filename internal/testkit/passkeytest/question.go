@@ -19,6 +19,13 @@ import (
 // naming the root also names the commit in this test repository.
 func Ask(t *testing.T, tasks taskv1connect.TaskServiceClient, root string, q *decisionv1.ApproveRequest) {
 	t.Helper()
+	q.Repository, q.Head = "owner/project", strings.Repeat(root, 40)
+	AskForHead(t, tasks, root, q)
+}
+
+// AskForHead opens a question for the repository and commit already in q.
+func AskForHead(t *testing.T, tasks taskv1connect.TaskServiceClient, root string, q *decisionv1.ApproveRequest) {
+	t.Helper()
 	parent := tt.Look(root).Request(root, nil)
 	if _, err := tasks.Submit(t.Context(), connect.NewRequest(parent)); err != nil {
 		t.Fatal(err)
@@ -31,7 +38,6 @@ func Ask(t *testing.T, tasks taskv1connect.TaskServiceClient, root string, q *de
 	if err != nil || claimed.Msg.Task.GetId() != root {
 		t.Fatalf("claim %s: %v", root, err)
 	}
-	q.Repository, q.Head = "owner/project", strings.Repeat(root, 40)
 	ask := tt.Any(decision.Approve.Name, q).Request("approve", claimed.Msg.Lease)
 	if _, err := tasks.Submit(t.Context(), connect.NewRequest(ask)); err != nil {
 		t.Fatal(err)

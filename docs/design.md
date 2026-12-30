@@ -865,16 +865,23 @@ each time that it ran. `Approve` puts it on [the page for
 decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
 and there is no pull request yet.
 
-- **One open question per head.** The publisher puts the repository and full
-  commit ID in the question. Together they are its exclusive key, even across
-  requests or different findings. A competing submission is refused. It
-  cannot borrow the first answer; `NextStep` still opens a checked pull request
+- **One open question per head.** `NextStep` gives `AskOwner` the full commit ID
+  of the checked head. The contract accepts a question only if it names that
+  commit and the patch’s repository. Together they are its exclusive key, even across
+  requests or different findings. A competing submission receives an
+  `OpenQuestionConflict` detail. It cannot borrow the first answer.
+  `NextStep` still opens a checked pull request
   and leaves landing blocked until this request has its own approval. Only a
-  child task can resume a deferred question. A new head has a different key,
-  while the rules for carrying an approval across a rebase still apply.
+  child task can resume a deferred question. If another request takes
+  the key before the question reopens, the deferred request keeps its own
+  answer and opens its checked pull request for a person. A new head has a
+  different key, while the rules for carrying an approval across a rebase
+  still apply.
 - **A yes is signed.** The standards hold the address of the pages and the public keys of
   the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
-  that the page shows: the title, the summary, and a hash of the whole question. The server
+  that includes the title, summary, hash of the whole question and task ID.
+  A deferred question has a new ID, so it needs a fresh signature even if
+  the text stays the same. The server
   refuses a yes without a valid signature (`internal/passkey`). Every other answer needs none,
   because it permits nothing.
 - **It is checked again where it counts.** `LandChange` looks the answer up in the same work,
@@ -913,7 +920,9 @@ to the old words: the change then waits as a pull request.
 Use Den’s stop-and-upgrade procedure for the change to version 2 of `Approve`.
 An old server can still write questions without a key. Stop all old writers
 before enabling the new ones. Preflight must pass on the migrated copy,
-including for requests that could repeat an old submission.
+including for requests that could repeat an old submission. Start with a fresh
+test database if you tried the unpublished draft of `AskOwner` version 2 that
+lacked the checked commit ID.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a

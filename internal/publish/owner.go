@@ -70,7 +70,7 @@ func aboutThatChange(in *changev1.AskOwnerRequest, out *changev1.Asked) error {
 	if !proto.Equal(q.Subject, Subject(q.Subject.GetRequest(), in.Patch)) {
 		return errors.New("the question is about another change")
 	}
-	if q.Repository != strings.ToLower(in.GetPatch().GetRequest().GetRepository().GetName()) || !commitID.MatchString(q.Head) {
+	if q.Repository != strings.ToLower(in.GetPatch().GetRequest().GetRepository().GetName()) || q.Head != in.Head || !commitID.MatchString(q.Head) {
 		return errors.New("the question must name the repository and full commit ID of the reviewed head")
 	}
 	return nil
@@ -242,7 +242,7 @@ func (p Publisher) disapproved(ctx context.Context, t *work.Task, owner *decisio
 		return "the owner was shown something else than this change", err
 	}
 	// The server has checked this too, but whoever moves main does not rely on it.
-	_, unsigned := decision.Approve.CheckOutput(asking.CompleteInput, asking.Outcome.GetValue())
+	_, unsigned := decision.Approve.CheckTaskOutput(in.Approved, asking.CompleteInput, asking.Outcome.GetValue())
 	if unsigned != nil {
 		return "the owner's signature does not count: " + unsigned.Error(), nil //nolint:nilerr // It is a reason not to land, and no failure to look.
 	}
@@ -255,7 +255,7 @@ func (p Publisher) wasAsked(ctx context.Context, t *work.Task, question *decisio
 	tasks, err := p.tree(ctx, t)
 	for _, one := range tasks {
 		in := &changev1.AskOwnerRequest{}
-		if one.Contract != AskOwner.Name || one.ContractVersion != AskOwner.Version || one.CompleteInput.UnmarshalTo(in) != nil {
+		if one.Contract != AskOwner.Name || one.ContractVersion != AskOwner.Version || one.CompleteInput.UnmarshalTo(in) != nil || in.Head != question.Head {
 			continue
 		}
 		again, failed := p.question(ctx, t, in, nil)

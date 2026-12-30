@@ -345,7 +345,8 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 // Nothing stays alive while the owner thinks.
 func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], bool, error) {
 	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
-		Patch: in.Patch, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
+		Patch: in.Patch, Head: in.GetChecked().GetHead().GetRepository().GetCommit(),
+		Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
 	}))
 	if err != nil || asked.Question == nil {
 		if failed(err) { // Then the pull request waits for a person, as it does without an owner.
@@ -369,8 +370,15 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 }
 
 func openQuestionConflict(err error) bool {
-	return err != nil && connect.CodeOf(err) == connect.CodeFailedPrecondition &&
-		strings.Contains(err.Error(), "there is already an open question for this key")
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition {
+		return false
+	}
+	return slices.ContainsFunc(failure.Details(), func(d *connect.ErrorDetail) bool {
+		value, err := d.Value()
+		_, collision := value.(*taskv1.OpenQuestionConflict)
+		return err == nil && collision
+	})
 }
 
 // put asks the owner, and hands the answer to what follows.
@@ -394,7 +402,13 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 	}
 	p := work.NewPlan(ctx, t)
 	if in.Approval.GetResponse().GetDefer() && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
-		return work.HandOff(put(p, &changev1.AnsweredRequest{Step: in.Step, Question: in.Question}))
+		next, err := put(p, &changev1.AnsweredRequest{Step: in.Step, Question: in.Question})
+		if !openQuestionConflict(err) {
+			return work.HandOff(next, err)
+		}
+		// Another request took the key after the deferral. Go on with our
+		// own deferred answer, just as when there is no room to ask again.
+		p.Err = nil
 	}
 	step := proto.CloneOf(in.Step)
 	step.Develop.Approved = in.Approved

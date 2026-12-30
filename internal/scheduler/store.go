@@ -22,6 +22,8 @@ import (
 	"github.com/davecarr1024/denden/internal/view"
 )
 
+var openQuestionConflict = &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
+
 // change applies one command to one tree. The lock on the tree's row makes
 // commands on the same tree take turns, whichever server handles them, and
 // everything the command causes is saved together or not at all.
@@ -102,7 +104,7 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			return err
 		}
 		if collided != "" {
-			refusal = &task.Refusal{Kind: task.Conflict, Message: "there is already an open question for this key"}
+			refusal = openQuestionConflict
 			transitions = slices.DeleteFunc(transitions, func(transition *taskv1.Transition) bool {
 				return transition.Task == collided
 			})

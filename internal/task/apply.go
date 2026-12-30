@@ -179,7 +179,7 @@ func (s *step) forward(task *taskv1.Task) bool {
 		// Both contracts have the same type of value, but this one may promise
 		// more. Its version is known, or the task would be stalled.
 		promised, _ := contractOf(task)
-		if _, err := promised.CheckOutput(task.CompleteInput, value); err != nil {
+		if _, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, value); err != nil {
 			s.fail(task, &taskv1.Failure{
 				Reason:      taskv1.Reason_REASON_DEPENDENCY_FAILED,
 				Explanation: fmt.Sprintf("%s took over, but its value will not do: %v", child.Id, err),
@@ -491,7 +491,7 @@ func (c Finish) apply(s *step) error {
 		if err != nil {
 			return refuse(Elsewhere, "%v", err)
 		}
-		value, err := promised.CheckOutput(task.CompleteInput, result.Value)
+		value, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, result.Value)
 		if err != nil {
 			s.breakAttempt(task, attempt, err.Error())
 			break
@@ -655,7 +655,7 @@ func (c Answer) apply(s *step) error {
 	if task.CompleteInput == nil {
 		return refuse(Conflict, "%s cannot be answered now: it is %s", task.Id, task.State)
 	}
-	value, err := promised.CheckOutput(task.CompleteInput, c.Value)
+	value, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, c.Value)
 	if err != nil {
 		return refuse(Invalid, "%v", err)
 	}
