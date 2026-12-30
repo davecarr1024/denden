@@ -180,6 +180,7 @@ services:
       HOME: /home/node
       DENDEN_WRITE: claude
       DENDEN_CLAUDE_MODEL: ${DENDEN_CLAUDE_MODEL:-sonnet}
+      DENDEN_CLAUDE_JUDGE_MODEL: ${DENDEN_CLAUDE_JUDGE_MODEL:-opus}
       # What one patch may cost at list prices. It draws on the plan all the same.
       DENDEN_CLAUDE_BUDGET: ${DENDEN_WRITE_BUDGET:-4.00}
       DENDEN_CLAUDE_QUOTA: claude-plan

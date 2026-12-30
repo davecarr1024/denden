@@ -79,7 +79,7 @@ something new is opened. Each row delivers something that runs on Den.
 | 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
 | 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
 | 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
-| 5. Updates without a gap | [Release only what changed](#den-stays-reachable), then upgrade the server without a stop. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
+| 5. Updates without a gap | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
 | 6. Planning | Denden chooses a small request from this list, checks that it is not done or under way, and follows it to its end. [Retrospectives](#finishing-a-milestone) write rules for alerts. An alert leads to its cause and a repair. [Upkeep](#upkeep) runs, and [measurements](ideas.md#measurements-that-start-work) start work. | Crash after submitting a child. Resume once. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
 | 7. One owner for each kind of state | A test that each table has one owner. Then [Knowledge](bootstrap-knowledge.md) in linked pieces, with reviews of invariants, design and goal, and with invariants and settings kept apart as [state of the project](v2.md#who-owns-what). Then Knowledge as a [service of its own](v2.md#where-this-leads). | Switch Knowledge off: other work goes on, and a review waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. |
 
@@ -297,7 +297,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 22 | Prepares what only I can do | One list in Den: each entry with its current steps, its date if it has one, and what waits for it. A program checks it once it is done | Open. With 8 |
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
-| 25 | Empties Den before a release that changes contracts: holds new requests back, waits, and stops what starts by itself | Den takes no new work that such a release could not go on with, finishes what it has, upgrades, and goes on. A question that waits for me must not hold it up | Open. With [updates without a gap](#den-stays-reachable). On 30 December a step of a proposal started seconds before the release, which was then refused. Den went on with the old version |
+| 25 | Empties Den before a release that changes contracts: holds new requests back, waits, and stops what starts by itself | Den takes no new work that such a release could not go on with, finishes what it has, upgrades, and goes on. A question that waits for me must not hold it up | Open. With [updates without a gap](#den-stays-reachable). On 30 December this held up two releases: once a step of a proposal had started seconds before, and once a request of mine from the box was running. Den went on with the old version. The next try comes at a fixed time, even if Den is empty sooner |
 
 Rows 1 to 4 turn this plan into a stream of work without a session.
 “After 1” in the table refers to row 1. Name the applicable rows in
@@ -314,6 +314,26 @@ For example, a session held back #104 and narrowed the request that became
 For rows 1, 4 and 15, replay the original queue with the same information
 available then. Require an explicit disposition for every request before
 crediting a better plan.
+
+**The trial of a model's judgment (row 2).** Before a session reads what the model says of a
+change, it writes down its own decision and its reasons. The measure was fixed before the first
+result:
+
+- **What counts:** each change on which the model gave an answer and the session decided. Each
+  judge has a count of its own: Codex judges what Claude wrote, Opus what Codex wrote, and the
+  answers of one say nothing about the other.
+- **A wrong yes:** the model said yes, and a fault had to be repaired before landing or during the
+  trial, or the session decided against the change for a reason that the model was shown. A no or
+  an unsure on a good change is never wrong, only less useful.
+- **Passed:** ten in a row without a wrong yes, at least three of them with a real fault. At
+  least seven are new changes. Old ones with a known fault may fill up the rest, if the question
+  was not tried on them before. Another question or another model starts a new trial.
+- **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
+  judge. I am told of every wrong yes, also if the judge passes.
+- **Useful:** a yes to at least half of the good ones.
+
+Ten without a miss still allow that one in four is wrong. Only a judge that both passed and was
+useful may later land what I allowed.
 
 **Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
 Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
