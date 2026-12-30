@@ -608,7 +608,7 @@ It needs only the pages and the public API, so it is built beside everything els
 
 1. **Done:** [tables](watching.md) of tasks, execution, knowledge, and views, and
    counts on the overview. They come first because they show everything soonest.
-2. **Done:** a stable region for each root request, with its tasks inside, distinct shapes
+2. **Done:** a region for each root request, with its tasks inside, distinct shapes
    and states, and different lines for ownership, inputs, and handoffs.
 3. **Done:** a pulse for each change that was observed, and none for anything else.
 4. **Done:** an inspector: what the selected thing is, what changed when and why, what can
@@ -634,7 +634,7 @@ It must not get worse.
   cancellation look different. An ended lease goes dark, and so does everything
   when the server stops.
 - An identical reading moves nothing. Loading, reconnecting, and selecting cause no
-  pulse, and a refresh keeps places, selection, and focus.
+  pulse, and a refresh that shows the same shapes keeps places, selection, and focus.
 - The keyboard reaches everything, every sign has words, and the text pages work
   without the world.
 

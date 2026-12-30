@@ -76,9 +76,20 @@ not know which commit it was built from shows no box.
   stored or given.
   With less motion, what changed is marked instead. Selecting a shape or line shows its
   record, and for a question what it holds up, also what is not on the map. When what is
-  selected leaves the map, the inspector is cleared. A reading that shows the same shapes
-  moves none. Shapes may move when the set of shown shapes changes, and *Fit* and reloading
-  arrange the map anew.
+  selected leaves the map, the inspector is cleared.
+  The map arranges itself for the room that it has, without a zoom; the browser's own
+  magnification works as on any page. Each request is a round cluster, in which a task stands
+  near the one that submitted it. The clusters share the width and height that the inspector
+  leaves free. With little work the shapes are large, with more they are smaller. In the most
+  crowded map only tasks that run or wait for a person are named, and the words for the states
+  are not drawn; the inspector has both. If even that is too much, the map grows downwards,
+  never sideways. A cluster too wide to be round takes the map's width, and its outline then
+  has straight sides and round corners.
+  It is arranged again when shapes arrive or leave and when its room changes, such as when a
+  phone is turned or the inspector is closed, and in a crowded map also when which shapes are
+  named changes. A shape stays near where it was where it can, and else moves there smoothly,
+  or at once with less motion. The same shapes in the same room stay where they are. Moving is
+  no pulse. Reloading arranges the map anew.
   A task stored a version if its contract permits storing knowledge and its value
   names the version, although it may have found it stored already. A server that does
   not know the task's version of the contract cannot tell, and shows nothing as stored
