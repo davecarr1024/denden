@@ -88,6 +88,10 @@ spending and landings, reconcile effects in flight, retain commitments
 and allow cancellation and settlement. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
 
+**Later, after approvals.** A button on *For you* could send a clearly
+marked test alert to this device alone. [One real alert arrived](watching.md#acceptance-on-a-phone).
+Keep the button deferred while the full phone trial is open.
+
 ### A Repeatable Development Loop
 
 This first checkpoint is open. I choose the problem and judge the
