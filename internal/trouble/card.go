@@ -174,7 +174,7 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 	wish := shown[whatAsked]
 	if choice == fix {
 		wish = "Something in Denden went wrong and needs a repair: " + b.Title +
-			"\n\nWhat happened:\n" + short(shown[whatHappened], 3000) +
+			"\n\nWhat happened:\n" + cut(shown[whatHappened], 3000) +
 			"\n\nStop it from happening again, or say why it should stay."
 	}
 	if added != "" {
@@ -195,6 +195,9 @@ type subject struct {
 }
 
 func (s *Service) about(ctx context.Context, c row) (subject, error) {
+	if strings.HasPrefix(c.Key, short) {
+		return s.aboutShort(ctx, c)
+	}
 	about := subject{happened: c.Title}
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Task}))
 	if err != nil {
@@ -237,10 +240,10 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 		if about, err = s.about(ctx, c); err != nil {
 			return err
 		}
-		shown := brief(c, about, more)
-		if s.NoRequests {
+		shown := s.brief(c, about, more)
+		if s.NoRequests && slices.ContainsFunc(shown.Options, startsWork) {
 			// Only leaving it is left: a request needs the commit of the server.
-			shown = brief(c, subject{happened: about.happened}, more)
+			shown = s.brief(c, subject{happened: about.happened}, more)
 			shown.Options = []*decisionv1.Option{{Key: dismiss, Label: "Not a problem"}}
 			shown.Summary = strings.TrimSuffix(shown.Summary, " "+propose.BoxWarning)
 		}
@@ -266,7 +269,7 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 }
 
 // brief says what is wrong in plain words, what it means, and what can be done.
-func brief(c row, about subject, more bool) *decisionv1.Brief {
+func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	tryAgain := &decisionv1.Option{Key: again, Label: "Try again"}
 	repair := &decisionv1.Option{Key: fix, Label: "Let Denden fix it"}
 	leave := &decisionv1.Option{Key: dismiss, Label: "Not a problem"}
@@ -278,7 +281,7 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 		b.Title, b.Summary = "A request gave nothing", "It ended without a result. I suggest letting Denden propose a repair."
 		if about.wish != "" {
 			b.Title = "Your request gave nothing"
-			b.Summary = "You asked: “" + short(about.wish, 200) + "”. It ended without a result. " +
+			b.Summary = "You asked: “" + cut(about.wish, 200) + "”. It ended without a result. " +
 				"Try again, or let Denden propose a repair if it would only fail the same way."
 			b.Options = []*decisionv1.Option{tryAgain, repair, leave}
 		}
@@ -301,11 +304,11 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Options = []*decisionv1.Option{leave}
 		}
 	}
-	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: short(about.happened, 4000)}}
+	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: cut(about.happened, 4000)}}
 	if about.wish != "" {
 		b.Sections = append(b.Sections, &decisionv1.Section{Heading: whatAsked, Text: about.wish})
 	}
-	if slices.ContainsFunc(b.Options, func(o *decisionv1.Option) bool { return o.Key != dismiss }) {
+	if slices.ContainsFunc(b.Options, startsWork) {
 		b.Summary += " " + propose.BoxWarning
 	}
 	if c.Task != "" {
@@ -315,24 +318,40 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 		b.Reply = "Open What happened and the work itself for all there is. I act only on a button; " +
 			"words you type beside one go with it."
 	}
+	// No task and nothing to start: the summary says it all.
+	if strings.HasPrefix(c.Key, short) {
+		b.Title, b.Sections = c.Title, nil
+		b.Summary = about.happened + " Work moves to the other plan where it can, and otherwise waits. " +
+			"To make it last, ask for less. The Stop page stops everything, not only this plan."
+		if s.StopPage != "" {
+			b.Links = []*decisionv1.Link{{Label: "Stop everything", Target: &decisionv1.Link_Url{Url: s.StopPage}}}
+		}
+		b.Options = []*decisionv1.Option{{Key: dismiss, Label: "Keep going"}}
+		if more {
+			b.Reply = "That is all there is. I act only on the button."
+		}
+	}
 	return b
 }
+
+// startsWork reports whether a button starts a request.
+func startsWork(o *decisionv1.Option) bool { return o.Key != dismiss }
 
 // plain takes the marks of Markdown out of a text that is shown as it is.
 func plain(text string) string {
 	return strings.NewReplacer("**", "", "`", "", "### ", "", "## ", "").Replace(text)
 }
 
-// short cuts a text to at most so many bytes, between characters.
-func short(text string, most int) string {
+// cut shortens a text to at most so many bytes, between characters.
+func cut(text string, most int) string {
 	if len(text) <= most {
 		return text
 	}
-	cut := most - len("…")
-	for !utf8.RuneStart(text[cut]) {
-		cut--
+	end := most - len("…")
+	for !utf8.RuneStart(text[end]) {
+		end--
 	}
-	return text[:cut] + "…"
+	return text[:end] + "…"
 }
 
 // name makes a fixed name of a text, in the letters of the keys of requests.

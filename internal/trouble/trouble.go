@@ -45,6 +45,8 @@ type Service struct {
 	NoRequests bool
 	// Commit is what the server was built from.
 	Commit string
+	// StopPage is the https address of the page that stops Den, or "" if Den has none.
+	StopPage string
 	// Settle is how long the service runs before it asks or cancels a card by itself.
 	Settle  time.Duration
 	started time.Time
@@ -109,7 +111,16 @@ func (s *Service) Look(ctx context.Context) error {
 	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return keep(ctx, tx, Release{s.Commit, s.started}.Released(Find(tasks, ended, now, stopped), tasks, now), unread, now)
+		// A plan runs out by its readings, also while Denden is stopped.
+		running, err := shortfalls(ctx, tx, now)
+		if err != nil {
+			return err
+		}
+		found := Release{s.Commit, s.started}.Released(Find(tasks, ended, now, stopped), tasks, now)
+		for _, r := range running {
+			found = append(found, r.Case)
+		}
+		return keep(ctx, tx, found, unread, now)
 	})
 	if err == nil && s.Ask != nil {
 		s.cards(ctx)
@@ -156,8 +167,8 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, now tim
 	// A case that was gone for long comes back anew. One that the last look saw was
 	// not gone, however long ago that look was.
 	if _, err := tx.Exec(ctx, `DELETE FROM troubles WHERE seen_at < $1 AND seen_at < (SELECT at FROM trouble_looks)
-		AND (card = '' OR handled <> '')`,
-		now.Add(-forgotten)); err != nil {
+		AND (card = '' OR handled <> '') AND (NOT starts_with(key, $2) OR found_at < $3)`,
+		now.Add(-forgotten), short, now.Add(-longestWindow)); err != nil {
 		return fmt.Errorf("forget old cases: %w", err)
 	}
 	// A case that cannot be checked is not one that went away.
