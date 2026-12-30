@@ -13,6 +13,7 @@ import (
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/judge"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
@@ -43,6 +44,9 @@ var mapWords = map[string]string{
 	review.ReadInvariant.Name:       "Reading the rule",
 	project.ReconcileDocuments.Name: "Reading the documents into Knowledge",
 	project.RecordHelp.Name:         "Recording who helped",
+	planning.ChooseNext.Name:        "Choosing what comes next",
+	planning.PickNext.Name:          "Picking the next piece",
+	planning.WordChange.Name:        "Wording the request",
 	propose.Propose.Name:            "Planning the proposal",
 	propose.GatherProject.Name:      "Reading the project",
 	propose.DraftProposal.Name:      "Drafting the proposal",

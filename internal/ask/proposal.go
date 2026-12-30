@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -92,24 +93,37 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 	}
 	if found == nil {
 		base, _, err := d.Hub.Branch(ctx, mainBranch)
-		args := []string{"change", "-key", id, "-cap", fmt.Sprint(decided.Proposal.StepCap)}
-		for _, path := range step.MayChange {
-			args = append(args, "-may-change", path)
-		}
 		if err == nil {
-			if _, err = d.run(ctx, &taskv1.Origin{Kind: "proposal"}, append(args, d.Hub.Repository+"@"+base, text)); hopeless(err) {
+			if err = d.change(ctx, &taskv1.Origin{Kind: "proposal"}, id, base, int(decided.Proposal.StepCap), step, text); hopeless(err) {
 				return "could not be started: " + err.Error(), false, nil
 			}
 		}
 		return "", false, err
 	}
-	end := &changev1.Developed{}
 	switch {
 	case !asksFor(found, wanted):
 		return "another request has this name", false, nil
 	case !task.Final(found.State):
 		return "", false, nil
-	case !returned(found, end) || end.GetPullRequest() == nil:
+	}
+	return d.became(ctx, found)
+}
+
+// change asks for a change to the project at a commit, as a person would.
+func (d Desk) change(ctx context.Context, origin *taskv1.Origin, id, base string, dollars int, step *proposalv1.Step, text string) error {
+	args := []string{"change", "-key", id, "-cap", strconv.Itoa(dollars)}
+	for _, path := range step.MayChange {
+		args = append(args, "-may-change", path)
+	}
+	_, err := d.run(ctx, origin, append(args, d.Hub.Repository+"@"+base, text))
+	return err
+}
+
+// became says what came of a request for a change that has ended, and nothing while its
+// pull request waits for a person.
+func (d Desk) became(ctx context.Context, ended *taskv1.Task) (how string, onMain bool, err error) {
+	end := &changev1.Developed{}
+	if !returned(ended, end) || end.GetPullRequest() == nil {
 		return "did not end with a pull request", false, nil
 	}
 	pull := end.GetPullRequest()

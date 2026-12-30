@@ -67,7 +67,8 @@ func every(ctx context.Context, c github.Client) []error {
 	_, base := c.MergeBase(ctx, "a", "b")
 	_, comments := c.Comments(ctx, time.Now())
 	_, say := c.Say(ctx, 1, "a")
-	return []error{branch, create, runs, jobs, log, open, pull, rules, made, one, base, comments, say}
+	_, pulls := c.OpenPulls(ctx)
+	return []error{branch, create, runs, jobs, log, open, pull, rules, made, one, base, comments, say, pulls}
 }
 
 func TestErrorsSayWhatFailedAndNeverTheToken(t *testing.T) {
@@ -217,5 +218,18 @@ func TestAnAppSaysWhichAccountItCommentsAs(t *testing.T) {
 	app.Key = &rsa.PrivateKey{PublicKey: rsa.PublicKey{N: big.NewInt(1), E: 3}, D: big.NewInt(1)}
 	if _, err := app.Login(t.Context()); err == nil {
 		t.Error("a broken key signed")
+	}
+}
+
+func TestAllOpenPullRequestsAreRead(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		size, number := map[string]int{"1": 100, "2": 1}[r.URL.Query().Get("page")], `{"number": 7}`
+		_, _ = w.Write([]byte("[" + strings.TrimSuffix(strings.Repeat(number+",", size), ",") + "]"))
+	}))
+	t.Cleanup(server.Close)
+	client := github.Client{HTTP: server.Client(), API: server.URL, Repository: githubtest.Name, Tokens: fixed{}}
+	pulls, err := client.OpenPulls(t.Context())
+	if err != nil || len(pulls) != 101 || pulls[100].Number != 7 {
+		t.Errorf("got %d pull requests, %v", len(pulls), err)
 	}
 }

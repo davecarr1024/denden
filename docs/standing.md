@@ -64,7 +64,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to a private repository, once I have [made that and added a key](hosting.md#keep-knowledge-off-the-machine) | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
-| 6. Planning | Proposals and their steps | The first piece: when nothing runs, Denden picks its own next work. It never picks what somebody is on, what a proposal or a decision waits for, guarded files, or anything while a plan is about to run out | See [the sketch of the planner](#sketch-of-the-planner) |
+| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), not switched on yet | Switching it on, with one change a day. It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
@@ -119,7 +119,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 
 | Piece | Who has it | Until |
 | --- | --- | --- |
-| Choosing the next work, row 6 | A session | Its first piece runs |
+| Choosing the next work, row 6, with #283 | A session | Its first piece runs |
 | Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
 | Repairs that Denden starts itself, among them a writer that touches the test harness or a file that its request does not name; and a check after each release that a change really works | A session, first piece in #280 | They run |
 | Looking at pictures of pages | A session | Codex has room again |
@@ -144,7 +144,6 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | #228, draft | The switch that lets a judge's yes land pages and documents. Not before the trial has ended, I was told, and Den is without open work |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
-| `claude/project-thread-dvjfaz` | The planner, for row 6. Written before #148, compiles, five of its tests failed, no review |
 | #8 | Mockups of the world, for reference. Never lands |
 | #147, #153, `draft/codex-integration` | Handovers of 29 and 30 December. Never land |
 | #151, `draft/codex-source`, `draft/codex-compact` | Replaced by #182 and #200. Can be closed |
@@ -547,27 +546,24 @@ None of them blocks anything. Each goes into the next change that touches its pl
 
 ## Sketch Of The Planner
 
-A design from 29 December, to be checked against [the proposal](v2.md#from-knowledge-to-work)
-before work goes on. None of it is a decision of mine.
+The [first slice](design.md#choosing-what-comes-next) picks one piece of the plan, words it and
+starts it. It waits for its setting, which allows one change a day until 5 January 2027 and then
+three. What follows, in this order. The first comes once the first slice has done real work on Den:
 
-- **Three small tasks:** a program gathers the record, a model picks the next piece, and a model
-  words the request. Either provider can do both of the last. The scheduler reads the plans, and
-  the planner does not.
-- **The record** is shared with retrospectives: how each request ended, its rounds, cost, failed
-  checks, findings, and pull request, and the open pull requests with their files. What I wrote with
-  a no is left out.
-- **The contract holds the limits,** and not only the prompt. The words that a pick rests on stand
-  in the roadmap or the proposal at that commit. After three failures in a row, or three on the same
-  words, only a question to me may follow. It makes at most one proposal of its own a day, and none
-  while one waits. No title comes twice. It leaves alone a protected file that an open pull request
-  changes. While three changes wait to land, no model is asked.
-- **Giving up** failed work is recorded with its reason, and later picks see it.
-- **The desk that starts work keeps no state.** A choice is named after the recorded facts, so the
-  same facts are weighed once a day at most, and a restart starts nothing twice. One piece runs at a
-  time, and a waiting proposal holds up nothing. Findings of reviews and upkeep go to the same desk.
-- **A setting switches it on.** The code lands and runs first, because older code refuses a setting
-  that it does not know. Before that, the roadmap marks what sessions are building. The planner
-  never starts what costs money, raises a limit, or needs my hands.
+1. **Denden learns from its own record.** A program finds what failed or was tried twice, what it
+   cost, what waited, and what needed a session. Each finding is a candidate for the same desk. What
+   the plan covers goes ahead, and a new feature becomes a [proposal](design.md#proposals) that I
+   answer, at most one a day and none while one waits. The usual rules hold, also in the
+   [days without a session](roadmap.md#days-without-a-session). I asked for that on 30 December.
+2. **Giving up** failed work is recorded with its reason, and later picks see it. A hard case is
+   put to me.
+3. **Overlap:** it leaves alone a file that an open pull request changes.
+4. **Findings** of reviews, upkeep, alerts and measurements go to the same desk.
+
+Known limits of the first slice: only the number for a day holds it back when several changes in a
+row fail, a change that waits for my answer keeps the next one from
+starting, and it starts work only while Den runs exactly what is on `main`. That has to change once
+a release no longer happens for [every change](roadmap.md#den-stays-reachable).
 
 ## Notes For The Next Retrospective
 

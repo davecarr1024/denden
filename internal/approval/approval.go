@@ -65,6 +65,11 @@ type Standards struct {
 		// land it. Without them a signed yes lands nothing.
 		Files []string `json:"files"`
 	} `json:"owner"`
+	// Planning says how much Denden may start by itself of what the plan has decided.
+	Planning struct {
+		// Daily is the most changes that it starts in 24 hours. Without it, it starts none.
+		Daily int `json:"daily"`
+	} `json:"planning"`
 	Policies []Policy `json:"approval"`
 }
 
@@ -83,7 +88,7 @@ func Parse(text string) (s Standards, valid bool) {
 	// A name that is there twice is refused too, because the later value would win.
 	err := json.Unmarshal([]byte(text), &s, json.RejectUnknownMembers(true))
 	return s, err == nil && (s.Landing.By == "denden" || s.Landing.By == "person") &&
-		(len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
+		s.Planning.Daily >= 0 && (len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
 		!slices.ContainsFunc(s.Owner.Keys, func(key []byte) bool { _, err := passkey.Key(key); return err != nil }) &&
 		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
 			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0
@@ -101,6 +106,15 @@ func Passkeys(text string) (origin string, keys [][]byte) {
 		origin, keys = s.Owner.Origin, s.Owner.Keys
 	}
 	return origin, keys
+}
+
+// Daily returns how many changes the project lets Denden start of its own accord in a day,
+// which is none if the text holds no valid standards.
+func Daily(text string) int {
+	if s, valid := Parse(text); valid {
+		return s.Planning.Daily
+	}
+	return 0
 }
 
 func isOrigin(text string) bool { return origin.MatchString(text) && !strings.HasSuffix(text, ":443") }
@@ -154,7 +168,7 @@ var floor = []struct {
 	{Need{Person, "it holds the rules of approval, or what enforces them"}, append(workspace.Guarded(),
 		".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/",
 		"internal/app/", "internal/cli/", "internal/contract/", "internal/decision/",
-		"internal/project/", "internal/propose/", "internal/review/",
+		"internal/planning/", "internal/project/", "internal/propose/", "internal/review/",
 	)},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
 		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",

@@ -24,6 +24,7 @@ const (
 	maxAnswer = 16 << 20 // bytes
 	// commentPage and commentPages bound how many comments are read.
 	commentPage, commentPages = 50, 6
+	pullPage                  = 100
 )
 
 // Client talks about one repository.
@@ -70,11 +71,17 @@ type Step struct {
 // Pull is a pull request.
 type Pull struct {
 	Number int    `json:"number"`
+	Title  string `json:"title"`
 	URL    string `json:"html_url"`
 	State  string `json:"state"`
 	Draft  bool   `json:"draft"`
 	Head   struct {
 		SHA string `json:"sha"`
+		// Repo is where its commits are. That is another one if somebody without rights
+		// here proposes it, and none if that was deleted.
+		Repo struct {
+			Name string `json:"full_name"`
+		} `json:"repo"`
 	} `json:"head"`
 	// Base is the branch that it proposes to change, and where that was when the pull
 	// request was last open.
@@ -257,6 +264,21 @@ func (c Client) OpenPull(ctx context.Context, branch, base string) (Pull, bool, 
 		return Pull{}, false, err
 	}
 	return pulls[0], true, nil
+}
+
+// OpenPulls returns the open pull requests, whoever made them, the latest first.
+func (c Client) OpenPulls(ctx context.Context) ([]Pull, error) {
+	var all []Pull
+	for page := 1; ; page++ {
+		var some []Pull
+		if err := c.call(ctx, http.MethodGet, fmt.Sprintf("/pulls?state=open&per_page=%d&page=%d", pullPage, page), nil, &some); err != nil {
+			return nil, err
+		}
+		all = append(all, some...)
+		if len(some) < pullPage {
+			return all, nil
+		}
+	}
 }
 
 // CreatePull opens a pull request.
