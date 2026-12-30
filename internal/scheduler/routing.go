@@ -20,6 +20,12 @@ func (s *Service) routed(contract, plan string) bool {
 	return plan != "" && len(plans) > 1 && slices.Contains(plans, plan)
 }
 
+// uninvited reports whether an offer is for work that only listed plans may do, by a plan
+// that is not listed. Other routed work also goes to a plan of the worker's own.
+func (s *Service) uninvited(o *taskv1.Offer) bool {
+	return slices.Contains(s.standIns, o.GetContract()) && !slices.Contains(s.routes[o.GetContract()], o.Quota)
+}
+
 // Workers poll twice per second while free. Coalesce repeated advertisements
 // and forget a busy or disconnected implementation after a few missed polls.
 func (s *Service) register(ctx context.Context, o *taskv1.Offer) error {
@@ -32,6 +38,19 @@ func (s *Service) register(ctx context.Context, o *taskv1.Offer) error {
 	return err
 }
 
+// standsIn reports which plan an offer for a stand-in contract takes the place of. The
+// first plan does such work itself.
+func (s *Service) standsIn(t *taskv1.Task, o *taskv1.Offer, now time.Time) (string, error) {
+	first := s.routes[o.Contract][0]
+	switch {
+	case o.Quota == first:
+		return "", nil
+	case !task.UsedUp(t, first, now):
+		return "", &task.Refusal{Kind: task.Conflict, Message: "nobody stands in for a plan that is not used up"}
+	}
+	return first, nil
+}
+
 // choose runs under the tree lock. Only a real poll from the selected
 // implementation can start work. A stale registration can delay a claim
 // briefly but can neither spend a reservation nor start a lease. It returns why
@@ -39,15 +58,6 @@ func (s *Service) register(ctx context.Context, o *taskv1.Offer) error {
 func (s *Service) choose(ctx context.Context, tx pgx.Tx, tree *task.Tree, c task.Claim, now time.Time) (string, error) {
 	o := c.Offer
 	t := tree.Task(c.Task)
-	if first := s.routes[o.Contract][0]; slices.Contains(s.standIns, o.Contract) {
-		switch {
-		case o.Quota == first:
-			return "", nil
-		case !task.UsedUp(t, first, now):
-			return "", &task.Refusal{Kind: task.Conflict, Message: "nobody stands in for a plan that is not used up"}
-		}
-		return o.Quota + " stood in, because " + first + " was used up", nil
-	}
 	rows, _ := tx.Query(ctx, `SELECT plan,implementation,version,cost FROM implementations
         WHERE contract=$1 AND contract_version=$2 AND seen_at > $3::timestamptz - interval '4 seconds'`, o.Contract, o.ContractVersion, now)
 	type entry struct {

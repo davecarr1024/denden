@@ -223,7 +223,7 @@ func TestASecondOpinionIsAskedForOnItsOwn(t *testing.T) {
 	}
 
 	// Whoever is available gets the very same question.
-	startWorker(t, s.server.Tasks, s.server, review.Available(second, "another-plan"))
+	startWorker(t, s.server.Tasks, s.server, review.Available(second, "claude-plan"))
 	got, err = run(s, "a", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{Material: material})
 	if err != nil || !proto.Equal(got, want) || <-second.questions != question {
 		t.Errorf("available findings = %v, %v, want %v after the same question", got, err, want)

@@ -129,7 +129,8 @@ go test -count=1 -tags integration -run 'TestPhoneEnrollmentWaitsForBothReviewsA
 The phone example tries both a first write and a repair. It changes workers
 after the refusal, repeats a finish whose reply was lost, and checks the
 resulting commit. Codex reviews it afresh. That is still the same provider.
-Landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
+After the first write Claude refuses the second opinion as well, and Codex stands in. After
+the repair landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
 a local repository, scripted answers and a stand-in for GitHub. They neither
 use a subscription nor resume the live phone request.
 

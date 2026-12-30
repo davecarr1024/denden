@@ -16,22 +16,22 @@ import (
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-// standingIn has Codex give the second opinion as well, after what became of an attempt by Claude.
-func standingIn(t *testing.T, contract string, claude *taskv1.Attempt) func(any) {
+// standingIn has Codex give the second opinion as well, after an attempt by Claude.
+func standingIn(t *testing.T, plan string) func(any) {
 	t.Helper()
 	change := func(one *taskv1.Task) {
 		if !strings.HasSuffix(one.GetId(), "/next/second") || len(one.Attempts) == 0 {
 			return
 		}
 		asked := &reviewv1.SecondOpinionRequest{}
-		if one.Contract == review.SecondOpinion.Name && contract == review.AvailableOpinion.Name {
+		if one.Contract == review.SecondOpinion.Name {
 			if err := one.CompleteInput.UnmarshalTo(asked); err != nil {
 				t.Error(err)
 			}
 			one.CompleteInput, _ = anypb.New(&reviewv1.AvailableOpinionRequest{Material: asked.Material})
-			one.Contract = contract
+			one.Contract = review.AvailableOpinion.Name
 		}
-		one.Attempts = []*taskv1.Attempt{claude, {Implementation: "codex/a", State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
+		one.Attempts = []*taskv1.Attempt{{Implementation: "claude-code/b"}, {Implementation: "codex/a", StandsInFor: plan, State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
 	}
 	return func(response any) {
 		switch got := response.(type) {
@@ -51,22 +51,17 @@ func TestAReviewStandsInOnlyForAnOrdinaryChangeAndAUsedUpPlan(t *testing.T) {
 		undiverse = "no reviews of this commit by two providers are recorded for the work that asks"
 		edit      = "echo b >> docs/a.md"
 	)
-	refused := &taskv1.Attempt{Implementation: "claude-code/b", QuotaLimited: true}
 	for name, test := range map[string]struct {
-		command, contract string
-		claude            *taskv1.Attempt
-		want              string
+		command, plan, want string
 	}{
-		"an ordinary change":          {edit, review.AvailableOpinion.Name, refused, ""},
-		"a protected file":            {edit + "; mkdir cmd; echo x > cmd/x", review.AvailableOpinion.Name, refused, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them; " + undiverse},
-		"a plan that was not used up": {edit, review.AvailableOpinion.Name, &taskv1.Attempt{Implementation: "claude-code/b"}, undiverse},
-		"its own plan was used up":    {edit, review.AvailableOpinion.Name, &taskv1.Attempt{Implementation: "codex/a", QuotaLimited: true}, undiverse},
-		"another kind of opinion":     {edit, review.SecondOpinion.Name, refused, undiverse},
+		"an ordinary change":          {edit, "claude-plan", ""},
+		"a protected file":            {edit + "; mkdir cmd; echo x > cmd/x", "claude-plan", "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them; " + undiverse},
+		"a plan that was not used up": {edit, "", undiverse},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			o, in := opened(t, ordinary, test.command)
-			got, err := o.land(in, func() { o.Tasks.Alter(standingIn(t, test.contract, test.claude)) })
+			got, err := o.land(in, func() { o.Tasks.Alter(standingIn(t, test.plan)) })
 			if err != nil || strings.Join(got.Reasons, "; ") != test.want || (got.Commit != "") != (test.want == "") {
 				t.Errorf("got %v, %v, want %q", got, err, test.want)
 			}
@@ -84,7 +79,7 @@ func TestAPullRequestSaysWhoStoodIn(t *testing.T) {
 	}
 	o.hub.Finish(head.Branch, "success")
 	o.round("round", head.Repository.Commit, func(p *work.Plan) {
-		o.Tasks.Alter(standingIn(t, review.AvailableOpinion.Name, &taskv1.Attempt{Implementation: "claude-code/b", QuotaLimited: true}))
+		o.Tasks.Alter(standingIn(t, "claude-plan"))
 		if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
 			Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED},
 			Review: "round/next/review", SecondOpinion: "round/next/second",
@@ -93,7 +88,7 @@ func TestAPullRequestSaysWhoStoodIn(t *testing.T) {
 		}
 	})
 	_, bodies := o.hub.Pulls()
-	const want = "The next one stood in for claude-code, whose plan was used up. That is allowed because a rule may approve this change.\n\ncodex, in task round/next/second, found"
+	const want = "The next one stood in for claude-plan, which was used up. That counts only for a change that a rule may approve.\n\ncodex, in task round/next/second, found"
 	if !strings.Contains(bodies[2], want) || !strings.Contains(bodies[2], "codex, in task round/next/review, found") {
 		t.Errorf("the pull request says %q", bodies[2])
 	}

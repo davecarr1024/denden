@@ -421,8 +421,9 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   An old unclassified wait keeps its deadline. Each attempt keeps its own
   reservation and usage. No new login or paid API is used.
 - A provider still checks its own limits before spending. A checked patch
-  written by Codex still needs the separate Claude review under the
-  [landing rules](#landing-ordinary-changes).
+  written by Codex still needs both reviews under the
+  [landing rules](#landing-ordinary-changes), where
+  [Codex may stand in for Claude](#a-second-opinion-while-a-plan-is-used-up) on an ordinary one.
 
 ## Preparing Material
 
@@ -801,12 +802,13 @@ by the provider of the first may stand in, and only then:
   its list, which is Claude's. Another plan gets it only after an attempt on this very task
   that Claude's provider refused for its quota, and only until that attempt may be repeated.
   A worker that is not there, a login that fails, or an unclear message are no such refusal.
-  The history then says who stood in for whom.
+  The scheduler then writes on the attempt for whom it stood in. A plan that is not on the
+  list gets no such task at all, and Claude never stands in for Codex.
 - **It is a fresh judgment.** Whoever stands in gets the same question and material as the
   other provider would, and nothing of what the first review found.
 
-`LandChange` believes none of this. It assesses the change again and looks for the refusal in
-the record of the task. The pull request names both reviews and says which one stood in. With
+`LandChange` believes none of this. It assesses the change again and looks up what the
+scheduler wrote on the attempt. The pull request names both reviews and says which one stood in. With
 `DENDEN_ROUTE_WRITES` off nobody stands in. The writer may be of the same provider too, so such
 a change can land without another provider having seen it. Nothing stands in for the first
 review, which waits for its own provider.

@@ -8,7 +8,6 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"google.golang.org/protobuf/types/known/durationpb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/scheduler"
@@ -185,16 +184,16 @@ func TestAnotherPlanStandsInOnlyWhileTheFirstIsUsedUp(t *testing.T) {
 	s.finish(s.registered("b", other), note("read"))
 	s.expectNote("b", "read")
 	attempts := s.get("b").Attempts
-	if len(attempts) != 2 || !attempts[0].QuotaLimited || attempts[1].QuotaLimited || attempts[1].Quota != other.Quota {
+	if len(attempts) != 2 || !attempts[0].QuotaLimited || attempts[1].QuotaLimited || attempts[1].Quota != other.Quota ||
+		attempts[0].StandsInFor != "" || attempts[1].StandsInFor != first.Quota {
 		t.Errorf("attempts %v", attempts)
 	}
 
-	// Once the window has opened again, the first plan is asked.
+	// A plan that nobody listed is no stand-in, however it offers itself.
 	s.submit("c", tt.Study("third").Cap(2000))
-	short := quotaPause()
-	short.GetPostpone().Delay = durationpb.New(time.Millisecond)
-	s.finish(s.registered("c", first), short)
-	time.Sleep(5 * time.Millisecond)
-	s.registered("", other)
-	s.registered("c", first)
+	stranger := writer("another-plan")
+	s.registered("", stranger, stranger)
+	s.finish(s.registered("c", first), quotaPause())
+	s.registered("", stranger, stranger)
+	s.registered("c", other)
 }

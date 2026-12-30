@@ -248,11 +248,11 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	contracts, versions := []string{}, []int32{}
 	texts := []string{req.Msg.Worker}
 	offers := slices.DeleteFunc(slices.Clone(req.Msg.Offers), func(o *taskv1.Offer) bool {
-		return len(s.routes[o.GetContract()]) > 0 && slices.Contains(s.disabled, o.Quota)
+		return len(s.routes[o.GetContract()]) > 0 && slices.Contains(s.disabled, o.Quota) || s.uninvited(o)
 	})
 	ordinary := len(offers)
 	for _, offer := range req.Msg.Registrations {
-		if plans := s.routes[offer.GetContract()]; len(plans) > 0 && !slices.Contains(s.disabled, offer.Quota) {
+		if plans := s.routes[offer.GetContract()]; len(plans) > 0 && !slices.Contains(s.disabled, offer.Quota) && !s.uninvited(offer) {
 			offers = append(offers, offer)
 		}
 	}
@@ -315,7 +315,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	// Only an idle worker advertises capacity. A busy reviewer must not
 	// repeatedly win work it cannot take.
 	for i, offer := range offers {
-		if routed[i] {
+		if routed[i] && !slices.Contains(s.standIns, offer.Contract) { // Those compare no offers.
 			if err := s.register(ctx, offer); err != nil {
 				return nil, rpcerr.Storage(ctx, s.log, "register implementation", err)
 			}
