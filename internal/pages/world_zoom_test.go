@@ -236,16 +236,16 @@ func TestTheWorldGoesBackToTheWholeMap(t *testing.T) {
 	_, w, _, _ := phone(t)
 	w.do(`tap(` + blank + `);`)
 	w.Wait(closerMap)
-	w.staysCloser(20000)
+	w.staysCloser(110000)
 	browser.Eval[any](w.Tab, `pass(11000)`)
 	w.Wait(wholeMap)
 
-	// Not while the inspector is open. Escape goes back all the same.
+	// Not while something is selected. Escape goes back all the same.
 	w.do(`tap(` + blank + `);`)
 	w.Wait(closerMap)
 	w.do(`tap(middle('[data-task="plan/part"] .shape'));`)
 	w.inspects("plan/part")
-	w.staysCloser(31000)
+	w.staysCloser(121000)
 	w.Press("\u001b")
 	w.Wait(wholeMap)
 
