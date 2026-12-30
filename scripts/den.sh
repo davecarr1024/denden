@@ -618,6 +618,7 @@ swap() {
   quietly home stop worker && quietly home stop server && goes_on "$1" || exit 1
   # What there was to go back to is older than what Den held just now.
   rm -f "$dir/back" "$dir/after"
+  home_commit="$1"
   # Den counts as changed only once the new server answers, so that a run that is cut
   # off leaves the version before.
   if ! open_server; then
