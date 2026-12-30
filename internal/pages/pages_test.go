@@ -164,12 +164,12 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 			t.Errorf("%s = %d %v, want 200 and nosniff", path, answer.Code, answer.Header())
 		}
 	}
-	// Only the pages with a form may send one. Their policy does not depend on the method.
-	for path, want := range map[string]string{"/": "form-action 'none'", "/decision?id=open": "form-action 'self'", "/for-you": "form-action 'self'"} {
+	// Every page may send its forms only here. The policy does not depend on the method.
+	for _, path := range []string{"/", "/decision?id=open", "/for-you", "/world", "/task?id=open"} {
 		answer := httptest.NewRecorder()
 		pages.Handler(around(&flaky{}), "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, path, nil))
-		if !strings.Contains(answer.Header().Get("Content-Security-Policy"), want) {
-			t.Errorf("%s does not have the policy %s", path, want)
+		if !strings.Contains(answer.Header().Get("Content-Security-Policy"), "form-action 'self';") {
+			t.Errorf("%s does not keep its forms here", path)
 		}
 	}
 	answer := httptest.NewRecorder()

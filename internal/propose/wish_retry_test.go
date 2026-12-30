@@ -54,7 +54,7 @@ func TestWishRetryChecksTheEarlierTask(t *testing.T) {
 	if status, _, said := send(t, handler, "same-origin", form); status != http.StatusServiceUnavailable || !strings.Contains(said, "Reload this page") {
 		t.Fatalf("unconfirmed wish gave %d: %s", status, said)
 	}
-	if status, to, said := send(t, handler, "same-origin", form); status != http.StatusSeeOther || to != "/for-you" {
+	if status, to, said := send(t, handler, "same-origin", form); status != http.StatusSeeOther || to != "/for-you?sent="+key {
 		t.Fatalf("same form after recovery gave %d to %q: %s", status, to, said)
 	}
 
