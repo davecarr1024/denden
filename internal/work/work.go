@@ -95,6 +95,20 @@ func childKey(owner, id string) (string, error) {
 	return key, nil
 }
 
+// Submitted returns the child of a running task with this key, if an earlier
+// attempt submitted it.
+func Submitted[Out proto.Message](ctx context.Context, t *Task, key string) (Handle[Out], bool, error) {
+	id := t.ID + "/" + key
+	_, err := t.worker.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
+	if connect.CodeOf(err) == connect.CodeNotFound {
+		return Handle[Out]{}, false, nil
+	}
+	if err != nil {
+		return Handle[Out]{}, false, fmt.Errorf("look up %s: %w", key, err)
+	}
+	return Handle[Out]{ID: id}, true, nil
+}
+
 // Await waits for a task to end and returns its value. If the task failed or
 // was cancelled, the error is a *Failure.
 func Await[Out proto.Message](ctx context.Context, by Submitter, h Handle[Out]) (Out, error) {

@@ -19,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
@@ -858,6 +859,15 @@ func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 	if _, err := broken.tryClaim("worker", costing(study, 1)); connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("claim = %v, want unavailable", err)
 	}
+	// Nor is the task given up while the claim of another offer for it failed so.
+	broken = serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
+	if _, err := broken.tryClaim("worker", costing(study, 1), offer(study)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
+	}
+	if tried := broken.logs.Find("storage failed", servertest.Fields{"action": "give up"}); len(tried) != 0 {
+		t.Errorf("it was given up all the same: %v", tried)
+	}
+
 	left.claim("", costing(study, 1))
 	left.expectState("job", tt.Failed)
 }

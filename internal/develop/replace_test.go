@@ -51,3 +51,34 @@ func TestAPieceThatIsNotThereJustOnceChangesNothing(t *testing.T) {
 		})
 	}
 }
+
+func TestAPieceWithoutItsNewTextIsRefused(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "one\ntwo\n"})
+	for name, list := range map[string]string{"missing": `[{"old":"two\n"}]`, "null": `[{"old":"two\n","new":null}]`} {
+		t.Run(name, func(t *testing.T) {
+			req := namedRequest(hub.Base)
+			req.Repository.Name = githubtest.Name
+			w := develop.Writer{Answerer: &answerer{answer: pieces(list)}, LocalRepositories: hub.Repositories}
+			_, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req})
+			if err == nil || !strings.Contains(err.Error(), "not a list of new files") {
+				t.Errorf("error = %v", err)
+			}
+		})
+	}
+}
+
+// What an answer and a patch may take is limited, not how long the file is.
+func TestASmallPieceOfALongFileIsReplaced(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("a line of a long file\n", 20_000)
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "one\n" + long})
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	more := strings.Repeat("b", 100<<10)
+	w := develop.Writer{Answerer: &answerer{answer: pieces(`[{"old":"one\n","new":"` + more + `\n"}]`)}, LocalRepositories: hub.Repositories}
+
+	if _, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req}); err != nil {
+		t.Fatal(err)
+	}
+}

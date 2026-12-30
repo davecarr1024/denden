@@ -91,7 +91,7 @@ The patch that results is judged as any other.
 
 A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
 off to a second write that is shown them as well and cannot ask again, under the same cap.
-Files that are not there, or would not fit, defer the attempt as before. A repair cannot
+Files that are not there, would not fit, or are among the guides, defer the attempt as before. A repair cannot
 ask.
 
 A worker writes the contents as data and judges
