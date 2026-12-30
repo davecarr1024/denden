@@ -38,6 +38,9 @@ func TestWhatWaitsForAPersonStandsAboveTheMap(t *testing.T) {
 	w := watch(t, s.URL+"/world")
 	for _, size := range [][2]int64{{390, 844}, {1440, 900}} {
 		w.Resize(size[0], size[1])
+		// The map is arranged for this window only some time after it was resized.
+		// Until then the old one rests, and a click could meet a shape that glides.
+		w.Wait(`document.querySelector(".canvas").clientWidth > innerWidth / 2 && document.querySelector(".canvas").clientWidth < innerWidth`)
 		w.Wait(`document.querySelectorAll("#waits li a").length === 3 && document.querySelectorAll(".point.placed.asks").length === 5 && ` + rested)
 		// It is before all else, and is seen without scrolling.
 		w.Wait(`document.querySelector(".world").firstElementChild.id === "waits" && scrollY === 0 &&
