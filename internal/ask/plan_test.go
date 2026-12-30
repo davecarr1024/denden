@@ -55,14 +55,15 @@ func plan(t *testing.T, daily int) *planner {
 	return p
 }
 
-// chooses has a worker make these choices one after another, and then find nothing. A
+// chooses has a worker make these choices one after another, and then find nothing, as it
+// does where a title is empty. A
 // change of which end makes nothing goes on for good.
 func (p *planner) chooses(end func(text string) *changev1.Developed, titles ...string) {
 	p.work(work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		p.asked = append(p.asked, in)
-		if n := len(p.asked); n <= len(titles) {
+		if n := len(p.asked); n <= len(titles) && titles[n-1] != "" {
 			return work.Return(&planningv1.Choice{
 				Pick:   &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "It rings.", Path: "docs/roadmap.md", Words: "It rings when asked."}},
 				Change: &proposalv1.Step{Title: titles[n-1], Text: "Do it.", MayChange: []string{"internal/a_test.go"}},
@@ -223,6 +224,25 @@ func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
 		stop()
 		p.later(time.Hour)
 	}
+}
+
+func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "", "", "Ring")
+	for n := range 4 {
+		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
+		stop := p.plans(p.hub.Base)
+		p.chosen(n + 1)
+		if n == 3 {
+			p.changes(1)
+		}
+		stop()
+		p.later(time.Hour)
+	}
+	p.hub.Commit("docs/a.md", "c\n")
+	p.plans(p.hub.Base)
+	p.chosen(4)
 }
 
 func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
