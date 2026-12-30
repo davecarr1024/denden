@@ -202,6 +202,9 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 		return s.aboutShort(ctx, c)
 	}
 	about := subject{happened: c.Title}
+	if c.Task == "" {
+		return about, nil // It is not about any work.
+	}
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Task}))
 	if err != nil {
 		return subject{}, err
@@ -308,6 +311,10 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Title, b.Summary = "A sign-in no longer works", "Only you can renew it, on the server."
 			b.Options = []*decisionv1.Option{leave}
 		}
+	}
+	if strings.HasPrefix(c.Key, back) {
+		b.Title, b.Summary = c.Title, "It did not start, or one of its pages did not load, so Den stays on the version "+
+			"before, and does not try it again. I suggest letting Denden propose a repair."
 	}
 	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: cut(about.happened, 4000)}}
 	if about.wish != "" {

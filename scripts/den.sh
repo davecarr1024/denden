@@ -159,6 +159,7 @@ home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
     DENDEN_HEARTBEAT_URL="$heartbeat_url" DENDEN_PEOPLE="$people" \
+    DENDEN_WENT_BACK="$(cat "$dir/went-back" 2>/dev/null)" \
     DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
     DENDEN_WRITER_SECRET="$writer_secret" DENDEN_REVIEWER_SECRET="$reviewer_secret" \
     DENDEN_PUBLISHER_SECRET="$publisher_secret" \
@@ -372,8 +373,31 @@ prepare() {
   if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
   prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
   quietly copy up --detach --no-build --wait server || { say "the server does not start"; return 1; }
+  if [ -n "$looking" ]; then
+    # Without a port here it is not the pages that are wrong, and the switch will tell.
+    local address
+    address="$(copy port server 8081 2>/dev/null)" || address=""
+    [[ $address != 127.0.0.1:[1-9]* ]] || pages_load "http://$address" || { gave_up "$1"; return 42; }
+  fi
   quietly copy down --volumes
 }
+
+# loads URL prints the first of Den's main pages there that cannot be shown. A page
+# that a version does not have does not count.
+loads() {
+  local page code
+  for page in overview for-you tasks execution knowledge trouble stop; do
+    code="$(curl -s --noproxy localhost,127.0.0.1 --max-time 30 --output /dev/null --write-out '%{http_code}' "$1/$page")" || true
+    case "$code" in 2?? | 3?? | 404) ;; *) echo "/$page"; return 1 ;; esac
+  done
+}
+# pages_load URL asks twice, so that one slow answer does not count against a version.
+pages_load() {
+  local page
+  loads "$1" >/dev/null || { sleep 5; page="$(loads "$1")" || { say "its page $page does not load"; return 1; }; }
+}
+# gave_up COMMIT notes that a version was not kept, so that Den tells its owner.
+gave_up() { write went-back "${1:0:12}" || say "Den cannot say that it went back"; }
 
 # answers tells whether people reach Den now.
 answers() { quietly curl -fsS --noproxy localhost --max-time 5 "http://localhost:$port/readyz"; }
@@ -467,6 +491,7 @@ recover() {
 
 # mark NAME notes how long the part of an upgrade that has just ended took, for
 # scripts/host.sh to say with the deployment. Numbers alone, because it is published.
+looking="" # Set when a new version's pages are to be looked at on the copy.
 since=0
 mark() {
   echo "$1 $((SECONDS - since))s" >>"$dir/times" || true
@@ -493,6 +518,9 @@ retire() {
 # by default is what it holds now. Without a Den, that is nothing.
 replace() {
   local backup="${2:-}" stored="" found=0 users others
+  # A restore must not depend on how its pages look.
+  looking=""
+  [ -n "$backup" ] || looking=1
   old_volume="$home_volume"
   # An earlier run may have been cut short.
   retire || say "a volume that is no longer needed is left"
@@ -532,7 +560,7 @@ replace() {
   fi
   mark backup
   say "trying ${1:0:12} on a copy"
-  prepare "$1" "${backup:-$stored}" || exit 1
+  prepare "$1" "${backup:-$stored}" || exit $?
   mark drill
 
   if [ "$found" = 0 ]; then
@@ -605,7 +633,8 @@ swap() {
   say "backed up to $stored"
   mark backup
   say "trying ${1:0:12} on a copy, while Den goes on"
-  prepare "$1" "$stored" && discard_copy || exit 1
+  looking=1
+  prepare "$1" "$stored" && discard_copy || exit $?
   mark drill
   # What was asked meanwhile is in Den, and not in the copy. Asked first while Den is
   # up, a refusal mostly costs nothing.
@@ -621,7 +650,8 @@ swap() {
   home_commit="$1"
   # Den counts as changed only once the new server answers, so that a run that is cut
   # off leaves the version before.
-  if ! open_server; then
+  if ! open_server || ! pages_load "http://localhost:$port"; then
+    gave_up "$1"
     say "Den does not start as ${1:0:12}, so it goes back to ${previous:0:12}, with the same data"
     home_commit="$previous"
     trap - EXIT INT TERM HUP
@@ -659,6 +689,7 @@ start() {
           # Under the same lock as the check, so nothing is accepted in between.
           go_back=""
           say "going back to $backup"
+          gave_up "$home_commit"
           restore "$backup"
           exit 42
         fi
@@ -720,6 +751,7 @@ up() {
     git merge-base --is-ancestor "$home_commit" "$commit" ||
       fail "${commit:0:12} does not follow ${home_commit:0:12}, which Den runs. To start Den as it is: scripts/den.sh up $home_commit. To go back: scripts/den.sh restore BACKUP"
     need_volume
+    rm -f "$dir/went-back"
     # A Den that does not work now is nothing to go back to.
     if keeps_data "$commit" && answers 2>/dev/null; then swap "$commit"; else replace "$commit"; fi
   else

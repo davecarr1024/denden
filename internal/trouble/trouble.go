@@ -45,6 +45,8 @@ type Service struct {
 	NoRequests bool
 	// Commit is what the server was built from.
 	Commit string
+	// WentBack is the commit of a version that was tried and not kept, if one was.
+	WentBack string
 	// StopPage is the https address of the page that stops Den, or "" if Den has none.
 	StopPage string
 	// Settle is how long the service runs before it asks or cancels a card by itself.
@@ -117,6 +119,10 @@ func (s *Service) Look(ctx context.Context) error {
 			return err
 		}
 		found := Release{s.Commit, s.started}.Released(Find(tasks, ended, now, stopped), tasks, now)
+		if s.WentBack != "" {
+			found = append(found, Case{Key: back + s.WentBack, Phone: true,
+				Title: "The release of " + s.WentBack + " was not kept"})
+		}
 		for _, r := range running {
 			found = append(found, r.Case)
 		}

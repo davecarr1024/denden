@@ -533,6 +533,21 @@ PATH="${PATH#*:}" exec docker "$@"
 	h.refused("goes back to", "up", broken)
 	h.expectVersion(old)
 
+	// So does one whose pages fail, on the copy or once it has taken over.
+	for where, url := range map[string]string{
+		"on the copy": "*//127.0.0.1:*/trouble", "in place": `*"//localhost:$DENDEN_HOME_PORT/trouble"`,
+	} {
+		bad := change("pages fail " + where)
+		h.stub("curl", `case "$*" in `+url+`) printf 503; exit 0 ;; esac
+PATH="${PATH#*:}" exec curl "$@"
+`)
+		h.refused("its page /trouble does not load", "up", bad)
+		h.expectVersion(old)
+		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, "DENDEN_WENT_BACK="+bad[:12]) {
+			h.t.Errorf("Den is not told what it did not keep %s: %s", where, env)
+		}
+	}
+
 	// Work that the version cannot do, and that comes after the trial and the first
 	// look, is still seen before it takes over.
 	late := change("late")

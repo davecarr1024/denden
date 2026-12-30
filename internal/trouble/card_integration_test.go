@@ -665,3 +665,14 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestAReleaseThatWasNotKeptGetsACard(t *testing.T) {
+	d := newDen(t)
+	d.look() // The very first look tells nothing.
+	d.s.WentBack = "abcdef012345"
+	d.look()
+	_, brief := d.card()
+	if !strings.Contains(brief.Title, "abcdef012345 was not kept") {
+		t.Error(brief.Title)
+	}
+}
