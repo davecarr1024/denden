@@ -7,7 +7,14 @@
 const interval = 2000;
 const patience = 5000;
 const main = document.querySelector("main");
-let shown = main.innerHTML;
+// What fades says its age, which changes from reading to reading. Pages are
+// compared without ages, so that a new age alone draws nothing anew.
+function ageless(content) {
+  const copy = content.cloneNode(true);
+  for (const node of copy.querySelectorAll("[data-age]")) node.removeAttribute("data-age");
+  return copy.innerHTML;
+}
+let shown = ageless(main);
 // When the facts on the page were asked for. performance.timeOrigin would be wrong
 // after the computer slept.
 let current = Date.now() - performance.now();
@@ -45,7 +52,8 @@ function replace(html) {
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
   document.dispatchEvent(new Event("pagereplace"));
-  main.innerHTML = shown = html;
+  main.innerHTML = html;
+  shown = ageless(main); // Before the scripts add to it.
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;
@@ -163,8 +171,16 @@ main.addEventListener("submit", async (event) => {
   check.hidden = false;
 });
 
+// Gives what is on the page the ages that the same things have in a new reading.
+function renew(content) {
+  const read = content.querySelectorAll("[data-age]");
+  main.querySelectorAll("[data-age]").forEach((node, i) => node.dataset.age = read[i].dataset.age);
+  document.dispatchEvent(new Event("aged"));
+}
+
 function display(next, asked, confirmed = false, stale = false) {
-  const html = next.querySelector("main").innerHTML;
+  const content = next.querySelector("main");
+  const html = ageless(content);
   const read = next.getElementById("read").innerHTML;
   forgetDecided(next); // Also when the draft keeps the old page in view.
   // The form of a wish is outside main. A page without it, such as one that said
@@ -175,8 +191,10 @@ function display(next, asked, confirmed = false, stale = false) {
     old(true);
   } else {
     if (html !== shown) {
-      replace(html);
+      replace(content.innerHTML);
       restore();
+    } else {
+      renew(content);
     }
     document.title = next.title;
     document.getElementById("read").innerHTML = read;

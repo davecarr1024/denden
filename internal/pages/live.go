@@ -1,8 +1,11 @@
 package pages
 
 import (
+	"context"
 	"strconv"
 	"time"
+
+	"connectrpc.com/connect"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/task"
@@ -28,6 +31,31 @@ func (r *request) keepLive() {
 		}
 		r.Live = r.Live || n.Visible
 	}
+}
+
+// timeFailures finds when the tasks of a request that failed for want of budget
+// did so. One that is given up because its cap is used up has no attempt that
+// ended then, so only the history says. It is read only if there is such a task.
+func (p pages) timeFailures(ctx context.Context, r *request) error {
+	failed := map[string]*node{}
+	for _, n := range r.All {
+		if n.State == taskv1.State_STATE_FAILED && n.Outcome.GetFailure().GetReason() == taskv1.Reason_REASON_BUDGET_EXHAUSTED {
+			failed[n.Id] = n
+		}
+	}
+	if len(failed) == 0 {
+		return nil
+	}
+	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: r.ID}))
+	if err != nil {
+		return err
+	}
+	for _, change := range history.Msg.Transitions {
+		if n := failed[change.Task]; n != nil && change.To == taskv1.State_STATE_FAILED {
+			n.FailedAt = change.At.AsTime()
+		}
+	}
+	return nil
 }
 
 // ends returns when each task of a request that is in a final state finished, as
@@ -56,6 +84,8 @@ func (r *request) ends() func(id string) time.Time {
 			if last.GetState() == taskv1.AttemptState_ATTEMPT_STATE_CANCELLED && last.EndedAt != nil {
 				at = last.EndedAt.AsTime()
 			}
+		case !n.FailedAt.IsZero():
+			at = n.FailedAt
 		case n.HandedOffTo != "":
 			at = end(n.HandedOffTo)
 		case last != nil:

@@ -163,6 +163,9 @@ type node struct {
 	// finished, if it has. Only the map asks for them.
 	Visible bool
 	Age     string
+	// FailedAt is when the history says that it failed for want of budget, if
+	// the map has asked.
+	FailedAt time.Time
 }
 
 // request is a root task with everything below it.
@@ -309,17 +312,25 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	}
 	for i := range content.Regions {
 		region := &content.Regions[i]
+		if err := p.timeFailures(ctx, region); err != nil {
+			return page{}, err
+		}
 		region.keepLive()
 		region.findKnown()
 		content.add(region.counts)
 		content.Live = content.Live || region.Live
 	}
-	// Only so many ended requests are read. If the list is full, and its last one
-	// ended within the window, there may be more that did.
+	// Only so many ended requests are read. If the list is full, there may be
+	// more that ended within the window. Those not read changed before any that
+	// was, so the last one that has a time of its finish says how far back the
+	// list reaches. One cancelled while it waited never gets such a time.
 	if len(shown.Done) == recentRequests {
-		last := shown.Done[recentRequests-1]
-		at := last.ends()(last.ID)
-		content.Incomplete = at.IsZero() || last.ReadAt.Sub(at) < liveFor
+		for _, last := range slices.Backward(shown.Done) {
+			if at := last.ends()(last.ID); !at.IsZero() {
+				content.Incomplete = last.ReadAt.Sub(at) < liveFor
+				break
+			}
+		}
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"

@@ -30,14 +30,16 @@ Whatever glows or moves on them stands for something recorded.
   a question that waits for a person, and for less than 60 seconds after it finished, by the
   database's clock. A finished shape fades with age. A wait, an expired lease or a handoff is
   no finish. A finish with no recorded time of its own, such as of a task that handed off,
-  takes that of what ended it. A task that never ran ended when it was submitted, or when
+  takes that of what ended it. A task that failed for want of budget takes it from its
+  request's history, which is then read too. A task that never ran ended when it was submitted, or when
   what it waited for did, and one cancelled while it waited leaves without fading.
   Each request with a shown task is a region, and each such task in it a shape that differs
   for each sign. Lines join only what is shown.
   *Nothing running* is said only by a fresh and complete reading with no task to show. Until
   the script has judged the reading the page says that it is loading, and old facts say that
   they are old. Only the ten requests that ended last are read, so if the last of those ten
-  finished within 60 seconds the map says that it may be incomplete.
+  that has a time of its finish finished within 60 seconds, the map says that it may be
+  incomplete.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
   the request's shown tasks name, in the order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.
