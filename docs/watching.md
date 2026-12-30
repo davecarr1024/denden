@@ -227,6 +227,27 @@ name a task, as in `/world?id=…`.
 
 What keeps the pages safe is [in the design](design.md#watching).
 
+<a name="how-it-went"></a>
+## How It Went
+
+The page of a request, which is a task that no other task asked for, says right below its
+state how it went. There is one line for each step that did something, oldest first, and
+each leads to its task:
+
+- what it did, in the words of the world view, and the models that answered, or else the
+  worker;
+- how many tries it needed, if more than one, and how long they took;
+- how long it waited and for what, for each sort of wait that added up to more than a
+  minute: other tasks, a worker, a time or something outside such as GitHub's check, a plan
+  or money, or a person. Looking again at the same thing is waiting, not another try;
+- for a question, what was answered and by whom, if that is recorded;
+- that it failed or was cancelled, and why in a word.
+
+What still goes on is said in whole minutes. Steps that only plan or hand on are left out,
+and one line says how many. What is not recorded is left out too, and a reader who sees no
+texts sees none here. **What happened,** with every change of state, is folded below. The
+page of any other task has no such section.
+
 ## Watching From A Session
 
 A development session can follow the requests of Den from a terminal, and
