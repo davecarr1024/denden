@@ -2,6 +2,7 @@ package pages
 
 import (
 	"cmp"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +19,13 @@ type improvement struct {
 	// Den does not record whether the person did.
 	Landed bool
 	at     time.Time
+	// submitted is when the first of its requests was. Bound is the latest time
+	// at which Denden can have landed it, or zero if there is none.
+	submitted, bound time.Time
+	// attempts are those of all its requests, each once. Unread says that a tree
+	// of one of them was not read.
+	attempts map[string]*taskv1.Attempt
+	unread   bool
 }
 
 type improvedDay struct {
@@ -34,19 +42,43 @@ type improvements struct {
 func improvedBy(rows []changeRow) improvements {
 	var found []*improvement
 	pulls := map[int32]*improvement{}
+	// The rows are in the order in which they changed last, so one that was not
+	// measured ended no later than any that was.
+	var oldest time.Time
+	for _, row := range rows {
+		if !row.ended.IsZero() && (oldest.IsZero() || row.ended.Before(oldest)) {
+			oldest = row.ended
+		}
+	}
 	for _, row := range rows {
 		n := row.Pull.GetNumber()
 		if n <= 0 || !strings.EqualFold(row.repository, project.Repository) {
 			continue
 		}
 		one := improvement{ID: row.Task.Id, Result: cmp.Or(row.title, row.Asked), Landed: row.Landed != "", at: row.landedAt}
+		one.submitted, one.unread = row.Task.GetSubmittedAt().AsTime(), !row.measured
+		one.attempts = map[string]*taskv1.Attempt{}
+		maps.Copy(one.attempts, row.attempts)
+		if one.Landed {
+			one.bound = oldest
+			if row.measured {
+				one.bound = row.ended
+			}
+		}
 		first := pulls[n]
 		if first == nil {
 			pulls[n], found = &one, append(found, &one)
 			continue
 		}
+		maps.Copy(one.attempts, first.attempts)
+		one.unread = one.unread || first.unread
+		if first.submitted.Before(one.submitted) {
+			one.submitted = first.submitted
+		}
 		if one.Landed && !first.Landed || !one.at.IsZero() && (first.at.IsZero() || one.at.Before(first.at)) {
 			*first = one
+		} else {
+			first.attempts, first.unread, first.submitted = one.attempts, one.unread, one.submitted
 		}
 	}
 	slices.SortStableFunc(found, func(a, b *improvement) int { return b.at.Compare(a.at) })

@@ -60,11 +60,17 @@ type changeRow struct {
 	// title and landedAt are read only of the requests that ended last.
 	title    string
 	landedAt time.Time
+	// measured says that the tree and history were read, which give the time of
+	// the end and the attempts, keyed by task and number.
+	measured bool
+	ended    time.Time
+	attempts map[string]*taskv1.Attempt
 }
 
 type changeTable struct {
 	Goals    goalReading
 	Improved improvements
+	Weeks    []weekly
 	Rows     []changeRow
 	More     bool
 }
@@ -98,6 +104,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	}
 	content.Goals = p.goals(ctx)
 	content.Improved = improvedBy(content.Rows)
+	content.Weeks = weeksOf(content.Improved, listed.ReadAt.AsTime(), content.More)
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 
@@ -122,8 +129,12 @@ func (p pages) measure(ctx context.Context, row *changeRow) error {
 		return err
 	}
 	whole := &taskv1.Task{}
+	row.measured, row.attempts = true, map[string]*taskv1.Attempt{}
 	for _, t := range tasks {
 		whole.Attempts = append(whole.Attempts, t.Attempts...)
+		for _, a := range t.Attempts {
+			row.attempts[fmt.Sprintf("%s#%d", t.Id, a.Number)] = a
+		}
 	}
 	used := cost(whole)
 	// The sum names no contract, so ask the tasks whether they may cost money.
@@ -137,6 +148,9 @@ func (p pages) measure(ctx context.Context, row *changeRow) error {
 		}
 	}
 	row.Took, row.Cost = span(root.SubmittedAt, ended), used
+	if ended != nil {
+		row.ended = ended.AsTime()
+	}
 	row.title, row.landedAt = landingOf(row.developed, tasks, history.Msg.Transitions)
 	return nil
 }

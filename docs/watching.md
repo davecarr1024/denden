@@ -70,7 +70,7 @@ Whatever glows or moves on them stands for something recorded.
   submission to its end, and what the attempts of all its tasks cost, in the words of a task's
   page: the money, and for each plan what counts against the cap. Older ones leave both empty.
   Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it, and
-  between the two is [what improved](#what-improved).
+  between the two are [what improved](#what-improved) and [week by week](#week-by-week).
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -137,6 +137,35 @@ failed requests are in the list of changes only.
   what the list reads for their time and cost. Others stand under *Without a day*. Only
   requests among the 200 that changed last are read, and work that a session did outside
   Den's records is missing. Landing on `main` is no verified deployment.
+
+## Week By Week
+
+Below what improved, *Changes* sums up weeks from Monday to Sunday in UTC, the newest first,
+from the current one back to that of the oldest finish with a known day. It uses the same
+changes and reads nothing more.
+
+- **Finished** counts each pull request that Denden landed, once, in the week in which it
+  landed. **Solo** counts those that Denden wrote and landed, which is every finish with a
+  known day, so a complete week reads 100%. A week without finishes has no share. Help that
+  Den does not record, and what sessions finished by themselves, are not seen.
+- **Unknown** counts the changes without a day that may belong to the week, from the week of
+  their submission on. A change left for a person may belong to any later week, because
+  whether and when it landed is not recorded. One that Denden landed cannot belong to a week
+  after its request ended or, if it was not read in detail, after the earliest end among
+  those that were. A week with any unknown is *incomplete*: it gives confirmed counts and no
+  share. Among more than 200 requests, every week is incomplete, and how many are unknown is
+  more than can be counted.
+- **Tokens** of a finish are the input plus output of every attempt in the trees of its
+  requests, each attempt once: retries, failed rounds, repairs, and reviews. Cached and
+  reasoning parts are within those two. They are *not known* if a tree was not read, if an
+  attempt that had a plan, a reservation, or a named model has no report, if money was
+  reported without tokens, or if there is no report at all. A report of no tokens and no
+  money is a measured zero; a worker whose run was stopped before its provider counted may
+  report that too. A failed or stopped request that opened no pull request is linked to no
+  change, so its tokens are in none. A late report shows at a later reading.
+- **Average** is the sum of those tokens over the number of finishes, rounded to the nearest
+  token. It is given only for a week that is over, is complete, and has the tokens of every
+  finish. Otherwise the page says for how many finishes they are known.
 
 ## Phone Alerts
 
