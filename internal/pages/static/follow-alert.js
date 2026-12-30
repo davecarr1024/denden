@@ -10,7 +10,9 @@ navigator.serviceWorker?.addEventListener("message", ({ source, data, ports }) =
   // Only live.js puts a text back, so a page without it can keep none.
   // And no page leaves while live.js sends an answer or passkey.js signs one.
   const busy = () => (typeof sending !== "undefined" && sending) || (typeof signing !== "undefined" && signing);
-  const safe = () => !busy() && [...document.querySelectorAll("textarea")].every(
+  // Nor one that says, as live.js does, that an answer is not confirmed.
+  const unsure = () => document.getElementById("send-status")?.textContent.startsWith("Could not confirm");
+  const safe = () => !busy() && !unsure() && [...document.querySelectorAll("textarea")].every(
     (box) => !box.value || (typeof holds === "function" && holds(box)));
   function follow() {
     if (safe()) return location.assign(way);

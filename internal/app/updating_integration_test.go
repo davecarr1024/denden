@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -79,7 +80,7 @@ func TestDenIsReadAndStoppedDuringAnUpdate(t *testing.T) {
 	}
 
 	freeze(time.Now())
-	for _, path := range []string{"/", "/overview", "/for-you", "/changes", "/trouble", "/tasks", stop.Path} {
+	for _, path := range []string{"/", "/overview", "/for-you", "/changes", "/trouble", "/tasks", authority.ActsPath, stop.Path} {
 		if code, page := servertest.Get(t, server.Entrance+path); code != http.StatusOK || !strings.Contains(page, "Den is updating") {
 			t.Errorf("%s gave %d, or does not say that Den is updating", path, code)
 		}
@@ -100,6 +101,11 @@ func TestDenIsReadAndStoppedDuringAnUpdate(t *testing.T) {
 	}
 	if _, stopped := servertest.Get(t, server.Entrance+stop.StatePath); stopped != "true" {
 		t.Errorf("Den is stopped = %q", stopped)
+	}
+
+	// Den is stopped now, and offers no start while nothing can be written.
+	if _, page := servertest.Get(t, server.Entrance+stop.Path); strings.Contains(page, "Start again") || strings.Contains(page, "answer and cancel") {
+		t.Errorf("a stopped Den that updates offers what it cannot take: %s", page)
 	}
 
 	freeze(time.Now().Add(-time.Hour))

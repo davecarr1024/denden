@@ -380,6 +380,93 @@ func TestRequestsAreChecked(t *testing.T) {
 	s.Submit(strings.Repeat("a", 60), tt.Look("x"))
 }
 
+// cameFrom submits a request that says where it came from.
+func cameFrom(request *taskv1.SubmitRequest, kind, link string) task.Submit {
+	request.Origin = &taskv1.Origin{Kind: kind, Link: link}
+	return task.Submit{Request: request}
+}
+
+func TestARootKeepsItsOrigin(t *testing.T) {
+	t.Parallel()
+	const prefix = "https://example.invalid/"
+	longest := prefix + strings.Repeat("a", 500-len(prefix))
+	for name, origin := range map[string]struct{ kind, link string }{
+		"github":           {"github", prefix + "pull/7#issuecomment-1"},
+		"box":              {"box", ""},
+		"cli":              {"cli", ""},
+		"denden":           {"denden", ""},
+		"proposal":         {"proposal", ""},
+		"the longest kind": {strings.Repeat("k", 20), ""},
+		"the longest link": {"github", longest},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := tt.New(t)
+			s.Do(cameFrom(tt.Look("rail").Request("job", nil), origin.kind, origin.link))
+			want := &taskv1.Origin{Kind: origin.kind, Link: origin.link}
+			if got := s.Task("job").Origin; !proto.Equal(got, want) {
+				t.Errorf("the origin is {%v}, want {%v}", got, want)
+			}
+		})
+	}
+}
+
+func TestAWrongOriginIsRefused(t *testing.T) {
+	t.Parallel()
+	const prefix = "https://example.invalid/"
+	const kind, link = "the kind of an origin", "the link of an origin"
+	for name, origin := range map[string]struct{ kind, link, why string }{
+		"no kind":         {"", "", kind},
+		"a long kind":     {strings.Repeat("k", 21), "", kind},
+		"an upper case":   {"GitHub", "", kind},
+		"a digit":         {"box2", "", kind},
+		"two words":       {"the box", "", kind},
+		"a line break":    {"box\n", "", kind},
+		"not https":       {"github", "http://example.invalid/", link},
+		"no scheme":       {"github", "example.invalid/pull/7", link},
+		"no host":         {"github", "https:///pull/7", link},
+		"not an address":  {"github", "https://exa mple.invalid/%", link},
+		"too long a link": {"github", prefix + strings.Repeat("a", 501-len(prefix)), link},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := tt.New(t)
+			s.Refused(task.Invalid, origin.why).Do(cameFrom(tt.Look("rail").Request("job", nil), origin.kind, origin.link))
+		})
+	}
+}
+
+func TestAChildMaySetNoOrigin(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Do(cameFrom(tt.Study("rail").Request("job", nil), "cli", ""))
+	job := s.Claim("job")
+	s.Refused(task.Invalid, "only a root task has an origin").Do(cameFrom(tt.Look("x").Request("child", job.Lease), "cli", ""))
+	job.Submit("child", tt.Look("x"))
+	if got := s.Task("job/child").Origin; got != nil {
+		t.Errorf("the child has the origin {%v}", got)
+	}
+}
+
+func TestTheOriginIsNoPartOfTheRequest(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Do(cameFrom(tt.Look("rail").Request("job", nil), "box", ""))
+	s.Do(cameFrom(tt.Look("rail").Request("job", nil), "cli", ""))
+	s.Submit("job", tt.Look("rail"))
+	if got := s.Task("job").Origin.GetKind(); got != "box" {
+		t.Errorf("the origin became %q", got)
+	}
+
+	// An older caller has none, and a later one cannot add it.
+	s = tt.New(t)
+	s.Submit("job", tt.Look("rail"))
+	s.Do(cameFrom(tt.Look("rail").Request("job", nil), "cli", ""))
+	if got := s.Task("job").Origin; got != nil {
+		t.Errorf("a task without an origin got {%v}", got)
+	}
+}
+
 func TestOnlyARootHasACap(t *testing.T) {
 	t.Parallel()
 	s := tt.New(t)

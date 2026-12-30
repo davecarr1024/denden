@@ -73,10 +73,11 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                until interrupted, write a JSON line for each change in the open
                and recently ended requests; it looks every 10s, or from 2s to 5m
   watch-cancel ROOT STATE CATEGORY
-               cancel a root task that a watch showed, if it still has that
-               state, and write JSON lines about it for the same log; CATEGORY
-               is wrong-scope, repeated-failure, or no-longer-wanted
-  questions   list the tasks that wait for a person
+               cancel a root task that a watch showed, and write JSON lines
+               about it for the same log; STATE is checked before the
+               cancellation is sent, and is no condition of it; CATEGORY is
+               wrong-scope, repeated-failure, or no-longer-wanted
+  questions    list the tasks that wait for a person
   answer ID JSON
                answer one of them
   cancel ID REASON
@@ -106,6 +107,9 @@ type CLI struct {
 	GitHub    drift.GitHub
 	// Person is who answers questions.
 	Person string
+	// Origin is where the requests that are started come from. Nil means the
+	// command line.
+	Origin *taskv1.Origin
 	// Command is how this program is called, for advice on what to run next.
 	Command string
 	// MaxCap is the highest cap that a request may name, in dollars.
@@ -320,7 +324,11 @@ func (c CLI) parse(flags *flag.FlagSet, args []string, dollars *float64) error {
 func start[In, Out proto.Message](ctx context.Context, c CLI, dollars float64, key string,
 	contract contract.Contract[In, Out], input In, again string,
 ) error {
-	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6))}
+	origin := c.Origin
+	if origin == nil {
+		origin = &taskv1.Origin{Kind: "cli"}
+	}
+	client := work.Client{Tasks: c.Tasks, CapMicrodollars: int64(math.Round(dollars * 1e6)), Origin: origin}
 	h, err := work.Submit(ctx, client, key, contract, input)
 	if code := connect.CodeOf(err); code == connect.CodeInvalidArgument || code == connect.CodeFailedPrecondition {
 		return err // The server refused it.

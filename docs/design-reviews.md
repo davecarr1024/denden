@@ -14,10 +14,62 @@ One that is done or refuted leaves this page.
 3. **Attack:** a model that wrote none of it, such as Codex through `/denden review`, tries to show where
    the design or the riskiest changes of the day are wrong. It gets the files, and not what the
    session thinks.
-4. Check each finding against `main`. Many are wrong or already known.
-5. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
+4. **Ask the [principles of operation](#principles-of-operation)** of each design that is new or changed.
+5. Check each finding against `main`. Many are wrong or already known.
+6. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
 
 It is skipped when fewer than about ten changes have landed since the last one.
+
+## Principles Of Operation
+
+Beside [staying data driven](roadmap.md#what-stays-firm), I hold a design to these five. Observability may be built
+ahead of need, because doing it properly pays off later. The other four follow [the list](standing.md#what-comes-first).
+This is how far Denden was on 30 December 2026:
+
+| Principle | What a review asks | Today | What improves it |
+| --- | --- | --- | --- |
+| Observability | Can one tell from outside what it does, why, and since when? | Each step of a task, its choice of a plan, its tokens and its cost are recorded, and Den shows them live. How full a plan was over time, memory, load, and which workers were free are not. A worker's logs name the task, and the server's name only the call | Measurements with a history, a trace of each request, and logs that name it everywhere |
+| Controllability | Can I slow, stop, redirect or undo it, and is it recorded? | I can stop and start everything, cancel a request, and answer a decision. Pausing one plan, holding one request, and raising a cap in Den are not possible | A pause for one plan, a [bubble on each cell](world.md#order-of-work), a [place in Den](roadmap.md#what-sessions-still-do) for what I type on the server |
+| Graceful degradation | What still works when a part is gone, slow or used up? | If one plan is used up, writing and the second opinion go to the other. A first review waits for its own. A page that lost Den can still look alive | One review as enough for ordinary changes while the other plan is used up; a view that [says that it is cut off](world.md#order-of-work); a drill without Knowledge in use, and not only in a test |
+| Scalability | Does it still hold with ten times the work, and can more of it run at once? | Each signed-in worker does one task at a time. The pages read whole requests again every two seconds. Everything runs on one small machine | A second writer, reading only what changed, then [the steps before a cluster](roadmap.md#v6-reach) |
+| Replication | Can two run side by side, and what is lost with one machine? | One server and one database. The scheduler lets several servers share the database, and tests show it, but a release still replaces the one that runs. The cloud keeps daily copies of the disk | Versions side by side, then [two servers during a release](roadmap.md#den-stays-reachable), and a [private copy of Knowledge](v2.md#backup-away-from-the-machine) |
+
+A design that makes one of them worse says so and says why.
+
+Each gets one measured number among the signs of how close Denden is to being bootstrapped, and beside it, kept
+apart from it, a [judgment by a model](#judgment-of-the-principles). None is a condition for it: [days without a session](roadmap.md#days-without-a-session) stay the only test.
+
+| Principle | The number, for a week | What has to be recorded first |
+| --- | --- | --- |
+| Observability | Of what went wrong, how much Den noticed before a person or a session | Each fault with who noticed it first, and when |
+| Controllability | Of the interventions, how many were possible in Den, and how many took a terminal or a session | Each intervention, with the way that it took |
+| Graceful degradation | During releases, full plans and outages, for how much of the time pages could be read and other work went on | When each of these began and ended, and whether pages answered |
+| Scalability | How long work waited for a free worker, against how long it ran | Nothing: the history of each task holds it |
+| Replication | How long the last real restore took, and how much would have been lost | Each drill, with its times |
+
+### Judgment Of The Principles
+
+The daily review writes this anew, with its date: for each principle what the number does not show, the weakest
+point, what would improve it most, and what has changed since the last judgment. It links what it rests on. It
+is an opinion and no measurement.
+
+*30 December 2026, by a session of Claude. The first one, so there is nothing to compare it with.*
+
+- **Observability:** one request can be followed well, and the whole over time hardly at all. The weakest point is
+  that only the latest reading of each plan is kept, so no choice of tuning can be checked afterwards. Measurements
+  with a history would improve it most. It rests on the [plan readings](../internal/plans/service.go).
+- **Controllability:** stopping is good and steering is coarse. The weakest point is that nothing lies between one
+  request and everything. A pause for one plan would improve it most. It rests on
+  [who may do what](design.md#who-may-do-what).
+- **Graceful degradation:** writing goes on when one plan is used up, and landing does not. The weakest point is
+  the first review, which waits for its own provider for days. Going on with the one review that there is,
+  for ordinary changes, would improve it most. It rests on [the rule for a second opinion](design.md#a-second-opinion-while-a-plan-is-used-up).
+- **Scalability:** the scheduler is ready for more workers, and the workers are not. The weakest point is the one
+  writer, which several requests waited for today while most of Claude's week was unused. A second writer would
+  improve it most. It rests on [how work is assigned](design.md#choosing-an-implementation).
+- **Replication:** several servers can share the database, and everything still stands on one machine. The weakest
+  point is that Den's own backups lie on that machine too, and only daily copies of its disk are elsewhere. Versions side by side would improve releases most,
+  and a tried restore elsewhere would improve safety most. It rests on [how Den is run](hosting.md).
 
 ## 30 December 2026
 

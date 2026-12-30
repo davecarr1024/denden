@@ -5,9 +5,12 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -287,6 +290,14 @@ func (c Submit) apply(s *step) error {
 	if r.CapMicrodollars < 0 || (r.Owner != nil && r.CapMicrodollars != 0) {
 		return refuse(Invalid, "only a root task has a spending cap, which cannot be negative")
 	}
+	if r.Origin != nil {
+		if r.Owner != nil {
+			return refuse(Invalid, "only a root task has an origin")
+		}
+		if err := checkOrigin(r.Origin); err != nil {
+			return err
+		}
+	}
 	if r.Owner != nil {
 		if err := s.checkOwner(r.Owner, wanted); err != nil {
 			return err
@@ -297,6 +308,7 @@ func (c Submit) apply(s *step) error {
 	task := &taskv1.Task{
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
 		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars, Unlike: slices.Clone(r.Unlike),
+		Origin: proto.CloneOf(r.Origin),
 	}
 	openKey, err := wanted.OpenKey(input)
 	if err != nil {
@@ -337,6 +349,26 @@ func (c Submit) apply(s *step) error {
 	task.SubmittedAt = s.now()
 	s.tree.tasks[task.Id] = task
 	s.move(task, taskv1.State_STATE_BLOCKED, "submitted")
+	return nil
+}
+
+var originKind = regexp.MustCompile(`^[a-z]{1,20}$`)
+
+const maxLinkLength = 500 // characters
+
+// checkOrigin checks the form of where a request came from. A link is not quoted
+// in a refusal, because an address can hold a password.
+func checkOrigin(origin *taskv1.Origin) error {
+	if !originKind.MatchString(origin.Kind) {
+		return refuse(Invalid, "the kind of an origin is 1 to 20 lower-case letters")
+	}
+	if origin.Link == "" {
+		return nil
+	}
+	address, err := url.Parse(origin.Link)
+	if err != nil || address.Scheme != "https" || address.Host == "" || utf8.RuneCountInString(origin.Link) > maxLinkLength {
+		return refuse(Invalid, "the link of an origin is empty or an https address of at most %d characters", maxLinkLength)
+	}
 	return nil
 }
 

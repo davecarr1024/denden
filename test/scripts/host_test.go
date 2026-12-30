@@ -30,6 +30,7 @@ case "$1" in backup | knowledge-backup) echo "${DENDEN_HOME_WAIT:-0}" >>"$DENDEN
   { sed -n 's/^den: //p' "$DENDEN_HOME_DIR/broken" >>"$DENDEN_HOME_SAID"
     [ "$DENDEN_HOME_GO_BACK" = 1 ] || exit 3
     cat "$DENDEN_HOME_DIR/broken"; exit "$(cat "$DENDEN_HOME_DIR/status" 2>/dev/null || echo 1)"; }
+printf 'drill 600s\nswitch 77s\n' >"$DENDEN_HOME_DIR/times"
 echo "$2 volume" >"$DENDEN_HOME_DIR/current"
 `
 
@@ -190,6 +191,7 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.presubmit("success")
 	s.expect("up "+next, true)
 	s.expectReported(`"state": "success"`)
+	s.expectReported("; drill 600s,switch 77s")
 	s.expect("", true)
 
 	// The next one waits its turn, and then removes what neither version uses.
