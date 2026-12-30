@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:52 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:55 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -23,8 +23,8 @@ on each day with work. A decision of mine counts as kept only once it is in this
   far on #134, or a text in the box in Den. `/denden status` lists what is unfinished and what ended in the last
   day, and `/denden task ID` shows one request with its costs. Both answers are public, so never
   ask for a request that I sent from the box: its name begins with `wish-`.
-- **While Codex is short,** a request can say `-no-review`. Then Denden writes and checks it without Codex,
-  and a second Claude reads the last version before a session lands it. Not for security, money, landing,
+- **While Codex is short,** a request can say `-no-review`. Then nobody in Denden reviews it (Codex may
+  still write it, if Claude can't), and a second Claude reads the last version before a session lands it. Not for security, money, landing,
   contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
   pull request. It lands only once the reading of exactly its last version is recorded there. This ends on
   5 January.
@@ -93,6 +93,9 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    trouble, the content of a piece of information or a result, and then the rest of its
    [direction](world.md). If both want the same files or the last of a plan, the two above go first.
 
+After the check of what a release really does comes [a worker with a browser](roadmap.md#what-sessions-still-do)
+(row 27), which uses the running pages of a project and reports what is wrong.
+
 Then, in no fixed order: a mark at the edge of a zoomed map; a record of
 how each request ended, for the [second goal](v2.md#two-goals-from-one-record); a place in Den for
 [what I type on the server](roadmap.md#what-sessions-still-do) (row 26); the box that sends what was on the
@@ -127,7 +130,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
 | Everything in view at once | `ask-8232405098` | It has landed |
 | What is happening now | `ask-8233608231` | It has landed |
-| The notification says what is needed; repairs of `denden watch` and of `/denden status` | Sent after the release of 83c9c01, with `-no-review` | A second reading, then landed |
+| The notification says what is needed; repairs of `denden watch` and of `/denden status` | Sent after the release of 83c9c01, with `-no-review` | A second reading, and Codex's for the notification, then landed |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
 
 ### Pull Requests And Branches That Are Not On Main

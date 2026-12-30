@@ -230,10 +230,12 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
 		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
 	}
+	standIns := []string{review.AvailableOpinion.Name}
 	if cfg.RouteWrites {
-		// Otherwise whoever reviews does this too, and not only Claude, so that a review
-		// never lacks a reviewer.
+		// Claude does this, and Codex only while Claude's plan is used up. Otherwise
+		// whoever reviews does it too, so that a review never lacks a reviewer.
 		routes[review.FindSimplifications.Name] = writers
+		standIns = append(standIns, review.FindSimplifications.Name)
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
@@ -244,7 +246,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			judge.JudgeChange.Name,
 		},
 		Routes:        routes,
-		StandIns:      []string{review.AvailableOpinion.Name},
+		StandIns:      standIns,
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
