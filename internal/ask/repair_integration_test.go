@@ -259,6 +259,21 @@ func TestOnlyPaidPatchesThatTouchedARefusedFileCountAsLost(t *testing.T) {
 	o.never(firstRepair)
 }
 
+func TestWhatWasLostBeforeTheFirstDayDoesNotCount(t *testing.T) {
+	t.Parallel()
+	o := repairs(t)
+	for i := range 2 {
+		o.loses(fmt.Sprint("early-", i), o.hub.Base, refusal(t, "internal/testkit/a.go"), 5)
+	}
+	o.lossesFrom = o.has("early-1").Attempts[0].EndedAt.AsTime()
+	o.plans(o.hub.Base)
+	o.never(firstRepair)
+	for i := range 2 {
+		o.loses(fmt.Sprint("late-", i), o.hub.Base, refusal(t, "internal/ask/ask.go"), 5)
+	}
+	expect(t, o.wants(firstRepair), "refused 2 times", "The files: internal/ask/ask.go.")
+}
+
 func TestARepairCountsAsOneOfTheDaysChanges(t *testing.T) {
 	t.Parallel()
 	o := plan(t, 1)

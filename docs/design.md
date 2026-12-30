@@ -1377,9 +1377,10 @@ commit is not weighed again for a day.
 
 One kind of fault leads to a repair without anybody asking: a writer's finished and paid patch is
 thrown away, because it touches a file that its request does not let it change. If the records of
-the last day show that twice, the publisher asks for a repair before it goes on with the plan, in
-the same place and under the same conditions as [above](#choosing-what-comes-next). It counts as
-one of the day's changes, and without the setting there is none.
+the last day show that twice, not counting what began before a fixed time in the code, the
+publisher asks for a repair before it goes on with the plan, in the same place and under the same
+conditions as [above](#choosing-what-comes-next). It counts as one of the day's changes, and
+without the setting there is none.
 
 - **The request** is worded by a program, from fixed text, the number of lost patches and the names
   of the files, and has a cap of 10 dollars. It asks for the cause and the smallest repair, and

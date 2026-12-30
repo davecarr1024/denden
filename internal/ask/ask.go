@@ -83,6 +83,8 @@ type Desk struct {
 	landed map[string]bool
 	// Commit is what this program was built from.
 	Commit string
+	// LossesFrom is when an attempt has to have begun for its lost patch to count.
+	LossesFrom time.Time
 	// planned is made by Run.
 	planned *planState
 	// Local is for tests only, as in workspace.Source.

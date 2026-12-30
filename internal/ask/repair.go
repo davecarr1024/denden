@@ -38,6 +38,10 @@ const (
 	tryAgain, leaveIt = "again", "no" // The keys of the options.
 )
 
+// LossesFrom is LossesFrom of Den's desk. Before it, a writer was not told that
+// internal/testkit is closed, and what was lost to that needs no repair any more.
+var LossesFrom = time.Date(2027, time.January, 1, 0, 0, 0, 0, time.UTC)
+
 // refusedFile is what workspace.Allowed says of such a file. Nothing else that a model
 // wrote gets from here into a request, which is public.
 var refusedFile = regexp.MustCompile(`^refused: "([A-Za-z0-9_./-]+)" (?:may only be changed if the request names it|is part of the test harness)$`)
@@ -74,7 +78,7 @@ func (d Desk) thrownAway(tasks []*taskv1.Task, now time.Time) []thrown {
 			said := refusedFile.FindStringSubmatch(a.Explanation)
 			// Without a cost, the request itself named such a file, and no patch was lost.
 			if said != nil && a.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED && a.Usage.GetMicrodollars() > 0 &&
-				now.Sub(a.EndedAt.AsTime()) < faultWindow {
+				now.Sub(a.EndedAt.AsTime()) < faultWindow && !a.StartedAt.AsTime().Before(d.LossesFrom) {
 				all = append(all, thrown{path: said[1], build: a.Build})
 			}
 		}

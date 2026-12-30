@@ -41,7 +41,9 @@ type planner struct {
 	looks atomic.Int64
 	// through is the way to GitHub, if it is not the usual one.
 	through *http.Client
-	mu      sync.Mutex
+	// lossesFrom is that of the desk.
+	lossesFrom time.Time
+	mu         sync.Mutex
 	// asked holds what each choice was asked with.
 	asked []*planningv1.ChooseNextRequest
 }
@@ -96,7 +98,7 @@ func (p *planner) plans(commit string) (stop func()) {
 	}
 	desk := ask.Desk{
 		Hub: hub, Login: login, Tasks: p.tasks, Plans: p.real.Plans, Log: p.logs.Logger(),
-		Every: 5 * time.Millisecond, Commit: commit, Local: p.hub.Repositories,
+		Every: 5 * time.Millisecond, Commit: commit, Local: p.hub.Repositories, LossesFrom: p.lossesFrom,
 		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
 	}
 	ctx, cancel := context.WithCancel(context.Background())
