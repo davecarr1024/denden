@@ -22,15 +22,17 @@ function unfragment(hash) {
 }
 
 // The map is a grid of cells that grows without end to the right and downwards.
-// Where each task and each piece of knowledge stands, and which request each cell belongs to, are kept for
-// as long as the page is open: nothing moves because something else arrived or
-// left. Only Fit and reloading arrange the map anew.
+// Where each shown task and piece of knowledge stands, and which request each cell
+// belongs to, are kept while its request is shown: a reading that shows the same
+// shapes moves nothing. Fit and reloading arrange the map anew.
 const cells = new Map();
 const owners = new Map();
 let columns = 0; // How many columns new requests are placed within.
-// The tasks at the last drawing, to tell what has changed since then.
+// The tasks at the last drawing, shown or not, to tell what has changed since then.
 let previous = new Map();
 let selected;
+let expired = false; // Whether what was selected left the map.
+let focused; // What on the map had the keyboard before the page was replaced.
 let zoom = 1;
 let opened = false; // Whether the map has been shown.
 let closed = false; // Whether the reader closed the inspector.
@@ -57,7 +59,7 @@ function still() {
 }
 
 function read(node) {
-  const {task, order, parent, handoff, complete, reused, submitted, look, item, version} = node.dataset;
+  const {task, order, parent, handoff, complete, reused, submitted, look, item, version, age} = node.dataset;
   const inputs = new Map();
   for (const {dataset: {source, field}} of node.querySelectorAll("[data-source]")) {
     if (!inputs.has(source)) inputs.set(source, []);
@@ -68,18 +70,19 @@ function read(node) {
   // What it was given or stored that the map does not draw. It has no line, but a
   // later reading may draw it, and then knows that it is not new.
   const undrawn = new Set([...node.querySelectorAll("[data-undrawn]")].map(({dataset}) => dataset.undrawn));
-  const words = node.querySelector(".sign").textContent;
+  const words = node.querySelector(".sign")?.textContent; // A hidden task has none.
   // Knowledge stands on the map like a task. Its name is not its identifier.
   const name = item ? item + " v" + version : task;
   return {task, name, item, order: Number(order), parent, handoff, complete, reused, submitted, look, inputs, given,
-    stored, undrawn, words, node};
+    stored, undrawn, words, age, node};
 }
 
 const at = (column, row) => column + " " + row;
 
 // The columns that a task must stand to the right of.
 const after = (point, placed) => Math.max(0,
-  ...[point.parent, ...point.inputs.keys(), ...point.given].filter(Boolean).map(task => placed.get(task).column + 1));
+  ...[point.parent, ...point.inputs.keys(), ...point.given].filter(task => placed.has(task))
+    .map(task => placed.get(task).column + 1));
 
 // A request by itself: each task stands to the right of its owner and of what it
 // takes values from or was given, in the first free place there, taken in the order of
@@ -277,6 +280,8 @@ function arrange(canvas) {
       point.node.style.left = point.x + "px";
       point.node.style.top = point.y + "px";
       point.node.querySelector(".shape b").textContent = symbols[point.look];
+      // A finished shape fades as it nears the end of its minute.
+      if (point.age !== undefined) point.node.style.setProperty("--fade", 1 - .7 * point.age / 60);
       point.node.classList.add("placed");
       points.set(point.task, point);
     }
@@ -382,12 +387,29 @@ function heldUp(points, asked) {
   return held;
 }
 
+// The keyboard stays on a link that is still there, which the live script sees
+// to. Otherwise it goes to the map, or to the words that stand in its place.
+function refocus(place) {
+  const href = focused?.getAttribute("href");
+  const there = href && [...document.querySelectorAll("main a")].some(a => a.getAttribute("href") === href);
+  if (focused && !there) place?.focus({preventScroll: true});
+  focused = null;
+}
+
 function draw(live) {
-  const canvas = document.querySelector(".canvas");
+  const world = document.querySelector(".world");
+  if (!world) return;
+  world.classList.add("read");
+  const facts = new Map([...world.querySelectorAll(".point:not(.known), .unseen")]
+    .map(read).map(fact => [fact.task, fact]));
+  const canvas = world.querySelector(".canvas");
   if (!canvas) {
-    previous.clear();
+    expired ||= selected !== undefined;
+    selected = undefined;
+    previous = facts;
     cells.clear();
     owners.clear();
+    refocus(world.querySelector(".nothing"));
     return;
   }
   const layout = canvas.closest(".map-layout");
@@ -417,6 +439,7 @@ function draw(live) {
   function choose(id) {
     if (!points.has(id) && !links.has(id)) return;
     selected = id;
+    expired = false;
     closed = false;
     layout.classList.remove("closed");
     remember(id);
@@ -491,7 +514,8 @@ function draw(live) {
   function render() {
     inspect.replaceChildren();
     const chosen = points.get(selected);
-    const held = chosen?.look === "asks" ? heldUp(points, selected) : new Set();
+    // What a question holds up mostly waits, and so is not on the map.
+    const held = chosen?.look === "asks" ? heldUp(facts, selected) : new Set();
     for (const point of points.values()) {
       const current = point.task === selected;
       point.node.querySelector("a").setAttribute("aria-pressed", current);
@@ -506,6 +530,10 @@ function draw(live) {
       // Only what is waited for is marked: a submission holds nothing up.
       link.element.classList.toggle("held", link.kind !== "child" &&
         held.has(link.to.task) && (held.has(link.from.task) || link.from.task === selected));
+    }
+    if (selected === undefined) {
+      inspect.textContent = "Open a task for its attempts and history, or knowledge for its contents.";
+      return;
     }
     const edge = links.get(selected);
     if (edge) {
@@ -528,7 +556,15 @@ function draw(live) {
     if (chosen.look === "asks") {
       inspect.append(element("h4", "Holds up"));
       if (!held.size) inspect.append(paragraph("No other recorded task waits for this answer."));
-      for (const id of held) inspect.append(pointer(id, id));
+      for (const id of held) {
+        if (points.has(id)) {
+          inspect.append(pointer(id, id));
+          continue;
+        }
+        const a = element("a", id, "details");
+        a.href = "/task?id=" + encodeURIComponent(id);
+        inspect.append(paragraph(a));
+      }
     }
     const related = [...links].filter(([, link]) => link.from.task === selected || link.to.task === selected);
     if (related.length) inspect.append(element("h4", "Connections"));
@@ -596,6 +632,7 @@ function draw(live) {
     }
     for (const [source, fields] of point.inputs) {
       const filled = before ? !before.complete : known;
+      if (!points.has(source)) continue;
       wire("input:" + source + ":" + point.task, points.get(source), point, "input",
         filled && point.complete, {fields, description: relations.input + " (" + fields.join(", ") + ")"});
     }
@@ -620,18 +657,24 @@ function draw(live) {
     }
     pressable(point.node.querySelector("a"), point.task);
   }
-  previous = points;
+  previous = facts;
 
   const hash = unfragment(location.hash);
   const named = links.has(hash) || !!points.get(hash)?.item;
-  selected = named ? hash
+  // Nothing takes the place of a selection that left the map, or of a task that
+  // the address names and the map does not show.
+  expired ||= selected !== undefined && !points.has(selected) && !links.has(selected);
+  selected = expired ? undefined
+    : named ? hash
     : points.has(pinned) ? pinned
+    : pinned ? undefined
     : (canvas.querySelector('[data-look="asks"].point') ?? canvas.querySelector(".point")).dataset.task;
   // Another fragment, such as the list of questions, is left alone.
-  if (!location.hash || named) remember(selected);
+  if (selected !== undefined && (!location.hash || named)) remember(selected);
   render();
+  refocus(viewport);
   // What is selected may be far down the map. Later, the reader decides where to look.
-  if (!opened) show(anchor(selected));
+  if (!opened && selected !== undefined) show(anchor(selected));
   opened = true;
 }
 
@@ -655,6 +698,9 @@ function magnify(change) {
 }
 
 draw(false);
+document.addEventListener("pagereplace", () => {
+  focused = document.activeElement?.closest(".map-layout, .nothing") ? document.activeElement : null;
+});
 document.addEventListener("pagechange", () => draw(!document.body.classList.contains("old")));
 document.addEventListener("stale", still);
 reduced.addEventListener("change", still);

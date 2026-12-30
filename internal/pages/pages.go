@@ -159,6 +159,10 @@ type node struct {
 	Given, Stored []*known
 	// Undrawn are the versions, of either sort, that the map has no shape for.
 	Undrawn []string
+	// Visible says that the map shows it, and Age how many seconds ago it
+	// finished, if it has. Only the map asks for them.
+	Visible bool
+	Age     string
 }
 
 // request is a root task with everything below it.
@@ -178,6 +182,10 @@ type request struct {
 	LeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
+	// ReadAt is the database's time when its tasks were read.
+	ReadAt time.Time
+	// Live says that the map shows one of its tasks.
+	Live bool
 	counts
 }
 
@@ -267,6 +275,10 @@ func (p pages) requests(ctx context.Context) (page, overview, error) {
 type world struct {
 	Regions []request
 	Asks    []*node
+	// Live says that the map shows a task.
+	Live bool
+	// Incomplete says that a request which ended lately may not have been read.
+	Incomplete bool
 	counts
 }
 
@@ -299,8 +311,17 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	}
 	for i := range content.Regions {
 		region := &content.Regions[i]
+		region.keepLive()
 		region.findKnown()
 		content.add(region.counts)
+		content.Live = content.Live || region.Live
+	}
+	// Only so many ended requests are read. If the list is full, and its last one
+	// ended within the window, there may be more that did.
+	if len(shown.Done) == recentRequests {
+		last := shown.Done[recentRequests-1]
+		at := last.ends()(last.ID)
+		content.Incomplete = at.IsZero() || last.ReadAt.Sub(at) < liveFor
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
@@ -328,7 +349,7 @@ func (p pages) request(ctx context.Context, root, selected string) (request, *ta
 func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) request {
 	tree := task.NewTree(tasks...)
 	nodes := map[string]*node{}
-	r := request{ID: root, Committed: tree.Committed()}
+	r := request{ID: root, Committed: tree.Committed(), ReadAt: readAt}
 	for i, t := range tasks { // An owner comes before its children.
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
