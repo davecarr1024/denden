@@ -208,6 +208,10 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			if errors.As(err, &postponement) != test.postponed {
 				t.Errorf("error is a %T", err)
 			}
+			// Another plan need not wait for this one's limit or login.
+			if test.postponed && !postponement.Unavailable {
+				t.Error("the other plan would wait for this one")
+			}
 			charged := int64(7)
 			if test.postponed {
 				charged = 0

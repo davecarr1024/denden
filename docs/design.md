@@ -416,7 +416,8 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
   verified refusal. A bare 429 or text about a limit alone does not. A plan
-  ceiling or missing material can also make an implementation unavailable.
+  ceiling, a login that is refused, a usage limit that Codex reports, or
+  missing material can also make an implementation unavailable.
   These delays attach to the plan on its attempt. If the material cannot
   support the work, the same plan cannot repeat that question on this task.
   Older servers see the latest finite retry, so they cannot run a plan early.

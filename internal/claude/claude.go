@@ -226,8 +226,9 @@ func (o output) failure(rejected bool) error {
 	case !o.IsError:
 		return errors.New("the program gave no answer in the requested form")
 	case o.APIErrorStatus == 401 || o.APIErrorStatus == 403 || noLogin.MatchString(o.Result):
-		// Trying again cannot help, but another worker may be logged in.
-		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Claude login works"}
+		// Trying again cannot help, but another worker may be logged in, and
+		// another plan need not wait.
+		return &work.Postponement{Delay: limitDelay, WaitingFor: "a worker whose Claude login works", Unavailable: true}
 	case o.Subtype == "error_max_budget_usd":
 		return &work.Failure{
 			Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
