@@ -225,7 +225,6 @@ pieces of knowledge and evidence. Zoomed out, each closes into one sign.
 - **Modes of the map** on the same places: activity, health, cost, time, attention, knowledge, resources,
   and permissions.
 - **Planned work as outlines,** dotted if it depends on a condition, and paler for alternatives.
-- **The whole screen** for the world on a large screen, without tabs and box, and with an easy way out.
 - **Places that last:** related work grows near one another, projects get quarters that one comes to know,
   and a place can be pinned.
 

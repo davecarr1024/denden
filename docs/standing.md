@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 19:43 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:25 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -23,6 +23,11 @@ on each day with work. A decision of mine counts as kept only once it is in this
   far on #134, or a text in the box in Den. `/denden status` lists what is unfinished and what ended in the last
   day, and `/denden task ID` shows one request with its costs. Both answers are public, so never
   ask for a request that I sent from the box: its name begins with `wish-`.
+- **While Codex is short,** a request can say `-no-review`. Then Denden writes and checks it without Codex,
+  and a second Claude reads the last version before a session lands it. Not for security, money, landing,
+  contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
+  pull request. It lands only once the reading of exactly its last version is recorded there. This ends on
+  5 January.
 - **Name every test file of the page** that a request may have to change, with `-may-change`.
   Otherwise the writer refuses, and rightly. A cap below about 8 dollars cannot pay for its own
   reviews. 15 is the most.
@@ -53,13 +58,13 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open | The slim bar on a phone (`ask-8231754869`). Everything in view at once (`ask-8232405098`) | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
+| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open | The slim bar on a phone, finished as #267. Everything in view at once (`ask-8232405098`). A drag that no longer selects the map as text. [Helpers for tests](decisions.md#what-i-see) with the real mouse and touch of a browser | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
 | 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | A warning when a plan is on its way to run out | An alert starts a request that finds the cause |
-| 5. Updates | A secret for each kind of worker | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
-| 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
+| 5. Updates | A secret for each kind of worker | Pages that stay up during a release (#264). Then versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
+| 6. Planning | Proposals and their steps | The first piece: when nothing runs, Denden picks its own next work. It never picks what somebody is on, what a proposal or a decision waits for, guarded files, or anything while a plan is about to run out | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
@@ -67,7 +72,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 The goal is that Denden is bootstrapped, and I want to be held to it. Each new idea is asked whether it
 brings that closer. What helps me understand or decide does. What is only nice to look at waits, among the
 [ideas](ideas.md). So for now, three things
-go on beside each other, and the rest waits:
+go on beside each other. Pieces of other rows go on too, where they wait for nothing here and need no reading by Codex:
 
 1. **I can see the progress.** The page *How are we doing?* answers, one small part
    after the other: how close Denden is to being bootstrapped, and what is in the way (#260); then what is
@@ -76,10 +81,11 @@ go on beside each other, and the rest waits:
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
    that counts, and six touched guarded files. So first more of what reviews say should be fixed is
    repaired before a judge reads it. Before it came the end of a paid task that
-   its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready). The further round is asked for (`ask-8232404850`).
-   Codex had 12 percent of its week left on 30 December, until 5 January, and reviews use most of it. So
-   until then only what this list needs is asked for, and the first two of the ready requests make reviews cost less. After them come the view and the bar that are under way,
-   then what is happening now, and then the full map on a phone. The rest of the world waits. A change whose check
+   its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready).
+   Codex had 8 percent of its week left on 30 December, until 5 January, and reviews use most of it. So each
+   request is weighed by the readings of Codex that it needs. First comes what makes a review cost less: Claude
+   does the search for simplifications, and questions begin alike for the cache. Then the view that is under way,
+   what is happening now, and the map that fills the window. The further round of repairs waits, because it needs more readings. A change whose check
    fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
 3. **The world, as far as it helps me see and decide.** This means its controls, titles that say what a cell is about, cut off or quiet, what waits or is in
@@ -89,6 +95,24 @@ Then, in no fixed order: the rest of the world's direction; a mark at the edge o
 how each request ended, for the [second goal](v2.md#two-goals-from-one-record); a place in Den for
 [what I type on the server](roadmap.md#what-sessions-still-do) (row 26); the box that sends what was on the
 screen, and after it the approved proposal `ask-8208629955` from its first step.
+
+### Not For Denden To Pick
+
+Until the date or the end that each line names, somebody is on these. Beside them Denden never picks by
+itself what costs money, raises a limit, changes who may do what, or needs a word of mine.
+
+| Piece | Who has it | Until |
+| --- | --- | --- |
+| Choosing the next work, row 6 | A session | Its first piece runs |
+| Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
+| Helpers for tests with a real browser, and looking at pictures of pages | A session | They are on `main` |
+| One owner for each table, row 7, with #155 | A session | It is on `main` |
+| The trial, #228 and #233 | A session | The trial has ended and I was told |
+| Which plan does what, and how much of it is used | A session | 5 January |
+| Every change of the world's page | Sent by a session, one after the other | The map fills the window |
+| Everything in view at once | `ask-8232405098` | It has landed |
+| What is happening now | `ask-8233608231` | It has landed |
+| The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -176,6 +200,24 @@ Prefer the smallest change. Test that two kinds of question for one change, and 
 
 </details>
 
+<details><summary>One more round of repairs</summary>
+
+```text
+/denden change -cap 12 -may-change internal/develop/develop_test.go -may-change internal/develop/owner_test.go -may-change internal/develop/behind_test.go -may-change internal/develop/guarded_test.go -may-change internal/develop/judge_integration_test.go -may-change internal/develop/fallback_integration_test.go -may-change internal/develop/owner_open_question_integration_test.go -may-change docs/developing.md
+Let more of what the reviews say should be fixed be repaired before a change is judged or opened, so that fewer changes wait for a person.
+
+Today, in internal/develop/develop.go, worthARound starts a round for findings ranked "should fix" only after the first review. What the review of that repair finds stays unrepaired if nothing blocks. Then the model that judges the change reads those findings and says no, and a session repairs them by hand. On 30 December it said no to two good changes for that reason.
+
+- Allow one more such round: also after the second review, if something ranked "should fix" is left in a file of the change, and a round is left. The end stays certain, and a blocking finding is treated as now.
+- Without a contract change, the count can be taken from the rounds: the first review as today, or else only if finished rounds and updates together are at most 1 and no owner's approval is in the input. It may skip some second reviews, and never allows a round after a third.
+- A head that passed is never lost by it. If the further round fails, cannot be paid or repairs nothing, the head before it goes on to the judge and to its pull request, as after the first. A paid task that the cap cannot pay for ends by itself after a while, as docs/design.md says under Money. If a round repairs nothing, the head before it still gets its judgment, which it loses today because the unchanged head is not assessed again. That is outside the paths with a question to the owner. The fixer that changed nothing did not write the change.
+- What is reviewed, judged and required for landing stays the same. No contract changes, and no limit gets looser.
+
+Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, and a cap that is used up. internal/testkit is closed to you, also for a new file. Its scheduler does not end a paid task that the rest of a cap cannot pay for, so for that case let the round's paid task fail in the test, as the present tests do, and change nothing for it. Correct docs/developing.md. Do not change docs/design.md, docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>A paid task that its cap cannot pay for never waits for good</summary>
 
 ```text
@@ -249,29 +291,28 @@ Change the rule in docs/design.md: an alert may hold the title of the question, 
 
 </details>
 
-<details><summary>On a phone the map fills the screen</summary>
+<details><summary>The map fills the window</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
-On a phone, let the map of the world view fill the screen, so that nobody has to think about what a finger is moving. The direction of the view is in docs/world.md. Read it first.
+/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+Let the map of the world view fill the window, on a large screen and on a phone, so that nobody has to think about what a finger or the mouse is moving. The direction of the view is in docs/world.md. Read it first.
 
-Today, on a phone, the title, the lines above the map, the legend and the inspector take half of the screen. The page scrolls while a closer map moves, so the same finger does different things.
+Today the title, the request box, the lines above the map, the legend and the inspector take much of the window, and the page scrolls. So the same drag or turn of the wheel does different things.
 
-**The aim: on a phone the page of the world itself never scrolls.** One finger on the map always moves the map, two fingers always zoom, and a tap always opens. Only a panel that is open scrolls, inside itself. Pulling down on the map does not load the page again, and a drag that reaches an end does not move anything behind it.
+**The aim: the page of the world itself never scrolls.** On the map, a drag moves, the wheel and two fingers zoom, and a click or tap opens. Only a panel that is open scrolls, inside itself. Pulling down on the map does not load the page again, and a drag that reaches an end moves nothing behind it. This is only for the page of the world, and only while the map is shown. The other pages stay as they are.
 
-This is for a window up to 49.99rem wide or up to 30rem high, as for the bar, only on the page of the world, and only while the map is shown. A larger window stays as it is, and so do the other pages. The phone held sideways, with little height, gets it too.
-
-- **The slim bar** that every page has on a phone stays on top here and never leaves, since nothing scrolls. In place of the page's name it says how things are, the present line above the map in short, such as "2 running, 1 failed". A page that is old, incomplete, loading or cut off says that there first. The menu and the box open over the map, as on every page.
-- **The map** fills everything below, up to the safe edges of the screen, also when the browser's own bar comes or goes. Its places keep clear of what lies over it.
+- **The bar on top** is the slim one that every page has on a phone, here at every size. In place of the page's name it says how things are, the present line above the map in short, such as "2 running, 1 failed, 1 waits for you", and leads to what failed or waits. A page that is old, incomplete, loading or cut off says that there first. The menu and the request box open over the map. On a large window the tabs stay in the bar as far as they fit.
+- **The map** fills everything below, up to the safe edges of the screen, also when a phone's browser shows or hides its own bar. Its places keep clear of what lies over it.
 - **The legend** is a small button in a corner, which opens it over the map.
-- **The inspector** slides up from the bottom only after a tap on a shape or a line, takes at most half of the height, scrolls inside, and closes with its button, a pull downwards on its head, Escape, or a tap on empty space. What was selected is then no longer selected, so the map may drift back. What the map selects by itself opens nothing.
+- **The inspector** opens only after a click or tap on a shape or a line. In a wide window it is a panel at the right, at most a third of the width. In a narrow one it slides up from the bottom, at most half of the height. What was selected stays in view beside it, moved there smoothly if it has to be. It closes with its button, Escape, or a click on empty space, and on a phone also with a pull downwards on its head. Then nothing is selected any more, so the map may drift back. What the map selects by itself opens nothing. Its text can be selected and copied.
+- **At the whole map** a drag may move it a little and it comes back when let go, so that one feels that all of it is there. It stays the whole map.
 - What waits for the owner, now a list above the map, is one line over the map that leads to For you. What waits elsewhere, now a list below the map, moves into the menu.
 
-Only one panel is open at a time. The button of the browser for going back closes an open panel first. Every control is at least 44 pixels in size, has a name for a screen reader, and works with a keyboard, and the focus goes into a panel and back. Without JavaScript the page looks and scrolls as now.
+Only one panel is open at a time. The browser's button for going back closes an open panel first. Every control is at least 44 pixels in size where a finger is used, has a name for a screen reader, and works with a keyboard, and the focus goes into a panel and back. Without JavaScript the page looks and scrolls as now. The titles of cells whose work is running are the last words to go when there is little room.
 
-The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file, so make touch in the tests with events that browser.Eval dispatches in the page.
+The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file. Use its real input in the tests, such as Tab.Drag in internal/testkit/browser, and not events made in the page, wherever it has what you need.
 
-Test by touch at 360 by 640 and at 640 by 360: that the document cannot scroll, that one finger moves a closer map and leaves the page and the whole map in place, two fingers zoom, a tap opens, a panel scrolls and the map behind it does not, each panel opens and closes in each way, unsent text is kept, a new reading leaves an open panel and its text alone, and that the map gets at least four fifths of the height. Test that a large window is as before. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+Test at 1280 by 800 with the mouse and at 360 by 640 and 640 by 360 by touch: that the document cannot scroll, that a drag moves a closer map and leaves the page in place and selects nothing, the wheel and two fingers zoom, a click and a tap open, a panel scrolls and the map behind it does not, what is selected is not covered, each panel opens and closes in each way, unsent text is kept, a new reading leaves an open panel and its text alone, and that the map gets at least four fifths of the height. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

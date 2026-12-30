@@ -16,6 +16,11 @@ whether all is well and something moves. Now and then the owner leans over, zoom
 sees what it does or tells it something. So it stays light over many hours and needs no input. At rest it
 always shows everything that goes on at once, on a phone too, and gives up words before it cuts something off.
 
+A typical look lasts about a minute, is partly for fun, and asks two things: is the system stuck, and what is
+it working on? Both have to be answered without a tap. The first follows from what visibly changes, so idle
+must never look like stuck. The second follows from the titles of the cells alone, so where there is little
+room, the titles of work that is running are the last words to go. Zooming in is for the curious.
+
 ## Principles
 
 1. **Plain words.** Readable titles over the cells, in the language of the request, and no internal names.
@@ -78,9 +83,11 @@ world, and one can go back by hand at any time.
 - **Detail follows zoom:** from far away one sees cells and their titles. The names of single steps appear
   only as one comes closer, except for what waits, failed, or is selected.
 
-**On a phone** the map fills the screen below one slim bar, and the page itself never scrolls: one finger moves
-the map, two zoom, and a tap opens. The box, the tabs, the legend and the inspector open over it when
-they are asked for.
+**The map fills the window** below one slim bar, on a large screen and on a phone, and the page of the world
+never scrolls. A drag moves the map, the wheel or two fingers zoom, and a click or tap opens the details in a
+panel: at the right of a wide window, and from the bottom of a narrow one. Only the panel scrolls, what was
+selected stays in view beside it, and Escape or a click on empty space closes it. A drag of the mouse never
+selects the map as text.
 
 ## Reaching In
 
