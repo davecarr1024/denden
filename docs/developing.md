@@ -135,3 +135,10 @@ use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+For the separate output limit, `compact_trial_test.go` tries replacing
+one exact span in a file already shown. The complete response would exceed
+512 KiB. The substitution fits, must match exactly once at the pinned
+commit and must pass the workspace checks after expansion. Applying the
+diff to a fresh checkout reproduces the expected bytes. This is an offline
+trial. Writers still return complete files.
