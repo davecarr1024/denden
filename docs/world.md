@@ -13,7 +13,8 @@ is part of the target design, [what runs](watching.md) is on the page about watc
 
 It is the first page of Den, and it runs all day beside other work. One glance from a distance says
 whether all is well and something moves. Now and then the owner leans over, zooms in on something, and
-sees what it does or tells it something. So it stays light over many hours and needs no input.
+sees what it does or tells it something. So it stays light over many hours and needs no input. At rest it
+always shows everything that goes on at once, on a phone too, and gives up words before it cuts something off.
 
 ## Principles
 
@@ -58,6 +59,9 @@ A still picture never leaves one guessing.
 - **Cut off:** when the page loses contact with Den, the whole world visibly changes and says since when.
   All movement stops, so that an old picture cannot look alive. It recovers by itself.
 
+**Why, right there:** one plain sentence says why something failed, waits or is quiet, when a mouse rests on it,
+and as the first line after a tap. The details follow below it.
+
 ## Controls
 
 | | Mouse | Phone |
@@ -73,6 +77,10 @@ world, and one can go back by hand at any time.
 - **Steady selection:** what is being inspected stays in place, and the world arranges itself around it.
 - **Detail follows zoom:** from far away one sees cells and their titles. The names of single steps appear
   only as one comes closer, except for what waits, failed, or is selected.
+
+**On a phone** the map fills the screen below one slim bar, and the page itself never scrolls: one finger moves
+the map, two zoom, and a tap opens. The box, the tabs, the legend and the inspector open over it when
+they are asked for.
 
 ## Reaching In
 

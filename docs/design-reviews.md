@@ -24,34 +24,24 @@ It is skipped when fewer than about ten changes have landed since the last one.
 *Reviewed: `769c4d4` to `8c563e8`, about 70 landings. Codex read a part of #201 (`ask-8229121413`) and
 the plan (`ask-8229121719`).*
 
+### Acted On
+
+- **Codex hardly thought when it reviewed.** Denden did not say how much effort a model shall make, and the
+  program's own choice for `gpt-6.2-astra` is the lowest, `low`. In the records of #134, 81 reviews for defects
+  used 8.2 million tokens to read and 278 in all to think, and 81 for simplifications none. Since #250 Denden
+  asks for `high`, and the [trial of a model's judgment](standing.md#the-trial-of-a-models-judgment) starts again.
+  To see at the next review: do the findings get better, and what does one cost? Codex as a writer mostly
+  handed back, which may have had the same cause.
+- **The roadmap opened with an old first step.** It now leads to [what comes first](standing.md#what-comes-first).
+
 ### To Act On
 
-1. **Codex hardly thinks when it reviews.** Denden does not say how much effort a model shall make, and
-   the program's own choice for `gpt-6.2-astra` is the lowest, `low`. This was seen in what version
-   0.180.0 of the program sends. In the records of #134, 81 reviews for defects used 8.2 million
-   tokens to read and 278 in all to think. 81 reviews for simplifications used none.
-   Codex as a writer mostly hands back, which may have the same cause, so look at that again only afterwards.
-2. **Each review reads the same documents in full, at full price.** The rules that go with every review
-   are 150 KB. That is most of a small one, which takes about 54,000 tokens. The search for
-   simplifications needs far less than the design and the guides.
-3. **The plan says some things twice, and not the same way.** The roadmap still opens with *one writer that
-   needs more material*, while [the order](roadmap.md#the-order) begins elsewhere. Its table of milestones
-   and [days without a session](roadmap.md#days-without-a-session) both say when Denden is bootstrapped, with
-   different tests. The order stands in three places. About a third of the roadmap is
-   history that Den or the retrospectives keep. `docs/` grew by a third within a day.
+- **Each review reads the same documents in full, at full price.** The rules that go with every review
+  are 150 KB. That is most of a small one, which takes about 54,000 tokens. The search for
+  simplifications needs far less than the design and the guides. The request waits until a review with
+  the new effort can be compared.
 
-<details><summary>The requests for the first two, ready to send</summary>
-
-```text
-/denden change -cap 10 -may-change internal/codex/codex_test.go
-Codex answers with the least effort today, because Denden does not say how much to make and the program's own choice for this model is "low". Reviews and judgments are worth more thought.
-
-In internal/codex/codex.go, always pass the setting model_reasoning_effort="high" to `codex exec`, with the -c flag like the settings beside it. A constant with one sentence on why is enough: no new environment variable, no field, no contract. An answer may now take longer. Keep the limit of ten minutes, but say in the comment on it what a review with this effort is expected to need, if you change it.
-
-The way in which Codex answers has changed, so a record must show which attempts were made before and after. If the versions of the implementations that ask Codex can say that in a few lines, raise them for Codex alone, and not for Claude. If that would touch more than two packages, leave it out and say so in the explanation.
-
-Test that the program is started with this setting. Describe it in one sentence in docs/design.md, where it says how Codex is asked. Do not change docs/roadmap.md, docs/standing.md or docs/design-reviews.md.
-```
+<details><summary>The request, ready to send</summary>
 
 ```text
 /denden change -cap 10 -may-change internal/review/review_test.go
@@ -66,6 +56,7 @@ Test that the search for simplifications gets those three and names the others, 
 
 ### Put Off
 
+- **The roadmap holds much history** that Den or the retrospectives keep.
 - **Almost nothing that Codex reads is taken from OpenAI's cache:** 0.2% of 20 million tokens, and what
   is cached costs a twentieth. The documents are the same each time, but the question before them differs, and
   so do the form of the answer and the key that the program sends. Whether another order would help has to be
@@ -87,7 +78,7 @@ Test that the search for simplifications gets those three and names the others, 
 GPT-6.3 Astra or 6.2? OpenAI lists the same price in credits for both: 200 for a million tokens read, 10 if they
 were cached, and 1,000 written ([prices](https://learn.chatgpt.com/docs/pricing?surface=app), seen in a copy of
 22 December). So the same work would use the same share of the plan, unless 6.3 writes more to get there.
-The program on Den knows 6.3 already, and `DENDEN_CODEX_MODEL` selects it. *Not now:* the effort comes first,
+The program on Den knows 6.3 already, and `DENDEN_CODEX_MODEL` selects it. *Not now:* the new effort is measured first,
 because it changes more, and both at once would hide what helped. Another model also starts the
 [trial of a model's judgment](standing.md#the-trial-of-a-models-judgment) again.
 

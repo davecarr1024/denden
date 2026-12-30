@@ -16,6 +16,7 @@
 #                                    or print who may
 #   scripts/den.sh stop             let no work start, without the pages
 #   scripts/den.sh start-again      let work start after a stop, without your passkey
+#   scripts/den.sh thaw             take writes again, after an upgrade that was cut off
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
@@ -414,6 +415,36 @@ all_but_database() {
   services="$(home --profile '*' config --services)" && grep -vx postgres <<<"$services"
 }
 
+# end_sessions is SQL that has every other session of Den's database connect again,
+# which is when it learns whether it may write. The server notices that one of its
+# connections has gone only once it has been idle for a second.
+end_sessions="SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname = 'denden' AND pid <> pg_backend_pid();
+SELECT pg_sleep(2);"
+
+# freeze has Den's database refuse every write, so that the server can go on showing
+# what it holds while it is backed up and a new version is tried. What it was in the
+# middle of writing was not accepted. A Stop still writes, and the update then gives up.
+freeze() {
+  sql home >/dev/null <<END
+ALTER DATABASE denden SET denden.frozen_at = '$(date -u +%Y-%m-%dT%H:%M:%SZ)';
+ALTER DATABASE denden SET default_transaction_read_only = on;
+$end_sessions
+END
+}
+
+# thaw lets the database take writes again. It changes nothing that freeze did not.
+thaw() {
+  sql home >/dev/null <<END
+SET default_transaction_read_only = off;
+SELECT coalesce(current_setting('denden.frozen_at', true), '') <> '' AS frozen \\gset
+ALTER DATABASE denden RESET default_transaction_read_only;
+ALTER DATABASE denden RESET denden.frozen_at;
+\\if :frozen
+$end_sessions
+\\endif
+END
+}
+
 # recover starts Den after replace failed or was interrupted. Den is whatever
 # current says.
 recover() {
@@ -449,7 +480,7 @@ retire() {
 # replace COMMIT [BACKUP] changes Den to a version with the data of a backup, which
 # by default is what it holds now. Without a Den, that is nothing.
 replace() {
-  local backup="${2:-}" stored="" found=0 users
+  local backup="${2:-}" stored="" found=0 users others
   old_volume="$home_volume"
   # An earlier run may have been cut short.
   retire || say "a volume that is no longer needed is left"
@@ -468,12 +499,15 @@ replace() {
       say "a private worker did not finish"
       [ -n "$backup" ] || exit 1
     fi
-    say "stopping Den at ${home_commit:0:12}"
     # Without names, this would stop the database too.
     users="$(all_but_database)" && [ -n "$users" ] || exit 1
+    others="$users"
+    # A restore replaces what Den shows, so its server does not go on.
+    [ -n "$backup" ] || others="$(grep -vx server <<<"$users")"
+    say "holding Den at ${home_commit:0:12} still"
     # shellcheck disable=SC2086 # One argument for each service.
-    quietly home --profile '*' stop $users
-    if start_database home && stored="$(store)"; then
+    quietly home --profile '*' stop $others
+    if start_database home && { [ -n "$backup" ] || freeze; } && stored="$(store)"; then
       say "backed up to $stored"
     elif [ -n "$backup" ]; then
       say "going on without, and keeping the volume $old_volume"
@@ -488,10 +522,13 @@ replace() {
     # A restart of Docker starts a stopped server again, and it may have accepted
     # something. So it goes for good, and then nothing may have changed. Without
     # containers, a restart of the machine cannot bring back the old Den either.
+    say "switching Den over"
     # shellcheck disable=SC2086 # One argument for each service.
     quietly home --profile '*' rm --stop --force $users
+    # With the server gone, nothing is left to write, and the volume that is kept
+    # must not stay as it is.
+    start_database home && thaw || [ -n "$backup" ] || exit 1
     if [ -n "$stored" ]; then
-      start_database home
       same_contents home "$stored" || { say "Den was used meanwhile, or cannot be read: try again"; exit 1; }
       write replaced "$old_volume"
       # After several versions that do not start, the way back is still the first.
@@ -522,7 +559,7 @@ start() {
   local failed=0 found=0 backup
   # Den must not accept anything while a power cut could still bring back the old
   # volume.
-  if ! sync "$dir" || ! open_server; then
+  if ! sync "$dir" || ! start_database home || ! thaw || ! open_server; then
     say "Den does not start"
     has_volume "$home_volume" || found=$?
     if [ "$found" = 2 ]; then
@@ -784,6 +821,15 @@ heartbeat() {
   start
 }
 
+# For scripts/host.sh, and for a person after a run that was cut off.
+thaw-den() {
+  [ -n "$home_commit" ] || return 0
+  need_volume
+  build "$home_commit"
+  start_database home
+  thaw
+}
+
 stop() {
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
   quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden stop || fail "Den did not take this"
@@ -797,6 +843,7 @@ start-again() {
 }
 
 case "${1:-}" in
+  thaw) thaw-den ;;
   up | backup | check | restore | login | logout | budget | heartbeat | people | stop | start-again) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,18s/^# *//p' "$0"; exit 2 ;;
+  *) sed -n '3,19s/^# *//p' "$0"; exit 2 ;;
 esac

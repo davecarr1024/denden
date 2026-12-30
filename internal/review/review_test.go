@@ -196,6 +196,68 @@ func TestBothReviewsOfAChangeAreKept(t *testing.T) {
 	}
 }
 
+func TestOnlyTheSearchForSimplificationsLeavesRulesOut(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	kept := []string{"AGENTS.md", "CLAUDE.md", "docs/decisions.md"}
+	left := []string{"docs/design.md", "docs/developing.md", "docs/watching.md"}
+	all := slices.Concat(kept, left)
+	written := map[string]string{"a.go": "package a\n"}
+	for _, path := range all {
+		written[path] = "The text of " + path
+	}
+	base := o.commit("start", written)
+	head := o.commit("change", map[string]string{"a.go": "package a // changed\n"})
+	m := reviewer{
+		defects: `{"findings":[]}`, simplifications: `{"findings":[]}`,
+		questions: make(chan string, 2), schemas: make(chan string, 2),
+	}
+	s := start(t, o, m)
+
+	_, err := run(s, "r", review.ReviewChange, request(base, head))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(m.questions) != 2 {
+		t.Fatalf("the model was asked %d times, want 2", len(m.questions))
+	}
+	// The two searches may run in either order.
+	defects, simplifications := <-m.questions, <-m.questions
+	if strings.Contains(defects, "needless parts") {
+		defects, simplifications = simplifications, defects
+	}
+	for _, path := range all {
+		if !strings.Contains(defects, "The text of "+path) {
+			t.Errorf("the search for defects is not shown %s", path)
+		}
+	}
+	for _, path := range kept {
+		if !strings.Contains(simplifications, "The text of "+path) {
+			t.Errorf("the search for simplifications is not shown %s", path)
+		}
+	}
+	for _, path := range left {
+		if strings.Contains(simplifications, "The text of "+path) {
+			t.Errorf("the search for simplifications is shown %s", path)
+		}
+	}
+	named := "left out here: " + strings.Join(left, ", ") + "\n"
+	if !strings.Contains(simplifications, named) || strings.Contains(defects, "left out here") {
+		t.Errorf("only the search for simplifications must say %q", named)
+	}
+	// Neither search may name a file that it was not shown.
+	few := `"enum": ["AGENTS.md","CLAUDE.md","a.go","docs/decisions.md"]`
+	every := `"enum": ["AGENTS.md","CLAUDE.md","a.go","docs/decisions.md","docs/design.md","docs/developing.md","docs/watching.md"]`
+	narrow, wide := <-m.schemas, <-m.schemas
+	if strings.Contains(wide, few) {
+		narrow, wide = wide, narrow
+	}
+	if !strings.Contains(narrow, few) || !strings.Contains(wide, every) {
+		t.Errorf("schemas = %s and %s, want %s and %s", narrow, wide, few, every)
+	}
+}
+
 func TestASecondOpinionIsAskedForOnItsOwn(t *testing.T) {
 	t.Parallel()
 	o := newOrigin(t)

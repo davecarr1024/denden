@@ -115,8 +115,8 @@ network is not to be enough to act.
 to them. On the same day I asked to build what these roles need properly, in this order:
 
 1. Roles in Den. The [list of who may act](design.md#who-may-do-what) is built, and everybody
-   else only reads, without Stop. Next, a reader does not see what I wrote, so that a program
-   can look at the pages.
+   else only reads, without Stop and without what I wrote. So a program can look at the
+   pages one day.
 2. The access rules of my network as a reviewed file, applied without giving Den's server any
    power over the network.
 3. An identity on GitHub for development sessions, apart from mine.
@@ -586,6 +586,7 @@ three stages:
    | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
    | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
    | More of what reviews find is repaired | `ask-8228815386` | none | 1 | Asked again in two parts, the first as `ask-8228985514`, and that once more as `ask-8230689026`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
+   | The same | `ask-8231601079` | none | 1 | To be asked again: a session sent it before the end of an unpaid round was on `main`, and the writer changed nothing and said so |
    | The world follows a mouse | `ask-8228985171` | none | 3 | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check, and the fixer had nothing to repair. #251 lets such a head be brought up in every round |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
