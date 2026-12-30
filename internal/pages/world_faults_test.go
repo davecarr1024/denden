@@ -33,7 +33,7 @@ func TestTheWorldLooksPastARequestThatNeverGetsAFinish(t *testing.T) {
 		tasks = append(tasks, &taskv1.Task{Id: "job-9", State: taskv1.State_STATE_CANCELLED})
 		world := &clocked{}
 		world.set(noon, tasks...)
-		answer, _ := open(world, "/world")
+		answer, _ := open(recorded{clocked: world}, "/world")
 		if got := strings.Contains(answer.Body.String(), "may be incomplete"); got != test.want {
 			t.Errorf("%s: says that it may be incomplete: %v, want %v", name, got, test.want)
 		}
@@ -70,15 +70,20 @@ func TestTheWorldShowsATaskThatFailedForItsCap(t *testing.T) {
 		Outcome:  failure(taskv1.Reason_REASON_DEPENDENCY_FAILED, "job/part"),
 		Bindings: []*taskv1.Binding{{Field: "sources", From: "part"}},
 	}
+	// The request handed its work to what waited, and so ended with it.
+	root := done("job", 2*time.Hour)
+	root.State, root.HandedOffTo = taskv1.State_STATE_FAILED, after.Id
+	root.Attempts[0].State = taskv1.AttemptState_ATTEMPT_STATE_HANDED_OFF
 	world := &clocked{}
-	world.set(noon, running("job"), capped, after)
+	world.set(noon, root, capped, after)
 
 	for name, test := range map[string]struct {
 		ago   time.Duration
 		shown []string
+		ages  int
 	}{
-		"just now": {30 * time.Second, []string{"job", "job/after", "job/part"}},
-		"long ago": {time.Hour, []string{"job"}},
+		"just now": {30 * time.Second, []string{"job", "job/after", "job/part"}, 4},
+		"long ago": {time.Hour, nil, 0},
 	} {
 		answer, _ := open(recorded{clocked: world, history: []*taskv1.Transition{
 			{Task: "job/part", To: taskv1.State_STATE_READY, At: ago(2 * time.Hour)},
@@ -88,8 +93,8 @@ func TestTheWorldShowsATaskThatFailedForItsCap(t *testing.T) {
 		if got := onMap(body); !slices.Equal(got, test.shown) {
 			t.Errorf("%s: the map shows %q, want %q", name, got, test.shown)
 		}
-		if got := strings.Count(body, `data-age="30"`); got != len(test.shown)-1 {
-			t.Errorf("%s: %d shapes are 30 seconds old:\n%s", name, got, body)
+		if got := strings.Count(body, `data-age="30"`); got != test.ages {
+			t.Errorf("%s: %d things are 30 seconds old:\n%s", name, got, body)
 		}
 	}
 
@@ -98,7 +103,7 @@ func TestTheWorldShowsATaskThatFailedForItsCap(t *testing.T) {
 	if answer.Code != http.StatusOK || !strings.Contains(body, "a history could not be read") {
 		t.Errorf("without the history the world gave %d:\n%s", answer.Code, body)
 	}
-	if got := onMap(body); !slices.Equal(got, []string{"job"}) {
+	if got := onMap(body); len(got) != 0 {
 		t.Errorf("without the history the map shows %q", got)
 	}
 	if !strings.Contains(logs.String(), "a history could not be read") {
