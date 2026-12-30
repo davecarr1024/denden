@@ -133,7 +133,7 @@ func choose(ctx context.Context, t *work.Task, in *planningv1.ChooseNextRequest)
 }
 
 // Pick returns how a model picks. Every provider can offer it, and the scheduler says
-// which one does. The plan is the one that the model draws on, or "" if it bills money.
+// which one does. The plan is the one that the model draws on.
 func Pick(m model.Model, plan string) work.Implementation {
 	return thinking(PickNext, m, plan, pickQuestion, pickSchema, allowed, pickAnswer.pick)
 }
@@ -146,7 +146,7 @@ func Word(m model.Model, plan string) work.Implementation {
 func thinking[A any, In, Out proto.Message](c contract.Contract[In, Out], m model.Model, plan string,
 	question func(In) string, schema string, check func(In, Out) error, read func(A) Out,
 ) work.Implementation {
-	offer := work.Implement(c, m.Name(), version, func(ctx context.Context, t *work.Task, in In) (work.Result[Out], error) {
+	return work.Implement(c, m.Name(), version, func(ctx context.Context, t *work.Task, in In) (work.Result[Out], error) {
 		a, err := model.Ask[A](ctx, t, m, question(in), schema)
 		if err != nil {
 			return work.Result[Out]{}, err
@@ -157,9 +157,5 @@ func thinking[A any, In, Out proto.Message](c contract.Contract[In, Out], m mode
 			return work.Result[Out]{}, fmt.Errorf("%s: %w", m.Name(), err)
 		}
 		return work.Return(out)
-	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
-	if plan != "" {
-		offer = offer.Registered()
-	}
-	return offer
+	}).Costing(m.MaxMicrodollars()).OnQuota(plan).Registered()
 }

@@ -159,7 +159,7 @@ var floor = []struct {
 	{Need{Person, "it holds the rules of approval, or what enforces them"}, append(workspace.Guarded(),
 		".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/",
 		"internal/app/", "internal/cli/", "internal/contract/", "internal/decision/",
-		"internal/project/", "internal/propose/", "internal/review/",
+		"internal/planning/", "internal/project/", "internal/propose/", "internal/review/",
 	)},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
 		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",

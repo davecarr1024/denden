@@ -34,9 +34,9 @@ const (
 	// its tree, which has 16.
 	maxAsked = 12
 	yes, no  = "yes", "no" // The keys of the options.
-	// maxPart is the most bytes of a part that a person has to read, and MaxText of
-	// what a step tells its writer.
+	// maxPart is the most bytes of a part that a person has to read.
 	maxPart = 700
+	// MaxText is the most bytes of what a step tells its writer.
 	MaxText = 6000
 	// maxProject is the most bytes of all documents of a project. A stored value is at
 	// most 1 MiB as JSON.
@@ -129,11 +129,16 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 		work.Implement(FollowUp, "plan", version, followUp),
 		work.Implement(BriefProposal, "layout", version, brief),
 		work.Implement(GatherProject, "git", version, repositories.gather),
-		work.Implement(DraftProposal, m.Name(), version,
-			func(ctx context.Context, t *work.Task, in *proposalv1.DraftProposalRequest) (work.Result[*proposalv1.Proposal], error) {
-				return draft(ctx, t, m, in)
-			}).Costing(m.MaxMicrodollars()).OnQuota(plan),
+		DraftBy(m, plan),
 	}
+}
+
+// DraftBy registers just the model's offer to draft a proposal.
+func DraftBy(m model.Model, plan string) work.Implementation {
+	return work.Implement(DraftProposal, m.Name(), version,
+		func(ctx context.Context, t *work.Task, in *proposalv1.DraftProposalRequest) (work.Result[*proposalv1.Proposal], error) {
+			return draft(ctx, t, m, in)
+		}).Costing(m.MaxMicrodollars()).OnQuota(plan).Registered()
 }
 
 // propose hands off, so that nothing has to stay alive while a person thinks.

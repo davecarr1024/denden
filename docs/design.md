@@ -390,7 +390,7 @@ view, if there was one.
 
 ### Choosing An Implementation
 
-Both writers register the same version of `WriteChange` and `FixChange`.
+Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` is
@@ -403,8 +403,9 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   servers before enabling routing. They could overwrite a plan wait when
   expiring a lease. Reverse that order and drain routed work on rollback. Old
   servers ignore registrations, and old workers can still offer work.
-  Turn the server setting off to stop taking new Codex writes. Existing
-  leases and ordinary review offers are unchanged.
+  Turning the setting off stops new Codex writes and drafts. A deployment with only
+  a Codex reviewer therefore needs `DENDEN_ROUTE_WRITES=1` to draft proposals.
+  Existing leases and ordinary review offers are unchanged.
 - Workers ask for work while free. Ordinary work, including reviews, takes
   priority. If nothing starts, the server records the available implementations
   in PostgreSQL. It refreshes unchanged entries at most once a second and
@@ -415,6 +416,11 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   time. Among eligible plans it prefers the lower count, then the one
   heading to have more left, then the smaller reservation, and last the
   configured order.
+- A busy worker makes no offer. So when the plan that asks is heading to run
+  out before its reset, and one with more left has a running task and last
+  offered something that could take this one, the task waits for it, for up to
+  a quarter of an hour from when it became ready. A plan that was refused, or
+  whose worker runs nothing, is not waited for.
 - What a plan is heading to have left comes from its
   [reading](#plan-readings): for each window, the percent of the allowance
   below where Denden stops that will remain when it resets, at its pace so
@@ -532,7 +538,7 @@ takes over one worker can do the work of its kind, and no more:
 
 | Kind | Holds | Fulfils |
 | --- | --- | --- |
-| `writer` | Claude's login | Writing, fixing, second opinions, judgments, in Claude's name |
+| `writer` | Claude's login | Writing, fixing, proposal drafts, second opinions, judgments, in Claude's name |
 | `reviewer` | Codex's login | The same in Codex's name, reviews and their parts, proposals |
 | `publisher` | The key of the GitHub App | Everything on GitHub. It also submits and cancels, for requests from there |
 | `worker` | Nothing | The steps of a change, and the drift check |
@@ -584,7 +590,7 @@ default.
 | Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
 | Worker | A secret for its kind | Claim and finish only the tasks of its kind |
-| Reader | Reaches the pages, with another name or none | Read |
+| Reader | Reaches the pages, with another name or none | Read, but not what somebody wrote |
 
 Every act that changes something is recorded with the role and the name. This is the target,
 and the [roadmap](roadmap.md#the-order) has its steps.
@@ -602,6 +608,12 @@ else. It needs no sign-in and no passkey for each request.
   upgrade while nobody is named. A restore does not wait for a name, and says so if nobody can
   act. A version from before the list, as in an old backup, lets everyone with a name act. The
   list stays on the machine, and out of the logs and the backups.
+- **A reader sees what happens, and not what somebody wrote.** Requests, questions, answers,
+  results, reasons, documents, and the names of who acted show as `…`. States, times, costs,
+  and the names of programs, contracts and items stay, and so do IDs, commits and pull requests.
+  So nobody puts anything private into an ID or the name of an item. `internal/authority`
+  takes the texts out of every answer, for the pages and for calls alike. It hides each field
+  that it does not name, so a new one is hidden until somebody decides otherwise.
 - A request at the workers' address can read, and do nothing as a person.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.
@@ -870,9 +882,16 @@ devices use from `public-name` in Den's data directory, and the server accepts i
 follows `main`, [deploying](hosting.md#deployments) its newest commit once that has passed
 `presubmit`.
 
-An upgrade stops Den and backs it up. It rehearses a restore and migration
+An upgrade first holds Den still: the workers stop, and the database is made
+read-only, so that it refuses every write while the server goes on showing what it holds.
+What people send then comes back to them to send again, except a [Stop](#stopping-den), which
+is written all the same, and for which the upgrade gives up. The upgrade backs Den up, and
+rehearses a restore and migration
 in a new volume, checks the old contents and starts the server there before
-switching. A failure before the switch leaves the old volume intact. After
+switching. Only the switch itself leaves Den unreachable. A failure before it leaves the old
+volume intact, and Den takes writes again. A run of `den.sh` that was cut off can leave Den
+read-only: each deployment pass undoes that, the pages say so once it has lasted 20 minutes,
+and the [watcher outside](hosting.md#hear-when-den-is-silent) hears no heartbeat meanwhile. After
 the switch Den may have accepted new work, so going back needs an explicit
 restore. The previous volume survives to the next upgrade. Upgrades must
 descend from the installed commit. Complete or cancel any unfinished work
@@ -922,7 +941,9 @@ and hands off to the last.
    answer's schema lists the material's files, if there are 1 to 250 of them, so
    a model cannot name another one and lose the answer to it. Each finding has a
    rank (blocking, should fix, or minor), a file of the material, and the
-   problem.
+   problem. To cost less, `FindSimplifications` is shown only `AGENTS.md`,
+   `CLAUDE.md`, and the decisions of the rules, and is told which rule files were
+   left out, which its answer's schema does not list unless the change shows them.
 3. `CombineFindings` puts both lists together and leaves out nothing.
 
 **Project invariants.** For a nonempty change to `davecarr1024/denden`,
@@ -1286,7 +1307,8 @@ only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps a
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
-2. **Draft.** A model writes what a person would gain, why now, what speaks against it, the
+2. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
+   Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
    risk, what is left for a person, and one to five changes in order, each worded so that
    the writer can start from it. A program sets what each change may count, at most 12
    dollars. The model reads what an earlier proposal was answered.
@@ -1310,6 +1332,37 @@ was left to a person, it does not ask GitHub about that step again until it rest
 once more. The publisher looks at the 200 requests that
 changed last. An approval that waits behind that many for a person to land something would
 be forgotten.
+
+### Choosing What Comes Next
+
+If the project allows it, the publisher also starts work of its own accord, so that Denden goes
+on with the plan while nobody asks for anything. `.denden/project.json` says how much:
+`"planning": {"daily": 1}` lets it start one change in 24 hours, and without that it starts none.
+
+It looks for work only when no change goes on and Den runs exactly what is on `main`. So a release
+is not held up by something that starts just before it. A proposal that waits does not count, but
+a change that waits for the owner's answer does. Then it asks for a choice, at most once in an hour:
+
+1. **Record.** The publisher gives the choice what became of the last 25 changes, and the titles
+   of the open pull requests. Of what came from a request in the box, that is only the title,
+   because the choice becomes public. If three changes that Denden chose wait for a person, it
+   asks for nothing.
+2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
+   picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
+   and the contract refuses a quote that the roadmap or that page does not hold, and words on which
+   work failed twice.
+3. **Word.** A model words the request, with the documents that say how things are built. A title
+   that an earlier request had is refused.
+
+The publisher then starts the request as one [like any other](#developing-a-change), with a cap of
+12 dollars. An approval of anything is not part of it. Either provider can pick and word, and the
+scheduler says which one does. What the plan does not decide is not picked. That a piece is free,
+costs no money, and needs nothing from the owner is asked of the model, and nothing else checks it.
+
+The publisher keeps nothing about this. A choice is named after its hour, such as
+`next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
+made for an older `main` is not started. If nothing was picked, or the choice failed, the same
+commit is not weighed again for a day.
 
 ### Decisions
 
