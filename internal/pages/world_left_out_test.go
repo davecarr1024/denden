@@ -49,6 +49,13 @@ func TestTheWorldDrawsOnlySoMuchKnowledgeInEachRequest(t *testing.T) {
 		region := fmt.Sprintf(`.region.placed[data-root="%s"]`, root)
 		w.Wait(fmt.Sprintf(`document.querySelectorAll('%s .point.known.placed').length === 20`, region))
 		w.Wait(fmt.Sprintf(`(document.querySelector('%s .left-out')?.textContent ?? "") === %q`, region, leftOut))
+		// A long name, the counts and the note stand above the shapes.
+		w.Wait(fmt.Sprintf(`(() => {
+			const region = document.querySelector('%s');
+			const above = region.querySelector("h2").getBoundingClientRect().bottom;
+			return %s && (!region.classList.contains("long") ||
+				[...region.querySelectorAll(".shape")].every((n) => n.getBoundingClientRect().top >= above - 2));
+		})()`, region, rested))
 	}
 	w.Wait(`document.querySelectorAll(".wires a.given").length === 40 && document.querySelectorAll(".wires a.stored").length === 20`)
 }
@@ -75,6 +82,6 @@ func TestTheWorldPulsesNoOldLineOfKnowledgeThatItComesToDraw(t *testing.T) {
 	// The earlier task stores what the later one was given all along.
 	s.gives(remembering, &driftv1.Remembered{Refs: refs[20:]})
 	w.Wait(fmt.Sprintf(`!!document.querySelector('%s') && !!document.querySelector(".wires a.stored")`, last))
-	w.Wait(`!!document.querySelector('.wires a.given[aria-label="facts/item-20 v1 was given to plan/report"]')`)
-	w.expectPulses("plan/remember stored facts/item-20 v1")
+	w.Wait(`!!document.querySelector('.wires a.given[href="#given:known:plan:facts/item-20@1:plan/report"]')`)
+	w.expectPulses("stored:plan/remember:known:plan:facts/item-20@1")
 }
