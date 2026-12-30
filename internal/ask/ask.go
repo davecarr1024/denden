@@ -83,6 +83,9 @@ type Desk struct {
 	landed map[string]bool
 	// Commit is what this program was built from.
 	Commit string
+	// Daily is how many changes the project lets Denden start of its own accord in a day,
+	// at Commit.
+	Daily int
 	// planned is made by Run.
 	planned *planState
 	// Local is for tests only, as in workspace.Source.
@@ -95,7 +98,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
-	d.landed, d.planned = map[string]bool{}, &planState{daily: unread}
+	d.landed, d.planned = map[string]bool{}, &planState{}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {

@@ -40,11 +40,14 @@ var (
 // The contracts of choosing what comes next.
 var (
 	ChooseNext = contract.Must[*planningv1.ChooseNextRequest, *planningv1.Choice]("denden.planning.v1.PlanningService.ChooseNext").
-			Promising(func(_ *planningv1.ChooseNextRequest, out *planningv1.Choice) error {
+			Promising(func(in *planningv1.ChooseNextRequest, out *planningv1.Choice) error {
 			if (out.Pick.GetPiece() != nil) != (out.Change != nil) {
 				return errors.New("a piece of work, and nothing else, has a request")
 			}
-			return nil
+			if err := decided(in.Record, out.Pick); err != nil || out.Change == nil {
+				return err
+			}
+			return startable(in.Record, out.Change)
 		})
 	PickNext = contract.Must[*planningv1.PickNextRequest, *planningv1.Pick]("denden.planning.v1.PlanningService.PickNext").
 			Promising(allowed)
@@ -59,11 +62,30 @@ func part(name, text string) error {
 	return nil
 }
 
-// allowed checks that the plan decides on what was picked, and that it did not fail too
-// often already.
+// allowed checks that the plan decides on what was picked, and what decided checks.
 func allowed(in *planningv1.PickNextRequest, out *planningv1.Pick) error {
-	piece := out.Piece
-	if err := part("the reason", out.Reason); err != nil || piece == nil {
+	if err := decided(in.Record, out); err != nil || out.Piece == nil {
+		return err
+	}
+	if !slices.ContainsFunc(in.Project.GetDocuments(), func(d *proposalv1.Document) bool {
+		return d.Path == out.Piece.Path && Quoted(out.Piece, d.Text)
+	}) {
+		return fmt.Errorf("%q does not have the words that are to decide on the work", out.Piece.Path)
+	}
+	return nil
+}
+
+// Quoted reports whether a document has the words that decide on a piece of work. A choice
+// does not have the document, so whoever acts on one asks this again.
+func Quoted(piece *planningv1.Piece, document string) bool {
+	return strings.Contains(line(document), line(piece.GetWords()))
+}
+
+// decided checks that a pick names a part of the plan on which work did not fail too often
+// already.
+func decided(record *planningv1.Record, out *planningv1.Pick) error {
+	piece := out.GetPiece()
+	if err := part("the reason", out.GetReason()); err != nil || piece == nil {
 		return err
 	}
 	if err := errors.Join(part("the aim", piece.Aim), part("the quote", piece.Words)); err != nil {
@@ -73,13 +95,11 @@ func allowed(in *planningv1.PickNextRequest, out *planningv1.Pick) error {
 	if len(words) < minWords {
 		return fmt.Errorf("the words that decide on the work need at least %d bytes", minWords)
 	}
-	if !slices.Contains(plans, piece.Path) || !slices.ContainsFunc(in.Project.GetDocuments(), func(d *proposalv1.Document) bool {
-		return d.Path == piece.Path && strings.Contains(line(d.Text), words)
-	}) {
-		return fmt.Errorf("the plan does not have the words that are to decide on the work in %q", piece.Path)
+	if !slices.Contains(plans, piece.Path) {
+		return fmt.Errorf("%q is no part of the plan", piece.Path)
 	}
 	failed := 0
-	for _, w := range in.Record.GetRecent() {
+	for _, w := range record.GetRecent() {
 		before := line(w.DecidedBy)
 		// A longer or shorter quote from the same place is the same.
 		if w.State == planningv1.Work_STATE_FAILED && before != "" && (strings.Contains(before, words) || strings.Contains(words, before)) {
@@ -95,8 +115,12 @@ func allowed(in *planningv1.PickNextRequest, out *planningv1.Pick) error {
 // line makes one line of a text, so that a quote may be wrapped elsewhere.
 func line(text string) string { return strings.Join(strings.Fields(text), " ") }
 
-// worded checks that a request can be started, and does not repeat an earlier one.
 func worded(in *planningv1.WordChangeRequest, out *proposalv1.Step) error {
+	return startable(in.Record, out)
+}
+
+// startable checks that a request can be started, and does not repeat an earlier one.
+func startable(record *planningv1.Record, out *proposalv1.Step) error {
 	if err := part("the title", out.Title); err != nil || strings.ContainsAny(out.Title, "\r\n") {
 		return errors.Join(errors.New("the change needs a title of one line"), err)
 	}
@@ -106,7 +130,7 @@ func worded(in *planningv1.WordChangeRequest, out *proposalv1.Step) error {
 	if err := develop.Permitted(out.MayChange); err != nil {
 		return err
 	}
-	for _, w := range in.Record.GetRecent() {
+	for _, w := range record.GetRecent() {
 		if title, _, _ := strings.Cut(w.Text, "\n"); line(title) == line(out.Title) {
 			return fmt.Errorf("%s asked for this under the same title", w.Id)
 		}

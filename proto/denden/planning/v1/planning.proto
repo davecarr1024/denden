@@ -12,6 +12,8 @@ option go_package = "github.com/davecarr1024/denden/gen/denden/planning/v1;plann
 // start nothing of what they choose.
 service PlanningService {
   // ChooseNext chooses the next piece of work of a project at one commit, and words it.
+  // The choice does not have the document that decides on the piece, so whoever starts it
+  // looks first whether the words stand there at that commit.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc ChooseNext(ChooseNextRequest) returns (Choice) {
     option (denden.contract.v1.contract) = {

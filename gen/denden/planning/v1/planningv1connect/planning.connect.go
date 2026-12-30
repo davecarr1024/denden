@@ -48,6 +48,8 @@ const (
 // PlanningServiceClient is a client for the denden.planning.v1.PlanningService service.
 type PlanningServiceClient interface {
 	// ChooseNext chooses the next piece of work of a project at one commit, and words it.
+	// The choice does not have the document that decides on the piece, so whoever starts it
+	// looks first whether the words stand there at that commit.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ChooseNext(context.Context, *connect.Request[v1.ChooseNextRequest]) (*connect.Response[v1.Choice], error)
 	// PickNext picks what comes next from the plan and from what became of earlier work.
@@ -115,6 +117,8 @@ func (c *planningServiceClient) WordChange(ctx context.Context, req *connect.Req
 // PlanningServiceHandler is an implementation of the denden.planning.v1.PlanningService service.
 type PlanningServiceHandler interface {
 	// ChooseNext chooses the next piece of work of a project at one commit, and words it.
+	// The choice does not have the document that decides on the piece, so whoever starts it
+	// looks first whether the words stand there at that commit.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ChooseNext(context.Context, *connect.Request[v1.ChooseNextRequest]) (*connect.Response[v1.Choice], error)
 	// PickNext picks what comes next from the plan and from what became of earlier work.

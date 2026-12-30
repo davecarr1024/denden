@@ -159,3 +159,17 @@ func TestThisProjectsStandards(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyValidStandardsLetDendenStartSomething(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]int{
+		`{"landing": {"by": "denden"}, "planning": {"daily": 2}}`:  2,
+		`{"landing": {"by": "denden"}}`:                            0,
+		`{"landing": {"by": "denden"}, "planning": {"daily": -1}}`: 0,
+		`{"planning": {"daily": 2}}`:                               0,
+	} {
+		if got := approval.Daily(text); got != want {
+			t.Errorf("%s allows %d, want %d", text, got, want)
+		}
+	}
+}

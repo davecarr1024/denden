@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
@@ -43,13 +44,19 @@ type office struct {
 type tasks struct {
 	worktest.Faulty
 	unlisted atomic.Bool
+	// ahead is how far the database's clock seems to be ahead.
+	ahead atomic.Int64
 }
 
 func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
 	if f.unlisted.Load() {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no list"))
 	}
-	return f.TaskServiceClient.List(ctx, q)
+	listed, err := f.TaskServiceClient.List(ctx, q)
+	if err == nil {
+		listed.Msg.ReadAt = timestamppb.New(listed.Msg.ReadAt.AsTime().Add(time.Duration(f.ahead.Load())))
+	}
+	return listed, err
 }
 
 // late is an App that gets no token at first.

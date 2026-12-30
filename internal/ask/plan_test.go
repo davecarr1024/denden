@@ -33,39 +33,44 @@ import (
 )
 
 // planner is an office whose project lets Denden start so many changes in a day. Its
-// clock is moved by hand.
+// database's clock is moved by hand.
 type planner struct {
 	office
-	ahead atomic.Int64
+	daily int
 	// looks counts how often the desk has looked.
 	looks atomic.Int64
 	// through is the way to GitHub, if it is not the usual one.
 	through *http.Client
-	mu      sync.Mutex
+	// local is where the desk finds the repository, if it is not the usual place.
+	local string
+	mu    sync.Mutex
 	// asked holds what each choice was asked with.
 	asked []*planningv1.ChooseNextRequest
 }
 
 func plan(t *testing.T, daily int) *planner {
 	t.Helper()
-	p := &planner{office: open(t)}
+	p := &planner{office: open(t), daily: daily}
 	p.hub = githubtest.New(t, map[string]string{
-		"docs/a.md": "a\n", ".denden/project.json": fmt.Sprintf(`{"landing": {"by": "person"}, "planning": {"daily": %d}}`, daily),
+		"docs/a.md": "a\n", "docs/roadmap.md": "# Plan\n\nIt rings\nwhen asked.\n\nIt also shines when asked.\n",
 	})
 	return p
 }
 
 // chooses has a worker make these choices one after another, and then find nothing, as it
-// does where a title is empty. A
-// change of which end makes nothing goes on for good.
+// does where a title is empty. A change of which end makes nothing goes on for good.
 func (p *planner) chooses(end func(text string) *changev1.Developed, titles ...string) {
 	p.work(work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		p.asked = append(p.asked, in)
 		if n := len(p.asked); n <= len(titles) && titles[n-1] != "" {
+			words := "It rings when asked."
+			if titles[n-1] == "Shine" {
+				words = "It also shines when asked."
+			}
 			return work.Return(&planningv1.Choice{
-				Pick:   &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "It rings.", Path: "docs/roadmap.md", Words: "It rings when asked."}},
+				Pick:   &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "It rings.", Path: "docs/roadmap.md", Words: words}},
 				Change: &proposalv1.Step{Title: titles[n-1], Text: "Do it.", MayChange: []string{"internal/a_test.go"}},
 			})
 		}
@@ -90,14 +95,15 @@ func (o office) work(offers ...work.Implementation) {
 func (p *planner) plans(commit string) (stop func()) {
 	hub := p.hub.Client()
 	hub.HTTP = cmp.Or(p.through, hub.HTTP)
+	app := p.hub.App()
 	login := func(ctx context.Context) (string, error) {
 		p.looks.Add(1)
-		return p.hub.App().Login(ctx)
+		return app.Login(ctx)
 	}
 	desk := ask.Desk{
 		Hub: hub, Login: login, Tasks: p.tasks, Plans: p.real.Plans, Log: p.logs.Logger(),
-		Every: 5 * time.Millisecond, Commit: commit, Local: p.hub.Repositories,
-		Now: func() time.Time { return time.Now().Add(time.Duration(p.ahead.Load())) },
+		Every: 5 * time.Millisecond, Commit: commit, Daily: p.daily, Local: cmp.Or(p.local, p.hub.Repositories),
+		Now: time.Now,
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -107,8 +113,8 @@ func (p *planner) plans(commit string) (stop func()) {
 	return stop
 }
 
-// later moves the desk's clock.
-func (p *planner) later(by time.Duration) { p.ahead.Add(int64(by)) }
+// later moves the clock by which tasks are listed.
+func (p *planner) later(by time.Duration) { p.tasks.ahead.Add(int64(by)) }
 
 func (p *planner) choices() []*planningv1.ChooseNextRequest {
 	p.mu.Lock()
@@ -153,6 +159,18 @@ func (p *planner) changes(count int) (found []*taskv1.Task) {
 		return nil
 	})
 	return found
+}
+
+// awaited waits until a choice is asked for.
+func (p *planner) awaited() {
+	p.t.Helper()
+	eventually.Within(p.t, 30*time.Second, "a choice to be asked for", func() error {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+		if err == nil && len(listed.Msg.Tasks) == 0 {
+			err = errors.New("not yet")
+		}
+		return err
+	})
 }
 
 func (p *planner) submit(key string, text string) {
@@ -258,19 +276,11 @@ func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
 
 func TestTheDeskPlansOnlyWhereItMayAndWhereItIsCurrent(t *testing.T) {
 	t.Parallel()
-	for name, setting := range map[string]string{
-		"not at all":  `{"landing": {"by": "denden"}}`,
-		"not a valid": `{"landing": {"by": "denden"}, "planning": {"daily": -1}}`,
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			p := plan(t, 3)
-			p.hub.Commit(".denden/project.json", setting)
-			p.chooses(nil)
-			p.plans(p.hub.Base)
-			p.chosen(0)
-		})
-	}
+	none := plan(t, 0)
+	none.chooses(nil)
+	none.plans(none.hub.Base)
+	none.chosen(0)
+
 	p := plan(t, 3)
 	p.chooses(nil, "Ring")
 	old := p.hub.Base
@@ -293,13 +303,7 @@ func TestAChoiceForAnOlderMainIsNotStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
 	stop := p.plans(p.hub.Base)
-	eventually.Within(t, 30*time.Second, "a choice to be asked for", func() error {
-		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
-		if err == nil && len(listed.Msg.Tasks) == 0 {
-			err = errors.New("not yet")
-		}
-		return err
-	})
+	p.awaited()
 	stop()
 	p.hub.Commit("docs/a.md", "b\n")
 	p.chooses(nil, "Ring")
@@ -373,7 +377,7 @@ func TestNothingMoreIsStartedWhileTooMuchWaitsForAPerson(t *testing.T) {
 		t.Fatal(err)
 	}
 	waits := p.hub.Aside()
-	p.chooses(func(string) *changev1.Developed { return opened(waits, false) }, "a", "b", "c", "d")
+	p.chooses(func(string) *changev1.Developed { return opened(waits, false) }, "a", "b", "c", "Shine")
 	p.plans(p.hub.Base)
 	for n := range 3 {
 		p.changes(n + 1)
@@ -414,10 +418,16 @@ func TestADeskThatCannotFindOutTriesAgain(t *testing.T) {
 	}
 	waits := p.hub.Aside()
 	p.chooses(func(string) *changev1.Developed { return opened(waits, false) }, "Ring")
-	parts := &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/heads/main", "state=open&sort", "/compare/"}}
+	parts := &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/heads/main", "state=open&", "/compare/"}}
 	p.through = &http.Client{Transport: parts}
 	p.plans(p.hub.Base)
 	p.changes(1)
+	// Now also when it counts what waits.
+	parts.mu.Lock()
+	parts.parts = append(parts.parts, "/compare/", "/compare/")
+	parts.mu.Unlock()
+	p.later(time.Hour)
+	p.chosen(2)
 	parts.mu.Lock()
 	defer parts.mu.Unlock()
 	if len(parts.parts) > 0 {
@@ -425,23 +435,46 @@ func TestADeskThatCannotFindOutTriesAgain(t *testing.T) {
 	}
 }
 
-func TestADeskThatCannotReadTheProjectStartsNothing(t *testing.T) {
+func TestWhatThePlanDoesNotSayIsNotStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
-	p.hub.Commit(".denden/project.json", strings.Repeat(" ", 70<<10)+`{"landing": {"by": "person"}, "planning": {"daily": 3}}`)
+	p.hub.Commit("docs/roadmap.md", "# Plan\n\nIt never rings.\n")
 	p.chooses(nil, "Ring")
 	p.plans(p.hub.Base)
-	p.logged("could not serve every request")
-	p.chosen(0)
+	p.logged("the plan does not say what it quotes")
+	p.chosen(1)
+	p.changes(0)
 }
 
-func TestADeskOfAnUnknownCommitStartsNothing(t *testing.T) {
+func TestAChangeIsNotStartedWhileThePlanCannotBeRead(t *testing.T) {
+	t.Parallel()
+	for name, spoil := range map[string]func(*planner){
+		"no repository": func(p *planner) { p.local = t.TempDir() },
+		"too long":      func(p *planner) { p.hub.Commit("docs/roadmap.md", strings.Repeat("It rings when asked.\n", 60_000)) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := plan(t, 3)
+			spoil(p)
+			p.chooses(nil, "Ring")
+			p.plans(p.hub.Base)
+			p.logged("could not serve every request")
+			p.changes(0)
+		})
+	}
+}
+
+func TestAChoiceThatWaitedLongIsStillStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
+	stop := p.plans(p.hub.Base)
+	p.awaited()
+	stop()
+	p.later(30 * time.Hour)
 	p.chooses(nil, "Ring")
-	p.plans("0000000000000000000000000000000000000000")
-	p.logged("could not serve every request")
-	p.chosen(0)
+	p.plans(p.hub.Base)
+	p.changes(1)
+	p.chosen(1)
 }
 
 func TestADeskThatCannotListTheTasksStartsNothing(t *testing.T) {

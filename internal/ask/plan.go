@@ -14,7 +14,6 @@ import (
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/publish"
@@ -36,19 +35,19 @@ const (
 	remembered = 25
 	// maxRemembered is the most bytes of each text of one.
 	maxRemembered = 1500
-	unread        = -1
-	settingFile   = ".denden/project.json"
+	// maxPlan is the most bytes of a document of the plan.
+	maxPlan = 1 << 20
 	// What the names of a choice begin with, and those of its change end with.
 	choiceStart, changeEnd = "next-", "-change"
 )
 
 // planState is what the desk knows about planning until its program ends. Without it, the
-// desk would only ask more often.
+// desk would only look more often.
 type planState struct {
-	// daily is how many changes the project lets Denden start in a day, or unread.
-	daily int
 	// full is the last hour in which too much waited for a person.
 	full string
+	// refused is the last choice that does not quote the plan.
+	refused string
 }
 
 // planNext starts what was chosen last, or has the next piece of the plan chosen, if no
@@ -58,11 +57,9 @@ type planState struct {
 // A choice is named after its hour, so however often this is called, and by however many
 // desks, there is one in an hour, and those of a day can be looked up.
 func (d Desk) planNext(ctx context.Context) error {
-	if !commit.MatchString(d.Commit) {
-		return nil // It was built from no commit, so it could not know when it is current.
-	}
-	if err := d.readDaily(ctx); err != nil || d.planned.daily == 0 {
-		return err
+	// A program that was built from no commit cannot know when it is current.
+	if d.Daily == 0 || !commit.MatchString(d.Commit) {
+		return nil
 	}
 	// Only when Den runs what is on main. So a release is never held up by what starts
 	// just before it, and a plan is read together with the program that it speaks of.
@@ -72,46 +69,48 @@ func (d Desk) planNext(ctx context.Context) error {
 	}
 	// A proposal is not among these, because it may wait for the owner for days.
 	unfinished, err := d.roots(ctx, &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED})
-	if err != nil || len(unfinished) > 0 {
+	made, now, madeErr := d.made(ctx)
+	if err := errors.Join(err, madeErr); err != nil || len(unfinished) > 0 {
 		return err
 	}
-	now, today, choices := d.Now(), 0, 0
-	var last, change *taskv1.Task
-	// A choice can wait for a plan, so its change may be from today when it is not.
-	for hour := range 48 {
-		id := choiceName(now.Add(-time.Duration(hour) * time.Hour))
-		choice, err := d.find(ctx, id)
-		started, startedErr := d.find(ctx, id+changeEnd)
-		if err := errors.Join(err, startedErr); err != nil {
-			return err
-		}
-		if started != nil && now.Sub(started.SubmittedAt.AsTime()) < 24*time.Hour {
-			today++
-		}
-		if choice != nil && hour < 24 {
+	var last *taskv1.Task
+	today, choices, changes := 0, 0, map[string]bool{}
+	for _, t := range made {
+		isToday := now.Sub(t.SubmittedAt.AsTime()) < 24*time.Hour
+		switch {
+		case !isChoice(t):
+			changes[t.Id] = true
+			if isToday {
+				today++
+			}
+			continue
+		case isToday:
 			choices++
 		}
-		if choice != nil && hour < 24 && last == nil {
-			last, change = choice, started
+		if t.Id > last.GetId() { // The names are in the order of their hours.
+			last = t
 		}
 	}
-	if today >= d.planned.daily {
+	if today >= d.Daily {
 		return nil
 	}
-	// An older main may have decided otherwise by now, so its choice is not started.
 	asked, choice := &planningv1.ChooseNextRequest{}, &planningv1.Choice{}
-	if last != nil && change == nil && last.Input.UnmarshalTo(asked) == nil && asked.Repository.GetCommit() == base {
-		if !returned(last, choice) || choice.Change == nil {
+	// An older main may have decided otherwise by now, so its choice is not started.
+	if last != nil && !changes[last.Id+changeEnd] && last.Input.UnmarshalTo(asked) == nil && asked.Repository.GetCommit() == base {
+		if returned(last, choice) && choice.Change != nil && d.planned.refused != last.Id {
+			return d.startChange(ctx, last.Id, base, choice)
+		}
+		if now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour {
 			return nil // The same plan is not weighed again and again.
 		}
-		return d.startChange(ctx, last.Id+changeEnd, base, choice)
 	}
 	key := choiceName(now)
-	if last.GetId() == key || choices >= d.planned.daily+spareChoices || d.planned.full == key {
+	if last.GetId() == key || choices >= d.Daily+spareChoices || d.planned.full == key {
 		return nil
 	}
-	record, waiting, err := d.record(ctx)
-	if err != nil {
+	record, err := d.record(ctx)
+	waiting, waitingErr := d.waiting(ctx, made)
+	if err := errors.Join(err, waitingErr); err != nil {
 		return err
 	}
 	if waiting >= maxOpen {
@@ -126,27 +125,33 @@ func (d Desk) planNext(ctx context.Context) error {
 
 func choiceName(at time.Time) string { return choiceStart + at.UTC().Format("2006010215") }
 
-// readDaily reads what the project allows, once, because it is the same at one commit.
-func (d Desk) readDaily(ctx context.Context) error {
-	if d.planned.daily != unread {
-		return nil
-	}
-	w, err := workspace.Open(ctx, workspace.Source{Repository: d.Hub.Repository, Base: d.Commit, Head: d.Commit, LocalRepositories: d.Local})
+// made lists the latest choices and the changes that came of them, and the time by the
+// clock that says when each was asked for. By their names, because a list of all requests
+// could have lost some.
+func (d Desk) made(ctx context.Context) ([]*taskv1.Task, time.Time, error) {
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent, IdPrefix: choiceStart}))
 	if err != nil {
-		return err
+		return nil, time.Time{}, err
 	}
-	text, _, err := w.File(ctx, d.Commit, settingFile, 64<<10)
-	if err := errors.Join(err, w.Close()); err != nil {
-		return err
+	tasks := slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) || !isChoice(t) && !chosen(t) })
+	return tasks, listed.Msg.ReadAt.AsTime(), nil
+}
+
+// waiting counts the changes that Denden chose and a person has to land, up to maxOpen.
+func (d Desk) waiting(ctx context.Context, made []*taskv1.Task) (count int, err error) {
+	for _, t := range made {
+		if isChoice(t) || count == maxOpen {
+			continue
+		}
+		how, _, err := d.became(ctx, t)
+		if err != nil {
+			return 0, err
+		}
+		if how == "" {
+			count++
+		}
 	}
-	// What is not valid allows nothing.
-	standards, valid := approval.Parse(text)
-	d.planned.daily = 0
-	if valid {
-		d.planned.daily = standards.Planning.Daily
-	}
-	d.Log.InfoContext(ctx, "read how many changes the project lets Denden start in a day", "daily", d.planned.daily, "valid", valid)
-	return nil
+	return count, nil
 }
 
 func isChoice(t *taskv1.Task) bool { return t.Contract == planning.ChooseNext.Name }
@@ -173,16 +178,15 @@ func (d Desk) roots(ctx context.Context, which *taskv1.ListRequest) ([]*taskv1.T
 	return slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) }), nil
 }
 
-// record says what became of earlier changes and what is open, and how many changes that
-// Denden chose wait for a person.
-func (d Desk) record(ctx context.Context) (record *planningv1.Record, waiting int, err error) {
+// record says what became of earlier changes and what is open.
+func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
 	tasks, err := d.roots(ctx, &taskv1.ListRequest{LastChangedFirst: true, Limit: recent})
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
 	if err := errors.Join(err, pullsErr); err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	slices.SortStableFunc(tasks, func(a, b *taskv1.Task) int { return b.SubmittedAt.AsTime().Compare(a.SubmittedAt.AsTime()) })
-	record = &planningv1.Record{}
+	record := &planningv1.Record{}
 	for _, pull := range pulls {
 		// Anybody can propose a change from a copy, and its title could steer the choice.
 		if strings.EqualFold(pull.Head.Repo.Name, d.Hub.Repository) {
@@ -196,24 +200,18 @@ func (d Desk) record(ctx context.Context) (record *planningv1.Record, waiting in
 		}
 	}
 	for _, t := range tasks {
-		room := len(record.Recent) < remembered
-		if isChoice(t) || !task.Final(t.State) || !room && !chosen(t) {
+		if isChoice(t) || !task.Final(t.State) || len(record.Recent) == remembered {
 			continue
 		}
 		how, onMain, err := d.became(ctx, t)
 		if err != nil {
-			return nil, 0, err
+			return nil, err
 		}
-		if chosen(t) && how == "" {
-			waiting++
-		}
-		if room {
-			w := remember(t, how, onMain)
-			w.DecidedBy = words[t.Id]
-			record.Recent = append(record.Recent, w)
-		}
+		w := remember(t, how, onMain)
+		w.DecidedBy = words[t.Id]
+		record.Recent = append(record.Recent, w)
 	}
-	return record, waiting, nil
+	return record, nil
 }
 
 // published is a request whose text was public when it was made. Any other, such as one
@@ -254,14 +252,35 @@ func short(text string) string {
 	return strings.ToValidUTF8(text[:maxRemembered], "") + " [...]"
 }
 
-// startChange asks for a chosen change, as a person would.
-func (d Desk) startChange(ctx context.Context, id, base string, choice *planningv1.Choice) error {
+// startChange asks for a chosen change, as a person would. The contract has checked the
+// choice, but for whether the plan says what it quotes, so that is looked up here.
+func (d Desk) startChange(ctx context.Context, chosen, base string, choice *planningv1.Choice) error {
+	basis := choice.Pick.GetPiece()
+	plan, err := d.document(ctx, base, basis.GetPath())
+	if err != nil {
+		return err
+	}
+	if !planning.Quoted(basis, plan) {
+		d.planned.refused = chosen
+		d.Log.WarnContext(ctx, "does not start what was chosen, because the plan does not say what it quotes", "choice", chosen)
+		return nil
+	}
+	id := chosen + changeEnd
 	args := []string{"change", "-key", id, "-cap", fmt.Sprint(changeCap)}
 	for _, path := range choice.Change.MayChange {
 		args = append(args, "-may-change", path)
 	}
-	basis := choice.Pick.GetPiece()
-	_, err := d.run(ctx, append(args, d.Hub.Repository+"@"+base, fmt.Sprintf("%s\n\n%s\n\nDenden chose this from %s, which says:\n%s",
+	_, err = d.run(ctx, append(args, d.Hub.Repository+"@"+base, fmt.Sprintf("%s\n\n%s\n\nDenden chose this from %s, which says:\n%s",
 		choice.Change.Title, choice.Change.Text, basis.GetPath(), basis.GetWords())))
 	return err
+}
+
+// document reads a file of the repository, which is empty if it is not there.
+func (d Desk) document(ctx context.Context, base, path string) (string, error) {
+	w, err := workspace.Open(ctx, workspace.Source{Repository: d.Hub.Repository, Base: base, Head: base, LocalRepositories: d.Local})
+	if err != nil {
+		return "", err
+	}
+	text, _, err := w.File(ctx, base, path, maxPlan)
+	return text, errors.Join(err, w.Close())
 }

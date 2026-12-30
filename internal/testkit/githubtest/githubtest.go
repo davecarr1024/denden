@@ -416,6 +416,12 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 				open = append(open, pull)
 			}
 		}
+		slices.Reverse(open)
+		if size, _ := strconv.Atoi(r.URL.Query().Get("per_page")); size > 0 {
+			number, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			from := min((max(number, 1)-1)*size, len(open))
+			open = open[from:min(from+size, len(open))]
+		}
 		answer(http.StatusOK, open)
 	case path == "/pulls":
 		var asked struct{ Head, Base, Title, Body string }

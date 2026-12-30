@@ -24,6 +24,7 @@ const (
 	maxAnswer = 16 << 20 // bytes
 	// commentPage and commentPages bound how many comments are read.
 	commentPage, commentPages = 50, 6
+	pullPage                  = 100
 )
 
 // Client talks about one repository.
@@ -265,10 +266,19 @@ func (c Client) OpenPull(ctx context.Context, branch, base string) (Pull, bool, 
 	return pulls[0], true, nil
 }
 
-// OpenPulls returns the open pull requests that changed last, whoever made them, at
-// most a page of them.
-func (c Client) OpenPulls(ctx context.Context) (pulls []Pull, err error) {
-	return pulls, c.call(ctx, http.MethodGet, "/pulls?state=open&sort=updated&direction=desc&per_page=50", nil, &pulls)
+// OpenPulls returns the open pull requests, whoever made them, the latest first.
+func (c Client) OpenPulls(ctx context.Context) ([]Pull, error) {
+	var all []Pull
+	for page := 1; ; page++ {
+		var some []Pull
+		if err := c.call(ctx, http.MethodGet, fmt.Sprintf("/pulls?state=open&per_page=%d&page=%d", pullPage, page), nil, &some); err != nil {
+			return nil, err
+		}
+		all = append(all, some...)
+		if len(some) < pullPage {
+			return all, nil
+		}
+	}
 }
 
 // CreatePull opens a pull request.

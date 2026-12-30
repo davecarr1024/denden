@@ -144,16 +144,19 @@ func (s *Service) List(ctx context.Context, req *connect.Request[taskv1.ListRequ
 	if _, known := taskv1.Progress_name[int32(req.Msg.Progress)]; !known {
 		return nil, rpcerr.Invalid("this server does not know progress %d", req.Msg.Progress)
 	}
+	if err := value.CheckText("the start of an ID", req.Msg.IdPrefix); err != nil {
+		return nil, rpcerr.Invalid("%w", err)
+	}
 	tasks, readAt, err := s.load(ctx, "list", `
 		WHERE ($1 = '' OR root = $1) AND ($2 = 0 OR state = $2)
 			AND (NOT $3 OR (human AND state = $4)) AND (NOT $5 OR id = root)
-			AND ($6 = 0 OR ($6 = $7) = (state IN ($8, $9, $10)))
+			AND ($6 = 0 OR ($6 = $7) = (state IN ($8, $9, $10))) AND starts_with(id, $13)
 		ORDER BY CASE WHEN $11 THEN -(SELECT max(number) FROM transitions WHERE transitions.root = tasks.root) END, position
 		LIMIT nullif($12::integer, 0)`,
 		req.Msg.Root, int32(req.Msg.State), req.Msg.WaitingForPerson, int32(taskv1.State_STATE_READY), req.Msg.Roots,
 		int32(req.Msg.Progress), int32(taskv1.Progress_PROGRESS_ENDED),
 		int32(taskv1.State_STATE_SUCCEEDED), int32(taskv1.State_STATE_FAILED), int32(taskv1.State_STATE_CANCELLED),
-		req.Msg.LastChangedFirst, req.Msg.Limit)
+		req.Msg.LastChangedFirst, req.Msg.Limit, req.Msg.IdPrefix)
 	if err != nil {
 		return nil, err
 	}

@@ -108,6 +108,15 @@ func Passkeys(text string) (origin string, keys [][]byte) {
 	return origin, keys
 }
 
+// Daily returns how many changes the project lets Denden start of its own accord in a day,
+// which is none if the text holds no valid standards.
+func Daily(text string) int {
+	if s, valid := Parse(text); valid {
+		return s.Planning.Daily
+	}
+	return 0
+}
+
 func isOrigin(text string) bool { return origin.MatchString(text) && !strings.HasSuffix(text, ":443") }
 
 // Need is a step that something needs, and why.

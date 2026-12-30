@@ -73,6 +73,8 @@ pick only what the owner has decided already. Somebody else words the request.
   back.
 
 How to pick:
+- Work only on the milestones that docs/roadmap.md marks as open, also if something else is
+  listed as ready.
 - Follow the order that the plan gives. docs/standing.md is newer than docs/roadmap.md, and
   says what comes first. A request that it lists as ready is a good pick, once what it waits
   for is there.
@@ -91,7 +93,7 @@ How to pick:
 Each part has at most %d bytes. All of it can become public.
 `, strings.Join(plans, " and "), minWords, maxPart, maxFailures, maxPart)
 
-var wordInstructions = fmt.Sprintf(`Word the request for one change to the project below. What it is to achieve is decided. An AI
+var wordInstructions = fmt.Sprintf(`Word the request for one change to the project below. Its aim, which comes first below, is decided. An AI
 writer makes the change, who sees the repository and this request, and nothing else. It
 cannot build, run, or look anything up, and cannot ask back.
 
@@ -117,8 +119,8 @@ func pickQuestion(in *planningv1.PickNextRequest) string {
 }
 
 func wordQuestion(in *planningv1.WordChangeRequest) string {
-	return fmt.Sprintf("%s\nThe aim:\n\n%s\n\n%s decides on it with these words:\n\n%s\n%s", wordInstructions,
-		in.Piece.GetAim(), in.Piece.GetPath(), in.Piece.GetWords(), data) + written(in.Record) + propose.Written(in.Project)
+	return wordInstructions + data + fmt.Sprintf("\n# The aim\n\n%s\n\n%s decides on it with these words:\n\n%s\n",
+		in.Piece.GetAim(), in.Piece.GetPath(), in.Piece.GetWords()) + written(in.Record) + propose.Written(in.Project)
 }
 
 var states = map[planningv1.Work_State]string{
