@@ -20,6 +20,7 @@ import (
 // owners says which package reads and writes each table. Every other package calls that
 // one, so that a part can change its tables, or move to a database of its own, alone.
 var owners = map[string]string{
+	"acts":               "authority",
 	"versions":           "knowledge",
 	"links":              "knowledge",
 	"views":              "view",

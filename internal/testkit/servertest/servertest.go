@@ -41,6 +41,8 @@ var client = &http.Client{Timeout: 5 * time.Second}
 type Server struct {
 	// URL is the address of the server, without a trailing slash.
 	URL string
+	// Entrance is the address for people, which is URL unless a test sets another.
+	Entrance string
 	// Knowledge calls the server's KnowledgeService.
 	Knowledge knowledgev1connect.KnowledgeServiceClient
 	// Views calls the server's ViewService.
@@ -87,7 +89,12 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 		s.code = app.Run(ctx, []string{"serve"}, func(key string) string { return environment[key] }, s.Logs, s.Logs)
 	}()
 
-	s.URL = "http://" + s.waitForAddress()
+	doors := 1
+	if environment[config.PeopleAddr] != "" {
+		doors = 2
+	}
+	addresses := s.waitForAddresses(doors)
+	s.URL, s.Entrance = "http://"+addresses[0], "http://"+addresses[doors-1]
 	asWorker := authority.Show(environment[config.WorkerSecret])
 	s.Knowledge = knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, s.URL, asWorker)
 	s.Views = viewv1connect.NewViewServiceClient(http.DefaultClient, s.URL, asWorker)
@@ -122,12 +129,14 @@ func (s *Server) Stop() int {
 	return s.code
 }
 
-func (s *Server) waitForAddress() string {
+func (s *Server) waitForAddresses(n int) (found []string) {
 	s.t.Helper()
-	var addr string
 	eventually.Within(s.t, startLimit, "the server to listen", func() error {
+		found = nil
 		for _, record := range s.Logs.Find("listening", nil) {
-			addr = fmt.Sprint(record["addr"])
+			found = append(found, fmt.Sprint(record["addr"]))
+		}
+		if len(found) >= n {
 			return nil
 		}
 		if s.hasExited() {
@@ -135,7 +144,7 @@ func (s *Server) waitForAddress() string {
 		}
 		return errors.New("no address logged")
 	})
-	return addr
+	return found
 }
 
 func (s *Server) hasExited() bool {

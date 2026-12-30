@@ -1,7 +1,7 @@
 # Runs Denden locally: docker compose up --build
 #
 # The server gets a free port on this machine, so that it can be scaled and
-# several projects can run at once. Find it with: docker compose port server 8080
+# several projects can run at once. Find it with: docker compose port server 8081
 #
 # scripts/den.sh runs the same file as Den, the copy that I rely on, with a
 # fixed port and an image of its own, and starts it again with the machine.
@@ -56,11 +56,14 @@ services:
     environment:
       <<: *database-url
       DENDEN_WORKER_SECRET: *worker-secret
-      # Every address of the container. Only this machine reaches its port.
+      # Every address of the container, for the workers below.
       DENDEN_LISTEN_ADDR: ":8080"
+      # For people: only the address in a network that no worker joins. Only this machine
+      # reaches its port, and the proxy there names who comes from elsewhere.
+      DENDEN_PEOPLE_ADDR: entrance:8081
       # How the workers below call it, and the name of the proxy in front of it,
       # if there is one.
-      DENDEN_SERVER_NAMES: server,${DENDEN_PUBLIC_NAME:-}
+      DENDEN_SERVER_NAMES: server,entrance,${DENDEN_PUBLIC_NAME:-}
       # Lets Codex write changes too, besides Claude. 0 leaves them to Claude.
       DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-1}
       # Only with this name does it send alerts to phones.
@@ -69,7 +72,7 @@ services:
       DENDEN_HEARTBEAT_URL: ${DENDEN_HEARTBEAT_URL:-}
       DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide,denden.decision.v1.ApprovalService.Approve
       # For the commands that people run inside this container.
-      DENDEN_SERVER_URL: http://localhost:8080
+      DENDEN_SERVER_URL: http://entrance:8081
       DENDEN_PERSON: ${USER:-person}
       # Existing upgrade scripts already name Den's private volume.
       DENDEN_INSTANCE: ${DENDEN_INSTANCE:-${DENDEN_HOME_VOLUME:+Den}}
@@ -78,10 +81,15 @@ services:
       DENDEN_MONTHLY_BUDGET: ${DENDEN_MONTHLY_BUDGET:-}
       # What the server tells people to run.
       DENDEN_COMMAND: ${DENDEN_COMMAND:-scripts/denden}
-    # Workers reach it by the default network.
-    networks: [default, database]
+    networks:
+      database:
+      # Workers reach it here.
+      default:
+      # Docker publishes the port in the network whose name comes first.
+      callers:
+        aliases: [entrance]
     ports:
-      - "127.0.0.1:${DENDEN_PORT:-}:8080"
+      - "127.0.0.1:${DENDEN_PORT:-}:8081"
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -246,6 +254,8 @@ services:
     stop_grace_period: 12m
 
 networks:
+  # Only the server joins it, so only what this machine lets in comes that way.
+  callers:
   # Without a way out, or to it from a worker.
   database:
     internal: true

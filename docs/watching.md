@@ -18,7 +18,7 @@ session storage, so that it is still there after a reload, on another page, and 
 back. A request that was sent and not confirmed is kept with its key, so that sending the same
 text again starts no second proposal. Both are forgotten once a page says that it was taken. A
 browser that refuses storage, or closing the tab, loses them. The page that stops Denden has the
-box too, but runs no script: it neither shows nor keeps what the tab holds. A server that does
+box too, but runs only the script of the passkey: it neither shows nor keeps what the tab holds. A server that does
 not know which commit it was built from shows no box.
 
 - **The overview** starts with counts, of which those of tasks and money are about the

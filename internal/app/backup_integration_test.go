@@ -52,7 +52,7 @@ func TestAServerLeftAloneChangesNothingThatAnUpgradeCounts(t *testing.T) {
 		return found
 	}
 	before := contents()
-	server := servertest.Start(t, dbtest.URL(pool), map[string]string{config.PublicName: "den.example.ts.net"})
+	server := servertest.Start(t, dbtest.URL(pool), map[string]string{config.PublicName: "den.example.ts.net", config.PeopleAddr: "localhost:0"})
 	server.WaitReady()
 	// The watchers look as soon as they start.
 	eventually.Within(t, time.Minute, "a look for trouble", func() error {

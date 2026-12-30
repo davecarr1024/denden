@@ -506,18 +506,17 @@ The following rules let workers and servers come and go.
 ### The Workers' Secret
 
 The server and its workers share one secret, `DENDEN_WORKER_SECRET`, and neither starts
-without it. A client that does not show it may read, submit root tasks, cancel, answer
-questions, and retire a view. Everything else is a worker's job: claiming, renewing, and
-finishing tasks, reporting usage and readings of plans, submitting child tasks, and writing
-knowledge and views. A call that is added later needs the secret until
-`internal/authority` lists it as open.
+without it. Reading needs no secret. A worker's job does: claiming, renewing, and finishing
+tasks, reporting usage and readings of plans, submitting child tasks, and writing knowledge
+and views. The secret does not make anyone a person, so with it alone nobody answers a
+question or retires a view. The publisher submits and cancels with it, for requests from
+GitHub. A call that is added later needs the secret until `internal/authority` says otherwise.
 
 The server also derives from it the key that protects what [alerts](#alerts) store.
 
 This stops a program from doing a worker's job by accident or for convenience, not a
 determined one: whoever may use Docker on the machine can read the secret, and so can
-whoever reads Den's data directory as its owner. The publisher takes requests from GitHub
-with it as well, although root tasks do not need it. The database has a network of its
+whoever reads Den's data directory as its owner. The database has a network of its
 own, which only the server and the migration join, so no worker reaches it.
 
 **A model's program cannot find it out.** It gets an environment of its own without the
@@ -528,6 +527,9 @@ a process that has done so closed to its new user.
 Only Compose's setup, with `DENDEN_RUN_AS`, protects the secret like this. A worker with a
 model that is started without it says so in its log and works all the same, as is useful
 for development.
+
+Old and new workers do not mix here: a server that knows the secret refuses a worker that
+does not, which then does nothing. `den.sh` never runs two versions at once.
 
 ### Who May Do What
 
@@ -546,8 +548,26 @@ default.
 Every act that changes something is recorded with the role and the name. This is the target,
 and the [roadmap](roadmap.md#the-order) has its steps.
 
-Old and new workers do not mix here: a server that knows the secret refuses a worker that
-does not, which then does nothing. `den.sh` never runs two versions at once.
+**People have an entrance of their own,** the address in `DENDEN_PEOPLE_ADDR`, in a network
+that no worker joins. Its port is published on the server's machine only, where Tailscale's
+proxy passes on what comes from my devices. The proxy names who sent each request, and
+takes away such a name if a device wrote it. So Den believes the name there and nowhere
+else. It needs no sign-in and no passkey for each request.
+
+- A request at the workers' address can read and stop, and do nothing else as a person.
+- A request at the entrance without a name is taken for now, and recorded as such. The
+  **Stop** page shows what Den knows me as. Once my name is there, the nameless are refused.
+- Denden's command line on the machine names the user who runs it. Whoever has a shell
+  there could write any name.
+- Without the setting, one address serves all, as for development. A server with a public
+  name does not start so, because every worker would be a person there.
+
+**What people did is kept** with the name, the time, and what it was about, and the page
+**Who did what**, at `/acts`, shows the latest. A test alert changes nothing and is left out.
+An act is written down once the server has taken it, so a form that is sent twice can show
+twice. If writing fails, the act holds and the log says so. If the server is killed in
+between, the act holds without a name. The names stay out of the records of tasks, which can
+become public.
 
 ## Stopping Den
 
@@ -568,8 +588,7 @@ The stop is stored in the database, so it holds across restarts and upgrades. It
 no model, so it works when both plans are used up.
 
 **Whoever reaches Den can stop it,** because a stop must be quick and harms little. Each
-stop is recorded with the time and the name that Tailscale gives. It
-decides nothing.
+stop is recorded with the time and the name.
 
 **Only the owner starts it again,** with the passkey of `.denden/project.json`. The server
 carries that file from the commit it was built from. What is signed names one stop, by its
@@ -629,7 +648,8 @@ keeps them safe is a rule, and stays here:
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
   of a request for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
   for [alerts](#alerts) do. The server takes each form only if a browser says it came from
-  the same origin, and every page lets its forms be sent only to Den itself.
+  the same origin, and from [a person](#who-may-do-what) unless it stops Den. Every page lets
+  its forms be sent only to Den itself.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -660,8 +680,8 @@ must be an `https` address at exactly `fcm.googleapis.com`, and redirects are no
 The way to a decision is open only to a page of the same origin, or to a window that the
 browser opened itself. Nothing lists the subscriptions, of which there are at most 20.
 Making a key can remove subscriptions, so it takes a `POST`, and a page asks for the key only
-once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
-reaches the server, so an alert gives no authority.
+once a person turns alerts on. Like [answering](#decisions), enrolling is open to every
+[person](#who-may-do-what), so an alert gives no authority.
 
 An alert of [trouble](#noticing-trouble) holds only `{"decision": "<reference>", "trouble":
 "<reference>"}`, both the same. It is stored and sent like the alert of a decision, and its
@@ -750,7 +770,8 @@ because that plan is for Denden alone.
 
 [Den](../README.md#den), originally Home, runs apart from development copies.
 Its Compose project, image tags and data directory keep their original names, so that an
-upgrade finds the same data. Its pages show the name in `DENDEN_INSTANCE`, which Compose
+upgrade finds the same data. An upgrade counts only once the server answers at the port on
+this machine by which people come in. Its pages show the name in `DENDEN_INSTANCE`, which Compose
 sets to Den for a copy with a named database volume.
 With Linux and Docker running, Den stays up. Docker's `always` policy brings back the
 database, server and ordinary worker. The optional launcher starts the Linux
@@ -1228,16 +1249,11 @@ or answer in a person's name. Only the two reviews and the check would see that.
   a page of the same origin sent it. Browsers say so only over https, as on Den, and on
   the machine itself, so the form does not work elsewhere.
 
-**Who may answer: whoever reaches the server,** except for a yes that is left to [the
-owner](#the-owners-approval). No sign-in tells a person from a program.
-For Den that is every device in its Tailscale network, whoever has a shell on its
-machine, and each of its workers, because answering needs no secret. The programs of the
-models are given no way to do it: Claude Code gets only tools for files, and Codex only
-answers. But nothing would stop a worker that is taken over, or a program that breaks out
-of its limits, from saying yes, and the record would not show it. It only says that the
-answer came from a page. Without a signature, a yes therefore must not open more than whoever reaches the server has
-already. It does not: they can ask for the same changes, with a higher cap, without any
-proposal.
+**Who may answer: every [person](#who-may-do-what),** except for a yes that is left to [the
+owner](#the-owners-approval). A worker cannot, even one that is taken over. Any person may
+ask for the same changes, with a higher cap, without a proposal, so a yes without a
+signature opens nothing more. The answer in the task says only that it came from a page. Who
+gave it is in the record of what people did.
 
 ## First Model Provider
 
