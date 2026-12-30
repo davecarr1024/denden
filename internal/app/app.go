@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	// The server can check only values and contracts whose types it was built
@@ -173,11 +174,16 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	if err != nil {
 		return err
 	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
-	if err != nil {
-		return err
+	// Knowledge has connections of its own. If it hangs, it uses up only those, and
+	// everything else goes on.
+	var pools [2]*pgxpool.Pool
+	for i := range pools {
+		if pools[i], err = postgres.Open(ctx, cfg.DatabaseURL); err != nil {
+			return err
+		}
+		defer pools[i].Close()
 	}
-	defer pool.Close()
+	pool, ofKnowledge := pools[0], pools[1]
 
 	for _, name := range cfg.HumanContracts {
 		if _, err := contract.Find(name); err != nil {
@@ -203,7 +209,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
 	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(secret))
-	items, views := knowledge.NewService(pool, log), view.NewService(pool, log)
+	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
