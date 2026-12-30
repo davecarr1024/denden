@@ -390,7 +390,7 @@ view, if there was one.
 
 ### Choosing An Implementation
 
-Both writers register the same version of `WriteChange` and `FixChange`.
+Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` is
@@ -403,8 +403,9 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   servers before enabling routing. They could overwrite a plan wait when
   expiring a lease. Reverse that order and drain routed work on rollback. Old
   servers ignore registrations, and old workers can still offer work.
-  Turn the server setting off to stop taking new Codex writes. Existing
-  leases and ordinary review offers are unchanged.
+  Turning the setting off stops new Codex writes and drafts. A deployment with only
+  a Codex reviewer therefore needs `DENDEN_ROUTE_WRITES=1` to draft proposals.
+  Existing leases and ordinary review offers are unchanged.
 - Workers ask for work while free. Ordinary work, including reviews, takes
   priority. If nothing starts, the server records the available implementations
   in PostgreSQL. It refreshes unchanged entries at most once a second and
@@ -532,7 +533,7 @@ takes over one worker can do the work of its kind, and no more:
 
 | Kind | Holds | Fulfils |
 | --- | --- | --- |
-| `writer` | Claude's login | Writing, fixing, second opinions, judgments, in Claude's name |
+| `writer` | Claude's login | Writing, fixing, proposal drafts, second opinions, judgments, in Claude's name |
 | `reviewer` | Codex's login | The same in Codex's name, reviews and their parts, proposals |
 | `publisher` | The key of the GitHub App | Everything on GitHub. It also submits and cancels, for requests from there |
 | `worker` | Nothing | The steps of a change, and the drift check |
@@ -1286,7 +1287,8 @@ only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps a
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
-2. **Draft.** A model writes what a person would gain, why now, what speaks against it, the
+2. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
+   Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
    risk, what is left for a person, and one to five changes in order, each worded so that
    the writer can start from it. A program sets what each change may count, at most 12
    dollars. The model reads what an earlier proposal was answered.

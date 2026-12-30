@@ -116,7 +116,7 @@ func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
 	keepRecentOffers(t, pool, "claude-plan", 1)
 	s.registered("job", b)
 	history := s.history("job")
-	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading, codex-plan was taken although another was heading to have more left)"
+	want := "(claude-plan had no offer within the remaining cap, codex-plan had no recent reading)"
 	if got := history[len(history)-1].Why; !strings.HasSuffix(got, want) {
 		t.Errorf("history = %q, want suffix %q", got, want)
 	}
