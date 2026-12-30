@@ -77,6 +77,83 @@ func onMap(body string) []string {
 	return shown
 }
 
+func TestTheWorldFadesARequestAsAWhole(t *testing.T) {
+	t.Parallel()
+	// The parts ended long before the request did, or have not ended.
+	waits := &taskv1.Task{Id: "job/next", State: taskv1.State_STATE_BLOCKED, Bindings: []*taskv1.Binding{{Field: "sources", From: "part"}}}
+	for name, test := range map[string]struct {
+		root  *taskv1.Task
+		shown int
+		ages  int
+	}{
+		"it goes on":      {running("job"), 3, 0},
+		"it just ended":   {done("job", 20*time.Second), 3, 4}, // The request and each task.
+		"it ended before": {done("job", time.Minute), 0, 0},
+	} {
+		world := &clocked{}
+		world.set(noon, test.root, done("job/part", time.Hour), waits)
+		answer, _ := open(world, "/world")
+		body := answer.Body.String()
+		if got := len(onMap(body)); got != test.shown {
+			t.Errorf("%s: %d tasks are shown, want %d:\n%s", name, got, test.shown, body)
+		}
+		if got := strings.Count(body, `data-age="20"`); got != test.ages || test.ages == 0 && strings.Contains(body, "data-age") {
+			t.Errorf("%s: %d things have the age, want %d:\n%s", name, got, test.ages, body)
+		}
+	}
+}
+
+func TestTheWorldSaysWhatARequestWaitsFor(t *testing.T) {
+	t.Parallel()
+	blocked := &taskv1.Task{Id: "job/b", State: taskv1.State_STATE_BLOCKED, Bindings: []*taskv1.Binding{{Field: "sources", From: "a"}}}
+	ready := &taskv1.Task{Id: "job/a", State: taskv1.State_STATE_READY}
+	question := &taskv1.Task{Id: "job/ask", State: taskv1.State_STATE_READY, Human: true, CompleteInput: &anypb.Any{}}
+	passed := &taskv1.Task{Id: "job", State: taskv1.State_STATE_HANDED_OFF, HandedOffTo: "job/b"}
+	for name, test := range map[string]struct {
+		tasks []*taskv1.Task
+		want  []string
+	}{
+		"a worker":            {[]*taskv1.Task{passed, ready, blocked}, []string{`job/a</a>, ready:`}},
+		"a question is first": {[]*taskv1.Task{passed, ready, blocked, question}, []string{`job/ask</a>, waits for you:`, "(1 more task waits too)"}},
+		"something runs":      {[]*taskv1.Task{running("job"), ready}, nil},
+	} {
+		world := &clocked{}
+		world.set(noon, test.tasks...)
+		answer, _ := open(world, "/world")
+		body := answer.Body.String()
+		if got := strings.Contains(body, "nothing runs"); got != (test.want != nil) {
+			t.Errorf("%s: says that nothing runs: %v:\n%s", name, got, body)
+		}
+		for _, want := range test.want {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: want %q:\n%s", name, want, body)
+			}
+		}
+	}
+}
+
+func TestTheWorldDrawsOnlySoManyTasksOfARequest(t *testing.T) {
+	t.Parallel()
+	tasks := []*taskv1.Task{running("job")}
+	for i := range 41 {
+		tasks = append(tasks, done(fmt.Sprint("job/part-", i), time.Second))
+	}
+	// Both were submitted last.
+	tasks = append(tasks, running("job/at-work"),
+		&taskv1.Task{Id: "job/ask", State: taskv1.State_STATE_READY, Human: true, CompleteInput: &anypb.Any{}})
+	world := &clocked{}
+	world.set(noon, tasks...)
+	answer, _ := open(world, "/world")
+	body := answer.Body.String()
+	shown := onMap(body)
+	if len(shown) != 40 || !slices.Contains(shown, "job/ask") || !slices.Contains(shown, "job/at-work") {
+		t.Errorf("the map shows %q", shown)
+	}
+	if !strings.Contains(body, "4 other tasks not drawn") {
+		t.Errorf("the name does not say what is left out:\n%s", body)
+	}
+}
+
 func TestTheWorldKeepsAFinishedTaskForAMinute(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
@@ -119,35 +196,46 @@ func TestTheWorldTakesAFinishFromWhatEndedATask(t *testing.T) {
 		}
 		return all
 	}
-	handed := done("job/handed", time.Hour)
-	handed.HandedOffTo, handed.Attempts[0].State = "job/handed/next", taskv1.AttemptState_ATTEMPT_STATE_HANDED_OFF
-	passed := running("job/passed")
-	passed.State, passed.HandedOffTo = taskv1.State_STATE_HANDED_OFF, "job/passed/next"
+	handed := done("handed", time.Hour)
+	handed.HandedOffTo, handed.Attempts[0].State = "handed/next", taskv1.AttemptState_ATTEMPT_STATE_HANDED_OFF
+	passed := running("passed")
+	passed.State, passed.HandedOffTo = taskv1.State_STATE_HANDED_OFF, "passed/next"
 	passed.Attempts[0].State, passed.Attempts[0].EndedAt = taskv1.AttemptState_ATTEMPT_STATE_HANDED_OFF, ago(0)
-	silent := running("job/silent")
+	silent := running("silent")
 	silent.Attempts[0].Deadline = ago(time.Second)
-	stopped := done("job/stopped", 0)
+	stopped := done("stopped", 0)
 	stopped.State, stopped.Attempts[0].State = taskv1.State_STATE_CANCELLED, taskv1.AttemptState_ATTEMPT_STATE_CANCELLED
 	// It was cancelled while it waited for another try.
-	waited := done("job/waited", 0)
+	waited := done("waited", 0)
 	waited.State, waited.Attempts[0].State = taskv1.State_STATE_CANCELLED, taskv1.AttemptState_ATTEMPT_STATE_EXPIRED
+	// later is a request that handed its work to a task with siblings, and
+	// ended when that one did.
+	later := func(id string, end *taskv1.Task) []*taskv1.Task {
+		end.Id, end.SubmittedAt = id+"/end", ago(time.Hour)
+		return []*taskv1.Task{
+			{Id: id, State: end.State, HandedOffTo: end.Id},
+			done(id+"/old", time.Hour), done(id+"/new", time.Second), end,
+		}
+	}
 
 	world := &clocked{}
-	world.set(noon,
+	world.set(noon, slices.Concat([]*taskv1.Task{
 		running("job"),
-		done("job/old", time.Hour), done("job/new", time.Second), stopped, waited,
-		handed, done("job/handed/next", time.Second),
-		passed, running("job/passed/next"), silent,
-		&taskv1.Task{Id: "job/reused", State: taskv1.State_STATE_SUCCEEDED, ReusedView: 1, SubmittedAt: ago(time.Second)},
-		&taskv1.Task{Id: "job/reused-old", State: taskv1.State_STATE_SUCCEEDED, ReusedView: 1, SubmittedAt: ago(time.Hour), Bindings: binding("old")},
-		&taskv1.Task{Id: "job/reused-later", State: taskv1.State_STATE_SUCCEEDED, ReusedView: 1, SubmittedAt: ago(time.Hour), Bindings: binding("old", "new")},
+		done("old", time.Hour), done("new", time.Second), stopped, waited,
+		handed, done("handed/next", time.Second),
+		passed, running("passed/next"), silent,
+		{Id: "reused", State: taskv1.State_STATE_SUCCEEDED, ReusedView: 1, SubmittedAt: ago(time.Second)},
+		// A question waits.
+		{Id: "ask", State: taskv1.State_STATE_READY, Human: true, CompleteInput: &anypb.Any{}},
+	},
+		later("reused-old", &taskv1.Task{State: taskv1.State_STATE_SUCCEEDED, ReusedView: 1, Bindings: binding("old")}),
+		later("reused-later", &taskv1.Task{State: taskv1.State_STATE_SUCCEEDED, ReusedView: 1, Bindings: binding("old", "new")}),
 		// The one that failed ended it, and not the other one.
-		&taskv1.Task{Id: "job/needs", State: taskv1.State_STATE_FAILED, Outcome: failure("job/old"), SubmittedAt: ago(time.Hour), Bindings: binding("old", "new")},
-		// A question waits, and one input of it is hidden.
-		&taskv1.Task{Id: "job/ask", State: taskv1.State_STATE_READY, Human: true, CompleteInput: &anypb.Any{}},
-	)
-	answer, _ := open(world, "/world")
-	want := []string{"job", "job/ask", "job/handed", "job/handed/next", "job/new", "job/passed/next", "job/reused", "job/reused-later", "job/stopped"}
+		later("needs", &taskv1.Task{State: taskv1.State_STATE_FAILED, Outcome: failure("needs/old"), Bindings: binding("old", "new")}),
+	)...)
+	answer, _ := open(recorded{clocked: world}, "/world")
+	want := []string{"ask", "handed", "handed/next", "job", "new", "passed", "passed/next", "reused",
+		"reused-later", "reused-later/end", "reused-later/new", "reused-later/old", "silent", "stopped"}
 	if got := onMap(answer.Body.String()); !slices.Equal(got, want) {
 		t.Errorf("the map shows %q, want %q", got, want)
 	}

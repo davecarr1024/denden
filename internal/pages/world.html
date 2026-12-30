@@ -13,8 +13,8 @@
 <svg class="outlines" aria-hidden="true"></svg>
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
-<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}>
-<h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}</h2>
+<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}}>
+<h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
 </section>
@@ -25,6 +25,7 @@
 <ul class="legend">
 <li><i class="shape" data-look="lit" aria-hidden="true"><b>▶</b></i>running</li>
 <li><i class="shape" data-look="dim" aria-hidden="true"><b>…</b></i>waiting</li>
+<li><i class="shape" data-look="dim" data-blocked aria-hidden="true"><b>‖</b></i>blocked</li>
 <li><i class="shape" data-look="asks" aria-hidden="true"><b>?</b></i>question for you</li>
 <li><i class="shape" data-look="passed" aria-hidden="true"><b>↗</b></i>handed off</li>
 <li><i class="shape" data-look="succeeded" aria-hidden="true"><b>✓</b></i>succeeded</li>
@@ -47,6 +48,8 @@
 </aside>
 </div>
 <p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
+{{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .ID}}</a>: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Id}}</a>, {{.Awaited.Sign.Words}}: {{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
+{{end}}{{end}}
 {{with .Asks}}<section id="questions"><h2>Questions for you</h2>
 {{range .}}<p class="node asks"><i class="lamp" aria-hidden="true"></i><a href="{{link .Id}}#answer">{{text .Id}}</a> <span class="why">{{.Sign.Why}}</span></p>{{end}}</section>{{end}}
 {{else if not .Incomplete}}<p class="none nothing" tabindex="-1"><span class="loading">Loading: this reading is not confirmed as live yet.</span><span class="fresh">Nothing running.</span><span class="stale">These facts are old: whether anything is running now is not known.</span></p>{{end}}
@@ -80,7 +83,7 @@
 {{end}}
 
 {{define "point"}}{{if .Visible}}
-<div class="point {{.Sign.Look}}"{{with .Age}} data-age="{{.}}"{{end}}data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}" {{if .Selected}}data-selected{{end}}>
+<div class="point {{.Sign.Look}}"{{with .Age}} data-age="{{.}}"{{end}}data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}"{{if .Blocked}} data-blocked="yes"{{end}} {{if .Selected}}data-selected{{end}}>
   <a href="{{link .Id}}" class="select">
     <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i></span>
     <strong>{{text .Key}}</strong>

@@ -165,13 +165,15 @@ type node struct {
 	Given, Stored []*known
 	// Undrawn are the versions, of either sort, that the map has no shape for.
 	Undrawn []string
-	// Visible says that the map shows it, and Age how many seconds ago it
-	// finished, if it has. Only the map asks for them.
+	// Visible says that the map shows it, and Age how many seconds ago its
+	// request ended, if it has. Only the map asks for them.
 	Visible bool
 	Age     string
-	// FailedAt is when the history says that it failed for want of budget, if
-	// the map has asked.
-	FailedAt time.Time
+	// RecordedAt is when the history says that it ended, if the map has asked.
+	RecordedAt time.Time
+	// Blocked says that it waits to be given values, and Behind that some of
+	// those are of tasks that are not done.
+	Blocked, Behind bool
 }
 
 // request is a root task with everything below it.
@@ -193,8 +195,15 @@ type request struct {
 	Asks []*node
 	// ReadAt is the database's time when its tasks were read.
 	ReadAt time.Time
-	// Live says that the map shows one of its tasks.
-	Live bool
+	// Live says that the map shows it, Age how many seconds ago it ended, if it
+	// has, and LeftOutTasks counts the tasks that the map has no room for.
+	Live         bool
+	Age          string
+	LeftOutTasks int
+	// Awaited is what it waits for if nothing of it runs, and AlsoAwaited counts
+	// the other tasks that it waits for.
+	Awaited     *node
+	AlsoAwaited int
 	counts
 }
 
@@ -320,7 +329,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	}
 	for i := range content.Regions {
 		region := &content.Regions[i]
-		if !p.timeFailures(ctx, region) {
+		if !p.timeEnds(ctx, region) {
 			content.Incomplete, content.Unread = true, true
 		}
 		region.keepLive()
@@ -331,9 +340,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	// Only so many ended requests are read. If the list is full, there may be
 	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
-		short, read := p.fallsShort(ctx, shown.Done)
-		content.Incomplete = content.Incomplete || short
-		content.Unread = content.Unread || !read
+		content.Incomplete = content.Incomplete || fallsShort(shown.Done)
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
@@ -367,7 +374,9 @@ func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) requ
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
 			Sign: signOf(tree, t, readAt), Selected: t.Id == selected,
 			Order: i, Cost: cost(t),
+			Blocked: t.State == taskv1.State_STATE_BLOCKED,
 		}
+		n.Behind = n.Blocked && !t.Stalled && len(unfinishedInputs(tree, t)) > 0
 		nodes[t.Id] = n
 		r.All = append(r.All, n)
 		if owner := nodes[task.Owner(t.Id)]; owner != nil {

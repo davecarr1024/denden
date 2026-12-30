@@ -34,22 +34,29 @@ box.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
 - **The world** draws what is live among the requests of the overview as a map, with as
-  many list calls. A task is shown while a running attempt at it holds its lease, while it is
-  a question that waits for a person, and for less than 60 seconds after it finished, by the
-  database's clock. A finished shape fades with age. A wait, an expired lease or a handoff is
-  no finish. A finish with no recorded time of its own, such as of a task that handed off,
-  takes that of what ended it. A task that failed for want of budget takes it from its
-  request's history, which is then read too. A task that never ran ended when it was submitted, or when
-  what it waited for did, and one cancelled while it waited leaves without fading.
-  Each request with a shown task is a region, and each such task in it a shape that differs
-  for each sign. Lines join only what is shown.
-  *Nothing running* is said only by a fresh and complete reading with no task to show. Until
-  the script has judged the reading the page says that it is loading, and old facts say that
-  they are old. Only the ten requests that ended last are read, so if the last of those ten
-  that has a time of its finish finished within 60 seconds, the map says that it may be
-  incomplete. If none of them has one, the history of the last says when it was cancelled.
-  A history that cannot be read leaves the rest of the map, which says that it may be
-  incomplete.
+  many list calls. A request fades as a whole, and not part by part. While it goes on, all
+  its recorded tasks stay at full strength: those that ended, run, wait, or are blocked.
+  Nothing planned that is not yet submitted is shown. When the request itself has ended, all
+  of it fades together for 60 seconds, by the database's clock, and then it is gone. A wait,
+  an expired lease or a handoff is no end. An end with no recorded time of its own, such as
+  of a request that handed off, takes that of what ended it. One that was cancelled while it
+  waited, or a task that failed for want of budget, takes it from the history, which is read
+  only if the end of the request depends on such a task. A task that never ran ended when it
+  was submitted, or when what it waited for did.
+  Each shown request is a region, and each of its tasks a shape that differs for each sign,
+  with its state in words. A blocked one is hollow, and a question has a ring around it.
+  Lines join only what is shown.
+  A region has room for 40 tasks: questions come first, then what runs, then what waits or
+  is blocked, then the rest, each in the order of submission. The request's name says how
+  many others are left out.
+  Below the map, a request of which nothing runs says what it waits for: a question, or else
+  a task that does not merely wait for the values of others.
+  *Nothing running* is said only by a fresh and complete reading with no request that goes
+  on or ended within 60 seconds. Until the script has judged the reading the page says that
+  it is loading, and old facts say that they are old. Only the ten requests that ended last
+  are read, so if the last of those ten that has a time of its finish finished within 60
+  seconds, or none has one, the map says that it may be incomplete. A history that cannot be
+  read leaves the rest of the map, which says that it may be incomplete.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
   the request's shown tasks name, in the order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.

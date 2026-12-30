@@ -32,14 +32,19 @@ body:has(.world) { max-width: none; }
 .region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
 /* The name and the counts give way to it, and it is read also when zoomed out.
    In a request too narrow for it, it runs past the edge and is not cut off. */
-.region h2:has(.left-out) { overflow: visible; }
-.region h2:has(.left-out) .counts { overflow: hidden; }
-.region .left-out { flex: none; font-size: .85em; font-weight: 500; color: var(--quiet); }
+.region h2:has(.left-out, .more) { overflow: visible; }
+.region h2:has(.left-out, .more) .counts { overflow: hidden; }
+.region :is(.left-out, .more) { flex: none; font-size: .85em; font-weight: 500; color: var(--quiet); }
+/* What has ended fades as a whole. */
+.region[data-age] h2, .region[data-age] .hex { opacity: var(--fade, 1); }
+.outlines .fading, .wires .fading { filter: opacity(var(--fade, 1)); }
 .region.alone h2 { width: 1px; height: 1px; opacity: 0; }
 .region[data-ended] .point { filter: saturate(.45); opacity: .75; }
-.region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; opacity: 1; }
-.region .point[data-age] { opacity: var(--fade, 1); }
-.region .point[data-age]:is(.chosen, :hover, :focus-within) { opacity: 1; }
+.region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; }
+.region .point[data-age], .region[data-age] .point.known { opacity: var(--fade, 1); }
+/* The map chooses a task by itself, so only the reader's pointer or keyboard
+   holds one back from fading. */
+.region .point[data-age]:is(:hover, :focus-within) { opacity: 1; }
 .wires a { color: var(--wire); cursor: pointer; }
 .wires path { stroke: currentColor; stroke-width: 2; fill: none; }
 .wires .hit { stroke: transparent; pointer-events: stroke; }
@@ -106,6 +111,13 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .asks .select .sign { color: var(--asks); }
 /* The halo is around the shape, because a clipped shape would clip its own. */
 .halo { display: block; width: fit-content; margin: auto; }
+/* A question stands out from all that stays around it. */
+.point.asks .halo { position: relative; }
+.point.asks .halo::after { content: ""; position: absolute; inset: -6px; border: 3px solid var(--asks); border-radius: 50%; }
+.point.asks .select .sign { font-weight: 700; }
+.old .point.asks .halo::after { display: none; }
+/* What is blocked is hollow. */
+.shape[data-blocked], .point[data-blocked] .shape { --fill: #fff; }
 .chosen .halo, .select:hover .halo { filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 2px var(--ink)); }
 .held .halo { filter: drop-shadow(0 0 4px var(--asks)) drop-shadow(0 0 3px var(--asks)); }
 .chosen .select strong { background: var(--ink); color: white; border-radius: .2rem; padding: 0 .25rem; }
