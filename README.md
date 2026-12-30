@@ -173,6 +173,7 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Claude handoff](docs/handoff-claude.md) | December 28, 2026 rollout checks and remaining work. |
 | [Proposed design](docs/v2.md) | Who makes each decision, how to compare execution plans and what a change must prove. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
+| [The world view](docs/world.md) | Its direction: how it is used, its principles, and its order of work. |
 | [Ideas](docs/ideas.md) | Everything further away, and what was decided about it. |
 | [V1 retrospective](docs/retrospective-v1.md) | What building v1 showed. |
 | [Live world retrospective](docs/retrospective-live-world.md) | What building the map and moving to the cloud showed. |
