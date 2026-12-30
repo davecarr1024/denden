@@ -27,6 +27,9 @@ const (
 	// only a copy without a PublicName may, as for development. A name may stand for several
 	// addresses, of which the server takes its own.
 	PeopleAddr = "DENDEN_PEOPLE_ADDR"
+	// People names who may act on this copy, separated by commas, as its proxy names them. With
+	// a PublicName, everybody else only reads. The names are private, so none is logged.
+	People = "DENDEN_PEOPLE"
 	// Instance names this copy in the browser.
 	Instance = "DENDEN_INSTANCE"
 	// ServerNames names the hosts, besides localhost, under which clients reach
@@ -148,6 +151,7 @@ type Config struct {
 	DatabaseURL string
 	ListenAddr  string
 	PeopleAddr  string
+	People      []string
 	ServerNames []string
 	PublicName  string
 	// Heartbeat is secret.
@@ -366,6 +370,7 @@ func Load(getenv func(string) string) (Config, error) {
 		MonthlyBudget: monthly,
 		Instance:      getenv(Instance),
 		PeopleAddr:    getenv(PeopleAddr),
+		People:        list(getenv(People)),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
 		Heartbeat: getenv(Heartbeat),

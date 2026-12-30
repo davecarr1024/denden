@@ -70,6 +70,7 @@ UTC. How it works is in the document that it links to.
 | Decided | On |
 | --- | --- |
 | Denden looks after its own deployment on three levels: alone if users notice nothing; with a person's approval if production is affected; and by proposing a step that a person takes, for the ways in and out, basic operations, and security. [How](v2.md#looking-after-its-own-deployment) | 2026-12-30 |
+| What it takes to tell people, programs and development sessions apart is built properly and is part of the plan: a list of who may act in Den with a role that only reads, the access rules of my private network as a reviewed file, and an identity on GitHub for sessions, if it makes sense. I take each step on my own accounts myself, and nothing is created there before. [The order](roadmap.md#the-order) | 2026-12-30 |
 | Roles and security are handled with discipline, also while I am the only one on Den's private network. | 2026-12-30 |
 | I use the box for my requests, and the sessions watch over what runs. | 2026-12-30 |
 | Denden may land changes to pages and documents once another model approves them. First comes a trial in which that model only says what it thinks, and a session decides. Files that need a person by the [standards](design.md#standards-of-approval) still do, and this says nothing yet about the other parts that the standards leave to a model. | 2026-12-30 |

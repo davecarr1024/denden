@@ -49,8 +49,15 @@ that is an `e2-medium` in a region near you:
 
    These rules belong to the whole project, so give Den a project of its own.
 
-Whoever your tailnet lets reach the server can use Den, which has no sign-in. Keep
-only your own devices on it.
+Den has no sign-in. Whoever your tailnet lets reach the server can read its pages, which hold
+what you wrote, so keep only your own devices on it. Only you can act there. To let somebody
+else act too, name everyone who may, as Tailscale names them:
+
+```sh
+denden/scripts/den.sh people ann@example.com,bob@github
+```
+
+Without names it prints who may.
 
 ## Let Den Write Changes
 

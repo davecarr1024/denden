@@ -77,21 +77,25 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
 		method, login, field string
-		named                bool
+		only                 []string
 		answer, status       int
 		want                 []string
 	}{
-		"a person":                               {http.MethodPost, "ann", "id", false, 303, 303, []string{"ann /form 7"}},
-		"a form about nothing":                   {http.MethodPost, "ann", "", false, 0, 200, []string{"ann /form "}},
-		"a form that was refused":                {http.MethodPost, "ann", "id", false, 409, 409, nil},
-		"nobody":                                 {http.MethodPost, "", "id", false, 303, 303, []string{authority.Nameless + " /form 7"}},
-		"what is no name":                        {http.MethodPost, "\xff ", "id", false, 303, 303, []string{authority.Nameless + " /form 7"}},
-		"a long name":                            {http.MethodPost, strings.Repeat("é", 300), "id", false, 303, 303, []string{strings.Repeat("é", 100) + " /form 7"}},
-		"nobody where names are needed":          {http.MethodPost, "", "id", true, 0, 403, nil},
-		"a name where one is needed":             {http.MethodPost, "ann", "id", true, 303, 303, []string{"ann /form 7"}},
-		"who only reads, where names are needed": {http.MethodGet, "", "id", true, 0, 200, nil},
-		"nobody who only reads":                  {http.MethodGet, "", "id", false, 0, 200, nil},
-		"nobody who asks if it can":              {http.MethodHead, "", "id", false, 0, 200, nil},
+		"a person":                              {http.MethodPost, "ann", "id", nil, 303, 303, []string{"ann /form 7"}},
+		"a form about nothing":                  {http.MethodPost, "ann", "", nil, 0, 200, []string{"ann /form "}},
+		"a form that was refused":               {http.MethodPost, "ann", "id", nil, 409, 409, nil},
+		"nobody":                                {http.MethodPost, "", "id", nil, 303, 303, []string{authority.Nameless + " /form 7"}},
+		"what is no name":                       {http.MethodPost, "\xff ", "id", nil, 303, 303, []string{authority.Nameless + " /form 7"}},
+		"a long name":                           {http.MethodPost, strings.Repeat("é", 300), "id", nil, 303, 303, []string{strings.Repeat("é", 100) + " /form 7"}},
+		"nobody where there is a list":          {http.MethodPost, "", "id", []string{"Ann@example.com"}, 0, 403, nil},
+		"a name on the list":                    {http.MethodPost, "ann@example.com", "id", []string{"Ann@example.com"}, 303, 303, []string{"ann@example.com /form 7"}},
+		"a name that is not on the list":        {http.MethodPost, "eve@example.com", "id", []string{"ann@example.com"}, 0, 403, nil},
+		"whoever is on the machine, on no list": {http.MethodPost, "ann, on Den's machine", "id", []string{"bob@example.com"}, 303, 303, []string{"ann, on Den's machine /form 7"}},
+		"more than a name on the list":          {http.MethodPost, strings.Repeat("a", 200) + "@evil", "id", []string{strings.Repeat("a", 200)}, 0, 403, nil},
+		"a very long name on the list":          {http.MethodPost, strings.Repeat("a", 210), "id", []string{strings.Repeat("a", 210)}, 303, 303, []string{strings.Repeat("a", 200) + " /form 7"}},
+		"who only reads, where there is a list": {http.MethodGet, "", "id", []string{"Ann@example.com"}, 0, 200, nil},
+		"nobody who only reads":                 {http.MethodGet, "", "id", nil, 0, 200, nil},
+		"nobody who asks if it can":             {http.MethodHead, "", "id", nil, 0, 200, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -107,7 +111,11 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 			request.Header.Set("Tailscale-User-Login", test.login)
 			response := httptest.NewRecorder()
 
-			authority.Entrance(test.named)(authority.People(form, test.field, record)).ServeHTTP(response, request)
+			mayAct := authority.Anyone
+			if test.only != nil {
+				mayAct = authority.Only(test.only)
+			}
+			authority.Entrance(mayAct)(authority.People(form, test.field, record)).ServeHTTP(response, request)
 
 			if response.Code != test.status || !slices.Equal(acts, test.want) {
 				t.Errorf("status %d and %q, want %d and %q", response.Code, acts, test.status, test.want)
@@ -132,7 +140,7 @@ func TestAWorkerCannotNameItselfAsAPerson(t *testing.T) {
 
 func TestTheCommandLineSaysWhoRunsIt(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(authority.Entrance(true)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(authority.Entrance(authority.Only(nil))(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name, _ := authority.Person(r.Context())
 		_, _ = io.WriteString(w, name)
 	})))

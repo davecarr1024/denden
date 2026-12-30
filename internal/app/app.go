@@ -76,6 +76,7 @@ commands:
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
+  stop         let no work start, on Den's own machine
   start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
 
@@ -132,6 +133,7 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"healthcheck":     healthcheck,
 		"preflight":       preflight,
 		"start":           startAgain,
+		"stop":            stopHere,
 	}
 	// It reads no settings, so it works where nothing is set up.
 	if len(args) == 1 && args[0] == "version" {
@@ -287,7 +289,14 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	doors := []httpserver.Door{{Listener: listener}}
 	// With a public name, Tailscale's proxy is in front and names who comes.
-	people := authority.Entrance(cfg.PublicName != "")
+	mayAct := authority.Anyone
+	if cfg.PublicName != "" {
+		mayAct = authority.Only(cfg.People)
+		if len(cfg.People) == 0 {
+			log.WarnContext(ctx, "nobody may act on the pages, because "+config.People+" names no one")
+		}
+	}
+	people := authority.Entrance(mayAct)
 	if cfg.PeopleAddr == "" {
 		doors[0].Through = people
 	} else {
@@ -593,9 +602,31 @@ func onItsMachine(cfg config.Config) string {
 	return "scripts/den.sh start-again"
 }
 
+// stopHere stops Denden without its pages, such as if nothing names who comes there.
+func stopHere(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	return onTheRecord(ctx, getenv, log, func(tasks *scheduler.Service, by string) error { return tasks.Stop(ctx, by) })
+}
+
 // startAgain is for the person who runs the server and has lost the passkey. It needs the
 // database's address, which no worker is given.
 func startAgain(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	return onTheRecord(ctx, getenv, log, func(tasks *scheduler.Service, by string) error {
+		now, err := tasks.Stopping(ctx)
+		if err != nil {
+			return err
+		}
+		if !now.Stopped {
+			log.InfoContext(ctx, "Denden is not stopped")
+			return nil
+		}
+		// If someone stops it at this moment, that holds, and this fails and says so.
+		return tasks.Start(ctx, now.Number, by)
+	})
+}
+
+// onTheRecord does what a person on Den's machine asks for in the database itself, and says
+// who that is.
+func onTheRecord(ctx context.Context, getenv func(string) string, log *slog.Logger, do func(tasks *scheduler.Service, by string) error) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return err
@@ -605,17 +636,7 @@ func startAgain(ctx context.Context, getenv func(string) string, log *slog.Logge
 		return err
 	}
 	defer pool.Close()
-	tasks := scheduler.NewService(pool, log, scheduler.Options{})
-	now, err := tasks.Stopping(ctx)
-	if err != nil {
-		return err
-	}
-	if !now.Stopped {
-		log.InfoContext(ctx, "Denden is not stopped")
-		return nil
-	}
-	// If someone stops it at this moment, that holds, and this fails and says so.
-	return tasks.Start(ctx, now.Number, cmp.Or(getenv(config.Person), "someone")+", on Den's machine")
+	return do(scheduler.NewService(pool, log, scheduler.Options{}), cmp.Or(getenv(config.Person), "someone")+authority.OnItsMachine)
 }
 
 // preflight fails if some unfinished task needs a version of a contract that this

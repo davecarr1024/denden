@@ -37,22 +37,22 @@ func TestLoad(t *testing.T) {
 		{
 			"database from the environment, defaults for the rest",
 			map[string]string{config.DatabaseURL: "postgres://env"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", People: []string{}, ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"database from a file, without its final newline",
 			map[string]string{config.DatabaseURLFile: secretFile(t, "postgres://file\n")},
-			config.Config{DatabaseURL: "postgres://file", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
+			config.Config{DatabaseURL: "postgres://file", ListenAddr: "127.0.0.1:8080", Command: "denden", People: []string{}, ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"chosen address",
 			map[string]string{config.DatabaseURL: "postgres://env", config.ListenAddr: "127.0.0.1:9"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:9", Command: "denden", ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:9", Command: "denden", People: []string{}, ServerNames: []string{}, HumanContracts: []string{}, Lease: 30 * time.Second},
 		},
 		{
 			"names, contracts for a person, and the shortest lease",
-			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.PublicName: "den.example", config.PeopleAddr: "entrance:1", config.Instance: "Den", config.Lease: "100ms"},
-			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{"server", "home"}, PublicName: "den.example", PeopleAddr: "entrance:1", HumanContracts: []string{"a.B", "c.D"}, Instance: "Den", Lease: 100 * time.Millisecond},
+			map[string]string{config.DatabaseURL: "postgres://env", config.HumanContracts: "a.B, c.D,", config.ServerNames: "server,home", config.PublicName: "den.example", config.PeopleAddr: "entrance:1", config.People: "ann@x,bob@y", config.Instance: "Den", config.Lease: "100ms"},
+			config.Config{DatabaseURL: "postgres://env", ListenAddr: "127.0.0.1:8080", Command: "denden", ServerNames: []string{"server", "home"}, PublicName: "den.example", PeopleAddr: "entrance:1", People: []string{"ann@x", "bob@y"}, HumanContracts: []string{"a.B", "c.D"}, Instance: "Den", Lease: 100 * time.Millisecond},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

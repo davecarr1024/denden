@@ -32,7 +32,7 @@ func TestTheOwnerStartsWithAPasskeyInABrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux.Handle(stop.Path, authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", logs.Logger())))
+	mux.Handle(stop.Path, authority.Entrance(authority.Anyone)(stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", logs.Logger())))
 
 	tab.Follow(`a[href="/stop"]`)
 	tab.Follow(`[value="stop"]`) // No passkey is asked for.

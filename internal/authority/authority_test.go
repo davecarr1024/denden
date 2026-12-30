@@ -59,7 +59,7 @@ func startWith(t *testing.T, record authority.Recorder) string {
 func twoDoors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Tailscale-User-Login") != "" {
-			authority.Entrance(true)(next).ServeHTTP(w, r)
+			authority.Entrance(func(name string) bool { return name != "" })(next).ServeHTTP(w, r)
 			return
 		}
 		next.ServeHTTP(w, r)

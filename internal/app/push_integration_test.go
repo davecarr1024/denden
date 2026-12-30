@@ -18,7 +18,7 @@ func TestOnlyAServerWithAPublicNameSendsTestAlerts(t *testing.T) {
 	pool := dbtest.New(t)
 	unnamed := servertest.Start(t, dbtest.URL(pool))
 	unnamed.WaitReady()
-	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example", config.PeopleAddr: "localhost:0"})
+	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example", config.PeopleAddr: "localhost:0", config.People: "ann"})
 	named.WaitReady()
 
 	for _, sent := range []struct {
