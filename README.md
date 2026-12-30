@@ -169,6 +169,7 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Roadmap](docs/roadmap.md) | The one plan: what comes next, in which order, and its proof. |
 | [Decisions](docs/decisions.md) | What I decided that holds for all work. |
 | [Bootstrap review](docs/alignment.md) | Evidence, dependencies and incremental planning. |
+| [Where things stand](docs/standing.md) | Start here to go on: the state of each piece of work, and what waits for me. |
 | [Claude handoff](docs/handoff-claude.md) | December 28, 2026 rollout checks and remaining work. |
 | [Proposed design](docs/v2.md) | Who makes each decision, how to compare execution plans and what a change must prove. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |

@@ -2,7 +2,8 @@
 
 Read the [README](README.md), [design](docs/design.md),
 [roadmap](docs/roadmap.md), and the parts of the [proposal](docs/v2.md) that you need
-before changing anything. Work only on the milestones that the roadmap marks as open.
+before changing anything. [Where things stand](docs/standing.md) says how far each piece is.
+Bring it up to date on each day with work. Work only on the milestones that the roadmap marks as open.
 
 The [philosophy](docs/philosophy.md) says what Denden is for and changes no rule. Where
 the rules, design, and milestone leave a choice open, take the one that makes something
