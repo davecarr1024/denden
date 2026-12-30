@@ -117,11 +117,12 @@ to them. On the same day I asked to build what these roles need properly, in thi
 1. Roles in Den. The [list of who may act](design.md#who-may-do-what) is built, and everybody
    else only reads, without Stop and without what I wrote. So a program can look at the
    pages one day.
-2. The access rules of my network as a reviewed file, applied without giving Den's server any
-   power over the network.
+2. The access rules of my network, as [a reviewed file](hosting.md#set-it-up) that I paste myself, so
+   that Den's server gets no power over the network. In force since 2026-12-30, and Den's
+   machine carries its tag.
 3. An identity on GitHub for development sessions, apart from mine.
 
-For the last two I get small steps, and nothing is created before I take them.
+The last one is not needed yet, and nothing is created before I take the step.
 
 ### My Five Requests
 

@@ -73,8 +73,21 @@ neither Den's server nor GitHub holds a key to your network. To use them:
 Somebody else who is to use Den needs a rule here that lets their devices reach it, beside
 their name in `scripts/den.sh people`.
 
-Until Den's machine carries the tag `tag:den`, it counts as one of your own devices, and the
-rules let it reach the others.
+Then **tag Den's machine**. Without the tag it counts as one of your own devices, and the rules
+let it reach the others. With it, nothing can go from there to them.
+
+1. On the server, run `denden/scripts/den.sh people`. It must print your login, because a
+   machine with a tag no longer says whose it is.
+2. Open a way into the server that does not go through Tailscale, and keep it open. On Google
+   Cloud that is [forwarding through its login](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding).
+3. In Tailscale's admin console, under **Machines**, choose **Edit tags** for Den and add
+   `tag:den`. Turn off the expiry of its key there too, or Den leaves the network when it ends.
+4. Open Den on your phone and on another device, open **Stop**, which must still offer to stop,
+   and run `ssh USER@den` in a new window. Then close the other way in.
+
+The console cannot take the last tag off. For that, sign in again through the other way in, with
+`sudo tailscale up --force-reauth --hostname=den --ssh`. That is Tailscale's documented way, and
+nobody has had to try it on Den.
 
 ## Let Den Write Changes
 
