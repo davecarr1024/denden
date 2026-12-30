@@ -133,6 +133,7 @@ type finding struct {
 	Rank    string `json:"rank"`
 	File    string `json:"file"`
 	Problem string `json:"problem"`
+	From    string `json:"from,omitempty"`
 }
 
 func findings(all []*reviewv1.Finding) []finding {
@@ -142,7 +143,11 @@ func findings(all []*reviewv1.Finding) []finding {
 		if f.Rank == reviewv1.Rank_RANK_BLOCKING {
 			rank = "blocking"
 		}
-		shown = append(shown, finding{Rank: rank, File: f.File, Problem: f.Problem})
+		one := finding{Rank: rank, File: f.File, Problem: f.Problem}
+		if f.Source == byPerson {
+			one.From = byPerson
+		}
+		shown = append(shown, one)
 	}
 	return shown
 }

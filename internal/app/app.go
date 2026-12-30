@@ -96,7 +96,8 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxShortAnswer caps a Claude draft, judgment or search for simplifications, in
+	// maxShortAnswer caps a Claude draft, judgment, search for simplifications or search
+	// for defects under the invariant, in
 	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
 	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
@@ -250,16 +251,18 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		disabled = nil
 	}
 	routes := map[string][]string{
-		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
-		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers,
 		planning.PickNext.Name: writers, planning.WordChange.Name: writers,
 	}
-	standIns := []string{review.AvailableOpinion.Name}
+	var standIns []string
 	if cfg.RouteWrites {
 		// Claude does this, and Codex only while Claude's plan is used up. Otherwise
 		// whoever reviews does it too, so that a review never lacks a reviewer.
 		routes[review.FindSimplifications.Name] = writers
-		standIns = append(standIns, review.FindSimplifications.Name)
+		// Codex's first, the other way round. Unrouted, only its offer counts, and it is
+		// not turned off with its writing.
+		routes[review.AvailableProjectDefects.Name] = []string{codex.PlanName, "claude-plan"}
+		standIns = []string{review.FindSimplifications.Name, review.AvailableProjectDefects.Name}
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
@@ -267,7 +270,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
-			judge.JudgeChange.Name, planning.PickNext.Name, planning.WordChange.Name,
+			judge.JudgeChange.Name, judge.ExplainChange.Name, review.AvailableProjectDefects.Name,
+			planning.PickNext.Name, planning.WordChange.Name,
 		},
 		Routes:        routes,
 		StandIns:      standIns,
@@ -441,7 +445,10 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
 			// A review asks for this search beside the one for defects, which stays with Codex.
 			// With a price like Codex's it also fits a review's small cap.
-			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
+			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),
+			// One answer too, so that it fits the same cap.
+			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
+			judge.ExplainedBy(judges, cfg.ClaudeQuota),
 			planning.Pick(judges, cfg.ClaudeQuota), planning.Word(drafts, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
@@ -626,7 +633,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan),
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan), judge.ExplainedBy(asked, plan),
 			planning.Pick(asked, plan), planning.Word(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)

@@ -423,7 +423,7 @@ view, if there was one.
 Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
-Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` is
+Only the scheduler chooses. The two reviews stay separate contracts. `AvailableProjectDefects` is
 offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
 
 - The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
@@ -489,9 +489,8 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   An old unclassified wait keeps its deadline. Each attempt keeps its own
   reservation and usage. No new login or paid API is used.
 - A provider still checks its own limits before spending. A checked patch
-  written by Codex still needs both reviews under the
-  [landing rules](#landing-ordinary-changes), where
-  [Codex may stand in for Claude](#a-second-opinion-while-a-plan-is-used-up) on an ordinary one.
+  written by Codex needs as [many reviews](#a-second-opinion-while-a-plan-is-used-up) as
+  any other.
 
 <a name="preparing-material"></a>
 ## Preparing Material
@@ -588,7 +587,7 @@ takes over one worker can do the work of its kind, and no more:
 
 - The server looks at the contract and the implementation of each offer, and of the attempt
   that is renewed, finished, paid for or given children. The name of a provider belongs to one
-  kind, because `LandChange` tells by it that two providers reviewed a change. So does its
+  kind, because `LandChange` tells by it which providers reviewed a change. So does its
   plan: no other kind offers work on it or says how full it is.
 - A model's attempt can have only a child that asks for the same again, as a writer does that
   needs more files. What programs ask for is for `LandChange` to check.
@@ -1102,7 +1101,9 @@ Then the review waits until a newer program takes the task, which uses no attemp
 other rule it fails. Nothing here asks Knowledge. The rule is still named like the Knowledge
 item that it once was, so that older reviews count and no contract changed.
 
-`FindProjectDefects` takes the place of `FindDefects` in the same model call.
+`FindProjectDefects` takes the place of `FindDefects` in the same model call. `ReviewChange`
+asks for it as `AvailableProjectDefects`, which
+[another provider may give while a plan is used up](#a-second-opinion-while-a-plan-is-used-up).
 It asks whether workers still do one bounded operation each and the execution
 layer records how those operations compose. Its report records the base, head,
 the rule and its version, verdict and explanation. Run `denden task ID/defects`
@@ -1140,27 +1141,36 @@ No known cases yet show what such reviews find or miss.
 <a name="a-second-opinion-while-a-plan-is-used-up"></a>
 #### A Second Opinion While A Plan Is Used Up
 
-An ordinary change shall not wait for hours because one plan is used up. So a second review
-by the provider of the first may stand in, and only then:
+A project says how many reviews it wants of a change and how many it needs, beside its
+invariants in `.denden/invariants.json`. Denden wants two and needs one, so that no change
+waits for days because one plan is used up. Without that setting a change needs two. A review
+after the first counts only if another provider gave it, so none is asked of the provider that
+gave the first. A change that a person has to approve needs no more AI reviews than any other.
 
-- **The change is ordinary.** `AssessChange`, a program of the publisher, reads the
-  [standards](#standards-of-approval) at the base before anything is paid for the review. If a
-  rule may approve everything that the change does, `NextStep` asks for an `AvailableOpinion`.
-  Otherwise it asks for a `SecondOpinion`, which waits for the other provider as before.
-- **The other plan is verifiably used up.** The scheduler offers the task to the first plan of
-  its list, which is Claude's. Another plan gets it only after an attempt on this very task
-  that Claude's provider refused for its quota, and only until that attempt may be repeated.
-  A worker that is not there, a login that fails, or an unclear message are no such refusal.
-  The scheduler then writes on the attempt for whom it stood in. A plan that is not on the
-  list gets no such task at all, and Claude never stands in for Codex.
-- **It is a fresh judgment.** Whoever stands in gets the same question and material as the
-  other provider would, and nothing of what the first review found.
+**The first review is the one that has to be there.** It judges the project's invariant.
+`ReviewChange` asks for the search for defects as `AvailableProjectDefects`. Codex's plan is
+first on its list, and Claude does it only after Codex's plan refused that very task for its
+quota, and only until that attempt may be repeated. For Codex, a reading of its plan at
+Denden's ceiling counts as such a refusal, and so does one that says the limit is reached. A
+message alone does not, and neither does a worker that is not there or only busy. The
+scheduler writes on the attempt for whom Claude stood in. It gets the same question and
+material as Codex would, and nothing of the writing. The writer's worker gives the answer for
+at most $1.
 
-`LandChange` believes none of this. It assesses the change again and looks up what the
-scheduler wrote on the attempt. The pull request names both reviews and says which one stood in. With
-`DENDEN_ROUTE_WRITES` off nobody stands in. The writer may be of the same provider too, so such
-a change can land without another provider having seen it. Nothing stands in for the first
-review, which waits for its own provider.
+**The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
+and not if Claude gave that one. Where one review is enough, it asks for an
+`AvailableOpinion`: if Claude's plan refuses, or the worker cannot ask it, the task fails
+instead of waiting, and the change goes on with one review. A worker that is busy is waited
+for. Where both are needed, it asks for a `SecondOpinion`, which waits.
+
+`LandChange` believes none of this. It looks up what the scheduler has on record, and takes
+no second opinion out that was given. The pull request and the record of the change say if
+there was one review of two, and why. If Claude gave it in Codex's place, the pull request
+also says **To read again**, and Codex reads the change once its plan starts anew. With
+`DENDEN_ROUTE_WRITES` off nobody stands in, and Codex does the search for defects itself.
+The writer may be of the same provider as the only review, so such a change can land without
+another provider having seen it. Where a project has no invariant, `FindDefects` has no
+stand-in and waits for its own provider.
 
 <a name="publishing"></a>
 ## Publishing
@@ -1208,11 +1218,11 @@ all of this holds for exactly the opened head:
   and holds the [standards of approval](#standards-of-approval). Everything that the change
   does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
   approved it.
-- **Two providers reviewed it,** or [one stood in](#a-second-opinion-while-a-plan-is-used-up)
-  for the other, and neither found anything blocking. `LandChange` looks
-  up both tasks at the server and does not believe its input. Only the task that asked for
-  both reviews can use them, so nobody can pick the best ones. The whole work may hold no
-  other review of that commit. A finding that the fixer disputed still blocks.
+- **It has [the reviews that the project needs](#a-second-opinion-while-a-plan-is-used-up),**
+  and none found anything blocking. `LandChange` looks
+  up the tasks at the server and does not believe its input. Only the task that asked for
+  the reviews can use them, so nobody can pick the best ones. The whole work may hold no
+  further review of that commit. A finding that the fixer disputed still blocks.
 - **Denden wrote it, as it was asked.** All of it began with a request to `DevelopChange`,
   from its first round on, and the patch answers that very request, at most on a newer
   base. And the patch goes back to one that `WriteChange` returned in that work, through
@@ -1297,13 +1307,22 @@ could not be brought up to a `main` that moved is judged all the same.
 <a name="the-owners-approval"></a>
 #### The Owner's Approval
 
-Some changes only the project's owner may approve. `NextStep` gives a head that passed the
-check and both reviews to `AskOwner`, which reads the standards and returns a question if
+Some changes only the project's owner may approve, and others need a person, who is the owner
+where the standards list the files for that. `NextStep` gives a head that passed the
+check and its reviews to `AskOwner`, which reads the standards and returns a question if
 the owner's yes is all that is missing: `main` has not moved away, and GitHub's check passed
 each time that it ran. `Approve` puts it on [the page for
 decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
 and there is no pull request yet.
 
+- **The owner decides by what a change means, and not by its code.** `AskOwner` first returns
+  what has to be explained. `ExplainChange` has a model that did not write the change, in a
+  question of its own, read the difference and compare it with what the writer says. It tells
+  what is different once the change is live, what could go wrong, how to go back, and what the
+  writer left out. Then `AskOwner` puts exactly that into the question. The page shows no code,
+  only a link to it. For the rare change that is critical, it says why, and links to the few
+  lines that matter. If no model can explain a change, nothing is asked, and the pull request
+  waits for a person.
 - **One open question per head.** `NextStep` gives `AskOwner` the full commit ID
   of the checked head. The contract accepts a question only if it names that
   commit and the patch’s repository. Together they are its exclusive key, even across
@@ -1332,15 +1351,20 @@ and there is no pull request yet.
 - **It permits what the page listed.** If the standards on a newer `main` ask for something
   else for this change, or name another key, the yes no longer counts and the question is put
   again. Cancelling the request takes a yes back, until the change lands.
-- **It covers only the files that the standards list for it.** The list stands beside the keys.
+- **It covers only the files that the standards list for it.** The list stands beside the keys,
+  and also says which changes that need a person come to the owner.
   If a change touches any other file, the question is not put, a yes given earlier no longer
   lands it, and the pull request waits for a person. Without a list a signed yes lands
   nothing.
 - **It covers the whole change,** also what a person or a model could have approved. The page
   lists all of it.
-- **A yes has no conditions.** Words can only go with another answer, and the pull request then
-  waits with them as a reason. *Not now* asks again, at the end of the list, for as long as the
-  tree of tasks has room.
+- **A yes has no conditions.** Words can only go with another answer. With *No* they are the
+  reason that the pull request waits with. *Not now* asks again, at the end of the list, for as
+  long as the tree of tasks has room.
+- **Words alone ask for changes.** `Answered` hands them to the fixer as a part of the request,
+  in one more round, even if the writer has used up its own. The new head is checked, reviewed,
+  explained, and asked about like any other, and the yes that it needs is a new one. If the
+  repair comes to nothing or the tree has no room for it, the pull request waits with the words.
 
 The owner makes a passkey on `/passkey`. Its public key is not sent anywhere: it goes into
 `.denden/project.json` by hand, in a change that Denden cannot make. Until then, what is left

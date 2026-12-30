@@ -19,14 +19,16 @@ import (
 // What each kind of worker fulfils in Den. A contract that no list has is refused to all.
 var (
 	byClaude = []string{
-		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name,
+		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name, judge.ExplainChange.Name,
 		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name, review.FindSimplifications.Name,
+		review.AvailableProjectDefects.Name,
 		planning.PickNext.Name, planning.WordChange.Name,
 	}
 	byCodex = []string{
-		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name,
-		review.AvailableOpinion.Name, review.FindDefects.Name, review.FindProjectDefects.Name,
-		review.FindSimplifications.Name, propose.DraftProposal.Name, planning.PickNext.Name, planning.WordChange.Name,
+		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name, judge.ExplainChange.Name,
+		review.FindDefects.Name, review.FindProjectDefects.Name,
+		review.FindSimplifications.Name, propose.DraftProposal.Name, review.AvailableProjectDefects.Name,
+		planning.PickNext.Name, planning.WordChange.Name,
 	}
 	// besideCodex is what programs do in the worker that holds Codex's login.
 	besideCodex = []string{

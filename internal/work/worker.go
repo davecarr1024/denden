@@ -386,6 +386,19 @@ func (t *Task) submit(ctx context.Context, request *taskv1.SubmitRequest) (*task
 	return task, err
 }
 
+// Get returns a task as it is now, such as to see who answered one that was awaited.
+func (t *Task) Get(ctx context.Context, id string) (*taskv1.Task, error) {
+	var task *taskv1.Task
+	err := retry(ctx, func() error {
+		response, err := t.worker.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
+		if err == nil {
+			task = response.Msg.Task
+		}
+		return err
+	})
+	return task, err
+}
+
 func (t *Task) await(ctx context.Context, id string) (*taskv1.Task, error) {
 	if _, err := childKey(t.ID, id); err != nil {
 		return nil, err
