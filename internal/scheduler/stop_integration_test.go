@@ -113,6 +113,9 @@ func TestStopFailsWithoutItsRecord(t *testing.T) {
 	if _, err := left.Stopped(t.Context()); err == nil {
 		t.Error("said whether work is stopped without knowing")
 	}
+	if err := left.SetStopped(t.Context(), true); err == nil {
+		t.Error("claimed to stop without its record")
+	}
 	if _, err := left.pool.Exec(t.Context(), "DROP TABLE stop"); err != nil {
 		t.Fatal(err)
 	}

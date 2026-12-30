@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
@@ -21,7 +22,11 @@ func (s *Service) Stopped(ctx context.Context) (stopped bool, err error) {
 // What runs goes on, and everything else, such as cancelling, works as before.
 // Once it returns, no claim on any server starts an attempt while stopped.
 func (s *Service) SetStopped(ctx context.Context, stopped bool) error {
-	if _, err := s.pool.Exec(ctx, "UPDATE stop SET stopped = $1", stopped); err != nil {
+	done, err := s.pool.Exec(ctx, "UPDATE stop SET stopped = $1", stopped)
+	if err == nil && done.RowsAffected() != 1 {
+		err = errors.New("its record is missing")
+	}
+	if err != nil {
 		return fmt.Errorf("stop or start work: %w", err)
 	}
 	return nil

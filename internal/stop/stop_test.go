@@ -9,19 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
-
-	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
 
 // den stands in for the scheduler. Each error is what the matching call returns.
 type den struct {
-	taskv1connect.TaskServiceClient
-	stopped                  bool
-	readErr, setErr, listErr error
+	stopped         bool
+	readErr, setErr error
 }
 
 func (d *den) Stopped(context.Context) (bool, error) { return d.stopped, d.readErr }
@@ -33,14 +28,10 @@ func (d *den) SetStopped(_ context.Context, stopped bool) error {
 	return d.setErr
 }
 
-func (d *den) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	return connect.NewResponse(&taskv1.ListResponse{Tasks: []*taskv1.Task{{Id: "writing"}}}), d.listErr
-}
-
 func serve(t *testing.T, d *den) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(stop.Handler(d, d, logs.Logger()))
+	server := httptest.NewServer(stop.Handler(d, logs.Logger()))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -85,7 +76,7 @@ func TestTheOwnerStopsAndStartsFromThePage(t *testing.T) {
 	ask := stop.Ask(http.DefaultClient, url+"/")
 
 	status, body := send(t, http.MethodGet, url+stop.Path, "", "")
-	expect(t, status, body, http.StatusOK, "Denden is working", `value="stop"`, `href="/task?id=writing"`)
+	expect(t, status, body, http.StatusOK, "Denden is working", `value="stop"`, `href="/execution"`)
 
 	status, body = send(t, http.MethodPost, url+stop.Path, "to=stop", "same-origin")
 	expect(t, status, body, http.StatusOK, "Denden is stopped", `value="start"`)
@@ -124,7 +115,6 @@ func TestWhatCannotBeReadOrStoredIsNotClaimed(t *testing.T) {
 		method, path string
 	}{
 		"the page":  {den{readErr: broken}, http.MethodGet, stop.Path},
-		"its list":  {den{listErr: broken}, http.MethodGet, stop.Path},
 		"a stop":    {den{setErr: broken}, http.MethodPost, stop.Path},
 		"the state": {den{readErr: broken}, http.MethodGet, stop.StatePath},
 	} {

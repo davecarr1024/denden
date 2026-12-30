@@ -4,6 +4,7 @@ package stop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html/template"
 	"io"
@@ -11,11 +12,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-
-	"connectrpc.com/connect"
-
-	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 )
 
 const (
@@ -45,17 +41,15 @@ var page = template.Must(template.New("stop").Parse(`<!DOCTYPE html>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts, and nothing lands. What was running goes on to its end. You can still answer and cancel.{{else}}Stopping starts no new work and lands nothing. What runs goes on to its end.{{end}}</p>
 <form method="post" action="/stop"><button name="to" value="{{if .Stopped}}start{{else}}stop{{end}}">{{if .Stopped}}Start again{{else}}Stop{{end}}</button></form>
-<section><h2>Running now</h2>
-{{range .Running}}<p><a href="/task?id={{.Id}}">{{.Id}}</a></p>
-{{else}}<p class="none">Nothing.</p>{{end}}</section>
+<p><a href="/execution">What runs now</a></p>
 </main>
 </body>
 </html>
 `))
 
 // Handler serves Path and StatePath.
-func Handler(control Control, tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handler {
-	h := handler{control: control, tasks: tasks, log: log}
+func Handler(control Control, log *slog.Logger) http.Handler {
+	h := handler{control: control, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Path, h.show)
 	mux.HandleFunc("POST "+Path, h.set)
@@ -75,7 +69,6 @@ func Handler(control Control, tasks taskv1connect.TaskServiceClient, log *slog.L
 
 type handler struct {
 	control Control
-	tasks   taskv1connect.TaskServiceClient
 	log     *slog.Logger
 }
 
@@ -90,18 +83,10 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 		h.unavailable(w, r, err)
 		return
 	}
-	running, err := h.tasks.List(r.Context(), connect.NewRequest(&taskv1.ListRequest{State: taskv1.State_STATE_RUNNING}))
-	if err != nil {
-		h.unavailable(w, r, err)
-		return
-	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	// The template takes these values, so only a failed write is left, which
 	// means that the reader has gone and there is nobody to tell.
-	_ = page.Execute(w, struct {
-		Stopped bool
-		Running []*taskv1.Task
-	}{stopped, running.Msg.Tasks})
+	_ = page.Execute(w, struct{ Stopped bool }{stopped})
 }
 
 func (h handler) set(w http.ResponseWriter, r *http.Request) {
@@ -133,21 +118,23 @@ func (h handler) state(w http.ResponseWriter, r *http.Request) {
 }
 
 // Ask returns a way to ask a server whether it is stopped. An answer that says
-// neither is an error, so that nobody goes on because of it.
+// neither is an error, so that nobody goes on because of it. No error names the
+// server, whose address can hold a password.
 func Ask(client *http.Client, server string) func(context.Context) (bool, error) {
+	failed := errors.New("ask whether Denden is stopped: the server could not be asked")
 	return func(ctx context.Context) (bool, error) {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(server, "/")+StatePath, nil)
 		if err != nil {
-			return false, fmt.Errorf("ask whether Denden is stopped: %w", err)
+			return false, failed
 		}
 		response, err := client.Do(request)
 		if err != nil {
-			return false, fmt.Errorf("ask whether Denden is stopped: %w", err)
+			return false, failed
 		}
 		defer func() { _ = response.Body.Close() }()
 		body, err := io.ReadAll(io.LimitReader(response.Body, 16))
 		if err != nil || response.StatusCode != http.StatusOK || (string(body) != "true" && string(body) != "false") {
-			return false, fmt.Errorf("ask whether Denden is stopped: the server answered %s", response.Status)
+			return false, fmt.Errorf("ask whether Denden is stopped: the server answered %d", response.StatusCode)
 		}
 		return string(body) == "true", nil
 	}

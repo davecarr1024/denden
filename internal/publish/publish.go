@@ -111,7 +111,7 @@ type Publisher struct {
 	Wait time.Duration
 	// Now is the time, which says how long a run has not started.
 	Now func() time.Time
-	// Stopped reports whether the owner has stopped Denden. Without it, nobody can.
+	// Stopped reports whether the owner has stopped Denden. Without it, nothing lands.
 	Stopped func(context.Context) (bool, error)
 	// LocalRepositories is for tests only, as in workspace.Source.
 	LocalRepositories string

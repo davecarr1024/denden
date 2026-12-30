@@ -85,15 +85,16 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 		return work.Return(&changev1.Landing{Reasons: reasons})
 	}
 	// Asked last, so that a stop holds for a landing that was claimed before it.
-	if p.Stopped != nil {
-		stopped, err := p.Stopped(ctx)
-		if err != nil {
-			return result, err
-		}
-		if stopped {
-			// It lands after a start, if everything still holds then.
-			return result, &work.Postponement{Delay: p.Wait, WaitingFor: "Denden to be started again"}
-		}
+	if p.Stopped == nil {
+		return result, errors.New("there is no way to ask whether Denden is stopped, so nothing lands")
+	}
+	stopped, err := p.Stopped(ctx)
+	if err != nil {
+		return result, err
+	}
+	if stopped {
+		// It lands after a start, if everything still holds then.
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "Denden to be started again"}
 	}
 	err = p.Hub.Advance(ctx, mainBranch, made.id)
 	var refused *github.StatusError

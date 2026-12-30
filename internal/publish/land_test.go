@@ -180,6 +180,23 @@ func TestAStopHoldsALandingUntilDendenIsStarted(t *testing.T) {
 	}
 }
 
+// A publisher that cannot ask about a stop must not take a landing as allowed.
+func TestNothingLandsWithoutAWayToAskAboutAStop(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	o.first.Stop()
+	o.first.Wait()
+	o.Worker("deaf", publish.Publisher{
+		Hub: o.hub.Client(), Tasks: o.Tasks, Now: time.Now, LocalRepositories: o.hub.Repositories,
+	}.Implementations()...).Start()
+
+	got, err := o.land(in, func() {})
+
+	if err == nil || o.hub.Branches()["main"] != o.hub.Base {
+		t.Errorf("got %v, %v, and main at %s", got, err, o.hub.Branches()["main"])
+	}
+}
+
 func TestWhatKeepsAChangeFromLanding(t *testing.T) {
 	t.Parallel()
 	const (
@@ -559,5 +576,10 @@ func (o office) replace(hub github.Client, tasks taskv1connect.TaskServiceClient
 	o.t.Helper()
 	o.first.Stop()
 	o.first.Wait()
-	o.Worker("other", publish.Publisher{Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
+	o.Worker("other", publish.Publisher{
+		Hub: hub, Tasks: tasks, Now: time.Now, LocalRepositories: o.hub.Repositories, Stopped: working,
+	}.Implementations()...).Start()
 }
+
+// working says that nobody has stopped Denden.
+func working(context.Context) (bool, error) { return false, nil }

@@ -572,8 +572,9 @@ The pages of Den and what they show have [a document of their own](watching.md).
 keeps them safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
-  of a wish for a [proposal](#proposals), and the buttons for [alerts](#alerts) do. The
-  server takes either form only if a browser says it came from the same origin.
+  of a wish for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
+  for [alerts](#alerts) do. The server takes each form only if a browser says it came from
+  the same origin.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load

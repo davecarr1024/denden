@@ -224,7 +224,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		server.Handle(push.Path, alerts.Handler())
 	}
 	// Apart from the pages, which Denden may change by itself.
-	stopping := stop.Handler(tasks, tasks, log)
+	stopping := stop.Handler(tasks, log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
