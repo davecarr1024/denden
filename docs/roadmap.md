@@ -114,11 +114,23 @@ I made these on 30 December. Denden builds them, and the
 [table](#moving-development-onto-denden) says where a session had to help:
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
-   opens what it shows, and becomes the first page.
+   opens what it shows, and becomes the first page. Next it names everything in plain words, and
+   then two fingers zoom and a tap goes to a part.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
+   Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
+   is the share of the changes on `main` that no development agent touched or guided, not even by
+   wording the request. A second line shows my own part, which does not count against Denden: what
+   I was asked for, such as requests and approvals, apart from where I had to step in because
+   something went wrong. Beside them stand the present stretch in days and releases, what has been
+   done, and why the other changes needed help. All of it is computed from records. So the first
+   piece is that Den records for each change who helped, an agent or a person, and how: a request,
+   an answer, an approval, or a repair. That includes commits on `main` that Denden did not make.
+   What is not known counts as an agent's help, and is shown as unknown.
 3. The box for a request is at the top of every page, and is called that.
-4. A request carries what I was looking at. That gives it context, and no rights.
+4. A request carries what I was looking at. That gives it context, and no rights. I approved the
+   proposal, and its first step failed: it wanted to use what the box does not send yet, and a file
+   that it did not name. So the box comes first, as a request of its own.
 5. The title of a page stays the same when I leave its browser tab.
 
 ### Saying That It Does Not Know

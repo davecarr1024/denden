@@ -55,7 +55,8 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
-| Denden may land one small change to this document once I have signed a yes to it, before the [proofs](roadmap.md#the-first-signed-change) that the plan asked for first. Two reviews by models and GitHub's check are still needed. What else my signature may cover waits for the rehearsal. | 2026-12-29 |
+| Denden may land changes to pages and documents once another model approves them. First comes a trial in which that model only says what it thinks, and a session decides. Files that need a person by the [standards](design.md#standards-of-approval) still do, and this says nothing yet about the other parts that the standards leave to a model. | 2026-12-30 |
+| The trial of [my signature](roadmap.md#the-first-signed-change), one small change to this document, is done. What else my signature may cover waits for the rehearsal. | 2026-12-30 |
 | How freely a project may be changed is a policy of that project. Some are locked down and others permissive, like the permission modes of an agent's session. | 2026-12-30 |
 | Denden's own mode is *reviewed*: another agent approves an ordinary change of a rule, and making a rule looser goes to me. Not built yet, so [today's standards](design.md#standards-of-approval) stay. [How](v2.md#settling-a-decision) | 2026-12-30 |
 | An agent that wants a rule changed, such as a new invariant, delegates that to new tasks. Policy picks the review: another agent, me, or none. [How](v2.md#when-a-task-wants-more-than-it-may) | 2026-12-30 |
@@ -80,7 +81,12 @@ UTC. How it works is in the document that it links to.
 | The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
 | In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
 | The box in which I write to Denden is at the top of every page, with the tabs, and what I write there is called a request. | 2026-12-30 |
-| The world is to become the first page of Den. | 2026-12-30 |
+| The world becomes the first page of Den. I tried it on my phone and like it. | 2026-12-30 |
+| The world can be scanned: it says only in words for people what goes on, and shows the shape of the execution. I look there for whether all is well, that something is happening, and what each part is about, such as a feature that I asked for. | 2026-12-30 |
+| The world is artificial life: each cluster is a cell or an organism, made of the parts of a diagram. It lives by its layout and behavior. The look stays plain, in the direction that it has now, and is not heavily styled. | 2026-12-30 |
+| The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
+| The page that says how Denden is doing becomes the board of its way to being [bootstrapped](roadmap.md#days-without-a-session): what has been done, and a graph of how much of its work needs no session, growing, and measured all the time by the running system. | 2026-12-30 |
+| That measure is strict: a change counts as helped if a development agent intervened or guided it in any way. My own part does not count as help, and is shown beside it, because one may shift to the other over time. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A question that I do not answer expires after a while, and that is never a yes. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
@@ -104,6 +110,9 @@ Taken for now, until I say otherwise:
 - A task states what it needs, a worker what it offers, and no task names a provider.
 - Taking a rule away counts as making it looser. So does a change that cannot be told apart.
 - My own decisions, and a project's mode, change only with my yes.
+- On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
+  this project well: a brief has to be enough for somebody who does not.
+- After a tap on empty space, or some time without a touch, the world shows everything again.
 
 ## Ideas Of Mine
 
