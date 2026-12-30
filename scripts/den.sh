@@ -58,6 +58,7 @@ go_back=""
 #                starts Den again with it
 #   monthly-budget  the dollars that Den may spend in a month, if any
 #   unfinished   a volume that was never Den's, and can be removed
+#   times        how long each part of the last upgrade took
 #   versions/    the Compose file of each commit
 #   backups/     each with the database, its contents in short, and settings
 umask 077 # A backup holds everything that Denden knows.

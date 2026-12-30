@@ -685,7 +685,7 @@ Every minute each server looks at the tasks for states that are wrong. Its
 [Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
 of a case only if its owner can act on it or is losing something: a request from Den's box
 that ended with nothing or is held by its cap, work held by the month's budget, work that no
-worker takes, a sign-in that no longer works, and a plan that will not last until its reset. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
+worker takes, a sign-in that no longer works, and a plan that will not last until its weekly reset. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, all that are ready, and the plans'
 readings.
 
