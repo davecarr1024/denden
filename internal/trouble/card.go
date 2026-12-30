@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -283,11 +284,12 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Options = []*decisionv1.Option{tryAgain, repair, leave}
 		}
 	case "month":
-		b.Title, b.Summary = "The month's budget is used up", "No paid work starts until the budget is raised on the server "+
-			"or the month ends. Only you can raise it."
+		b.Title, b.Summary = "The month's budget holds work back", "Some paid work does not fit in what is left of the "+
+			"month's budget, so it waits until the budget is raised on the server or the month ends. Only you can raise it."
 		b.Options = []*decisionv1.Option{leave}
 	case "cap":
-		b.Title, b.Summary = "A request has used all it may spend", "It cannot go on. Ask it again as a new request, or leave it."
+		b.Title, b.Summary = "A request is held by its spending cap", "Part of it needs more than is left of its cap, so that part "+
+			"waits. You can ask it again as a new request, which starts beside this one, or leave it."
 		if about.wish != "" {
 			b.Options = []*decisionv1.Option{tryAgain, leave}
 		}
@@ -341,7 +343,9 @@ func name(text string) string {
 	return strings.ToLower(base32.StdEncoding.EncodeToString(sum[:]))
 }
 
-// CardHandler gives a case its card when the owner asks on the Trouble page.
+// CardHandler gives a case its card when the owner asks on the Trouble page. The form
+// names the case and when it began, as the page showed them: one that has gone, and
+// happened again since, is not what the owner asked about.
 func (s *Service) CardHandler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Sec-Fetch-Site") != "same-origin" {
@@ -350,7 +354,8 @@ func (s *Service) CardHandler() http.Handler {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 4<<10)
 		// Query reports its own failure through the rows it returns.
-		found, _ := s.pool.Query(r.Context(), rows+` WHERE key = $2`, gap.Seconds(), r.PostFormValue("key"))
+		// As on the page, only what the last look saw is current.
+		found, _ := s.pool.Query(r.Context(), rows+` WHERE key = $2`, 0, r.PostFormValue("key"))
 		c, err := pgx.CollectExactlyOneRow(found, pgx.RowToStructByPos[row])
 		if errors.Is(err, pgx.ErrNoRows) {
 			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
@@ -363,6 +368,10 @@ func (s *Service) CardHandler() http.Handler {
 		// A page from before the answer opens nothing again.
 		if err == nil && c.Handled != "" {
 			http.Error(w, "That was answered already. Go back and reload.", http.StatusConflict)
+			return
+		}
+		if err == nil && r.PostFormValue("found") != strconv.FormatInt(c.FoundAt.UnixNano(), 10) {
+			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
 			return
 		}
 		if err == nil && c.Card == "" {
