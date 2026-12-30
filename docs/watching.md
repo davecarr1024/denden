@@ -31,6 +31,11 @@ not know which commit it was built from shows no box.
   [brief](design.md#decisions) has a page made for a phone: the facts at a glance, a
   picture of the stages, the rest to be opened, links, and the ways to respond, which are its
   options, *Not now*, *Tell me more*, and a text. *Not now* puts it at the end of the list.
+  The page of an unanswered feature proposal says beside the text, also without JavaScript,
+  that development agents can only see GitHub, that a note beside *Yes* goes into every change
+  request, where anyone can read it on the pull request, and to leave out private details. That
+  promises nothing about who can read other replies. Other decisions and signed approvals do not
+  show it.
   With scripts on, a changed page cannot replace a draft. If sending or the
   redirect fails, the answer stays in the form on this tab. Check the decision
   in the new tab offered before trying again.
