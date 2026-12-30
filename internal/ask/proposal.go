@@ -97,7 +97,7 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 			args = append(args, "-may-change", path)
 		}
 		if err == nil {
-			if _, err = d.run(ctx, append(args, d.Hub.Repository+"@"+base, text)); hopeless(err) {
+			if _, err = d.run(ctx, &taskv1.Origin{Kind: "proposal"}, append(args, d.Hub.Repository+"@"+base, text)); hopeless(err) {
 				return "could not be started: " + err.Error(), false, nil
 			}
 		}

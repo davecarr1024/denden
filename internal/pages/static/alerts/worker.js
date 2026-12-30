@@ -6,9 +6,9 @@
 const reference = /^[A-Z2-7]{26}$/;
 
 self.addEventListener("push", (event) => {
-  let decision, test, trouble;
+  let decision, test, trouble, title;
   try {
-    ({ decision, test, trouble } = event.data.json());
+    ({ decision, test, trouble, title } = event.data.json());
   } catch {
     // A push must show something all the same.
   }
@@ -25,9 +25,11 @@ self.addEventListener("push", (event) => {
     return;
   }
   const known = typeof decision === "string" && reference.test(decision);
+  // The server sends what to do with the title of the question, if it may.
+  const says = typeof title === "string" && title ? title : "Den needs a decision";
   // The same tag replaces a repeat, and keeps decisions apart. Nothing else of
   // what was sent is shown.
-  event.waitUntil(self.registration.showNotification("Den needs a decision", {
+  event.waitUntil(self.registration.showNotification(says, {
     tag: known ? `den-decision-${decision}` : "den-decision",
     data: known ? { decision } : {},
   }));
@@ -44,6 +46,20 @@ function offer(tab, decision) {
 
 // The answer, or nothing if none comes in time.
 const within = (answer, time) => Promise.race([answer, new Promise((resolve) => setTimeout(resolve, time))]);
+
+// Asks a page whether it can leave, and gives it back if it can be led: one that
+// says yes, or a hidden one that is silent, as it may be unable to answer until
+// focus wakes it.
+async function ask(tab, decision) {
+  try {
+    const hidden = tab.visibilityState === "hidden";
+    const { answer, go } = offer(tab, decision);
+    const can = await within(answer, 1000);
+    if (can === true || (hidden && can === undefined)) return { tab, can, answer, go };
+  } catch {
+    // No window left to receive the tap.
+  }
+}
 
 // matchAll lists windows in most recently focused order. It says whether the tap
 // is known to have arrived.
@@ -62,23 +78,23 @@ async function lead(decision) {
     } catch {
       // The destination may be unknown, or that tab may just have closed.
     }
-    const tab = tabs[0];
-    try {
-      const hidden = tab.visibilityState === "hidden";
-      const { answer, go } = offer(tab, decision);
-      const can = await within(answer, 1000);
-      // A hidden page may be unable to answer until focus wakes it.
-      if (can === true || (hidden && can === undefined)) {
+    let found = await ask(tabs[0], decision);
+    if (!found) {
+      // The others are asked all at once, so that the tap still allows a new window.
+      const others = (await Promise.all(tabs.slice(1).map((tab) => ask(tab, decision)))).filter(Boolean);
+      found = others.find((one) => one.can) ?? others[0];
+    }
+    if (found) {
+      const { tab, can, answer, go } = found;
+      try {
         await tab.focus();
         // Only now, so that a page does not leave if a new one opens instead.
         go();
         // A page without the script, such as one loaded before it, never answers.
         return can === true || (await within(answer, 5000)) !== undefined;
+      } catch {
+        // That window has just closed.
       }
-      // One that was hidden and cannot leave shows its link.
-      if (hidden) go();
-    } catch {
-      // No window left to receive the tap.
     }
   }
   await self.clients.openWindow(way);
@@ -93,6 +109,6 @@ self.addEventListener("notificationclick", (event) => {
     return;
   }
   // A notification whose tap may be lost stays, to be tapped again. The page
-  // that was focused is visible then, and if it is silent a new one opens.
+  // that was focused is visible then, and if it is silent it is not chosen again.
   event.waitUntil(lead(decision).then((arrived) => { if (arrived) notification.close(); }));
 });

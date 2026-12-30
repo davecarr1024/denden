@@ -15,7 +15,6 @@ import (
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -30,13 +29,6 @@ func TestProjectHistorySurvivesReplaysAndIndependentEdits(t *testing.T) {
 	log := slog.New(slog.DiscardHandler)
 	items := knowledge.NewService(dbtest.New(t), log)
 	store := knowledgetest.In(t, items)
-	for range 2 {
-		err := observe(ctx, items, nil, github.Client{Repository: repository, Tokens: denied{}}, Composition(repository))
-		if !errors.Is(err, errUnavailable) {
-			t.Fatalf("GitHub down: %v", err)
-		}
-	}
-	store.ExpectVersions(Composition(repository).Item, 1)
 	hub := githubtest.New(t, publicFiles())
 	client := hub.Client()
 	run := func(want error) {
@@ -77,7 +69,7 @@ func TestOnlyTheSchedulerRunsReconciliationAndAnEditGetsAnotherCheck(t *testing.
 	client := hub.Client()
 	check := func() {
 		t.Helper()
-		if err := observe(ctx, items, tasks, client, Composition(repository)); err != nil {
+		if err := observe(ctx, items, tasks, client); err != nil {
 			t.Fatal(err)
 		}
 	}

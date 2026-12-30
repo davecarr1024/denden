@@ -34,6 +34,24 @@ func TestSubmitExplainsWhatWentWrong(t *testing.T) {
 	})
 }
 
+func TestAClientSaysWhereItsRequestsComeFrom(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		client := o.Client()
+		client.Origin = &taskv1.Origin{Kind: "box"}
+		asked, err := submitLook(t.Context(), client, "asked")
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := o.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: asked.ID}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kind := got.Msg.Task.Origin.GetKind(); kind != "box" {
+			t.Errorf("the origin is %q", kind)
+		}
+	})
+}
+
 func TestAClientReportsThatItCouldNotSubmit(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		o.Tasks.Next("Submit", worktest.Unavailable)

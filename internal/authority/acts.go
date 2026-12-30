@@ -41,6 +41,8 @@ type Acts struct {
 	Log  *slog.Logger
 	// Needs reads what needs the owner, for the bar of the page, if anything does.
 	Needs show.ReadNeeds
+	// Updating says whether an update holds Den still, if anything does.
+	Updating func(context.Context) (bool, time.Time, error)
 }
 
 // Record keeps an act. What was done stays done if that fails, so only the log says so.
@@ -81,7 +83,8 @@ var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.F
 {{template "header" .Header}}
 <main>
 <h1>Who did what</h1>
-<p>What people did here, latest first. <a href="/stop">Stop</a> has its own record, and requests from GitHub are on GitHub.</p>
+{{if .Updating}}<p role="status"><strong>Den is updating.</strong> You can read. What you send now comes back to you, except Stop.</p>
+{{end}}<p>What people did here, latest first. <a href="/stop">Stop</a> has its own record, and requests from GitHub are on GitHub.</p>
 {{if .Acts}}<table>
 <tr><th>When</th><th>Who</th><th>What</th><th>About</th></tr>
 {{range .Acts}}<tr><td>{{$at := .At.UTC.Format "2006-01-02T15:04:05Z07:00"}}<time datetime="{{$at}}">{{$at}}</time></td><td>{{text .Who}}</td><td>{{text .What}}</td><td>{{text .Subject}}</td></tr>
@@ -114,10 +117,13 @@ func (a Acts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(name, value)
 	}
 	shown := struct {
-		Acts   []Act
-		Reader bool
-		Header show.Header
+		Acts             []Act
+		Reader, Updating bool
+		Header           show.Header
 	}{Acts: acts, Reader: reads, Header: show.Header{Here: "Who did what", Needs: a.Needs.Now(r.Context())}}
+	if a.Updating != nil {
+		shown.Updating, _, _ = a.Updating(r.Context())
+	}
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
 		shown.Header.RequestKey = propose.NewWishKey()
