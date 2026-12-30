@@ -1,6 +1,7 @@
 package task
 
 import (
+	"slices"
 	"time"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -26,13 +27,12 @@ func PlanWaits(t *taskv1.Task) map[string]time.Time {
 // UsedUp reports whether the provider of a plan refused this task because the plan's quota
 // was used up, and the time to try again has not come.
 func UsedUp(t *taskv1.Task, plan string, now time.Time) bool {
-	limited := false
-	for _, a := range t.Attempts {
+	for _, a := range slices.Backward(t.Attempts) {
 		if a.Quota == plan {
-			limited = a.QuotaLimited
+			return a.QuotaLimited && now.Before(a.PlanRetryAt.AsTime())
 		}
 	}
-	return limited && now.Before(PlanWaits(t)[plan])
+	return false
 }
 
 // IncompatibleUntil marks a plan unable to handle this task's pinned input.

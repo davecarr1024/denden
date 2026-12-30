@@ -112,10 +112,11 @@ service ChangeService {
     };
   }
   // OpenChange opens the pull request for a head that passed the check.
+  // Version 3 names a review that stood in.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc OpenChange(OpenChangeRequest) returns (PullRequest) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_PUBLISH_CHANGE

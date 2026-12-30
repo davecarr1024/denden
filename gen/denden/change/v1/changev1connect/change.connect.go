@@ -111,6 +111,7 @@ type ChangeServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
+	// Version 3 names a review that stood in.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
@@ -349,6 +350,7 @@ type ChangeServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
+	// Version 3 names a review that stood in.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve

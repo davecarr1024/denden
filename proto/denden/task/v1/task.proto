@@ -146,6 +146,9 @@ message Attempt {
   // The provider refused this attempt because the plan's quota was used up. Only
   // a confirmed refusal counts, as Postponement.quota_limited says.
   bool quota_limited = 20;
+  // The plan that the scheduler gave this attempt in the place of, because it was used
+  // up at that moment. Empty for every other attempt.
+  string stands_in_for = 21;
 }
 
 enum AttemptState {

@@ -321,6 +321,8 @@ type Claim struct {
 	Routed bool
 	// Why says why the scheduler chose this offer over others, for the history.
 	Why string
+	// StandsInFor is the plan that this offer takes the place of, because it is used up.
+	StandsInFor string
 }
 
 // Claimable reports whether an offer may start a task now, and if not, why.
@@ -397,7 +399,7 @@ func (c Claim) apply(s *step) error {
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
 		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(), RetiredView: s.retiredView(task),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
-		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota,
+		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota, StandsInFor: c.StandsInFor,
 	}
 	task.Attempts = append(task.Attempts, attempt)
 	why := c.Why
@@ -537,7 +539,7 @@ func (c Finish) apply(s *step) error {
 			return refuse(Invalid, "postponing needs a delay and a reason")
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
-		attempt.QuotaLimited = result.Postpone.QuotaLimited
+		attempt.QuotaLimited = result.Postpone.QuotaLimited && !result.Postpone.Incompatible
 		why := "postponed: " + waitingFor
 		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable || result.Postpone.Incompatible) &&
 			attempt.Quota != "" && c.Routed != nil && c.Routed(task.Contract, attempt.Quota) {

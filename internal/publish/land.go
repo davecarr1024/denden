@@ -267,7 +267,7 @@ type opinion struct {
 	passed   bool // The project invariant, if required.
 	provider string
 	findings []*reviewv1.Finding
-	// standsFor is the provider whose plan was used up when this one took its place.
+	// standsFor is the plan that was used up when this one took its place.
 	standsFor string
 }
 
@@ -303,18 +303,13 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	return first, second, look.err
 }
 
-// replaced returns whose place the one who gave an available opinion took, or nothing if
-// the scheduler has no refusal of another provider's plan on record.
-func replaced(task *taskv1.Task) (name string) {
-	if task.GetContract() != review.AvailableOpinion.Name {
-		return ""
-	}
+// replaced returns the plan in whose place the scheduler asked for an available opinion,
+// or nothing if the first plan gave it.
+func replaced(task *taskv1.Task) (plan string) {
 	for _, attempt := range task.GetAttempts() {
-		if refused, _, _ := strings.Cut(attempt.Implementation, "/"); attempt.QuotaLimited && refused != provider(task) {
-			name = refused
-		}
+		plan = attempt.StandsInFor
 	}
-	return name
+	return plan
 }
 
 // assess says whether a change is ordinary, before anything is paid for its review.

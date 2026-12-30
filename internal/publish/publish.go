@@ -438,7 +438,7 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 		}
 		task := Public(one.task)
 		if one.standsFor != "" {
-			fmt.Fprintf(&text, "\nThe next one stood in for %s, whose plan was used up. That is allowed because a rule may approve this change.\n", one.standsFor)
+			fmt.Fprintf(&text, "\nThe next one stood in for %s, which was used up. That counts only for a change that a rule may approve.\n", one.standsFor)
 		}
 		switch {
 		case one.provider == "":

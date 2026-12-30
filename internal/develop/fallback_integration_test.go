@@ -168,11 +168,11 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 				t.Fatalf("result %v, error %v, want checked commit %s after %d rounds", end, err, head, rounds)
 			}
 			pulls, bodies := hub.Pulls()
-			if strings.Contains(bodies[pulls[0].Number], "stood in for claude-code, whose plan was used up") != standsIn {
-				t.Errorf("stood in: %t, and the pull request says %q", standsIn, bodies[pulls[0].Number])
-			}
 			if len(pulls) != 1 || pulls[0].Head.SHA != head {
 				t.Fatalf("pulls %v", pulls)
+			}
+			if body := bodies[pulls[0].Number]; strings.Contains(body, "stood in for claude-plan, which was used up") != standsIn {
+				t.Errorf("stood in: %t, and the pull request says %q", standsIn, body)
 			}
 			listed, err := o.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Root: h.ID}))
 			if err != nil {

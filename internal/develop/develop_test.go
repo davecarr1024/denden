@@ -495,7 +495,7 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 	// Two rounds, with a review of each and four looks at main submit
 	// this many tasks after the first.
-	const afterFirst = 22
+	const afterFirst = 24
 	for n := range afterFirst {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -517,8 +517,9 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < afterFirst+1 {
-					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
+				// The first case repeats nothing but the step that it lost.
+				if calls := o.Tasks.Calls("Submit"); n == 0 && calls != afterFirst+2 {
+					t.Errorf("%d calls submitted tasks, want %d, so that each case loses one", calls, afterFirst+2)
 				}
 			})
 		})
