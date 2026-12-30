@@ -206,7 +206,7 @@ func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 			}
 			var postponement *work.Postponement
 			if errors.As(err, &postponement) != test.postponed {
-				t.Errorf("error is a %T", err)
+				t.Fatalf("error is a %T", err)
 			}
 			// Another plan need not wait for this one's limit or login.
 			if test.postponed && !postponement.Unavailable {
@@ -308,6 +308,11 @@ func TestTheModelIsNotAskedWithoutRoomInThePlan(t *testing.T) {
 
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Errorf("error = %v, want %q", err, test.want)
+			}
+			// A login refused before the program starts holds only this plan too.
+			var postponement *work.Postponement
+			if test.want == "login works" && (!errors.As(err, &postponement) || !postponement.Unavailable) {
+				t.Errorf("error = %#v, want one that holds only this plan", err)
 			}
 			if !proto.Equal(answer.Usage, &taskv1.Usage{}) {
 				t.Errorf("usage = %v, want none", answer.Usage)

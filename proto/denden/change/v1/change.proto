@@ -30,11 +30,13 @@ service ChangeService {
     };
   }
   // WriteChange makes a patch that does what a request asks for.
+  // Version 2 lets a writer that sees only some files ask once for more, by
+  // handing off to a second WriteChange that names them.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc WriteChange(WriteChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -327,6 +329,10 @@ message DevelopChangeRequest {
 
 message WriteChangeRequest {
   ChangeRequest request = 1;
+  // Files that an earlier writer asked to see, on the second try. A writer with
+  // the whole repository pays no heed, and one without does not ask again.
+  // Whoever asks for a change leaves it out.
+  repeated string look_at = 2;
 }
 
 message FixChangeRequest {

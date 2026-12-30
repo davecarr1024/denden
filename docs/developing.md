@@ -82,7 +82,14 @@ directories declare, so that a new name does not clash with one. That list may b
 incomplete, and GitHub's check still decides.
 
 It can replace the files that the request, its permissions, or the patch name, and add new
-ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
+ones, but not change a document that it was shown only as a guide. It cannot delete or rename.
+
+A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
+off to a second write that is shown them as well and cannot ask again, under the same cap.
+Files that are not there, or would not fit, defer the attempt as before. A repair cannot
+ask.
+
+A worker writes the contents as data and judges
 the whole patch by the same rules as for Claude, including formatting and generation. It
 refuses duplicate edits and known credential patterns. It never runs the returned code.
 
