@@ -126,7 +126,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
-| A second Claude in Codex's place for the first review of an ordinary change, while Codex is at its limit; then a second Claude writer | A session | They run |
+| A second Claude in Codex's place for the first review of an ordinary change, while Codex is at its limit; then a second Claude writer, which is written and not yet reviewed or run on Den | A session | They run |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
 | Everything in view at once | `ask-8232405098` | It has landed |
 | What is happening now | `ask-8233608231` | It has landed |

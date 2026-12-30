@@ -584,6 +584,21 @@ func (h *home) startsAWriter(commit string) {
 	}
 	h.script("budget", "12.50")
 	h.expectWriter(commit)
+	h.refused("say how many writers", "writers", "0")
+	h.expectWriters(2)
+	h.script("writers", "1")
+	h.expectWriters(1)
+	h.script("writers", "2")
+	h.expectWriters(2)
+}
+
+// expectWriters expects that many writers to run.
+func (h *home) expectWriters(n int) {
+	h.t.Helper()
+	got := strings.Fields(h.docker("ps", "--all", "--quiet", "--filter", "name=^"+h.project+"-writer-"))
+	if len(got) != n {
+		h.t.Errorf("Den has %d writers, want %d", len(got), n)
+	}
 }
 
 // expectWriter expects that Den still has its writer, the login of that alone, and

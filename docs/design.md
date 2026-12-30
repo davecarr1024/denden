@@ -445,7 +445,8 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   other worker because histories are posted on GitHub. Either plan can go
   first when alone.
   Only the polling worker can take a lease. Different tasks can run in
-  parallel, and each signed-in worker still has one slot.
+  parallel, and each signed-in worker still has one slot. A plan can have
+  [several workers](#den-and-backup). It is busy, above, only once none of them advertises.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
   verified refusal. A bare 429 or text about a limit alone does not, but it
   too holds only that plan, for that task. So do a plan ceiling, a login that
@@ -871,6 +872,16 @@ the [reviewer](#reviews). A backup holds neither. An upgrade first lets these
 workers finish what they were paid for while Den goes on, for up to 36 minutes. Each upgrade and restore builds
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
+
+**Den has two writers,** so that one request need not wait for another's patch. Each is a
+container of the same service, with its own home, workspaces and memory limit of 768 MiB,
+and each takes one task at a time. They share the login, and so the plan, which two use up
+faster. `den.sh writers 3` keeps another number, from 1 to 9, and mind that the limits add
+up. A writer that is taken away, or stopped by an upgrade, first finishes its patch. Nothing
+adds writers as work waits, and there is only ever one reviewer, because one Codex login
+serves one worker. Two writers can change the same lines, as any two requests can. The one
+that lands second is then [brought up to `main`](developing.md) or, if that does not fit,
+left for a person.
 
 `den.sh` makes [the workers' secret](#the-workers-secrets) by itself and keeps it in Den's data
 directory too. It is in no backup. If the file is removed, the next `den.sh up` makes another

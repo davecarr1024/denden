@@ -180,8 +180,12 @@ services:
 
   # Writes changes with Claude, using a subscription as above. It does nothing else,
   # and only it gets this login. scripts/den.sh login claude starts it in Den.
+  # Each writes one patch at a time, in a container of its own, so that two share
+  # nothing but the login. scripts/den.sh writers N says how many Den has.
   writer:
     profiles: [writer]
+    deploy:
+      replicas: ${DENDEN_WRITERS:-2}
     image: ${DENDEN_CLAUDE_IMAGE:-denden-claude:dev}
     restart: *restart
     build:
@@ -205,7 +209,8 @@ services:
       CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:-}
     # The files of strangers are unpacked here, so nothing may use up the machine.
     init: true
-    mem_limit: 1500m
+    # Of each writer. Two leave the server room on a machine with 4 GB.
+    mem_limit: 768m
     pids_limit: 512
     cap_drop: [ALL]
     # To become node, and for init to pass a stop signal on to it. It keeps none of them.
