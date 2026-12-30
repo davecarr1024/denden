@@ -16,6 +16,8 @@ UTC. How it works is in the document that it links to.
 | Decided | On |
 | --- | --- |
 | The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
+| The sessions that develop Denden for now use their judgment, within what was decided and these documents, and may change or add goals. That gives Denden itself no such right. | 2026-12-30 |
+| Developing Denden is a pilot of using it, and a way to find out what it must be able to do. | 2026-12-30 |
 | Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
 | Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
 | Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design in Knowledge and the invariants with the project, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
@@ -85,6 +87,8 @@ UTC. How it works is in the document that it links to.
 
 Taken for now, until I say otherwise:
 
+- When [goals](roadmap.md#what-stays-firm) are in each other's way, being dependable comes first, then
+  Denden developing itself, then cost.
 - The reviewed files on `main` are the source of a project's rules and settings, and of whatever
   gives or limits rights.
 - Raising a limit on spending, and changing the rules of approval, always reach me.
