@@ -42,6 +42,12 @@ case "$1 $2" in
 esac
 `
 
+// A stand-in for measure.sh, which says what it was asked and that Den was served first.
+const fakeMeasure = `#!/usr/bin/env bash
+echo "$* after $(cat "$DENDEN_HOME_DIR/asked" 2>/dev/null || echo nothing)" >>"$DENDEN_HOME_DIR/measured"
+[ ! -e "$DENDEN_HOME_DIR/unmeasured" ]
+`
+
 type server struct {
 	t              *testing.T
 	checkout, main string // The server's checkout, and what main comes from.
@@ -62,6 +68,7 @@ func newServer(t *testing.T) *server {
 	}
 	s.write(filepath.Join(s.main, "scripts/host.sh"), string(script))
 	s.write(filepath.Join(s.main, "scripts/den.sh"), fakeDen)
+	s.write(filepath.Join(s.main, "scripts/measure.sh"), fakeMeasure)
 	s.write(filepath.Join(s.dir, "bin/docker"), fakeDocker)
 	s.git(s.main, "init", "--quiet", "--initial-branch=main")
 	s.commit()
@@ -226,6 +233,24 @@ func TestHostDeploysAgainAfterARestore(t *testing.T) {
 	s.age("attempted")
 
 	s.expect("up "+next, true)
+}
+
+func TestHostCollectsMeasurementsWhateverBecomesOfADeployment(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	commit := s.commit()
+	s.write(filepath.Join(s.dir, "unmeasured"), "")
+	s.expect("up "+commit, true) // Without measurements too.
+	s.expect("", true)           // Nothing new to deploy.
+	s.write(filepath.Join(s.dir, "broken"), "den: no")
+	next := s.commit()
+	s.age("attempted")
+	s.expect("up "+next, false)
+
+	got, err := os.ReadFile(filepath.Join(s.dir, "measured"))
+	if want := fmt.Sprintf("up after up %s\nup after nothing\nup after up %s\n", commit, next); err != nil || string(got) != want {
+		t.Errorf("measurements were asked for %q, %v, want %q", got, err, want)
+	}
 }
 
 func TestHostWaitsToBackUp(t *testing.T) {

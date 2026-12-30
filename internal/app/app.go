@@ -47,6 +47,7 @@ import (
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/knowledge"
+	"github.com/davecarr1024/denden/internal/measure"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/plans"
@@ -255,16 +256,26 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	acts := authority.Acts{Pool: pool, Log: log, Updating: tasks.Updating}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
+	ofPlans := plans.NewService(pool, log)
+	workers := authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}
+	measures := measure.New(build.Commit(), workers.KindOf(), measure.Sources{
+		Plans:  knownPlans(),
+		Counts: tasks.Counts, Seen: tasks.SeenOffers, Readings: ofPlans.Latest,
+		Size:  func(ctx context.Context) (int64, error) { return postgres.Size(ctx, pool) },
+		Pools: map[string]*pgxpool.Pool{"general": pool, "knowledge": ofKnowledge},
+	}, log)
+	server.Answered = measures.Request
+	server.Handle("GET "+measure.Path, measures.Handler())
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), measures.Calls(), authority.Require(workers, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	// Whoever may only read gets these without what somebody wrote, by a call or on a page.
 	shown := pages.API{Tasks: authority.ReadTasks{TaskServiceClient: tasks}, Knowledge: authority.ReadKnowledge{KnowledgeServiceClient: items}, Views: authority.ReadViews{ViewServiceClient: views}}
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
-	readings := authority.ReadPlans{PlanServiceClient: plans.NewService(pool, log)}
+	readings := authority.ReadPlans{PlanServiceClient: ofPlans}
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	// What people send while an update holds Den still comes back to them.
 	held := func(h http.Handler, subject string) http.Handler {

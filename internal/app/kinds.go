@@ -62,3 +62,14 @@ var kinds = []authority.Kind{
 		knowledgev1connect.KnowledgeServicePutVersionProcedure,
 	}},
 }
+
+// knownPlans are what the kinds draw on.
+func knownPlans() []string {
+	var plans []string
+	for _, kind := range kinds {
+		if kind.Plan != "" {
+			plans = append(plans, kind.Plan)
+		}
+	}
+	return plans
+}

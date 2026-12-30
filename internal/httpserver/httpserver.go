@@ -41,6 +41,9 @@ type Server struct {
 	// could give its own name the address of this machine, and have a visitor's
 	// browser read everything here. An address in numbers cannot be misused so.
 	Names []string
+	// Answered, if there is one, hears of every answer to what Handle added: the pattern
+	// that the request matched, the status code, and how long it took. Set it before Handle.
+	Answered func(route string, status int, took time.Duration)
 
 	log *slog.Logger
 	mux *http.ServeMux
@@ -67,7 +70,17 @@ func New(log *slog.Logger, ready func(context.Context) error) *Server {
 
 // Handle adds a handler for a path or path prefix.
 func (s *Server) Handle(pattern string, handler http.Handler) {
-	s.mux.Handle(pattern, handler)
+	if s.Answered == nil {
+		s.mux.Handle(pattern, handler)
+		return
+	}
+	s.mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		recorder := &StatusRecorder{ResponseWriter: w, Status: http.StatusOK}
+		handler.ServeHTTP(recorder, r)
+		// A handler that has patterns of its own has put the one that matched here.
+		s.Answered(r.Pattern, recorder.Status, time.Since(start))
+	})
 }
 
 // Door is where requests come in. Through, if there is one, sees them first.

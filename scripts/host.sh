@@ -281,7 +281,15 @@ nightly() {
   prune_backups
 }
 
+# measure keeps the collecting of measurements going, which Den does not depend on. It has
+# a time limit, because it may have to download what it runs.
+measure() {
+  timeout 300 scripts/measure.sh up >/dev/null 2>&1 || echo "host: no measurements are collected: see scripts/measure.sh up" >&2
+}
+
 case "${1:-}" in
-  setup | deploy | nightly) "$1" ;;
+  # Last, and whatever became of the deployment, so that it holds up none.
+  deploy) trap measure EXIT; deploy ;;
+  setup | nightly) "$1" ;;
   *) sed -n '4,8s/^# *//p' "$0"; exit 2 ;;
 esac
