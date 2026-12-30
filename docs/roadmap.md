@@ -13,7 +13,7 @@ with me and without a development session.** I set priorities, answer questions
 and approve what needs my decision. Denden must be able to take over from there, including
 planning, repair, review, delivery, documentation and recovery. This remains
 open. First prove a [repeatable development loop](#a-repeatable-development-loop)
-under human direction. Then show [sustained operation](#the-proof-run).
+under human direction. Then show [days without a session](#days-without-a-session).
 The hierarchy changes how we approach that goal. It gives no new permission
 to act.
 
@@ -58,9 +58,9 @@ other's way, the one that stands higher comes first.
 
 | Goal | It gets better when | Where that is seen |
 | --- | --- | --- |
-| It is dependable and heals itself | No answer is lost, Den is away for less time, and more faults are repaired without anyone | Failed attempts and retries are recorded. Time away is not, and comes before step 4. [Repairs](#the-order) come with step 7 |
-| Denden develops itself | A session has to do less for each release | Interventions, noted by hand on pull requests. The [proof run](#the-proof-run) counts them |
-| Cost stays under control | An accepted change uses less of the plans, and less work waits because one is used up | Tokens, where a provider reports them, and the money of each attempt are recorded. How full a plan was over time is not, and comes [before step 4](#the-order) |
+| It is dependable and heals itself | No answer is lost, Den is away for less time, and more faults are repaired without anyone | Failed attempts and retries are recorded. Time away is not yet. [Detection and repairs](#the-order) are on the list |
+| Denden develops itself | A session has to do less for each release | Interventions, noted by hand on pull requests. The [days without a session](#days-without-a-session) count them |
+| Cost stays under control | An accepted change uses less of the plans, and less work waits because one is used up | Tokens, where a provider reports them, and the money of each attempt are recorded. How full a plan was over time is not, and is [on the list](#the-order) |
 | It is easy to watch and to look into | I find out in Den why something waits, failed or was chosen, without a session | [Den's pages](watching.md) show the history of each task. How often I still had to ask is not counted. Until it is, sessions are to note it like an intervention |
 | It tunes itself | A change that Denden proposed is measured, and kept or undone | Nothing yet. [Records of each choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement) |
 
@@ -69,68 +69,45 @@ is not better.
 
 ### The Order
 
-Adopt [hierarchical execution](v2.md#from-knowledge-to-work) one decision
-at a time. **Instrument the work as it moves.** Start with one writing
-attempt, including refusals. Carry the same evidence through repair,
-review, approval and release as each comes up. Keep the working path
-available. A new service, a general policy language and a graph optimizer
-are unnecessary for these steps.
+**One list, worked from the top.** Nothing is kept for after a date or a test. Parts of different
+rows go on side by side where they touch different files, and what was begun is finished before
+something new is opened. Each row delivers something that runs on Den.
 
-This is the order for taking over duties. The numbered milestones below
-collect their detailed proofs. A step can use part of a later milestone
-without declaring that milestone complete.
-
-| Step | What to deliver on Den | How to challenge it |
+| | What to deliver on Den | How to challenge it |
 | --- | --- | --- |
-| 1. [The writer finds what it is missing](#claude-and-codex-are-interchangeable) | A bounded writer can ask for missing material. Keep provider details behind offers, record choices and [attempt costs](v2.md#learning-which-offer-to-take). Extend to repairs, reviews and the drafting of proposals. The scheduler cannot choose between providers for reviews and proposals yet, so on Den a full Codex plan holds them up. A login that fails pauses its own plan only. Other model work follows when something needs it. | Exchange, delay and remove providers. Trace a real refusal through replacement, checks and settlement. |
-| 2. A request in Den | A box takes a sentence of mine. It becomes a [proposal](design.md#proposals), and my yes starts the changes. | Take one request from the box to the running Den without a session wording anything. Send it twice, and lose the reply. One proposal starts. |
-| 3. [Decisions](v2.md#settling-a-decision) and my stop | One open question for each head, with the answer bound to it. My key covers only the files that the standards name. Resolve the policy for one actual change with a program, and make the review plan and approval task from it. | Try an unauthorized override, contradictory reviews, exhausted quota and a stale signature. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). Test the owner stop below. Refuse a file outside the list. |
-| 4. Five requests of mine | The [repeatable loop](#a-repeatable-development-loop), with the baseline it asks for. The five are [below](#my-five-requests). | Count the first five in order, also those that fail. |
-| 5. Denden's own queue | Choose a small request from the plan, check for duplication, store the logical steps and dispatch through ordinary tasks. Reconcile this roadmap, decisions, open requests and releases at a pinned revision. | Crash after submitting a child. Resume once. Change the available offers and preserve the obligation. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
-| 6. [Project Knowledge](bootstrap-knowledge.md) | A test that each table has one owner. Link the pieces, then run reviews of invariants, design and goal, then retrospectives. [Upkeep](#upkeep) is one of these reviews. Keep invariants and settings as [state of the project](v2.md#who-owns-what), apart from Knowledge, with the files on `main` as their source. | Switch Knowledge off: other work goes on, and a review waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. Change one rule, interrupt reconciliation and prove that dependent documents and the next review use the accepted version. |
-| 7. Denden looks after itself | Detect states that are wrong by [rules](ideas.md#measurements-that-start-work) before the proof run, and tell me. Repairs that such a rule starts come once the planner of step 5 can take them. [Release only what changed](#den-stays-reachable). Notice what is stuck, also a program that hangs without ending, which nothing restarts today, and start it again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. Check that a change works after its release, send [reports](#milestone-6-reports-backups-and-rules), and keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. Replace one worker while another works. Restore the backup. |
-| 8. [The proof run](#the-proof-run) | Seven days and at least five releases without a session. | Its own conditions, below. |
+| 1. What is in review | A task ends once its cap is used up for good. A login that fails, or a limit that is reached, pauses its own plan only. A second Codex review [stands in](v2.md#falling-back) for Claude's on ordinary changes. [My key](v2.md#settling-a-decision) covers only the files that the standards name, and I sign a first small change. | Let an ordinary request finish while Claude is out. Try an unauthorized override, contradictory reviews, a stale signature, and a file outside the list. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). |
+| 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
+| 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
+| 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
+| 5. Updates without a gap | [Release only what changed](#den-stays-reachable), then upgrade the server without a stop. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
+| 6. Planning | Denden chooses a small request from this list, checks that it is not done or under way, and follows it to its end. [Retrospectives](#finishing-a-milestone) write rules for alerts. An alert leads to its cause and a repair. [Upkeep](#upkeep) runs, and [measurements](ideas.md#measurements-that-start-work) start work. | Crash after submitting a child. Resume once. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
+| 7. One owner for each kind of state | A test that each table has one owner. Then [Knowledge](bootstrap-knowledge.md) in linked pieces, with reviews of invariants, design and goal, and with invariants and settings kept apart as [state of the project](v2.md#who-owns-what). Then Knowledge as a [service of its own](v2.md#where-this-leads). | Switch Knowledge off: other work goes on, and a review waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. |
 
-Steps 1 and 2 go on side by side, because they touch different code. Step 3
-begins with the one open question for each head. From step 4 on, finish each
-before the next. The [attempt measurements](v2.md#learning-which-offer-to-take)
-run before step 4 starts, because they cannot be recorded later. They include
-how full each plan was over time. Den keeps only the latest reading, so nobody
-can look back at how a plan ran out. They also include how long Den was away at
-each release, and how long work that was ready waited. Sessions
-record each [intervention](#what-sessions-still-do) on its pull request.
-Where there is none, as for a request that was held back or dropped, it goes
-into the [table of requests](#moving-development-onto-denden).
-Keep authorization and checks in force throughout.
+**[Days without a session](#days-without-a-session) are counted all the time,** and hold nothing up.
 
-These steps are also the way to [the system that this is to become](v2.md#where-this-leads).
-What they build stays in it.
+The list is also the way to [the system that this is to become](v2.md#where-this-leads). What it
+builds stays in it. The numbered milestones below hold the detailed proofs. A row can use part of
+a later milestone without declaring that milestone complete. Sessions record each
+[intervention](#what-sessions-still-do) on its pull request. Where there is none, as for a request
+that was held back or dropped, it goes into the [table of requests](#moving-development-onto-denden).
 
-**[Upgrades without a stop](#den-stays-reachable) of the server come after the proof run.**
-A short stop is acceptable until then. A safe way back is required
-throughout, and an answer of mine is never lost. If the measurements show that a
-release lost or held up an answer of mine, I am asked whether to move them up.
+**What holds throughout.** Authorization and checks stay in force. A safe way back is required,
+and an answer of mine is never lost. The exception for reviews by hand stays until the policy can
+enforce them. My signature needs the approval backup from
+[milestone 5](#milestone-5-my-approval-and-landing) and follows its rollout.
 
 **Phone alerts** are built, and one alert arrived. Their [trial](watching.md#acceptance-on-a-phone)
-is still open and runs beside these steps, with real decisions. It also has to show that alerts
+is still open and goes on with real decisions. It also has to show that alerts
 come again after the connection was interrupted, that a second tap opens the same question or says
 that it has ended, and that a missed alert can be found under *For you*.
 
-**Where steps depend on each other.** The live review exception remains
-open until step 3 can enforce it. Step 3 needs the approval backup from
-milestone 5 and follows its [rollout](#milestone-5-my-approval-and-landing),
-without waiting for routine reports or general settings.
-
-**Stopping from my phone belongs to step 3.** With a worker running and
-another task queued, exercise an authenticated stop. Prevent new claims,
-spending and landings, reconcile effects in flight, retain commitments
-and allow cancellation and settlement. Do it once with both plans used up,
-because that is when I may need it. Require an authorized restart.
+**Stopping from my phone.** Prevent new claims, spending and landings, reconcile effects in
+flight, retain commitments and allow cancellation and settlement. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
 
 ### My Five Requests
 
-These are the first five for step 4, made on 30 December. Denden builds them, and the
+I made these on 30 December. Denden builds them, and the
 [table](#moving-development-onto-denden) says where a session had to help:
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
@@ -154,8 +131,8 @@ pages hang together, and how well the code still fits the design.
 - It runs after a number of landed changes, and only if they touched what it looks at, to spare
   the plans.
 
-It comes with step 6, and first runs once my five requests have landed, because they all change
-the same pages.
+It comes with [planning](#the-order), and first runs once my five requests have landed, because they
+all change the same pages.
 
 ### A Repeatable Development Loop
 
@@ -187,7 +164,7 @@ through deployment.
 This checkpoint can be reached with safe stopped upgrades. It does not
 close [the goal](#the-goal). A run of ordinary requests cannot establish
 that Denden can maintain its own scheduler, recover its Knowledge or take
-over all the duties of a session. Those require [the proof run](#the-proof-run).
+over all the duties of a session. Those show in the [days without a session](#days-without-a-session).
 
 ### Claude And Codex Are Interchangeable
 
@@ -249,7 +226,7 @@ work.
 - In isolation, verify the [quota evidence](design.md#choosing-an-implementation)
   used to permit a substitute. A missing worker or missing reading proves
   no refusal. If no qualifying evidence is available, keep waiting.
-  In step 3 show a low-impact ordinary change landing under the authorized alternative
+  Show a low-impact ordinary change landing under the authorized alternative
   while Claude is out. Name both reviews and what stood in. Replay with a
   protected file, shared reasoning or a missing check and require refusal.
   Until the exception ships, keep that live proof open.
@@ -260,8 +237,8 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 
 | | What a session does today | What takes it over | State |
 | --- | --- | --- | --- |
-| 1 | Chooses the next piece of work from this plan, cuts it to size, and words the request | A planner. It reads this plan, `main`, and how the last requests ended, and words the next one, or says that nothing planned is left. It names the part of the plan that decides the work. What the plan does not decide becomes a [proposal](design.md#proposals). It sizes a request to its problem: #101, #109 and #110 were dropped as too big, and nothing in the loop had said so | Step 5. Wording steps is there, for proposals |
-| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Step 3 |
+| 1 | Chooses the next piece of work from this plan, cuts it to size, and words the request | A planner. It reads this plan, `main`, and how the last requests ended, and words the next one, or says that nothing planned is left. It names the part of the plan that decides the work. What the plan does not decide becomes a [proposal](design.md#proposals). It sizes a request to its problem: #101, #109 and #110 were dropped as too big, and nothing in the loop had said so | [Planning](#the-order). Wording steps is there, for proposals |
+| 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Under way |
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
@@ -270,7 +247,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | [One alert arrived on the phone](watching.md#acceptance-on-a-phone). The full phone trial and reports are open |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
-| 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | A box that makes each wish a proposal comes with step 2. Sorting needs 1 |
+| 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | A box that makes each text a proposal is there. Sorting needs 1 |
 | 12 | Changes what no request can open today: `scripts/`, `internal/testkit/`, the workflow, the Dockerfile, `compose.yaml`, `go.mod`, `.denden/project.json`, `AGENTS.md`, and the README | The same writers. A request may open such a file, and [the approval path](v2.md#settling-a-decision) decides about it like any other | After 2 |
 | 13 | Knows what was decided and learned, and why, and looks there before asking me. A newer decision replaces an older one | [Knowledge](bootstrap-knowledge.md), which the planner, the writers, and the reviewers are given | All documents are stored as one item, and one invariant as its own. They are to become [small linked items](v2.md#what-the-design-rests-on). Decisions are [on a page](decisions.md). Lessons are not stored |
 | 14 | Checks that a change keeps the project's invariants, that the design as a whole still holds, and that the work still fits the goal | Reviews of their own, given the project's [invariants](v2.md#who-owns-what), and the design and the goal from Knowledge. [One such review](alignment.md) was done as an example. What they find becomes a request, a proposal, or a change of this plan | A check of the invariant about workers is there. The rest is begun and not on `main`. It lands with what starts it |
@@ -310,21 +287,30 @@ replace is not built.
 What runs next, who runs it, and what happens when a plan is used up is said by contracts and
 decided by the scheduler, [never by a worker](v2.md#falling-back).
 
-### The Proof Run
+### Days Without A Session
 
-The goal is shown by a stretch in which no session does anything for Denden. It starts when all
-of this is true:
+How long has no session done anything for Denden, and how many releases came in that time? Denden
+counts this all the time, and shows the current stretch and the longest one on the page that says
+[how it is doing](#my-five-requests). It is a measure, and nothing waits for it. **Seven days with
+at least five releases** is the mark at which I call Denden bootstrapped.
 
-- Rows 1 to 4, 6 to 9, 12 to 17, 19, 21, 22, and 24 are in use on Den, and each has done its job at least once on real
-  work, with the record to show it.
-- The [repeatable loop](#a-repeatable-development-loop) works. Eligible work
-  goes on when either plan is used up. A missing mandatory review remains
-  visible and blocks the affected landing.
-- [Reviews by hand have ended](#when-reviews-by-hand-end) where the run
-  needs protected delivery. The approval and backup gates hold.
-- A failed upgrade goes back by itself, and Den says so.
-  Demonstrate that an unsafe rollback instead stops effects and calls
-  for [recovery](v2.md#upgrading-den).
+I may ask, answer, and approve. Sessions may look, and write down what they see. Whatever else a
+session has to do ends the stretch. It is noted with its [row](#what-sessions-still-do), and becomes
+a feature that was missing. A release counts only with a deployed revision and evidence of the
+requested effect.
+
+A long stretch means little if nothing happened in it, or if it was not safe. So the page also says
+which of these hold:
+
+- Rows 1 to 4, 6 to 9, 12 to 17, 19, 21, 22, and 24 are in use on Den, and each has done its job at
+  least once on real work, with the record to show it.
+- The [repeatable loop](#a-repeatable-development-loop) works. Eligible work goes on when either
+  plan is used up. A missing mandatory review remains visible and blocks the affected landing.
+- [Reviews by hand have ended](#when-reviews-by-hand-end) where delivery is protected. The approval
+  and backup gates hold.
+- A failed upgrade goes back by itself, and Den says so. An unsafe rollback instead stops effects
+  and calls for [recovery](v2.md#upgrading-den).
+- A planned failure, such as a stopped worker or a version that does not start, was survived.
 - Each kind of worker has a secret of its own, which says what it may claim and for which
   provider. Today all share one, and [landing](design.md#landing-ordinary-changes) believes the
   name that a worker gives. In #59 a review found that secret in reach of a model's login, which
@@ -332,14 +318,8 @@ of this is true:
 - I can stop all of it from my phone, and spending stays inside its limits without a session.
 - The sessions have handed over: nothing that they know and Denden needs is only with them.
 
-It lasts seven days and at least five releases, with one planned failure among them, such as a
-worker that is stopped or a version that does not start. I may ask, answer, and approve. The
-sessions may look, and write down what they see. Whatever a session has to do is noted with its
-row, is repaired as a missing feature, and starts the seven days again.
-Count a release only with a deployed revision and evidence of the requested
-effect. Retain the interrupted run and its failures. Include the
-[fresh recovery test](bootstrap-knowledge.md) and both history comparisons
-in the [closing retrospective](#finishing-a-milestone).
+At the mark, a [retrospective](#finishing-a-milestone) includes the
+[fresh recovery test](bootstrap-knowledge.md) and both history comparisons.
 
 *Measured from Denden's own records,* for every request in that time, also the dropped ones:
 
@@ -353,8 +333,7 @@ in the [closing retrospective](#finishing-a-milestone).
 | Use of both plans for each accepted change | Reported, beside that of the five landings |
 | Promises to me that were missed | Within their budget, and no answer lost |
 
-I agreed to seven days and five releases as the test. The retrospective after the run says
-whether they were enough.
+The retrospective says whether seven days and five releases were enough.
 
 ### Den Stays Reachable
 
@@ -439,8 +418,8 @@ another with no step by hand, and show the list:
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | |
-| [Repeatable loop](#a-repeatable-development-loop) | Steps 1 to 3 of [the order](#the-order), 4 and safe recovery | Open |
-| [Bootstrapped](#the-proof-run) | Repeatable loop, protected delivery from 5, required backups and all proof entry conditions | Open |
+| [Repeatable loop](#a-repeatable-development-loop) | Rows 1 and 2 of [the order](#the-order), milestone 4, and safe recovery | Open |
+| [Bootstrapped](#days-without-a-session) | Repeatable loop, protected delivery from 5, required backups, and seven days without a session | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 **Cost matters throughout.** Extend the [attempt record](v2.md#learning-which-offer-to-take)
@@ -448,7 +427,7 @@ as work reaches each boundary. Check reservations against request caps
 and applicable monthly limits. Repair a failed check before paying for
 review. Qualify cheaper implementations with known cases. Include failed
 and repeated work in the [cost of a result](#milestone-6-reports-backups-and-rules).
-Use that baseline to decide which [experiments](#experiments-after-bootstrap)
+Use that baseline to decide which [experiments](#experiments)
 to propose.
 
 **Until a milestone takes a duty over,** whoever coordinates development does it
@@ -866,7 +845,7 @@ approval before landing, and [safe upgrades](v2.md#upgrading-den).
 3. Verify the first two real signed landings on Den, in order, with a way
    to stop them. Compare the approved, checked, landed and running commits.
    Stop on a mismatch. Only the live evidence closes the rollout. Keep
-   rehearsals and supervised trials separate from the proof run.
+   rehearsals and supervised trials separate from ordinary work.
 
 Ordinary changes continue under their current rules. The review
 exception for ordinary work needs its own checked activation and live
@@ -951,9 +930,9 @@ These are directions. The retrospective before each decides its contents and ord
 and I can start one early by writing down the evidence. Each should hand a real
 duty over to Denden. Everything further away is in [ideas](ideas.md).
 
-### Experiments After Bootstrap
+### Experiments
 
-**Candidates only,** except the first service. Each waits for its trigger, a cost or failure that Den has recorded, and
+**Candidates only.** Each waits for its trigger, a cost or failure that Den has recorded, and
 then goes through the usual [planning decision](#who-decides-what-is-built). Try one at a time,
 beside the ordinary path, which stays as the comparison and the way back.
 
@@ -962,8 +941,7 @@ beside the ordinary path, which stays as the comparison and the way back.
 | Writers often fail or cost much because of what they were given | Replay [#77](retrospective-first-landings.md#what-went-well) at its pinned bases and heads: one writer with a diagnosis against a fresh writer, then with the bounded lookup. Stop if a saving drops required evidence. |
 | Review questions about one change are sent whole each time, and the provider reports little from its cache | Put the [shared material](v2.md#what-two-tasks-can-share) first in each question, and compare the reported cached tokens and the findings on known cases. Reviews stay in separate sessions. Stop if a review gets weaker. |
 | The records show choices of a writer that turned out wrong | Replay them with [another rule](v2.md#learning-which-offer-to-take), then try it on new work beside the old one. Stop unless it gains at the same quality. |
-| The bootstrap is done. I decided on this one, so that a part can change and fail while the rest runs on | Make Knowledge a [service of its own](v2.md#where-this-leads). Change it, stop it and bring it back while other work goes on. Go back if the whole is no steadier. |
-| Another part has to change, fail or scale alone | The same, for that part. |
+| A part besides Knowledge, which is on [the list](#the-order), has to change, fail or scale alone | Make it a [service of its own](v2.md#where-this-leads). Change it, stop it and bring it back while other work goes on. Go back if the whole is no steadier. |
 
 Batches and a search among them are [ideas](ideas.md#scheduling) until something is measured.
 A general planner and a policy language wait as well. No experiment is a condition for the

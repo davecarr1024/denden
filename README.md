@@ -16,7 +16,7 @@ differences matter. [Den](#den) shows that work as it happens.
 **Version 2 is under way.** Denden can already [write, check and
 repair changes](docs/developing.md) and [land ordinary ones](docs/design.md#landing-ordinary-changes).
 The next test is a [repeatable development loop](docs/roadmap.md#a-repeatable-development-loop)
-under human direction. [Bootstrap](docs/roadmap.md#the-proof-run) also
+under human direction. [Bootstrap](docs/roadmap.md#days-without-a-session) also
 requires sustained work and recovery without a development session.
 
 The [proposed architecture](docs/v2.md#from-knowledge-to-work) lets each

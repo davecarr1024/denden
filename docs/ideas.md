@@ -5,7 +5,7 @@ planned: an idea needs evidence from use, and a proof in the [roadmap](roadmap.m
 before it becomes work. A rejected idea stays, with the reason.
 
 What does a result I trust cost? The [proposed hierarchy](v2.md#from-knowledge-to-work)
-and [experiments after bootstrap](roadmap.md#experiments-after-bootstrap)
+and [experiments](roadmap.md#experiments)
 now give that question a first workload. This page keeps the wider possibilities.
 
 These are condensed from the
