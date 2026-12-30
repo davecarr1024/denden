@@ -237,12 +237,14 @@ type Client struct {
 	Tasks taskv1connect.TaskServiceClient
 	// Cap is the most that each root task and its descendants may spend.
 	CapMicrodollars int64
+	// Origin is where the requests come from. It may be nil.
+	Origin *taskv1.Origin
 }
 
 func (c Client) path() string { return "" }
 
 func (c Client) submit(ctx context.Context, request *taskv1.SubmitRequest) (*taskv1.Task, error) {
-	request.CapMicrodollars = c.CapMicrodollars
+	request.CapMicrodollars, request.Origin = c.CapMicrodollars, c.Origin
 	response, err := c.Tasks.Submit(ctx, connect.NewRequest(request))
 	if err != nil {
 		return nil, err

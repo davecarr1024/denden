@@ -269,7 +269,9 @@ type Task struct {
 	// ready.
 	MonthlyHeldMicrodollars int64 `protobuf:"varint,19,opt,name=monthly_held_microdollars,json=monthlyHeldMicrodollars,proto3" json:"monthly_held_microdollars,omitempty"`
 	// As in SubmitRequest.
-	Unlike        []string `protobuf:"bytes,20,rep,name=unlike,proto3" json:"unlike,omitempty"`
+	Unlike []string `protobuf:"bytes,20,rep,name=unlike,proto3" json:"unlike,omitempty"`
+	// As in SubmitRequest. It never changes.
+	Origin        *Origin `protobuf:"bytes,22,opt,name=origin,proto3" json:"origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -451,6 +453,71 @@ func (x *Task) GetUnlike() []string {
 	return nil
 }
 
+func (x *Task) GetOrigin() *Origin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
+// Origin is where a request came from. It gives no permission and is no part of
+// what a task works on.
+type Origin struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A short word of lower-case letters, such as "github", "box" or "cli". At
+	// most 20 of them.
+	Kind string `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	// Where to find what asked, as an https address of at most 500 characters, or
+	// empty.
+	Link          string `protobuf:"bytes,2,opt,name=link,proto3" json:"link,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Origin) Reset() {
+	*x = Origin{}
+	mi := &file_denden_task_v1_task_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Origin) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Origin) ProtoMessage() {}
+
+func (x *Origin) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_task_v1_task_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Origin.ProtoReflect.Descriptor instead.
+func (*Origin) Descriptor() ([]byte, []int) {
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Origin) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Origin) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
+}
+
 // Binding fills one field of a task's input with the value of a sibling.
 type Binding struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -464,7 +531,7 @@ type Binding struct {
 
 func (x *Binding) Reset() {
 	*x = Binding{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[1]
+	mi := &file_denden_task_v1_task_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -476,7 +543,7 @@ func (x *Binding) String() string {
 func (*Binding) ProtoMessage() {}
 
 func (x *Binding) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[1]
+	mi := &file_denden_task_v1_task_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -489,7 +556,7 @@ func (x *Binding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Binding.ProtoReflect.Descriptor instead.
 func (*Binding) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{1}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Binding) GetField() string {
@@ -519,7 +586,7 @@ type Outcome struct {
 
 func (x *Outcome) Reset() {
 	*x = Outcome{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[2]
+	mi := &file_denden_task_v1_task_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -531,7 +598,7 @@ func (x *Outcome) String() string {
 func (*Outcome) ProtoMessage() {}
 
 func (x *Outcome) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[2]
+	mi := &file_denden_task_v1_task_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -544,7 +611,7 @@ func (x *Outcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Outcome.ProtoReflect.Descriptor instead.
 func (*Outcome) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{2}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Outcome) GetKind() isOutcome_Kind {
@@ -600,7 +667,7 @@ type Failure struct {
 
 func (x *Failure) Reset() {
 	*x = Failure{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[3]
+	mi := &file_denden_task_v1_task_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +679,7 @@ func (x *Failure) String() string {
 func (*Failure) ProtoMessage() {}
 
 func (x *Failure) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[3]
+	mi := &file_denden_task_v1_task_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +692,7 @@ func (x *Failure) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Failure.ProtoReflect.Descriptor instead.
 func (*Failure) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{3}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Failure) GetReason() Reason {
@@ -706,7 +773,7 @@ type Attempt struct {
 
 func (x *Attempt) Reset() {
 	*x = Attempt{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[4]
+	mi := &file_denden_task_v1_task_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -718,7 +785,7 @@ func (x *Attempt) String() string {
 func (*Attempt) ProtoMessage() {}
 
 func (x *Attempt) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[4]
+	mi := &file_denden_task_v1_task_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -731,7 +798,7 @@ func (x *Attempt) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Attempt.ProtoReflect.Descriptor instead.
 func (*Attempt) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{4}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Attempt) GetNumber() int32 {
@@ -903,7 +970,7 @@ type Usage struct {
 
 func (x *Usage) Reset() {
 	*x = Usage{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[5]
+	mi := &file_denden_task_v1_task_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -915,7 +982,7 @@ func (x *Usage) String() string {
 func (*Usage) ProtoMessage() {}
 
 func (x *Usage) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[5]
+	mi := &file_denden_task_v1_task_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -928,7 +995,7 @@ func (x *Usage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Usage.ProtoReflect.Descriptor instead.
 func (*Usage) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{5}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Usage) GetMicrodollars() int64 {
@@ -987,7 +1054,7 @@ type Transition struct {
 
 func (x *Transition) Reset() {
 	*x = Transition{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[6]
+	mi := &file_denden_task_v1_task_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -999,7 +1066,7 @@ func (x *Transition) String() string {
 func (*Transition) ProtoMessage() {}
 
 func (x *Transition) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[6]
+	mi := &file_denden_task_v1_task_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1012,7 +1079,7 @@ func (x *Transition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transition.ProtoReflect.Descriptor instead.
 func (*Transition) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{6}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Transition) GetTask() string {
@@ -1061,7 +1128,7 @@ type Lease struct {
 
 func (x *Lease) Reset() {
 	*x = Lease{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[7]
+	mi := &file_denden_task_v1_task_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1073,7 +1140,7 @@ func (x *Lease) String() string {
 func (*Lease) ProtoMessage() {}
 
 func (x *Lease) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[7]
+	mi := &file_denden_task_v1_task_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1086,7 +1153,7 @@ func (x *Lease) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Lease.ProtoReflect.Descriptor instead.
 func (*Lease) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{7}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Lease) GetTask() string {
@@ -1124,7 +1191,7 @@ type Offer struct {
 
 func (x *Offer) Reset() {
 	*x = Offer{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[8]
+	mi := &file_denden_task_v1_task_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1136,7 +1203,7 @@ func (x *Offer) String() string {
 func (*Offer) ProtoMessage() {}
 
 func (x *Offer) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[8]
+	mi := &file_denden_task_v1_task_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1149,7 +1216,7 @@ func (x *Offer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Offer.ProtoReflect.Descriptor instead.
 func (*Offer) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{8}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Offer) GetContract() string {
@@ -1220,14 +1287,17 @@ type SubmitRequest struct {
 	// task, such as to judge what they made. The provider is what stands before the slash
 	// in an implementation's name. Only claims are checked, not a view that is reused, a
 	// person's answer, or a task that this one is handed off to.
-	Unlike        []string `protobuf:"bytes,8,rep,name=unlike,proto3" json:"unlike,omitempty"`
+	Unlike []string `protobuf:"bytes,8,rep,name=unlike,proto3" json:"unlike,omitempty"`
+	// Only for a root task, and it may be unset. It takes no part in whether two
+	// requests are the same, so a repeated one keeps the origin of the first.
+	Origin        *Origin `protobuf:"bytes,9,opt,name=origin,proto3" json:"origin,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitRequest) Reset() {
 	*x = SubmitRequest{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[9]
+	mi := &file_denden_task_v1_task_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1239,7 +1309,7 @@ func (x *SubmitRequest) String() string {
 func (*SubmitRequest) ProtoMessage() {}
 
 func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[9]
+	mi := &file_denden_task_v1_task_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1252,7 +1322,7 @@ func (x *SubmitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitRequest.ProtoReflect.Descriptor instead.
 func (*SubmitRequest) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{9}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *SubmitRequest) GetOwner() *Lease {
@@ -1311,6 +1381,13 @@ func (x *SubmitRequest) GetUnlike() []string {
 	return nil
 }
 
+func (x *SubmitRequest) GetOrigin() *Origin {
+	if x != nil {
+		return x.Origin
+	}
+	return nil
+}
+
 // OpenQuestionConflict accompanies a failed-precondition response to Submit
 // when another human task holds this exclusive question's key, or when the
 // caller has already submitted something else instead of the question. So a
@@ -1324,7 +1401,7 @@ type OpenQuestionConflict struct {
 
 func (x *OpenQuestionConflict) Reset() {
 	*x = OpenQuestionConflict{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[10]
+	mi := &file_denden_task_v1_task_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1336,7 +1413,7 @@ func (x *OpenQuestionConflict) String() string {
 func (*OpenQuestionConflict) ProtoMessage() {}
 
 func (x *OpenQuestionConflict) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[10]
+	mi := &file_denden_task_v1_task_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1349,7 +1426,7 @@ func (x *OpenQuestionConflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenQuestionConflict.ProtoReflect.Descriptor instead.
 func (*OpenQuestionConflict) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{10}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{11}
 }
 
 type SubmitResponse struct {
@@ -1361,7 +1438,7 @@ type SubmitResponse struct {
 
 func (x *SubmitResponse) Reset() {
 	*x = SubmitResponse{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[11]
+	mi := &file_denden_task_v1_task_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1373,7 +1450,7 @@ func (x *SubmitResponse) String() string {
 func (*SubmitResponse) ProtoMessage() {}
 
 func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[11]
+	mi := &file_denden_task_v1_task_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1386,7 +1463,7 @@ func (x *SubmitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitResponse.ProtoReflect.Descriptor instead.
 func (*SubmitResponse) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{11}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SubmitResponse) GetTask() *Task {
@@ -1415,7 +1492,7 @@ type FinishRequest struct {
 
 func (x *FinishRequest) Reset() {
 	*x = FinishRequest{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[12]
+	mi := &file_denden_task_v1_task_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1427,7 +1504,7 @@ func (x *FinishRequest) String() string {
 func (*FinishRequest) ProtoMessage() {}
 
 func (x *FinishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[12]
+	mi := &file_denden_task_v1_task_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1440,7 +1517,7 @@ func (x *FinishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishRequest.ProtoReflect.Descriptor instead.
 func (*FinishRequest) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{12}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *FinishRequest) GetLease() *Lease {
@@ -1563,7 +1640,7 @@ type Postponement struct {
 
 func (x *Postponement) Reset() {
 	*x = Postponement{}
-	mi := &file_denden_task_v1_task_proto_msgTypes[13]
+	mi := &file_denden_task_v1_task_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1575,7 +1652,7 @@ func (x *Postponement) String() string {
 func (*Postponement) ProtoMessage() {}
 
 func (x *Postponement) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_task_v1_task_proto_msgTypes[13]
+	mi := &file_denden_task_v1_task_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1588,7 +1665,7 @@ func (x *Postponement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Postponement.ProtoReflect.Descriptor instead.
 func (*Postponement) Descriptor() ([]byte, []int) {
-	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{13}
+	return file_denden_task_v1_task_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Postponement) GetDelay() *durationpb.Duration {
@@ -1630,7 +1707,7 @@ var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\n" +
-	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa7\a\n" +
+	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd7\a\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcontract\x18\x02 \x01(\tR\bcontract\x12)\n" +
@@ -1656,7 +1733,11 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x19unaffordable_microdollars\x18\x12 \x01(\x03R\x18unaffordableMicrodollars\x12I\n" +
 	"\x12unaffordable_since\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\x11unaffordableSince\x12:\n" +
 	"\x19monthly_held_microdollars\x18\x13 \x01(\x03R\x17monthlyHeldMicrodollars\x12\x16\n" +
-	"\x06unlike\x18\x14 \x03(\tR\x06unlike\"3\n" +
+	"\x06unlike\x18\x14 \x03(\tR\x06unlike\x12.\n" +
+	"\x06origin\x18\x16 \x01(\v2\x16.denden.task.v1.OriginR\x06origin\"0\n" +
+	"\x06Origin\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\"3\n" +
 	"\aBinding\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\"t\n" +
@@ -1721,7 +1802,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x16implementation_version\x18\x04 \x01(\tR\x15implementationVersion\x12)\n" +
 	"\x10max_microdollars\x18\x05 \x01(\x03R\x0fmaxMicrodollars\x12\x14\n" +
 	"\x05build\x18\x06 \x01(\tR\x05build\x12\x14\n" +
-	"\x05quota\x18\a \x01(\tR\x05quota\"\xb9\x02\n" +
+	"\x05quota\x18\a \x01(\tR\x05quota\"\xe9\x02\n" +
 	"\rSubmitRequest\x12+\n" +
 	"\x05owner\x18\x01 \x01(\v2\x15.denden.task.v1.LeaseR\x05owner\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1a\n" +
@@ -1730,7 +1811,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\bbindings\x18\x05 \x03(\v2\x17.denden.task.v1.BindingR\bbindings\x12)\n" +
 	"\x10cap_microdollars\x18\x06 \x01(\x03R\x0fcapMicrodollars\x12)\n" +
 	"\x10contract_version\x18\a \x01(\x05R\x0fcontractVersion\x12\x16\n" +
-	"\x06unlike\x18\b \x03(\tR\x06unlike\"\x16\n" +
+	"\x06unlike\x18\b \x03(\tR\x06unlike\x12.\n" +
+	"\x06origin\x18\t \x01(\v2\x16.denden.task.v1.OriginR\x06origin\"\x16\n" +
 	"\x14OpenQuestionConflict\":\n" +
 	"\x0eSubmitResponse\x12(\n" +
 	"\x04task\x18\x01 \x01(\v2\x14.denden.task.v1.TaskR\x04task\"\xc6\x02\n" +
@@ -1792,67 +1874,70 @@ func file_denden_task_v1_task_proto_rawDescGZIP() []byte {
 }
 
 var file_denden_task_v1_task_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_denden_task_v1_task_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_denden_task_v1_task_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_denden_task_v1_task_proto_goTypes = []any{
 	(State)(0),                    // 0: denden.task.v1.State
 	(Reason)(0),                   // 1: denden.task.v1.Reason
 	(AttemptState)(0),             // 2: denden.task.v1.AttemptState
 	(*Task)(nil),                  // 3: denden.task.v1.Task
-	(*Binding)(nil),               // 4: denden.task.v1.Binding
-	(*Outcome)(nil),               // 5: denden.task.v1.Outcome
-	(*Failure)(nil),               // 6: denden.task.v1.Failure
-	(*Attempt)(nil),               // 7: denden.task.v1.Attempt
-	(*Usage)(nil),                 // 8: denden.task.v1.Usage
-	(*Transition)(nil),            // 9: denden.task.v1.Transition
-	(*Lease)(nil),                 // 10: denden.task.v1.Lease
-	(*Offer)(nil),                 // 11: denden.task.v1.Offer
-	(*SubmitRequest)(nil),         // 12: denden.task.v1.SubmitRequest
-	(*OpenQuestionConflict)(nil),  // 13: denden.task.v1.OpenQuestionConflict
-	(*SubmitResponse)(nil),        // 14: denden.task.v1.SubmitResponse
-	(*FinishRequest)(nil),         // 15: denden.task.v1.FinishRequest
-	(*Postponement)(nil),          // 16: denden.task.v1.Postponement
-	(*anypb.Any)(nil),             // 17: google.protobuf.Any
-	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 19: google.protobuf.Duration
+	(*Origin)(nil),                // 4: denden.task.v1.Origin
+	(*Binding)(nil),               // 5: denden.task.v1.Binding
+	(*Outcome)(nil),               // 6: denden.task.v1.Outcome
+	(*Failure)(nil),               // 7: denden.task.v1.Failure
+	(*Attempt)(nil),               // 8: denden.task.v1.Attempt
+	(*Usage)(nil),                 // 9: denden.task.v1.Usage
+	(*Transition)(nil),            // 10: denden.task.v1.Transition
+	(*Lease)(nil),                 // 11: denden.task.v1.Lease
+	(*Offer)(nil),                 // 12: denden.task.v1.Offer
+	(*SubmitRequest)(nil),         // 13: denden.task.v1.SubmitRequest
+	(*OpenQuestionConflict)(nil),  // 14: denden.task.v1.OpenQuestionConflict
+	(*SubmitResponse)(nil),        // 15: denden.task.v1.SubmitResponse
+	(*FinishRequest)(nil),         // 16: denden.task.v1.FinishRequest
+	(*Postponement)(nil),          // 17: denden.task.v1.Postponement
+	(*anypb.Any)(nil),             // 18: google.protobuf.Any
+	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 20: google.protobuf.Duration
 }
 var file_denden_task_v1_task_proto_depIdxs = []int32{
-	17, // 0: denden.task.v1.Task.input:type_name -> google.protobuf.Any
-	4,  // 1: denden.task.v1.Task.bindings:type_name -> denden.task.v1.Binding
+	18, // 0: denden.task.v1.Task.input:type_name -> google.protobuf.Any
+	5,  // 1: denden.task.v1.Task.bindings:type_name -> denden.task.v1.Binding
 	0,  // 2: denden.task.v1.Task.state:type_name -> denden.task.v1.State
-	17, // 3: denden.task.v1.Task.complete_input:type_name -> google.protobuf.Any
-	5,  // 4: denden.task.v1.Task.outcome:type_name -> denden.task.v1.Outcome
-	7,  // 5: denden.task.v1.Task.attempts:type_name -> denden.task.v1.Attempt
-	18, // 6: denden.task.v1.Task.not_before:type_name -> google.protobuf.Timestamp
-	18, // 7: denden.task.v1.Task.submitted_at:type_name -> google.protobuf.Timestamp
-	18, // 8: denden.task.v1.Task.unaffordable_since:type_name -> google.protobuf.Timestamp
-	17, // 9: denden.task.v1.Outcome.value:type_name -> google.protobuf.Any
-	6,  // 10: denden.task.v1.Outcome.failure:type_name -> denden.task.v1.Failure
-	1,  // 11: denden.task.v1.Failure.reason:type_name -> denden.task.v1.Reason
-	2,  // 12: denden.task.v1.Attempt.state:type_name -> denden.task.v1.AttemptState
-	18, // 13: denden.task.v1.Attempt.started_at:type_name -> google.protobuf.Timestamp
-	18, // 14: denden.task.v1.Attempt.deadline:type_name -> google.protobuf.Timestamp
-	18, // 15: denden.task.v1.Attempt.ended_at:type_name -> google.protobuf.Timestamp
-	8,  // 16: denden.task.v1.Attempt.usage:type_name -> denden.task.v1.Usage
-	18, // 17: denden.task.v1.Attempt.usage_reported_at:type_name -> google.protobuf.Timestamp
-	18, // 18: denden.task.v1.Attempt.plan_retry_at:type_name -> google.protobuf.Timestamp
-	18, // 19: denden.task.v1.Attempt.pause_until:type_name -> google.protobuf.Timestamp
-	0,  // 20: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
-	0,  // 21: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
-	18, // 22: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
-	10, // 23: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
-	17, // 24: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
-	4,  // 25: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
-	3,  // 26: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
-	10, // 27: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
-	17, // 28: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
-	6,  // 29: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
-	16, // 30: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
-	19, // 31: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
-	32, // [32:32] is the sub-list for method output_type
-	32, // [32:32] is the sub-list for method input_type
-	32, // [32:32] is the sub-list for extension type_name
-	32, // [32:32] is the sub-list for extension extendee
-	0,  // [0:32] is the sub-list for field type_name
+	18, // 3: denden.task.v1.Task.complete_input:type_name -> google.protobuf.Any
+	6,  // 4: denden.task.v1.Task.outcome:type_name -> denden.task.v1.Outcome
+	8,  // 5: denden.task.v1.Task.attempts:type_name -> denden.task.v1.Attempt
+	19, // 6: denden.task.v1.Task.not_before:type_name -> google.protobuf.Timestamp
+	19, // 7: denden.task.v1.Task.submitted_at:type_name -> google.protobuf.Timestamp
+	19, // 8: denden.task.v1.Task.unaffordable_since:type_name -> google.protobuf.Timestamp
+	4,  // 9: denden.task.v1.Task.origin:type_name -> denden.task.v1.Origin
+	18, // 10: denden.task.v1.Outcome.value:type_name -> google.protobuf.Any
+	7,  // 11: denden.task.v1.Outcome.failure:type_name -> denden.task.v1.Failure
+	1,  // 12: denden.task.v1.Failure.reason:type_name -> denden.task.v1.Reason
+	2,  // 13: denden.task.v1.Attempt.state:type_name -> denden.task.v1.AttemptState
+	19, // 14: denden.task.v1.Attempt.started_at:type_name -> google.protobuf.Timestamp
+	19, // 15: denden.task.v1.Attempt.deadline:type_name -> google.protobuf.Timestamp
+	19, // 16: denden.task.v1.Attempt.ended_at:type_name -> google.protobuf.Timestamp
+	9,  // 17: denden.task.v1.Attempt.usage:type_name -> denden.task.v1.Usage
+	19, // 18: denden.task.v1.Attempt.usage_reported_at:type_name -> google.protobuf.Timestamp
+	19, // 19: denden.task.v1.Attempt.plan_retry_at:type_name -> google.protobuf.Timestamp
+	19, // 20: denden.task.v1.Attempt.pause_until:type_name -> google.protobuf.Timestamp
+	0,  // 21: denden.task.v1.Transition.from:type_name -> denden.task.v1.State
+	0,  // 22: denden.task.v1.Transition.to:type_name -> denden.task.v1.State
+	19, // 23: denden.task.v1.Transition.at:type_name -> google.protobuf.Timestamp
+	11, // 24: denden.task.v1.SubmitRequest.owner:type_name -> denden.task.v1.Lease
+	18, // 25: denden.task.v1.SubmitRequest.input:type_name -> google.protobuf.Any
+	5,  // 26: denden.task.v1.SubmitRequest.bindings:type_name -> denden.task.v1.Binding
+	4,  // 27: denden.task.v1.SubmitRequest.origin:type_name -> denden.task.v1.Origin
+	3,  // 28: denden.task.v1.SubmitResponse.task:type_name -> denden.task.v1.Task
+	11, // 29: denden.task.v1.FinishRequest.lease:type_name -> denden.task.v1.Lease
+	18, // 30: denden.task.v1.FinishRequest.value:type_name -> google.protobuf.Any
+	7,  // 31: denden.task.v1.FinishRequest.failure:type_name -> denden.task.v1.Failure
+	17, // 32: denden.task.v1.FinishRequest.postpone:type_name -> denden.task.v1.Postponement
+	20, // 33: denden.task.v1.Postponement.delay:type_name -> google.protobuf.Duration
+	34, // [34:34] is the sub-list for method output_type
+	34, // [34:34] is the sub-list for method input_type
+	34, // [34:34] is the sub-list for extension type_name
+	34, // [34:34] is the sub-list for extension extendee
+	0,  // [0:34] is the sub-list for field type_name
 }
 
 func init() { file_denden_task_v1_task_proto_init() }
@@ -1860,12 +1945,12 @@ func file_denden_task_v1_task_proto_init() {
 	if File_denden_task_v1_task_proto != nil {
 		return
 	}
-	file_denden_task_v1_task_proto_msgTypes[2].OneofWrappers = []any{
+	file_denden_task_v1_task_proto_msgTypes[3].OneofWrappers = []any{
 		(*Outcome_Value)(nil),
 		(*Outcome_Failure)(nil),
 	}
-	file_denden_task_v1_task_proto_msgTypes[5].OneofWrappers = []any{}
-	file_denden_task_v1_task_proto_msgTypes[12].OneofWrappers = []any{
+	file_denden_task_v1_task_proto_msgTypes[6].OneofWrappers = []any{}
+	file_denden_task_v1_task_proto_msgTypes[13].OneofWrappers = []any{
 		(*FinishRequest_Value)(nil),
 		(*FinishRequest_HandOffTo)(nil),
 		(*FinishRequest_Failure)(nil),
@@ -1878,7 +1963,7 @@ func file_denden_task_v1_task_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_task_v1_task_proto_rawDesc), len(file_denden_task_v1_task_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   14,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

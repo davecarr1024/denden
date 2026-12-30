@@ -19,6 +19,8 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
@@ -73,12 +75,14 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	odd := structpb.NewBoolValue(true)
 	odd.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
 	free := &structpb.Struct{Fields: map[string]*structpb.Value{"private": list}}
-	later := &taskv1.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "private", Cause: "private"}
+	later := &taskv1.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "private", Cause: "ask-1/write"}
 	later.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
+	at := strings.Repeat("a1", 20)
 	whole := &taskv1.Task{
 		Id: "ask-1", Contract: "a.Contract", WaitingFor: "private", Unlike: []string{"b"},
+		Origin: &taskv1.Origin{Kind: "github", Link: "https://example.invalid/private"},
 		Input: pack(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{
-			Text: "private", MayChange: []string{"private", "private"}, Repository: &changev1.Repository{Name: "a/b", Commit: "abc"},
+			Text: "private", MayChange: []string{"private", "private"}, Repository: &changev1.Repository{Name: "a/b", Commit: at},
 		}}),
 		CompleteInput: &anypb.Any{TypeUrl: "type.googleapis.com/not.Known", Value: []byte("private")},
 		Outcome:       &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: later}},
@@ -100,12 +104,13 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	for _, login := range []string{"eve", ""} {
 		want := &taskv1.Task{
 			Id: "ask-1", Contract: "a.Contract", WaitingFor: "…", Unlike: []string{"b"},
+			Origin: &taskv1.Origin{Kind: "github", Link: "…"},
 			Input: pack(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{
-				Text: "…", MayChange: []string{"…", "…"}, Repository: &changev1.Repository{Name: "a/b", Commit: "abc"},
+				Text: "…", MayChange: []string{"…", "…"}, Repository: &changev1.Repository{Name: "a/b", Commit: at},
 			}}),
 			CompleteInput: &anypb.Any{},
 			Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{
-				Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "…", Cause: "…",
+				Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "…", Cause: "ask-1/write",
 			}}},
 			Attempts: []*taskv1.Attempt{{Worker: "…", Explanation: "…", Models: []string{"m"}, Usage: &taskv1.Usage{Microdollars: 5}}},
 		}
@@ -122,6 +127,9 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 		"a free form":    free,
 		"the address":    named,
 		"a revision":     &knowledgev1.Source{Revision: "private"},
+		"a repository":   &changev1.Repository{Name: "private", Commit: "private " + at},
+		"an address":     &changev1.PullRequest{Url: "https://github.com/a/b/pull/1?private"},
+		"a landing":      &changev1.Landing{Commit: "private"},
 		"a list of many": &decisionv1.Brief{Title: "private", Options: []*decisionv1.Option{{Key: "private", Label: "private"}, {Label: "private"}}},
 	} {
 		whole = &taskv1.Task{Input: pack(t, value)}
@@ -137,15 +145,23 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 			t.Errorf("%s keeps what it says: %s", name, text)
 		}
 	}
-	at := strings.Repeat("a1", 20)
 	whole = &taskv1.Task{Input: pack(t, &knowledgev1.Source{Uri: "private", Revision: at})}
 	source := &knowledgev1.Source{}
 	if err := get(comesIn(t, "eve")).Input.UnmarshalTo(source); err != nil || source.Revision != at {
 		t.Errorf("a commit is hidden: %v, %v", source, err)
 	}
+	pull := &changev1.PullRequest{}
+	const url = "https://github.com/a/b/pull/12"
+	whole = &taskv1.Task{Input: pack(t, &changev1.PullRequest{Url: url})}
+	if err := get(comesIn(t, "eve")).Input.UnmarshalTo(pull); err != nil || pull.Url != url {
+		t.Errorf("a pull request is hidden: %v, %v", pull, err)
+	}
 	missing := authority.ReadTasks{TaskServiceClient: oneTask{}}
-	if _, err := missing.Get(comesIn(t, "eve"), connect.NewRequest(&taskv1.GetRequest{})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := missing.Get(comesIn(t, "eve"), connect.NewRequest(&taskv1.GetRequest{})); connect.CodeOf(err) != connect.CodeNotFound || strings.Contains(err.Error(), "such") {
 		t.Errorf("a task that is not there = %v", err)
+	}
+	if _, err := missing.Get(comesIn(t, "ann"), connect.NewRequest(&taskv1.GetRequest{})); err == nil || !strings.Contains(err.Error(), "no such task") {
+		t.Errorf("ann is told %v", err)
 	}
 }
 
@@ -163,11 +179,43 @@ func TestAReaderSeesThatSomethingIsWrongAndNotItsWords(t *testing.T) {
 	}
 }
 
+func TestAReaderIsNotToldWhyTroubleCannotBeRead(t *testing.T) {
+	t.Parallel()
+	report := authority.ReadTrouble(func(context.Context) (trouble.Report, error) {
+		return trouble.Report{Cases: []trouble.Open{{Title: "private"}}}, errors.New("private")
+	})
+	if got, err := report(comesIn(t, "eve")); err == nil || strings.Contains(err.Error(), "private") || len(got.Cases) != 0 {
+		t.Errorf("eve sees %+v, %v", got, err)
+	}
+	if _, err := report(comesIn(t, "ann")); err == nil || err.Error() != "private" {
+		t.Errorf("ann is told %v", err)
+	}
+}
+
+func TestAReaderSeesOnlyThePlansThatDendenKnows(t *testing.T) {
+	t.Parallel()
+	got := said(t, "eve", authority.ReadPlans{PlanServiceClient: written{}}.ListReadings)
+	for _, name := range []string{"claude-plan", "codex-plan", "5-hour", "weekly"} {
+		if !strings.Contains(got, name) {
+			t.Errorf("%s is hidden: %s", name, got)
+		}
+	}
+}
+
 // written answers every reading call with a text.
 type written struct {
 	taskv1connect.TaskServiceClient
 	knowledgev1connect.KnowledgeServiceClient
 	viewv1connect.ViewServiceClient
+	planv1connect.PlanServiceClient
+}
+
+func (written) ListReadings(context.Context, *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	return connect.NewResponse(&planv1.ListReadingsResponse{Readings: []*planv1.Reading{
+		{Plan: "claude-plan", Windows: []*planv1.Window{{Name: "5-hour"}, {Name: "private"}}},
+		{Plan: "codex-plan", Windows: []*planv1.Window{{Name: "weekly"}}},
+		{Plan: "private", Windows: []*planv1.Window{{Name: "weekly private"}}},
+	}}), nil
 }
 
 func (written) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
@@ -228,6 +276,9 @@ func TestNoReadingCallGivesAReaderATextThatItHolds(t *testing.T) {
 		"FindView":     func(login string) string { return said(t, login, views.FindView) },
 		"GetView":      func(login string) string { return said(t, login, views.GetView) },
 		"ListViews":    func(login string) string { return said(t, login, views.ListViews) },
+		"ListReadings": func(login string) string {
+			return said(t, login, authority.ReadPlans{PlanServiceClient: written{}}.ListReadings)
+		},
 	} {
 		if got := ask("ann"); !strings.Contains(got, "private") {
 			t.Errorf("%s keeps the text from ann: %s", name, got)

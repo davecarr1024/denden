@@ -85,8 +85,8 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxShortAnswer caps a Claude draft or judgment, in millionths of a dollar.
-	// Both take one answer without tools; a patch may cost more.
+	// maxShortAnswer caps a Claude draft, judgment or search for simplifications, in
+	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
 	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
@@ -231,6 +231,17 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		writers = append(writers, codex.PlanName)
 		disabled = nil
 	}
+	routes := map[string][]string{
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
+		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+	}
+	standIns := []string{review.AvailableOpinion.Name}
+	if cfg.RouteWrites {
+		// Claude does this, and Codex only while Claude's plan is used up. Otherwise
+		// whoever reviews does it too, so that a review never lacks a reviewer.
+		routes[review.FindSimplifications.Name] = writers
+		standIns = append(standIns, review.FindSimplifications.Name)
+	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
 		// A comparison and its judge are left out: rules do them for nothing.
@@ -239,24 +250,21 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name,
 		},
-		Routes: map[string][]string{
-			develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
-			propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
-		},
-		StandIns:      []string{review.AvailableOpinion.Name},
+		Routes:        routes,
+		StandIns:      standIns,
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
-	acts := authority.Acts{Pool: pool, Log: log}
+	acts := authority.Acts{Pool: pool, Log: log, Updating: tasks.Updating}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
-	readings := plans.NewService(pool, log)
+	ofPlans := plans.NewService(pool, log)
 	workers := authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}
 	measures := measure.New(build.Commit(), workers.KindOf(), measure.Sources{
 		Plans:  knownPlans(),
-		Counts: tasks.Counts, Seen: tasks.SeenOffers, Readings: readings.Latest,
+		Counts: tasks.Counts, Seen: tasks.SeenOffers, Readings: ofPlans.Latest,
 		Size:  func(ctx context.Context) (int64, error) { return postgres.Size(ctx, pool) },
 		Pools: map[string]*pgxpool.Pool{"general": pool, "knowledge": ofKnowledge},
 	}, log)
@@ -271,6 +279,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
+	readings := authority.ReadPlans{PlanServiceClient: ofPlans}
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	// What people send while an update holds Den still comes back to them.
 	held := func(h http.Handler, subject string) http.Handler {
@@ -288,7 +297,11 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
+	noticing.Commit = build.Commit()
 	noticing.NoRequests = build.Commit() == build.Unknown
+	if cfg.PublicName != "" {
+		noticing.StopPage = "https://" + cfg.PublicName + stop.Path
+	}
 	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.
@@ -406,12 +419,15 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
-			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
+			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
+			// A review asks for this search beside the one for defects, which stays with Codex.
+			// With a price like Codex's it also fits a review's small cap.
+			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
 			// Apart too: it holds a login, and one login serves one task at a time.
-			reviews, watching, err := reviewing(cfg, readings, log, knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL))
+			reviews, watching, err := reviewing(cfg, readings, log)
 			if err != nil {
 				return err
 			}
@@ -562,7 +578,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
-func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items knowledgev1connect.KnowledgeServiceClient) ([]work.Implementation, func(context.Context), error) {
+func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
 	var reviewer, drafter model.Model
 	var writes []work.Implementation
 	var plan string
@@ -591,7 +607,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
+	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
 		propose.Implementations(drafter, plan, propose.Repositories{}), writes)
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)

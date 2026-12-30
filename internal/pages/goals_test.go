@@ -12,6 +12,7 @@ import (
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
@@ -95,6 +96,7 @@ func (s *shelf) ListItems(context.Context, *connect.Request[knowledgev1.ListItem
 	if s.item != "" {
 		response.Items = []*knowledgev1.VersionSummary{{
 			Ref: &knowledgev1.Ref{Item: s.item, Version: s.version}, Source: &knowledgev1.Source{Revision: "abc123"},
+			RecordedAt: timestamppb.New(noon),
 		}}
 	}
 	return connect.NewResponse(response), nil

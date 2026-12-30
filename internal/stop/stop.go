@@ -80,11 +80,11 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 {{if .Updating}}<p role="status"><strong>Den is updating, and nothing runs now.</strong> A Stop is still taken: the update then gives up. A start has to wait.</p>
 {{end}}
-<p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes.{{if not .Refusal}} You can still answer and cancel.{{end}}{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
+<p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes.{{if not (or .Refusal .Updating)}} You can still answer and cancel.{{end}}{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
 {{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, <time datetime="{{.At}}">{{.At}}</time>.</p>
 {{end}}{{if .Refusal}}<p class="why">{{.Refusal}}</p>
 {{else if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
-{{else}}{{if .Statement}}<form method="post" action="/stop">
+{{else if not .Updating}}{{if .Statement}}<form method="post" action="/stop">
 <input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
 <p class="why">Only the owner can start it again, with their <a href="/passkey">passkey</a>.</p>
 <details><summary>What this signs</summary><pre id="statement">{{.Statement}}</pre></details>
