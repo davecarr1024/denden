@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 21:10 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 21:36 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -128,11 +128,13 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Which plan does what, and how much of it is used | A session | 5 January |
 | A second Claude in Codex's place for the first review of an ordinary change, while Codex is at its limit; then a second Claude writer | A session | They run |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
-| Everything in view at once | `ask-8232405098` | It has landed |
-| What is happening now | `ask-8233608231` | It has landed |
-| The notification says what is needed; repairs of `denden watch` and of `/denden status` | Sent after the release of 83c9c01, with `-no-review` | A second reading, and Codex's for the notification, then landed |
+| Everything in view at once | `ask-8232405098`, whose tests never end. The session with the pages takes it over | The map fills the window |
+| What is happening now | #290, then its repairs | Both have landed |
+| The notification says what is needed | #285, `-no-review` | Read by a second Claude and by Codex, then landed |
+| Repairs of `denden watch` | #288, `-no-review` | Read by a second Claude, then landed |
+| Repairs of `/denden status` | `ask-8235368382`, `-no-review` | The same |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
-| Where a request came from | `ask-8234637592` | It has landed |
+| Where a request came from | #292, `-no-review` | Read by a second Claude and by Codex, then landed |
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -176,6 +178,10 @@ tells me how the trial ended says so, and why.
 | --- | --- | --- | --- | --- | --- |
 | Codex | #217 | [Yes](https://github.com/davecarr1024/denden/pull/217#issuecomment-8224170696), before it read the opinion | No | Not counted | Not counted (0 of 1) |
 | Codex | #225 | [Yes](https://github.com/davecarr1024/denden/pull/225#issuecomment-8225447554), before it read the opinion | No | Not counted | Not counted (0 of 2) |
+
+The new count began on 30 December at 19:32 UTC, and both judges stand at 0. The first change that counts is
+#290. A request with `-no-review` asks no judge. So until 5 January one or two requests a day for pages
+or documents go the whole way, with both reviews, and the others do not.
 
 Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
 *should fix*. The question stays as it is until the trial has a result, because another question starts
@@ -236,6 +242,25 @@ No cap, limit or budget gets looser, no attempt is paid for that would not be to
 
 </details>
 
+<details><summary>Repairs of what is happening now</summary>
+
+```text
+/denden change -cap 14 -may-change internal/pages/happening_integration_test.go -may-change internal/pages/happening_test.go -may-change internal/pages/helped_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/goals_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
+Repair what the reviews of #290 found on the page Changes, in "What is happening now" and the board above it.
+
+- A tree or a history that cannot be read takes away only the line or the part that needs it. The board, the goals and the rest of the list stay, and the part says in one line what it could not read.
+- One view of the page reads each request's tree and history at most once. The list of changes and "What is happening now" share what they read, so that a line and the row it leads to never disagree. The query for what is unfinished, the one for what has ended, their order, and how a request that ended between the two is counted once stand in one place, for the page and for the overview of requests.
+- "What is happening now" has a deadline of its own, as the board and the goals have, and reads no more trees than it can show. The page refreshes every two seconds, so say in the pull request how many calls one view makes before and after.
+- Around midnight in UTC, an older reading that comes later still finds the requests and answers of its own seven days.
+- A request that succeeded and is no change is not said to have ended without one. A proposal that was answered with yes, and a landing, say what they came to, and anything else that it succeeded.
+- "Nothing runs" stands once, and not in each line below it.
+- The links of the lines are used in the tests with a real mouse on a wide screen as well as with a finger, with the hands in internal/testkit/browser, which you may use and not change.
+
+Prefer the smallest change, and take code away where the two readings become one. No contract, no migration, no new dependency. internal/testkit is closed to you, also for a new file. Test each point. Correct docs/watching.md where it says otherwise. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>What comes next, and why</summary>
 
 ```text
@@ -251,57 +276,6 @@ On the page Changes, under How are we doing?, say what comes next and why, below
 Test each of these, and an entry that goes over several lines.
 
 Lines open for detail with a tap, and work without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>The notification says what is needed</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/push/push_integration_test.go -may-change internal/push/webpush_test.go -may-change internal/pages/alerts_integration_test.go -may-change internal/pages/alerts_upgrade_integration_test.go -may-change internal/trouble/card_integration_test.go -may-change docs/design.md
-A notification on the phone should say in a few words what is needed, so that the owner knows from the lock screen whether it is worth picking up.
-
-Today docs/design.md, under "Alerts", allows only a random reference in an alert, and the phone shows only "Den needs a decision". The owner changes that rule: the title of the question may go along, and nothing else of it.
-
-- The notification begins with what to do: "Decide: " and the title of the decision's brief, or "Fix: " and the title if the decision is the card of a trouble case. For example "Decide: May a second model approve pages?". At most about 60 characters after the verb, cut at a word, on one line. No model is asked for it.
-- The title is text only. A title that holds a link, a path of a web address or an e-mail address is not sent, and the notification says what it says now. So does one without a title, and one that a server or a worker of the older version is part of. Control characters and marks that change the direction of writing are taken out.
-- It is read when the alert is sent, from the decision itself. It is stored nowhere else and written to no log. It goes only inside the message that is encrypted for that browser, whose size stays within what Web Push allows. What the push service can see, the topic and the address, does not change.
-- A tap still goes by the reference alone, and still answers nothing. A repeat replaces its notification, also if the title has changed. The test alert stays as it is.
-- Repair with it what the review of #258 found in internal/pages/static/alerts/worker.js: a tab that says no gets no permission to go, so that one tap never opens the page twice; if the tab that was used last says no or a visible one is silent, the others are asked, all within the time that a tap allows, before a new page opens; and a page that shows that an answer is not confirmed says no.
-
-Change the rule in docs/design.md: an alert may hold the title of the question, and no brief, task name, address or link, and say that it can be read on a locked phone. Correct docs/watching.md under "Phone Alerts" too, where a trial on a phone still expects only "Den needs a decision"; leave the row on what was seen. No new contract and no migration. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a decision and a trouble card, a long title, one with a link, one with an e-mail address, one without a title, and that nothing else of the brief is in the message. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Repairs of the watch command</summary>
-
-```text
-/denden change -cap 10 -no-review -may-change internal/cli/watch_test.go -may-change internal/cli/watchcancel_test.go -may-change internal/cli/cli_test.go -may-change internal/app/watch_test.go -may-change internal/app/watchcancel_test.go
-Repair what reviews found in `denden watch` and `denden watch-cancel`, in internal/cli/watch.go, internal/cli/watchcancel.go and their help in internal/cli/cli.go.
-
-- With more than 20 open requests, those beyond the first 20 never get a turn. Let every open request be looked at within a few looks, with no more calls for each look than today, and say how many were not looked at this time.
-- The memory of a watch grows with each request that it ever saw. Forget what is no longer open and was reported.
-- The task that explains why a request does not go on is picked by another rule than `/denden status` has in internal/ask/status.go. Take over the order that the status has there, and test it. Do not change internal/ask, where another request works now.
-- The help of `denden watch` lost a space. Compare it with its neighbors.
-- `denden watch-cancel` writes a refused ID into its log as it was typed. Quote it, and cut it at a sensible length, so that it cannot forge a line or fill the log.
-- The help of `watch-cancel` should say that the state is checked before the cancellation is sent, and is no condition of it.
-
-Prefer the smallest change. No contract, no migration, no new dependency. internal/testkit is closed to you, also for a new file. Test each of the first three and the refused ID. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Repairs of the status answer</summary>
-
-```text
-/denden change -cap 10 -no-review -may-change internal/ask/status_test.go -may-change internal/ask/status_integration_test.go
-Repair two faults that reviews found in `/denden status`, in internal/ask/status.go.
-
-- A request that ends between its two readings is shown in both lists, as unfinished and as ended. Show it once, as ended.
-- It stops looking at the first history that is older than a day. A clock that was set back, or two that differ, can bring such a history too early, and then younger ones are missed. Go on through the bounded number of histories that it reads anyway, and leave out only what is too old.
-
-The answer is public. It shows no more than today: fixed labels, counts, times and names that Denden made. No more calls than today at most. Prefer the smallest change. internal/testkit is closed to you, also for a new file. Test both. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
