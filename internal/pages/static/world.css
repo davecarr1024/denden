@@ -33,15 +33,18 @@ body:has(.world) { max-width: none; }
 .map-layout.closed [data-panel="open"] { display: inline-block; }
 .map-layout aside h2 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: .5rem 1rem; border-bottom: 1px solid var(--edge); font-size: .9rem; }
 .map-layout aside h2 a { font-size: 1.3rem; text-decoration: none; padding: 0 .4rem; }
-.reopen { position: absolute; z-index: 2; top: .6rem; left: .6rem; margin: 0; }
-.reopen a { padding: .2rem .6rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
+.reopen, .everything { position: absolute; z-index: 2; top: .6rem; left: .6rem; margin: 0; }
+/* It stands below the way back to the inspector, where that is shown. */
+.map-layout.closed .everything { top: 2.8rem; }
+.reopen a, .everything a { padding: .2rem .6rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
 /* The room for a scrollbar is always kept, so that one does not change the width. */
 .viewport { overflow: hidden auto; scrollbar-gutter: stable;padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
 .canvas { position: relative; transform-origin: 0 0; }
 /* One finger scrolls while the whole map shows, and moves it once it is closer.
    Two are the map's own. */
 .viewport { touch-action: pan-x pan-y; }
-.viewport.closer { overflow: hidden; touch-action: none; user-select: none; }
+.viewport.closer { overflow: hidden; touch-action: none; user-select: none; cursor: grab; }
+.viewport.closer:active { cursor: grabbing; }
 .viewport.closer a { -webkit-user-drag: none; }
 .outlines, .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/davecarr1024/denden/internal/httpserver"
@@ -13,6 +14,10 @@ import (
 // what a device writes there itself. A program on the server's machine can write it, and
 // there Denden's own command line names the person who runs it.
 const login = "Tailscale-User-Login"
+
+// OnItsMachine ends the name of whoever acts on Den's own machine, whom no list has to name:
+// they could change it. No login that Tailscale gives has a space.
+const OnItsMachine = ", on Den's machine"
 
 const (
 	// Nameless is who is recorded if nothing named a person.
@@ -26,20 +31,32 @@ type personKey struct{}
 // person is who came in by the entrance for people.
 type person struct {
 	name string
-	// acts says that they may do what is for people.
+	// acts says that they may do what is for people. Whoever may not is a reader.
 	acts bool
 }
 
 // Entrance marks what comes in by the entrance for people. No worker reaches it, which is
-// for whoever opens it to see to. If names are needed, whoever has none can only do what is
-// for everyone. They are not needed where no proxy gives them, such as in development.
-func Entrance(needsName bool) func(http.Handler) http.Handler {
+// for whoever opens it to see to. Who may act says the function. The name that it is given is
+// empty if nothing named them.
+func Entrance(mayAct func(name string) bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			name := clean(r.Header.Get(login))
-			who := person{name: cmp.Or(name, Nameless), acts: name != "" || !needsName}
+			// The list is asked about the whole name, and only what is shown and kept is cut.
+			name := strings.TrimSpace(r.Header.Get(login))
+			who := person{name: cmp.Or(clean(name), Nameless), acts: mayAct(name)}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), personKey{}, who)))
 		})
+	}
+}
+
+// Anyone may act, also without a name, as where no proxy gives names, such as in development.
+func Anyone(string) bool { return true }
+
+// Only lets those on a list act, and whoever acts on Den's own machine.
+func Only(people []string) func(name string) bool {
+	return func(name string) bool {
+		return strings.HasSuffix(name, OnItsMachine) ||
+			slices.ContainsFunc(people, func(one string) bool { return strings.EqualFold(one, name) })
 	}
 }
 
@@ -69,11 +86,7 @@ func People(next http.Handler, field string, record Recorder) http.Handler {
 		}
 		who, ok := Person(r.Context())
 		if !ok {
-			refusal := "Only a person may do this, on Den's own page. This address is for its workers."
-			if who != "" {
-				refusal = "Den does not know who you are. Open it at its address in the private network, from a device where you are signed in."
-			}
-			http.Error(w, refusal, http.StatusForbidden)
+			http.Error(w, Refusal(who), http.StatusForbidden)
 			return
 		}
 		taken := &httpserver.StatusRecorder{ResponseWriter: w, Status: http.StatusOK}
@@ -88,11 +101,22 @@ func People(next http.Handler, field string, record Recorder) http.Handler {
 	})
 }
 
+// Refusal says why somebody may not act, by the name that Person returned for them.
+func Refusal(who string) string {
+	switch who {
+	case "":
+		return "Only a person may do this, on Den's own page. This address is for its workers."
+	case Nameless:
+		return "Den does not know who you are, so you can only read. Open it at its address in the private network, from a device where you are signed in."
+	}
+	return "You can only read here. Den's owner says who may act, with scripts/den.sh people on its machine."
+}
+
 // As has a client of the command line say who runs it.
 func As(person string, next http.RoundTripper) http.RoundTripper {
 	return roundTripper(func(r *http.Request) (*http.Response, error) {
 		r = r.Clone(r.Context())
-		r.Header.Set(login, cmp.Or(person, "someone")+", on Den's machine")
+		r.Header.Set(login, cmp.Or(person, "someone")+OnItsMachine)
 		return next.RoundTrip(r)
 	})
 }

@@ -151,7 +151,7 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{
 		"/overview", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
-		"/static/live.js", "/static/times.js", "/static/world.js", "/static/world.css", "/static/denden.css",
+		"/static/live.js", "/static/page.js", "/static/world.js", "/static/world.css", "/static/denden.css",
 	} {
 		answer, _ := open(&flaky{}, path)
 		policy := answer.Header().Get("Content-Security-Policy")

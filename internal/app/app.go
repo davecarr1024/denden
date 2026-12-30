@@ -77,6 +77,7 @@ commands:
   migrate      bring the database schema up to date
   healthcheck  ask the local service whether it is ready
   preflight    check that this version can go on with every stored task
+  stop         let no work start, on Den's own machine
   start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
 
@@ -133,6 +134,7 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		"healthcheck":     healthcheck,
 		"preflight":       preflight,
 		"start":           startAgain,
+		"stop":            stopHere,
 	}
 	// It reads no settings, so it works where nothing is set up.
 	if len(args) == 1 && args[0] == "version" {
@@ -258,6 +260,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
+	noticing.Ask = propose.Asker(tasks, build.Commit())
+	noticing.NoRequests = build.Commit() == build.Unknown
+	server.Handle("POST "+trouble.CardPath, authority.People(noticing.CardHandler(), "key", acts.Record))
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.
 		if signal, err := heartbeat.New(cfg.Heartbeat); err != nil {
@@ -285,7 +290,14 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	doors := []httpserver.Door{{Listener: listener}}
 	// With a public name, Tailscale's proxy is in front and names who comes.
-	people := authority.Entrance(cfg.PublicName != "")
+	mayAct := authority.Anyone
+	if cfg.PublicName != "" {
+		mayAct = authority.Only(cfg.People)
+		if len(cfg.People) == 0 {
+			log.WarnContext(ctx, "nobody may act on the pages, because "+config.People+" names no one")
+		}
+	}
+	people := authority.Entrance(mayAct)
 	if cfg.PeopleAddr == "" {
 		doors[0].Through = people
 	} else {
@@ -414,11 +426,12 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
 	}.Implementations()
 	if project.Composition(hub.Repository) != nil {
-		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, log))
+		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, tasks, hub, log), project.PieceRecorder(items, log))
 	}
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
-	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
+	readings := planv1connect.NewPlanServiceClient(client, cfg.ServerURL)
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now}
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
@@ -523,6 +536,9 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 	var reviewer model.Model
 	var writes []work.Implementation
 	var plan string
+	// revision marks the versions of what asks a model, once the way in which
+	// that model answers has changed.
+	var revision string
 	watch := func(context.Context) {}
 	switch cfg.Review {
 	case "claude":
@@ -537,12 +553,18 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		}
 		reviewer = asked
 		plan = codex.PlanName
+		// Codex has been asked for high effort since this revision.
+		revision = ".1"
 		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
-	return slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), assess.Implementations(reviewer, plan, items), writes), watch, nil
+	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
+		propose.Implementations(reviewer, plan, propose.Repositories{}), assess.Implementations(reviewer, plan, items), writes)
+	for i := range offers {
+		offers[i] = offers[i].Revised(reviewer.Name(), revision)
+	}
+	return offers, watch, nil
 }
 
 // Both writers register the same contracts. The scheduler owns selection.
@@ -591,9 +613,31 @@ func onItsMachine(cfg config.Config) string {
 	return "scripts/den.sh start-again"
 }
 
+// stopHere stops Denden without its pages, such as if nothing names who comes there.
+func stopHere(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	return onTheRecord(ctx, getenv, log, func(tasks *scheduler.Service, by string) error { return tasks.Stop(ctx, by) })
+}
+
 // startAgain is for the person who runs the server and has lost the passkey. It needs the
 // database's address, which no worker is given.
 func startAgain(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+	return onTheRecord(ctx, getenv, log, func(tasks *scheduler.Service, by string) error {
+		now, err := tasks.Stopping(ctx)
+		if err != nil {
+			return err
+		}
+		if !now.Stopped {
+			log.InfoContext(ctx, "Denden is not stopped")
+			return nil
+		}
+		// If someone stops it at this moment, that holds, and this fails and says so.
+		return tasks.Start(ctx, now.Number, by)
+	})
+}
+
+// onTheRecord does what a person on Den's machine asks for in the database itself, and says
+// who that is.
+func onTheRecord(ctx context.Context, getenv func(string) string, log *slog.Logger, do func(tasks *scheduler.Service, by string) error) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return err
@@ -603,17 +647,7 @@ func startAgain(ctx context.Context, getenv func(string) string, log *slog.Logge
 		return err
 	}
 	defer pool.Close()
-	tasks := scheduler.NewService(pool, log, scheduler.Options{})
-	now, err := tasks.Stopping(ctx)
-	if err != nil {
-		return err
-	}
-	if !now.Stopped {
-		log.InfoContext(ctx, "Denden is not stopped")
-		return nil
-	}
-	// If someone stops it at this moment, that holds, and this fails and says so.
-	return tasks.Start(ctx, now.Number, cmp.Or(getenv(config.Person), "someone")+", on Den's machine")
+	return do(scheduler.NewService(pool, log, scheduler.Options{}), cmp.Or(getenv(config.Person), "someone")+authority.OnItsMachine)
 }
 
 // preflight fails if some unfinished task needs a version of a contract that this

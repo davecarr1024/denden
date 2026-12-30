@@ -36,6 +36,9 @@ const (
 	// ProjectServiceReconcileDocumentsProcedure is the fully-qualified name of the ProjectService's
 	// ReconcileDocuments RPC.
 	ProjectServiceReconcileDocumentsProcedure = "/denden.review.v1.ProjectService/ReconcileDocuments"
+	// ProjectServiceRecordHelpProcedure is the fully-qualified name of the ProjectService's RecordHelp
+	// RPC.
+	ProjectServiceRecordHelpProcedure = "/denden.review.v1.ProjectService/RecordHelp"
 	// ProjectServiceRecordPiecesProcedure is the fully-qualified name of the ProjectService's
 	// RecordPieces RPC.
 	ProjectServiceRecordPiecesProcedure = "/denden.review.v1.ProjectService/RecordPieces"
@@ -46,6 +49,16 @@ type ProjectServiceClient interface {
 	// Reconcile the public project documents for one observed main commit.
 	// The publisher verifies the commit against main before recording it.
 	ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error)
+	// Record who helped with the pull requests that landed on main, from the
+	// commit that the stored record reached up to the pinned one, about 50
+	// commits of main's first-parent line at a time: it goes on past 50 until the
+	// commit where it ends contains the one that it started from. The answer names
+	// the version of the record that the task stored. If there was nothing new to
+	// record, it stores none and names the version that it was to go on from,
+	// which may reach past the pinned commit. If another task had gone on from
+	// that version already, it stores none and names the version that the other
+	// task stored.
+	RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error)
 	// RecordPieces records each part of one edition of the documents as an item of its
 	// own, linked to those it belongs to and refers to. A part that did not change keeps
 	// its version.
@@ -70,6 +83,12 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(projectServiceMethods.ByName("ReconcileDocuments")),
 			connect.WithClientOptions(opts...),
 		),
+		recordHelp: connect.NewClient[v1.RecordHelpRequest, v1.RecordHelpResponse](
+			httpClient,
+			baseURL+ProjectServiceRecordHelpProcedure,
+			connect.WithSchema(projectServiceMethods.ByName("RecordHelp")),
+			connect.WithClientOptions(opts...),
+		),
 		recordPieces: connect.NewClient[v1.RecordPiecesRequest, v1.Outline](
 			httpClient,
 			baseURL+ProjectServiceRecordPiecesProcedure,
@@ -82,12 +101,18 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 // projectServiceClient implements ProjectServiceClient.
 type projectServiceClient struct {
 	reconcileDocuments *connect.Client[v1.ReconcileDocumentsRequest, v1.ReconcileDocumentsResponse]
+	recordHelp         *connect.Client[v1.RecordHelpRequest, v1.RecordHelpResponse]
 	recordPieces       *connect.Client[v1.RecordPiecesRequest, v1.Outline]
 }
 
 // ReconcileDocuments calls denden.review.v1.ProjectService.ReconcileDocuments.
 func (c *projectServiceClient) ReconcileDocuments(ctx context.Context, req *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error) {
 	return c.reconcileDocuments.CallUnary(ctx, req)
+}
+
+// RecordHelp calls denden.review.v1.ProjectService.RecordHelp.
+func (c *projectServiceClient) RecordHelp(ctx context.Context, req *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error) {
+	return c.recordHelp.CallUnary(ctx, req)
 }
 
 // RecordPieces calls denden.review.v1.ProjectService.RecordPieces.
@@ -100,6 +125,16 @@ type ProjectServiceHandler interface {
 	// Reconcile the public project documents for one observed main commit.
 	// The publisher verifies the commit against main before recording it.
 	ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error)
+	// Record who helped with the pull requests that landed on main, from the
+	// commit that the stored record reached up to the pinned one, about 50
+	// commits of main's first-parent line at a time: it goes on past 50 until the
+	// commit where it ends contains the one that it started from. The answer names
+	// the version of the record that the task stored. If there was nothing new to
+	// record, it stores none and names the version that it was to go on from,
+	// which may reach past the pinned commit. If another task had gone on from
+	// that version already, it stores none and names the version that the other
+	// task stored.
+	RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error)
 	// RecordPieces records each part of one edition of the documents as an item of its
 	// own, linked to those it belongs to and refers to. A part that did not change keeps
 	// its version.
@@ -120,6 +155,12 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		connect.WithSchema(projectServiceMethods.ByName("ReconcileDocuments")),
 		connect.WithHandlerOptions(opts...),
 	)
+	projectServiceRecordHelpHandler := connect.NewUnaryHandler(
+		ProjectServiceRecordHelpProcedure,
+		svc.RecordHelp,
+		connect.WithSchema(projectServiceMethods.ByName("RecordHelp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	projectServiceRecordPiecesHandler := connect.NewUnaryHandler(
 		ProjectServiceRecordPiecesProcedure,
 		svc.RecordPieces,
@@ -130,6 +171,8 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 		switch r.URL.Path {
 		case ProjectServiceReconcileDocumentsProcedure:
 			projectServiceReconcileDocumentsHandler.ServeHTTP(w, r)
+		case ProjectServiceRecordHelpProcedure:
+			projectServiceRecordHelpHandler.ServeHTTP(w, r)
 		case ProjectServiceRecordPiecesProcedure:
 			projectServiceRecordPiecesHandler.ServeHTTP(w, r)
 		default:
@@ -143,6 +186,10 @@ type UnimplementedProjectServiceHandler struct{}
 
 func (UnimplementedProjectServiceHandler) ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ProjectService.ReconcileDocuments is not implemented"))
+}
+
+func (UnimplementedProjectServiceHandler) RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ProjectService.RecordHelp is not implemented"))
 }
 
 func (UnimplementedProjectServiceHandler) RecordPieces(context.Context, *connect.Request[v1.RecordPiecesRequest]) (*connect.Response[v1.Outline], error) {

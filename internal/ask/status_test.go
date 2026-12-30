@@ -6,11 +6,14 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/task"
@@ -210,14 +213,15 @@ func TestStatusListsWhatEndedInTheLastDay(t *testing.T) {
 	server.add("ask-3", failed, 24*time.Hour, 3*time.Hour).Outcome = reason(taskv1.Reason(999))
 	server.add("ask-4", cancelled, 25*time.Hour, 25*time.Hour)
 	server.add("ask-5", cancelled, 26*time.Hour, 26*time.Hour)
-	got, err := Desk{Tasks: server}.status(t.Context())
+	got, err := Desk{Tasks: server, Plans: &planned{}}.status(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	const want = "\nRequests ended in the last 24 hours, newest first:\n" +
 		"other, cancelled 1h0m0s ago\n" +
 		"ask-1, failed 2h0m0s ago: attempts exhausted\n" +
-		"ask-3, failed 24h0m0s ago: other\n"
+		"ask-3, failed 24h0m0s ago: other\n" +
+		"Use of the model plans:\nClaude: not known.\nCodex: not known.\n"
 	if !strings.HasSuffix(got, want) || strings.Contains(got, "private") {
 		t.Errorf("status = %q, want it to end with %q", got, want)
 	}
@@ -261,6 +265,78 @@ func TestStatusFailsWithoutItsReadings(t *testing.T) {
 		if _, err := (Desk{Tasks: server}).status(t.Context()); err == nil {
 			t.Errorf("no error from %+v", server)
 		}
+	}
+}
+
+// planned is a server that has these readings, or does not answer.
+type planned struct {
+	planv1connect.PlanServiceClient
+	listed planv1.ListReadingsResponse
+	err    error
+	silent bool
+}
+
+func (p *planned) ListReadings(ctx context.Context, _ *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	if p.silent {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if p.err != nil {
+		return nil, p.err
+	}
+	return connect.NewResponse(&p.listed), nil
+}
+
+func TestStatusSaysHowMuchOfEachPlanIsUsed(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 1, 2, 12, 0, 0, 0, time.UTC)
+	at := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(now.Add(d)) }
+	server := &planned{}
+	server.listed.ReadAt = at(0)
+	server.listed.Readings = []*planv1.Reading{
+		{Plan: "claude-plan", ReadAt: at(-3*time.Minute - time.Second), StopPercent: 100, Windows: []*planv1.Window{
+			{Name: "5-hour", UsedPercent: 7},
+			{Name: "private window", UsedPercent: 99},
+			{Name: "weekly", UsedPercent: 41, ResetsAt: at(3 * time.Hour)},
+		}},
+		{Plan: "codex-plan", ReadAt: at(-time.Hour - time.Minute), StopPercent: 80, Windows: []*planv1.Window{
+			{Name: "5-hour", UsedPercent: 63, ResetsAt: at(0)},
+			{Name: "weekly", UsedPercent: 12, ResetsAt: at(time.Hour)},
+		}},
+		{Plan: "private-plan", ReadAt: at(0), StopPercent: 55, Windows: []*planv1.Window{{Name: "weekly", UsedPercent: 98}}},
+	}
+	const want = "Use of the model plans:\n" +
+		"Claude, 5-hour: 7% used, Denden stops at 100%, reset time not known, read 3m ago.\n" +
+		"Claude, weekly: 41% used, Denden stops at 100%, resets 2026-01-02T15:00:00Z, read 3m ago.\n" +
+		"Codex, 5-hour: use not known, Denden stops at 80%, reset since it was read, read 61m ago, too old to choose by.\n" +
+		"Codex, weekly: 12% used, Denden stops at 80%, resets 2026-01-02T13:00:00Z, read 61m ago, too old to choose by.\n"
+	if got := (Desk{Plans: server}).plansText(t.Context()); got != want {
+		t.Errorf("plans = %q, want %q", got, want)
+	}
+}
+
+func TestStatusDoesNotKnowAPlanWithoutAWindowToShow(t *testing.T) {
+	t.Parallel()
+	server := &planned{}
+	server.listed.Readings = []*planv1.Reading{{Plan: "codex-plan", Windows: []*planv1.Window{{Name: "private window"}}}}
+	const want = "Use of the model plans:\nClaude: not known.\nCodex: not known.\n"
+	if got := (Desk{Plans: server}).plansText(t.Context()); got != want {
+		t.Errorf("plans = %q, want %q", got, want)
+	}
+}
+
+func TestStatusSaysThatThePlansCannotBeRead(t *testing.T) {
+	t.Parallel()
+	for name, server := range map[string]*planned{"refused": {err: errors.New("private error")}, "silent": {silent: true}} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				got, err := Desk{Tasks: &endings{now: time.Unix(1000, 0)}, Plans: server}.status(t.Context())
+				const want = "Unfinished tasks: 0\nRead at 1970-01-01T00:16:40Z\nThe use of the model plans cannot be read.\n"
+				if err != nil || got != want {
+					t.Errorf("status = %q, %v, want %q", got, err, want)
+				}
+			})
+		})
 	}
 }
 

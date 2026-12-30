@@ -92,6 +92,14 @@ function kept(key) {
   }
 }
 
+// Whether the tab holds what is in a box now, so that it can be put back.
+// follow-alert.js asks before it leaves a page.
+function holds(box) {
+  const key = box.matches("#request textarea") ? "request-draft" :
+    box.matches('form[action="/decide"] textarea') && draftKey();
+  return Boolean(key) && kept(key) === box.value;
+}
+
 // Keeps the text of the decision that is shown, or forgets it if there is none.
 function store(text) {
   const key = draftKey();
@@ -335,10 +343,6 @@ forgetDecided(document);
 restore();
 forgetTaken(); // Before the text is put back.
 restoreRequest();
-// Where the tabs are one line, it starts at the current one.
-const tabs = document.querySelector("header nav");
-const here = tabs?.querySelector("[aria-current]");
-if (here) tabs.scrollLeft = here.offsetLeft - tabs.offsetLeft;
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);

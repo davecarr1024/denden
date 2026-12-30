@@ -80,7 +80,7 @@ func (s *shelf) edition(invariants string) *knowledgev1.Ref {
 }
 
 func (s *shelf) record(items knowledgev1connect.KnowledgeServiceClient, edition *knowledgev1.Ref) (*reviewv1.Outline, error) {
-	return recorder{items, slog.New(slog.DiscardHandler)}.record(s.t.Context(), edition)
+	return pieceRecorder{items, slog.New(slog.DiscardHandler)}.record(s.t.Context(), edition)
 }
 
 func TestOnlyThePieceThatChangedGetsANewVersion(t *testing.T) {
@@ -153,7 +153,7 @@ func TestLostKnowledgeIsTriedAgain(t *testing.T) {
 			t.Errorf("%s: %v", item, err)
 		}
 	}
-	r := recorder{broken{s.items, "outline", ""}, slog.New(slog.DiscardHandler)}
+	r := pieceRecorder{broken{s.items, "outline", ""}, slog.New(slog.DiscardHandler)}
 	var failure *work.Failure
 	if _, err := r.perform(t.Context(), nil, &reviewv1.RecordPiecesRequest{Documents: edition}); err == nil || errors.As(err, &failure) {
 		t.Errorf("lost: %v", err)

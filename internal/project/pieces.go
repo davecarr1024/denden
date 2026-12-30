@@ -202,18 +202,18 @@ func (p *piece) refer(known map[string]bool) {
 	}
 }
 
-// recorder writes the pieces of an edition. It reads nothing but Knowledge.
-type recorder struct {
+// pieceRecorder writes the pieces of an edition. It reads nothing but Knowledge.
+type pieceRecorder struct {
 	items knowledgev1connect.KnowledgeServiceClient
 	log   *slog.Logger
 }
 
 // Recorder is offered only by Denden's publisher.
-func Recorder(items knowledgev1connect.KnowledgeServiceClient, log *slog.Logger) work.Implementation {
-	return work.Implement(RecordPieces, "sections", "v1", recorder{items, log}.perform)
+func PieceRecorder(items knowledgev1connect.KnowledgeServiceClient, log *slog.Logger) work.Implementation {
+	return work.Implement(RecordPieces, "sections", "v1", pieceRecorder{items, log}.perform)
 }
 
-func (r recorder) perform(ctx context.Context, _ *work.Task, in *reviewv1.RecordPiecesRequest) (work.Result[*reviewv1.Outline], error) {
+func (r pieceRecorder) perform(ctx context.Context, _ *work.Task, in *reviewv1.RecordPiecesRequest) (work.Result[*reviewv1.Outline], error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	made, err := r.record(ctx, in.GetDocuments())
@@ -228,7 +228,7 @@ func (r recorder) perform(ctx context.Context, _ *work.Task, in *reviewv1.Record
 
 // record writes each piece that differs from its latest version, and last the outline.
 // An attempt that starts over finds what the one before it wrote, and goes on.
-func (r recorder) record(ctx context.Context, edition *knowledgev1.Ref) (*reviewv1.Outline, error) {
+func (r pieceRecorder) record(ctx context.Context, edition *knowledgev1.Ref) (*reviewv1.Outline, error) {
 	if edition.GetItem() != documents || edition.GetVersion() < 1 {
 		return nil, errConflict
 	}
@@ -275,7 +275,7 @@ func (r recorder) record(ctx context.Context, edition *knowledgev1.Ref) (*review
 
 // keep returns the version of an item that says this, and adds one if the latest says
 // something else. What came from elsewhere than main is somebody's own edit, and stays.
-func (r recorder) keep(ctx context.Context, item string, value proto.Message, links []*knowledgev1.Link, source *knowledgev1.Source) (*knowledgev1.Ref, error) {
+func (r pieceRecorder) keep(ctx context.Context, item string, value proto.Message, links []*knowledgev1.Link, source *knowledgev1.Source) (*knowledgev1.Ref, error) {
 	stored := &anypb.Any{}
 	if err := anypb.MarshalFrom(stored, value, proto.MarshalOptions{Deterministic: true}); err != nil {
 		return nil, err

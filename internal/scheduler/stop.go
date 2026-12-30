@@ -76,6 +76,19 @@ const changeStop = `
 		WHERE $3::bigint IS NULL OR stopped AND number = $3 RETURNING number, stopped)
 	INSERT INTO stop_changes (number, stopped, by_whom, at) SELECT number, stopped, $2, clock_timestamp() FROM now`
 
+// lastStart returns when work was last started again, or the zero time if it
+// never was. Number 0 is the record that the migration made, and no start.
+func lastStart(ctx context.Context, tx pgx.Tx) (time.Time, error) {
+	var at *time.Time
+	if err := tx.QueryRow(ctx, "SELECT max(at) FROM stop_changes WHERE NOT stopped AND number > 0").Scan(&at); err != nil {
+		return time.Time{}, fmt.Errorf("read when work was started: %w", err)
+	}
+	if at == nil {
+		return time.Time{}, nil
+	}
+	return *at, nil
+}
+
 // refuseIfStopped is part of the transaction of a claim. The lock it takes makes
 // a stop wait for the claims under way, and claims that come later see the stop.
 func refuseIfStopped(ctx context.Context, tx pgx.Tx) error {

@@ -94,7 +94,7 @@ func TestOnlyTheSchedulerRunsReconciliationAndAnEditGetsAnotherCheck(t *testing.
 		t.Fatalf("queued = %v, %v", queued, err)
 	}
 	offer := (reconciler{items, client, log, hub.Repositories}).offer()
-	w := work.NewWorker("publisher", tasks, log, offer, Recorder(items, log))
+	w := work.NewWorker("publisher", tasks, log, offer, PieceRecorder(items, log))
 	w.Poll = 20 * time.Millisecond
 	done := make(chan struct{})
 	go func() { defer close(done); w.Run(ctx) }()

@@ -1,8 +1,7 @@
 # Roadmap
 
-**V2 is open.** Start with [one writer that needs more material](#claude-and-codex-are-interchangeable).
-The [order](#the-order) sets priorities across milestones 0 to 3 and the
-parts of 4 and 5 already under way. V1 is done. The [design](design.md)
+**V2 is open.** [What comes first](standing.md#what-comes-first) says what to work on now, and
+[the order](#the-order) what the whole list is. V1 is done. The [design](design.md)
 says what runs. The [proposal](v2.md) explains how the planned parts fit.
 Treat unmarked work as planned. Revisit the mechanisms at each retrospective.
 
@@ -113,7 +112,16 @@ Still open: the same with both plans used up.
 **Roles.** I asked on 2026-12-30 for discipline about roles and security, so being on Den's
 network is not to be enough to act.
 [Who may do what](design.md#who-may-do-what) names the roles, and each step brings Den closer
-to them. Start comes first.
+to them. On the same day I asked to build what these roles need properly, in this order:
+
+1. Roles in Den. The [list of who may act](design.md#who-may-do-what) is built, and everybody
+   else only reads, without Stop. Next, a reader does not see what I wrote, so that a program
+   can look at the pages.
+2. The access rules of my network as a reviewed file, applied without giving Den's server any
+   power over the network.
+3. An identity on GitHub for development sessions, apart from mine.
+
+For the last two I get small steps, and nothing is created before I take them.
 
 ### My Five Requests
 
@@ -122,8 +130,9 @@ I made these on 30 December. Denden builds them, and the
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
    and opens what it shows. Next it names everything in plain words, then it becomes the first
-   page, and then come the steps of its [direction](world.md#order-of-work), before the board of
-   the second request.
+   page, and then come the steps of its [direction](world.md#order-of-work). The first four go on
+   beside the board of the second request, and the others wait, as
+   [what comes first](standing.md#what-comes-first) says.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
    Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
@@ -345,7 +354,7 @@ result:
   an unsure on a good change is never wrong, only less useful.
 - **Passed:** ten in a row without a wrong yes, at least three of them with a real fault
   and at least three good ones. At least seven are new changes. Old ones with a known fault may fill up the rest, if the question
-  was not tried on them before. Another question or another model starts a new trial.
+  was not tried on them before. Another question, another model or another effort starts a new trial.
 - **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
   judge. I am told of every wrong yes, also if the judge passes.
 - **Useful:** a yes to at least half of the good ones.
@@ -494,7 +503,7 @@ another with no step by hand, and show the list:
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
 | [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) was brought forward and landed |
 | [Repeatable loop](#a-repeatable-development-loop) | Rows 1 and 2 of [the order](#the-order), milestone 4, and safe recovery | Open |
-| [Bootstrapped](#days-without-a-session) | Repeatable loop, protected delivery from 5, required backups, and seven days without a session | Open |
+| [Bootstrapped](#days-without-a-session) | The mark there, seven days with at least five releases. The repeatable loop, protected delivery from 5 and the backups are conditions for it | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
 
 **Cost matters throughout.** Extend the [attempt record](v2.md#learning-which-offer-to-take)
@@ -576,6 +585,8 @@ three stages:
    | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
    | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
    | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
+   | More of what reviews find is repaired | `ask-8228815386` | none | 1 | Asked again in two parts, the first as `ask-8228985514`, and that once more as `ask-8230689026`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
+   | The world follows a mouse | `ask-8228985171` | none | 3 | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check, and the fixer had nothing to repair. #251 lets such a head be brought up in every round |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,

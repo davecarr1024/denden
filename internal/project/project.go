@@ -82,6 +82,9 @@ func Watch(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient,
 		if err := observe(ctx, items, tasks, hub, ref); err != nil && ctx.Err() == nil {
 			log.WarnContext(ctx, "project sync paused", "reason", err)
 		}
+		if err := requestHelp(ctx, items, tasks, hub); err != nil && ctx.Err() == nil {
+			log.WarnContext(ctx, "the record of help paused", "reason", err)
+		}
 		select {
 		case <-ctx.Done():
 			return

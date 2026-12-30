@@ -58,6 +58,8 @@ type team struct {
 	// fix makes the next diff. By default it counts up: d1, d2, and so on. An empty
 	// one means that there was no patch that may be published.
 	fix func(diff string) string
+	// fixFails is why no fix can be made, if none can.
+	fixFails error
 	// check runs before a verdict is given.
 	check func(ctx context.Context) error
 	// calls count the attempts that did each step.
@@ -94,7 +96,7 @@ func moving(names ...string) func(*changev1.Patch) (*changev1.Patch, error) {
 			return old, nil
 		}
 		moved := patch(names[n-1])
-		moved.Request.Repository.Commit = full(fmt.Sprintf("b%d", n))
+		moved.Request.Repository.Commit = full(fmt.Sprintf("b%x", n))
 		return moved, nil
 	}
 }
@@ -118,6 +120,9 @@ func (s *team) implementations() []work.Implementation {
 			s.shown.Store(&in.Findings)
 			if in.Checked.Result == failed && in.Checked.Log != "broken "+text(in.Patch) {
 				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, text(in.Patch))
+			}
+			if s.fixFails != nil {
+				return work.Result[*changev1.Patch]{}, s.fixFails
 			}
 			if s.fix != nil {
 				diff := s.fix(text(in.Patch))
@@ -257,7 +262,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
 		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
-		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
+		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
 			team: &team{fix: func(diff string) string { return diff }}, rounds: 2, head: "d1", stopped: nothingChanged,
 		},
@@ -361,6 +366,12 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		},
 		"a head that passed is not lost to a repair that gives no patch": {
 			team:   &team{good: "d1", review: in("d1", all[0]), fix: func(string) string { return "" }},
+			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
+		},
+		"a head that passed is not lost to a repair that cannot be paid": {
+			team: &team{good: "d1", review: in("d1", all[0]), fixFails: &work.Failure{
+				Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: "every price was refused",
+			}},
 			rounds: 2, reviews: 1, head: "d1", open: "wrong", shown: "wrong", repairFailed: "change/next/round failed: ",
 		},
 		// Three rounds were begun, but the first one can only know of two.
@@ -781,6 +792,8 @@ func TestAModelThatDidNotWriteAChangeSaysWhetherItMayLand(t *testing.T) {
 		"something is blocking it": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
 			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
 		}}, nil, false, ""},
+		"the judge cannot be paid": {&team{good: "d1", writers: []string{"change/write"}},
+			&work.Failure{Reason: taskv1.Reason_REASON_BUDGET_EXHAUSTED, Explanation: "no price fits"}, true, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

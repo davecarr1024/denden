@@ -70,6 +70,8 @@ scripts/den.sh login claude     # let Den write changes with your Claude plan
 scripts/den.sh logout claude    # stop that, and forget the login
 scripts/den.sh login codex      # let Den review changes with your ChatGPT plan
 scripts/den.sh budget DOLLARS   # what Den may spend in a month, plans aside
+scripts/den.sh people NAMES     # who may act on its pages, if it is on a network
+scripts/den.sh stop             # let no work start, without the pages
 ```
 
 `up` also installs `denden` in `~/.local/bin`. It talks to Den unless

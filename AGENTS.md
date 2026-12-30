@@ -104,6 +104,10 @@ cover, today none. Denden cannot change that file.
 3. Run `make all`. A patch that Denden wrote is never built or run here before it is on
    `main`: GitHub's [check of exactly that head](docs/roadmap.md#milestone-2-write-check-fix)
    takes the place of this, and reviewers read the patch and do not run it.
+   **Whoever changes a page looks at it first,** in a browser, at the size of a phone and of
+   a desktop, [with made-up data only](docs/developing.md#looking-at-a-page). Compare it with
+   its neighbours, and say in the pull request what was looked at. For a page that Denden
+   changed, whoever coordinates looks after it lands, and that nobody has is no finding.
 4. Stage the change and get two independent reviews of it: a fresh Claude that did not
    write it, and `make review`, which asks Codex with the Astra model. Both cover the
    whole pull request: every commit since `main` with its message, and the full

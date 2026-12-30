@@ -7,24 +7,15 @@
 <link rel="stylesheet" href="/static/denden.css">
 <link rel="stylesheet" href="/static/world.css">
 <script src="/static/live.js" defer></script>
-<script src="/static/times.js" defer></script>
+<script src="/static/page.js" defer></script>
+<script src="/static/follow-alert.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 <script src="/static/world.js" defer></script>
 </head>
 {{/* Keep the lamps off until the script can tell how old the facts are. */}}<body class="old">
 <header>
 <a class="name" href="/" aria-label="Denden world{{with .Instance}} · {{text .}}{{end}}">
-<svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
-  <rect width="36" height="36" rx="10" fill="currentColor"/>
-  <g fill="#fff5df">
-    <circle cx="9" cy="11" r="4"/><circle cx="27" cy="11" r="4"/>
-    <path d="M6 21a12 12 0 1 1 24 0v2c0 8-24 8-24 0Z"/>
-  </g>
-  <g fill="currentColor">
-    <circle cx="12.5" cy="18" r="1.6"/><circle cx="23.5" cy="18" r="1.6"/>
-    <path d="M15 21q3-1.5 6 0c0 4-6 4-6 0Z"/>
-  </g>
-</svg>
+{{template "logo"}}
 denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{template "tabs" .Name}}
 <p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p>
@@ -90,4 +81,5 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{define "trouble"}}<h1>What is wrong</h1>
 {{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so this may be out of date.</p>{{end}}
 {{range .Cases}}<p>{{text .Title}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a></p>
+{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><button>Give me a card</button></form>{{end}}
 {{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}{{end}}

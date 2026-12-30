@@ -83,7 +83,7 @@ func start(t *testing.T, answers map[string]string) *system {
 	offers := slices.Concat(
 		assess.Implementations(s.judge, "plan", s.server.Knowledge),
 		review.Implementations(s.judge, "plan", review.Repositories{Local: s.root}),
-		[]work.Implementation{project.Recorder(s.server.Knowledge, s.server.Logs.Logger())})
+		[]work.Implementation{project.PieceRecorder(s.server.Knowledge, s.server.Logs.Logger())})
 	worker := work.NewWorker("worker", s.server.Tasks, s.server.Logs.Logger(), offers...)
 	worker.Poll = 5 * time.Millisecond
 	ctx, stop := context.WithCancel(context.Background())

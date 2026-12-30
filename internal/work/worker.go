@@ -84,6 +84,19 @@ func (i Implementation) OnQuota(plan string) Implementation {
 	return i
 }
 
+// Revised returns the implementation with the revision added to its version, if
+// it has the given name, so that a record tells apart what a change in how that
+// one works came before and after.
+func (i Implementation) Revised(name, revision string) Implementation {
+	if i.offer.Implementation != name {
+		return i
+	}
+	offer := proto.CloneOf(i.offer)
+	offer.ImplementationVersion += revision
+	i.offer = offer
+	return i
+}
+
 // Registered asks the scheduler to choose among implementations of a
 // contract. An older server ignores the registration during upgrades.
 func (i Implementation) Registered() Implementation {
