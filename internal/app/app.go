@@ -258,6 +258,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
+	noticing.NoRequests = build.Commit() == build.Unknown
 	server.Handle("POST "+trouble.CardPath, authority.People(noticing.CardHandler(), "key", acts.Record))
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.

@@ -41,6 +41,8 @@ type Service struct {
 	Alive func(context.Context) error
 	// Ask starts a request as the box would. With it, cases get cards.
 	Ask func(ctx context.Context, key, wish string) error
+	// NoRequests says that no request can be started, so no card offers to.
+	NoRequests bool
 	// Settle is how long the service runs before it asks or cancels a card by itself.
 	Settle  time.Duration
 	started time.Time
@@ -256,11 +258,7 @@ func (s *Service) ToTell(ctx context.Context) ([]string, error) {
 		// A card tells of itself. The fixed alert is for a case that got none in time.
 		// The wait counts from when its card could first be asked, so that a server
 		// that has just started does not tell a case twice.
-		from := c.FoundAt
-		if due := s.started.Add(s.Settle); due.After(from) {
-			from = due
-		}
-		if c.Quiet || c.Rounds > 0 || s.Ask != nil && time.Since(from) < cardWait {
+		if c.Quiet || c.Rounds > 0 || s.Ask != nil && time.Since(s.due(c.FoundAt)) < cardWait {
 			continue
 		}
 		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, c.Key, c.FoundAt.Unix()))

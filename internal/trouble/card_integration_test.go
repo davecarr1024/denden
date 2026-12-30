@@ -34,6 +34,7 @@ type faulty struct {
 	get, submit, cancel error
 	unread              string // Get fails for this task alone.
 	other               bool   // A card is found to be some other task.
+	step                string // A step of a request, which Get makes up.
 	onCancel            func() // Happens just before a cancellation.
 }
 
@@ -43,6 +44,9 @@ func (f *faulty) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest])
 	}
 	if r.Msg.Id == f.unread {
 		return nil, errors.New("broken")
+	}
+	if f.step != "" && r.Msg.Id == f.step {
+		return connect.NewResponse(&taskv1.GetResponse{Task: &taskv1.Task{Id: f.step}}), nil
 	}
 	got, err := f.TaskServiceClient.Get(ctx, r)
 	if err == nil && f.other && strings.HasPrefix(r.Msg.Id, "trouble-") {
@@ -261,6 +265,12 @@ func TestACaseWithoutACardIsStillToldInTime(t *testing.T) {
 	}
 	d.s.Settle = -time.Hour
 	if got := d.told(); len(got) != 1 {
+		t.Fatal(got)
+	}
+	// A card that came now would tell of it a second time.
+	d.tasks.submit = nil
+	d.look()
+	if got := report(t, d.s).Cases; got[0].Card != "" {
 		t.Fatal(got)
 	}
 }
@@ -528,5 +538,53 @@ func TestAnAnswerThatBeatsTheWithdrawalIsKept(t *testing.T) {
 	d.look()
 	if len(d.asked) != 1 {
 		t.Fatal(d.asked)
+	}
+}
+
+func TestACardOffersOnlyWhatCanBeDone(t *testing.T) {
+	d := newDen(t)
+	d.s.NoRequests = true
+	d.fail(propose.NewWishKey(), "A wish.", "broke")
+	d.look()
+	if _, brief := d.card(); optionKeys(brief) != "no" || strings.Contains(brief.Summary, "GitHub") {
+		t.Fatal(brief)
+	}
+}
+
+func TestAStepThatIsHeldCanStillBeTriedAgain(t *testing.T) {
+	d := newDen(t)
+	wish := propose.NewWishKey()
+	d.fail(wish, "A wish.", "broke")
+	d.look()
+	d.exec("DELETE FROM troubles")
+	// The case is of a step, and what was asked is what its request was given.
+	claimable := wish + "/step"
+	d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
+		SELECT 'stuck|cap|x', 'Title', $1, now(), at, true FROM trouble_looks`, claimable)
+	d.tasks.step = claimable
+	d.tasks.unread = wish
+	if code := tap(t, d.s, "same-origin", "stuck|cap|x"); code != http.StatusServiceUnavailable {
+		t.Fatal(code)
+	}
+	d.tasks.unread = ""
+	if code := tap(t, d.s, "same-origin", "stuck|cap|x"); code != http.StatusSeeOther {
+		t.Fatal(code)
+	}
+	var id string
+	if err := d.pool.QueryRow(t.Context(), "SELECT card FROM troubles").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	got, err := d.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := &decisionv1.DecideRequest{}
+	if err := got.Msg.Task.CompleteInput.UnmarshalTo(asked); err != nil || optionKeys(asked.Brief) != "again no" {
+		t.Fatal(asked.Brief, err)
+	}
+	// A page from before the case went away asks for nothing.
+	d.exec("UPDATE troubles SET card = '', seen_at = seen_at - interval '1 hour'")
+	if code := tap(t, d.s, "same-origin", "stuck|cap|x"); code != http.StatusNotFound {
+		t.Fatal(code)
 	}
 }

@@ -39,7 +39,7 @@ func TestTheTroublePageSaysWhatIsWrongAndHowFreshThatIs(t *testing.T) {
 	expect(http.StatusOK, "since", "Work [U&#43;202E]&lt;hidden&gt;", `href="/task?id=ask-1"`)
 	expect(http.StatusOK, `action="/trouble/card"`, "Give me a card")
 	report.Cases[0].Card = "trouble-1"
-	expect(http.StatusOK, "Answer its card")
+	expect(http.StatusOK, "Answer its card", "trouble-1")
 	failure = errors.New("broken")
 	expect(http.StatusServiceUnavailable, "Not available")
 }

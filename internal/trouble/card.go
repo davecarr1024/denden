@@ -20,6 +20,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/propose"
+	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -69,7 +70,8 @@ func (s *Service) cards(ctx context.Context) {
 		switch {
 		case c.Card != "":
 			err = s.follow(ctx, c, settled)
-		case c.Current && !c.Quiet && c.Rounds == 0 && settled:
+		// Once the plain alert is due, a card would tell of the case a second time.
+		case c.Current && !c.Quiet && c.Rounds == 0 && settled && time.Since(s.due(c.FoundAt)) < cardWait:
 			err = s.ask(ctx, c, false)
 		default:
 			continue
@@ -80,9 +82,20 @@ func (s *Service) cards(ctx context.Context) {
 	}
 }
 
-// failed logs only the code: an error can hold the server's address.
+// due is when the card of a case found at a time could first be asked: a server
+// that has just started asks none until it has settled.
+func (s *Service) due(found time.Time) time.Time {
+	if settled := s.started.Add(s.Settle); settled.After(found) {
+		return settled
+	}
+	return found
+}
+
+// failed logs only the code: an error can hold the server's address. A case's key
+// holds words of what went wrong, so it is named by its rule and a sum of it.
 func (s *Service) failed(ctx context.Context, key string, err error) {
-	s.log.WarnContext(ctx, "trouble: a card failed", "case", key, "code", connect.CodeOf(err).String())
+	rule, _, _ := strings.Cut(key, "|")
+	s.log.WarnContext(ctx, "trouble: a card failed", "rule", rule, "case", name(key)[:12], "code", connect.CodeOf(err).String())
 }
 
 // follow acts on the card of a case. Until the server has settled, it writes
@@ -154,16 +167,17 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 	for _, section := range b.Sections {
 		shown[section.Heading] = section.Text
 	}
+	// What the owner wrote is never cut: only what Denden saw is.
 	wish := shown[whatAsked]
 	if choice == fix {
 		wish = "Something in Denden went wrong and needs a repair: " + b.Title +
-			"\n\nWhat happened:\n" + shown[whatHappened] +
+			"\n\nWhat happened:\n" + short(shown[whatHappened], 3000) +
 			"\n\nStop it from happening again, or say why it should stay."
 	}
 	if added != "" {
 		wish += "\n\nAlso said: " + added
 	}
-	return s.Ask(ctx, "wish-"+name(card + choice)[:26], short(wish, 3900))
+	return s.Ask(ctx, "wish-"+name(card + choice)[:26], wish)
 }
 
 // subject is what a case is about.
@@ -180,9 +194,20 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 		return subject{}, err
 	}
 	t := got.Msg.Task
-	asked := &proposalv1.ProposeRequest{}
-	if owners(t.Id) && t.GetInput().UnmarshalTo(asked) == nil {
-		about.wish = asked.Wish
+	if owners(t.Id) {
+		// What was asked is what the request was given, also when a step of it is held.
+		request := t
+		if root := task.Root(t.Id); root != t.Id {
+			got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: root}))
+			if err != nil {
+				return subject{}, err
+			}
+			request = got.Msg.Task
+		}
+		asked := &proposalv1.ProposeRequest{}
+		if request.GetInput().UnmarshalTo(asked) == nil {
+			about.wish = asked.Wish
+		}
 	}
 	if why := t.GetOutcome().GetFailure().GetExplanation(); why != "" {
 		about.happened = plain(why)
@@ -205,8 +230,15 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 		if about, err = s.about(ctx, c); err != nil {
 			return err
 		}
+		shown := brief(c, about, more)
+		if s.NoRequests {
+			// Only leaving it is left: a request needs the commit of the server.
+			shown = brief(c, subject{happened: about.happened}, more)
+			shown.Options = []*decisionv1.Option{{Key: dismiss, Label: "Not a problem"}}
+			shown.Summary = strings.TrimSuffix(shown.Summary, " "+propose.BoxWarning)
+		}
 		_, err = work.Submit(ctx, work.Client{Tasks: s.tasks}, id, decision.Decide,
-			&decisionv1.DecideRequest{Brief: brief(c, about, more)})
+			&decisionv1.DecideRequest{Brief: shown})
 	}
 	if err != nil {
 		return err
@@ -304,6 +336,10 @@ func (s *Service) CardHandler() http.Handler {
 		found, _ := s.pool.Query(r.Context(), rows+` WHERE key = $2`, gap.Seconds(), r.PostFormValue("key"))
 		c, err := pgx.CollectExactlyOneRow(found, pgx.RowToStructByPos[row])
 		if errors.Is(err, pgx.ErrNoRows) {
+			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
+			return
+		}
+		if err == nil && !c.Current {
 			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
 			return
 		}
