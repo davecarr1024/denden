@@ -11,19 +11,13 @@
 <script src="/static/follow-alert.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 <script src="/static/world.js" defer></script>
+<script src="/static/bar.js" defer></script>
 </head>
 {{/* Keep the lamps off until the script can tell how old the facts are. */}}<body class="old">
-<header>
-<a class="name" href="/" aria-label="Denden world{{with .Instance}} · {{text .}}{{end}}">
-{{template "logo"}}
-denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
-{{template "tabs" .Name}}
-<p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p>
-{{if .Overdue}}<p role="status"><strong>Den has taken nothing for longer than an update should.</strong> It becomes writable again at the next deployment pass, or with <code>scripts/den.sh thaw</code> on Den's machine.</p>
-{{else if .Updating}}<p role="status"><strong>Den is updating.</strong> You can read. What you send now comes back to you, except Stop.</p>
-{{end}}
-<p id="old" role="status">Not live: this page is not being refreshed.</p>
-{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+{{template "header" .Header}}
+<div id="updating" role="status">{{if .Overdue}}<p><strong>Den has taken nothing for longer than an update should.</strong> It becomes writable again at the next deployment pass, or with <code>scripts/den.sh thaw</code> on Den's machine.</p>
+{{else if .Updating}}<p><strong>Den is updating.</strong> You can read. What you send now comes back to you, except Stop.</p>
+{{end}}</div>
 <main>
 {{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "for-you"}}{{template "for-you" .Content}}{{else if eq .Name "decision"}}{{template "decision" .Content}}{{else if eq .Name "passkey"}}{{template "passkey"}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "trouble"}}{{template "trouble" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>

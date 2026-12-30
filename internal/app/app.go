@@ -271,9 +271,13 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	server.Handle("POST "+decision.Path, held(decision.Handler(tasks, log), "id"))
 	server.Handle("POST "+propose.WishPath, held(propose.WishHandler(tasks, build.Commit(), log), "key"))
-	server.Handle("GET "+authority.ActsPath, acts)
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
+	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
+	// The bar of a narrow window says on every page what needs the owner.
+	shown.Needs = pages.Needs(shown.Tasks, shown.Trouble)
+	acts.Needs = shown.Needs
+	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
 	noticing.NoRequests = build.Commit() == build.Unknown
@@ -294,10 +298,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		server.Handle(push.Path+"test", authority.People(alerts.Handler(), "", func(context.Context, authority.Act) {}))
 	}
 	// Apart from the pages, which Denden may change by itself.
-	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
+	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), shown.Needs, log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
 	server.Handle("/", pages.Handler(shown, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
