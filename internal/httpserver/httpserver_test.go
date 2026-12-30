@@ -192,6 +192,10 @@ func TestRequestsAreLoggedWithTheirStatus(t *testing.T) {
 			t.Errorf("%s = %d, want %d", path, got, status)
 		}
 		record := logs.Wait(t, "request", servertest.Fields{"method": "GET", "path": path, "status": status})
+		// What succeeds at once is only for whoever wants all.
+		if quiet := record["level"] == "DEBUG"; quiet != (status == http.StatusOK) {
+			t.Errorf("%s is logged at level %v", path, record["level"])
+		}
 		if took, _ := record["duration"].(float64); took <= 0 {
 			t.Errorf("%s took %v, want a positive duration", path, record["duration"])
 		}

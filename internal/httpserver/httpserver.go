@@ -27,6 +27,8 @@ const (
 	defaultGrace          = 10 * time.Second
 	defaultReceiveTimeout = 30 * time.Second
 	readinessTimeout      = 2 * time.Second
+	// slow is how long an answer takes that is worth a line in the log.
+	slow = time.Second
 )
 
 // Server is an HTTP server that has not started yet.
@@ -164,9 +166,13 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			if !finished {
 				recorder.Status = http.StatusInternalServerError
 			}
-			s.log.InfoContext(r.Context(), "request",
+			took, level := time.Since(start), slog.LevelInfo
+			if recorder.Status < http.StatusBadRequest && took < slow {
+				level = slog.LevelDebug // Workers ask several times a second, and Answered counts it.
+			}
+			s.log.Log(r.Context(), level, "request",
 				"method", r.Method, "path", r.URL.Path,
-				"status", recorder.Status, "duration", time.Since(start))
+				"status", recorder.Status, "duration", took)
 		}()
 		next.ServeHTTP(recorder, r)
 		finished = true

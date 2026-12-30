@@ -31,7 +31,17 @@ choices about size and speed are to [start from what was measured](ideas.md).
 | Which version was it | `den_build_info` |
 | Could all of that be read | `den_read_success`, `up` |
 
-**Rules for a new one:**
+**Logs** name the request, the task and the attempt that a line is about. On Den's machine they go to
+its journal, if that is kept on the disk, so they stay when a release replaces the containers. The
+journal limits its own size, to a tenth of the disk, and how many lines all containers together may
+write in a short time.
+They hold no request's text, but can hold what went wrong in words, so only the machine has them:
+
+```sh
+journalctl -u docker.service -o cat --since yesterday --grep ask-8234637592
+```
+
+**Rules for a new measurement:**
 
 - It names what it counts, in seconds, bytes or a ratio, as Prometheus advises.
 - **No label holds a name, an address, the ID of a task, or anything that somebody wrote.** Whoever
@@ -62,13 +72,11 @@ In this order, each useful alone:
    with waits, attempts and the calls to a model inside. It is derived from the record and
    not recorded twice. The world view shows it, and a program can export it in the open form
    for traces (OTLP) once something reads that.
-3. **Logs that name the request and the task,** kept through a release and with a size limit. Today a
-   new container starts with an empty log.
-4. **Targets for what the owner notices,** and alerts on those alone: that a page opens quickly, that what
+3. **Targets for what the owner notices,** and alerts on those alone: that a page opens quickly, that what
    was asked is taken, that work which could start does start, and that what was asked gets
    done. The numbers are set from some weeks of measurements. An alert is
    a case of [Trouble](design.md#noticing-trouble), so there is one way to be told.
-5. **What shows each week how dependable Den is:** what went wrong and who noticed first, what a person
+4. **What shows each week how dependable Den is:** what went wrong and who noticed first, what a person
    had to do and where, how Den did through releases and full plans, and each drill of a restore.
 
 A watcher on this machine cannot say that the machine is down. That stays with the

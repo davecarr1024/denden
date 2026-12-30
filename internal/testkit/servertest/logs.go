@@ -38,7 +38,9 @@ func (l *Logs) String() string {
 }
 
 // Logger returns a logger that writes here in the format Denden uses.
-func (l *Logs) Logger() *slog.Logger { return slog.New(slog.NewJSONHandler(l, nil)) }
+func (l *Logs) Logger() *slog.Logger {
+	return slog.New(slog.NewJSONHandler(l, &slog.HandlerOptions{Level: slog.LevelDebug}))
+}
 
 // Find returns the records with the given message and at least the given
 // fields, oldest first. Values are compared by how they print, so a test may
