@@ -868,9 +868,9 @@ again, so no signature lands anything until step 2 of the rollout below allows i
   came first, then the question, and nothing ran while it waited for an hour and three quarters.
   Denden landed the change 12 seconds after my answer, without a session, as exactly the commit
   that was checked, reviewed and signed.
-- **What sessions still did:** they worded the request, chose an hour at which the question would
-  not wake me, because an alert goes out at any time, read the patch before I was told, and held
-  all other landings back. A newer `main` would have had the change checked and reviewed again.
+- **What sessions still did:** they worded the request, chose the hour of the question, because
+  an alert goes out at any time, read the patch before I was told, and held all other landings
+  back. A newer `main` would have had the change checked and reviewed again.
 - **What it did not show:** a refusal on Den, `main` moving while a question waits, checking
   the signature on another computer, and the [off-machine
   copy](v2.md#backup-away-from-the-machine) of my approval, which landing is to require later.
