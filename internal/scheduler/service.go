@@ -54,7 +54,7 @@ type Options struct {
 	// offers such as review still run. Unlisted custom quotas keep working.
 	Disabled []string
 	// Paid lists the contracts that no implementation does for nothing. Only
-	// their tasks end once nothing is left of the cap.
+	// their tasks end once the cap can no longer pay for them.
 	Paid []string
 	// Routes lists the plans compared for each shared contract, in tie-break
 	// order. With just one plan, normal postponement applies.
@@ -200,7 +200,7 @@ func explain(tasks []*taskv1.Task, stalled []string, monthLeft int64) {
 	for _, t := range tasks {
 		t.Stalled = slices.Contains(stalled, t.Id)
 		if t.State != taskv1.State_STATE_READY {
-			t.UnaffordableMicrodollars, t.MonthlyHeldMicrodollars = 0, 0
+			t.UnaffordableMicrodollars, t.UnaffordableSince, t.MonthlyHeldMicrodollars = 0, nil, 0
 			continue
 		}
 		if t.MonthlyHeldMicrodollars <= monthLeft {
