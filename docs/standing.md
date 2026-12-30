@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 16:55 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 17:00 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -53,11 +53,11 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world without a zoom, that opens what it shows; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | Zoom and tap in the world (`ask-8227134742`). A record of who helped with each change (`ask-8226933711`), asked again after reviews found faults in the contract of #237 | In this order, each written ([direction](world.md)): what waits for me and what is in trouble stands out in the world, and the line above it tells the truth; the mouse, and a zoomed view that drifts back after two minutes; nothing jumps, and things push each other to make room; the content of a piece of information or a result, in the inspector; a proposal for holding, stopping and writing to a cell. After them a mark at the edge of a zoomed map for what is out of view, then the board of the way to being bootstrapped, then a page in Den for [what I type on the server](roadmap.md#what-sessions-still-do) (row 26), first the address of the watcher, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
+| 2. My five requests | The live world without a zoom, that opens what it shows; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | Zoom and tap in the world (`ask-8227134742`). A record of who helped with each change (`ask-8226933711`), asked again after reviews found faults in the contract of #237 | In this order, each written ([direction](world.md)): the mouse, and a zoomed view that drifts back after two minutes; a lock for the view, and a selection that stays in place; a world that lost Den looks different from a quiet one, and a quiet one says why; what waits for me and what is in trouble stands out; names of single steps only from nearby; nothing jumps, and things push each other to make room; active cells breathe; the content of a piece of information or a result, in the inspector; a proposal for holding, stopping and writing to a cell. After them a mark at the edge of a zoomed map for what is out of view, then the board of the way to being bootstrapped, then a page in Den for [what I type on the server](roadmap.md#what-sessions-still-do) (row 26), first the address of the watcher, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
 | 2. After them | | | Say *I do not know*. Refuse a cap that cannot pay for its reviews. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give | | A plain stop and start from my phone, and the exercise with both plans used up |
-| 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside | I give the watcher's address to the server | An alert starts a request that finds the cause |
+| 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December |  | An alert starts a request that finds the cause |
 | 5. Updates | A secret for each kind of worker | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
@@ -84,13 +84,9 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 
 ## What Waits For Me
 
-- **For the watcher outside:** setting its address on the server. Den runs #209 since
-  14:47 UTC on 30 December. [How](hosting.md#hear-when-den-is-silent)
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
 - **Two suggestions** that are not built until I say yes: the sessions leave the last fifth of
   Claude's plan to Denden, and an alert comes when a plan is on its way to run out.
-- **Which cells are active:** whether movement in the world means only *being worked on now*, with quiet
-  cells still and dimmer.
 - **Questions that hold nothing up:** which promise of Denden's matters most to me; which number
   should be the first to start work by itself (suggested: how often a request needs a second try);
   whether finished parts of a large request fold together in the world (suggested: yes); whether
@@ -115,6 +111,61 @@ a new trial.
 Written and not sent. Each is sent as a comment when the one that changes the same page has landed,
 in this order.
 
+<details><summary>The world follows a mouse</summary>
+
+```text
+/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+The direction of the world view is in docs/world.md. Read it first.
+
+The map of the world view can be moved by touch. Let it follow a mouse as well, as in a game, with the same position and scale.
+
+- The wheel over the map zooms towards the pointer, without a key. At the whole map, turning it to zoom out scrolls the page as now, so that nobody is caught there.
+- Dragging the background with the main button moves a zoomed map, and the pointer shows that it can be dragged. A drag that ends on a shape opens nothing.
+- A click on a cluster goes to it. A click on a task still opens the inspector, and one that waits for the owner still opens For you. A click on empty space goes back to the whole map, and so does Escape.
+- A zoomed view stays while the owner uses it. It glides back to the whole map after 2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel, instead of after 30 seconds, for touch and mouse alike. Not while the inspector is open. If one request was gone to, the view follows it as the map arranges itself. While the map is zoomed, one plain link in words, such as "Show everything", is in a corner of the map. If the request ends and fades, the map goes back to the whole.
+
+Every motion stays, also while zoomed: the pulses, the growing and fading, and shapes that glide. The look stays, and nothing else on the page changes. No new dependency, no call to the server, no write. Prefer little code. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make the mouse in the tests with events that browser.Eval dispatches in the page. Test the 2 minutes with a clock of the test. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>A view that stays, and a selection that stays in place</summary>
+
+```text
+/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+The direction of the world view is in docs/world.md. Read it first.
+
+In the world view, let the owner keep an eye on one thing for as long as they like.
+
+- **Keep this in view.** While the map is zoomed, one small link in words beside "Show everything" locks the view on what it shows. Then nothing brings it back by itself, however long nobody touches it, and the link says that it is locked and frees it with a click or a key. If one request was gone to, the view follows that request. If it ends, the view stays until the request has left the map, and then the lock ends and the map goes back to the whole. "Show everything", Escape and a click on empty space free it too. A reload frees it.
+- **What is selected stays where it is.** While the inspector shows a task, a line or an item, that thing keeps its place on the screen, and the others arrange themselves around it, also when shapes come or go. It moves only if it would otherwise be outside the map, or when the map gets another size. Once nothing is selected, the map arranges itself as usual.
+
+Every motion, the look, the titles and what a click opens stay. Test with a clock of the test that a locked view does not go back and that a free one does, and that a selected shape keeps its place on the screen when a request beside it appears and when one ends.
+
+Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>Cut off looks different from quiet, and quiet says why</summary>
+
+```text
+/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/first_page_test.go
+The direction of the world view is in docs/world.md. Read it first.
+
+In the world view, a picture that has lost Den must never look like a healthy one that is quiet.
+
+- **Cut off.** Today a small word says that the facts are old. When a visible page gets no fresh reading for as long as it takes today to call its facts old, the whole map changes so that it is seen from a distance: it loses its color, every motion on it stops, and one large line over it says in words that contact with Den is lost, and since when, as a time and as how long ago. The names stay readable. What waits or is in trouble does not shine as if it were current. When a fresh reading comes, all of it goes away by itself, without a reload. A server that answers with an error, a login that has ended, and a computer that slept count as cut off too. A page that was only hidden shows it no longer than until its first new reading.
+- **A page that stopped itself.** If the script that asks for readings fails, the map must not go on looking fresh. Let the freshness run out by itself, and not depend on the code that failed.
+- **Quiet, and why.** When nothing runs, the line above the map says in one plain sentence why, and whether the owner has to do something: nothing was asked, or what the open requests wait for, the most common reason first, such as "Waiting for GitHub: two requests wait for its checks. You need to do nothing." Use only what the reading already holds, and the words that the page has for reasons. If the reason is not recorded, say that it is not known. Never say that all is well when it is not known.
+
+Color is never the only sign, and a screen reader is told once when contact is lost and once when it is back. The map, its motion and what a click opens stay as they are while readings are fresh. Test a server that stops answering and comes back, one that answers with an error, a script that fails, and each reason for quiet.
+
+Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>What waits and what is in trouble stands out</summary>
 
 ```text
@@ -136,20 +187,22 @@ The motion, the titles and what a click opens stay as they are otherwise. A mark
 
 </details>
 
-<details><summary>The world follows a mouse</summary>
+<details><summary>Names of single steps only from nearby</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
-The map of the world view can be moved by touch. Let it follow a mouse as well, as in a game, with the same position and scale.
+In the world view, let zoom show more, and not only larger. This is the first piece of that.
 
-- The wheel over the map zooms towards the pointer, without a key. At the whole map, turning it to zoom out scrolls the page as now, so that nobody is caught there.
-- Dragging the background with the main button moves a zoomed map, and the pointer shows that it can be dragged. A drag that ends on a shape opens nothing.
-- A click on a cluster goes to it. A click on a task still opens the inspector, and one that waits for the owner still opens For you. A click on empty space goes back to the whole map, and so does Escape.
-- A zoomed view stays while the owner uses it. It glides back to the whole map after 2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel, instead of after 30 seconds, for touch and mouse alike. Not while the inspector is open. If one request was gone to, the view follows it as the map arranges itself. While the map is zoomed, one plain link in words, such as "Show everything", is in a corner of the map. If the request ends and fades, the map goes back to the whole.
+- Seen as a whole, the map names the requests and not their tasks. Named even then are a task that waits for the owner and one that failed, and what is selected. The other shapes keep their signs, so that one sees what kind they are and what state they are in.
+- Coming closer, the names of the tasks appear, once there is room to read them. They come and go gently, and with reduced motion at once. The step between the two has some slack, so that names do not flicker at the border.
+- The room that the names leave goes to the shapes and to the titles of the requests, which can be read from a distance. No name is cut that is whole now, and no line runs through a title.
+- A screen reader and the keyboard reach every task and its name at every zoom, as now.
 
-Every motion stays, also while zoomed: the pulses, the growing and fading, and shapes that glide. The look stays, and nothing else on the page changes. No new dependency, no call to the server, no write. Prefer little code. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make the mouse in the tests with events that browser.Eval dispatches in the page. Test the 2 minutes with a clock of the test. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+A small map with one or two requests, where every name has room, keeps them all. Keep the choice of what is shown at which zoom in one place, since more levels follow. The motion, the look and what a click opens stay.
+
+Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
@@ -168,9 +221,29 @@ In the world view, nothing jumps and things push. Today the shapes of the tasks 
 - Places carry over from one reading to the next. Nothing is arranged afresh, except on the first reading and when the map gets another size, and then everything glides there. What runs keeps the top, as now.
 - It comes to rest in about a second after the last change, and then nothing is computed until the next one. A reading without news moves nothing. The same places come out of the same readings, without chance.
 - Everything still fits the screen without a zoom, nothing overlaps at rest, and no name is cut that is whole now.
-- With reduced motion everything is at its place of rest at once. The inspector, the zoom and what a click hits work during a move. The look, the titles and what a click opens stay.
+- What is selected keeps its place on the screen, and the others give way around it. A locked view stays locked. With reduced motion everything is at its place of rest at once. The inspector, the zoom and what a click hits work during a move. The look, the titles and what a click opens stay.
 
 Keep it cheap on a phone with the largest map that is drawn, and add no dependency. Replace the code that arranges today rather than adding a second way beside it. The owner watches this view all day, from a distance, so it stays light over many hours. internal/testkit is closed to you, also for a new file. Test in the browser: a new shape is there before its outline has grown; halfway through a move an outline holds its shapes and a line ends at its shape; a request beside it gives way and settles back; it rests; and a reading without news moves nothing. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>Active cells breathe</summary>
+
+```text
+/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+The direction of the world view is in docs/world.md. Read it first.
+
+In the world view, one sees from a distance which cells are being worked on.
+
+- The outline of a request of which a task runs moves gently, as if it breathed: slowly, by very little, and never together with the others in step. The outline alone moves, and the names stay still.
+- A request of which nothing runs stands still and is a bit dimmer. Its title stays easy to read. One that waits for the owner or is in trouble is never dimmed.
+- It breathes only by a fresh reading that shows a running attempt whose lease holds. When contact is lost, or nothing runs, nothing breathes.
+- With reduced motion nothing breathes, and a sign and a word show what runs, as they do in any case.
+
+The page is open all day, so let the browser do it with a style alone, without a script that computes each frame, and stop it while the page is hidden. The other motions, the look, the titles and what a click opens stay. Test what breathes, what does not, and that it stops with old facts and with reduced motion.
+
+Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

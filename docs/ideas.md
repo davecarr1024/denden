@@ -186,8 +186,6 @@ changes, and the geometric signs inside them for exact execution. That tension i
 - **Movement always means something true:** a membrane that breathes while work runs, an impulse along
   a line when work is handed out, a ripple when it succeeds, a small one back for another try, and a
   cell that settles and shrinks when it is done. A picture without news is still.
-- **A plain sentence says why nothing runs,** such as *Two requests wait for GitHub's check. You need to
-  do nothing.*
 - **What work waits for is an object of its own,** fixed in place and unlike a cell: GitHub, each model's
   plan, a person. Waiting work is connected to it, so that a bottleneck can be seen.
 - **Pointing at something says what it is,** and *Why?* leads from cause to cause, each a link to its
@@ -199,7 +197,8 @@ changes, and the geometric signs inside them for exact execution. That tension i
 - **Easier reading:** no line runs through a name, less important names go first when space is short, and
   sleeping, blocked, and waiting for something outside look different, never by color alone.
 
-*The next large step:* **zoom shows more, and not only larger.** From projects and their health, to
+*The next large step:* **zoom shows more, and not only larger.** It begins with the
+[names of single steps](world.md#order-of-work). Then from projects and their health, to
 requests as cells, to the tasks inside, to attempts with their inputs, outputs, and costs, to single
 pieces of knowledge and evidence. Zoomed out, each closes into one sign.
 

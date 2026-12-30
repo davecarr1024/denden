@@ -94,6 +94,10 @@ UTC. How it works is in the document that it links to.
 | The world is artificial life: each cluster is a cell or an organism, made of the parts of a diagram. It lives by its layout and behavior. The look stays plain, in the direction that it has now, and is not heavily styled. | 2026-12-30 |
 | The world runs all day beside my other work. It can be read from a distance, stays light, and needs no input. I lean over to zoom in on something, and after about two minutes without input it drifts back to everything. | 2026-12-30 |
 | From a cell of the world I can see what a piece of information or a result really is. I can also hold its work, let it go on, stop it, or write to it, for that cell alone. What I write is recorded, appears in the cell, and changes what comes next. Denden proposes how. | 2026-12-30 |
+| A world that lost Den never looks like one that is quiet. When nothing runs, a sentence says why. Both come before the other changes to its look. | 2026-12-30 |
+| I can lock the view of the world on one thing for as long as I like. What I inspect stays in place, and the rest gives way around it. | 2026-12-30 |
+| Zooming in the world shows more, and not only larger. It begins with the names of single steps, which are seen only from nearby. | 2026-12-30 |
+| The world is a place: one learns its geography and recognizes who lives there. Its cream-colored, quiet look is part of what Denden is. | 2026-12-30 |
 | In the world, what waits for me and what is in trouble matter most and stand out by themselves. | 2026-12-30 |
 | In the world nothing jumps, and things push each other to make room. A new part pushes its neighbors, they push the border of their cell, and the cell pushes the cells beside it. When something ends, the others settle back. That shows how the system works together and changes. Readable titles over the cells, and a click for more, stay. | 2026-12-30 |
 | The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. With a mouse, dragging moves it and the wheel zooms. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
@@ -124,8 +128,8 @@ Taken for now, until I say otherwise:
 - My own decisions, and a project's mode, change only with my yes.
 - On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
   this project well: a brief has to be enough for somebody who does not.
-- In the world, movement will mean only that something is being worked on. Quiet cells stand still and are a
-  bit dimmer. Not built until I answer.
+- In the world, cells that are being worked on breathe, and quiet ones stand still and are a bit dimmer.
+  This is the working design, and I judge it once I can see it.
 - If two ways are equally good, the better one is that which does not assume that every project is
   code, or that Denden has one user.
 - At night Den recovers alone, or else stops safely without loss, and tells me in the morning.

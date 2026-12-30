@@ -25,6 +25,8 @@ sees what it does or tells it something. So it stays light over many hours and n
 5. **What needs the owner is loud, and the rest is calm.**
 6. **It shows now, and no history.** When nothing runs it shows little, except what waits for the owner.
 7. **The look stays:** light, quiet colors and fine lines, and no heavy theme. Color is never the only sign.
+8. **The world is a place.** One learns its geography, recognizes who lives there, and comes to feel how
+   things behave.
 
 ## What A Cell Shows
 
@@ -32,11 +34,21 @@ sees what it does or tells it something. So it stays light over many hours and n
 | --- | --- |
 | Waits for the owner | A color and a sign of its own. It never fades while it is open |
 | In trouble | Another color and sign. It never fades while it is open |
-| Being worked on | It moves gently, as if it breathed. *Not confirmed yet, so not built* |
-| Quiet | Still, and a bit dimmer. *Not confirmed yet, so not built* |
+| Being worked on | It moves gently, as if it breathed |
+| Quiet | Still, and a bit dimmer |
 
 The first two can be seen at any zoom, and a click leads to the decision or the problem. Later, a mark at
-the edge points to one that is out of view.
+the edge points to one that is out of view. That active cells breathe and quiet ones are dimmer is the
+working design. The owner judges it once it can be seen.
+
+## Quiet, Or Cut Off
+
+A still picture never leaves one guessing.
+
+- **Quiet and healthy:** a plain sentence says why, such as *Waiting for GitHub: two requests wait for its
+  checks. You need to do nothing.*
+- **Cut off:** when the page loses contact with Den, the whole world visibly changes and says since when.
+  All movement stops, so that an old picture cannot look alive. It recovers by itself.
 
 ## Controls
 
@@ -48,6 +60,11 @@ the edge points to one that is out of view.
 
 The view stays put while it is used. After about two minutes without input it drifts back to the whole
 world, and one can go back by hand at any time.
+
+- **Lock:** keeps the view on one thing for as long as one likes, without drifting back.
+- **Steady selection:** what is being inspected stays in place, and the world arranges itself around it.
+- **Detail follows zoom:** from far away one sees cells and their titles. The names of single steps appear
+  as one comes closer.
 
 ## Reaching In
 
@@ -61,12 +78,13 @@ world, and one can go back by hand at any time.
 On `main`: plain words, the world as first page, and a click that opens what is shown. The rest comes in
 this order, and [where things stand](standing.md) says how far each is:
 
-1. Pinch and tap
-2. What waits and what is in trouble stands out
-3. The mouse, and drifting back
-4. Nothing jumps, and things push
-5. The content of a piece of information or a result
-6. The bubble on each cell, first as a proposal that the owner answers
+1. Controls: pinch and tap, then the mouse and drifting back, then the lock and the steady selection
+2. An honest display: cut off looks different from quiet, and quiet explains itself
+3. What waits and what is in trouble stands out
+4. Names of single steps only from nearby, the first piece of a zoom that shows more
+5. Nothing jumps, and things push; then active cells breathe
+6. The content of a piece of information or a result
+7. The bubble on each cell, first as a proposal that the owner answers
 
 What comes later is under [ideas](ideas.md#the-world-as-a-place).
 
