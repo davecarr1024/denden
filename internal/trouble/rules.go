@@ -30,7 +30,14 @@ type Case struct {
 	Key, Title, Task string
 	// Waits says that it counts only once its task has waited for long.
 	Waits bool
+	// Phone says that the owner can do something about it, or loses something, so
+	// their phone is told. Every other case is listed only.
+	Phone bool
 }
+
+// owners reports whether the owner asked for a request themselves, in Den's box.
+// What is asked on GitHub is answered there, to whoever asked.
+func owners(id string) bool { return strings.HasPrefix(id, "wish-") }
 
 var varying = regexp.MustCompile(`"[^"]*"|'[^']*'|\S*[0-9/]\S*`)
 
@@ -71,7 +78,7 @@ func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopp
 	for _, t := range tasks {
 		if why, ok := endedWithout(t); ok {
 			if at, ok := ended[t.Id]; ok && now.Sub(at) < recent {
-				cases = append(cases, Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id})
+				cases = append(cases, Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id, Phone: owners(t.Id)})
 			}
 		}
 		if !stopped && t.State == taskv1.State_STATE_READY && !t.Human && !checking(t, now) {
@@ -149,18 +156,21 @@ func stuck(t *taskv1.Task, now time.Time) Case {
 	c := Case{Task: t.Id, Waits: true}
 	switch {
 	case t.MonthlyHeldMicrodollars > 0:
-		c.Key, c.Title = "stuck|month", "Work is held by the monthly budget"
+		c.Key, c.Title, c.Phone = "stuck|month", "Work is held by the monthly budget", true
 	case t.UnaffordableMicrodollars > 0:
 		c.Key = "stuck|cap|" + task.Root(t.Id)
 		c.Title = fmt.Sprintf("Request %s is held by its cap", task.Root(t.Id))
+		c.Phone = owners(t.Id)
 	case task.PlanWindow(t):
 		plan := t.Attempts[len(t.Attempts)-1].Quota
 		c.Key, c.Title = "stuck|plan|"+plan, "Work waits for the plan "+plan
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(now):
 		why := cause(t.WaitingFor)
 		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why
+		// Only a sign-in is theirs to repair. Limits and other services pass.
+		c.Phone = strings.Contains(t.WaitingFor, "login works")
 	default:
-		c.Key, c.Title = untaken+t.Contract, "No worker takes "+t.Contract
+		c.Key, c.Title, c.Phone = untaken+t.Contract, "No worker takes "+t.Contract, true
 	}
 	return c
 }

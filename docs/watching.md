@@ -367,4 +367,4 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
 each case with a link to a task that shows it. If Denden could not look lately, it says
 since when. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
-for each case, and a tap leads to this page.
+for each case [that you can act on](design.md#noticing-trouble), and a tap leads to this page.

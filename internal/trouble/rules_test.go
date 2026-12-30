@@ -155,3 +155,31 @@ func TestWorkBehindABusyWorkerIsNotUntaken(t *testing.T) {
 	other := &taskv1.Task{Id: "ask-4", Contract: "denden.Land", State: taskv1.State_STATE_READY}
 	expect(t, []*taskv1.Task{written, fixing, waiting, other}, "stuck|untaken|denden.Land")
 }
+
+func TestOnlyWhatTheOwnerCanActOnIsForTheirPhone(t *testing.T) {
+	ready := func(id string) *taskv1.Task {
+		return &taskv1.Task{Id: id, Contract: id, State: taskv1.State_STATE_READY}
+	}
+	month, mine, theirs, login, limit := ready("ask-1"), ready("wish-2"), ready("ask-3"), ready("ask-4"), ready("ask-5")
+	month.MonthlyHeldMicrodollars = 1
+	mine.UnaffordableMicrodollars, theirs.UnaffordableMicrodollars = 1, 1
+	login.NotBefore, login.WaitingFor = ago(-time.Minute), "a worker whose Claude login works"
+	limit.NotBefore, limit.WaitingFor = ago(-time.Minute), "the Claude usage limit to reset"
+	plan := ready("ask-6")
+	plan.NotBefore = ago(-time.Hour)
+	plan.Attempts = []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, Quota: "claude",
+		PlanRetryAt: ago(-time.Hour), EndedAt: ago(time.Minute)}}
+	tasks := []*taskv1.Task{month, mine, theirs, login, limit, plan, ready("ask-7"),
+		failed("wish-8", "broke", time.Hour), failed("ask-9", "broke", time.Hour), failed("ask-9-step-1", "gave up", time.Hour)}
+	var told []string
+	for _, c := range find(tasks, false) {
+		if c.Phone {
+			told = append(told, c.Key)
+		}
+	}
+	want := []string{"ended|wish-8", "stuck|cap|wish-2", "stuck|month", "stuck|untaken|ask-7",
+		"stuck|wait|a worker whose Claude login works"}
+	if !slices.Equal(told, want) {
+		t.Errorf("for the phone %q, want %q", told, want)
+	}
+}
