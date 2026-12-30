@@ -6,6 +6,10 @@
 .fresh { color: var(--good); }
 .stale, .old .fresh { display: none; }
 .old .stale { display: inline; color: var(--bad); }
+/* Until the script has judged how old the reading is, it says neither. */
+.world.read .loading, .world:not(.read) :is(.feed, .nothing) :is(.fresh, .stale) { display: none; }
+.nothing .fresh { color: inherit; }
+.incomplete { font-weight: 700; }
 /* The world takes the whole window. */
 body:has(.world) { max-width: none; }
 .map-layout { position: relative; }
@@ -34,6 +38,8 @@ body:has(.world) { max-width: none; }
 .region.alone h2 { width: 1px; height: 1px; opacity: 0; }
 .region[data-ended] .point { filter: saturate(.45); opacity: .75; }
 .region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; opacity: 1; }
+.region .point[data-age] { opacity: var(--fade, 1); }
+.region .point[data-age]:is(.chosen, :hover, :focus-within) { opacity: 1; }
 .wires a { color: var(--wire); cursor: pointer; }
 .wires path { stroke: currentColor; stroke-width: 2; fill: none; }
 .wires .hit { stroke: transparent; pointer-events: stroke; }

@@ -42,8 +42,8 @@ func (k *known) Kind() string {
 	return kind
 }
 
-// findKnown finds the knowledge that a request names, from what is recorded of
-// its tasks alone. A task was given each version that its complete input names.
+// findKnown finds the knowledge that the visible tasks of a request name, from
+// what is recorded of its tasks alone. A hidden task only notes its versions. A task was given each version that its complete input names.
 // It stored each other version that its value names, if its contract permits
 // that. A value of a type that this program lacks names nothing. Only the first
 // versions, in the order of the tasks that name them, are drawn. The others are
@@ -53,8 +53,11 @@ func (r *request) findKnown() {
 	seen := map[string]*known{}
 	order := 0
 	next := func() int { order++; return order - 1 }
-	add := func(ref *knowledgev1.Ref, beside string) *known {
+	add := func(ref *knowledgev1.Ref, beside string, visible bool) *known {
 		id := fmt.Sprintf("known:%s:%s@%d", r.ID, ref.Item, ref.Version)
+		if !visible {
+			return &known{Ref: ref, ID: id}
+		}
 		k, named := seen[id]
 		if !named {
 			k = &known{Ref: ref, ID: id}
@@ -82,14 +85,14 @@ func (r *request) findKnown() {
 			given[k] = true
 		}
 		for _, ref := range refs(n.CompleteInput) {
-			join(add(ref, task.Owner(n.Id)), &n.Given)
+			join(add(ref, task.Owner(n.Id), n.Visible), &n.Given)
 		}
 		n.Order = next()
 		if n.HandedOffTo != "" || !show.MayStore(n.Task) {
 			continue // Its value is that of another task, or only repeats what it was told.
 		}
 		for _, ref := range refs(n.Outcome.GetValue()) {
-			join(add(ref, n.Id), &n.Stored)
+			join(add(ref, n.Id, n.Visible), &n.Stored)
 		}
 	}
 }
