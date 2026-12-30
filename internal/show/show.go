@@ -124,8 +124,8 @@ func Models(a *taskv1.Attempt) string {
 	return drift.OneLine(strings.Join(a.Models, ", "))
 }
 
-// Tokens says what an attempt's models read and wrote, or "-" if nothing says. A
-// part that is not named is not known.
+// Tokens says what an attempt's models read and wrote. A part that is not named
+// is not known.
 func Tokens(a *taskv1.Attempt) string {
 	u := a.Usage
 	if u == nil {
@@ -133,10 +133,13 @@ func Tokens(a *taskv1.Attempt) string {
 	}
 	read := parts(part{u.CachedInputTokens, "cached"}, part{u.CacheWriteInputTokens, "cache write"})
 	wrote := parts(part{u.ReasoningTokens, "reasoning"})
-	if u.InputTokens == 0 && u.OutputTokens == 0 && read == "" && wrote == "" {
-		return "-"
+	switch {
+	case u.InputTokens > 0 || u.OutputTokens > 0 || read != "" || wrote != "":
+		return fmt.Sprintf("%d in%s, %d out%s", u.InputTokens, read, u.OutputTokens, wrote)
+	case u.Microdollars > 0: // A model was paid, and did not say how much it read.
+		return "not reported"
 	}
-	return fmt.Sprintf("%d in%s, %d out%s", u.InputTokens, read, u.OutputTokens, wrote)
+	return "none"
 }
 
 type part struct {
