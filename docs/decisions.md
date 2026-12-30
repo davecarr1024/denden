@@ -109,7 +109,9 @@ Suggested, and not decided:
 - **A request knows what I was looking at,** such as the tasks, decisions and Knowledge on the
   screen, and what I viewed shortly before, with less weight the longer ago. It helps Denden to
   understand me. What I viewed stays private.
-- **A measurement can start work,** such as how Den is used, or how fast it changes. The
+- **A measurement can start work,** such as how Den is used, or how fast it changes. Above all, a
+  state that is wrong is detected and leads to finding the cause and a repair, perhaps with
+  Prometheus' Alertmanager or something like it, and retrospectives write the rules. The
   [sketch](ideas.md#measurements-that-start-work) says how.
 - **Documents that follow a schema,** which the check enforces, so that a program can take what
   changed into Knowledge without a model. For the [pieces of Knowledge](v2.md#pieces-from-documents).

@@ -140,6 +140,13 @@ of event for the desk that starts work, and needs no desk of its own.
   [other rules](v2.md#who-owns-what) do.
 - **Limits:** one open request for each rule, a pause after it ends, a cap from a budget that was
   approved before, and the usual approvals for whatever the request wants to do.
+- **States that are wrong come first,** before thresholds that need tuning. An alert starts a task
+  that finds the cause with evidence. Its finding becomes a request for a repair, with the usual
+  approvals, and then a check that the alert has cleared. If that fails, or is out of reach, I
+  hear of it once.
+- **Retrospectives write the rules.** Each proposes one for a problem that could have been seen
+  earlier. The rule is first tried on past records, to see that it would have fired, and how
+  often wrongly.
 - **It has to help.** The request names the number that it should move, and that is measured after
   the release. A rule whose requests do not help is reported, and not repeated.
 - **What Denden records already comes first.** A server for metrics needs a reason of its own.
