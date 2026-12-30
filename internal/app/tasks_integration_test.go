@@ -137,7 +137,7 @@ func TestServeShowsItsTasksAndRefusesOtherNames(t *testing.T) {
 			}
 		}
 	}
-	if status, body := servertest.Get(t, server.URL); status != http.StatusOK || !strings.Contains(body, "waits for you") {
+	if status, body := servertest.Get(t, server.URL+"/overview"); status != http.StatusOK || !strings.Contains(body, "waits for you") {
 		t.Errorf("the overview = %d %s, want the question", status, body)
 	}
 }
@@ -155,7 +155,7 @@ func TestOnlyAServerWithAPublicNameAlerts(t *testing.T) {
 	}
 	unnamed := servertest.Start(t, dbtest.URL(pool))
 	unnamed.WaitReady()
-	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example"})
+	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example", config.PeopleAddr: "localhost:0"})
 	const looked = "alerts: a round failed"
 	eventually.Within(t, 30*time.Second, "the named server to look for alerts", func() error {
 		if len(named.Logs.Find(looked, nil)) == 0 {
@@ -168,11 +168,12 @@ func TestOnlyAServerWithAPublicNameAlerts(t *testing.T) {
 	}
 
 	for server, want := range map[*servertest.Server]int{unnamed: http.StatusNotFound, named: http.StatusOK} {
-		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+"/push/key", nil)
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.Entrance+"/push/key", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
-		request.Header.Set("Origin", server.URL)
+		request.Header.Set("Origin", server.Entrance)
+		request.Header.Set("Tailscale-User-Login", "ann")
 		response, err := http.DefaultClient.Do(request)
 		if err != nil {
 			t.Fatal(err)

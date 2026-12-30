@@ -50,12 +50,24 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			before[t.Id] = encode(t)
 		}
 		tree = task.NewTree(tasks...)
+		if _, ok := command.(task.Claim); ok {
+			if err := refuseIfStopped(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if claim, ok := command.(task.Claim); ok && claim.Routed {
-			why, err := s.choose(ctx, tx, tree, claim, now)
+			var err error
+			if slices.Contains(s.standIns, claim.Offer.Contract) {
+				claim.StandsInFor, err = s.standsIn(tree.Task(claim.Task), claim.Offer, now)
+				if claim.StandsInFor != "" {
+					claim.Why = claim.Offer.Quota + " stood in, because " + claim.StandsInFor + " was used up"
+				}
+			} else {
+				claim.Why, err = s.choose(ctx, tx, tree, claim, now)
+			}
 			if err != nil {
 				return err
 			}
-			claim.Why = why
 			command = claim
 		}
 

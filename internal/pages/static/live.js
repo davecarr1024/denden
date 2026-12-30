@@ -7,8 +7,21 @@
 const interval = 2000;
 const patience = 5000;
 const main = document.querySelector("main");
-let shown = main.innerHTML;
-let title = document.title;
+// Two things differ between readings although no fact has changed: the age of
+// what fades, and the mark on what the address names, which a script may have
+// set since the page was loaded. Pages are compared without them, so that
+// neither draws anything anew.
+function comparable(content) {
+  const marks = "[data-age], [data-selected]";
+  if (!content.querySelector(marks)) return content.innerHTML; // Only the map has them.
+  const copy = content.cloneNode(true);
+  for (const node of copy.querySelectorAll(marks)) {
+    node.removeAttribute("data-age");
+    node.removeAttribute("data-selected");
+  }
+  return copy.innerHTML;
+}
+let shown = comparable(main);
 // When the facts on the page were asked for. performance.timeOrigin would be wrong
 // after the computer slept.
 let current = Date.now() - performance.now();
@@ -22,7 +35,6 @@ function old(is) {
   dark = is;
   document.body.classList.toggle("old", is);
   if (is) document.dispatchEvent(new Event("stale"));
-  document.title = is ? `old: ${title}` : title;
   document.getElementById("old").textContent = is ? "These facts are old." : "";
 }
 
@@ -30,23 +42,22 @@ function checkAge() {
   if (Date.now() - current > interval + patience) old(true);
 }
 
-function localize() {
-  for (const time of document.querySelectorAll("time")) {
-    const local = new Date(time.dateTime).toLocaleString();
-    // Writing the same again would disturb what the reader has selected.
-    if (time.textContent !== local) time.textContent = local;
-  }
-}
-
-// Shows new content, and keeps the keyboard on the link where it was.
-function replace(html) {
+// Shows new content, and keeps the keyboard on the link where it was. The second
+// argument is the content as it is compared with later readings.
+function replace(html, compared) {
   const href = main.contains(document.activeElement) && document.activeElement.getAttribute("href");
   const same = () => [...main.querySelectorAll("a")].filter((a) => a.getAttribute("href") === href);
   const index = same().indexOf(document.activeElement);
   // The map and its inspector stay scrolled to where the reader had them.
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
-  main.innerHTML = shown = html;
+  document.dispatchEvent(new Event("pagereplace"));
+  // What the reader opened of the goal stays open. It is found by its words, so
+  // that no other entry opens in its place when the roadmap changes.
+  const opened = new Set([...main.querySelectorAll("#goal details[open]")].map((part) => part.textContent));
+  main.innerHTML = html;
+  shown = compared;
+  main.querySelectorAll("#goal details").forEach((part) => opened.has(part.textContent) && (part.open = true));
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;
@@ -58,14 +69,12 @@ function replace(html) {
 // storage of the tab, so that loading the page again does not lose it. A browser
 // may refuse storage, and then the page does without.
 const draftKey = () => {
-  const id = location.pathname === "/decision" && new URLSearchParams(location.search).get("id");
+  const id = ["/decision", "/for-you"].includes(location.pathname) && new URLSearchParams(location.search).get("id");
   return id && `draft:${id}`;
 };
 
-// Keeps the text of the decision that is shown, or forgets it if there is none.
-function store(text) {
-  const key = draftKey();
-  if (!key) return;
+// Keeps a text under a key, or forgets it if there is none.
+function keep(key, text) {
   try {
     // Removed first, so that text which does not fit leaves no older one behind.
     sessionStorage.removeItem(key);
@@ -75,17 +84,105 @@ function store(text) {
   }
 }
 
+function kept(key) {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return ""; // Refused.
+  }
+}
+
+// Keeps the text of the decision that is shown, or forgets it if there is none.
+function store(text) {
+  const key = draftKey();
+  if (key) keep(key, text);
+}
+
 // Puts the kept text back, unless something is typed already. It sends nothing.
 function restore() {
   const key = draftKey();
   const box = main.querySelector('form[action="/decide"] textarea');
   if (!key || !box || box.value) return;
-  try {
-    box.value = sessionStorage.getItem(key) ?? "";
-  } catch {
-    // Refused.
-  }
+  box.value = kept(key);
 }
+
+// The box of a request is on every page, and its text is kept in the same way, with
+// the key under which it was sent. Both are forgotten once a page says that the
+// form with that key was taken.
+const requestForm = () => document.getElementById("request");
+
+// The tab keeps the text, so the browser must not put an older one back over it
+// when a person goes back. If the tab cannot keep it, that is left to the browser.
+function guardBack(form) {
+  form.autocomplete = kept("request-draft") === form.elements.namedItem("wish").value ? "off" : "on";
+}
+
+// Gives a form whose key was sent a new one, of the form that the server takes.
+function renewKey(form) {
+  if (!form.dataset.sent) return;
+  const letters = "abcdefghijklmnopqrstuvwxyz234567";
+  const random = crypto.getRandomValues(new Uint8Array(26));
+  form.elements.namedItem("key").value = "wish-" + Array.from(random, (byte) => letters[byte % 32]).join("");
+  delete form.dataset.sent;
+}
+
+function restoreRequest() {
+  const form = requestForm();
+  if (!form) return;
+  const box = form.elements.namedItem("wish");
+  if (!box.value) box.value = kept("request-draft");
+  // What was sent and not confirmed is sent again under the same key, so that it
+  // starts no second proposal.
+  const sent = kept("request-sent");
+  if (sent && box.value === kept("request-draft")) {
+    form.elements.namedItem("key").value = sent;
+    form.dataset.sent = "yes";
+  }
+  guardBack(form);
+}
+
+// A browser may keep a page whole, and show it again on going back without running
+// this script anew. The tab may hold a newer text or sent key by then. A box that the
+// tab did not hold is left as it is.
+addEventListener("pageshow", (event) => {
+  const form = requestForm();
+  if (!event.persisted || !form || form.autocomplete !== "off") return;
+  renewKey(form);
+  form.elements.namedItem("wish").value = "";
+  restoreRequest();
+});
+
+function forgetTaken() {
+  const taken = document.getElementById("taken");
+  if (!taken || taken.dataset.key !== kept("request-sent")) return;
+  const form = requestForm();
+  const box = form?.elements.namedItem("wish");
+  if (box && box.value === kept("request-draft")) {
+    box.value = "";
+    renewKey(form);
+  }
+  keep("request-draft", "");
+  keep("request-sent", "");
+  if (form) guardBack(form);
+}
+
+document.addEventListener("input", (event) => {
+  if (!event.target.matches("#request textarea")) return;
+  keep("request-draft", event.target.value);
+  keep("request-sent", ""); // What is written now was not sent.
+  renewKey(event.target.form);
+  guardBack(event.target.form);
+});
+
+// The browser sends the form itself. Its text and key are noted, to know them again.
+document.addEventListener("submit", (event) => {
+  const form = event.target;
+  if (!form.matches("#request")) return;
+  keep("request-draft", form.elements.namedItem("wish").value);
+  keep("request-sent", form.elements.namedItem("key").value);
+  form.dataset.sent = "yes";
+  guardBack(form);
+});
 
 // A decision that is shown without its form no longer waits. A page that only
 // reports a problem shows no decision, and says nothing about that.
@@ -164,27 +261,42 @@ main.addEventListener("submit", async (event) => {
   check.hidden = false;
 });
 
+// Gives what is on the page the ages that the same things have in a new reading.
+function renew(content) {
+  const read = content.querySelectorAll("[data-age]");
+  main.querySelectorAll("[data-age]").forEach((node, i) => node.dataset.age = read[i].dataset.age);
+  document.dispatchEvent(new Event("aged"));
+}
+
 function display(next, asked, confirmed = false, stale = false) {
-  const html = next.querySelector("main").innerHTML;
+  const content = next.querySelector("main");
+  const html = comparable(content);
   const read = next.getElementById("read").innerHTML;
   forgetDecided(next); // Also when the draft keeps the old page in view.
-  // The form of a wish is outside main. A page without it, such as one that said
-  // it could not be read, is given it. One that is there keeps what is typed.
-  const wish = next.getElementById("wish");
-  if (wish && !document.getElementById("wish")) main.after(wish);
+  // The box of a request is outside main. A page without it, such as one from a
+  // server that could not take a request, is given it. One that is there keeps
+  // its key and what is typed.
+  const box = next.getElementById("request");
+  if (box && !document.getElementById("request")) {
+    document.querySelector("header").append(box);
+    restoreRequest();
+  }
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
   } else {
     if (html !== shown) {
-      replace(html);
+      replace(content.innerHTML, html);
       restore();
+    } else {
+      renew(content);
     }
-    document.title = title = next.title;
+    document.title = next.title;
     document.getElementById("read").innerHTML = read;
     localize();
     current = asked;
     old(stale);
   }
+  forgetTaken(); // A page that could not be read before may now say so.
 }
 
 async function refresh() {
@@ -219,9 +331,14 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) hidings++;
   refresh();
 });
-localize();
 forgetDecided(document);
 restore();
+forgetTaken(); // Before the text is put back.
+restoreRequest();
+// Where the tabs are one line, it starts at the current one.
+const tabs = document.querySelector("header nav");
+const here = tabs?.querySelector("[aria-current]");
+if (here) tabs.scrollLeft = here.offsetLeft - tabs.offsetLeft;
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);

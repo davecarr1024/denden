@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/anypb"
@@ -28,8 +27,11 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/build"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
+	"github.com/davecarr1024/denden/internal/trouble"
 )
 
 // recentRequests is how many ended requests the overview shows.
@@ -41,10 +43,10 @@ var source embed.FS
 //go:embed static
 var embedded embed.FS
 
-var templates = template.Must(template.New("").Funcs(template.FuncMap{
-	"text": visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
+var templates = template.Must(template.Must(template.New("").Funcs(template.FuncMap{
+	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []show.Tab { return show.Tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
-}).ParseFS(source, "*.html"))
+}).Parse(propose.BoxTemplate+show.TabsTemplate)).ParseFS(source, "*.html"))
 
 // API is what the pages read.
 type API struct {
@@ -52,15 +54,18 @@ type API struct {
 	Knowledge knowledgev1connect.KnowledgeServiceClient
 	Views     viewv1connect.ViewServiceClient
 	Plans     planv1connect.PlanServiceClient
+	// Trouble says what is wrong. Without it, nothing is noticed.
+	Trouble func(context.Context) (trouble.Report, error)
 }
 
-// Handler serves the overview at /, what waits for a person, a table for each part of Denden, and a page
+// Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log}
+	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
+	mux.HandleFunc("GET /{$}", p.show("task", p.world))
+	mux.HandleFunc("GET /overview", p.show("page", p.overview))
 	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))
@@ -69,6 +74,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))
 	mux.HandleFunc("GET /knowledge", p.show("page", p.knowledge))
 	mux.HandleFunc("GET /views", p.show("page", p.views))
+	mux.HandleFunc("GET /trouble", p.show("page", p.trouble))
 	mux.HandleFunc("GET /world", p.show("task", p.world))
 	mux.HandleFunc("GET /task", p.show("task", p.task))
 	mux.HandleFunc("GET /item", p.show("item", p.item))
@@ -82,12 +88,9 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 // sending anything elsewhere, whatever text they show.
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		form := "'none'"
-		if r.URL.Path == "/decision" || r.URL.Path == "/for-you" { // Where a form is.
-			form = "'self'"
-		}
 		for name, value := range map[string]string{
-			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action " + form + "; frame-ancestors 'none'",
+			// Every page has a form, the one of a request, and it is sent only here.
+			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 			"X-Content-Type-Options":  "nosniff",
 			"Referrer-Policy":         "no-referrer",
 			"Cache-Control":           "no-store",
@@ -103,6 +106,7 @@ type pages struct {
 	command  string
 	instance string
 	log      *slog.Logger
+	roadmap  *goalCache
 }
 
 // page is what a template shows.
@@ -114,13 +118,15 @@ type page struct {
 	Name    string
 	Content any
 	Problem string
+	// RequestKey is the key of the form of a request, or "" if none can be taken.
+	RequestKey string
 }
 
-// show writes the page that build returns, or says why there is none. The kind
+// show writes the page that makePage returns, or says why there is none. The kind
 // is what the page is about.
-func (p pages) show(kind string, build func(context.Context, *http.Request) (page, error)) http.HandlerFunc {
+func (p pages) show(kind string, makePage func(context.Context, *http.Request) (page, error)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		made, err := build(r.Context(), r)
+		made, err := makePage(r.Context(), r)
 		status := http.StatusOK
 		if err != nil {
 			made, status = page{Title: "Not available", Problem: "Denden cannot read its records now."}, http.StatusServiceUnavailable
@@ -129,6 +135,10 @@ func (p pages) show(kind string, build func(context.Context, *http.Request) (pag
 			}
 		}
 		made.Instance = p.instance
+		// A proposal is about the commit that the server was built from.
+		if build.Commit() != build.Unknown {
+			made.RequestKey = propose.NewWishKey()
+		}
 		var b bytes.Buffer
 		if err := templates.ExecuteTemplate(&b, "page", made); err != nil {
 			p.log.ErrorContext(r.Context(), "a page could not be written", "error", err)
@@ -149,6 +159,8 @@ type node struct {
 	Contract string
 	Sign     sign
 	Selected bool
+	// Asked is how the text of what its request asked for begins, if it has one.
+	Asked    string
 	Children []*node
 	// Order counts the tasks of a request in the order of submission.
 	Order int
@@ -159,6 +171,29 @@ type node struct {
 	Given, Stored []*known
 	// Undrawn are the versions, of either sort, that the map has no shape for.
 	Undrawn []string
+	// Visible says that the map shows it, and Age how many seconds ago its
+	// request ended, if it has. Only the map asks for them.
+	Visible bool
+	Age     string
+	// RecordedAt is when the history says that it ended, if the map has asked.
+	RecordedAt time.Time
+	// Blocked says that it waits to be given values, and Behind that some of
+	// those are of tasks that are not done.
+	Blocked, Behind bool
+	// Name says what it does. Of is the name of its request, Twin says that the
+	// map has the name twice, and Alike that what waits above it reads the same
+	// as another. Only the map asks for these three.
+	Name, Of    string
+	Twin, Alike bool
+}
+
+// ForYou is where For you shows what a task asks: the decision by itself, or its
+// place in the list if it is answered at a terminal.
+func (n *node) ForYou() string {
+	if _, ok := questionOf(n.Task); ok {
+		return "/for-you?id=" + url.QueryEscape(n.Id)
+	}
+	return "/for-you#ask-" + n.Id
 }
 
 // request is a root task with everything below it.
@@ -178,6 +213,20 @@ type request struct {
 	LeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
+	// ReadAt is the database's time when its tasks were read.
+	ReadAt time.Time
+	// Live says that the map shows it, Age how many seconds ago it ended, if it
+	// has, and LeftOutTasks counts the tasks that the map has no room for.
+	Live         bool
+	Age          string
+	LeftOutTasks int
+	// Name says on the map what it is about, and Twin that another has the name.
+	Name string
+	Twin bool
+	// Awaited is what it waits for if nothing of it runs, and AlsoAwaited counts
+	// the other tasks that it waits for.
+	Awaited     *node
+	AlsoAwaited int
 	counts
 }
 
@@ -202,9 +251,7 @@ type overview struct {
 func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 	made, content, err := p.requests(ctx)
 	if err == nil {
-		err = p.count(ctx, &content.Stats)
-	}
-	if err == nil {
+		p.count(ctx, &content.Stats)
 		content.Plans, err = p.plans(ctx)
 	}
 	made.Name, made.Content = "overview", content
@@ -267,8 +314,26 @@ func (p pages) requests(ctx context.Context) (page, overview, error) {
 type world struct {
 	Regions []request
 	Asks    []*node
+	// Live says that the map shows a task.
+	Live bool
+	// Incomplete says that a request which ended lately may not have been read.
+	Incomplete bool
+	// Unread says that it is incomplete because a history could not be read.
+	Unread bool
+	// Working counts the requests that have not ended and have a task at work,
+	// Idle those that have none and ask nothing, and Failed those on the map in
+	// which a task failed.
+	Working, Idle, Failed int
 	counts
 }
+
+// waitingShown is how many questions stand above the map.
+const waitingShown = 3
+
+// First are the questions that stand above the map, and More counts the others.
+func (w world) First() []*node { return w.Asks[:min(len(w.Asks), waitingShown)] }
+
+func (w world) More() int { return len(w.Asks) - len(w.First()) }
 
 // world also shows the request of the task that the address names, so that it
 // stays when it leaves the overview.
@@ -277,7 +342,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done), Asks: shown.Asks}
+	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done)}
 	if id := r.URL.Query().Get("id"); id != "" {
 		root := task.Root(id)
 		if root == "" { // The API would list every root.
@@ -299,8 +364,38 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	}
 	for i := range content.Regions {
 		region := &content.Regions[i]
+		if !p.timeEnds(ctx, region) {
+			content.Incomplete, content.Unread = true, true
+		}
+		region.keepLive()
 		region.findKnown()
 		content.add(region.counts)
+		content.Live = content.Live || region.Live
+		if region.Live && slices.ContainsFunc(region.All, func(n *node) bool { return n.Sign.Look == "failed" }) {
+			content.Failed++
+		}
+		// Counted here, so that a request which only the address brought to the
+		// map is counted too.
+		if !region.Ended {
+			content.Asks = append(content.Asks, region.Asks...)
+			switch {
+			case region.Running > 0:
+				content.Working++
+			case region.Asking == 0:
+				content.Idle++
+			}
+		}
+	}
+	// The oldest first, as For you lists them, so that one which was put off, and
+	// so asked again, does not keep its request's place before the others.
+	slices.SortStableFunc(content.Asks, func(a, b *node) int {
+		return a.SubmittedAt.AsTime().Compare(b.SubmittedAt.AsTime())
+	})
+	content.named()
+	// Only so many ended requests are read. If the list is full, there may be
+	// more that ended within the window.
+	if len(shown.Done) == recentRequests {
+		content.Incomplete = content.Incomplete || fallsShort(shown.Done)
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
@@ -327,14 +422,17 @@ func (p pages) request(ctx context.Context, root, selected string) (request, *ta
 // arrange makes a request from all of its tasks.
 func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) request {
 	tree := task.NewTree(tasks...)
+	asked := startOf(tree.Task(root))
 	nodes := map[string]*node{}
-	r := request{ID: root, Committed: tree.Committed()}
+	r := request{ID: root, Committed: tree.Committed(), ReadAt: readAt}
 	for i, t := range tasks { // An owner comes before its children.
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
 			Sign: signOf(tree, t, readAt), Selected: t.Id == selected,
-			Order: i, Cost: cost(t),
+			Order: i, Cost: cost(t), Asked: asked, Name: taskWords(t.Contract),
+			Blocked: t.State == taskv1.State_STATE_BLOCKED,
 		}
+		n.Behind = n.Blocked && !t.Stalled && len(unfinishedInputs(tree, t)) > 0
 		nodes[t.Id] = n
 		r.All = append(r.All, n)
 		if owner := nodes[task.Owner(t.Id)]; owner != nil {
@@ -469,20 +567,6 @@ func span(start, end *timestamppb.Timestamp) string {
 		return "under 1s"
 	}
 	return d.String()
-}
-
-// visible shows the control and formatting characters in text, some of which
-// comes from strangers' repositories. They could otherwise hide or reorder it.
-func visible(text string) string {
-	var b strings.Builder
-	for _, r := range text {
-		if r != '\n' && r != '\t' && unicode.In(r, unicode.Cc, unicode.Cf) {
-			_, _ = fmt.Fprintf(&b, "[U+%04X]", r)
-			continue
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
 }
 
 func attemptName(s taskv1.AttemptState) string {

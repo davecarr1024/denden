@@ -2,7 +2,8 @@
 
 Read the [README](README.md), [design](docs/design.md),
 [roadmap](docs/roadmap.md), and the parts of the [proposal](docs/v2.md) that you need
-before changing anything. Work only on the milestones that the roadmap marks as open.
+before changing anything. [Where things stand](docs/standing.md) says how far each piece is.
+Bring it up to date on each day with work. Work only on the milestones that the roadmap marks as open.
 
 The [philosophy](docs/philosophy.md) says what Denden is for and changes no rule. Where
 the rules, design, and milestone leave a choice open, take the one that makes something
@@ -83,11 +84,12 @@ content, or model transcripts that contain either.
 
 ## Delivery
 
-**Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes)** and
-no others. The owner decided this on 2026-12-28. Whoever coordinates development for the
-owner lands every other change, and always one that touches what guards security,
-budgets, plan ceilings, or landing itself. `.denden/project.json` turns it on, and changing
-that file is such a change.
+**Denden may land its own [ordinary changes](docs/design.md#landing-ordinary-changes).** What the
+owner signs lands nothing since [the trial](docs/roadmap.md#the-first-signed-change) ended.
+Whoever coordinates development for the owner lands every other change, and always one that
+touches what guards security, budgets, plan ceilings, or landing itself.
+`.denden/project.json` turns it on, and names the passkey and the files that a signature may
+cover, today none. Denden cannot change that file.
 
 **Every change reaches `main` through a pull request.** Never push a commit to
 `main` that has none, not even for documents or a repair. For each one:

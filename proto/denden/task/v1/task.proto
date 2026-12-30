@@ -51,6 +51,8 @@ message Task {
   // Zero if there is none, if there is enough left again, or if the task is not
   // ready.
   int64 monthly_held_microdollars = 19;
+  // As in SubmitRequest.
+  repeated string unlike = 20;
 }
 
 // Binding fills one field of a task's input with the value of a sibling.
@@ -143,6 +145,12 @@ message Attempt {
   // An ordinary pause all routed offers must observe when the global
   // not_before also shields an older server from a longer plan wait.
   google.protobuf.Timestamp pause_until = 19;
+  // The provider refused this attempt because the plan's quota was used up. Only
+  // a confirmed refusal counts, as Postponement.quota_limited says.
+  bool quota_limited = 20;
+  // The plan that the scheduler gave this attempt in the place of, because it was used
+  // up at that moment. Empty for every other attempt.
+  string stands_in_for = 21;
 }
 
 enum AttemptState {
@@ -217,6 +225,12 @@ message SubmitRequest {
   // The version of the contract that the caller was built with. A server that
   // has another version refuses the request.
   int32 contract_version = 7;
+  // The IDs of tasks of the same tree, each with an attempt that made its value. Only
+  // an implementation of another provider than those of these attempts may claim this
+  // task, such as to judge what they made. The provider is what stands before the slash
+  // in an implementation's name. Only claims are checked, not a view that is reused, a
+  // person's answer, or a task that this one is handed off to.
+  repeated string unlike = 8;
 }
 
 // OpenQuestionConflict accompanies a failed-precondition response to Submit

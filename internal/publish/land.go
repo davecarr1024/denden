@@ -84,6 +84,18 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	if len(reasons) > 0 {
 		return work.Return(&changev1.Landing{Reasons: reasons})
 	}
+	// Asked last, so that a stop holds for a landing that was claimed before it.
+	if p.Stopped == nil {
+		return result, errors.New("there is no way to ask whether Denden is stopped, so nothing lands")
+	}
+	stopped, err := p.Stopped(ctx)
+	if err != nil {
+		return result, err
+	}
+	if stopped {
+		// It lands after a start, if everything still holds then.
+		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "Denden to be started again"}
+	}
 	err = p.Hub.Advance(ctx, mainBranch, made.id)
 	var refused *github.StatusError
 	if errors.As(err, &refused) && (refused.Status == http.StatusForbidden || refused.Status == http.StatusUnprocessableEntity) {
@@ -213,7 +225,13 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	if project.Composition(p.Hub.Repository) != nil && !first.passed {
 		reasons = append(reasons, "no passing assessment of the pinned project invariant for this commit")
 	}
-	if first.provider == "" || second.provider == "" || first.provider == second.provider {
+	diverse := first.provider != second.provider
+	if !diverse && second.standsFor != "" {
+		assessed, _, assessErr := p.assessed(ctx, made, in.GetPatch())
+		err = errors.Join(err, assessErr)
+		diverse = assessed.GetOrdinary()
+	}
+	if first.provider == "" || second.provider == "" || !diverse {
 		reasons = append(reasons, "no reviews of this commit by two providers are recorded for the work that asks")
 	}
 	if slices.ContainsFunc(append(first.findings, second.findings...), func(f *reviewv1.Finding) bool {
@@ -242,6 +260,9 @@ func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
 		case review.SecondOpinion.Name:
 			asked := &reviewv1.SecondOpinionRequest{}
 			err, change = input.UnmarshalTo(asked), asked.GetMaterial().GetChange()
+		case review.AvailableOpinion.Name:
+			asked := &reviewv1.AvailableOpinionRequest{}
+			err, change = input.UnmarshalTo(asked), asked.GetMaterial().GetChange()
 		default:
 			continue
 		}
@@ -258,6 +279,8 @@ type opinion struct {
 	passed   bool // The project invariant, if required.
 	provider string
 	findings []*reviewv1.Finding
+	// standsFor is the plan that was used up when this one took its place.
+	standsFor string
 }
 
 // opinions looks up the two reviews of a commit. Only the work that asked for both
@@ -275,7 +298,10 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
 	defects, passed := look.defects(in.GetReview()+"/defects", change)
-	review2 := look.succeeded(in.GetSecondOpinion(), review.SecondOpinion.Name, nil)
+	review2 := look.task(in.GetSecondOpinion(), review.SecondOpinion.Name, review.AvailableOpinion.Name)
+	if review2.GetState() != taskv1.State_STATE_SUCCEEDED {
+		review2 = nil
+	}
 	// It was given material and no commit, so whoever gathered that says which.
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
@@ -284,8 +310,81 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	}
 	if material != nil {
 		second = opinionOf(review2, review2)
+		second.standsFor = replaced(review2)
 	}
 	return first, second, look.err
+}
+
+// replaced returns the plan in whose place the scheduler asked for an available opinion,
+// or nothing if the first plan gave it.
+func replaced(task *taskv1.Task) (plan string) {
+	for _, attempt := range task.GetAttempts() {
+		plan = attempt.StandsInFor
+	}
+	return plan
+}
+
+// assess says whether a change is ordinary, before anything is paid for its review.
+func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.AssessChangeRequest) (result work.Result[*changev1.Assessment], err error) {
+	made, err := p.make(ctx, in.GetPatch())
+	if err != nil {
+		return result, err
+	}
+	defer func() { err = errors.Join(err, made.files.Close()) }()
+	assessed, byModel, err := p.assessed(ctx, made, in.Patch)
+	if err == nil && byModel {
+		assessed.Writers, err = p.writers(ctx, t, in.Patch)
+	}
+	if err != nil {
+		return result, err
+	}
+	return work.Return(assessed)
+}
+
+// writers returns the tasks that wrote a change, if one provider wrote all of it, so that
+// a model of another one can judge it.
+func (p Publisher) writers(ctx context.Context, t *work.Task, patch *changev1.Patch) (ids []string, err error) {
+	tasks, err := p.tree(ctx, t)
+	history, byID, providers := made{tasks: tasks, seen: map[*taskv1.Task]bool{}}, map[string]*taskv1.Task{}, map[string]bool{}
+	if !history.written(patch) {
+		return nil, err
+	}
+	for _, one := range tasks {
+		byID[one.Id] = one
+	}
+	for one := range history.seen {
+		if one.Contract == writeChange || one.Contract == fixChange {
+			for one.HandedOffTo != "" { // Whoever asked for more files wrote nothing.
+				one = byID[one.HandedOffTo]
+			}
+			ids, providers[provider(one)] = append(ids, one.Id), true
+		}
+	}
+	if len(providers) != 1 || providers[""] {
+		return nil, err
+	}
+	slices.Sort(ids) // The same change has to give the same answer.
+	return slices.Compact(ids), err
+}
+
+func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (assessed *changev1.Assessment, byModel bool, err error) {
+	_, needs, reasons, err := p.standards(ctx, made, patch)
+	settled, highest := err == nil && len(reasons) == 0, approval.Rule
+	for _, need := range needs {
+		highest = max(highest, need.Step)
+		if need.Step > approval.Rule {
+			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
+		}
+	}
+	byModel = settled && (highest == approval.Model || highest == approval.StrongerModel)
+	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, byModel, err
+}
+
+func ordinaryOrNot(_ *changev1.AssessChangeRequest, out *changev1.Assessment) error {
+	if out.Ordinary != (len(out.Reasons) == 0) {
+		return errors.New("a change is ordinary, or there are reasons why not")
+	}
+	return nil
 }
 
 // defects keeps the actual provider of the paid review, never the program

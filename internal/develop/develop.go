@@ -18,6 +18,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/task"
@@ -26,7 +27,7 @@ import (
 )
 
 const (
-	version = "v7"
+	version = "v10"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -233,6 +234,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	last := in.Develop.GetLastChecked()
 	unchanged := last.GetResult() == in.Checked.GetResult() && proto.Equal(last.GetHead(), in.Checked.GetHead())
 	reviewed := in.Develop.GetLastReviewed()
+	var assessed *changev1.Assessment
 	p := work.NewPlan(ctx, t)
 	// behind is how the head did after it was brought up to main, if it was.
 	var behind *changev1.Developed
@@ -254,7 +256,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		if behind.GetPullRequest() != nil {
 			return work.Return(behind)
 		}
-		if reviewed, err = reviewHead(ctx, t, in.Checked.Head); err != nil {
+		if reviewed, assessed, err = reviewHead(ctx, t, in); err != nil {
 			return none, err
 		}
 	}
@@ -309,8 +311,15 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		if behind != nil {
 			end.RepairFailed, end.Rounds = behind.RepairFailed, max(end.Rounds, behind.Rounds)
 		}
+		judgment := ""
+		if good && behind == nil && len(reviewed.GetSkipped()) == 0 && len(assessed.GetWriters()) > 0 {
+			var err error
+			if judgment, err = judged(p, in.Patch, assessed, reviewed); err != nil {
+				return none, err
+			}
+		}
 		opened := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
-			Patch: in.Patch, Checked: in.Checked, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(),
+			Patch: in.Patch, Checked: in.Checked, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Judgment: judgment,
 		})
 		pull, err := work.Outcome(p, opened)
 		if err != nil {
@@ -334,6 +343,23 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
 	}
 	return work.Return(end)
+}
+
+// judged has a model that wrote none of a change say whether it may land. It returns the task
+// that did. Without an answer the change goes on as before.
+func judged(p *work.Plan, patch *changev1.Patch, assessed *changev1.Assessment, reviewed *changev1.Reviewed) (string, error) {
+	var others []work.Binding
+	for _, id := range assessed.Writers {
+		others = append(others, work.Unlike(id))
+	}
+	asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{
+		Patch: patch, Reasons: assessed.Reasons, Findings: reviewed.GetFindings(),
+	}, others...)
+	_, err := work.Outcome(p, asked)
+	if failed(err) {
+		return "", nil
+	}
+	return asked.ID, err
 }
 
 // askOwner asks the project's owner whether a head may land, if that is theirs to say. It
@@ -456,18 +482,32 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
-// reviewHead has a head reviewed, and asks another provider for a second opinion.
+// reviewHead has a head reviewed, and asks for a second opinion by another provider, or by
+// whoever is available if the change is ordinary.
 // If one of them fails, such as for the size of the change, what the other found
-// still counts. No failure of a review is a reason to lose the change.
-func reviewHead(ctx context.Context, t *work.Task, head *changev1.Head) (*changev1.Reviewed, error) {
-	p := work.NewPlan(ctx, t)
+// still counts. No failure of a review is a reason to lose the change. It also returns
+// what the standards ask of the change, or nil if that could not be told.
+func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (*changev1.Reviewed, *changev1.Assessment, error) {
+	p, head := work.NewPlan(ctx, t), in.GetChecked().GetHead()
 	change := &reviewv1.Change{
 		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
 	}
 	material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
+	// Only for a change that a rule may approve can the second opinion come from whoever is
+	// available. For any other it waits.
+	assessed, err := work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+	if err != nil && !failed(err) {
+		return nil, nil, err
+	}
+	var second work.Handle[*reviewv1.Findings]
+	if assessed.GetOrdinary() {
+		second = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{}, work.Bind("material", material))
+	} else {
+		second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
+	}
 	asked := []work.Handle[*reviewv1.Findings]{
 		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change}),
-		work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material)),
+		second,
 	}
 	reviewed := &changev1.Reviewed{Review: asked[0].ID, SecondOpinion: asked[1].ID}
 	var skipped []string
@@ -477,10 +517,10 @@ func reviewHead(ctx context.Context, t *work.Task, head *changev1.Head) (*change
 		case failed(err):
 			skipped = append(skipped, err.Error())
 		case err != nil:
-			return nil, err
+			return nil, nil, err
 		}
 		reviewed.Findings = append(reviewed.Findings, found.GetFindings()...)
 	}
 	reviewed.Skipped = strings.Join(skipped, "\n")
-	return reviewed, nil
+	return reviewed, assessed, nil
 }

@@ -6,14 +6,17 @@ package cluster_test
 
 import (
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
+	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/testkit/cluster"
+	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/knowledgetest"
 )
 
@@ -110,6 +113,17 @@ func TestServersOutliveADatabaseCrash(t *testing.T) {
 	c.WaitNotReady()
 	c.Database().Start()
 	c.WaitReady()
+	// Ready says nothing of Knowledge, which has database connections of its own.
+	// Its first calls may still find those that broke, and say to try again.
+	for i := range 2 {
+		eventually.Within(t, 30*time.Second, "Knowledge to answer again", func() error {
+			_, err := c.Server(i+1).Knowledge().ListItems(t.Context(), connect.NewRequest(&knowledgev1.ListItemsRequest{}))
+			if err != nil && connect.CodeOf(err) != connect.CodeUnavailable {
+				t.Fatal(err)
+			}
+			return err
+		})
+	}
 
 	expect(t, c.Server(1), "database", "still here")
 	expect(t, c.Server(2), "database", "still here")

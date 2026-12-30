@@ -55,6 +55,27 @@ func (s *step) forgetPrices() {
 	}
 }
 
+// GiveUp ends a task that waits for a price although nothing at all is left of
+// the cap and nothing reserved in the tree can come back, so that no paid
+// attempt can ever fit. It refuses otherwise. A tree without a cap is left
+// alone: free work may still take its tasks.
+type GiveUp struct{ Task string }
+
+func (c GiveUp) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	if task.State != taskv1.State_STATE_READY || task.UnaffordableMicrodollars == 0 || !s.tree.usedUp() {
+		return refuse(Conflict, "%s may still be done", task.Id)
+	}
+	s.fail(task, &taskv1.Failure{
+		Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
+		Explanation: "the cap is used up, so no paid attempt can fit",
+	})
+	return nil
+}
+
 // Expire only does what Apply does before any command.
 type Expire struct{}
 
@@ -235,7 +256,7 @@ func (c Submit) apply(s *step) error {
 	}
 	task := &taskv1.Task{
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
-		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
+		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars, Unlike: slices.Clone(r.Unlike),
 	}
 	openKey, err := wanted.OpenKey(input)
 	if err != nil {
@@ -259,6 +280,11 @@ func (c Submit) apply(s *step) error {
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
+	for _, id := range task.Unlike {
+		if madeBy(s.tree.Task(id)) == "" {
+			return refuse(Invalid, "%s cannot be left to another provider than %q, of which no attempt here made a value", task.Id, id)
+		}
+	}
 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
 		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
@@ -274,9 +300,26 @@ func (c Submit) apply(s *step) error {
 	return nil
 }
 
+// provider is who stands behind an implementation, such as "codex" for "codex/NAME".
+func provider(implementation string) string {
+	name, _, _ := strings.Cut(implementation, "/")
+	return name
+}
+
+// madeBy returns the provider whose attempt made a task's value, if one did. An attempt that
+// was refused, failed, or handed the task off made none.
+func madeBy(task *taskv1.Task) string {
+	for _, attempt := range task.GetAttempts() {
+		if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED {
+			return provider(attempt.Implementation)
+		}
+	}
+	return ""
+}
+
 func sameRequest(a, b *taskv1.Task) bool {
 	return a.Contract == b.Contract && a.ContractVersion == b.ContractVersion &&
-		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars &&
+		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars && slices.Equal(a.Unlike, b.Unlike) &&
 		slices.EqualFunc(a.Bindings, b.Bindings, func(x, y *taskv1.Binding) bool { return proto.Equal(x, y) })
 }
 
@@ -321,6 +364,8 @@ type Claim struct {
 	Routed bool
 	// Why says why the scheduler chose this offer over others, for the history.
 	Why string
+	// StandsInFor is the plan that this offer takes the place of, because it is used up.
+	StandsInFor string
 }
 
 // Claimable reports whether an offer may start a task now, and if not, why.
@@ -351,6 +396,11 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 	case len(offer.Quota) > maxQuotaLength:
 		// Cut or dropped, it would read as money or as another plan.
 		return refuse(Invalid, "the name of a quota has at most %d bytes", maxQuotaLength)
+	}
+	for _, id := range task.Unlike {
+		if madeBy(t.Task(id)) == provider(offer.Implementation) {
+			return refuse(Conflict, "%s needs another provider than %s", task.Id, id)
+		}
 	}
 	// While servers are being replaced, one that lacks this version of the
 	// contract leaves the task to another, because it could not check the value.
@@ -397,7 +447,7 @@ func (c Claim) apply(s *step) error {
 		Implementation: c.Offer.Implementation, ImplementationVersion: c.Offer.ImplementationVersion,
 		State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: s.now(), RetiredView: s.retiredView(task),
 		Deadline: timestamppb.New(s.env.Now.Add(s.env.Lease)), ReservedMicrodollars: c.Offer.MaxMicrodollars,
-		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota,
+		Build: boundedBuild(c.Offer.Build), Quota: c.Offer.Quota, StandsInFor: c.StandsInFor,
 	}
 	task.Attempts = append(task.Attempts, attempt)
 	why := c.Why
@@ -537,6 +587,7 @@ func (c Finish) apply(s *step) error {
 			return refuse(Invalid, "postponing needs a delay and a reason")
 		}
 		s.end(attempt, taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, waitingFor)
+		attempt.QuotaLimited = result.Postpone.QuotaLimited && !result.Postpone.Incompatible
 		why := "postponed: " + waitingFor
 		if (result.Postpone.QuotaLimited || result.Postpone.Unavailable || result.Postpone.Incompatible) &&
 			attempt.Quota != "" && c.Routed != nil && c.Routed(task.Contract, attempt.Quota) {

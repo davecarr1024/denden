@@ -6,6 +6,23 @@
 .fresh { color: var(--good); }
 .stale, .old .fresh { display: none; }
 .old .stale { display: inline; color: var(--bad); }
+/* Until the script has judged how old the reading is, it says neither. */
+.world.read .loading, .world:not(.read) :is(.feed, .nothing, .glance) :is(.fresh, .stale) { display: none; }
+:is(.nothing, .glance) .fresh { color: inherit; }
+.glance { margin: 0 0 .75rem; font-weight: 600; }
+/* Read aloud, and not seen. */
+.world .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.incomplete { font-weight: 700; }
+/* What waits for a person stands before all else, and is short enough for a phone. */
+#waits { margin-top: .75rem; }
+#waits ul { margin: 0; padding: 0; list-style: none; }
+#waits li + li { margin-top: .4rem; }
+#waits li a { display: block; padding: .3rem .8rem; border: 2px solid var(--asks); border-left-width: .6rem; border-radius: .5rem; background: var(--asks-soft); text-decoration: none; }
+#waits strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.3; }
+#waits .why { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text); font-size: .8rem; }
+#waits p { margin: .3rem 0 0; font-weight: 600; }
+/* Old facts give no color of their own. */
+.old #waits li a { border-color: var(--quiet); background: var(--wall); }
 /* The world takes the whole window. */
 body:has(.world) { max-width: none; }
 .map-layout { position: relative; }
@@ -16,24 +33,39 @@ body:has(.world) { max-width: none; }
 .map-layout.closed [data-panel="open"] { display: inline-block; }
 .map-layout aside h2 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: .5rem 1rem; border-bottom: 1px solid var(--edge); font-size: .9rem; }
 .map-layout aside h2 a { font-size: 1.3rem; text-decoration: none; padding: 0 .4rem; }
-.zoom { position: absolute; z-index: 2; top: .6rem; left: .6rem; display: flex; gap: .4rem; margin: 0; }
-.zoom a { min-width: 2.2rem; padding: .2rem .6rem; text-align: center; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
-.viewport { overflow: auto; padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
-.canvas { position: relative; }
+.reopen { position: absolute; z-index: 2; top: .6rem; left: .6rem; margin: 0; }
+.reopen a { padding: .2rem .6rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
+/* The room for a scrollbar is always kept, so that one does not change the width. */
+.viewport { overflow: hidden auto; scrollbar-gutter: stable;padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
+.canvas { position: relative; transform-origin: 0 0; }
+/* One finger scrolls while the whole map shows, and moves it once it is closer.
+   Two are the map's own. */
+.viewport { touch-action: pan-x pan-y; }
+.viewport.closer { overflow: hidden; touch-action: none; user-select: none; }
+.viewport.closer a { -webkit-user-drag: none; }
 .outlines, .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }
 .outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
-.region h2 { position: absolute; z-index: 1; display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
+.region h2 { position: absolute; z-index: 1; width: max-content; transform: translateX(-50%);display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .region h2 a { overflow: hidden; text-overflow: ellipsis; }
+.region.long h2 { flex-direction: column; align-items: center; gap: 0; }
+.region.long h2 a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; white-space: normal; text-align: center; }
 .region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
-/* The name and the counts give way to it, and it is read also when zoomed out.
+/* The name and the counts give way to it.
    In a request too narrow for it, it runs past the edge and is not cut off. */
-.region h2:has(.left-out) { overflow: visible; }
-.region h2:has(.left-out) .counts { overflow: hidden; }
-.region .left-out { flex: none; font-size: .85em; font-weight: 500; color: var(--quiet); }
+.region h2:has(.left-out, .more) { overflow: visible; }
+.region h2:has(.left-out, .more) .counts { overflow: hidden; }
+.region :is(.left-out, .more) { flex: none; font-size: .85em; font-weight: 500; color: var(--quiet); }
+/* What has ended fades as a whole. */
+.region[data-age] h2, .region[data-age] .hex { opacity: var(--fade, 1); }
+.outlines .fading, .wires .fading { filter: opacity(var(--fade, 1)); }
 .region.alone h2 { width: 1px; height: 1px; opacity: 0; }
 .region[data-ended] .point { filter: saturate(.45); opacity: .75; }
-.region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; opacity: 1; }
+.region[data-ended] .point:is(.chosen, :hover, :focus-within) { filter: none; }
+.region .point[data-age], .region[data-age] .point.known { opacity: var(--fade, 1); }
+/* The map chooses a task by itself, so only the reader's pointer or keyboard
+   holds one back from fading. */
+.region .point[data-age]:is(:hover, :focus-within) { opacity: 1; }
 .wires a { color: var(--wire); cursor: pointer; }
 .wires path { stroke: currentColor; stroke-width: 2; fill: none; }
 .wires .hit { stroke: transparent; pointer-events: stroke; }
@@ -90,16 +122,29 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .hex { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 30px; background: var(--view); color: white; font: bold 11px system-ui; text-decoration: none; }
 .old .hex { background: var(--quiet); }
 
-.point.placed { position: absolute; z-index: 1; width: 112px; transform: translate(-50%, -23px); text-align: center; pointer-events: none; }
+.point.placed { position: absolute; z-index: 1; width: var(--width); transform: translate(-50%, calc(var(--shape) / -2)); text-align: center; pointer-events: none; }
+.point.placed.nameless { width: var(--shape); }
+.point .shape { width: var(--shape); height: var(--shape); font-size: calc(var(--shape) * .48); }
 .select { display: block; text-decoration: none; }
 .point .select > * { pointer-events: auto; }
 .point strong, .point .sign { display: block; margin: 3px auto 0; width: fit-content; max-width: 100%; background: #f8f9eedd; line-height: 1.15; font-size: .8rem; }
 .point strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.point:not(.known) strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .point .sign { font-size: .7rem; margin-top: 0; }
 .lit .select .sign { color: var(--lit); }
 .asks .select .sign { color: var(--asks); }
 /* The halo is around the shape, because a clipped shape would clip its own. */
 .halo { display: block; width: fit-content; margin: auto; }
+/* A question stands out from all that stays around it. The script makes its shape
+   larger than any other, and this gives room to its ring. */
+.point.asks .halo { position: relative; }
+.point.placed.asks { transform: translate(-50%, calc(var(--shape) / -2 - 6px)); }
+.point.placed.asks .halo { margin-block: 6px; }
+.point.asks .halo::after { content: ""; position: absolute; inset: -6px; border: 3px solid var(--asks); border-radius: 50%; }
+.point.asks .select .sign { font-weight: 700; }
+.old .point.asks .halo::after { display: none; }
+/* What is blocked is hollow. */
+.shape[data-blocked], .point[data-blocked] .shape { --fill: #fff; }
 .chosen .halo, .select:hover .halo { filter: drop-shadow(0 0 2px var(--ink)) drop-shadow(0 0 2px var(--ink)); }
 .held .halo { filter: drop-shadow(0 0 4px var(--asks)) drop-shadow(0 0 3px var(--asks)); }
 .chosen .select strong { background: var(--ink); color: white; border-radius: .2rem; padding: 0 .25rem; }
@@ -136,17 +181,19 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .answer { color: var(--asks); }
 .guide { font-size: .85rem; color: var(--quiet); }
 
-/* Zoomed out, the word for a state is too small to see, but is still read aloud. */
-.far .point .sign { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.far .point strong { font-size: 1.35rem; }
-.far .region h2 { font-size: 1.4rem; }
-.far .region .counts { display: none; }
+/* The words are as large as there is room for, and never too small to read. */
+.canvas .hex { width: var(--hex); height: calc(var(--hex) * .88); }
+[data-size="0"] .point strong { font-size: .95rem; }
+[data-size="0"] .point .sign { font-size: .8rem; }
+:is([data-size="2"], [data-size="3"]) .point strong { font-size: 11px; }
+[data-size="2"] .point .sign { font-size: 10px; }
+:is([data-size="2"], [data-size="3"]) .hex { font-size: 9px; }
+/* In a crowded map, the word for a state, and the name of what neither runs nor
+   waits for a person, are not seen, but are still read aloud. */
+[data-size="3"] .point .select .sign, .point.nameless .select :is(strong, .sign) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.compact .point.placed { width: 86px; transform: translate(-50%, -19px); }
-.compact .shape { width: 38px; height: 38px; font-size: 17px; }
-.compact .point strong { font-size: 11px; }
-.compact .point .sign { font-size: 10px; }
-.compact .hex { width: 26px; height: 23px; font-size: 10px; }
+/* The request that is looked at names every task, in words that stay of one size. */
+.canvas .region.near .point.nameless .select strong { position: static; width: calc(var(--shape) + 4px); max-width: none; height: auto; margin: 1px -2px 0; clip-path: none; font-size: calc(11px / var(--scale)); white-space: normal; }
 
 /* On a narrow screen the inspector and the legend stand below the map. */
 @media (max-width: 49.99rem) {

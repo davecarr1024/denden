@@ -16,7 +16,7 @@ differences matter. [Den](#den) shows that work as it happens.
 **Version 2 is under way.** Denden can already [write, check and
 repair changes](docs/developing.md) and [land ordinary ones](docs/design.md#landing-ordinary-changes).
 The next test is a [repeatable development loop](docs/roadmap.md#a-repeatable-development-loop)
-under human direction. [Bootstrap](docs/roadmap.md#the-proof-run) also
+under human direction. [Bootstrap](docs/roadmap.md#days-without-a-session) also
 requires sustained work and recovery without a development session.
 
 The [proposed architecture](docs/v2.md#from-knowledge-to-work) lets each
@@ -169,9 +169,11 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Roadmap](docs/roadmap.md) | The one plan: what comes next, in which order, and its proof. |
 | [Decisions](docs/decisions.md) | What I decided that holds for all work. |
 | [Bootstrap review](docs/alignment.md) | Evidence, dependencies and incremental planning. |
-| [Claude handoff](docs/handoff-claude.md) | December 28, 2026 rollout checks and remaining work. |
+| [Where things stand](docs/standing.md) | Start here to go on: the state of each piece of work, and what waits for me. |
+| [Design reviews](docs/design-reviews.md) | What the daily look at the whole found, and what Denden needs to do it itself. |
 | [Proposed design](docs/v2.md) | Who makes each decision, how to compare execution plans and what a change must prove. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |
+| [The world view](docs/world.md) | Its direction: how it is used, its principles, and its order of work. |
 | [Ideas](docs/ideas.md) | Everything further away, and what was decided about it. |
 | [V1 retrospective](docs/retrospective-v1.md) | What building v1 showed. |
 | [Live world retrospective](docs/retrospective-live-world.md) | What building the map and moving to the cloud showed. |

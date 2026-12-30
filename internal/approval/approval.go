@@ -94,6 +94,15 @@ func Parse(text string) (s Standards, valid bool) {
 // without the usual port.
 var origin = regexp.MustCompile(`^https://[a-z0-9-]+(\.[a-z0-9-]+)*(:[1-9][0-9]*)?$`)
 
+// Passkeys returns the address of the pages and the public keys of the owner's passkeys, or
+// nothing if the text holds no valid standards.
+func Passkeys(text string) (origin string, keys [][]byte) {
+	if s, valid := Parse(text); valid {
+		origin, keys = s.Owner.Origin, s.Owner.Keys
+	}
+	return origin, keys
+}
+
 func isOrigin(text string) bool { return origin.MatchString(text) && !strings.HasSuffix(text, ":443") }
 
 // Need is a step that something needs, and why.
@@ -148,7 +157,7 @@ var floor = []struct {
 		"internal/project/", "internal/propose/", "internal/review/",
 	)},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
-		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/",
+		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",
 	}},
 	{Need{Person, "it holds a limit on spending"}, []string{
 		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/task/", "internal/work/",

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -32,6 +33,11 @@ var (
 			return nil
 		})
 )
+
+// invariantDelay is how long ReadInvariant waits for Knowledge before it reads
+// again. It outlasts a restart of a few seconds and delays a review only a
+// little, while a long outage costs no more than two reads a minute.
+const invariantDelay = 30 * time.Second
 
 // The trusted deployment, never the proposed patch, chooses the knowledge version.
 // Bind both inputs separately so a reused PrepareReview cannot skip the rule.
@@ -60,6 +66,9 @@ func (r Repositories) readInvariant(ctx context.Context, _ *work.Task, in *revie
 	got, err := r.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{
 		Item: in.Ref.Item, Version: in.Ref.Version,
 	}))
+	if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
+		return none, &work.Postponement{Delay: invariantDelay, WaitingFor: "Knowledge to answer with the pinned project invariant"}
+	}
 	if err != nil {
 		return none, errors.New("cannot read the pinned project invariant")
 	}

@@ -9,7 +9,7 @@ check, and was reviewed. It works in rounds, and each step is a task:
 2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
-3. `NextStep` has a head that passed [reviewed](design.md#reviews) by both providers, and opens the
+3. `NextStep` has a head that passed [reviewed](design.md#reviews) twice, and opens the
    pull request if no finding is blocking. Then it asks for it to be
    [landed](design.md#landing-ordinary-changes). Otherwise it submits the next round. So it does,
    but only after the first review, for a finding ranked *should fix* in a file of the
@@ -66,7 +66,7 @@ task at once, because asking the same again would most likely cost the same for 
 answer.
 
 **Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
-the Codex worker can answer a question with replacement files. It has no
+the Codex worker can answer a question with new files and changes to the ones it is shown. It has no
 editing tools. The question lists the files of the commit, without `gen/`, and includes
 complete those that the request or its permissions name by path, those of a patch under
 repair, and the agent guide, README, decisions, design and roadmap where present. A repair includes
@@ -81,8 +81,20 @@ were left out. It also gets, as far as they fit, the names that the other Go fil
 directories declare, so that a new name does not clash with one. That list may be
 incomplete, and GitHub's check still decides.
 
-It can replace the files that the request, its permissions, or the patch name, and add new
-ones, but not change a document that it was shown only as a guide. It cannot delete or rename, and it cannot yet ask to see more. A worker writes the contents as data and judges
+It can change the files that the request, its permissions, or the patch name, and add new
+ones, but not change a document that it was shown only as a guide. It cannot delete or rename.
+
+A change to a file is its complete new contents, or a list of pieces to replace, so that a
+long file need not be written out again. Each old piece must be in the file exactly once,
+after the pieces before it. If one is not, the attempt is deferred and nothing is changed.
+The patch that results is judged as any other.
+
+A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
+off to a second write that is shown them as well and cannot ask again, under the same cap.
+Files that are not there, would not fit, or are among the guides, defer the attempt as before. A repair cannot
+ask.
+
+A worker writes the contents as data and judges
 the whole patch by the same rules as for Claude, including formatting and generation. It
 refuses duplicate edits and known credential patterns. It never runs the returned code.
 
@@ -113,6 +125,7 @@ and why.
 
 **Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
 blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+Once nothing at all is left of the cap for good, it fails as *budget exhausted*.
 A head that passed waits with them, and cancelling the request gives it up; cancelling only
 the round or the review that waits has it opened.
 
@@ -129,7 +142,8 @@ go test -count=1 -tags integration -run 'TestPhoneEnrollmentWaitsForBothReviewsA
 The phone example tries both a first write and a repair. It changes workers
 after the refusal, repeats a finish whose reply was lost, and checks the
 resulting commit. Codex reviews it afresh. That is still the same provider.
-Landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
+After the first write Claude refuses the second opinion as well, and Codex stands in. After
+the repair landing waits for Claude's opinion on that commit. The tests use PostgreSQL,
 a local repository, scripted answers and a stand-in for GitHub. They neither
 use a subscription nor resume the live phone request.
 

@@ -1,26 +1,19 @@
 {{define "for-you"}}
-<section id="open"><h1>Waits for you</h1>
+{{with .Sent}}<p class="said" id="taken" data-key="{{.}}" role="status">Your request was taken. <a href="{{link .}}">See where it is prepared</a>.</p>
+{{end}}<section id="open"><h1>Waits for you</h1>
 {{range .Open}}<article class="card"><h2><a href="{{decisionlink .Task.Id}}">{{text .Brief.GetTitle}}</a></h2><p>{{text .Brief.GetSummary}}</p>{{template "facts" .Brief}}<p><a class="button" href="{{decisionlink .Task.Id}}">Open</a></p></article>
-{{end}}{{range .Others}}<article class="card"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
+{{end}}{{range .Others}}<article class="card" id="ask-{{.Id}}"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
 {{end}}{{if not (or .Open .Others)}}<p class="none">Nothing.</p>{{end}}</section>
 {{with .Pending}}<section id="pending"><h1>Being prepared for you</h1>
-{{range .}}<p><a href="{{link .Id}}">{{text .Id}}</a></p>
+{{range .}}<p><a href="{{link .ID}}">{{text .ID}}</a>{{with .Start}} <span class="why">{{text .}}</span>{{end}}</p>
+{{end}}</section>{{end}}
+{{with .Unprepared}}<section id="unprepared"><h1>Failed or cancelled requests</h1>
+{{range .}}<article class="card"><p><a href="{{link .ID}}">{{text (or .Start .ID)}}</a></p><p>{{template "sign" .Sign}} {{template "why" .Sign}}</p></article>
 {{end}}</section>{{end}}
 <section id="decided"><h1>Decided</h1>
 {{range .Decided}}<article class="card"><h2><a href="{{link .Request}}">{{text .Proposal.GetTitle}}</a></h2><p>{{if .Approved}}Approved.{{else}}Not approved.{{end}} <span class="why">{{text .Note}}</span></p>
 {{if .Approved}}<ol class="steps">{{range .Steps}}<li>{{text .Title}}{{if .Task}}<br><span class="node {{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Task}}">{{template "sign" .Sign}}</a></span>{{end}}</li>{{end}}</ol>{{end}}</article>
 {{else}}<p class="none">Nothing yet.</p>{{end}}</section>
-{{end}}
-
-{{define "wish"}}
-<section id="wish">
-<h2>Wish for something</h2>
-<form method="post" action="/wish">
-<input type="hidden" name="key" value="{{.}}">
-<div class="write"><textarea name="wish" rows="3" maxlength="4000" required aria-label="Your wish" placeholder="Denden makes a proposal from it"></textarea><button>Send</button></div>
-<p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars.</p>
-</form>
-</section>
 {{end}}
 
 {{define "alerts"}}
@@ -52,6 +45,8 @@
 <p class="why">Only you can say yes, with your <a href="/passkey">passkey</a>.</p>
 <details><summary>What your yes signs</summary><pre id="statement">{{.Statement}}</pre></details>
 {{end}}<div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}{{if not .Statement}}<button name="say" value="more">Tell me more</button>{{end}}<button name="say" value="defer">Not now</button></div>
+{{if .Proposal}}<p class="why">Development agents can only see GitHub, not this page. A note beside Yes goes into every change request. Anyone can read it on the pull request. Leave out private details.</p>
+{{end}}
 <div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="Or say it in your own words"></textarea><button name="say" value="text">Send</button></div>
 <p class="why">What you write can become public on GitHub.</p>
 <div id="send-status" role="status"></div>

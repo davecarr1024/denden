@@ -22,6 +22,7 @@ import (
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/task"
@@ -67,6 +68,10 @@ type team struct {
 	land func(*changev1.LandChangeRequest) (*changev1.Landing, error)
 	// question is what the owner is asked. By default nothing needs the owner.
 	question *decisionv1.ApproveRequest
+	// ordinary says that a rule may approve the change.
+	ordinary bool
+	// writers are the tasks that wrote it, if a model may approve it.
+	writers []string
 	// askAgain says that an approval does not hold on another base.
 	askAgain bool
 	// shown is what the fixer was last told that reviewers found.
@@ -167,6 +172,15 @@ func (s *team) implementations() []work.Implementation {
 		}),
 		work.Implement(review.SecondOpinion, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.SecondOpinionRequest) (work.Result[*reviewv1.Findings], error) {
 			return found(s.opinion, in.Material.Change)
+		}),
+		work.Implement(review.AvailableOpinion, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.AvailableOpinionRequest) (work.Result[*reviewv1.Findings], error) {
+			return found(s.opinion, in.Material.Change)
+		}),
+		work.Implement(publish.AssessChange, "fake", "1", func(context.Context, *work.Task, *changev1.AssessChangeRequest) (work.Result[*changev1.Assessment], error) {
+			if s.ordinary {
+				return work.Return(&changev1.Assessment{Ordinary: true})
+			}
+			return work.Return(&changev1.Assessment{Reasons: []string{"a person has to approve it"}, Writers: s.writers})
 		}),
 		work.Implement(publish.OpenChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			s.opens.Add(1)
@@ -484,7 +498,7 @@ func TestAChangeIsBroughtUpToAMainThatMoved(t *testing.T) {
 func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 	// Two rounds, with a review of each and four looks at main submit
 	// this many tasks after the first.
-	const afterFirst = 22
+	const afterFirst = 24
 	for n := range afterFirst {
 		t.Run(fmt.Sprint(n), func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -506,8 +520,9 @@ func TestAStepThatCouldNotBeSubmittedIsSubmittedAgain(t *testing.T) {
 					t.Errorf("there were %d writes, %d fixes, %d reviews, and %d pull requests, want 1, 1, 2, and 1",
 						s.writes.Load(), s.fixes.Load(), s.reviews.Load(), s.opens.Load())
 				}
-				if calls := o.Tasks.Calls("Submit"); calls < afterFirst+1 {
-					t.Errorf("only %d tasks were submitted, so the last cases lose nothing", calls)
+				// The first case repeats nothing but the step that it lost.
+				if calls := o.Tasks.Calls("Submit"); n == 0 && calls != afterFirst+2 {
+					t.Errorf("%d calls submitted tasks, want %d, so that each case loses one", calls, afterFirst+2)
 				}
 			})
 		})
@@ -722,4 +737,95 @@ func check[In, Out proto.Message](t *testing.T, c contract.Contract[In, Out], in
 	}
 	_, err = c.CheckOutput(input, output)
 	return err
+}
+
+func TestOnlyAnOrdinaryChangeTakesAnyAvailableOpinion(t *testing.T) {
+	t.Parallel()
+	for ordinary, want := range map[bool]string{true: review.AvailableOpinion.Name, false: review.SecondOpinion.Name} {
+		o := worktest.Simulated(t, time.Minute)
+		s := &team{good: "d1", ordinary: ordinary}
+		o.Worker("w", s.implementations()...).Start()
+		if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err != nil {
+			t.Fatal(err)
+		}
+		if got := o.Task("change/next/second-opinion").Contract; got != want {
+			t.Errorf("ordinary: %t, and the second opinion is asked for as %s", ordinary, got)
+		}
+	}
+}
+
+// opinionated judges every change, or fails to.
+func opinionated(name string, err error) work.Implementation {
+	return work.Implement(judge.JudgeChange, name, "1", func(_ context.Context, _ *work.Task, in *changev1.JudgeChangeRequest) (work.Result[*changev1.Judgment], error) {
+		if err != nil {
+			return work.Result[*changev1.Judgment]{}, err
+		}
+		return work.Return(&changev1.Judgment{Answer: changev1.Judgment_ANSWER_NO, Reason: strings.Join(in.Reasons, "; ")})
+	})
+}
+
+func TestAModelThatDidNotWriteAChangeSaysWhetherItMayLand(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		s     *team
+		fails error
+		asked bool
+		want  string
+	}{
+		"a model may approve it": {&team{good: "d1", writers: []string{"change/write"}}, nil, true, "change/next/judge"},
+		"the judge fails":        {&team{good: "d1", writers: []string{"change/write"}}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}, true, ""},
+		"only a person may":      {&team{good: "d1"}, nil, false, ""},
+		"a review failed": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
+			return nil, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+		}}, nil, false, ""},
+		"something is blocking it": {&team{good: "d1", writers: []string{"change/write"}, review: func(string) ([]*reviewv1.Finding, error) {
+			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
+		}}, nil, false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := worktest.Simulated(t, time.Minute)
+			// The writer of the team is "fake", so its own judge gets nothing.
+			o.Worker("w", append(test.s.implementations(), opinionated("fake/judge", errors.New("it judges its own work")))...).Start()
+			o.Worker("other", opinionated("other/judge", test.fails)).Start()
+			if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 1})); err != nil {
+				t.Fatal(err)
+			}
+			opened := &changev1.OpenChangeRequest{}
+			if err := o.Task("change/next/open").Input.UnmarshalTo(opened); err != nil {
+				t.Fatal(err)
+			}
+			_, err := o.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "change/next/judge"}))
+			if opened.Judgment != test.want || (err == nil) != test.asked {
+				t.Errorf("the pull request names the judgment %q, want %q, and one was asked for: %t", opened.Judgment, test.want, err == nil)
+			}
+			if test.want != "" {
+				if attempts := o.Task(test.want).Attempts; len(attempts) != 1 || attempts[0].Implementation != "other/judge" {
+					t.Errorf("it was judged by %v", attempts)
+				}
+			}
+		})
+	}
+}
+
+func TestAJudgmentThatCouldNotBeAskedForIsAskedForAgain(t *testing.T) {
+	t.Parallel()
+	for n := range 12 {
+		t.Run(fmt.Sprint(n), func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				s := &team{good: "d1", writers: []string{"change/write"}}
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 1})
+				through := func(_ context.Context, call func() error) error { return call() }
+				o.Tasks.Next("Submit", append(worktest.Times(n, through), worktest.Refused(connect.CodeInvalidArgument))...)
+				o.Worker("w", s.implementations()...).Start()
+				o.Worker("other", opinionated("other/judge", nil)).Start()
+				if got, err := worktest.Await(o, asked); err != nil || s.opens.Load() != 1 {
+					t.Errorf("it ended with %v, %v after %d pull requests", got, err, s.opens.Load())
+				}
+				if state := o.Task("change/next/judge").State; state != taskv1.State_STATE_SUCCEEDED {
+					t.Errorf("the judgment is %v", state)
+				}
+			})
+		})
+	}
 }

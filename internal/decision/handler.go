@@ -1,8 +1,6 @@
 package decision
 
 import (
-	"encoding/base64"
-	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -13,6 +11,7 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/passkey"
 )
 
 const (
@@ -31,11 +30,8 @@ func signatureIn(r *http.Request) (*decisionv1.Signature, error) {
 	if r.PostFormValue("choice") != Yes || r.PostFormValue("signature") == "" {
 		return nil, nil
 	}
-	clientData, clientErr := base64.StdEncoding.DecodeString(r.PostFormValue("client_data"))
-	authenticator, authenticatorErr := base64.StdEncoding.DecodeString(r.PostFormValue("authenticator_data"))
-	signature, signatureErr := base64.StdEncoding.DecodeString(r.PostFormValue("signature"))
-	return &decisionv1.Signature{ClientData: clientData, AuthenticatorData: authenticator, Signature: signature},
-		errors.Join(clientErr, authenticatorErr, signatureErr)
+	s, err := passkey.FromForm(r)
+	return &decisionv1.Signature{ClientData: s.ClientData, AuthenticatorData: s.AuthenticatorData, Signature: s.Signature}, err
 }
 
 // Handler takes what a person responds on a page, and records it as the answer to the

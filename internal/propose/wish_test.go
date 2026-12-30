@@ -49,7 +49,7 @@ func TestAWishStartsOneProposal(t *testing.T) {
 	}
 
 	for range 2 {
-		if status, to, said := send(t, handler, "same-origin", wishForm(key, " A quieter ring,\r\nby night. ")); status != http.StatusSeeOther || to != "/for-you" {
+		if status, to, said := send(t, handler, "same-origin", wishForm(key, " A quieter ring,\r\nby night. ")); status != http.StatusSeeOther || to != "/for-you?sent="+key {
 			t.Fatalf("got %d to %q: %s", status, to, said)
 		}
 	}
@@ -58,7 +58,7 @@ func TestAWishStartsOneProposal(t *testing.T) {
 	}
 	// The same form, sent again to an upgraded server, finds its wish taken.
 	upgraded := propose.WishHandler(server.Tasks, strings.Repeat("f", 40), server.Logs.Logger())
-	if status, to, said := send(t, upgraded, "same-origin", wishForm(key, "A quieter ring,\nby night.")); status != http.StatusSeeOther || to != "/for-you" {
+	if status, to, said := send(t, upgraded, "same-origin", wishForm(key, "A quieter ring,\nby night.")); status != http.StatusSeeOther || to != "/for-you?sent="+key {
 		t.Errorf("after an upgrade, got %d to %q: %s", status, to, said)
 	}
 
@@ -131,7 +131,7 @@ func TestAFailureIsLoggedWithoutTheWish(t *testing.T) {
 	if status != http.StatusServiceUnavailable || !strings.Contains(said, "Reload this page") {
 		t.Errorf("got %d: %s", status, said)
 	}
-	logs.Wait(t, "a wish was not taken", nil)
+	logs.Wait(t, "a request was not taken", nil)
 	if strings.Contains(logs.String(), "private") {
 		t.Errorf("the log has the wish: %s", logs)
 	}

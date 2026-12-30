@@ -3,14 +3,44 @@
 The server also serves web pages, in light colors, which are a client of the public API.
 Whatever glows or moves on them stands for something recorded.
 
-- **The overview** starts with counts, of which those of tasks and money are about the
+**A request** can be written at the top of every page, and Denden makes a
+[proposal](design.md#proposals) from it. The box stays in view with the tabs while the page
+scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
+use, it says that what is written can become public on GitHub, and that sending it lets its
+proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
+that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer
+paste without a word. Once it is taken, For you says so and links to
+where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
+cancelled, also after its proposal was drafted, For you shows it under Failed or cancelled
+requests, with its outcome, as long as it is among the requests that the page reads. Sending needs no script, and going back in the browser
+does not empty the box. With scripts on, a half-written request is kept in the tab's
+session storage, so that it is still there after a reload, on another page, and on coming
+back. A request that was sent and not confirmed is kept with its key, so that sending the same
+text again starts no second proposal. Both are forgotten once a page says that it was taken. A
+browser that refuses storage, or closing the tab, loses them. The page that stops Denden and
+**Who did what** have the box too, but not the script that keeps a text: they neither show nor
+keep what the tab holds. A server that does
+not know which commit it was built from shows no box.
+
+**The first page,** at `/`, is the world, described below, and the name in the header leads
+there. It stays at `/world` too, so that links and bookmarks go on working. Either address may
+name a task, as in `/world?id=…`.
+
+- **The overview,** at `/overview` and under its tab, starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
-  that ended last.
+  that ended last. The knowledge items and the stored views are counted apart, each within
+  a second. A count that fails or takes longer reads *not available*, and the rest of the
+  overview shows as usual.
 - **For you** lists the questions that wait for a person, the oldest first. One with a
   [brief](design.md#decisions) has a page made for a phone: the facts at a glance, a
   picture of the stages, the rest to be opened, links, and the ways to respond, which are its
   options, *Not now*, *Tell me more*, and a text. *Not now* puts it at the end of the list.
+  The page of an unanswered feature proposal says beside the text, also without JavaScript,
+  that development agents can only see GitHub, that a note beside *Yes* goes into every change
+  request, where anyone can read it on the pull request, and to leave out private details. That
+  promises nothing about who can read other replies. Other decisions and signed approvals do not
+  show it.
   With scripts on, a changed page cannot replace a draft. If sending or the
   redirect fails, the answer stays in the form on this tab. Check the decision
   in the new tab offered before trying again.
@@ -20,13 +50,56 @@ Whatever glows or moves on them stands for something recorded.
   once the answer is confirmed, or once the tab sees that the decision no longer waits.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
-  Below the list, a wish can be written and sent, which Denden makes a
-  [proposal](design.md#proposals) from; it needs no script, and what is written can become
-  public on GitHub.
-- **The world** draws the requests of the overview as a map, with as many list calls.
-  Each request is a region, and each task in it a shape that differs for each sign.
+- **The world** draws what is live among the requests of the overview as a map, with as
+  many list calls. A request fades as a whole, and not part by part. While it goes on, all
+  its recorded tasks stay at full strength: those that ended, run, wait, or are blocked.
+  Nothing planned that is not yet submitted is shown. When the request itself has ended, all
+  of it fades together for 60 seconds, by the database's clock, and then it is gone. A wait,
+  an expired lease or a handoff is no end. An end with no recorded time of its own, such as
+  of a request that handed off, takes that of what ended it. One that was cancelled while it
+  waited, or a task that failed for want of budget, takes it from the history, which is read
+  only if the end of the request depends on such a task. A task that never ran ended when it
+  was submitted, or when what it waited for did.
+  Each shown request is a region, and each of its tasks a shape that differs for each sign,
+  with its state in words. A blocked one is hollow. Lines join only what is shown.
+  **At a glance,** one line above the map says how many requests are being worked on, which
+  is that a task of theirs runs, how many wait with nothing running and no question, in how
+  many requests on the map a task failed, and how many questions wait for a person. Only with
+  no such wait, failure or question does it say that all is well. A failure that has left the
+  map is not counted. A reading that is loading, old, or incomplete says that instead, and an
+  incomplete one says why.
+  **Names are words.** A request is named by the title of its change once one is written, else
+  by the first line of its text, cut at a word, else by what its task does. A step of a
+  proposal keeps the title of the step. A task is named by what it does, such as *Writing the
+  change*, and one under a contract that the page does not know by the contract's short name
+  in words. The map and the list of what waits show no task identifiers. The inspector does,
+  and where two names are the same, a screen reader is told them too, also in the label of a
+  line.
+  **What goes on comes first.** Requests that have not ended have the top of the map, and
+  alone decide how large it is drawn. Those that ended stand below, at the smallest size.
+  **What waits for a person** in an open request stands above the map, also when nothing
+  runs: what is asked, and which task of which request asks, the oldest first. Of more than
+  three, the three oldest are shown, with how many more For you has. In the map, a question is larger than any
+  other shape and has a ring around it, so that neither color nor motion is needed to see it.
+  Either one leads to the question on For you. A decision with a brief is shown there by
+  itself, in full and with its ways to respond, at `/for-you?id=…`. A question that is
+  answered at a terminal is found in the list there.
+  A region has room for 40 tasks: questions come first, then what runs, then what waits or
+  is blocked, then the rest, each in the order of submission. The request's name says how
+  many others are left out.
+  A shape that waits for you opens For you, and every other one the inspector.
+  Below the map, a request of which nothing runs says what it waits for: a question, or else
+  a task that does not merely wait for the values of others.
+  The inspector says for a task how the text of its request begins, the first 80 characters,
+  if that request asked for a proposal or for a change.
+  *Nothing running* is said only by a fresh and complete reading with no request that goes
+  on or ended within 60 seconds. Until the script has judged the reading the page says that
+  it is loading, and old facts say that they are old. Only the ten requests that ended last
+  are read, so if the last of those ten that has a time of its finish finished within 60
+  seconds, or none has one, the map says that it may be incomplete. A history that cannot be
+  read leaves the rest of the map, which says that it may be incomplete.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
-  the request's tasks name, in the order in which those tasks were submitted.
+  the request's shown tasks name, in the order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.
   While the page is open, an earlier task may come to name a new version, which then takes the
   place of another.
@@ -36,8 +109,44 @@ Whatever glows or moves on them stands for something recorded.
   readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
   stored or given.
   With less motion, what changed is marked instead. Selecting a shape or line shows its
-  record, and for a question what it holds up. No shape moves while the page is open;
-  *Fit* and reloading arrange the map anew.
+  record, except that the shape of a question leads to For you. The map selects a question by
+  itself when the address names nothing else, and a line or the inspector can lead to one. The
+  inspector then says what it holds up, also what is not on the map. When what is
+  selected leaves the map, the inspector is cleared.
+  The map arranges itself for the room that it has, and fits it without any zoom.
+  **Looking closer** is by touch, and has no buttons. Two fingers zoom around the point between
+  them, as does a wheel with Ctrl or a trackpad's pinch, from the whole map to a size at which
+  one task fills much of it. While the whole map shows, one finger scrolls as on any page; a
+  closer map it moves, as a mouse that drags does, never past its edge. A tap on a request, or
+  its name, goes to it, so that it fills the map and names all its tasks, also those of a
+  crowded map; a request that fills the map already is brought to its middle and not made
+  larger. A tap on a task or a
+  line does what it always does, and a tap on empty space or Escape goes back to the whole map.
+  By keyboard, Enter on the name of a request goes to it. The map glides there, or with less
+  motion is there at once. The browser's own magnification works everywhere outside the map,
+  and by its menu or keys also on it.
+  While the map is closer, its motion goes on, and what is drawn keeps its place and size.
+  A task that arrives takes a free place in its request, and a new request stands below the
+  others, so that a request that grows may reach over its neighbour until the map is whole
+  again. The map goes back to the whole when the request that is looked at ends or leaves,
+  when the window's width changes, when the room grows past what the closer map covers, as
+  it can when the inspector is closed, and after 30 seconds without a touch, a key or a pointer,
+  unless the inspector is open. Where the inspector lies over the map, it is open until it is
+  closed. Where it stands below, it is open once something is selected in the closer map.
+  Each request is a round cluster, in which a task stands
+  near the one that submitted it. The clusters share the width and height that the inspector
+  leaves free. With little work the shapes are large, with more they are smaller. In the most
+  crowded map only tasks that run or wait for a person are named, and the words for the states
+  are not drawn; the inspector has both. If even that is too much, the map grows downwards,
+  never sideways. A cluster too wide to be round takes the map's width, and its outline then
+  has straight sides and round corners.
+  It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
+  does, and when its room changes, such as when a phone is turned or the inspector is closed,
+  and in a crowded map also when which shapes are named changes. A shape stays near where it
+  was where it can, and else moves there smoothly, or at once with less motion. But once the
+  width or height differs by more than a quarter from what the places were made for, each
+  request is arranged anew. The same shapes in the same room stay where they are. Moving is
+  no pulse. Reloading arranges the map anew.
   A task stored a version if its contract permits storing knowledge and its value
   names the version, although it may have found it stored already. A server that does
   not know the task's version of the contract cannot tell, and shows nothing as stored
@@ -50,6 +159,8 @@ Whatever glows or moves on them stands for something recorded.
   on it if nobody does. Each of the ten that ended last says how long it took from its
   submission to its end, and what the attempts of all its tasks cost, in the words of a task's
   page: the money, and for each plan what counts against the cap. Older ones leave both empty.
+  Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it, and
+  between the two is [what improved](#what-improved).
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -80,6 +191,163 @@ Whatever glows or moves on them stands for something recorded.
   light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
+
+## Watching From A Session
+
+A development session can follow the requests of Den from a terminal, and
+[cancel one](#cancelling-from-a-watch) on purpose. `denden watch` only
+reads the [public API](#watching-denden), of the server that the other commands use
+(`DENDEN_SERVER_URL`, or Den). It starts no worker, calls no model, changes nothing on the
+server, and runs no longer than its terminal does.
+
+**Start** it in the foreground, and append its lines to a private log, outside any
+repository:
+
+```sh
+umask 077
+denden watch >> ~/den-watch.log
+```
+
+It looks every 10 seconds. `-every 30s` takes another interval, from 2 seconds to 5 minutes.
+**Stop** it with Ctrl-C. A stopped watch writes no line, so a quiet log does not show that
+one is running.
+
+**Which requests.** A root task counts if its name has a form that the request box gives
+(`wish-…`) or a comment on GitHub (`ask-NUMBER`), or is a step of such a proposal
+(`…-step-N`), which is a request of its own. Anyone can submit under such a name, so it does
+not show who asked.
+
+**Read the log** with `tail -f ~/den-watch.log`. Each line is JSON, with `at`, when this
+machine observed it, and `event`:
+
+- **`request`** is a request seen for the first time, or one whose `state`, `wait` or `task`
+  differs from its last line. `root` is its root task and `state` that task's state. `task`
+  is the task that the line is about, where one is known. An unchanged request has no new line.
+- **`wait`** is the first of these that a task of the request shows. A line without it has
+  a running `task`, has ended, or has no known reason.
+  - `owner`: a person has to decide or answer.
+  - `other_server`: only a server with another version of a contract can go on.
+  - `plan_timer`: a plan wait until a time. Another plan may take the task earlier.
+  - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
+  - `timer`: a postponement until a time.
+  - `queued`: ready, and not yet taken.
+
+  A running task is listed after `owner`: while one runs and no person is asked, the line has
+  its `task` and no `wait`.
+- **A failure** is `"state":"failed"`, with the task that caused it, or else the root. No
+  wait is a failure.
+- **`disconnected`** and **`recovered`**: the server could not be read, and then could again.
+- **`partial`** and **`covered`**: from a `partial` line until the next `covered` or
+  `partial`, the looks leave something out, as its `reasons` say. `open_list_full`: more
+  than 100 root tasks of any kind are unfinished, and only those that changed last are
+  listed. `requests_unread`: more than 20 requests had to be read, or one could not be.
+- **`gap`**: the 50 root tasks that ended last are all others than at the look before, so
+  some may have ended unseen.
+
+**What it can miss.** It compares looks, so it does not see every transition between two of
+them. At its start, of what has ended it sees only what is among those 50 root tasks of any
+kind. That a request has no newer line never means that it is complete.
+
+**Inspect** the task that a line names with `denden task ID`, and `denden questions` for what
+waits for a person. Unlike the log, they show inputs, outcomes and explanations. The lines
+of a watch hold only the fields above: no request text, error, server address, input or
+result.
+
+### Cancelling From A Watch
+
+`denden watch-cancel ROOT STATE CATEGORY` records a deliberate cancellation beside what was
+observed. `ROOT` is the `root` of a line and `STATE` its `state`, quoted if it is
+`"handed off"`. `CATEGORY` is `wrong-scope`, `repeated-failure`, or `no-longer-wanted`. For
+example, watch, inspect, and then cancel:
+
+```sh
+umask 077
+denden watch >> ~/den-watch.log                 # In one terminal.
+tail -n 5 ~/den-watch.log                       # In another.
+denden task ask-12
+denden watch-cancel ask-12 running repeated-failure >> ~/den-watch.log
+```
+
+It reads the root again and refuses, with a `cancel_refused` line that says `why`, a child
+(`not_a_root`), a root whose name is of no form that the watch [shows](#watching-from-a-session)
+(`not_a_request`), a root that is `missing`, `unread` or `ended`, an `unknown_state`, and a
+`changed_state`. Otherwise it writes these lines, and asks Den once to cancel that root and
+everything below it, as `denden cancel` does:
+
+- **`cancel_intent`**, before it asks. If this line cannot be written, it does not ask. `call`
+  is a random ID, which the reason that Den records holds too.
+- **`cancel_reply`**: `reply` is `received`, with the `state` that Den answered, or `unknown`
+  if the answer was lost or was an error.
+- **`cancel_observed`**: the `state` of the root when it is read once more, or `unknown`.
+
+A `cancelled` state has `cancelled_by`. It is `this_call` only if the task's record holds the
+`call`, and else `not_shown`. The command succeeds only with `this_call`. Otherwise it says
+why on standard error. It never tries again, so read the task before you do anything.
+
+**A reread is not a lock.** The task can change or end between the read and the arrival of
+the cancellation. Only an end leaves it as it is. A task whose state has merely changed, such
+as from ready to running, is still cancelled with everything below it, whatever `STATE` said.
+The check is of the state alone, not of what happens below the root. A cancellation whose reply
+was lost may still be on its way, so a
+root that is read as running can be cancelled after. A worker learns of it only when it next
+asks to keep its lease, so work, spending or an effect outside Den may already be under way,
+and is not undone.
+
+It cancels only when somebody runs it: no rule of the watch does. It answers no decision,
+raises no cap, and starts no replacement. It needs no permission of its own, and does not
+limit who may use `denden cancel`.
+
+**The log is yours.** It is a file on this machine. Nothing rotates, expires or uploads it, so
+delete it when you no longer need it. `umask 077` keeps a new file from other users, and does
+not change one that exists. A written line was handed to the system, not forced to disk, so
+a crash of the machine can lose it. A full disk can leave part of a line. Anyone who can write
+the file can change it, so it is no audit record. It holds task IDs, which whoever submitted a
+task chose. Den's history of the task stays the record of what happened.
+
+## How Are We Doing?
+
+The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
+asks whether Denden can develop itself without a session. The answer is *Not measured yet*:
+Denden records no evidence that is tied to a sign of the roadmap, and the page infers no pass
+from releases or ended requests.
+
+- **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
+  project documents, and the page names the source revision and the version. The page keeps
+  no list of goals of its own, calls no model, and fetches nothing from outside Den.
+- **Checked editions.** The latest version is shown only if a
+  [reconciliation](knowledge-sync.md#reconcile-a-change) at its source revision recorded or
+  confirmed it. Otherwise, as after an edit by hand, the section says so and shows nothing
+  of it.
+- **Sections.** *The Goal*, up to its first subsection, *What Stays Firm*, and *Days Without
+  A Session* are shown as plain text. A section that the roadmap lacks is named as missing.
+  Each item of a list and each row of a table is a sign. A measure stays beside its
+  threshold, and other long entries open on a tap.
+- **Failures.** If the documents are not synced, cannot be read within two seconds, or
+  hold a roadmap over 256 KiB, the section says so, and the list of changes is still shown.
+  A version that was read is kept in memory and used again until there is a newer one.
+
+## What Improved
+
+Below the goals, *Changes* lists what Denden wrote for its own project and ended with a pull
+request, by the day in UTC on which Denden landed it, the newest first. Each pull request is
+listed once, under its title if that was read, and links to the page of its request. Open and
+failed requests are in the list of changes only.
+
+- **Landed by Denden,** or **left for a person to land.** Den does not record whether the
+  person did, so such a change has no day.
+- **Coverage.** The day and the title are read only of the ten requests that ended last, with
+  what the list reads for their time and cost. Others stand under *Without a day*. Only
+  requests among the 200 that changed last are read, and work that a session did outside
+  Den's records is missing. Landing on `main` is no verified deployment.
+- **Weekly pace.** Below the days, the last eight weeks, Monday to Sunday in UTC, the newest
+  first, count the same changes: landed by Denden, and left for a person to land. A change
+  with no day of landing counts in the week its request ended, if that is among the ten that
+  ended last. Otherwise it counts in no week, and the page says how many do.
+  - A week is **incomplete** if requests other than those ten may have ended in it.
+  - **Tokens,** input plus output, are what the model attempts of those ten requests used
+    together, of any project, with the number of requests that had such attempts. *At least*
+    means that a count is missing, and *not known* that nothing was counted. A count of zero
+    is taken as missing.
 
 ## Phone Alerts
 
@@ -133,3 +401,10 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 | Date | Seen | Not known |
 | --- | --- | --- |
 | 2026-12-29 | A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, when Den sent the alert and when it arrived, and what opened the page |
+
+## Trouble
+
+The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
+each case with a link to a task that shows it. If Denden could not look lately, it says
+since when. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
+for each case [that you can act on](design.md#noticing-trouble), and a tap leads to this page.

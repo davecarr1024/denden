@@ -118,13 +118,14 @@ func open(tasks taskv1connect.TaskServiceClient, path string) (*httptest.Respons
 func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
 	for path, calls := range map[string]int{
-		"/": 7, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
+		"/overview": 7, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
 		"/world": 4, "/world?id=other": 5, "/changes": 1, "/for-you": 2,
 	} {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
 			want := http.StatusServiceUnavailable
-			if failAt == 0 {
+			// The overview shows the rest without its two counts, its calls 5 and 6.
+			if failAt == 0 || path == "/overview" && (failAt == 5 || failAt == 6) {
 				want = http.StatusOK
 			}
 			if !strings.Contains(answer.Body.String(), " · Den</title>") {
@@ -139,7 +140,7 @@ func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 
 func TestAPageThatCannotBeWrittenIsLogged(t *testing.T) {
 	t.Parallel()
-	answer, logs := open(&flaky{forgets: true}, "/")
+	answer, logs := open(&flaky{forgets: true}, "/overview")
 	if answer.Code != http.StatusInternalServerError {
 		t.Errorf("status = %d, want 500", answer.Code)
 	}
@@ -149,8 +150,8 @@ func TestAPageThatCannotBeWrittenIsLogged(t *testing.T) {
 func TestPagesStayAmongThemselves(t *testing.T) {
 	t.Parallel()
 	for _, path := range []string{
-		"/", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
-		"/static/live.js", "/static/world.js", "/static/world.css", "/static/denden.css",
+		"/overview", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/task?id=open",
+		"/static/live.js", "/static/times.js", "/static/world.js", "/static/world.css", "/static/denden.css",
 	} {
 		answer, _ := open(&flaky{}, path)
 		policy := answer.Header().Get("Content-Security-Policy")
@@ -163,12 +164,12 @@ func TestPagesStayAmongThemselves(t *testing.T) {
 			t.Errorf("%s = %d %v, want 200 and nosniff", path, answer.Code, answer.Header())
 		}
 	}
-	// Only the pages with a form may send one. Their policy does not depend on the method.
-	for path, want := range map[string]string{"/": "form-action 'none'", "/decision?id=open": "form-action 'self'", "/for-you": "form-action 'self'"} {
+	// Every page may send its forms only here. The policy does not depend on the method.
+	for _, path := range []string{"/overview", "/decision?id=open", "/for-you", "/world", "/task?id=open"} {
 		answer := httptest.NewRecorder()
 		pages.Handler(around(&flaky{}), "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodPost, path, nil))
-		if !strings.Contains(answer.Header().Get("Content-Security-Policy"), want) {
-			t.Errorf("%s does not have the policy %s", path, want)
+		if !strings.Contains(answer.Header().Get("Content-Security-Policy"), "form-action 'self';") {
+			t.Errorf("%s does not keep its forms here", path)
 		}
 	}
 	answer := httptest.NewRecorder()
@@ -231,7 +232,7 @@ func TestARequestThatEndsMeanwhileIsShownOnceInOrder(t *testing.T) {
 	for name, last := range map[string]taskv1.State{"after its tree was read": ready, "before": done} {
 		answer, _ := open(changing{
 			unfinished: tasks(ready, "first", "second"), ended: tasks(done, "second", "first", "old"), last: last,
-		}, "/")
+		}, "/overview")
 		before, after, _ := strings.Cut(answer.Body.String(), `<section id="done">`)
 		var order []string
 		for _, part := range strings.Split(after, `data-task="`)[1:] {

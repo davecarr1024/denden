@@ -7,12 +7,13 @@
 <link rel="stylesheet" href="/static/denden.css">
 <link rel="stylesheet" href="/static/world.css">
 <script src="/static/live.js" defer></script>
+<script src="/static/times.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 <script src="/static/world.js" defer></script>
 </head>
 {{/* Keep the lamps off until the script can tell how old the facts are. */}}<body class="old">
 <header>
-<a class="name" href="/" aria-label="Denden overview{{with .Instance}} · {{text .}}{{end}}">
+<a class="name" href="/" aria-label="Denden world{{with .Instance}} · {{text .}}{{end}}">
 <svg viewBox="0 0 36 36" width="36" height="36" aria-hidden="true">
   <rect width="36" height="36" rx="10" fill="currentColor"/>
   <g fill="#fff5df">
@@ -25,14 +26,14 @@
   </g>
 </svg>
 denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
-<nav aria-label="Denden">{{$name := .Name}}{{range tabs}}<a href="{{.Path}}"{{if eq .Name $name}} aria-current="page"{{end}}>{{.Title}}</a>{{end}}</nav>
+{{template "tabs" .Name}}
 <p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p>
 <p id="old" role="status">Not live: this page is not being refreshed.</p>
-</header>
+{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
-{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "for-you"}}{{template "for-you" .Content}}{{else if eq .Name "decision"}}{{template "decision" .Content}}{{else if eq .Name "passkey"}}{{template "passkey"}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
+{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "for-you"}}{{template "for-you" .Content}}{{else if eq .Name "decision"}}{{template "decision" .Content}}{{else if eq .Name "passkey"}}{{template "passkey"}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "trouble"}}{{template "trouble" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>
-{{/* Outside main, which the live script replaces. */}}{{if eq .Name "for-you"}}{{with .Content.Wish}}{{template "wish" .}}{{end}}{{template "alerts"}}{{end}}
+{{/* Outside main, which the live script replaces. */}}{{if eq .Name "for-you"}}{{template "alerts"}}{{end}}
 </body>
 </html>
 {{end}}
@@ -85,3 +86,8 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{end}}</ol></section>
 {{if not .Answer}}<section id="input"><h2>Input</h2><pre>{{text .Input}}</pre></section>{{end}}
 {{end}}
+
+{{define "trouble"}}<h1>What is wrong</h1>
+{{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so this may be out of date.</p>{{end}}
+{{range .Cases}}<p>{{text .Title}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a></p>
+{{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}{{end}}

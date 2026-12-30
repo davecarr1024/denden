@@ -1,0 +1,153 @@
+package develop_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/model"
+	"github.com/davecarr1024/denden/internal/testkit/githubtest"
+	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/work"
+)
+
+// asker asks to see files until a question shows them all, and then answers.
+type asker struct {
+	need      string
+	questions []string
+}
+
+func (*asker) Name() string           { return "scripted" }
+func (*asker) MaxMicrodollars() int64 { return 25 }
+func (a *asker) Ask(_ context.Context, question, _ string) (model.Answer, error) {
+	a.questions = append(a.questions, question)
+	answer := `{"title":"No edit","explanation":"I need the page.","edits":null,"need":` + a.need + `}`
+	if strings.Contains(question, `"docs/page.js":"old script\n"`) {
+		answer = `{"title":"Say more","explanation":"Because.","edits":[{"path":"docs/page.js","contents":"new script\n"}],"need":null}`
+	}
+	return model.Answer{Output: json.RawMessage(answer), Usage: &taskv1.Usage{Microdollars: 25}}, nil
+}
+
+func TestAWriterAsksOnceForTheFilesThatItIsMissing(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n", "docs/page.js": "old script\n", "docs/page.html": "<p>\n"})
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	a := &asker{need: `["docs/page.js","docs/page.html"]`}
+	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+
+	task, patch, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(patch.Diff, "+new script\n") || len(a.questions) != 2 {
+		t.Errorf("after %d questions, patch = %s", len(a.questions), patch.Diff)
+	}
+	if !strings.Contains(a.questions[0], `"may_need":true`) || !strings.Contains(a.questions[1], `"may_need":false`) {
+		t.Errorf("questions = %q", a.questions)
+	}
+	if task.HandedOffTo == "" || task.Attempts[0].Usage.GetMicrodollars() != 25 {
+		t.Errorf("task = %v", task)
+	}
+}
+
+func TestAWriterWaitsWhereWhatItAsksForCannotBeShown(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{
+		"docs/old.md": "old\n", "README.md": "guide\n", "docs/lines.md": strings.Repeat("\n", 300<<10), "docs/huge.md": strings.Repeat("a", 511<<10), "gen/made.go": "package gen\n",
+	})
+	for name, need := range map[string]string{
+		"nothing": `[]`, "a file that is not there": `["docs/none.md"]`, "a file that it has": `["docs/old.md"]`,
+		"generated code": `["gen/made.go"]`, "too much": `["docs/huge.md"]`, "too much as written": `["docs/lines.md"]`,
+		"too many": `["a","b","c","d","e","f","g","h","i"]`, "a guide": `["README.md"]`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := namedRequest(hub.Base)
+			req.Repository.Name = githubtest.Name
+			a := &asker{need: need}
+			reason := waiting(t, develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}, req, 25)
+			if !strings.Contains(reason, "I need the page.") || len(a.questions) != 1 {
+				t.Errorf("after %d questions it waits for %q", len(a.questions), reason)
+			}
+		})
+	}
+}
+
+// A second write is refused where all that may be shown is shown already.
+func TestAWriterWaitsWhereOneMoreFileWouldBeTooMany(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"docs/more.md": "more\n"}
+	var named []string
+	for i := range 32 {
+		name := "docs/" + strconv.Itoa(i) + ".md"
+		files[name], named = "x\n", append(named, name)
+	}
+	hub := githubtest.New(t, files)
+	req := namedRequest(hub.Base)
+	req.Repository.Name, req.Text = githubtest.Name, "Change "+strings.Join(named, " ")
+	a := &asker{need: `["docs/more.md"]`}
+
+	waiting(t, develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}, req, 25)
+}
+
+// An attempt that stopped after it asked for files hands off to what it
+// submitted, without asking a model again.
+func TestAnAttemptThatStartsOverDoesNotAskTwice(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n", "docs/page.js": "old script\n"})
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	a := &asker{need: `["docs/other.js"]`}
+	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+	o := worktest.Simulated(t, 5*time.Second)
+	var stopped atomic.Bool
+	stops := work.Implement(develop.WriteChange, "stops", "v1",
+		func(ctx context.Context, task *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
+			var none work.Result[*changev1.Patch]
+			if len(in.LookAt) > 0 || stopped.Swap(true) {
+				return none, &work.Postponement{Delay: time.Second, WaitingFor: "the writer"}
+			}
+			p := work.NewPlan(ctx, task)
+			work.Step(p, "again", develop.WriteChange, &changev1.WriteChangeRequest{Request: in.Request, LookAt: []string{"docs/page.js"}})
+			return none, errors.Join(errors.New("the worker stopped"), p.Err)
+		})
+	first := o.Worker("first", stops).Start()
+	h, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, "change", develop.WriteChange,
+		&changev1.WriteChangeRequest{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.Until(h.ID, "tried once", func(task *taskv1.Task) bool { return len(task.Attempts) > 0 && task.Attempts[0].EndedAt != nil })
+	first.Stop()
+	first.Wait()
+	// The next attempt cannot look for what was submitted, and tries again.
+	writer := o.Worker("writer", w.Implementations()...)
+	faulty := &worktest.Faulty{TaskServiceClient: o.Tasks}
+	faulty.Next("Get", worktest.Refused(connect.CodeInternal))
+	writer.Tasks = faulty
+	writer.Start()
+
+	patch, err := worktest.Await(o, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Neither the attempt that could not look nor the one that handed off spent
+	// anything.
+	for _, attempt := range o.Task(h.ID).Attempts[1:] {
+		if attempt.Usage == nil || attempt.Usage.Microdollars != 0 {
+			t.Errorf("attempt %d used %v", attempt.Number, attempt.Usage)
+		}
+	}
+	if !strings.Contains(patch.Diff, "+new script\n") || len(a.questions) != 1 {
+		t.Errorf("after %d questions, patch = %s", len(a.questions), patch.Diff)
+	}
+}

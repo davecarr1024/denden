@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,10 +11,10 @@ import (
 
 	"connectrpc.com/connect"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
@@ -29,6 +30,8 @@ type question struct {
 	Statement string
 	// Said is what the person answered, or nothing yet.
 	Said string
+	// Proposal says that a request for a proposal asks this.
+	Proposal bool
 }
 
 // proposal is what came of a request for one.
@@ -46,19 +49,61 @@ type step struct {
 	Sign sign
 }
 
+// undecided is a request for a proposal that has come to no decision.
+type undecided struct {
+	ID string
+	// Start is how its wish begins, or "" if it has none.
+	Start string
+	// Sign says how it ended, if it did.
+	Sign sign
+}
+
+// wishStart is how many characters of what a request asked for a page shows.
+const wishStart = 80
+
+// startOf is how the text of a request for a proposal or a change begins, or ""
+// for any other task.
+func startOf(t *taskv1.Task) string {
+	text := textOf(t)
+	if start := []rune(text); len(start) > wishStart {
+		return string(start[:wishStart]) + "…"
+	}
+	return text
+}
+
+// textOf is the text of a request for a proposal or a change, or "" for any
+// other task.
+func textOf(t *taskv1.Task) string {
+	proposed, change := &proposalv1.ProposeRequest{}, &changev1.DevelopChangeRequest{}
+	input := cmp.Or(t.GetCompleteInput(), t.GetInput())
+	switch {
+	case input.UnmarshalTo(proposed) == nil:
+		return proposed.Wish
+	case input.UnmarshalTo(change) == nil:
+		return change.Request.GetText()
+	}
+	return ""
+}
+
 type forYou struct {
 	Open []question
 	// Others are questions of other kinds, which are answered at a terminal.
 	Others  []*taskv1.Task
-	Pending []*taskv1.Task
-	Decided []proposal
-	// Wish is the key of the form of a wish, or "" if none can be taken.
-	Wish string
+	Pending []undecided
+	// Unprepared are the requests from the box that failed or were cancelled.
+	Unprepared []undecided
+	Decided    []proposal
+	// Sent is the request that was just taken from the box, or "".
+	Sent string
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became
 // of what was decided.
-func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
+func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
+	// One decision that the address names is shown whole, as on its own page.
+	if r.URL.Query().Has("id") {
+		return p.decision(ctx, r)
+	}
 	// In this order, so that a question answered in between is not shown as open and decided.
 	roots, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows})
 	if err != nil {
@@ -69,10 +114,6 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 		return page{}, err
 	}
 	var content forYou
-	// A proposal is about the commit that the server was built from.
-	if build.Commit() != build.Unknown {
-		content.Wish = propose.NewWishKey()
-	}
 	asked := map[string]bool{}
 	for _, t := range waiting.Tasks {
 		asked[task.Root(t.Id)] = true
@@ -86,12 +127,16 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 	for _, t := range roots.Tasks {
 		started[t.Id] = t
 	}
+	// The address can name anything, so only a proposal that is there is said to be taken.
+	if sent := started[r.URL.Query().Get("sent")]; sent.GetContract() == propose.Propose.Name {
+		content.Sent = sent.Id
+	}
 	for _, t := range roots.Tasks {
 		end := &proposalv1.Decided{}
 		switch {
 		case t.Contract != propose.Propose.Name:
 		case !task.Final(t.State) && !asked[t.Id]:
-			content.Pending = append(content.Pending, t)
+			content.Pending = append(content.Pending, undecided{ID: t.Id, Start: startOf(t)})
 		case t.Outcome.GetValue().UnmarshalTo(end) == nil:
 			made := proposal{Request: t.Id, Decided: end}
 			for i, s := range end.Proposal.GetSteps() {
@@ -102,6 +147,8 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 				made.Steps = append(made.Steps, one)
 			}
 			content.Decided = append(content.Decided, made)
+		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id):
+			content.Unprepared = append(content.Unprepared, undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())})
 		}
 	}
 	title := "For you"
@@ -157,8 +204,9 @@ func saidIn(brief *decisionv1.Brief, r *decisionv1.Response) string {
 }
 
 // decision shows one question, and the form that answers it, which internal/decision
-// takes. It gathers nothing: all of it is in the brief. Nothing on it changes by itself,
-// because a page that is replaced loses what was typed.
+// takes. All that it says about the matter is in the brief, and it reads who asked only
+// to say who can read a note. Nothing on it changes by itself, because a page that is
+// replaced loses what was typed.
 func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	found, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: r.URL.Query().Get("id")}))
 	if err != nil {
@@ -167,6 +215,17 @@ func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	q, ok := questionOf(found.Msg.Task)
 	if !ok {
 		return page{}, connect.NewError(connect.CodeNotFound, errors.New("the task asks for no decision"))
+	}
+	// A proposal asks through a task that it submits, at first and in what follows. Only
+	// a form that can take a note needs to know it, so an answer shows without that read.
+	open := q.Task.Human && q.Task.Outcome == nil
+	if owner := task.Owner(q.Task.Id); owner != "" && open && q.Statement == "" {
+		asker, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: owner}))
+		if err != nil {
+			return page{}, err
+		}
+		contract := asker.Msg.Task.GetContract()
+		q.Proposal = contract == propose.Propose.Name || contract == propose.FollowUp.Name
 	}
 	return page{Title: q.Brief.GetTitle(), Name: "decision", Content: q}, nil
 }

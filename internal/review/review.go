@@ -37,6 +37,12 @@ var (
 			Promising(func(in *reviewv1.SecondOpinionRequest, out *reviewv1.Findings) error {
 			return grounded(in.Material, out)
 		})
+	// AvailableOpinion is a second opinion that the provider of the first review may give
+	// while the other's plan is used up.
+	AvailableOpinion = contract.Must[*reviewv1.AvailableOpinionRequest, *reviewv1.Findings]("denden.review.v1.ReviewService.AvailableOpinion").
+				Promising(func(in *reviewv1.AvailableOpinionRequest, out *reviewv1.Findings) error {
+			return grounded(in.Material, out)
+		})
 	Combine = contract.Must[*reviewv1.CombineFindingsRequest, *reviewv1.Findings]("denden.review.v1.ReviewService.CombineFindings").
 		Promising(func(in *reviewv1.CombineFindingsRequest, out *reviewv1.Findings) error {
 			if !proto.Equal(out, both(in)) {
@@ -248,6 +254,16 @@ func Second(m model.Model, plan string) work.Implementation {
 		func(ctx context.Context, t *work.Task, in *reviewv1.SecondOpinionRequest) (work.Result[*reviewv1.Findings], error) {
 			return ask(ctx, t, m, opinion, in.Material)
 		}).Costing(m.MaxMicrodollars()).OnQuota(plan)
+}
+
+// Available returns a way to give a second opinion on an ordinary change, for the
+// scheduler to choose between providers. It is asked as Second is, so nobody who answers
+// learns what another reviewer found.
+func Available(m model.Model, plan string) work.Implementation {
+	return work.Implement(AvailableOpinion, m.Name(), version,
+		func(ctx context.Context, t *work.Task, in *reviewv1.AvailableOpinionRequest) (work.Result[*reviewv1.Findings], error) {
+			return ask(ctx, t, m, opinion, in.Material)
+		}).Costing(m.MaxMicrodollars()).OnQuota(plan).Registered()
 }
 
 // Implementations returns a way to fulfil every contract of a review but the

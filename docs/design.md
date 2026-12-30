@@ -235,6 +235,7 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Blocked | last dependency succeeds | Ready, or Succeeded if a reusable view matches |
 | Blocked | a dependency fails or is cancelled | Failed, naming the cause |
 | Ready | claimed, and any cost reservation fits | Running |
+| Ready | its contract always costs, a claim is refused for its price, and nothing is left of a cap for good (see Money) | Failed |
 | Ready, human | valid answer | Succeeded |
 | Running | valid value | Succeeded |
 | Running | valid handoff | HandedOff, and children it does not need are cancelled |
@@ -320,6 +321,11 @@ view, if there was one.
   reports that it spent more than it reserved, that is counted, because it is
   true. Each attempt reports its total usage once, when it will spend no more.
   Until the attempt ends, its whole reservation still counts.
+  A task that the rest of its cap cannot pay for waits, and says so. Once nothing at all
+  is left, and every attempt that reserved money has ended and reported its cost, it
+  fails as *budget exhausted*, because no paid attempt could ever fit. A task whose
+  contract can be done for nothing, such as a comparison by rules, keeps waiting
+  instead. The server is told which contracts always cost.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
   of those, where the provider says them, what was read from a cache, what was written to
   one, and the reasoning. A part that was not reported is stored as absent, not as zero.
@@ -348,13 +354,16 @@ view, if there was one.
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on
   attempts, so a task can wait like this for as long as it takes.
+- **Outages of Knowledge.** If a drift check cannot reach Knowledge to store its
+  evidence, or the answer comes too late, the task waits 30 seconds and asks
+  again. This too counts towards no limit. Any other error breaks the attempt.
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
 - **Authority.** Only the [publisher](#publishing) has Denden's GitHub
   write credential. A [writer](developing.md) returns a patch. In the
   drift check, model implementations see only the selected material.
-  Whoever can reach the API can also submit a comparison of other text.
+  A [person](#who-may-do-what) can also submit a comparison of other text.
   The comparison prompt can be reconstructed from the task's pinned input
   and implementation version. Keep [access to Den](hosting.md) restricted.
   Denden allows only repositories that are already public.
@@ -374,7 +383,8 @@ view, if there was one.
 Both writers register the same version of `WriteChange` and `FixChange`.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
-Only the scheduler chooses. The two reviews stay separate contracts.
+Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` is
+offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
 
 - The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
   `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
@@ -409,8 +419,9 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
-  verified refusal. A bare 429 or text about a limit alone does not. A plan
-  ceiling or missing material can also make an implementation unavailable.
+  verified refusal. A bare 429 or text about a limit alone does not, but it
+  too holds only that plan, for that task. So do a plan ceiling, a login that
+  is refused, a usage limit that Codex reports, and missing material.
   These delays attach to the plan on its attempt. If the material cannot
   support the work, the same plan cannot repeat that question on this task.
   Older servers see the latest finite retry, so they cannot run a plan early.
@@ -420,8 +431,9 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   An old unclassified wait keeps its deadline. Each attempt keeps its own
   reservation and usage. No new login or paid API is used.
 - A provider still checks its own limits before spending. A checked patch
-  written by Codex still needs the separate Claude review under the
-  [landing rules](#landing-ordinary-changes).
+  written by Codex still needs both reviews under the
+  [landing rules](#landing-ordinary-changes), where
+  [Codex may stand in for Claude](#a-second-opinion-while-a-plan-is-used-up) on an ordinary one.
 
 ## Preparing Material
 
@@ -491,22 +503,41 @@ The following rules let workers and servers come and go.
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
-### The Workers' Secret
+### The Workers' Secrets
 
-The server and its workers share one secret, `DENDEN_WORKER_SECRET`, and neither starts
-without it. A client that does not show it may read, submit root tasks, cancel, answer
-questions, and retire a view. Everything else is a worker's job: claiming, renewing, and
-finishing tasks, reporting usage and readings of plans, submitting child tasks, and writing
-knowledge and views. A call that is added later needs the secret until
-`internal/authority` lists it as open.
+The server has one secret, `DENDEN_WORKER_SECRET`, and does not start without it. **Each kind
+of worker shows one of its own,** which `scripts/den.sh` makes from the server's. So whoever
+takes over one worker can do the work of its kind, and no more:
+
+| Kind | Holds | Fulfils |
+| --- | --- | --- |
+| `writer` | Claude's login | Writing, fixing, second opinions, judgments, in Claude's name |
+| `reviewer` | Codex's login | The same in Codex's name, reviews and their parts, proposals |
+| `publisher` | The key of the GitHub App | Everything on GitHub. It also submits and cancels, for requests from there |
+| `worker` | Nothing | The steps of a change, and the drift check |
+
+- The server looks at the contract and the implementation of each offer, and of the attempt
+  that is renewed, finished, paid for or given children. The name of a provider belongs to one
+  kind, because `LandChange` tells by it that two providers reviewed a change. So does its
+  plan: no other kind offers work on it or says how full it is.
+- A model's attempt can have only a child that asks for the same again, as a writer does that
+  needs more files. What programs ask for is for `LandChange` to check.
+- Reading needs no secret. No secret makes anyone a person, so with one alone nobody answers
+  a question or retires a view.
+- A call that is added later needs the server's own secret until `internal/authority` says
+  otherwise. A new contract is added to the kind that fulfils it, in `internal/app/kinds.go`.
+- Whoever shows the server's secret can do the work of all. That is how development works,
+  where every worker has it, and also Claude as a reviewer or for comparing, which Den does not
+  run. A worker of an earlier version still has it, and may finish.
+- To change them all, remove the file with the server's secret and run `den.sh up`. That also
+  ends the alerts, until each phone turns them on again.
 
 The server also derives from it the key that protects what [alerts](#alerts) store.
 
 This stops a program from doing a worker's job by accident or for convenience, not a
 determined one: whoever may use Docker on the machine can read the secret, and so can
-whoever reads Den's data directory as its owner. The publisher takes requests from GitHub
-with it as well, although root tasks do not need it. The database has no such guard: its
-password is public, but only the containers of one Compose project reach it.
+whoever reads Den's data directory as its owner. The database has a network of its
+own, which only the server and the migration join, so no worker reaches it.
 
 **A model's program cannot find it out.** It gets an environment of its own without the
 secret. It runs as the same user as its worker, whose own environment Linux would let it
@@ -519,6 +550,98 @@ for development.
 
 Old and new workers do not mix here: a server that knows the secret refuses a worker that
 does not, which then does nothing. `den.sh` never runs two versions at once.
+
+### Who May Do What
+
+I asked on 2026-12-30 for discipline about roles and security. So being on Den's network is
+not to be enough to act, each role has the least rights that it needs, and refusal is the
+default.
+
+| Role | How it is known | What it may do |
+| --- | --- | --- |
+| Owner | A person, with the passkey | All of the below, and alone: start again, approve what is left to the owner |
+| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches | Ask, answer, cancel, stop |
+| Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
+| Worker | A secret for its kind | Claim and finish only the tasks of its kind |
+| Reader | Reaches the pages | Read, and stop |
+
+Every act that changes something is recorded with the role and the name. This is the target,
+and the [roadmap](roadmap.md#the-order) has its steps.
+
+**People have an entrance of their own,** the address in `DENDEN_PEOPLE_ADDR`, in a network
+that no worker joins. Its port is published on the server's machine only, where Tailscale's
+proxy passes on what comes from my devices. The proxy names who sent each request, and
+takes away such a name if a device wrote it. So Den believes the name there and nowhere
+else. It needs no sign-in and no passkey for each request.
+
+- A request at the workers' address can read and stop, and do nothing else as a person.
+- A request at the entrance without a name can do no more, where Den has a public name and so
+  a proxy that gives names. The **Stop** page shows what Den knows me as.
+- Denden's command line on the machine names the user who runs it. Whoever has a shell
+  there could write any name.
+- Without the setting, one address serves all, as for development. A server with a public
+  name does not start so, because every worker would be a person there.
+
+**What people did is kept** with the name, the time, and what it was about, and the page
+**Who did what**, at `/acts`, shows the latest. A test alert changes nothing and is left out.
+An act is written down once the server has taken it, so a form that is sent twice can show
+twice. If writing fails, the act holds and the log says so. If the server is killed in
+between, the act holds without a name. The names stay out of the records of tasks, which can
+become public.
+
+## Stopping Den
+
+The owner can stop Den from its **Stop** page, such as on a phone, and start it again
+there. While it is stopped:
+
+- No server hands out work, so no attempt starts, nothing new is spent, and no landing
+  starts. A claim reads this in its own transaction, so a stop and a claim at the same
+  moment cannot both win.
+- A landing that was claimed before the stop asks again just before it moves `main`,
+  and waits for a start. One that is already past that question finishes.
+- Running attempts go on to their end and are settled. A task that waits for a child
+  keeps waiting.
+- Cancelling, answering, submitting, and alerts work as before. Requests from GitHub
+  are taken in and wait.
+
+The stop is stored in the database, so it holds across restarts and upgrades. It uses
+no model, so it works when both plans are used up.
+
+**Whoever reaches Den can stop it,** because a stop must be quick and harms little. Each
+stop is recorded with the time and the name.
+
+**Only the owner starts it again,** as a person whom Den knows and with the passkey of
+`.denden/project.json`. The server carries that file from the commit it was built from. What
+is signed names one stop, by its number and time, so a start that is sent again, or that
+comes after another stop, does nothing. Whoever runs the server can do without the passkey,
+with `scripts/den.sh start-again` on its machine, and the record says so.
+
+## Noticing Trouble
+
+Every minute each server looks at the tasks for states that are wrong. Its
+[Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
+of a case only if its owner can act on it or is losing something: a request from Den's box
+that ended with nothing or is held by its cap, work held by the month's budget, work that no
+worker takes, and a sign-in that no longer works. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
+are used up. They read the 2000 tasks that changed last, and all that are ready.
+
+| A case | When | One for each |
+| --- | --- | --- |
+| A request ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended | Request |
+| The same trouble twice | In the last day, twice for one cause, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
+| Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+
+A cause is the explanation with its numbers, names in quotes, and words with digits or
+slashes left out. The ten minutes are counted for each task from the first look that saw it
+ready, so postponing it again and again does not look like progress, and a gap of less than
+3 minutes does not end them. A case that was gone for 30 minutes is told anew when it comes
+back. If no look has succeeded for 3 minutes, the page says since when, and nothing is told.
+What the very first look finds is listed and not told, so that old failures send no burst of
+alerts.
+
+A case starts no work by itself yet. A server that hangs cannot report itself, so after each
+look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
+is alive. Only the copy that is relied on does.
 
 ## Testing
 
@@ -545,8 +668,10 @@ The pages of Den and what they show have [a document of their own](watching.md).
 keeps them safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
-  of a wish for a [proposal](#proposals), and the buttons for [alerts](#alerts) do. The
-  server takes either form only if a browser says it came from the same origin.
+  of a request for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
+  for [alerts](#alerts) do. The server takes each form only if a browser says it came from
+  the same origin, and from [a person](#who-may-do-what) unless it stops Den. Every page lets
+  its forms be sent only to Den itself.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -565,7 +690,7 @@ The full trial is still open.
 | `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, with the `publicKey` that the browser subscribed with added to it, and stores it; 204. Answers 409 if that is not the present key, and 507 if there is no room |
 | `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
 | `POST /push/test` | Takes the same as unsubscribing, and tries once to send a [test alert](#alerts) to the stored subscription with that endpoint; 204 once the push service accepts it. Answers 410 if that device can no longer be alerted, and 502 if the push service did not accept |
-| `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
+| `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means, or to [Trouble](#noticing-trouble) |
 
 **Only a server with a public name has these routes and sends alerts.** `scripts/den.sh`
 gives Den the name of its proxy in `DENDEN_PUBLIC_NAME`. The copy on which it tries an
@@ -577,8 +702,12 @@ must be an `https` address at exactly `fcm.googleapis.com`, and redirects are no
 The way to a decision is open only to a page of the same origin, or to a window that the
 browser opened itself. Nothing lists the subscriptions, of which there are at most 20.
 Making a key can remove subscriptions, so it takes a `POST`, and a page asks for the key only
-once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
-reaches the server, so an alert gives no authority.
+once a person turns alerts on. Like [answering](#decisions), enrolling is open to every
+[person](#who-may-do-what), so an alert gives no authority.
+
+An alert of [trouble](#noticing-trouble) holds only `{"decision": "<reference>", "trouble":
+"<reference>"}`, both the same. It is stored and sent like the alert of a decision, and its
+reference leads to the Trouble page. A worker from before this takes it for a decision.
 
 The alert of a decision holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
 and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
@@ -623,7 +752,7 @@ the headers of that route to learn which page it is, and focuses a tab that show
 opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
-a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
+a key derived for this purpose from [the workers' secret](#the-workers-secrets). A copy for
 development, whose secret everyone knows, so protects nothing. Logs name no endpoint, key,
 or message, and keep no error of a delivery, only the status of a refusal.
 
@@ -652,8 +781,8 @@ only to read it.
   every 15 minutes, which uses none of the plan.
 - **Claude:** Claude Code says it beside an answer, so it is only as fresh as the
   last one. Denden does not ask for it in any other way, because no documented way
-  without asking a model was found. Version 2.1.358 said it against a made-up
-  server; that Anthropic says it to a token from `claude setup-token` is unproven.
+  without asking a model was found. Anthropic does say it to
+  a token from `claude setup-token`: since 29 December 2026 Den chooses writers by it.
 
 A plan that was never read is *not known*, and so is a window that has reset since
 it was read. Denden stops asking Claude only when the plan refuses, at 100%,
@@ -663,7 +792,8 @@ because that plan is for Denden alone.
 
 [Den](../README.md#den), originally Home, runs apart from development copies.
 Its Compose project, image tags and data directory keep their original names, so that an
-upgrade finds the same data. Its pages show the name in `DENDEN_INSTANCE`, which Compose
+upgrade finds the same data. An upgrade counts only once the server answers at the port on
+this machine by which people come in. Its pages show the name in `DENDEN_INSTANCE`, which Compose
 sets to Den for a copy with a named database volume.
 With Linux and Docker running, Den stays up. Docker's `always` policy brings back the
 database, server and ordinary worker. The optional launcher starts the Linux
@@ -683,7 +813,7 @@ workers finish what they were paid for while Den goes on, for up to 36 minutes. 
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
 
-`den.sh` makes [the workers' secret](#the-workers-secret) by itself and keeps it in Den's data
+`den.sh` makes [the workers' secret](#the-workers-secrets) by itself and keeps it in Den's data
 directory too. It is in no backup. If the file is removed, the next `den.sh up` makes another
 and starts Den again with it. A server that is Den refuses the secret for development, which
 is what an older `den.sh` would give it.
@@ -754,6 +884,8 @@ and hands off to the last.
 `project/davecarr1024/denden/invariants/atomic-workers`. The deployed reviewer
 requires that exact definition, even if the proposed change edits the policy or
 Knowledge has a newer version. A missing or mismatched rule stops the review.
+If Knowledge cannot be reached or answers too late, `ReadInvariant` instead
+waits half a minute and reads again, which uses no attempt.
 
 `FindProjectDefects` takes the place of `FindDefects` in the same model call.
 It asks whether workers still do one bounded operation each and the execution
@@ -786,6 +918,30 @@ If one of them fails, what the other found still counts, and the result says wha
 missing. `denden review` asks for no second opinion.
 
 No known cases yet show what such reviews find or miss.
+
+#### A Second Opinion While A Plan Is Used Up
+
+An ordinary change shall not wait for hours because one plan is used up. So a second review
+by the provider of the first may stand in, and only then:
+
+- **The change is ordinary.** `AssessChange`, a program of the publisher, reads the
+  [standards](#standards-of-approval) at the base before anything is paid for the review. If a
+  rule may approve everything that the change does, `NextStep` asks for an `AvailableOpinion`.
+  Otherwise it asks for a `SecondOpinion`, which waits for the other provider as before.
+- **The other plan is verifiably used up.** The scheduler offers the task to the first plan of
+  its list, which is Claude's. Another plan gets it only after an attempt on this very task
+  that Claude's provider refused for its quota, and only until that attempt may be repeated.
+  A worker that is not there, a login that fails, or an unclear message are no such refusal.
+  The scheduler then writes on the attempt for whom it stood in. A plan that is not on the
+  list gets no such task at all, and Claude never stands in for Codex.
+- **It is a fresh judgment.** Whoever stands in gets the same question and material as the
+  other provider would, and nothing of what the first review found.
+
+`LandChange` believes none of this. It assesses the change again and looks up what the
+scheduler wrote on the attempt. The pull request names both reviews and says which one stood in. With
+`DENDEN_ROUTE_WRITES` off nobody stands in. The writer may be of the same provider too, so such
+a change can land without another provider having seen it. Nothing stands in for the first
+review, which waits for its own provider.
 
 ## Publishing
 
@@ -831,7 +987,8 @@ all of this holds for exactly the opened head:
   and holds the [standards of approval](#standards-of-approval). Everything that the change
   does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
   approved it.
-- **Two providers reviewed it,** and neither found anything blocking. `LandChange` looks
+- **Two providers reviewed it,** or [one stood in](#a-second-opinion-while-a-plan-is-used-up)
+  for the other, and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
   both reviews can use them, so nobody can pick the best ones. The whole work may hold no
   other review of that commit. A finding that the fixer disputed still blocks.
@@ -880,7 +1037,39 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 a rule all the same: they describe what is built and may change with it.
 
 **The rule and the owner are built.** What needs a step in between waits as an open pull
-request, and the reasons name the step and the effect.
+request, and the reasons name the step and the effect. A model's step is on trial.
+
+#### A Model's Opinion On Landing
+
+If a change needs a model or a stronger model, and nothing else is in its way, a model says
+whether it may land: yes, no, or unsure, with a reason. **Nothing lands by that.** The pull
+request shows it, so that it can be compared with what became of the change.
+
+- `AssessChange` names the tasks that wrote the change, if a model may approve it and one
+  provider wrote all of it. Nobody is asked about what two providers wrote, because then
+  neither is independent.
+- `NextStep` asks for a `JudgeChange` once both reviews are in and nothing is blocking. The
+  model gets the request, the difference, what the writer says, what the reviewers found, and
+  why a rule was not enough, and not the whole files. It takes the request as given, so whether
+  something was worth asking for is not its question.
+- **Another provider than the writer's does it.** `Submit` can name ended tasks of the same
+  tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
+  the value of one of them. An attempt that was refused, failed, or handed off made none. The
+  provider is what stands before the slash in the name of an implementation.
+- **The judge is the stronger model.** Claude judges with Opus by default, also where Sonnet writes
+  and reviews. `DENDEN_CLAUDE_JUDGE_MODEL` names another, and one judgment may cost 1 dollar of
+  the plan. Codex has one model here. So one judge serves both steps.
+- The pull request shows a judgment only if it is of the same work, about this very patch, and
+  was kept from the writers of the change. One that its judge handed off is not shown, because
+  whoever took over was kept from nobody.
+- If a review failed or the judge fails, the change goes on without an opinion. If the judge's
+  plan is used up, the request waits as it does for a second opinion.
+
+**Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
+claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
+The pull request does not check which findings and reasons the judge was shown.
+A repair that changes nothing loses the judgment of the head it started from. And a head that
+could not be brought up to a `main` that moved is judged all the same.
 
 #### The Owner's Approval
 
@@ -959,9 +1148,9 @@ that start from it.
 hour, beside the key of the GitHub App and the logins of both providers, and a server or a
 worker is one program. So an ordinary file could hold code that does what no ordinary
 change may. Nothing but the two reviews and the check would see that, and reviewers can be
-wrong together. Whoever reaches Den can ask for a change, which then lands after the same
-reviews and check. The App also could move `main` to any commit that passed the check, if
-its key were stolen.
+wrong together. A [person](#who-may-do-what) can ask for a change, which then lands after
+the same reviews and check. The App also could move `main` to any commit that passed the
+check, if its key were stolen.
 
 **Not yet:** a setting of an organization or of a person. And a change that does not fit
 onto a moved `main` is left to a person, instead of being given to the fixer.
@@ -985,14 +1174,29 @@ Say here, in as many lines as it takes, what to change.
   to build what the lines below it wish for.
 - `/denden status` counts unfinished tasks across Den, children included, at the
   database's time. It takes up to 200, starting with the requests that changed last,
-  and says when the count is partial. The public reply gives fixed labels, counts and times.
+  and says when the count is partial. The public reply gives fixed labels, counts, times and names that Denden made.
   It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
   time includes the earliest plan retry. A plan wait may still permit another
   implementation to take the task.
+  After the counts it lists at most 20 unfinished requests, the tasks without a parent,
+  newest first: the name, how long ago it was submitted, and what it waits for, by the
+  same labels. The label is that of the task of the request that it waits on most directly:
+  running, then waiting for a person, then a plan wait, quota or postponement, which
+  includes a wait for GitHub, then ready, an expired lease, budget, an unavailable contract
+  or another state, then blocked, and last handed off. A name is shown only in a form that
+  Denden makes: `ask-NUMBER`, `wish-` and its 26 characters, or either with `-step-NUMBER`.
+  Every other request is `other`. The answer says how many requests it does not show. When
+  it is partial, that number is a minimum, and a label may miss tasks that were not read.
+  Below them it lists at most 20 requests that ended in the last 24 hours, newest first:
+  the name in the same forms, whether it succeeded, failed or was cancelled, how long ago,
+  and for a failure the fixed name of its reason. No explanation or other text of a task is
+  shown. It reads the history of up to 100 ended requests, those that changed last first,
+  to learn when each ended. If that does not reach back 24 hours, the answer says so, and
+  its number of requests not shown is a minimum.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-Status reads the unfinished tasks directly. The other commands run through the
+Status reads the tasks and their histories directly. The other commands run through the
 [command line](#services). A line of
 three dashes ends the text, so that a signature can follow.
 
@@ -1020,9 +1224,10 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a wish or none. A wish written on *For you* becomes one
-for this project at the commit that the server was built from, with a cap of 2 dollars; a
-server that does not know its commit takes none. Its steps are tasks:
+takes a repository at a commit, and a request or none. A request written at the top of
+[a page](watching.md) becomes one for this project at the commit that the server was built
+from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
+only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
@@ -1032,7 +1237,7 @@ server that does not know its commit takes none. Its steps are tasks:
    dollars. The model reads what an earlier proposal was answered.
 3. **Brief.** A program lays that out for a person, as above.
 4. **Decide,** which a person does.
-5. **Follow up.** Yes or no ends it. A wish to be told more, or a text, goes back to the
+5. **Follow up.** Yes or no ends it. Asking to be told more, or a text, goes back to the
    model with all that was said. Putting it off asks the same again as a new question, which
    comes last in the list. After twelve questions without a decision it ends as not approved.
 
@@ -1053,7 +1258,7 @@ be forgotten.
 
 ### Decisions
 
-`Decide` takes a brief and returns the response: one of its options, putting it off, a wish
+`Decide` takes a brief and returns the response: one of its options, putting it off, asking
 to be told more, or a text of the person's own, which can also go with the others. A
 brief has a title, a summary, facts, a few stages to draw, sections with details to open, and
 links to tasks, knowledge, and web pages. It does not know what is decided, so alerts and
@@ -1072,16 +1277,11 @@ or answer in a person's name. Only the two reviews and the check would see that.
   a page of the same origin sent it. Browsers say so only over https, as on Den, and on
   the machine itself, so the form does not work elsewhere.
 
-**Who may answer: whoever reaches the server,** except for a yes that is left to [the
-owner](#the-owners-approval). No sign-in tells a person from a program.
-For Den that is every device in its Tailscale network, whoever has a shell on its
-machine, and each of its workers, because answering needs no secret. The programs of the
-models are given no way to do it: Claude Code gets only tools for files, and Codex only
-answers. But nothing would stop a worker that is taken over, or a program that breaks out
-of its limits, from saying yes, and the record would not show it. It only says that the
-answer came from a page. Without a signature, a yes therefore must not open more than whoever reaches the server has
-already. It does not: they can ask for the same changes, with a higher cap, without any
-proposal.
+**Who may answer: every [person](#who-may-do-what),** except for a yes that is left to [the
+owner](#the-owners-approval). A worker cannot, even one that is taken over. Any person may
+ask for the same changes, with a higher cap, without a proposal, so a yes without a
+signature opens nothing more. The answer in the task says only that it came from a page. Who
+gave it is in the record of what people did.
 
 ## First Model Provider
 

@@ -36,13 +36,34 @@ var wishKey = regexp.MustCompile(`^wish-[a-z2-7]{26}$`)
 // that a form that is sent twice starts one.
 func NewWishKey() string { return "wish-" + strings.ToLower(rand.Text()[:26]) }
 
+// FromBox reports whether a key has the form of one of the box of a request.
+func FromBox(key string) bool { return wishKey.MatchString(key) }
+
+// BoxTemplate defines "request-box", the form of a wish, for a template that is
+// given its key. The pages and the page that stops Denden both show it.
+//
+// The box takes 1333 characters as a browser counts them. Each is at most 3 bytes,
+// and one of two halves at most 2 for each half, so that what fits is within maxWish.
+const BoxTemplate = `{{define "request-box"}}
+<form id="request" method="post" action="/wish">
+<input type="hidden" name="key" value="{{.}}">
+<div class="write"><textarea name="wish" rows="1" maxlength="1333" required aria-label="Your request" placeholder="Your request"></textarea><button>Send request</button></div>
+<p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars. The box takes 1333 characters: check the end of what you paste.</p>
+</form>
+{{end}}`
+
 // wished reports whether the task of a key asks for a proposal about this wish for this
-// project, at whatever commit.
-func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wish string) bool {
+// project, at whatever commit. A failed lookup leaves that question open.
+func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wish string) (bool, error) {
 	found, err := tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: key}))
+	if err != nil {
+		return false, err
+	}
+	task := found.Msg.Task
 	asked := &proposalv1.ProposeRequest{}
-	return err == nil && found.Msg.Task.GetInput().UnmarshalTo(asked) == nil &&
-		asked.Wish == wish && asked.Repository.GetName() == project.Repository
+	return task.GetContract() == Propose.Name && task.GetContractVersion() == Propose.Version &&
+		task.GetCapMicrodollars() == wishCap && task.GetInput().UnmarshalTo(asked) == nil &&
+		asked.Wish == wish && asked.Repository.GetName() == project.Repository, nil
 }
 
 // WishHandler takes what a person wishes for on a page, and asks for a proposal about
@@ -53,12 +74,12 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// As for a decision: a browser says where a form was, and no page can alter that.
 		if r.Header.Get("Sec-Fetch-Site") != "same-origin" {
-			http.Error(w, "Send a wish from Denden's own page, over https or on its machine.", http.StatusForbidden)
+			http.Error(w, "Send a request from Denden's own page, over https or on its machine.", http.StatusForbidden)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if err := r.ParseForm(); err != nil {
-			http.Error(w, "Denden could not read this. Go back, and try a shorter wish.", http.StatusBadRequest)
+			http.Error(w, "Denden could not read this. Go back, and try a shorter request.", http.StatusBadRequest)
 			return
 		}
 		key := r.PostFormValue("key")
@@ -67,37 +88,40 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 		var refused string
 		switch {
 		case commit == build.Unknown:
-			refused = "Denden takes no wish here, because this server does not know which commit it was built from."
+			refused = "Denden takes no request here, because this server does not know which commit it was built from."
 		case !wishKey.MatchString(key):
-			refused = "This is not a form of Denden's. Load For you again, and send your wish from there."
+			refused = "This is not a form of Denden's. Load a page of Den again, and send your request from there."
 		case wish == "":
-			refused = "The wish is empty. Go back, and write it."
+			refused = "The request is empty. Go back, and write it."
 		case len(wish) > maxWish:
-			refused = fmt.Sprintf("A wish has at most %d bytes. Go back, and shorten it.", maxWish)
+			refused = fmt.Sprintf("A request has at most %d bytes. Go back, and shorten it.", maxWish)
 		}
 		if refused != "" {
 			http.Error(w, refused, http.StatusBadRequest)
 			return
 		}
+		// The page says from this that it was taken. The key has the form checked above.
+		taken := "/for-you?sent=" + key
 		_, err := work.Submit(r.Context(), work.Client{Tasks: tasks, CapMicrodollars: wishCap}, key, Propose,
 			&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish})
 		if err != nil {
 			// Only the code, so that nothing of the wish can get into the log.
 			code := connect.CodeOf(err)
-			log.WarnContext(r.Context(), "a wish was not taken", "key", key, "code", code.String())
-			// The key names another request: another text, or an earlier commit.
+			log.WarnContext(r.Context(), "a request was not taken", "key", key, "code", code.String())
 			if code == connect.CodeFailedPrecondition {
-				// The server was upgraded since the wish was first taken. It was taken.
-				if wished(r.Context(), tasks, key, wish) {
-					http.Redirect(w, r, "/for-you", http.StatusSeeOther)
+				same, readErr := wished(r.Context(), tasks, key, wish)
+				if same {
+					http.Redirect(w, r, taken, http.StatusSeeOther)
 					return
 				}
-				http.Error(w, "This form was sent before. Look under Being prepared for you on For you. For a new wish, load that page again.", http.StatusConflict)
-				return
+				if readErr == nil || connect.CodeOf(readErr) == connect.CodeNotFound {
+					http.Error(w, "This form was sent before. Look under Being prepared for you on For you. For a new request, load a page of Den again.", http.StatusConflict)
+					return
+				}
 			}
-			http.Error(w, "Denden could not confirm that it took your wish. Reload this page to send it again: one form starts one proposal.", http.StatusServiceUnavailable)
+			http.Error(w, "Denden could not confirm that it took your request. Reload this page to send it again: one form starts one proposal.", http.StatusServiceUnavailable)
 			return
 		}
-		http.Redirect(w, r, "/for-you", http.StatusSeeOther)
+		http.Redirect(w, r, taken, http.StatusSeeOther)
 	})
 }

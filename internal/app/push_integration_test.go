@@ -18,7 +18,7 @@ func TestOnlyAServerWithAPublicNameSendsTestAlerts(t *testing.T) {
 	pool := dbtest.New(t)
 	unnamed := servertest.Start(t, dbtest.URL(pool))
 	unnamed.WaitReady()
-	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example"})
+	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example", config.PeopleAddr: "localhost:0"})
 	named.WaitReady()
 
 	for _, sent := range []struct {
@@ -31,12 +31,13 @@ func TestOnlyAServerWithAPublicNameSendsTestAlerts(t *testing.T) {
 		// It has the route, and no such subscription.
 		{server: named, want: http.StatusGone},
 	} {
-		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, sent.server.URL+"/push/test",
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, sent.server.Entrance+"/push/test",
 			strings.NewReader(`{"endpoint":"https://fcm.googleapis.com/fcm/send/nobody"}`))
 		if err != nil {
 			t.Fatal(err)
 		}
-		request.Header.Set("Origin", sent.server.URL)
+		request.Header.Set("Origin", sent.server.Entrance)
+		request.Header.Set("Tailscale-User-Login", "ann")
 		if sent.host != "" {
 			request.Host = sent.host
 		}

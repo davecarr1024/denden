@@ -264,8 +264,10 @@ type Task struct {
 	// Zero if there is none, if there is enough left again, or if the task is not
 	// ready.
 	MonthlyHeldMicrodollars int64 `protobuf:"varint,19,opt,name=monthly_held_microdollars,json=monthlyHeldMicrodollars,proto3" json:"monthly_held_microdollars,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// As in SubmitRequest.
+	Unlike        []string `protobuf:"bytes,20,rep,name=unlike,proto3" json:"unlike,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Task) Reset() {
@@ -429,6 +431,13 @@ func (x *Task) GetMonthlyHeldMicrodollars() int64 {
 		return x.MonthlyHeldMicrodollars
 	}
 	return 0
+}
+
+func (x *Task) GetUnlike() []string {
+	if x != nil {
+		return x.Unlike
+	}
+	return nil
 }
 
 // Binding fills one field of a task's input with the value of a sibling.
@@ -673,7 +682,13 @@ type Attempt struct {
 	PlanRetryAt *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=plan_retry_at,json=planRetryAt,proto3" json:"plan_retry_at,omitempty"`
 	// An ordinary pause all routed offers must observe when the global
 	// not_before also shields an older server from a longer plan wait.
-	PauseUntil    *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=pause_until,json=pauseUntil,proto3" json:"pause_until,omitempty"`
+	PauseUntil *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=pause_until,json=pauseUntil,proto3" json:"pause_until,omitempty"`
+	// The provider refused this attempt because the plan's quota was used up. Only
+	// a confirmed refusal counts, as Postponement.quota_limited says.
+	QuotaLimited bool `protobuf:"varint,20,opt,name=quota_limited,json=quotaLimited,proto3" json:"quota_limited,omitempty"`
+	// The plan that the scheduler gave this attempt in the place of, because it was used
+	// up at that moment. Empty for every other attempt.
+	StandsInFor   string `protobuf:"bytes,21,opt,name=stands_in_for,json=standsInFor,proto3" json:"stands_in_for,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -839,6 +854,20 @@ func (x *Attempt) GetPauseUntil() *timestamppb.Timestamp {
 		return x.PauseUntil
 	}
 	return nil
+}
+
+func (x *Attempt) GetQuotaLimited() bool {
+	if x != nil {
+		return x.QuotaLimited
+	}
+	return false
+}
+
+func (x *Attempt) GetStandsInFor() string {
+	if x != nil {
+		return x.StandsInFor
+	}
+	return ""
 }
 
 // Usage is what an attempt used, as far as its provider said. A token is counted
@@ -1175,8 +1204,14 @@ type SubmitRequest struct {
 	// The version of the contract that the caller was built with. A server that
 	// has another version refuses the request.
 	ContractVersion int32 `protobuf:"varint,7,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The IDs of tasks of the same tree, each with an attempt that made its value. Only
+	// an implementation of another provider than those of these attempts may claim this
+	// task, such as to judge what they made. The provider is what stands before the slash
+	// in an implementation's name. Only claims are checked, not a view that is reused, a
+	// person's answer, or a task that this one is handed off to.
+	Unlike        []string `protobuf:"bytes,8,rep,name=unlike,proto3" json:"unlike,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *SubmitRequest) Reset() {
@@ -1256,6 +1291,13 @@ func (x *SubmitRequest) GetContractVersion() int32 {
 		return x.ContractVersion
 	}
 	return 0
+}
+
+func (x *SubmitRequest) GetUnlike() []string {
+	if x != nil {
+		return x.Unlike
+	}
+	return nil
 }
 
 // OpenQuestionConflict accompanies a failed-precondition response to Submit
@@ -1577,7 +1619,7 @@ var File_denden_task_v1_task_proto protoreflect.FileDescriptor
 
 const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\n" +
-	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x06\n" +
+	"\x19denden/task/v1/task.proto\x12\x0edenden.task.v1\x1a\x19google/protobuf/any.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xdc\x06\n" +
 	"\x04Task\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcontract\x18\x02 \x01(\tR\bcontract\x12)\n" +
@@ -1601,7 +1643,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x10cap_microdollars\x18\x10 \x01(\x03R\x0fcapMicrodollars\x12\x18\n" +
 	"\astalled\x18\x11 \x01(\bR\astalled\x12;\n" +
 	"\x19unaffordable_microdollars\x18\x12 \x01(\x03R\x18unaffordableMicrodollars\x12:\n" +
-	"\x19monthly_held_microdollars\x18\x13 \x01(\x03R\x17monthlyHeldMicrodollars\"3\n" +
+	"\x19monthly_held_microdollars\x18\x13 \x01(\x03R\x17monthlyHeldMicrodollars\x12\x16\n" +
+	"\x06unlike\x18\x14 \x03(\tR\x06unlike\"3\n" +
 	"\aBinding\x12\x14\n" +
 	"\x05field\x18\x01 \x01(\tR\x05field\x12\x12\n" +
 	"\x04from\x18\x02 \x01(\tR\x04from\"t\n" +
@@ -1612,7 +1655,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\aFailure\x12.\n" +
 	"\x06reason\x18\x01 \x01(\x0e2\x16.denden.task.v1.ReasonR\x06reason\x12 \n" +
 	"\vexplanation\x18\x02 \x01(\tR\vexplanation\x12\x14\n" +
-	"\x05cause\x18\x03 \x01(\tR\x05cause\"\xc7\x06\n" +
+	"\x05cause\x18\x03 \x01(\tR\x05cause\"\x90\a\n" +
 	"\aAttempt\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x16\n" +
 	"\x06worker\x18\x02 \x01(\tR\x06worker\x12&\n" +
@@ -1636,7 +1679,9 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x05quota\x18\x11 \x01(\tR\x05quota\x12>\n" +
 	"\rplan_retry_at\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\vplanRetryAt\x12;\n" +
 	"\vpause_until\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"pauseUntil\"\xe0\x02\n" +
+	"pauseUntil\x12#\n" +
+	"\rquota_limited\x18\x14 \x01(\bR\fquotaLimited\x12\"\n" +
+	"\rstands_in_for\x18\x15 \x01(\tR\vstandsInFor\"\xe0\x02\n" +
 	"\x05Usage\x12\"\n" +
 	"\fmicrodollars\x18\x01 \x01(\x03R\fmicrodollars\x12!\n" +
 	"\finput_tokens\x18\x02 \x01(\x03R\vinputTokens\x12#\n" +
@@ -1664,7 +1709,7 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x16implementation_version\x18\x04 \x01(\tR\x15implementationVersion\x12)\n" +
 	"\x10max_microdollars\x18\x05 \x01(\x03R\x0fmaxMicrodollars\x12\x14\n" +
 	"\x05build\x18\x06 \x01(\tR\x05build\x12\x14\n" +
-	"\x05quota\x18\a \x01(\tR\x05quota\"\xa1\x02\n" +
+	"\x05quota\x18\a \x01(\tR\x05quota\"\xb9\x02\n" +
 	"\rSubmitRequest\x12+\n" +
 	"\x05owner\x18\x01 \x01(\v2\x15.denden.task.v1.LeaseR\x05owner\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x1a\n" +
@@ -1672,7 +1717,8 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x05input\x18\x04 \x01(\v2\x14.google.protobuf.AnyR\x05input\x123\n" +
 	"\bbindings\x18\x05 \x03(\v2\x17.denden.task.v1.BindingR\bbindings\x12)\n" +
 	"\x10cap_microdollars\x18\x06 \x01(\x03R\x0fcapMicrodollars\x12)\n" +
-	"\x10contract_version\x18\a \x01(\x05R\x0fcontractVersion\"\x16\n" +
+	"\x10contract_version\x18\a \x01(\x05R\x0fcontractVersion\x12\x16\n" +
+	"\x06unlike\x18\b \x03(\tR\x06unlike\"\x16\n" +
 	"\x14OpenQuestionConflict\":\n" +
 	"\x0eSubmitResponse\x12(\n" +
 	"\x04task\x18\x01 \x01(\v2\x14.denden.task.v1.TaskR\x04task\"\xc6\x02\n" +

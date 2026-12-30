@@ -3,7 +3,6 @@ package approval_test
 import (
 	"encoding/base64"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -91,7 +90,7 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 	floor := map[approval.Step][]string{
 		approval.Owner: {".denden/", "docs/decisions.md", "internal/approval/"},
 		approval.Person: {
-			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js",
+			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
 			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
 			"internal/model/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
@@ -129,6 +128,13 @@ func TestThisProjectsStandards(t *testing.T) {
 	if !valid {
 		t.Fatalf("%s is not valid", approval.File)
 	}
+	if origin, keys := approval.Passkeys(string(text)); origin != s.Owner.Origin || len(keys) == 0 {
+		t.Errorf("the owner's passkeys are %q at %q", keys, origin)
+	}
+	broken := strings.Replace(string(text), `"step": "rule"`, `"step": "nobody"`, 1)
+	if origin, keys := approval.Passkeys(broken); origin != "" || keys != nil {
+		t.Errorf("standards that are not valid name the passkeys %q at %q", keys, origin)
+	}
 	// A name with a slip in it would guard nothing.
 	for _, p := range s.Policies {
 		for _, name := range p.Files {
@@ -137,8 +143,8 @@ func TestThisProjectsStandards(t *testing.T) {
 			}
 		}
 	}
-	// A signature is tried on one document alone, or on none.
-	if len(s.Owner.Files) > 0 && !slices.Equal(s.Owner.Files, []string{"docs/decisions.md"}) {
+	// The trial of a signature is over. Whoever lets one cover files again changes this too.
+	if len(s.Owner.Files) != 0 || s.Signable("docs/decisions.md") {
 		t.Errorf("a signed yes may cover %q", s.Owner.Files)
 	}
 	for name, want := range map[string]approval.Step{

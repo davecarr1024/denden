@@ -82,7 +82,29 @@ const saidSchema = `{
 }`
 
 func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
-	patch, err := w.edit(ctx, t, in.Request, in.Request.GetRepository().GetCommit(), writePrompt, asked(in.Request))
+	// An earlier attempt may have asked for more files and stopped before it
+	// handed off. Asking a model again would be paid again, and other names would
+	// not fit what was submitted.
+	if len(in.LookAt) == 0 {
+		again, found, err := work.Submitted[*changev1.Patch](ctx, t, "again")
+		if err != nil || found {
+			// No model is asked, so what was reserved for this attempt is free.
+			return work.HandOff(again, errors.Join(err, t.ReportUsage(ctx, &taskv1.Usage{})))
+		}
+	}
+	facts := asked(in.Request)
+	if w.Answerer != nil {
+		facts["may_need"] = len(in.LookAt) == 0
+	}
+	patch, err := w.edit(ctx, t, in.Request, in.LookAt, in.Request.GetRepository().GetCommit(), writePrompt, facts)
+	var more *missing
+	if errors.As(err, &more) {
+		// A fresh task, so that no worker loops and the second try is paid from
+		// the same cap, by whichever writer the scheduler then picks.
+		p := work.NewPlan(ctx, t)
+		again := work.Step(p, "again", WriteChange, &changev1.WriteChangeRequest{Request: in.Request, LookAt: more.paths})
+		return work.HandOff(again, p.Err)
+	}
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
@@ -96,7 +118,7 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	if w.Answerer != nil {
 		facts["diff"] = in.Patch.GetDiff()
 	}
-	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, facts)
+	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), nil, in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, facts)
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
@@ -137,9 +159,17 @@ func question(prompt string, facts map[string]any) string {
 	return buf.String()
 }
 
+// missing says which files a writer that sees only some asks to see.
+type missing struct {
+	error
+	paths []string
+}
+
 // edit has the files of the head changed, and returns the whole difference from
-// the base of the request.
-func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, head, prompt string, facts map[string]any) (
+// the base of the request. A writer that cannot look around is shown lookAt too.
+func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.ChangeRequest, lookAt []string,
+	head, prompt string, facts map[string]any,
+) (
 	patch *changev1.Patch, err error,
 ) {
 	if refused := permitted(request.GetMayChange()); refused != nil {
@@ -166,7 +196,7 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	var diff []byte
 	var answer said
 	if w.Answerer != nil {
-		answer, diff, err = w.ask(ctx, t, files, head, request, prompt, facts, generator, rules)
+		answer, diff, err = w.ask(ctx, t, files, head, request, lookAt, prompt, facts, generator, rules)
 	} else {
 		answer, err = model.Edit[said](ctx, t, w.Editor, question(prompt, facts), saidSchema,
 			func(ctx context.Context, prepare func(string) *exec.Cmd) error {
@@ -253,32 +283,50 @@ far as they could be given, for reading only; "tests_left_out" names the others.
 "declared" lists, for other Go files of those packages, the package-level names
 that each declares, so that a new name does not clash with one. It may be
 incomplete, so a name missing from it may still be taken. To change a file of the commit, it must be in "files":
-return its path and its complete new contents. To add a file, return a path that
-the commit does not have, with its contents. Leave out unchanged files. You
-cannot delete or rename files.
+return its path, and either its complete new "contents", or "replace": pieces,
+each with "old", copied from the file so exactly that it is in it just once, and
+"new", which takes its place. They are applied in order. Set the other of the two
+to null. Replace pieces of a long file, so that the answer stays small. To add a
+file, return a path that the commit does not have, with its contents and a null
+"replace". Give each path once and leave out unchanged files. You cannot delete
+or rename files.
 If you cannot do all of what is asked in this way, set edits to null and explain
 what is missing. For a repair, return [] if you have enough information and find
 nothing to fix.
+If "may_need" is true and the only thing in your way is that files which "tree"
+lists are not in "files", set edits to null and name them in "need", at most 8.
+You are then asked once more, with them, so name all that you need to change or
+to read. Otherwise set need to null.
 
 `
 	answerSchema = `{
-  "type":"object","additionalProperties":false,"required":["title","explanation","edits"],
+  "type":"object","additionalProperties":false,"required":["title","explanation","edits","need"],
   "properties":{
     "title":{"type":"string"},"explanation":{"type":"string"},
     "edits":{"type":["array","null"],"items":{
-      "type":"object","additionalProperties":false,"required":["path","contents"],
-      "properties":{"path":{"type":"string"},"contents":{"type":"string"}}
-    }}
+      "type":"object","additionalProperties":false,"required":["path","contents","replace"],
+      "properties":{"path":{"type":"string"},"contents":{"type":["string","null"]},
+        "replace":{"type":["array","null"],"items":{
+          "type":"object","additionalProperties":false,"required":["old","new"],
+          "properties":{"old":{"type":"string"},"new":{"type":"string"}}
+        }}}
+    }},
+    "need":{"type":["array","null"],"items":{"type":"string"}}
   }
 }`
 )
 
+// guideFiles are shown to be read. One can be changed only if the request names it.
+var guideFiles = []string{"AGENTS.md", "README.md", "docs/decisions.md", "docs/design.md", "docs/roadmap.md"}
+
 var fileWord = regexp.MustCompile(`[A-Za-z0-9_./-]+`)
 
 // material selects complete files from the pinned commit: those that the request
-// names, and for a repair all of the incoming patch. It returns them, the list of
+// names, those in lookAt, and for a repair all of the incoming patch. It returns them, the list of
 // all files, and nil if one of these cannot be shown.
-func material(ctx context.Context, files *workspace.Workspace, head string, request *changev1.ChangeRequest, facts map[string]any) (
+func material(ctx context.Context, files *workspace.Workspace, head string, request *changev1.ChangeRequest, lookAt []string,
+	facts map[string]any,
+) (
 	map[string]string, []string, error,
 ) {
 	diff, _ := facts["diff"].(string)
@@ -291,7 +339,7 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 		return found
 	}
 	repaired := workspace.Paths([]byte(diff))
-	names := slices.Concat(repaired, request.GetMayChange())
+	names := slices.Concat(repaired, request.GetMayChange(), lookAt)
 	for _, word := range fileWord.FindAllString(request.GetText(), -1) {
 		names = append(names, strings.TrimSuffix(word, "."))
 	}
@@ -308,7 +356,7 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 	shown := map[string]string{}
 	left := materialLimit
 	selected := len(names)
-	for _, name := range []string{"AGENTS.md", "README.md", "docs/decisions.md", "docs/design.md", "docs/roadmap.md"} {
+	for _, name := range guideFiles {
 		if has(name) && !slices.Contains(names, name) {
 			names = append(names, name)
 		}
@@ -458,10 +506,10 @@ func declarations(content string) string {
 }
 
 func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspace, head string,
-	request *changev1.ChangeRequest, prompt string, facts map[string]any, generator *workspace.Generator, rules workspace.Rules,
+	request *changev1.ChangeRequest, lookAt []string, prompt string, facts map[string]any, generator *workspace.Generator, rules workspace.Rules,
 ) (said, []byte, error) {
 	unavailable := &work.Postponement{Delay: time.Hour, WaitingFor: "an editor with the full repository", Incompatible: true}
-	shown, tree, err := material(ctx, files, head, request, facts)
+	shown, tree, err := material(ctx, files, head, request, lookAt, facts)
 	facts["files"], facts["commit"] = shown, head
 	if shown != nil {
 		w.addTests(ctx, files, head, tree, shown, answerInstructions+prompt, facts)
@@ -478,9 +526,12 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	if err != nil {
 		return said{}, nil, err
 	}
-	answer, edits, err := replacements(raw, shown, tree)
+	answer, edits, need, err := replacements(raw, shown, tree)
 	if err != nil {
 		return said{}, nil, err
+	}
+	if may, _ := facts["may_need"].(bool); may && edits == nil && fits(ctx, files, head, tree, need, shown, len(input)) {
+		return said{}, nil, &missing{error: errors.New("the writer asks for more files"), paths: need}
 	}
 	if _, repair := facts["diff"]; edits == nil || !repair && len(edits) == 0 {
 		// The answer cost something. Keep its usage, and let the editor
@@ -509,6 +560,34 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	return answer, diff, err
 }
 
+// lookLimit is the most files that a writer may ask to see.
+const lookLimit = 8
+
+// fits reports whether a writer may be shown the files that it asks for: a few
+// files of the commit that it does not have yet, which a second question of
+// about the same size still has room for. A guide is not one: asking for it would
+// make it a file that may be changed.
+func fits(ctx context.Context, files *workspace.Workspace, head string, tree, need []string, shown map[string]string, asked int) bool {
+	if len(need) == 0 || len(need) > lookLimit || len(shown)+len(need) > fileLimit {
+		return false
+	}
+	// The tests and the declared names give way to files.
+	left := materialLimit - len(question("", map[string]any{"files": shown})) - min(asked, materialLimit/4)
+	for _, name := range need {
+		_, seen := shown[name]
+		if _, found := slices.BinarySearch(tree, name); !found || seen || strings.HasPrefix(name, "gen/") || slices.Contains(guideFiles, name) {
+			return false
+		}
+		content, ok, err := files.File(ctx, head, name, max(left, 0))
+		if err != nil || !ok {
+			return false
+		}
+		left -= entrySize(name, content)
+	}
+	// The last one may take more as the question writes it than it is long.
+	return left >= 0
+}
+
 // printable replaces what cannot be stored or shown, such as a NUL, with a space.
 func printable(r rune) rune {
 	if unicode.IsControl(r) {
@@ -517,31 +596,54 @@ func printable(r rune) rune {
 	return r
 }
 
+// piece is a part of a file that an answer replaces.
+type piece struct {
+	Old string  `json:"old"`
+	New *string `json:"new"`
+}
+
+// replaced returns a file with its pieces replaced, one after another. It reports
+// false unless each old piece is in what there is then exactly once, which an
+// empty one never is in a file that has any text.
+func replaced(contents string, pieces []piece) (string, bool) {
+	for _, p := range pieces {
+		at := strings.Index(contents, p.Old)
+		// Searched from the next byte, so that overlapping matches count too.
+		if p.Old == "" || at < 0 || strings.Contains(contents[at+1:], p.Old) {
+			return "", false
+		}
+		contents = contents[:at] + *p.New + contents[at+len(p.Old):]
+	}
+	return contents, len(pieces) > 0
+}
+
 // replacements checks the answer independently of the schema. Never quote an
 // answer in an error. A missing or null contents must not empty a file.
-func replacements(raw []byte, shown map[string]string, tree []string) (said, map[string]string, error) {
+func replacements(raw []byte, shown map[string]string, tree []string) (said, map[string]string, []string, error) {
 	var answer struct {
 		said
 		Edits jsontext.Value `json:"edits"`
+		Need  []string       `json:"need"`
 	}
-	bad := &workspace.Refusal{Reason: "the answer is not a list of complete contents of new files and of files shown"}
+	bad := &workspace.Refusal{Reason: "the answer is not a list of new files and of changes to files shown"}
 	if len(raw) > materialLimit || strict.Unmarshal(raw, &answer, strict.RejectUnknownMembers(true)) != nil || answer.Edits == nil ||
 		publish.HoldsSecret(answer.Title) || publish.HoldsSecret(answer.Explanation) ||
 		strings.TrimSpace(answer.Title) == "" || utf8.RuneCountInString(answer.Title) > 72 ||
 		strings.TrimSpace(answer.Explanation) == "" || utf8.RuneCountInString(answer.Explanation) > 4000 {
-		return said{}, nil, bad
+		return said{}, nil, nil, bad
 	}
 	var list []struct {
-		Path     string  `json:"path"`
-		Contents *string `json:"contents"`
+		Path     string   `json:"path"`
+		Contents *string  `json:"contents"`
+		Replace  *[]piece `json:"replace"`
 	}
 	if strict.Unmarshal(answer.Edits, &list, strict.RejectUnknownMembers(true)) != nil {
-		return said{}, nil, bad
+		return said{}, nil, nil, bad
 	}
 	if list == nil {
-		return answer.said, nil, nil
+		return answer.said, nil, answer.Need, nil
 	}
-	edits, unseen := map[string]string{}, ""
+	edits, unseen, unmatched := map[string]string{}, "", ""
 	for _, edit := range list {
 		_, seen := edits[edit.Path]
 		_, ok := shown[edit.Path]
@@ -549,16 +651,37 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		if !ok && exists {
 			unseen = edit.Path
 		}
-		if seen || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(edit.Path) || publish.HoldsSecret(*edit.Contents) {
-			return said{}, nil, bad
+		if seen || (edit.Contents == nil) == (edit.Replace == nil) || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(edit.Path) {
+			return said{}, nil, nil, bad
 		}
-		edits[edit.Path] = *edit.Contents
+		var contents string
+		if edit.Contents != nil {
+			contents = *edit.Contents
+		} else {
+			// A missing text would delete the piece without saying so.
+			if slices.ContainsFunc(*edit.Replace, func(p piece) bool { return p.New == nil }) {
+				return said{}, nil, nil, bad
+			}
+			var matched bool
+			if contents, matched = replaced(shown[edit.Path], *edit.Replace); !matched {
+				unmatched = edit.Path
+			}
+		}
+		if publish.HoldsSecret(contents) {
+			return said{}, nil, nil, bad
+		}
+		edits[edit.Path] = contents
 	}
 	// Changing a file that it was not shown would lose what is in it. An editor
 	// that has the repository can do it, so this counts as missing material.
 	if unseen != "" {
 		// What it said is about its change, which is not used.
-		return said{Explanation: "it would have changed " + unseen + ", which it was not given to change"}, nil, nil
+		return said{Explanation: "it would have changed " + unseen + ", which it was not given to change"}, nil, nil, nil
 	}
-	return answer.said, edits, nil
+	// A piece that is not in the file, or is in it twice, leaves open what was
+	// meant. Nothing is guessed.
+	if unmatched != "" {
+		return said{Explanation: "a piece to replace in " + unmatched + " is not in it exactly once"}, nil, nil, nil
+	}
+	return answer.said, edits, nil, nil
 }

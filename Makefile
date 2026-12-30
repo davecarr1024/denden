@@ -23,7 +23,7 @@ generate: ## Regenerate code from the API definitions
 
 up: ## Start Denden locally and show its address
 	docker compose up --build --detach --wait
-	@docker compose port server 8080
+	@docker compose port server 8081
 
 down: ## Stop the local Denden, keeping its data
 	docker compose --profile claude --profile publish down

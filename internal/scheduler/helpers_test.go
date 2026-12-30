@@ -49,7 +49,7 @@ func serve(t *testing.T, pool *pgxpool.Pool, lease time.Duration) server {
 	logs := &servertest.Logs{}
 	return server{
 		Service: scheduler.NewService(pool, logs.Logger(), scheduler.Options{
-			Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(contract string) bool { return contract == review },
+			Lease: lease, MonthlyBudget: math.MaxInt64, Paid: []string{study}, Human: func(contract string) bool { return contract == review },
 		}),
 		t: t, pool: pool, logs: logs,
 	}
