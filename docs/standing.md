@@ -31,6 +31,9 @@ on each day with work. A decision of mine counts as kept only once it is in this
   as [the rules for delivery](../AGENTS.md#delivery) say, and never with GitHub's button.
 - **Every change gets an independent reading of its last version** before it lands, also when
   several are combined.
+- **How that session lands:** it merges the approved heads on a branch of its own, has Codex read
+  exactly that commit, and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
+  built or run. If one of several fails GitHub's check, it is left out and the rest land.
 - **Den takes over `main` by itself,** at most every 30 minutes. A release that raises the version
   of a contract needs Den without open work, or Den refuses it and goes on with the old version.
   The same commit is tried again after an hour, a new one after half an hour.
@@ -44,11 +47,11 @@ The numbers are those of [the order](roadmap.md#the-order).
 
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
-| 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment). #218: only I can start Den again | After the trial, and my word on it, a model's yes lands pages and documents. That change is written and waits. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
+| 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is written and waits. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
 | 2. My five requests | The live world without a zoom, that opens what it shows; how Denden is doing; the box on every page; the title that stays | Plain words in the world (`ask-8223667349`) | In this order: the world as [first page](#requests-that-are-ready), [zoom and tap](#requests-that-are-ready), a record of who helped with each change, the board of the way to being bootstrapped, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
 | 2. After them | | | Say *I do not know*. Refuse a cap that cannot pay for its reviews. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | #215 closes gaps in both | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
-| 3. My stop | Stop and Start | #218 | The exercise with both plans used up |
+| 3. My stop | Stop, and a Start that only I can give | | The exercise with both plans used up |
 | 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside | I set up the watcher and give its address to the server | Small repairs of the rules. Then an alert starts a request that finds the cause |
 | 5. Updates | | A release that needs an empty Den waits by itself | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
@@ -58,7 +61,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 
 | Where | What it is |
 | --- | --- |
-| #215, #217, #218, #219 | In review, and about to land |
+| #215 | In review, and about to land |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | `claude/project-thread-dvjfaz` | The planner, for row 6. Written before #148, compiles, five of its tests failed, no review |
 | #8 | Mockups of the world, for reference. Never lands |
@@ -68,8 +71,8 @@ The numbers are those of [the order](roadmap.md#the-order).
 
 ## What Waits For Me
 
-- **For the watcher outside:** setting its address on the server, once Den runs #209.
-  [How](hosting.md#hear-when-den-is-silent)
+- **For the watcher outside:** setting its address on the server. Den runs #209 since
+  14:47 UTC on 30 December. [How](hosting.md#hear-when-den-is-silent)
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
 - **Two suggestions** that are not built until I say yes: the sessions leave the last fifth of
   Claude's plan to Denden, and an alert comes when a plan is on its way to run out.
@@ -131,6 +134,20 @@ No new dependency, no call to the server, and no write. Prefer little code: one 
 ```
 
 </details>
+
+## Findings Put Off
+
+None of them blocks anything. Each goes into the next change that touches its place:
+
+- `denden watch`: beyond 20 open requests the rest never gets a turn, its memory grows with each
+  request, its help lost a space, and it picks the task that explains a request by another rule than
+  `/denden status`.
+- `den.sh heartbeat` accepts an address with a bad port.
+- The second question of a writer: the version of the contract of the task that it finds again is not
+  checked, and the room for that question is an estimate. A guide is kept read-only when a writer asks
+  for it, and not when a task names it, and the prompt does not say that guides cannot be asked for.
+- The page of an open proposal is not shown if the task that asks cannot be read.
+- #200 and #201 were too large together for one review by Codex, so only their parts were read.
 
 ## Sketch Of The Planner
 
