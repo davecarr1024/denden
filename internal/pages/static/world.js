@@ -207,9 +207,17 @@ function room(viewport) {
     height: Math.max(least, viewport.clientHeight - 96)};
 }
 
-// A finished shape fades as it nears the end of its minute.
+// A request that has ended fades, all of it together, as it nears the end of its
+// minute. Its outline and lines are drawn apart from it.
 function fade(node) {
-  node.style.setProperty("--fade", 1 - .7 * node.dataset.age / 60);
+  const left = 1 - .7 * node.dataset.age / 60;
+  node.style.setProperty("--fade", left);
+  if (!node.classList.contains("region")) return;
+  for (const drawn of node.parentElement.querySelectorAll("[data-of]")) {
+    if (drawn.dataset.of !== node.dataset.root) continue;
+    drawn.classList.add("fading");
+    drawn.style.setProperty("--fade", left);
+  }
 }
 
 // Places new requests. Those that have ended come after those that have not.
@@ -286,7 +294,7 @@ function arrange(canvas) {
         x: column * size.width + size.width / 2, y: row * size.height + size.center});
       point.node.style.left = point.x + "px";
       point.node.style.top = point.y + "px";
-      point.node.querySelector(".shape b").textContent = symbols[point.look];
+      point.node.querySelector(".shape b").textContent = point.node.dataset.blocked ? "‖" : symbols[point.look];
       if (point.age !== undefined) fade(point.node);
       point.node.classList.add("placed");
       points.set(point.task, point);
@@ -294,6 +302,7 @@ function arrange(canvas) {
     const held = [...owners.values()].filter(cell => cell.root === root);
     const path = svg("path", {d: outline(held, size.width, size.height)});
     if (ended) path.classList.add("ended");
+    path.dataset.of = root;
     outlines.append(path);
     // The name stands at the top left of the request. One that says what is left
     // out goes down to the first row with room for that, if there is one, so that
@@ -305,7 +314,7 @@ function arrange(canvas) {
     };
     const down = [...held].sort((a, b) => a.row - b.row || a.column - b.column);
     const name = region.querySelector("h2");
-    const first = (name.querySelector(".left-out") && down.find(cell => span(cell) >= 3)) || down[0];
+    const first = (name.querySelector(".left-out, .more") && down.find(cell => span(cell) >= 3)) || down[0];
     const wide = span(first);
     name.style.left = first.column * size.width + 12 + "px";
     name.style.top = first.row * size.height + 4 + "px";
@@ -596,6 +605,7 @@ function draw(live) {
     const label = from.name + " " + relations[kind] + " " + to.name;
     const group = svg("a", {href: fragment(id), "aria-label": label});
     group.classList.add(kind);
+    group.dataset.of = to.root;
     // A line into work that waits is dim.
     if (to.look === "dim" || to.look === "asks") group.classList.add("waiting");
     // A task that takes a value from a sibling is joined to its family by that
@@ -664,6 +674,7 @@ function draw(live) {
     pressable(point.node.querySelector("a"), point.task);
   }
   previous = facts;
+  canvas.querySelectorAll(".region[data-age]").forEach(fade);
 
   const hash = unfragment(location.hash);
   const named = links.has(hash) || !!points.get(hash)?.item;
@@ -710,7 +721,7 @@ document.addEventListener("pagereplace", () => {
 document.addEventListener("pagechange", () => draw(!document.body.classList.contains("old")));
 document.addEventListener("stale", still);
 // A reading in which only ages changed leaves the map as it is laid out.
-document.addEventListener("aged", () => document.querySelectorAll(".point[data-age]").forEach(fade));
+document.addEventListener("aged", () => document.querySelectorAll("[data-age]").forEach(fade));
 reduced.addEventListener("change", still);
 document.addEventListener("click", event => {
   const control = event.target.closest?.("[data-zoom], [data-panel]");

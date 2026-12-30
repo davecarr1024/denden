@@ -1,6 +1,7 @@
 package pages
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strconv"
@@ -12,25 +13,64 @@ import (
 	"github.com/davecarr1024/denden/internal/task"
 )
 
-// liveFor is how long a finished task stays on the map.
+// liveFor is how long a request stays on the map after it ended.
 const liveFor = time.Minute
 
-// keepLive decides which tasks the map shows: those at work, those that wait for
-// a person, and those that finished less than liveFor before they were read, by
-// the database's clock.
+// mostTasks is how many tasks the map draws in each request, so that one with
+// very many does not crowd out the rest.
+const mostTasks = 40
+
+// keepLive decides which tasks the map shows. A request is shown whole while it
+// goes on, and for less than liveFor after it ended, by the database's clock,
+// with one age for all of it. Of a request with more than mostTasks, those that
+// wait for a person or run come first, and the rest in the order of submission.
 func (r *request) keepLive() {
-	ends := r.ends()
-	for _, n := range r.All {
-		switch {
-		case n.Sign.Look == "lit" || n.Sign.Look == "asks":
-			n.Visible = true
-		case task.Final(n.State):
-			at := ends(n.Id)
-			if age := r.ReadAt.Sub(at); !at.IsZero() && age < liveFor {
-				n.Visible, n.Age = true, strconv.Itoa(int(max(age, 0)/time.Second))
-			}
+	if r.Ended {
+		at := r.ends()(r.ID)
+		age := r.ReadAt.Sub(at)
+		if at.IsZero() || age >= liveFor {
+			return
 		}
-		r.Live = r.Live || n.Visible
+		r.Age = strconv.Itoa(int(max(age, 0) / time.Second))
+	}
+	first := slices.Clone(r.All)
+	slices.SortStableFunc(first, func(a, b *node) int { return cmp.Compare(urgency(a), urgency(b)) })
+	drawn := min(len(first), mostTasks)
+	for _, n := range first[:drawn] {
+		n.Visible, n.Age = true, r.Age
+	}
+	r.LeftOutTasks = len(first) - drawn
+	r.Live = drawn > 0
+	r.findAwaited()
+}
+
+// urgency orders tasks by how much they need to be seen.
+func urgency(n *node) int {
+	switch n.Sign.Look {
+	case "asks":
+		return 0
+	case "lit":
+		return 1
+	}
+	return 2
+}
+
+// findAwaited finds what a request that goes on waits for if nothing of it runs:
+// a question, or else a task that waits for more than the values of others that
+// are not done.
+func (r *request) findAwaited() {
+	if r.Ended || r.Running > 0 {
+		return
+	}
+	var awaited []*node
+	for _, n := range r.All {
+		if n.Sign.Look == "asks" || n.Sign.Look == "dim" && !n.Behind {
+			awaited = append(awaited, n)
+		}
+	}
+	slices.SortStableFunc(awaited, func(a, b *node) int { return cmp.Compare(urgency(a), urgency(b)) })
+	if len(awaited) > 0 {
+		r.Awaited, r.AlsoAwaited = awaited[0], len(awaited)-1
 	}
 }
 
@@ -39,49 +79,42 @@ func outOfBudget(n *node) bool {
 	return n.State == taskv1.State_STATE_FAILED && n.Outcome.GetFailure().GetReason() == taskv1.Reason_REASON_BUDGET_EXHAUSTED
 }
 
-// timeFailures finds when the tasks of a request that failed for want of budget
-// did so. One that is given up because its cap is used up has no attempt that
-// ended then, so only the history says. It is read only if there is such a task.
-// It returns false if the history was needed and could not be read.
-func (p pages) timeFailures(ctx context.Context, r *request) bool {
-	failed := map[string]*node{}
-	for _, n := range r.All {
-		if outOfBudget(n) {
-			failed[n.Id] = n
-		}
-	}
-	if len(failed) == 0 {
+// timeEnds finds in the history what the tasks of an ended request do not say
+// about when it ended: when those that failed for want of budget did, and when a
+// request was cancelled while it waited. One that is given up because its cap is
+// used up has no attempt that ended then. The history is read only for such a
+// request. It returns false if it was needed and could not be read.
+func (p pages) timeEnds(ctx context.Context, r *request) bool {
+	if !r.Ended || !slices.ContainsFunc(r.All, outOfBudget) &&
+		(r.Root.State != taskv1.State_STATE_CANCELLED || !r.ends()(r.ID).IsZero()) {
 		return true
+	}
+	untimed := map[string]*node{}
+	for _, n := range r.All {
+		if outOfBudget(n) || n.State == taskv1.State_STATE_CANCELLED {
+			untimed[n.Id] = n
+		}
 	}
 	changes, read := p.transitions(ctx, r.ID)
 	for _, change := range changes {
-		if n := failed[change.Task]; n != nil && change.To == taskv1.State_STATE_FAILED {
-			n.FailedAt = change.At.AsTime()
+		if n := untimed[change.Task]; n != nil && change.To == n.State {
+			n.RecordedAt = change.At.AsTime()
 		}
 	}
 	return read
 }
 
 // fallsShort says whether a request that ended within liveFor may be missing from
-// a full list of those that ended last, and whether what it took to tell could be
-// read. Those not in the list changed before any that is, so the last one that
-// has a time of its finish says how far back the list reaches. One cancelled
-// while it waited has none. If that is so of all of them, the history of the last
-// says when it was cancelled.
-func (p pages) fallsShort(ctx context.Context, done []request) (short, read bool) {
+// a full list of those that ended last. Those not in the list changed before any
+// that is, so the last one that has a time of its finish says how far back the
+// list reaches. If none has one, it may be missing.
+func fallsShort(done []request) bool {
 	for _, r := range slices.Backward(done) {
 		if at := r.ends()(r.ID); !at.IsZero() {
-			return r.ReadAt.Sub(at) < liveFor, true
+			return r.ReadAt.Sub(at) < liveFor
 		}
 	}
-	last := done[len(done)-1]
-	changes, read := p.transitions(ctx, last.ID)
-	for _, change := range slices.Backward(changes) {
-		if change.Task == last.ID {
-			return last.ReadAt.Sub(change.At.AsTime()) < liveFor, true
-		}
-	}
-	return true, read
+	return true
 }
 
 // transitions reads the history of a request for the map, which still shows the
@@ -118,13 +151,14 @@ func (r *request) ends() func(id string) time.Time {
 		switch {
 		case n.State == taskv1.State_STATE_CANCELLED:
 			// One that was cancelled while it waited has no time of its own, and
-			// earlier attempts did not end it.
+			// earlier attempts did not end it. Zero if the history did not say.
+			at = n.RecordedAt
 			if last.GetState() == taskv1.AttemptState_ATTEMPT_STATE_CANCELLED && last.EndedAt != nil {
 				at = last.EndedAt.AsTime()
 			}
 		case outOfBudget(n):
 			// Zero if the history did not say. Its attempts did not end it.
-			at = n.FailedAt
+			at = n.RecordedAt
 		case n.HandedOffTo != "":
 			at = end(n.HandedOffTo)
 		case last != nil:
