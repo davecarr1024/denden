@@ -76,6 +76,11 @@ type Pull struct {
 	Draft  bool   `json:"draft"`
 	Head   struct {
 		SHA string `json:"sha"`
+		// Repo is where its commits are. That is another one if somebody without rights
+		// here proposes it, and none if that was deleted.
+		Repo struct {
+			Name string `json:"full_name"`
+		} `json:"repo"`
 	} `json:"head"`
 	// Base is the branch that it proposes to change, and where that was when the pull
 	// request was last open.

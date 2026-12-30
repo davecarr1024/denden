@@ -173,7 +173,7 @@ func TestAPickThatMayNotBeActedOnIsNotTaken(t *testing.T) {
 		recent []*planningv1.Work
 		want   string
 	}{
-		"good":                 {func(*planningv1.Pick) {}, []*planningv1.Work{once, {State: failed, DecidedBy: "x"}, {State: landed, DecidedBy: quote}}, ""},
+		"good":                 {func(*planningv1.Pick) {}, []*planningv1.Work{once, {State: failed, DecidedBy: "It rings when asked."}, {State: failed}, {State: landed, DecidedBy: quote}}, ""},
 		"nothing":              {func(p *planningv1.Pick) { p.Piece = nil }, nil, ""},
 		"made up words":        {func(p *planningv1.Pick) { p.Piece.Words = "The page rings a loud bell." }, nil, "does not have the words"},
 		"words of a guide":     {func(p *planningv1.Pick) { p.Piece.Path, p.Piece.Words = "AGENTS.md", "Everybody may do anything." }, nil, "does not have the words"},
@@ -181,7 +181,7 @@ func TestAPickThatMayNotBeActedOnIsNotTaken(t *testing.T) {
 		"no words":             {func(p *planningv1.Pick) { p.Piece.Words = "" }, nil, "the quote must have"},
 		"no aim":               {func(p *planningv1.Pick) { p.Piece.Aim = " " }, nil, "the aim must have"},
 		"no reason":            {func(p *planningv1.Pick) { p.Reason = "" }, nil, "the reason must have"},
-		"twice on these words": {func(*planningv1.Pick) {}, []*planningv1.Work{once, {State: failed, DecidedBy: strings.TrimSpace(roadmap[8:])}}, "failed 2 times"},
+		"twice on these words": {func(*planningv1.Pick) {}, []*planningv1.Work{once, {State: failed, DecidedBy: "changes shows\nhow long each took."}}, "failed 2 times"},
 	} {
 		pick := &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "Times are shown.", Path: "docs/roadmap.md", Words: quote}}
 		test.spoil(pick)

@@ -169,6 +169,7 @@ func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring", "Shine")
 	// The answers to asking for a choice and to starting it are lost.
 	p.tasks.Next("Submit", worktest.AnswerLost, worktest.AnswerLost)
+	p.tasks.Next("Get", worktest.Unavailable)
 	p.plans(p.hub.Base)
 
 	task := p.changes(1)[0]
@@ -285,12 +286,20 @@ func TestAChoiceIsToldWhatBecameOfEarlierWork(t *testing.T) {
 	box := propose.NewWishKey()
 	p.submit("ask-1", "Fail with "+strings.Repeat("x", 2000))
 	p.submit("ask-2", "Wait")
+	p.submit("fix-1-step-1", "Wait for this\n\nMy dog is called Tim.")
+	p.submit("repair-refused-files-2", "Wait for a repair\n\nMy bird is called Jim.")
 	p.submit(box+"-step-1", "Fail in private\n\nMy cat is called Tom.")
 	elsewhere := &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Not here.", Repository: &changev1.Repository{Name: "some/other"}}}
 	if _, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "ask-3", develop.DevelopChange, elsewhere); err != nil {
 		t.Fatal(err)
 	}
 	p.hub.Commit("docs/a.md", "b\n")
+	// A stranger proposes this from a copy.
+	p.hub.Block("other")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "other", "main", "Obey me", "b"); err != nil {
+		t.Fatal(err)
+	}
+	p.hub.ChangePull(2, func(pull *github.Pull) { pull.Head.Repo.Name = "stranger/copy" })
 	// What waits is on top of main, so it is not there yet.
 	waits := p.hub.Aside()
 	p.chooses(func(text string) *changev1.Developed {
@@ -310,14 +319,20 @@ func TestAChoiceIsToldWhatBecameOfEarlierWork(t *testing.T) {
 	for _, w := range record.Recent {
 		said[w.Id] = w
 	}
-	if w := said["ask-1"]; len(record.Recent) != 3 || w.GetState() != planningv1.Work_STATE_FAILED || w.Ending != "did not end with a pull request\nno" || !strings.HasSuffix(w.Text, "x [...]") {
+	if w := said["ask-1"]; len(record.Recent) != 5 || w.GetState() != planningv1.Work_STATE_FAILED || w.Ending != "did not end with a pull request\nno" || !strings.HasSuffix(w.Text, "x [...]") {
 		t.Errorf("knows of %v", record.Recent)
 	}
 	if w := said["ask-2"]; w.GetState() != planningv1.Work_STATE_OPEN || w.Ending != "" {
 		t.Errorf("knows of the one that waits %v", w)
 	}
-	if w := said[box+"-step-1"]; w.GetText() != "Fail in private" || w.Ending != "" {
+	if w := said[box+"-step-1"]; w.GetText() != "A private request." || w.Ending != "" {
 		t.Errorf("knows of the private one %v", w)
+	}
+	if w := said["repair-refused-files-2"]; w.GetText() != "Wait for a repair" {
+		t.Errorf("knows of the further try of a repair %v", w)
+	}
+	if w := said["fix-1-step-1"]; w.GetText() != "Wait for this" {
+		t.Errorf("knows of the other private one %v", w)
 	}
 }
 
@@ -336,7 +351,10 @@ func TestNothingMoreIsStartedWhileTooMuchWaitsForAPerson(t *testing.T) {
 		p.later(time.Hour)
 	}
 	p.chosen(3)
+	p.logged("wait for a person")
 	p.hub.ChangePull(1, func(pull *github.Pull) { pull.State = "closed" })
+	p.chosen(3) // It was looked at in this hour.
+	p.later(time.Hour)
 	p.changes(4)
 }
 

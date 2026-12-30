@@ -79,7 +79,9 @@ func allowed(in *planningv1.PickNextRequest, out *planningv1.Pick) error {
 	}
 	failed := 0
 	for _, w := range in.Record.GetRecent() {
-		if w.State == planningv1.Work_STATE_FAILED && line(w.DecidedBy) == words {
+		before := line(w.DecidedBy)
+		// A longer or shorter quote from the same place is the same.
+		if w.State == planningv1.Work_STATE_FAILED && before != "" && (strings.Contains(before, words) || strings.Contains(words, before)) {
 			failed++
 		}
 	}

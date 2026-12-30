@@ -132,13 +132,37 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
   #request textarea { height: 2.8rem; }
   #request textarea:not(:placeholder-shown) { height: 6rem; }
 }
-/* On a phone the tabs are one line, which scrolls sideways. */
-@media (max-width: 40rem) {
-  header { gap: .35rem .75rem; padding: .4rem 0; }
-  .name { font-size: 1.15rem; }
+/* A wide window has no bar: the panels of the tabs and of the box are parts of
+   the header like any other. */
+.here, #needs, header .tool, header .instance { display: none; }
+#menu { display: contents; }
+#request { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; }
+/* Said to a screen reader, and not seen. */
+.word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* On a phone, upright or sideways, the header is one slim bar. */
+@media (max-width: 49.99rem), (max-height: 30rem) {
+  header { flex-wrap: nowrap; gap: .25rem; height: 3rem; padding: 0; }
+  header.away { transform: translateY(-100%); }
+  @media (prefers-reduced-motion: no-preference) { header { transition: transform .2s; } }
+  main [id], #list, [id^="ask-"] { scroll-margin-top: 3.5rem; }
+  .name { flex: none; justify-content: center; width: 44px; height: 44px; gap: 0; font-size: 0; }
+  .name strong { display: none; }
   .name svg { width: 28px; height: 28px; }
-  header nav { order: 1; flex-basis: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-  header #old, #request { order: 2; }
+  .here { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  header #old { min-width: 0; max-height: 100%; overflow: hidden; font-size: .7rem; line-height: 1.15; }
+  #needs { display: flex; }
+  header .tool { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .15rem; min-width: 44px; min-height: 44px; padding: 0 .2rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; }
+  header .tool.waits { color: var(--asks); }
+  header .tool.wrong { color: var(--bad); }
+  header:not(:has(#request)) [popovertarget="request"] { display: none; }
+  .some { display: none; color: var(--lit); font-size: .7rem; }
+  header:has(#request textarea:not(:placeholder-shown)) .some { display: inline; }
+  #menu:not(:popover-open), #request:not(:popover-open) { display: none; }
+  #menu:popover-open, #request:popover-open { display: block; position: fixed; inset: 3rem 0 auto; width: auto; max-width: none; height: auto; max-height: calc(100dvh - 3rem); overflow: auto; margin: 0; padding: .5rem 1.25rem .75rem; border: 0; border-bottom: 1px solid var(--edge); background: var(--paper); color: var(--text); box-shadow: 0 .5rem 1rem #29252626; }
+  #menu nav { flex-direction: column; gap: 0; }
+  #menu nav a { display: flex; align-items: center; min-height: 44px; padding: 0 .5rem; }
+  header .instance { display: block; }
 }
 
 /* How the goal stands is read on a phone, above the list of changes. */

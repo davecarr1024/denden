@@ -428,6 +428,7 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		pull := github.Pull{Number: len(g.pulls) + 1, Title: asked.Title, State: "open"}
 		pull.URL = "https://github.test/pull/" + strconv.Itoa(pull.Number)
+		pull.Head.Repo.Name = Name
 		pull.Head.SHA, pull.Base.Ref = g.Branches()[asked.Head], asked.Base
 		g.pulls = append(g.pulls, pull)
 		g.heads[pull.Number], g.bodies[pull.Number] = asked.Head, asked.Body

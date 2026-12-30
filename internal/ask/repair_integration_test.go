@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,17 +40,31 @@ func refusal(t *testing.T, path string) string {
 	return err.Error()
 }
 
-// loses has a writer built from a commit fail with an explanation, after a cost.
+// loses has a writer, or a fixer if the name begins with fix, built from a commit fail with an explanation, after a cost.
 func (o office) loses(name, commit, explanation string, cost int64) {
 	o.t.Helper()
+	o.losesAt(githubtest.Name, name, commit, explanation, cost)
+}
+
+// losesAt does it for some repository.
+func (o office) losesAt(repository, name, commit, explanation string, cost int64) {
+	o.t.Helper()
 	ctx := o.t.Context()
-	if _, err := work.Submit(ctx, work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1000}, name, develop.WriteChange, &changev1.WriteChangeRequest{
-		Request: &changev1.ChangeRequest{Text: "x", Repository: &changev1.Repository{Name: githubtest.Name, Commit: o.hub.Base}},
-	}); err != nil {
+	request := &changev1.ChangeRequest{Text: "x", Repository: &changev1.Repository{Name: repository, Commit: o.hub.Base}}
+	client := work.Client{Tasks: o.real.Tasks, CapMicrodollars: 1000}
+	contract, version := develop.WriteChange.Name, develop.WriteChange.Version
+	var err error
+	if strings.HasPrefix(name, "fix") {
+		contract, version = develop.FixChange.Name, develop.FixChange.Version
+		_, err = work.Submit(ctx, client, name, develop.FixChange, &changev1.FixChangeRequest{Patch: &changev1.Patch{Request: request}})
+	} else {
+		_, err = work.Submit(ctx, client, name, develop.WriteChange, &changev1.WriteChangeRequest{Request: request})
+	}
+	if err != nil {
 		o.t.Fatal(err)
 	}
 	claim, err := o.real.Tasks.Claim(ctx, connect.NewRequest(&taskv1.ClaimRequest{Worker: "writer", Offers: []*taskv1.Offer{{
-		Contract: develop.WriteChange.Name, ContractVersion: develop.WriteChange.Version, Implementation: "fake", ImplementationVersion: "1",
+		Contract: contract, ContractVersion: version, Implementation: "fake", ImplementationVersion: "1",
 		MaxMicrodollars: 10, Quota: "claude-plan", Build: commit,
 	}}}))
 	if err != nil {
@@ -148,7 +163,7 @@ func TestDendenRepairsAFaultThatComesBackAndAsksOnlyIfThatDidNotHelp(t *testing.
 	o.loses("lost-1", old, refusal(t, "internal/testkit/a.go"), 5)
 	stop := o.plans(old)
 	o.never(firstRepair)
-	o.loses("lost-2", old, refusal(t, "internal/ask/ask.go"), 5)
+	o.loses("fix-2", old, refusal(t, "internal/ask/ask.go"), 5)
 	expect(t, o.wants(firstRepair), "refused 2 times", "internal/ask/ask.go, internal/testkit/a.go", "exactly as strict")
 	stop()
 
@@ -173,7 +188,13 @@ func TestDendenRepairsAFaultThatComesBackAndAsksOnlyIfThatDidNotHelp(t *testing.
 	o.plans(o.hub.Base)
 	o.loses("lost-5", o.hub.Base, refusal(t, "internal/ask/ask.go"), 5)
 	// A look that cannot read a task or compare two commits changes nothing.
-	o.tasks.Next("Get", worktest.Unavailable, worktest.Unavailable, nil, worktest.Unavailable)
+	// Any look takes at most two of these, and one in four looks at the repair.
+	for range 8 {
+		o.tasks.Next("Get", nil, worktest.Unavailable)
+	}
+	for range 8 {
+		o.tasks.Next("Get", worktest.Unavailable)
+	}
 	brief := o.answers(firstRepair+"-card-1", &decisionv1.Response{Defer: true})
 	expect(t, brief.Title+brief.Sections[0].Text, "did not help", "again, 1 time in")
 	brief = o.answers(firstRepair+"-card-2", &decisionv1.Response{Choice: "again", Text: "Look at the fixer."})
@@ -182,7 +203,8 @@ func TestDendenRepairsAFaultThatComesBackAndAsksOnlyIfThatDidNotHelp(t *testing.
 	// The second try ends with nothing, and the owner leaves it at that.
 	expect(t, o.wants("repair-refused-files-2"), "refused 5 times", "Look at the fixer.")
 	brief = o.answers("repair-refused-files-2-card-1", &decisionv1.Response{Choice: "no"})
-	expect(t, brief.Title+brief.Sections[0].Text, "could not repair", "ended without a change")
+	expect(t, brief.Title+brief.Sections[0].Text+brief.Sections[1].Heading+": "+brief.Sections[1].Text,
+		"could not repair", "ended without a change", "How it ended: no")
 	o.never("repair-refused-files-3")
 }
 
@@ -230,6 +252,7 @@ func TestOnlyPaidPatchesThatTouchedARefusedFileCountAsLost(t *testing.T) {
 	o := repairs(t)
 	for i := range 3 {
 		o.loses(fmt.Sprint("unpaid-", i), o.hub.Base, refusal(t, "internal/testkit/a.go"), 0)
+		o.losesAt("some/other", fmt.Sprint("elsewhere-", i), o.hub.Base, refusal(t, "internal/testkit/a.go"), 5)
 		o.loses(fmt.Sprint("other-", i), o.hub.Base, `refused: "x y" may only be changed if the request names it`, 5)
 	}
 	o.plans(o.hub.Base)

@@ -898,6 +898,11 @@ restore. The previous volume survives to the next upgrade. Upgrades must
 descend from the installed commit. Complete or cancel any unfinished work
 whose contract the new version lacks. See [recovery](../README.md#den).
 
+So that a later upgrade can leave the older server running beside the new one, a migration
+only adds: tables, columns that may be left out when a row is written, and indexes that
+refuse nothing. A test holds every new migration to this. A change that must do otherwise
+says so in that test, and Den has to be stopped for it.
+
 ## Pull Requests
 
 [Delivery](../AGENTS.md#delivery) has the rules for people and agents. This is what the
@@ -1280,7 +1285,8 @@ three dashes ends the text, so that a signature can follow.
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
 that an App makes under its own account. One that an App makes for the owner counts as the
-owner's, which is how a session asks. Nothing else on GitHub gives Denden work. A cap can
+owner's, which is how a session asks. Nothing else on GitHub gives Denden work, but for
+[the plan itself](#choosing-what-comes-next). A cap can
 be at most 15 dollars, and the [monthly budget](#tasks-execution-rules) and the ceiling of a
 plan hold as for every request.
 
@@ -1345,13 +1351,14 @@ is not held up by something that starts just before it. A proposal that waits do
 a change that waits for the owner's answer does. Then it asks for a choice, at most once in an hour:
 
 1. **Record.** The publisher gives the choice what became of the last 25 changes, and the titles
-   of the open pull requests. Of what came from a request in the box, that is only the title,
-   because the choice becomes public. If three changes that Denden chose wait for a person, it
+   of the open pull requests from this repository. A stranger's would let them steer the choice.
+   The choice becomes public, so of a request that was not, such as one from the box, it is told
+   the title once there is a pull request, and otherwise only that it failed. If three changes that Denden chose wait for a person, it
    asks for nothing.
 2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on which
-   work failed twice.
+   work failed twice among those changes.
 3. **Word.** A model words the request, with the documents that say how things are built. A title
    that an earlier request had is refused.
 
@@ -1376,13 +1383,13 @@ one of the day's changes, and without the setting there is none.
 - **The request** is worded by a program, from fixed text, the number of lost patches and the names
   of the files, and has a cap of 10 dollars. It asks for the cause and the smallest repair, and
   rules out looser limits. It may change none of the rules on files, nor the tests that hold a patch
-  to the files of its request, so a repair that lets a request touch more fails the check. It is developed, checked, reviewed and landed [like any
-  other](#developing-a-change).
+  to the files of its request, so a repair that lets a request touch more fails the check. It is
+  developed, checked, reviewed and landed [like any other](#developing-a-change).
 - **Whether it helped** is looked at while Denden may start work. A patch counts against the repair
   only if it was lost in the same way in the last day by a worker whose commit has the repair in it.
 - **The owner hears of it only if it did not help:** the request ended without a pull request, or
-  the fault came back in spite of the repair. Then a [decision](#decisions) says what was tried,
-  and offers another try. There is no second try without that. A repair that waits for a person,
+  the fault came back in spite of the repair. Then a [decision](#decisions) says what was tried
+  and how it ended, and offers another try. There is no second try without that. A repair that waits for a person,
   that somebody cancelled, or whose pull request was closed asks nothing.
 
 The publisher keeps nothing about this either. The tries are called `repair-refused-files-1` and so

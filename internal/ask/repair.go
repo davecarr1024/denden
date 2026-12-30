@@ -54,11 +54,20 @@ type thrown struct {
 	build string
 }
 
-// thrownAway returns the paid patches that were lost like this in the last day.
-func thrownAway(tasks []*taskv1.Task, now time.Time) []thrown {
+// thrownAway returns the paid patches for this repository that were lost like this in
+// the last day.
+func (d Desk) thrownAway(tasks []*taskv1.Task, now time.Time) []thrown {
 	var all []thrown
 	for _, t := range tasks {
-		if t.Contract != develop.WriteChange.Name && t.Contract != develop.FixChange.Name {
+		write, fix := &changev1.WriteChangeRequest{}, &changev1.FixChangeRequest{}
+		var request *changev1.ChangeRequest
+		switch {
+		case t.Contract == develop.WriteChange.Name && t.Input.UnmarshalTo(write) == nil:
+			request = write.Request
+		case t.Contract == develop.FixChange.Name && t.Input.UnmarshalTo(fix) == nil:
+			request = fix.Patch.GetRequest()
+		}
+		if request.GetRepository().GetName() != d.Hub.Repository {
 			continue
 		}
 		for _, a := range t.Attempts {
@@ -84,7 +93,7 @@ func (d Desk) repair(ctx context.Context, base string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	lost := thrownAway(listed.Msg.Tasks, listed.Msg.ReadAt.AsTime())
+	lost := d.thrownAway(listed.Msg.Tasks, listed.Msg.ReadAt.AsTime())
 	said := ""
 	for try := 1; ; try++ {
 		key := fmt.Sprint(repairKey, try)
@@ -107,6 +116,21 @@ func (d Desk) repair(ctx context.Context, base string) (bool, error) {
 			return false, err
 		}
 		said = response.Text
+	}
+}
+
+// repairsSince counts the tries that were asked for after a time. It finds each by its
+// name, so that none is lost from a list.
+func (d Desk) repairsSince(ctx context.Context, after time.Time) (int, error) {
+	count := 0
+	for try := 1; ; try++ {
+		asked, err := d.find(ctx, fmt.Sprint(repairKey, try))
+		if err != nil || asked == nil {
+			return count, err
+		}
+		if asked.SubmittedAt.AsTime().After(after) {
+			count++
+		}
 	}
 }
 
@@ -169,6 +193,11 @@ func (d Desk) tried(ctx context.Context, asked *taskv1.Task, lost []thrown) (*de
 		what = fmt.Sprintf("Denden made a repair, and it is in use. Since then this happened again, %s in the last day.", times(again))
 	}
 	about.Sections = []*decisionv1.Section{{Heading: "What was tried", Text: what}}
+	// What a writer found may be why no try can help. It is a model's text, so it is shown
+	// to the owner and never put into a request.
+	if found := strings.TrimSpace(asked.Outcome.GetFailure().GetExplanation() + "\n" + end.Checked.GetLog()); found != "" && end.GetPullRequest() == nil {
+		about.Sections = append(about.Sections, &decisionv1.Section{Heading: "How it ended", Text: short(found)})
+	}
 	return about, nil
 }
 
@@ -181,14 +210,14 @@ func (d Desk) sinceRepair(ctx context.Context, lost []thrown, repair string) (in
 		}
 		// Neither commit changes, so the answer stays.
 		key := l.build + " " + repair
-		has, known := d.holds[key]
+		has, known := d.planned.holds[key]
 		if !known {
 			common, err := d.Hub.MergeBase(ctx, l.build, repair)
 			if err != nil {
 				return 0, err
 			}
 			has = common == repair
-			d.holds[key] = has
+			d.planned.holds[key] = has
 		}
 		if has {
 			count++
