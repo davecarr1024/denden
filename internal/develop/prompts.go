@@ -19,6 +19,10 @@ var guardedRule = "- The guarded folders are " + strings.Join(workspace.Guarded(
 var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. A test that the base
   commit has, the roadmap, docs/v2.md, and every contract file under proto/ can only be
   written if may_change names it. New tests go in new files, except in the guarded folders.
+- Do not add TestMain or init to any Go test file, even a new file or one the request
+  explicitly permits. Call a helper from each test that needs setup and register teardown
+  with t.Cleanup. If that cannot test the requested behavior, explain the obstacle rather
+  than move startup code into production or skip a test.
 ` + guardedRule + `- Leave gen/ alone. It is made again from the contract files after you finish, so write
   the code that uses it as if that had happened.
 - internal/contract/published-contracts.txt can only be added to, and only if may_change
