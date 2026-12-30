@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -25,7 +27,8 @@ const (
 // JudgeChange says whether a change may land, or that this is for somebody else to say.
 var JudgeChange = contract.Must[*changev1.JudgeChangeRequest, *changev1.Judgment]("denden.change.v1.ChangeService.JudgeChange").
 	Promising(func(_ *changev1.JudgeChangeRequest, out *changev1.Judgment) error {
-		if out.Answer == changev1.Judgment_ANSWER_UNSPECIFIED || out.Reason == "" || len(out.Reason) > maxReason {
+		known := slices.Contains(slices.Collect(maps.Values(answers)), out.Answer)
+		if !known || strings.TrimSpace(out.Reason) == "" || len(out.Reason) > maxReason {
 			return fmt.Errorf("a judgment needs an answer, and a reason of at most %d bytes", maxReason)
 		}
 		return nil

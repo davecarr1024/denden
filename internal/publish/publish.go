@@ -343,7 +343,7 @@ func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChan
 		}
 		var judged string
 		if err == nil {
-			judged, err = p.judged(ctx, in)
+			judged, err = p.judged(ctx, t, in)
 		}
 		if err == nil {
 			text := description(in.Patch, verdict.URL) + reviews(in, first, second) + judged
@@ -425,16 +425,21 @@ func description(patch *changev1.Patch, run string) string {
 
 // judged says what a model answered to whether this change may land, if one was asked. The
 // input could name any task, so what counts is what that one was asked.
-func (p Publisher) judged(ctx context.Context, in *changev1.OpenChangeRequest) (string, error) {
+func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenChangeRequest) (string, error) {
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	one := look.succeeded(in.Judgment, judge.JudgeChange.Name, nil)
 	asked, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
 	if one == nil || one.Input.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, in.Patch) || !succeeded(one, said) {
 		return "", look.err
 	}
+	// Tasks name only others of their own work there, so this is a judgment of this work too.
+	writers, err := p.writers(ctx, t, in.Patch)
+	if len(writers) == 0 || !slices.Equal(one.Unlike, writers) {
+		return "", err
+	}
 	answer := strings.ToLower(strings.TrimPrefix(said.Answer.String(), "ANSWER_"))
 	return fmt.Sprintf("\n## May it land?\n\n%s, in task %s, says **%s**: %s\n\nThis is an opinion on trial. Nothing lands by it.\n",
-		provider(one), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
+		Public(provider(one)), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
 }
 
 // reviews says who reviewed a head, and what they found.

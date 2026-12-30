@@ -109,36 +109,51 @@ func (refusing) Ask(context.Context, string, string) (model.Answer, error) {
 
 func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 	t.Parallel()
-	o, _ := opened(t, byModel, "echo b >> docs/a.md")
-	o.Worker("judge", judge.By(refusing{"claude-code/b"}, "plan")).Start()
-	for i, about := range []bool{true, false} {
-		patch := o.patch("echo c >> docs/a.md; echo " + strings.Repeat("d", i+1) + " >> docs/a.md")
-		key := strings.Repeat("again", i+1)
-		head, err := o.publish(key, patch)
-		if err != nil {
-			t.Fatal(err)
-		}
-		o.hub.Finish(head.Branch, "success")
-		judged := proto.CloneOf(patch)
-		if !about {
-			judged.Title = "Another"
-		}
-		o.round("round"+key, head.Repository.Commit, func(p *work.Plan) {
-			asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: judged})
-			if _, err := work.Outcome(p, asked); err != nil {
-				t.Error(err)
+	for name, test := range map[string]struct {
+		other  bool   // The judgment is about another patch.
+		unlike string // Whose work the judge was kept from.
+		shown  bool
+	}{
+		"kept from the writer":   {unlike: "round/write", shown: true},
+		"kept from someone else": {unlike: "round/next/prepare"},
+		"kept from nobody":       {},
+		"about another patch":    {unlike: "round/write", other: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, _ := opened(t, byModel, "echo b >> docs/a.md")
+			o.wrote = o.patch("echo c >> docs/a.md")
+			head, err := o.publish("new", o.wrote)
+			if err != nil {
+				t.Fatal(err)
 			}
-			if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
-				Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}, Judgment: asked.ID,
-			})); err != nil {
-				t.Error(err)
+			o.hub.Finish(head.Branch, "success")
+			o.Worker("judge", judge.By(refusing{"claude-code/b"}, "plan")).Start()
+			patch := proto.CloneOf(o.wrote)
+			if test.other {
+				patch.Title = "Another"
+			}
+			var others []work.Binding
+			if test.unlike != "" {
+				others = append(others, work.Unlike(test.unlike))
+			}
+			o.round("round", head.Repository.Commit, func(p *work.Plan) {
+				asked := work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: patch}, others...)
+				if _, err := work.Outcome(p, asked); err != nil {
+					t.Error(err)
+				}
+				if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
+					Patch: o.wrote, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}, Judgment: asked.ID,
+				})); err != nil {
+					t.Error(err)
+				}
+			})
+			_, bodies := o.hub.Pulls()
+			body := bodies[len(bodies)]
+			if strings.Contains(body, "claude-code, in task round/next/judge, says **no**: It ") != test.shown ||
+				strings.Contains(body, "May it land?") != test.shown || strings.Contains(body, " @breaks") {
+				t.Errorf("the pull request says %q", body)
 			}
 		})
-		_, bodies := o.hub.Pulls()
-		body := bodies[len(bodies)]
-		if strings.Contains(body, "claude-code, in task roundagain/next/judge, says **no**: It ") != about || strings.Contains(body, "May it land?") != about ||
-			strings.Contains(body, " @breaks") {
-			t.Errorf("a judgment of this change: %t, and the pull request says %q", about, body)
-		}
 	}
 }

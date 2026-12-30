@@ -1204,9 +1204,11 @@ type SubmitRequest struct {
 	// The version of the contract that the caller was built with. A server that
 	// has another version refuses the request.
 	ContractVersion int32 `protobuf:"varint,7,opt,name=contract_version,json=contractVersion,proto3" json:"contract_version,omitempty"`
-	// The IDs of tasks of the same tree that have ended. Only an implementation of
-	// another provider than those that did them may do this one, such as to judge what
-	// they made. The provider is what stands before the slash in an implementation's name.
+	// The IDs of tasks of the same tree, each with an attempt that made its value. Only
+	// an implementation of another provider than those of these attempts may claim this
+	// task, such as to judge what they made. The provider is what stands before the slash
+	// in an implementation's name. Only claims are checked, not a view that is reused, a
+	// person's answer, or a task that this one is handed off to.
 	Unlike        []string `protobuf:"bytes,8,rep,name=unlike,proto3" json:"unlike,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

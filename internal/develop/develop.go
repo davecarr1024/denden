@@ -312,7 +312,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			end.RepairFailed, end.Rounds = behind.RepairFailed, max(end.Rounds, behind.Rounds)
 		}
 		judgment := ""
-		if good && behind == nil && len(assessed.GetWriters()) > 0 {
+		if good && behind == nil && len(reviewed.GetSkipped()) == 0 && len(assessed.GetWriters()) > 0 {
 			var err error
 			if judgment, err = judged(p, in.Patch, assessed, reviewed); err != nil {
 				return none, err

@@ -281,8 +281,8 @@ func (c Submit) apply(s *step) error {
 		return err
 	}
 	for _, id := range task.Unlike {
-		if done := s.tree.Task(id); done == nil || !Final(done.State) {
-			return refuse(Invalid, "%s cannot be left to another provider than %q, which has not ended here", task.Id, id)
+		if madeBy(s.tree.Task(id)) == "" {
+			return refuse(Invalid, "%s cannot be left to another provider than %q, of which no attempt here made a value", task.Id, id)
 		}
 	}
 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
@@ -304,6 +304,17 @@ func (c Submit) apply(s *step) error {
 func provider(implementation string) string {
 	name, _, _ := strings.Cut(implementation, "/")
 	return name
+}
+
+// madeBy returns the provider whose attempt made a task's value, if one did. An attempt that
+// was refused, failed, or handed the task off made none.
+func madeBy(task *taskv1.Task) string {
+	for _, attempt := range task.GetAttempts() {
+		if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED {
+			return provider(attempt.Implementation)
+		}
+	}
+	return ""
 }
 
 func sameRequest(a, b *taskv1.Task) bool {
@@ -387,10 +398,8 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 		return refuse(Invalid, "the name of a quota has at most %d bytes", maxQuotaLength)
 	}
 	for _, id := range task.Unlike {
-		for _, attempt := range t.Task(id).GetAttempts() {
-			if provider(attempt.Implementation) == provider(offer.Implementation) {
-				return refuse(Conflict, "%s needs another provider than %s", task.Id, id)
-			}
+		if madeBy(t.Task(id)) == provider(offer.Implementation) {
+			return refuse(Conflict, "%s needs another provider than %s", task.Id, id)
 		}
 	}
 	// While servers are being replaced, one that lacks this version of the

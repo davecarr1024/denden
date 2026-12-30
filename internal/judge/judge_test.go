@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/types/known/anypb"
+
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -71,6 +73,20 @@ func TestAModelIsShownAllThatItJudges(t *testing.T) {
 	got, err := judged(t, says{answer: `{"reason": "x` + long + `", "answer": "no"}`, asked: &asked}, in)
 	if err != nil || len(got.Reason) != 1999 || !strings.Contains(asked, "found\n\nNothing.\n") {
 		t.Errorf("got a reason of %d bytes, %v, for %s", len(got.GetReason()), err, asked)
+	}
+}
+
+func TestAJudgmentHasAKnownAnswerAndAReason(t *testing.T) {
+	t.Parallel()
+	in, _ := anypb.New(change("+a"))
+	for _, wrong := range []*changev1.Judgment{
+		{Reason: "so"}, {Answer: 4, Reason: "so"}, {Answer: changev1.Judgment_ANSWER_YES, Reason: " \n"},
+		{Answer: changev1.Judgment_ANSWER_YES, Reason: strings.Repeat("a", 2001)},
+	} {
+		out, _ := anypb.New(wrong)
+		if _, err := judge.JudgeChange.CheckOutput(in, out); err == nil {
+			t.Errorf("%v was accepted", wrong)
+		}
 	}
 }
 

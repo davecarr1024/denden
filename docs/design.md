@@ -957,10 +957,18 @@ request shows it, so that it can be compared with what became of the change.
   why a rule was not enough, and not the whole files. It takes the request as given, so whether
   something was worth asking for is not its question.
 - **Another provider than the writer's does it.** `Submit` can name ended tasks of the same
-  tree in `unlike`, and the scheduler then refuses the task to whoever did one of them. The
+  tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
+  the value of one of them. An attempt that was refused, failed, or handed off made none. The
   provider is what stands before the slash in the name of an implementation.
-- If the judge fails, the change goes on without an opinion. If its plan is used up, the
-  request waits as it does for a second opinion.
+- The pull request shows a judgment only if it is of the same work, about this very patch, and
+  was kept from the writers of the change.
+- If a review failed or the judge fails, the change goes on without an opinion. If the judge's
+  plan is used up, the request waits as it does for a second opinion.
+
+**Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
+claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
+A repair that changes nothing loses the judgment of the head it started from. And a head that
+could not be brought up to a `main` that moved is judged all the same.
 
 #### The Owner's Approval
 
