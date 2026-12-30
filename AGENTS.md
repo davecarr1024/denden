@@ -79,7 +79,11 @@ screens that it is for. It checks what a reader would notice, and fails without 
 
 Each subject has one home, and other places link to it. The design says only what runs.
 What is planned is in the roadmap and the proposal, and moves to the design when it ships.
-Check the claims about today against the code, and check the links.
+Check the claims about today against the code. A test checks that links lead somewhere.
+
+**Each section of the [design](docs/design.md) has a name that stays,** on a line right above its
+heading. A link uses the name. Whoever words the heading anew or moves the section keeps the name, and a new
+section gets a new one, which no other section of any document has.
 
 ## Safety
 

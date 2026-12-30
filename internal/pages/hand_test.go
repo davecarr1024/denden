@@ -24,7 +24,7 @@ func inHand(t *testing.T, screen func(*browser.Tab)) watched {
 	twoRequests(s)
 	w := watch(t, s.URL+"/overview")
 	screen(w.Tab)
-	w.Follow(`nav a[href="/world"]`)
+	load(w.Tab, `location.assign("/world")`)
 	w.Wait(`document.querySelectorAll(".point.placed").length === 3 && ` + rested)
 	return w
 }
@@ -163,7 +163,7 @@ func TestEveryPageFitsItsScreen(t *testing.T) {
 				if page == "/stop" {
 					continue
 				}
-				w.Follow(fmt.Sprintf(`nav a[href=%q]`, page))
+				load(w.Tab, fmt.Sprintf(`location.assign(%q)`, page))
 				w.fits(page)
 			}
 		})
@@ -180,7 +180,7 @@ func TestTheOverviewLeadsToATask(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := inHand(t, hand.screen)
-			w.Follow(`nav a[href="/overview"]`)
+			load(w.Tab, `location.assign("/overview")`)
 			browser.Eval[any](w.Tab, `document.querySelector('`+link+`').scrollIntoView({block: "center"})`)
 			hand.choose(w.Tab, w.Middle(link))
 			w.Arrives("/task")

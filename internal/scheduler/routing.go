@@ -114,6 +114,7 @@ type alternative struct {
 func why(routes []string, chosen string, left map[string]int32, others map[string]alternative, busy map[string]bool, waits map[string]time.Time, now time.Time) string {
 	var said []string
 	more, less := true, false
+	chosenRank := left[chosen]
 	for _, plan := range routes {
 		if plan != chosen {
 			other, seen := others[plan]
@@ -134,11 +135,17 @@ func why(routes []string, chosen string, left map[string]int32, others map[strin
 				said = append(said, plan+" "+other.reason)
 			}
 		}
-		if _, ok := left[plan]; !ok {
+		rank, recent := left[plan]
+		switch {
+		case !recent:
 			said = append(said, plan+" had no recent reading")
+		case plan != chosen && rank == 0:
+			said = append(said, plan+" was used up")
 		}
 		if plan != chosen {
-			more, less = more && left[chosen] > left[plan], less || left[chosen] < left[plan]
+			other := others[plan]
+			more = more && other.best != nil && other.reason == "" && rank > 0 && chosenRank > rank
+			less = less || chosenRank > 0 && chosenRank < rank
 		}
 	}
 	switch {

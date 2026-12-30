@@ -62,7 +62,7 @@ type Options struct {
 	// order. With just one plan, normal postponement applies.
 	Routes map[string][]string
 	// StandIns are the routed contracts whose first plan does the work unless it is
-	// verifiably used up. Otherwise the plan with the most left goes first.
+	// verifiably used up. Otherwise the plan heading to have the most left goes first.
 	StandIns []string
 	// BusyWait is how long a ready task waits for a busy plan, rather than go to
 	// one that runs out before its reset. Zero means a quarter of an hour.
