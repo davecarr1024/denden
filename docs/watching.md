@@ -7,12 +7,18 @@ Whatever glows or moves on them stands for something recorded.
 [proposal](design.md#proposals) from it. The box stays in view with the tabs while the page
 scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
 use, it says that what is written can become public on GitHub, and that sending it lets its
-proposal count up to 2 dollars. Once it is taken, For you says so and links to where it is
-prepared. Sending needs no script. With scripts on, a half-written request is kept in the tab's
+proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
+that fits is within the 4000 bytes of a request. Once it is taken, For you says so and links to
+where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
+cancelled, For you shows it under Ended without a proposal, with its outcome, as long as it is
+among the requests that the page reads. Sending needs no script, and going back in the browser
+does not empty the box. With scripts on, a half-written request is kept in the tab's
 session storage, so that it is still there after a reload, on another page, and on coming
-back. It is forgotten once the page says that it was taken. A browser that refuses storage, or
-closing the tab, loses it. A server that does not know which commit it was built from shows no
-box.
+back. A request that was sent and not confirmed is kept with its key, so that sending the same
+text again starts no second proposal. Both are forgotten once a page says that it was taken. A
+browser that refuses storage, or closing the tab, loses them. The page that stops Denden has the
+box too, but runs no script: it neither shows nor keeps what the tab holds. A server that does
+not know which commit it was built from shows no box.
 
 - **The overview** starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent

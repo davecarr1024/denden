@@ -114,29 +114,71 @@ function restore() {
   box.value = kept(key);
 }
 
-// The box of a request is on every page, and its text is kept in the same way. It
-// is forgotten once a page says that the form in which it was sent was taken.
+// The box of a request is on every page, and its text is kept in the same way, with
+// the key under which it was sent. Both are forgotten once a page says that the
+// form with that key was taken.
+const requestForm = () => document.getElementById("request");
+
+// The tab keeps the text, so the browser must not put an older one back over it
+// when a person goes back. If the tab cannot keep it, that is left to the browser.
+function guardBack(form) {
+  form.autocomplete = kept("request-draft") === form.elements.namedItem("wish").value ? "off" : "on";
+}
+
+// Gives a form whose key was sent a new one, of the form that the server takes.
+function renewKey(form) {
+  if (!form.dataset.sent) return;
+  const letters = "abcdefghijklmnopqrstuvwxyz234567";
+  const random = crypto.getRandomValues(new Uint8Array(26));
+  form.elements.namedItem("key").value = "wish-" + Array.from(random, (byte) => letters[byte % 32]).join("");
+  delete form.dataset.sent;
+}
+
 function restoreRequest() {
-  const box = document.querySelector("#request textarea");
-  if (box && !box.value) box.value = kept("request-draft");
+  const form = requestForm();
+  if (!form) return;
+  const box = form.elements.namedItem("wish");
+  if (!box.value) box.value = kept("request-draft");
+  // What was sent and not confirmed is sent again under the same key, so that it
+  // starts no second proposal.
+  const sent = kept("request-sent");
+  if (sent && box.value === kept("request-draft")) {
+    form.elements.namedItem("key").value = sent;
+    form.dataset.sent = "yes";
+  }
+  guardBack(form);
 }
 
 function forgetTaken() {
   const taken = document.getElementById("taken");
   if (!taken || taken.dataset.key !== kept("request-sent")) return;
+  const form = requestForm();
+  const box = form?.elements.namedItem("wish");
+  if (box && box.value === kept("request-draft")) {
+    box.value = "";
+    renewKey(form);
+  }
   keep("request-draft", "");
   keep("request-sent", "");
+  if (form) guardBack(form);
 }
 
 document.addEventListener("input", (event) => {
   if (!event.target.matches("#request textarea")) return;
   keep("request-draft", event.target.value);
   keep("request-sent", ""); // What is written now was not sent.
+  renewKey(event.target.form);
+  guardBack(event.target.form);
 });
 
-// The browser sends the form itself. Only its key is noted, to know it again.
+// The browser sends the form itself. Its text and key are noted, to know them again.
 document.addEventListener("submit", (event) => {
-  if (event.target.matches("#request")) keep("request-sent", event.target.elements.namedItem("key").value);
+  const form = event.target;
+  if (!form.matches("#request")) return;
+  keep("request-draft", form.elements.namedItem("wish").value);
+  keep("request-sent", form.elements.namedItem("key").value);
+  form.dataset.sent = "yes";
+  guardBack(form);
 });
 
 // A decision that is shown without its form no longer waits. A page that only
@@ -251,6 +293,7 @@ function display(next, asked, confirmed = false, stale = false) {
     current = asked;
     old(stale);
   }
+  forgetTaken(); // A page that could not be read before may now say so.
 }
 
 async function refresh() {

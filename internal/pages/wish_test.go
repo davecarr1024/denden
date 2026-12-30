@@ -5,14 +5,18 @@ package pages_test
 import (
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 	_ "unsafe" // To stand in for the linker.
 
 	"connectrpc.com/connect"
 
+	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -175,6 +179,162 @@ func TestARequestIsSentWhenTheBrowserRefusesStorage(t *testing.T) {
 	if sent, made := s.requested.Load(), s.requests(); sent != 1 || made != 1 {
 		t.Errorf("the form was sent %d times, and there are %d requests; want 1 and 1", sent, made)
 	}
+}
+
+// sentKey is JavaScript for whether the box would send under the key that was sent.
+const sentKey = `document.querySelector("#request [name=key]").value === sessionStorage.getItem("request-sent")`
+
+// front is the site behind something that answers in its place where it says so.
+func (s *site) front(instead func(http.ResponseWriter, *http.Request) bool) string {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !instead(w, r) {
+			s.Config.Handler.ServeHTTP(w, r)
+		}
+	}))
+	s.t.Cleanup(server.Close)
+	return server.URL
+}
+
+func TestARequestWhoseReplyWasLostKeepsItsKeyUntilItIsChanged(t *testing.T) {
+	builtFrom(t)
+	for name, test := range map[string]struct {
+		changed string
+		want    int
+	}{
+		"sent again":  {"", 1},
+		"and changed": {"A louder ring.", 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t, time.Hour)
+			var lost atomic.Bool
+			url := s.front(func(w http.ResponseWriter, r *http.Request) bool {
+				if r.Method != http.MethodPost || lost.Swap(true) {
+					return false
+				}
+				s.Config.Handler.ServeHTTP(httptest.NewRecorder(), r)
+				http.Error(w, "The reply was lost.", http.StatusServiceUnavailable)
+				return true
+			})
+			tab := browser.Open(t, url)
+			writeRequest(tab, "A quieter ring.")
+			tab.Follow("#request button")
+			load(tab, `location.assign("/tasks")`)
+			tab.Wait(`location.pathname === "/tasks" && ` + requestText + ` === "A quieter ring." && ` + sentKey)
+			if test.changed != "" {
+				sent := browser.Eval[string](tab, `sessionStorage.getItem("request-sent")`)
+				writeRequest(tab, test.changed)
+				tab.Wait(fmt.Sprintf(`(() => { const key = document.querySelector("#request [name=key]").value;
+					return key !== %q && /^wish-[a-z2-7]{26}$/.test(key) })()`, sent))
+			}
+			tab.Follow("#request button")
+			tab.Wait(`location.pathname === "/for-you" && !!document.getElementById("taken") && ` + requestText + ` === ""`)
+			if made := s.requests(); made != test.want {
+				t.Errorf("there are %d requests, want %d", made, test.want)
+			}
+		})
+	}
+}
+
+func TestATakenRequestLeavesTheBoxOnceThePageCanBeRead(t *testing.T) {
+	builtFrom(t)
+	for name, test := range map[string]struct{ changed, left string }{
+		"as it was sent":    {"", ""},
+		"changed meanwhile": {"A louder ring.", "A louder ring."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t, time.Hour)
+			problem, _ := open(&flaky{failAt: 1}, "/for-you")
+			var readable atomic.Bool
+			url := s.front(func(w http.ResponseWriter, r *http.Request) bool {
+				if r.URL.Path != "/for-you" || readable.Load() {
+					return false
+				}
+				w.Header().Set("Content-Type", "text/html; charset=utf-8")
+				w.WriteHeader(problem.Code)
+				_, _ = w.Write(problem.Body.Bytes())
+				return true
+			})
+			tab := browser.Open(t, url)
+			writeRequest(tab, "A quieter ring.")
+			tab.Follow("#request button")
+			tab.Wait(`location.pathname === "/for-you" && ` + requestText + ` === "A quieter ring."`)
+			if test.changed != "" {
+				writeRequest(tab, test.changed)
+			}
+			readable.Store(true)
+			tab.Wait(fmt.Sprintf(`!!document.getElementById("taken") && %s === %q && (sessionStorage.getItem("request-draft") ?? "") === %q`,
+				requestText, test.left, test.left))
+		})
+	}
+}
+
+func TestGoingBackDoesNotEmptyTheBox(t *testing.T) {
+	builtFrom(t)
+	for name, scriptless := range map[string]bool{"with a script": false, "without a script": true} {
+		t.Run(name, func(t *testing.T) {
+			s := newSite(t, time.Hour)
+			s.scriptless.Store(scriptless)
+			tab := browser.Open(t, s.URL)
+			writeRequest(tab, "Half a request")
+			tab.Follow(`nav [href="/tasks"]`)
+			want := "Half a request"
+			if !scriptless {
+				// What the tab keeps is newer than what the browser saw on the page before.
+				want = "Half a request, and more"
+				writeRequest(tab, want)
+			}
+			load(tab, `history.back()`)
+			tab.Wait(fmt.Sprintf(`location.pathname === "/" && %s === %q`, requestText, want))
+		})
+	}
+}
+
+func TestATextThatFitsTheBoxIsTaken(t *testing.T) {
+	builtFrom(t)
+	s := newSite(t, time.Hour)
+	tab := browser.Open(t, s.URL)
+	// A character of one UTF-16 unit, as the browser counts, has at most 3 bytes.
+	most := browser.Eval[int](tab, `document.querySelector("#request textarea").maxLength`)
+	if most <= 0 || 3*most > 4000 {
+		t.Fatalf("the box takes %d characters, which can be more than 4000 bytes", most)
+	}
+	writeRequest(tab, strings.Repeat("字", most))
+	tab.Follow("#request button")
+	tab.Wait(`location.pathname === "/for-you" && !!document.getElementById("taken")`)
+}
+
+func TestForYouShowsHowARequestBeginsAndHowItEnded(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	wish := func(key, text string) {
+		s.submit(nil, key, tt.Any(propose.Propose.Name, &proposalv1.ProposeRequest{Wish: text}))
+	}
+	cancel := func(key string) {
+		_, err := s.tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: key, Reason: "Not wanted after all."}))
+		s.must(err)
+	}
+	failed, cancelled, pending := propose.NewWishKey(), propose.NewWishKey(), propose.NewWishKey()
+
+	wish(failed, "A ring that sings.")
+	claimed, err := s.tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
+		Worker: "ann", Offers: []*taskv1.Offer{{Contract: propose.Propose.Name, ContractVersion: 1, Implementation: "plan", ImplementationVersion: "v1"}},
+	}))
+	s.must(err)
+	_, err = s.tasks.Finish(t.Context(), connect.NewRequest(&taskv1.FinishRequest{Lease: claimed.Msg.Lease, Result: &taskv1.FinishRequest_Failure{
+		Failure: &taskv1.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "Rings cannot sing."},
+	}}))
+	s.must(err)
+	wish(cancelled, "A ring that hums.")
+	cancel(cancelled)
+	wish(pending, strings.Repeat("é", 80)+"and the rest")
+	// Not from the box.
+	wish("typed", "A ring from a terminal.")
+	cancel("typed")
+
+	s.expect("/for-you", http.StatusOK, "Ended without a proposal", "A ring that sings.", ">failed</span>", "Rings cannot sing.",
+		"A ring that hums.", ">cancelled</span>", "Not wanted after all.", "Being prepared for you", strings.Repeat("é", 80)+"…")
+	s.lacks("/for-you", "and the rest")
+	s.lacks("/for-you", "A ring from a terminal.")
 }
 
 func TestARequestStaysWhenADecisionIsAnswered(t *testing.T) {
