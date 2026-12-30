@@ -878,8 +878,8 @@ and there is no pull request yet.
   again. Cancelling the request takes a yes back, until the change lands.
 - **It covers only the files that the standards list for it.** The list stands beside the keys.
   If a change touches any other file, the question is not put, a yes given earlier no longer
-  lands it, and the pull request waits for a person. A key without a list makes the standards
-  invalid.
+  lands it, and the pull request waits for a person. Without a list a signed yes lands
+  nothing.
 - **It covers the whole change,** also what a person or a model could have approved. The page
   lists all of it.
 - **A yes has no conditions.** Words can only go with another answer, and the pull request then

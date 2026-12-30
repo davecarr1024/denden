@@ -765,9 +765,10 @@ I [decided](decisions.md#who-decides) to try this on Den before the rehearsal be
   its patch before I sign. It shows that I can sign at Den's own address and that the change
   lands. The program limits the files, not the number: nobody asks for a second before the
   rehearsal, and those who send the requests keep that count.
-- **What comes next:** the rehearsal, step 1 of the rollout below. Then a change that the
-  coordinator lands may let my signature cover more, for the two landings of step 3. Those two
-  are the live evidence at the end, so they are no condition for the list to grow.
+- **What it goes without:** the [off-machine copy](v2.md#backup-away-from-the-machine) of my
+  approval, which landing is to require later.
+- **What comes next:** the coordinator empties the list of files, so no signature lands anything
+  during step 1 of the rollout below. The list is filled again when step 2 allows it.
 
 #### Landing What I Signed
 
