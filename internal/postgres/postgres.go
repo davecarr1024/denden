@@ -45,3 +45,9 @@ func Read(ctx context.Context, pool *pgxpool.Pool, read func(pgx.Tx, time.Time) 
 		return err
 	})
 }
+
+// Size returns how many bytes the database takes on the disk.
+func Size(ctx context.Context, pool *pgxpool.Pool) (bytes int64, err error) {
+	err = pool.QueryRow(ctx, "SELECT pg_database_size(current_database())").Scan(&bytes)
+	return bytes, err
+}

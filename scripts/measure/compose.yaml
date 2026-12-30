@@ -1,0 +1,57 @@
+# Collects and keeps the measurements of Den and of its machine. scripts/measure.sh starts
+# it, apart from Den, so that a release of Den does not stop it and shows in it.
+#
+# Everything listens on this machine alone, where no container of Den's workers comes.
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    restart: always
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.listen-address=127.0.0.1:9090
+      - --storage.tsdb.path=/prometheus
+      # Whichever comes first.
+      - --storage.tsdb.retention.time=400d
+      - --storage.tsdb.retention.size=2GB
+    environment:
+      # A change of the file makes a new container, which reads it.
+      DENDEN_CONFIG_SUM: ${DENDEN_CONFIG_SUM:-}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - history:/prometheus
+    mem_limit: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logging
+      options: {max-size: 5m, max-file: "2"}
+
+  # The machine itself: memory, processors, disk.
+  machine:
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    restart: always
+    network_mode: host
+    pid: host
+    command:
+      - --web.listen-address=127.0.0.1:9100
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.diskstats
+      - --collector.filesystem
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|run|sys|snap|var/lib/docker/.+)($$|/)
+      - --collector.loadavg
+      - --collector.meminfo
+      - --collector.pressure
+      - --collector.time
+      - --collector.vmstat
+    volumes:
+      - /:/host:ro
+    mem_limit: 64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+volumes:
+  history:

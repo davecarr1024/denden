@@ -824,6 +824,11 @@ beside the same secret goes on as before, but may send again what was accepted a
 backup, and may bring back a subscription that was removed since. Elsewhere, with another
 secret, every browser enrols again.
 
+## Measurements
+
+The server tells how it does at `/metrics`, and Prometheus beside Den keeps that.
+[Measuring Den](measuring.md) says what is measured, why so, and the rules for a new measurement.
+
 ## Plan Readings
 
 Denden keeps the latest reading of each subscription plan: for each of its

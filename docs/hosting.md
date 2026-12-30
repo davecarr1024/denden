@@ -165,6 +165,18 @@ environment `den`, with the reason if it failed. The full log is
 
 The server runs whatever reaches `main`, so only what may run there may reach it.
 
+## Measurements
+
+Each run of the deployment timer also makes sure that Den's [measurements](measuring.md) are collected.
+Den does not depend on it. `denden/scripts/measure.sh down` stops the collecting until that timer's next
+run and keeps the history, and `up` says why it does not start. To ask Prometheus on the server:
+
+```sh
+curl -s --get http://127.0.0.1:9090/api/v1/query --data-urlencode 'query=den_plan_used_ratio'
+```
+
+The history is in the Docker volume `den-measure_history`. No backup holds it.
+
 ## Keep It
 
 A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
