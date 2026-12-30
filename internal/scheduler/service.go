@@ -284,6 +284,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	}
 	var failure error // One tree that cannot be read must not hold up the others.
 	var seen monthSeen
+	var unpaid []string // Tasks of a paid contract that an offer was too dear for.
 	for _, c := range candidates {
 		offer := offers[c.Offer-1]
 		tree, err := s.doSeeing(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: offer, Routed: routed[c.Offer-1]}, &seen)
@@ -292,12 +293,8 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			failure = err
 			continue
 		case connect.CodeFailedPrecondition:
-			// A task that can never be paid for ends, and says why, unless
-			// its contract can be done for nothing.
 			if errors.Is(err, task.ErrUnaffordable) && slices.Contains(s.paid, offer.Contract) {
-				if _, err := s.do(ctx, "give up", c.ID, task.GiveUp{Task: c.ID}); connect.CodeOf(err) == connect.CodeUnavailable {
-					failure = err
-				}
+				unpaid = append(unpaid, c.ID)
 			}
 			continue
 		}
@@ -310,6 +307,13 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			Lease:         &taskv1.Lease{Task: claimed.Id, Attempt: int32(len(claimed.Attempts))},
 			LeaseDuration: durationpb.New(s.lease),
 		}), nil
+	}
+	// A task that can never be paid for ends, and says why. Only now, so that no
+	// other offer of this request could still have taken it.
+	for _, id := range unpaid {
+		if _, err := s.do(ctx, "give up", id, task.GiveUp{Task: id}); connect.CodeOf(err) == connect.CodeUnavailable {
+			failure = err
+		}
 	}
 	if failure != nil {
 		return nil, failure

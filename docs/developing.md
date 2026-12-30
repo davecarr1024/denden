@@ -113,6 +113,7 @@ and why.
 
 **Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
 blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
+Once nothing at all is left of the cap for good, it fails as *budget exhausted*.
 A head that passed waits with them, and cancelling the request gives it up; cancelling only
 the round or the review that waits has it opened.
 

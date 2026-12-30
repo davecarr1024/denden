@@ -235,7 +235,7 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Blocked | last dependency succeeds | Ready, or Succeeded if a reusable view matches |
 | Blocked | a dependency fails or is cancelled | Failed, naming the cause |
 | Ready | claimed, and any cost reservation fits | Running |
-| Ready | a claim is refused for its price, and nothing is left of a cap for good | Failed |
+| Ready | its contract always costs, a claim is refused for its price, and nothing is left of a cap for good (see Money) | Failed |
 | Ready, human | valid answer | Succeeded |
 | Running | valid value | Succeeded |
 | Running | valid handoff | HandedOff, and children it does not need are cancelled |

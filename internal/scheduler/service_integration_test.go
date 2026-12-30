@@ -850,6 +850,9 @@ func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 	left, _ := start(t)
 	left.spendCap("job")
 
+	// An offer that costs nothing, later in the same request, still takes it.
+	left.finish(left.claim("job", costing(study, 1), offer(study)), postpone(time.Nanosecond))
+
 	// A failure that cannot be saved is reported.
 	broken := serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
 	if _, err := broken.tryClaim("worker", costing(study, 1)); connect.CodeOf(err) != connect.CodeUnavailable {
