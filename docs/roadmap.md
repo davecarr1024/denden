@@ -114,11 +114,14 @@ I made these on 30 December. Denden builds them, and the
 [table](#moving-development-onto-denden) says where a session had to help:
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
-   opens what it shows, and becomes the first page.
+   opens what it shows, and becomes the first page. Next it names everything in plain words, and
+   then two fingers zoom and a tap goes to a part.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
 3. The box for a request is at the top of every page, and is called that.
-4. A request carries what I was looking at. That gives it context, and no rights.
+4. A request carries what I was looking at. That gives it context, and no rights. I approved the
+   proposal, and its first step failed: it wanted to use what the box does not send yet, and a file
+   that it did not name. So the box comes first, as a request of its own.
 5. The title of a page stays the same when I leave its browser tab.
 
 ### Saying That It Does Not Know
