@@ -417,7 +417,8 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	}
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
-	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Log: log, Every: askWait, Now: time.Now}
+	readings := planv1connect.NewPlanServiceClient(client, cfg.ServerURL, authority.Show(secret))
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now}
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })

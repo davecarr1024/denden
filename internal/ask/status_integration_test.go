@@ -23,7 +23,8 @@ func TestStatusWaitsForTheListAndTakesNoArguments(t *testing.T) {
 		t.Fatalf("answered without the list: %q", said)
 	}
 	o.tasks.unlisted.Store(false)
-	expect(t, o.said(1), "<!-- denden outcome 1 -->", "Unfinished tasks: 0\nRead at ")
+	expect(t, o.said(1), "<!-- denden outcome 1 -->", "Unfinished tasks: 0\nRead at ",
+		"Use of the model plans:\nClaude: not known.\nCodex: not known.\n")
 	for i, asked := range []string{"/denden status extra", "/denden status\nextra"} {
 		o.hub.Comment(7, asked)
 		expect(t, o.said(i+2), "<!-- denden outcome ", "starts with one of these lines", "/denden status")
