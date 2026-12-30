@@ -812,10 +812,7 @@ func TestATaskEndsOnceNothingIsLeftToPayForIt(t *testing.T) {
 	second.Spent(40)
 	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
 	s.Do(giveUp)
-	got := s.Task("job")
-	if got.State != tt.Failed || got.Outcome.GetFailure().GetReason() != taskv1.Reason_REASON_BUDGET_EXHAUSTED {
-		t.Errorf("the task is %v with %v, want failed for its budget", got.State, got.Outcome)
-	}
+	s.ExpectFailure("job", taskv1.Reason_REASON_BUDGET_EXHAUSTED, "", "cap is used up")
 	s.Refused(task.NotFound, "no task").Do(task.GiveUp{Task: "nothing"})
 }
 

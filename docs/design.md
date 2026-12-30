@@ -317,7 +317,9 @@ view, if there was one.
   Until the attempt ends, its whole reservation still counts.
   A task that the rest of its cap cannot pay for waits, and says so. Once nothing at all
   is left, and every attempt that reserved money has ended and reported its cost, it
-  fails as *budget exhausted*, because no paid attempt could ever fit.
+  fails as *budget exhausted*, because no paid attempt could ever fit. A task whose
+  contract some worker has offered to do for nothing, such as a comparison by rules,
+  waits for that worker instead. The scheduler remembers this only while it runs.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
   of those, where the provider says them, what was read from a cache, what was written to
   one, and the reasoning. A part that was not reported is stored as absent, not as zero.

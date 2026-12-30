@@ -847,16 +847,37 @@ func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing
 func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
-	request := tt.Study("rail").Cap(100)
-	left.submit("job", request)
+	left.submit("job", tt.Study("rail").Cap(100))
 	first := left.claim("job", costing(study, 100))
 	if err := left.tryReportUsage(first, 100); err != nil {
 		t.Fatal(err)
 	}
-	left.finish(first, postpone(time.Millisecond))
-	time.Sleep(10 * time.Millisecond)
-	if claimed, err := left.tryClaim("worker", costing(study, 1)); err != nil || claimed.Task != nil {
-		t.Fatalf("claim = %v, %v; want no work", claimed, err)
+	left.finish(first, postpone(time.Hour))
+	rewrite(t, left.pool, "job", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+
+	// A failure that cannot be saved is reported.
+	broken := serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
+	if _, err := broken.tryClaim("worker", costing(study, 1)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
 	}
+	left.claim("", costing(study, 1))
 	left.expectState("job", tt.Failed)
+}
+
+// A contract that some worker does for nothing is not given up, whether that
+// worker asks in the same request or in another, earlier one.
+func TestATaskThatCanBeDoneForFreeIsNotGivenUp(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.claim("", offer(study)) // The free worker, before there is any work.
+	left.submit("job", tt.Study("rail").Cap(100))
+	first := left.claim("job", costing(study, 100))
+	if err := left.tryReportUsage(first, 100); err != nil {
+		t.Fatal(err)
+	}
+	left.finish(first, postpone(time.Hour))
+	rewrite(t, left.pool, "job", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+
+	left.claim("", costing(study, 1))
+	left.claim("job", costing(study, 1), offer(study))
 }
