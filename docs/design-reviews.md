@@ -14,10 +14,27 @@ One that is done or refuted leaves this page.
 3. **Attack:** a model that wrote none of it, such as Codex through `/denden review`, tries to show where
    the design or the riskiest changes of the day are wrong. It gets the files, and not what the
    session thinks.
-4. Check each finding against `main`. Many are wrong or already known.
-5. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
+4. **Ask the [principles of operation](#principles-of-operation)** of each design that is new or changed.
+5. Check each finding against `main`. Many are wrong or already known.
+6. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
 
 It is skipped when fewer than about ten changes have landed since the last one.
+
+## Principles Of Operation
+
+Beside [staying data driven](roadmap.md#what-stays-firm), I hold a design to these five. Observability may be built
+ahead of need, because doing it properly pays off later. The other four follow [the list](standing.md#what-comes-first).
+This is how far Denden was on 30 December 2026:
+
+| Principle | What a review asks | Today | What improves it |
+| --- | --- | --- | --- |
+| Observability | Can one tell from outside what it does, why, and since when? | Each step of a task, its choice of a plan, its tokens and its cost are recorded, and Den shows them live. How full a plan was over time, memory, load, and which workers were free are not. A worker's logs name the task, and the server's name only the call | Measurements with a history, a trace of each request, and logs that name it everywhere |
+| Controllability | Can I slow, stop, redirect or undo it, and is it recorded? | I can stop and start everything, cancel a request, and answer a decision. Pausing one plan, holding one request, and raising a cap in Den are not possible | A pause for one plan, a [bubble on each cell](world.md#order-of-work), a [place in Den](roadmap.md#what-sessions-still-do) for what I type on the server |
+| Graceful degradation | What still works when a part is gone, slow or used up? | If one plan is used up, writing and the second opinion go to the other. A first review waits for its own. A page that lost Den can still look alive | A second Claude in Codex's place for ordinary changes; a view that [says that it is cut off](world.md#order-of-work); a drill without Knowledge in use, and not only in a test |
+| Scalability | Does it still hold with ten times the work, and can more of it run at once? | Each signed-in worker does one task at a time. The pages read whole requests again every two seconds. Everything runs on one small machine | A second writer, reading only what changed, then [the steps before a cluster](roadmap.md#v6-reach) |
+| Replication | Can two run side by side, and what is lost with one machine? | One server and one database. The scheduler lets several servers share the database, and tests show it, but a release still replaces the one that runs. The cloud keeps daily copies of the disk | Versions side by side, then [two servers during a release](roadmap.md#den-stays-reachable), and a [private copy of Knowledge](v2.md#backup-away-from-the-machine) |
+
+A design that makes one of them worse says so and says why.
 
 ## 30 December 2026
 

@@ -115,6 +115,7 @@ UTC. How it works is in the document that it links to.
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
 | The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
 | Staying data driven is the most important principle: a tuning choice starts from what was measured, names the number that it should move, and is kept only if it did. | 2026-12-30 |
+| A design is judged by observability, controllability, graceful degradation, scalability and replication. Observability may be built ahead of need. | 2026-12-30 |
 | Denden should grow to where it needs Kubernetes, also to start and end workers by the load. It is a direction without a date, and is planned for technical questions and cost first. | 2026-12-30 |
 | A request tells its whole story: where it came from, what happened, which sources and knowledge it used, and what came of it. | 2026-12-30 |
 | Ideas are not kept for after Denden is bootstrapped. They stand lower on the one list, and Denden works down that list whenever nothing higher can go on, also while the days without a session are counted. | 2026-12-30 |
