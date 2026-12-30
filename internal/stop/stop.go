@@ -1,9 +1,10 @@
-// Package stop lets the owner stop Denden from a phone, and start it again. It
-// is apart from the pages, which Denden may change by itself.
+// Package stop lets whoever reaches Denden stop it from a phone, and only its owner start
+// it again. It is apart from the pages, which Denden may change by itself.
 package stop
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"html/template"
@@ -12,9 +13,12 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/davecarr1024/denden/internal/build"
+	"github.com/davecarr1024/denden/internal/passkey"
 	"github.com/davecarr1024/denden/internal/propose"
+	"github.com/davecarr1024/denden/internal/scheduler"
 )
 
 const (
@@ -26,8 +30,32 @@ const (
 
 // Control holds whether Denden is stopped. The scheduler does.
 type Control interface {
-	Stopped(ctx context.Context) (bool, error)
-	SetStopped(ctx context.Context, stopped bool) error
+	Stopping(ctx context.Context) (scheduler.Stopping, error)
+	Stop(ctx context.Context, by string) error
+	Start(ctx context.Context, number int64, by string) error
+}
+
+// Owner is how a start is recognized as the owner's: by a passkey, used on a page of the
+// origin. Without keys, no page starts Denden.
+type Owner struct {
+	Origin string
+	Keys   [][]byte
+}
+
+const (
+	// byOwner is who a signed start is recorded as.
+	byOwner = "the owner, with a passkey"
+	// login is the header in which Tailscale's proxy names who sent a request. It is
+	// recorded and shown, and decides nothing.
+	login = "Tailscale-User-Login"
+	// maxName is the most bytes of a name that are kept.
+	maxName = 100
+)
+
+// Statement is the text that a start signs. It names one stop, so it starts nothing after
+// a later one.
+func Statement(now scheduler.Stopping) string {
+	return fmt.Sprintf("Start Denden again\nThis ends stop %d, of %s", now.Number, now.At.UTC().Format(time.RFC3339Nano))
 }
 
 var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTemplate)).Parse(`<!DOCTYPE html>
@@ -37,29 +65,40 @@ var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTem
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Stopped}}Stopped{{else}}Working{{end}} · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
+<script src="/static/passkey.js" defer></script>
 </head>
 <body>
 <header><a class="name" href="/">denden</a>{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts, and nothing lands. What was running goes on to its end. You can still answer and cancel.{{else}}Stopping starts no new work and lands nothing. What runs goes on to its end.{{end}}</p>
-<form method="post" action="/stop"><button name="to" value="{{if .Stopped}}start{{else}}stop{{end}}">{{if .Stopped}}Start again{{else}}Stop{{end}}</button></form>
-<p><a href="/execution">What runs now</a></p>
+{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{.By}}, {{.At}}.</p>
+{{end}}{{if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
+{{else}}{{if .Statement}}<form method="post" action="/stop">
+<input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
+<p class="why">Only the owner can start it again, with their <a href="/passkey">passkey</a>.</p>
+<details><summary>What this signs</summary><pre id="statement">{{.Statement}}</pre></details>
+<button name="to" value="start">Start again</button>
+<div id="send-status" role="status"></div>
+</form>
+{{end}}<p class="why">{{if .Statement}}Without the passkey, run{{else}}To start it again, run{{end}} <code>{{.Command}}</code> on Den's machine.</p>
+{{end}}<p><a href="/execution">What runs now</a></p>
 </main>
 </body>
 </html>
 `))
 
 // Handler serves Path and StatePath.
-func Handler(control Control, log *slog.Logger) http.Handler {
-	h := handler{control: control, log: log}
+// The command is what a person runs on the server's machine to start it without a passkey.
+func Handler(control Control, owner Owner, command string, log *slog.Logger) http.Handler {
+	h := handler{control: control, owner: owner, command: command, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Path, h.show)
 	mux.HandleFunc("POST "+Path, h.set)
 	mux.HandleFunc("GET "+StatePath, h.state)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for name, value := range map[string]string{
-			"Content-Security-Policy": "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 			"X-Content-Type-Options":  "nosniff",
 			"Referrer-Policy":         "no-referrer",
 			"Cache-Control":           "no-store",
@@ -72,6 +111,8 @@ func Handler(control Control, log *slog.Logger) http.Handler {
 
 type handler struct {
 	control Control
+	owner   Owner
+	command string
 	log     *slog.Logger
 }
 
@@ -81,7 +122,7 @@ func (h handler) unavailable(w http.ResponseWriter, r *http.Request, err error) 
 }
 
 func (h handler) show(w http.ResponseWriter, r *http.Request) {
-	stopped, err := h.control.Stopped(r.Context())
+	now, err := h.control.Stopping(r.Context())
 	if err != nil {
 		h.unavailable(w, r, err)
 		return
@@ -90,9 +131,12 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	// The template takes these values, so only a failed write is left, which
 	// means that the reader has gone and there is nobody to tell.
 	shown := struct {
-		Stopped    bool
-		RequestKey string
-	}{Stopped: stopped}
+		Stopped                                bool
+		By, At, Statement, Command, RequestKey string
+	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format("2006-01-02 15:04 UTC"), Command: h.command}
+	if len(h.owner.Keys) > 0 {
+		shown.Statement = Statement(now)
+	}
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
 		shown.RequestKey = propose.NewWishKey()
@@ -106,26 +150,75 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Stop or start on Denden's own page, over https or on its machine.", http.StatusForbidden)
 		return
 	}
-	to := r.PostFormValue("to")
-	if to != "stop" && to != "start" {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+	var err error
+	to, by := r.PostFormValue("to"), named(r)
+	switch to {
+	case "stop":
+		err = h.control.Stop(r.Context(), by)
+	case "start":
+		by = byOwner
+		err = h.start(r)
+	default:
 		http.Error(w, "Say stop or start.", http.StatusBadRequest)
 		return
 	}
-	if err := h.control.SetStopped(r.Context(), to == "stop"); err != nil {
+	switch {
+	case errors.Is(err, errUnsigned):
+		h.log.WarnContext(r.Context(), "stop: a start was refused", "error", err)
+		http.Error(w, "Only the owner's passkey starts Denden again. Load the page again, and use it there.", http.StatusForbidden)
+		return
+	case errors.Is(err, scheduler.ErrMoved):
+		http.Error(w, "Denden was stopped or started since you loaded the page. Load it again.", http.StatusConflict)
+		return
+	case err != nil:
 		h.unavailable(w, r, err)
 		return
 	}
-	h.log.InfoContext(r.Context(), "stop: the owner's page was used", "to", to)
+	// Without the name, because logs travel further than the record.
+	h.log.InfoContext(r.Context(), "stop: the page was used", "to", to, "owner", by == byOwner)
 	http.Redirect(w, r, Path, http.StatusSeeOther)
 }
 
+// errUnsigned means that a start did not come with the owner's signature for this stop.
+var errUnsigned = errors.New("no signature of the owner for this stop")
+
+// start starts Denden if the owner signed that for the stop that holds now.
+func (h handler) start(r *http.Request) error {
+	now, err := h.control.Stopping(r.Context())
+	if err != nil {
+		return err
+	}
+	signature, err := passkey.FromForm(r)
+	if err != nil {
+		return fmt.Errorf("%w: %w", errUnsigned, err)
+	}
+	challenge := sha256.Sum256([]byte(Statement(now)))
+	if err := passkey.Verify(signature, challenge[:], h.owner.Origin, h.owner.Keys); err != nil {
+		return fmt.Errorf("%w: %w", errUnsigned, err)
+	}
+	return h.control.Start(r.Context(), now.Number, byOwner)
+}
+
+// named says who pressed a button, as far as that is known.
+func named(r *http.Request) string {
+	name := strings.ToValidUTF8(strings.ReplaceAll(r.Header.Get(login), "\x00", ""), "")
+	if name == "" {
+		return "someone on the page, whom nothing named"
+	}
+	if len(name) > maxName {
+		name = strings.ToValidUTF8(name[:maxName], "")
+	}
+	return name + ", as Tailscale names them"
+}
+
 func (h handler) state(w http.ResponseWriter, r *http.Request) {
-	stopped, err := h.control.Stopped(r.Context())
+	now, err := h.control.Stopping(r.Context())
 	if err != nil {
 		h.unavailable(w, r, err)
 		return
 	}
-	_, _ = io.WriteString(w, strconv.FormatBool(stopped))
+	_, _ = io.WriteString(w, strconv.FormatBool(now.Stopped))
 }
 
 // Ask returns a way to ask a server whether it is stopped. An answer that says

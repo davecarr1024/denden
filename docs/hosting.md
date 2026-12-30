@@ -119,6 +119,9 @@ This also undoes a restore of an older version by hand. To stay on that version,
 the timer first with `sudo systemctl stop denden-deploy.timer`, and `start` it again
 when Den may follow `main`. A restart of the server starts it too.
 
+If Den was [stopped](design.md#stopping-den) and the passkey is lost or its page does not
+work, `scripts/den.sh start-again` on the server lets work start again.
+
 With the token, each deployment appears under **Deployments** on GitHub, for the
 environment `den`, with the reason if it failed. The full log is
 `journalctl -u denden-deploy` on the server.

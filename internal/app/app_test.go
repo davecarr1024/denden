@@ -69,6 +69,9 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 		{"unreachable database", "migrate", env{config.DatabaseURL: unreachable}, "migrate:"},
 		{"no settings", "preflight", nil, "set DENDEN_DATABASE_URL"},
 		{"malformed database URL", "preflight", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"no settings", "start", nil, "set DENDEN_DATABASE_URL"},
+		{"malformed database URL", "start", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"unreachable database", "start", env{config.DatabaseURL: unreachable}, "read whether work is stopped"},
 		{"unreachable database", "preflight", env{config.DatabaseURL: unreachable}, "read unfinished tasks"},
 		{
 			"address in use", "serve",

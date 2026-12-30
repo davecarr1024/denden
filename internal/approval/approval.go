@@ -148,7 +148,7 @@ var floor = []struct {
 		"internal/project/", "internal/propose/", "internal/review/",
 	)},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
-		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/",
+		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",
 	}},
 	{Need{Person, "it holds a limit on spending"}, []string{
 		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/task/", "internal/work/",

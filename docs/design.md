@@ -517,8 +517,8 @@ The server also derives from it the key that protects what [alerts](#alerts) sto
 This stops a program from doing a worker's job by accident or for convenience, not a
 determined one: whoever may use Docker on the machine can read the secret, and so can
 whoever reads Den's data directory as its owner. The publisher takes requests from GitHub
-with it as well, although root tasks do not need it. The database has no such guard: its
-password is public, but only the containers of one Compose project reach it.
+with it as well, although root tasks do not need it. The database has a network of its
+own, which only the server and the migration join, so no worker reaches it.
 
 **A model's program cannot find it out.** It gets an environment of its own without the
 secret. It runs as the same user as its worker, whose own environment Linux would let it
@@ -528,6 +528,23 @@ a process that has done so closed to its new user.
 Only Compose's setup, with `DENDEN_RUN_AS`, protects the secret like this. A worker with a
 model that is started without it says so in its log and works all the same, as is useful
 for development.
+
+### Who May Do What
+
+I asked on 2026-12-30 for discipline about roles and security. So being on Den's network is
+not to be enough to act, each role has the least rights that it needs, and refusal is the
+default.
+
+| Role | How it is known | What it may do |
+| --- | --- | --- |
+| Owner | A passkey | All of the below, and alone: start again, approve what is left to the owner |
+| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches | Ask, answer, cancel, stop |
+| Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
+| Worker | A secret for its kind | Claim and finish only the tasks of its kind |
+| Reader | Reaches the pages | Read, and stop |
+
+Every act that changes something is recorded with the role and the name. This is the target,
+and the [roadmap](roadmap.md#the-order) has its steps.
 
 Old and new workers do not mix here: a server that knows the secret refuses a worker that
 does not, which then does nothing. `den.sh` never runs two versions at once.
@@ -550,8 +567,15 @@ there. While it is stopped:
 The stop is stored in the database, so it holds across restarts and upgrades. It uses
 no model, so it works when both plans are used up.
 
-Start is only as protected as [an answer on the pages](#decisions): whoever reaches
-Den can start it again. An authorized restart waits for the owner's key.
+**Whoever reaches Den can stop it,** because a stop must be quick and harms little. Each
+stop is recorded with the time and the name that Tailscale gives. It
+decides nothing.
+
+**Only the owner starts it again,** with the passkey of `.denden/project.json`. The server
+carries that file from the commit it was built from. What is signed names one stop, by its
+number and time, so a start that is sent again, or that comes after another stop, does
+nothing. Whoever runs the server can do without the passkey, with `scripts/den.sh start-again`
+on its machine, and the record says so.
 
 ## Noticing Trouble
 
