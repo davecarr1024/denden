@@ -3,6 +3,8 @@
 package plans_test
 
 import (
+	"log/slog"
+	"maps"
 	"math"
 	"strings"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
@@ -44,6 +47,73 @@ func reading(plan string, at time.Time, used int32) *planv1.Reading {
 		{Name: "5-hour", UsedPercent: used, ResetsAt: timestamppb.New(at.Add(time.Hour).Truncate(time.Second))},
 		{Name: "weekly", UsedPercent: 1},
 	}}
+}
+
+func TestAtResetFollowsThePaceOfAWindow(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	in := func(d time.Duration) *timestamppb.Timestamp { return timestamppb.New(at.Add(d)) }
+	const day = 24 * time.Hour
+	for name, test := range map[string]struct {
+		window string
+		used   int32
+		resets *timestamppb.Timestamp
+		now    time.Duration
+		left   int32
+		known  bool
+	}{
+		"has reset":           {"other window", 90, in(time.Hour), time.Hour, 80, true},
+		"of unknown length":   {"other window", 30, in(time.Hour), 0, 50, false},
+		"with no reset time":  {"weekly", 90, nil, 0, -10, false},
+		"half of five hours":  {"5-hour", 30, in(150 * time.Minute), 0, 22, true},
+		"early in a week":     {"other weekly", 30, in(6 * day), 0, -45, true},
+		"longer than a week":  {"weekly", 30, in(30 * day), 0, -140, true},
+		"read past the reset": {"weekly", 30, in(-time.Minute), -time.Hour, 50, true},
+	} {
+		window := &planv1.Window{Name: test.window, UsedPercent: test.used, ResetsAt: test.resets}
+		left, known := plans.AtReset(window, 80, at, at.Add(test.now))
+		if left != test.left || known != test.known {
+			t.Errorf("%s: left %d, known %t, want %d, %t", name, left, known, test.left, test.known)
+		}
+	}
+}
+
+func TestLeftRanksPlansWithRoomAboveUsedUpOnes(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	service := plans.NewService(pool, slog.New(slog.DiscardHandler))
+	now := time.Now()
+	at := now.Truncate(time.Second).Add(-time.Minute)
+	window := func(used int32, resets time.Duration) *planv1.Window {
+		return &planv1.Window{Name: "weekly", UsedPercent: used, ResetsAt: timestamppb.New(at.Add(resets))}
+	}
+	for plan, windows := range map[string][]*planv1.Window{
+		"roomy":   {window(10, time.Hour)},
+		"overrun": {window(10, time.Hour), window(30, 6*24*time.Hour)},
+		"used-up": {window(10, time.Hour), window(80, time.Hour)},
+		"reset":   {window(100, 0)},
+	} {
+		_, err := service.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
+			Plan: plan, ReadAt: timestamppb.New(at), StopPercent: 80, Windows: windows,
+		}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(t.Context()) }()
+
+	got, err := plans.Left(t.Context(), tx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int32{"roomy": 1069, "overrun": 955, "used-up": 0, "reset": 1080}
+	if !maps.Equal(got, want) {
+		t.Errorf("left = %v, want %v", got, want)
+	}
 }
 
 // Old and new workers run side by side during an upgrade.
