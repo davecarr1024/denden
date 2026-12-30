@@ -240,10 +240,10 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 		if about, err = s.about(ctx, c); err != nil {
 			return err
 		}
-		shown := brief(c, about, more)
+		shown := s.brief(c, about, more)
 		if s.NoRequests && slices.ContainsFunc(shown.Options, startsWork) {
 			// Only leaving it is left: a request needs the commit of the server.
-			shown = brief(c, subject{happened: about.happened}, more)
+			shown = s.brief(c, subject{happened: about.happened}, more)
 			shown.Options = []*decisionv1.Option{{Key: dismiss, Label: "Not a problem"}}
 			shown.Summary = strings.TrimSuffix(shown.Summary, " "+propose.BoxWarning)
 		}
@@ -269,7 +269,7 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 }
 
 // brief says what is wrong in plain words, what it means, and what can be done.
-func brief(c row, about subject, more bool) *decisionv1.Brief {
+func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	tryAgain := &decisionv1.Option{Key: again, Label: "Try again"}
 	repair := &decisionv1.Option{Key: fix, Label: "Let Denden fix it"}
 	leave := &decisionv1.Option{Key: dismiss, Label: "Not a problem"}
@@ -322,7 +322,10 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 	if strings.HasPrefix(c.Key, short) {
 		b.Title, b.Sections = c.Title, nil
 		b.Summary = about.happened + " Work moves to the other plan where it can, and otherwise waits. " +
-			"The Stop button pauses everything."
+			"To make it last, ask for less. The Stop page stops everything, not only this plan."
+		if s.StopPage != "" {
+			b.Links = []*decisionv1.Link{{Label: "Stop everything", Target: &decisionv1.Link_Url{Url: s.StopPage}}}
+		}
 		b.Options = []*decisionv1.Option{{Key: dismiss, Label: "Keep going"}}
 		if more {
 			b.Reply = "That is all there is. I act only on the button."

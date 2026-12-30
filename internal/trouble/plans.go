@@ -48,7 +48,9 @@ func shortfalls(ctx context.Context, tx pgx.Tx, now time.Time) ([]runningOut, er
 			// A provider may move the reset by a moment from one reading to the next.
 			resets := w.ResetsAt.AsTime().Round(time.Minute).UTC()
 			found = append(found, runningOut{Case: Case{Key: fmt.Sprintf("%s%s|%s|%d", short, r.Plan, w.Name, resets.Unix()),
-				Title: runsOut(r.Plan, w), Phone: true}, used: w.UsedPercent, stop: r.StopPercent, resets: resets})
+				Title: runsOut(r.Plan, w),
+				// Five hours are over before anybody could do anything about them.
+				Phone: strings.HasSuffix(w.Name, "weekly")}, used: w.UsedPercent, stop: r.StopPercent, resets: resets})
 		}
 	}
 	return found, nil

@@ -43,6 +43,8 @@ type Service struct {
 	Ask func(ctx context.Context, key, wish string) error
 	// NoRequests says that no request can be started, so no card offers to.
 	NoRequests bool
+	// StopPage is the https address of the page that stops Den, or "" if Den has none.
+	StopPage string
 	// Settle is how long the service runs before it asks or cancels a card by itself.
 	Settle  time.Duration
 	started time.Time

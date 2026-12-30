@@ -47,7 +47,8 @@ func TestOnlyAPlanThatWillNotLastIsACase(t *testing.T) {
 			d.read(c.plan, c.window, c.used, c.age, c.resetsIn)
 			d.look()
 			got := report(t, d.s).Cases
-			if c.title == "" && len(got) != 0 || c.title != "" && (len(got) != 1 || got[0].Title != c.title || got[0].Task != "" || got[0].Quiet) {
+			// Only a week is worth a phone.
+			if c.title == "" && len(got) != 0 || c.title != "" && (len(got) != 1 || got[0].Title != c.title || got[0].Task != "" || got[0].Quiet != (c.window == "5-hour")) {
 				t.Fatal(got)
 			}
 		})
@@ -58,12 +59,13 @@ func TestAPlanThatWillNotLastIsToldOnceInItsWindow(t *testing.T) {
 	d := newDen(t)
 	d.s = trouble.New(d.pool, d.tasks, func(context.Context) (bool, error) { return true, nil }, slog.New(slog.DiscardHandler))
 	d.s.Ask, d.s.Settle, d.s.NoRequests = d.service(d.pool).Ask, 0, true
+	d.s.StopPage = "https://den.example/stop"
 	d.read("codex-plan", "weekly", 80, 0, 72*time.Hour)
 	d.look() // Also while Den is stopped.
 	id, brief := d.card()
-	if optionKeys(brief) != "no" || brief.Options[0].Label != "Keep going" || len(brief.Links) != 0 || len(brief.Sections) != 0 ||
+	if optionKeys(brief) != "no" || brief.Options[0].Label != "Keep going" || len(brief.Links) != 1 || brief.Links[0].GetUrl() != "https://den.example/stop" || len(brief.Sections) != 0 ||
 		!strings.HasPrefix(brief.Summary, "80% is used of the 90% where Den stops, and it resets on ") ||
-		!strings.Contains(brief.Summary, "The Stop button pauses everything.") {
+		!strings.Contains(brief.Summary, "The Stop page stops everything, not only this plan.") {
 		t.Fatal(brief)
 	}
 	d.answer(id, &decisionv1.Response{TellMore: true})
