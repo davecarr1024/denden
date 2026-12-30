@@ -33,6 +33,27 @@ func TestBoundedWriterDistinguishesMissingMaterialFromOversizedAnswer(t *testing
 		}
 	})
 
+	refused := func(t *testing.T, reply, want string) {
+		t.Helper()
+		w := develop.Writer{Answerer: &answerer{answer: reply}, LocalRepositories: hub.Repositories}
+		task, _, err := run(t, w, develop.WriteChange, &changev1.WriteChangeRequest{Request: request})
+		var failure *work.Failure
+		if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED || failure.Explanation != want {
+			t.Fatalf("answer error = %v, want refusal %q", err, want)
+		}
+		if len(task.Attempts) != 1 || task.Attempts[0].Usage.GetMicrodollars() != 25 {
+			t.Fatalf("answer usage = %v", task.Attempts)
+		}
+		if strings.Contains(err.Error(), "PRIVATE-ANSWER-MARKER") {
+			t.Fatal("answer contents leaked into the error")
+		}
+	}
+
+	t.Run("invalid answer lacks edits", func(t *testing.T) {
+		refused(t, `{"title":"Incomplete","explanation":"PRIVATE-ANSWER-MARKER"}`,
+			"refused: the answer is not a list of complete contents of new files and of files shown")
+	})
+
 	t.Run("oversized answer fails after the scripted call", func(t *testing.T) {
 		const limit = 512 << 10
 		prefix := `{"title":"At limit","explanation":"PRIVATE-ANSWER-MARKER"`
@@ -46,19 +67,6 @@ func TestBoundedWriterDistinguishesMissingMaterialFromOversizedAnswer(t *testing
 
 		// Keep the extra byte inside JSON; decoding drops trailing whitespace.
 		overLimit := atLimit[:len(atLimit)-1] + " " + atLimit[len(atLimit)-1:]
-		a := &answerer{answer: overLimit}
-		w = develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
-		in = &changev1.WriteChangeRequest{Request: request}
-		task, _, err := run(t, w, develop.WriteChange, in)
-		var failure *work.Failure
-		if !errors.As(err, &failure) || failure.Reason != taskv1.Reason_REASON_NOT_PERMITTED {
-			t.Fatalf("oversized answer error = %v", err)
-		}
-		if len(task.Attempts) != 1 || task.Attempts[0].Usage.GetMicrodollars() != 25 {
-			t.Fatalf("oversized answer usage = %v", task.Attempts)
-		}
-		if strings.Contains(err.Error(), "PRIVATE-ANSWER-MARKER") {
-			t.Fatal("oversized answer contents leaked into the error")
-		}
+		refused(t, overLimit, "refused: the answer exceeds the limit of 524288 bytes")
 	})
 }

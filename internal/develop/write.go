@@ -524,8 +524,11 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		said
 		Edits jsontext.Value `json:"edits"`
 	}
+	if len(raw) > materialLimit {
+		return said{}, nil, &workspace.Refusal{Reason: fmt.Sprintf("the answer exceeds the limit of %d bytes", materialLimit)}
+	}
 	bad := &workspace.Refusal{Reason: "the answer is not a list of complete contents of new files and of files shown"}
-	if len(raw) > materialLimit || strict.Unmarshal(raw, &answer, strict.RejectUnknownMembers(true)) != nil || answer.Edits == nil ||
+	if strict.Unmarshal(raw, &answer, strict.RejectUnknownMembers(true)) != nil || answer.Edits == nil ||
 		publish.HoldsSecret(answer.Title) || publish.HoldsSecret(answer.Explanation) ||
 		strings.TrimSpace(answer.Title) == "" || utf8.RuneCountInString(answer.Title) > 72 ||
 		strings.TrimSpace(answer.Explanation) == "" || utf8.RuneCountInString(answer.Explanation) > 4000 {
