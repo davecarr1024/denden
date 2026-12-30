@@ -75,11 +75,14 @@ UTC. How it works is in the document that it links to.
 | Decided | On |
 | --- | --- |
 | The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. When that is gone too, it is empty, but for decisions that wait for me. [What it does today](watching.md) | 2026-12-30 |
+| In the world, a request fades as a whole, and not part by part. While it runs, all of it stays: what it did, what runs, and what is planned, as far as Denden knows that already. Each looks different. When the request has ended, its cluster fades in about a minute. | 2026-12-30 |
 | The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
 | In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
 | The box in which I write to Denden is at the top of every page, with the tabs, and what I write there is called a request. | 2026-12-30 |
 | The world is to become the first page of Den. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
+| A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
+| A question that I do not answer expires after a while, and that is never a yes. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
 | Details open on demand instead of filling the page. | 2026-12-28 |
 | The use of a plan is shown as a share of it, and not as money. | 2026-12-28 |

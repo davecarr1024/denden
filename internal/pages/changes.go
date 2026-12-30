@@ -54,12 +54,19 @@ type changeRow struct {
 	// Took is how long an ended request took, and Cost what it used. Only the
 	// requests that ended last have them.
 	Took, Cost string
+	repository string
+	// developed is the value of a request that succeeded.
+	developed *changev1.Developed
+	// title and landedAt are read only of the requests that ended last.
+	title    string
+	landedAt time.Time
 }
 
 type changeTable struct {
-	Goals goalReading
-	Rows  []changeRow
-	More  bool
+	Goals    goalReading
+	Improved improvements
+	Rows     []changeRow
+	More     bool
 }
 
 // changes lists the requests for a change that are among the requests that
@@ -82,7 +89,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 			row.Now, err = p.doing(ctx, t.Id)
 		} else if ended < measuredRows {
 			ended++
-			row.Took, row.Cost, err = p.measure(ctx, t)
+			err = p.measure(ctx, &row)
 		}
 		if err != nil {
 			return page{}, err
@@ -90,26 +97,29 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		content.Rows = append(content.Rows, row)
 	}
 	content.Goals = p.goals(ctx)
+	content.Improved = improvedBy(content.Rows)
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 
 // measure says how long an ended request took, from its submission to the
 // transition that ended it, and what the attempts of all its tasks cost, in the
-// words of a task's page.
-func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, error) {
+// words of a task's page. From the same reading it takes the title and the time
+// of a landing.
+func (p pages) measure(ctx context.Context, row *changeRow) error {
+	root := row.Task
 	tasks := []*taskv1.Task{root}
 	// Only an attempt can submit a child, so a request that no worker ever took
 	// has no other tasks to read.
 	if len(root.Attempts) > 0 {
 		listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
 		if err != nil {
-			return "", "", err
+			return err
 		}
 		tasks = listed.Tasks
 	}
 	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
 	if err != nil {
-		return "", "", err
+		return err
 	}
 	whole := &taskv1.Task{}
 	for _, t := range tasks {
@@ -126,16 +136,20 @@ func (p pages) measure(ctx context.Context, root *taskv1.Task) (string, string, 
 			ended = change.At
 		}
 	}
-	return span(root.SubmittedAt, ended), used, nil
+	row.Took, row.Cost = span(root.SubmittedAt, ended), used
+	row.title, row.landedAt = landingOf(row.developed, tasks, history.Msg.Transitions)
+	return nil
 }
 
 func changeOf(t *taskv1.Task, readAt time.Time) changeRow {
 	// The page reads no task below the request, so its sign is made from it alone.
-	c := changeRow{Task: t, Sign: signOf(task.NewTree(t), t, readAt), Asked: asked(t)}
+	c := changeRow{Task: t, Sign: signOf(task.NewTree(t), t, readAt)}
+	c.Asked, c.repository = asked(t)
 	switch t.State {
 	case taskv1.State_STATE_SUCCEEDED:
 		developed := &changev1.Developed{}
 		if t.Outcome.GetValue().UnmarshalTo(developed) == nil {
+			c.developed = developed
 			c.read(developed)
 		}
 	case taskv1.State_STATE_FAILED:
@@ -162,22 +176,24 @@ func (c *changeRow) read(developed *changev1.Developed) {
 	}
 }
 
-// asked is the first line of the text of a request that says something, or the
-// ID of the task if there is none to read.
-func asked(t *taskv1.Task) string {
+// asked reads the first nonempty line and the repository from the same input.
+func asked(t *taskv1.Task) (string, string) {
 	in := &changev1.DevelopChangeRequest{}
+	text, repository := t.Id, ""
 	if cmp.Or(t.CompleteInput, t.Input).UnmarshalTo(in) == nil {
+		repository = in.Request.GetRepository().GetName()
 		for line := range strings.SplitSeq(in.Request.GetText(), "\n") {
 			if line = strings.TrimSpace(line); line == "" {
 				continue
 			}
+			text = line
 			if runes := []rune(line); len(runes) > askedRunes {
-				return string(runes[:askedRunes]) + "…"
+				text = string(runes[:askedRunes]) + "…"
 			}
-			return line
+			break
 		}
 	}
-	return t.Id
+	return text, repository
 }
 
 // findingsOf counts the findings of a review by their rank, and says what was

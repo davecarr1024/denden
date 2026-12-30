@@ -76,7 +76,7 @@ something new is opened. Each row delivers something that runs on Den.
 | | What to deliver on Den | How to challenge it |
 | --- | --- | --- |
 | 1. What is in review | A task ends once its cap is used up for good. A login that fails, or a limit that is reached, pauses its own plan only. A second Codex review [stands in](v2.md#falling-back) for Claude's on ordinary changes. [My key](v2.md#settling-a-decision) covers only the files that the standards name, and I sign a first small change. | Let an ordinary request finish while Claude is out. Try an unauthorized override, contradictory reviews, a stale signature, and a file outside the list. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). |
-| 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
+| 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
 | 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
 | 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
 | 5. Updates without a gap | [Release only what changed](#den-stays-reachable), then upgrade the server without a stop. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
@@ -120,6 +120,23 @@ I made these on 30 December. Denden builds them, and the
 3. The box for a request is at the top of every page, and is called that.
 4. A request carries what I was looking at. That gives it context, and no rights.
 5. The title of a page stays the same when I leave its browser tab.
+
+### Saying That It Does Not Know
+
+*I do not know* is a valid result of a task at every stage, first of taking in a request and of
+planning. A task that cannot tell what is meant, or lacks what it needs, says so and says what is
+missing. That is no failure, and never becomes a proposal that is a guess.
+
+The answer takes the [way that every decision takes](v2.md#settling-a-decision): look it up, ask a
+stronger model, and then ask me, with one short question on a page like any other decision. What
+comes back goes into the task that asked. There is no second way beside that one.
+
+**A question that I leave unanswered expires,** so that no backlog builds up: after a week, unless
+a setting says otherwise. Waiting spends nothing. Expiry is never a yes. The request then
+closes with a note that says why, and can be opened again with its text and its context. Today a
+[decision waits without a limit](design.md#tasks-execution-rules).
+
+It starts with a request from the box. I sent one without meaning, and Denden made a proposal of it.
 
 ### Upkeep
 
@@ -489,7 +506,10 @@ three stages:
    | A fixer can say that a request cannot be done | `ask-8166480581` | #110, closed | 3 | Dropped: too much for a case that has not happened |
    | The world shows only running work, step 1 of my first request | `ask-8204266394-step-1` | none | | Asked again: Codex needed six files that the request did not name, and Claude found a test in the way that was not named |
    | The same, with those tests named | `ask-8204427080` | none | 2 | Cancelled and asked again: tests still demanded that shapes keep their places, which my request had ended. The step should have said so. It wants row 1: the wording of a step is checked against the tests that it breaks |
-   | My request sent from the box | not known outside Den | | | None. Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
+   | The tab's title stays the same, my fifth request | `ask-8205468300` | none | 2 | Landing: the reviews needed more than was left of a cap of 6 dollars, so it would have waited for good. Denden should say at the start that a cap cannot pay for its own reviews |
+   | What a repeated send from the box says | `ask-8205561661` | none | 2 | The same |
+   | Three faults of the world | `ask-8206613019` | none | 3 | Joining: main had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
+   | A request without meaning, sent from the box to test it | about a minute | - | - | None. Denden guessed a meaning and made a proposal, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,

@@ -16,12 +16,27 @@
 
 {{define "changes"}}
 {{template "goals" .Goals}}
+{{template "improved" .Improved}}
 <h1 id="list">Changes</h1>
 {{if .Rows}}<table><thead><tr><th>Asked for</th><th>State</th><th>What came of it</th><th>Rounds</th><th>Reviewers' findings</th><th>Submitted</th><th>Took</th><th>Cost</th></tr></thead><tbody>
 {{range .Rows}}<tr data-task="{{text .Task.Id}}"><td><a href="{{link .Task.Id}}">{{text .Asked}}</a></td><td class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}} {{template "why" .Sign}}{{range .Now}}<br>now {{.Doing}}{{with .Since}} since {{template "time" .}}{{end}}{{with .Held}} {{template "sign" .}} {{template "why" .}}{{end}}{{end}}</td><td>{{template "came" .}}</td><td>{{if .Rounds}}{{if .RepairFailed}}at least {{end}}{{.Rounds}}{{end}}</td><td>{{text .Findings}}</td><td>{{with .Task.SubmittedAt}}{{template "time" .}}{{end}}</td><td>{{.Took}}</td><td>{{text .Cost}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">{{if .More}}None among the latest requests.{{else}}None yet.{{end}}</p>{{end}}
 {{template "more" .More}}
 {{end}}
+
+{{define "improved"}}
+<section id="improved">
+<h2>What improved</h2>
+{{range .Days}}<h3>{{.Day}} UTC</h3>
+<ul>{{range .Changes}}{{template "improvement" .}}{{end}}</ul>
+{{end}}{{with .Undated}}<h3>Without a day</h3>
+<ul>{{range .}}{{template "improvement" .}}{{end}}</ul>
+{{end}}{{if not (or .Days .Undated)}}<p class="none">No change among the latest requests ended with a pull request.</p>
+{{end}}<p class="why">Only what Denden wrote, among the latest requests. The work of sessions alone is missing. A landing on main is not a verified deployment.</p>
+</section>
+{{end}}
+
+{{define "improvement"}}<li><a href="{{link .ID}}">{{text .Result}}</a>, {{if .Landed}}landed by Denden{{else}}left for a person to land{{end}}</li>{{end}}
 
 {{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
 
