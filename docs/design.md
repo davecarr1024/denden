@@ -574,7 +574,9 @@ back. If no look has succeeded for 3 minutes, the page says since when, and noth
 What the very first look finds is listed and not told, so that old failures send no burst of
 alerts.
 
-A case starts no work by itself yet. A server that hangs cannot report itself.
+A case starts no work by itself yet. A server that hangs cannot report itself, so after each
+look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
+is alive. Only the copy that is relied on does.
 
 ## Testing
 

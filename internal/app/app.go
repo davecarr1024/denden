@@ -40,6 +40,7 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/heartbeat"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/knowledge"
@@ -235,6 +236,14 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
+	if cfg.Heartbeat != "" {
+		// Den runs without a signal all the same: the watcher then says that it hears none.
+		if signal, err := heartbeat.New(cfg.Heartbeat); err != nil {
+			log.WarnContext(ctx, "no heartbeat", "error", err)
+		} else {
+			noticing.Alive = signal.Send
+		}
+	}
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
