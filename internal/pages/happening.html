@@ -1,0 +1,19 @@
+{{define "happeningname"}}<a href="{{.URL}}">{{text .Name}}{{if .Twin}} <span class="why">{{text .ID}}</span>{{end}}</a>{{end}}
+
+{{define "happening"}}
+<div id="happening">
+<h3>What is happening now</h3>
+{{with .OpenProblem}}<p class="flag">{{.}}</p>
+{{else}}{{if not .Working}}<p>Nothing runs.</p>
+{{end}}{{with .Open}}<ul>{{range .}}<li>{{template "happeningname" .}}: {{if .Asks}}waits for you: {{text .Asks}}{{else if .Running}}being worked on{{else if .Awaited}}nothing runs. It waits at {{text .Awaited.Name}}, {{.Awaited.Sign.Words}}: {{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}{{else}}nothing of it runs, and what it waits for is not known{{end}}</li>
+{{end}}</ul>
+{{end}}{{with .More}}<p>and {{.}} more</p>
+{{end}}{{end}}<h3>Ended in the last 24 hours</h3>
+{{with .EndedProblem}}<p class="flag">{{.}}</p>
+{{else}}{{with .Ended}}<ul>{{range .}}<li>{{template "happeningname" .}}: {{text .Came}}</li>
+{{end}}</ul>
+{{else}}{{if not (or .Short .Undated)}}<p>Nothing ended in the last 24 hours.</p>
+{{end}}{{end}}{{if .Short}}<p class="flag">Only the ten requests that ended last are read, and they may not reach back 24 hours.</p>
+{{end}}{{if .Undated}}<p class="flag">When some requests ended cannot be read, so some may be missing here.</p>
+{{end}}{{end}}</div>
+{{end}}
