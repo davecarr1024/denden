@@ -105,11 +105,14 @@ func TestABriefCanBeReadAtATerminal(t *testing.T) {
 
 func TestTokensKeepWhatIsNotKnownApartFromNothing(t *testing.T) {
 	t.Parallel()
+	// Neither a report without counts nor a charge says what was read.
+	if got := show.Tokens(&taskv1.Attempt{Usage: &taskv1.Usage{Microdollars: 5}}); got != "-" {
+		t.Errorf("a charge alone is %q", got)
+	}
 	for want, usage := range map[string]*taskv1.Usage{
-		"-":            nil,
-		"none":         {},
-		"not reported": {Microdollars: 5},
-		"12 in, 3 out": {InputTokens: 12, OutputTokens: 3},
+		"-":                      nil,
+		"0 in (0 cached), 0 out": {CachedInputTokens: new(int64(0))},
+		"12 in, 3 out":           {InputTokens: 12, OutputTokens: 3},
 		"12 in (0 cached), 3 out (2 reasoning)": {
 			InputTokens: 12, OutputTokens: 3, CachedInputTokens: new(int64(0)), ReasoningTokens: new(int64(2)),
 		},

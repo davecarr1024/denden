@@ -317,7 +317,7 @@ view, if there was one.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
   of those, where the provider says them, what was read from a cache, what was written to
   one, and the reasoning. A part that was not reported is stored as absent, not as zero.
-  Task pages and `denden task` show these counts beside each attempt. That Anthropic and
+  The counts are kept as the provider gave them. That Anthropic and
   OpenAI send all of these parts in live answers is unconfirmed.
 - **Uncertain spending.** When a worker dies after sending a paid call, a retry
   is allowed only if its own reservation also fits under the cap. The first

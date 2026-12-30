@@ -461,7 +461,7 @@ func TestKnownAndUnknownCostsAreShownApart(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(t, c.until("Value:", "task", "costly"), `costly +succeeded +wasteful +2 +\$0\.0100 and \$0\.0200 set aside, real cost unknown`,
-		`Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS +TOKENS\ncostly +1 +wasteful v1 +not known +claude-test-1, haiku +not reported\ncostly +2 +wasteful v1 +not known +- +-\n`)
+		`Attempts:\nTASK +ATTEMPT +IMPLEMENTATION +COMMIT +MODELS +TOKENS\ncostly +1 +wasteful v1 +not known +claude-test-1, haiku +-\ncostly +2 +wasteful v1 +not known +- +-\n`)
 }
 
 func TestPlansAreShownAlsoBeforeTheyAreRead(t *testing.T) {

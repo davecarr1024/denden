@@ -240,11 +240,11 @@ func read(events []byte) said {
 			// OpenAI counts the cached and written input within the input, and
 			// the reasoning within the output.
 			Usage struct {
-				InputTokens           int64  `json:"input_tokens"`
-				CachedInputTokens     *int64 `json:"cached_input_tokens"`
-				CacheWriteInputTokens *int64 `json:"cache_write_input_tokens"`
-				OutputTokens          int64  `json:"output_tokens"`
-				ReasoningOutputTokens *int64 `json:"reasoning_output_tokens"`
+				InputTokens           int64           `json:"input_tokens"`
+				CachedInputTokens     json.RawMessage `json:"cached_input_tokens"`
+				CacheWriteInputTokens json.RawMessage `json:"cache_write_input_tokens"`
+				OutputTokens          int64           `json:"output_tokens"`
+				ReasoningOutputTokens json.RawMessage `json:"reasoning_output_tokens"`
 			} `json:"usage"`
 		}
 		if json.Unmarshal([]byte(line), &event) != nil {
@@ -266,9 +266,9 @@ func read(events []byte) said {
 			s.completed = true
 			s.usage = &taskv1.Usage{
 				InputTokens: event.Usage.InputTokens, OutputTokens: event.Usage.OutputTokens,
-				CachedInputTokens:     event.Usage.CachedInputTokens,
-				CacheWriteInputTokens: event.Usage.CacheWriteInputTokens,
-				ReasoningTokens:       event.Usage.ReasoningOutputTokens,
+				CachedInputTokens:     model.Count(event.Usage.CachedInputTokens),
+				CacheWriteInputTokens: model.Count(event.Usage.CacheWriteInputTokens),
+				ReasoningTokens:       model.Count(event.Usage.ReasoningOutputTokens),
 			}
 		case "turn.failed":
 			s.failure = event.Error.Message

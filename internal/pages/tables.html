@@ -31,8 +31,8 @@
 {{range .Workers}}<tr data-worker="{{text .Name}}"><td>{{text .Name}}</td><td>{{if .Now}}{{template "names" .Now}}{{else}}<span class="none">nothing</span>{{end}}</td><td>{{.Attempts}}</td><td>{{with .Latest}}{{template "time" .}}{{end}}</td></tr>
 {{end}}</tbody></table>
 <h1>Attempts, latest first</h1>
-<table id="runs"><thead><tr><th>Task</th><th>#</th><th>State</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Tokens</th><th>Started</th><th>Ended</th></tr></thead><tbody>
-{{range .Runs}}<tr data-task="{{text .Task.Id}}" data-attempt="{{.Number}}"><td><a href="{{link .Task.Id}}">{{text .Task.Id}}</a></td><td>{{.Number}}</td><td class="{{.Look}}"><i class="lamp" aria-hidden="true"></i><span class="sign">{{.Words}}</span>{{with .Explanation}} <span class="why">{{text .}}</span>{{end}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .Attempt)}}</td><td>{{text (models .Attempt)}}</td><td>{{tokens .Attempt}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
+<table id="runs"><thead><tr><th>Task</th><th>#</th><th>State</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Started</th><th>Ended</th></tr></thead><tbody>
+{{range .Runs}}<tr data-task="{{text .Task.Id}}" data-attempt="{{.Number}}"><td><a href="{{link .Task.Id}}">{{text .Task.Id}}</a></td><td>{{.Number}}</td><td class="{{.Look}}"><i class="lamp" aria-hidden="true"></i><span class="sign">{{.Words}}</span>{{with .Explanation}} <span class="why">{{text .}}</span>{{end}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .Attempt)}}</td><td>{{text (models .Attempt)}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">No attempts yet.</p>{{end}}
 {{template "more" .More}}
 {{end}}
