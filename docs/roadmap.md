@@ -269,6 +269,13 @@ work.
 
 ### What Sessions Still Do
 
+**How they reach Den.** The sessions run in the cloud, outside my private network. So they cannot
+open Den's pages or its API, and `denden` does not work there. All that they see is on GitHub: pull
+requests, checks, deployments, and what Den answers to `/denden status` and `/denden task ID`. Those
+answers are public, so they must never hold my words or an error's. What a session is to watch has
+to come that way. A command on my own machine does not help it: #210 was asked for to that end, and
+is of use only there.
+
 This is what is left to build. The [order](#the-order) of the large steps is above:
 
 | | What a session does today | What takes it over | State |
