@@ -150,9 +150,10 @@ func question(prompt string, facts map[string]any) string {
 }
 
 // missing says which files a writer that sees only some asks to see.
-type missing struct{ paths []string }
-
-func (*missing) Error() string { return "the writer asks for more files" }
+type missing struct {
+	error
+	paths []string
+}
 
 // edit has the files of the head changed, and returns the whole difference from
 // the base of the request. A writer that cannot look around is shown lookAt too.
@@ -509,7 +510,7 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		return said{}, nil, err
 	}
 	if may, _ := facts["may_need"].(bool); may && edits == nil && fits(ctx, files, head, tree, need, shown, len(input)) {
-		return said{}, nil, &missing{paths: need}
+		return said{}, nil, &missing{error: errors.New("the writer asks for more files"), paths: need}
 	}
 	if _, repair := facts["diff"]; edits == nil || !repair && len(edits) == 0 {
 		// The answer cost something. Keep its usage, and let the editor
