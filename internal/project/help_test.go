@@ -444,6 +444,11 @@ func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(11), Version: 1}); err != nil || len(l.versions) != 2 {
 		t.Errorf("overtaken: %v, %d versions", err, len(l.versions))
 	}
+	// A version that is not there yet is no place to go on from.
+	var refused *work.Failure
+	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(11), Version: 9}); !errors.As(err, &refused) {
+		t.Errorf("from a version that is not there: %v", err)
+	}
 }
 
 func TestNothingNewIsNeitherAskedForNorStored(t *testing.T) {
