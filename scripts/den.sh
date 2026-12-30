@@ -12,6 +12,9 @@
 #   scripts/den.sh logout NAME      stop one of these, and forget the login
 #   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
 #   scripts/den.sh heartbeat        tell a watcher outside that Den is alive
+#   scripts/den.sh people [NAMES]   say who may act on Den's pages, with commas between them,
+#                                    or print who may
+#   scripts/den.sh stop             let no work start, without the pages
 #   scripts/den.sh start-again      let work start after a stop, without your passkey
 #
 # Den shares nothing with development copies, and runs only what is committed.
@@ -46,6 +49,7 @@ go_back=""
 #   back         the backup to go back to, until Den has started with its new volume
 #   after        what the new volume held when Den changed to it, in short
 #   public-name  if Den is behind a proxy, the host name that browsers use there
+#   people       who may act on Den's pages, as Tailscale names them, if it is behind that
 #   heartbeat    the secret address that hears that Den is alive, if one is set
 #   logins/      the login of each private worker, which starts it with Den
 #   worker-secret  the server's, from which each kind of worker gets one of its own to
@@ -102,6 +106,8 @@ read_current() {
 read_current || exit 1
 public_name=""
 [ ! -e "$dir/public-name" ] || public_name="$(cat "$dir/public-name")"
+people=""
+[ ! -e "$dir/people" ] || people="$(cat "$dir/people")"
 heartbeat_url=""
 [ ! -e "$dir/heartbeat" ] || heartbeat_url="$(cat "$dir/heartbeat")"
 monthly_budget=""
@@ -150,7 +156,7 @@ publisher_login() {
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
-    DENDEN_HEARTBEAT_URL="$heartbeat_url" \
+    DENDEN_HEARTBEAT_URL="$heartbeat_url" DENDEN_PEOPLE="$people" \
     DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
     DENDEN_WRITER_SECRET="$writer_secret" DENDEN_REVIEWER_SECRET="$reviewer_secret" \
     DENDEN_PUBLISHER_SECRET="$publisher_secret" \
@@ -568,6 +574,7 @@ expect_none() {
 
 up() {
   local commit wanted="${1:-origin/main}"
+  name_the_owner
   go_back="${DENDEN_HOME_GO_BACK:-}"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
@@ -721,6 +728,32 @@ logout() {
   say "the login for $1 is gone from here. To end it for good, revoke it where you made it"
 }
 
+# are_people NAMES tells whether these are logins as Tailscale gives them.
+are_people() { [[ "$1" =~ ^[^[:space:],@]+@[^[:space:],@]+(,[^[:space:],@]+@[^[:space:],@]+)*$ ]]; }
+
+# Behind a proxy somebody has to be named, or nobody could act on the pages. The first is
+# whoever put this machine into their network. No name is ever said, because a log is read by
+# more people than Den's machine.
+name_the_owner() {
+  local owner
+  [ -n "$public_name" ] && [ -z "$people" ] || return 0
+  owner="$(tailscale status --json | python3 -I -c '
+import json, sys
+status = json.load(sys.stdin)
+print(status["User"][str(status["Self"]["UserID"])]["LoginName"])' 2>/dev/null)" && are_people "$owner" ||
+    fail "Tailscale does not say whose machine this is. Say who may act on Den's pages: scripts/den.sh people NAMES"
+  write people "$owner"
+  people="$owner"
+}
+
+people() {
+  [ -n "${1:-}" ] || { echo "$people"; return; }
+  are_people "$1" || fail "say their logins with commas between them, such as ann@example.com,bob@github"
+  write people "$1"
+  people="$1"
+  [ -z "$home_commit" ] || { need_volume; start; }
+}
+
 budget() {
   [[ "${1:-}" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]] || fail "say how many dollars: scripts/den.sh budget DOLLARS"
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
@@ -745,6 +778,12 @@ heartbeat() {
   start
 }
 
+stop() {
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden stop || fail "Den did not take this"
+  say "Den is stopped"
+}
+
 start-again() {
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
   quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden start || fail "Den did not take this"
@@ -752,6 +791,6 @@ start-again() {
 }
 
 case "${1:-}" in
-  up | backup | check | restore | login | logout | budget | heartbeat | start-again) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,15s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget | heartbeat | people | stop | start-again) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,18s/^# *//p' "$0"; exit 2 ;;
 esac

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -47,7 +48,7 @@ func (d *den) set(stopped bool, by string) error {
 func serve(t *testing.T, d *den, keys ...[]byte) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(true)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(authority.Only([]string{"ann@example.com", "owner@example.com", "ann\u202e"}))(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -61,7 +62,7 @@ func signed(s passkey.Signature) string {
 	return form.Encode()
 }
 
-// send asks as a browser does, through a proxy if a login is given, and returns the status and the page.
+// send asks as a browser does, through a proxy that names ann if no other login is given, and returns the status and the page.
 func send(t *testing.T, method, url, form, site string, login ...string) (int, string) {
 	t.Helper()
 	request, err := http.NewRequestWithContext(t.Context(), method, url, strings.NewReader(form))
@@ -70,9 +71,7 @@ func send(t *testing.T, method, url, form, site string, login ...string) (int, s
 	}
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Sec-Fetch-Site", site)
-	if len(login) > 0 {
-		request.Header.Set("Tailscale-User-Login", login[0])
-	}
+	request.Header.Set("Tailscale-User-Login", append(login, "ann@example.com")[0])
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +110,7 @@ func TestTheOwnerStopsAndStartsFromThePage(t *testing.T) {
 
 	status, body = send(t, http.MethodPost, at+stop.Path, "to=stop", "same-origin")
 	expect(t, status, body, http.StatusOK, "Denden is stopped", `value="start"`, stop.Statement(d.now),
-		"Stopped by "+authority.Nameless+", <time datetime=\"2026-12-30T14:00:00Z\">2026-12-30T14:00:00Z</time>", "<code>den start</code>")
+		"Stopped by ann@example.com, <time datetime=\"2026-12-30T14:00:00Z\">2026-12-30T14:00:00Z</time>", "<code>den start</code>")
 	if stopped, err := ask(t.Context()); err != nil || !stopped {
 		t.Errorf("asked, it says %v, %v", stopped, err)
 	}
@@ -186,10 +185,33 @@ func TestAStartNeedsAPersonBesideThePasskey(t *testing.T) {
 
 func TestAStopIsRecordedWithTheNameOfWhoPressedIt(t *testing.T) {
 	t.Parallel()
-	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "ann\u202e": "ann[U&#43;202E]", "": authority.Nameless} {
+	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "ann\u202e": "ann[U&#43;202E]"} {
 		d := &den{}
 		status, body := send(t, http.MethodPost, serve(t, d)+stop.Path, "to=stop", "same-origin", name)
 		expect(t, status, body, http.StatusOK, "Denden is stopped", "Stopped by "+want, "Den knows you as "+want)
+	}
+}
+
+func TestAReaderCanNeitherStopNorStart(t *testing.T) {
+	t.Parallel()
+	for name, why := range map[string]string{"eve@example.com": "Den&#39;s owner says who may act", "": "Den does not know who you are"} {
+		for _, stopped := range []bool{false, true} {
+			d := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7}}
+			key := passkeytest.New(t)
+			at := serve(t, d, key.Public()) + stop.Path
+			status, body := send(t, http.MethodGet, at, "", "", name)
+			expect(t, status, body, http.StatusOK, why)
+			if strings.Contains(body, `action="/stop"`) {
+				t.Errorf("the page offers %q a button:\n%s", name, body)
+			}
+			for _, form := range []string{"to=stop", signed(key.Sign(stop.Statement(d.now)))} {
+				status, body := send(t, http.MethodPost, at, form, "same-origin", name)
+				expect(t, status, body, http.StatusForbidden, html.UnescapeString(why))
+			}
+			if d.now.Number != 7 {
+				t.Errorf("%q changed it: %+v", name, d.now)
+			}
+		}
 	}
 }
 
@@ -216,7 +238,7 @@ func TestAStartThatComesTooLateSaysSo(t *testing.T) {
 	t.Parallel()
 	key, d := passkeytest.New(t), &moving{den{now: scheduler.Stopping{Stopped: true}}}
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(authority.Anyone)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger())))
 	t.Cleanup(server.Close)
 
 	status, body := send(t, http.MethodPost, server.URL+stop.Path, signed(key.Sign(stop.Statement(d.now))), "same-origin")

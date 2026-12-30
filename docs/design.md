@@ -562,10 +562,10 @@ default.
 | Role | How it is known | What it may do |
 | --- | --- | --- |
 | Owner | A person, with the passkey | All of the below, and alone: start again, approve what is left to the owner |
-| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches | Ask, answer, cancel, stop |
+| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
 | Worker | A secret for its kind | Claim and finish only the tasks of its kind |
-| Reader | Reaches the pages | Read, and stop |
+| Reader | Reaches the pages, with another name or none | Read |
 
 Every act that changes something is recorded with the role and the name. This is the target,
 and the [roadmap](roadmap.md#the-order) has its steps.
@@ -576,11 +576,14 @@ proxy passes on what comes from my devices. The proxy names who sent each reques
 takes away such a name if a device wrote it. So Den believes the name there and nowhere
 else. It needs no sign-in and no passkey for each request.
 
+- **A list says who may act,** in `DENDEN_PEOPLE`. Whoever comes in with another name or none
+  is a reader, who cannot even stop Den. The **Stop** page shows what Den knows me as, and
+  why I can only read, if so. `scripts/den.sh people` changes the list. The first name on it
+  is whoever put the machine into their network, which Tailscale says there. Den does not
+  start or upgrade while nobody is named. The names stay on the machine, and out of the logs.
 - A request at the workers' address can read and stop, and do nothing else as a person.
-- A request at the entrance without a name can do no more, where Den has a public name and so
-  a proxy that gives names. The **Stop** page shows what Den knows me as.
-- Denden's command line on the machine names the user who runs it. Whoever has a shell
-  there could write any name.
+- Denden's command line on the machine names the user who runs it, and needs no place on the
+  list. Whoever has a shell there could write any name.
 - Without the setting, one address serves all, as for development. A server with a public
   name does not start so, because every worker would be a person there.
 
@@ -609,8 +612,9 @@ there. While it is stopped:
 The stop is stored in the database, so it holds across restarts and upgrades. It uses
 no model, so it works when both plans are used up.
 
-**Whoever reaches Den can stop it,** because a stop must be quick and harms little. Each
-stop is recorded with the time and the name.
+**Whoever may act can stop it,** without a passkey, because a stop must be quick and harms
+little. Each stop is recorded with the time and the name. If the pages do not know me,
+`scripts/den.sh stop` on the machine does it.
 
 **Only the owner starts it again,** as a person whom Den knows and with the passkey of
 `.denden/project.json`. The server carries that file from the commit it was built from. What

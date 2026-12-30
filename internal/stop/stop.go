@@ -76,7 +76,8 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
 {{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, <time datetime="{{.At}}">{{.At}}</time>.</p>
-{{end}}{{if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
+{{end}}{{if .Refusal}}<p class="why">{{.Refusal}}</p>
+{{else if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
 {{else}}{{if .Statement}}<form method="post" action="/stop">
 <input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
 <p class="why">Only the owner can start it again, with their <a href="/passkey">passkey</a>.</p>
@@ -137,8 +138,10 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	shown := struct {
 		Stopped                                     bool
 		By, At, Statement, Command, RequestKey, You string
+		// Refusal says why who reads this can neither stop nor start it.
+		Refusal string
 	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format(time.RFC3339), Command: h.command}
-	shown.You, _ = authority.Person(r.Context())
+	shown.You, shown.Refusal = reader(r)
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)
 	}
@@ -149,6 +152,15 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	_ = page.Execute(w, shown)
 }
 
+// reader returns who sent a request, and why they may only read, if so.
+func reader(r *http.Request) (who, refusal string) {
+	who, acts := authority.Person(r.Context())
+	if who != "" && !acts {
+		refusal = authority.Refusal(who)
+	}
+	return who, refusal
+}
+
 func (h handler) set(w http.ResponseWriter, r *http.Request) {
 	// A browser says where a form was, as for a decision.
 	if r.Header.Get("Sec-Fetch-Site") != "same-origin" {
@@ -157,9 +169,13 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	var err error
-	// A stop is taken from anyone.
-	by, _ := authority.Person(r.Context())
-	by = cmp.Or(by, byWorker)
+	// A stop is taken from anyone but a reader, and at the address of the workers too.
+	who, refusal := reader(r)
+	if refusal != "" {
+		http.Error(w, refusal, http.StatusForbidden)
+		return
+	}
+	by := cmp.Or(who, byWorker)
 	to := r.PostFormValue("to")
 	switch to {
 	case "stop":

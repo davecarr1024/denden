@@ -70,6 +70,8 @@ services:
       DENDEN_ROUTE_WRITES: ${DENDEN_ROUTE_WRITES:-1}
       # Only with this name does it send alerts to phones.
       DENDEN_PUBLIC_NAME: ${DENDEN_PUBLIC_NAME:-}
+      # Who may act on the pages. With a public name, everybody else only reads.
+      DENDEN_PEOPLE: ${DENDEN_PEOPLE:-}
       # A secret address that hears that Den is alive (docs/hosting.md).
       DENDEN_HEARTBEAT_URL: ${DENDEN_HEARTBEAT_URL:-}
       DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide,denden.decision.v1.ApprovalService.Approve

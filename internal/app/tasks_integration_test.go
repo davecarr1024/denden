@@ -155,7 +155,7 @@ func TestOnlyAServerWithAPublicNameAlerts(t *testing.T) {
 	}
 	unnamed := servertest.Start(t, dbtest.URL(pool))
 	unnamed.WaitReady()
-	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example", config.PeopleAddr: "localhost:0"})
+	named := servertest.Start(t, dbtest.URL(pool), env{config.PublicName: "den.example", config.PeopleAddr: "localhost:0", config.People: "ann"})
 	const looked = "alerts: a round failed"
 	eventually.Within(t, 30*time.Second, "the named server to look for alerts", func() error {
 		if len(named.Logs.Find(looked, nil)) == 0 {

@@ -145,6 +145,13 @@ func TestAStartOnTheMachineNeedsNoPasskey(t *testing.T) {
 		}
 	}
 
+	// Nor does a stop there need the pages.
+	if code, logs := run(t, settings, "stop"); code != 0 {
+		t.Fatalf("the stop exited with %d:\n%s", code, logs)
+	}
+	if now, err := tasks.Stopping(t.Context()); err != nil || !now.Stopped || now.By != "ann, on Den's machine" {
+		t.Errorf("after the stop: %+v, %v", now, err)
+	}
 	if code, logs := run(t, settings, "start"); code != 0 {
 		t.Fatalf("the start exited with %d:\n%s", code, logs)
 	}
@@ -165,7 +172,7 @@ func TestAStartOnTheMachineNeedsNoPasskey(t *testing.T) {
 func TestOnlyTheEntranceForPeopleTakesWhatPeopleDecide(t *testing.T) {
 	t.Parallel()
 	url := dbtest.URL(dbtest.New(t))
-	server := servertest.Start(t, url, map[string]string{config.PeopleAddr: "localhost:0", config.PublicName: "den.example"})
+	server := servertest.Start(t, url, map[string]string{config.PeopleAddr: "localhost:0", config.PublicName: "den.example", config.People: "ann"})
 	server.WaitReady()
 	// Its form is empty, so whoever gets through is told that the form is wrong.
 	for _, test := range []struct {
@@ -174,6 +181,7 @@ func TestOnlyTheEntranceForPeopleTakesWhatPeopleDecide(t *testing.T) {
 	}{
 		{server.URL, "ann", http.StatusForbidden},
 		{server.Entrance, "", http.StatusForbidden},
+		{server.Entrance, "eve", http.StatusForbidden},
 		{server.Entrance, "ann", http.StatusBadRequest},
 	} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, test.door+propose.WishPath, http.NoBody)

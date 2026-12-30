@@ -310,6 +310,27 @@ func (h *home) expectNames(want map[string]int) {
 	}
 }
 
+// expectPeople sends an empty request as each of them, which only a person is told about.
+func (h *home) expectPeople(want map[string]int) {
+	h.t.Helper()
+	for login, status := range want {
+		request, err := http.NewRequestWithContext(h.t.Context(), http.MethodPost, "http://localhost:"+h.port+"/wish", http.NoBody)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		request.Header.Set("Sec-Fetch-Site", "same-origin")
+		request.Header.Set("Tailscale-User-Login", login)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != status {
+			h.t.Errorf("a request of %q gave %d, want %d", login, response.StatusCode, status)
+		}
+	}
+}
+
 // Starting a Den takes long, so one does it, and then three go through
 // everything at once: that one is upgraded, and two are made from its backup.
 // The upgrades of one all fail on the copy, and those of the other fail at home.
@@ -325,9 +346,25 @@ func TestDenKeepsEverything(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(h.dir, "home", "public-name"), []byte("den.example.ts.net\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if out := h.script("up", first); !strings.Contains(out, "http://localhost:"+h.port) {
-		t.Errorf("up does not say where Den is:\n%s", out)
+	// Nobody could act there, so nothing starts before somebody is named.
+	h.stub("tailscale", "echo '{}'\n")
+	h.refused("Tailscale does not say whose machine this is", "up", first)
+	h.stub("tailscale", `echo '{"Self": {"UserID": 7}, "User": {"7": {"LoginName": "owner@example.com"}, "8": {"LoginName": "eve@example.com"}}}'
+`)
+	started := h.script("up", first)
+	h.path = ""
+	if !strings.Contains(started, "http://localhost:"+h.port) || strings.Contains(started, "owner@example.com") {
+		t.Errorf("up does not say where Den is, or says who its owner is:\n%s", started)
 	}
+	h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "eve@example.com": http.StatusForbidden, "": http.StatusForbidden})
+	h.refused("say their logins", "people", "eve")
+	h.script("people", "owner@example.com,bob@github")
+	h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "bob@github": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
+	if out := h.script("people"); strings.TrimSpace(out) != "owner@example.com,bob@github" {
+		t.Errorf("the people are %q", out)
+	}
+	h.script("stop")
+	h.script("start-again")
 	h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
 	// Without it, Den would send no alerts.
 	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
