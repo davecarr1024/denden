@@ -7,8 +7,10 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
@@ -276,10 +278,10 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 				for _, l := range question.Brief.Links {
 					told = append(told, l.Label)
 				}
-				want := []string{"Tests: Passed", "Reviewed by: codex and claude-code", "Small things found: 3", "What could go wrong", "How to go back",
+				want := []string{"Tests: Passed", "Reviewed by: codex and claude-code", "Explained by: claude-code", "Small things found: 3", "What could go wrong", "How to go back",
 					"What the review found", "Where it comes from", "What your yes permits", "The change on GitHub"}
 				if strings.Contains(test.command, "decisions") {
-					want = slices.Insert(want, 3, "Why this one is critical")
+					want = slices.Insert(want, 4, "Why this one is critical")
 					want = slices.Insert(want, 0, "Critical: Look at the code first")
 					want = slices.Insert(want, len(want)-1, "Look at docs/decisions.md, lines 1 to 2")
 					if at := question.Brief.Links[0].GetUrl(); at != "https://github.com/"+githubtest.Name+"/blob/"+question.Head+"/docs/decisions.md#L1-L2" {
@@ -408,23 +410,25 @@ func TestAYesHoldsOnceMainHasMovedUnlessItWouldPermitMore(t *testing.T) {
 	for name, test := range map[string]struct {
 		file, text, want string
 		again            bool
+		command          string
 	}{
-		"the same is permitted": {"docs/roadmap.md", "n\n", "", false},
-		"a policy has changed":  {".denden/project.json", strings.Replace(owned, `"rule", "files"`, `"rule", "files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it", true},
-		"a yes covers less now": {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/decisions.md"]`, 1), "no signed yes may cover docs/a.md", false},
-		"the key was replaced":  {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since", true},
+		"the same is permitted":     {"docs/roadmap.md", "n\n", "", false, decided},
+		"a policy has changed":      {".denden/project.json", strings.Replace(owned, `"rule", "files"`, `"rule", "files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it", true, decided},
+		"a yes covers less now":     {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/decisions.md"]`, 1), "no signed yes may cover docs/a.md; the owner has to approve it", false, decided},
+		"a yes covers no such file": {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/"]`, 1), "no signed yes may cover cmd/b; a person has to approve it", false, "echo b >> docs/a.md; mkdir cmd; echo b > cmd/b"},
+		"the key was replaced":      {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since", true, decided},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			yesThenMoved(t, mine, test.file, test.text, test.want, test.again)
+			yesThenMoved(t, mine, test.command, test.file, test.text, test.want, test.again)
 		})
 	}
 }
 
 // yesThenMoved has the owner approve a change, and then moves main. The owner may be asked again.
-func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string, again bool) {
+func yesThenMoved(t *testing.T, mine passkeytest.Key, command, file, text, want string, again bool) {
 	t.Helper()
-	o, in := opened(t, ownedBy(mine), decided)
+	o, in := opened(t, ownedBy(mine), command)
 	o.askingOwner(in, func(p *work.Plan, question *decisionv1.ApproveRequest) {
 		approve := work.Step(p, "approve", decision.Approve, question)
 		if err := o.Answer(approve.ID, decision.Approve.Version, func(*taskv1.Task) proto.Message { return mine.Yes(approve.ID, question) }); err != nil {
@@ -492,6 +496,35 @@ func TestOnlyWhatWasSaidAboutThisChangeIsPutToTheOwner(t *testing.T) {
 			if got, err := work.Outcome(p, work.Step(p, "ask-"+key, publish.AskOwner, ask)); err != nil || got.Question != nil {
 				t.Errorf("%s: the owner is asked %v, %v", key, got, err)
 			}
+		}
+	})
+}
+
+// hesitant fails to say anything about the explanation, once.
+type hesitant struct {
+	taskv1connect.TaskServiceClient
+	failed *atomic.Bool
+}
+
+func (h hesitant) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	if strings.HasSuffix(r.Msg.Id, "-explained") && h.failed.CompareAndSwap(false, true) {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no answer"))
+	}
+	return h.TaskServiceClient.Get(ctx, r)
+}
+
+func TestTheOwnerIsAskedAlthoughALookUpFailedOnce(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ownedBy(passkeytest.New(t)), decided)
+	var failed atomic.Bool
+	o.replace(o.hub.Client(), hesitant{o.Tasks, &failed})
+	in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
+	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
+		question, err := asked(p, "ask", &changev1.AskOwnerRequest{
+			Patch: in.Patch, Head: in.PullRequest.Head.Repository.Commit, Review: in.Review, SecondOpinion: in.SecondOpinion, Approved: "round/next/earlier",
+		})
+		if err != nil || question == nil || !failed.Load() {
+			t.Errorf("the owner is asked %v, %v", question, err)
 		}
 	})
 }

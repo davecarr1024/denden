@@ -522,11 +522,7 @@ func (p Publisher) standards(ctx context.Context, made commit, patch *changev1.P
 	}
 	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
 	if forOwner && len(standards.Owner.Keys) > 0 {
-		for _, c := range made.changes {
-			if !standards.Signable(c.Path) {
-				reasons = append(reasons, "no signed yes may cover "+c.Path)
-			}
-		}
+		reasons = append(reasons, uncovered(standards, made)...)
 	}
 	return standards, needs, reasons, nil
 }
@@ -543,10 +539,16 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 		switch {
 		case err != nil:
 			return nil, err
-		case refusal == "" && signable(standards, made):
+		case refusal != "":
+			reasons = append(reasons, refusal)
+		case signable(standards, made):
 			approved = approval.Owner
 		default:
-			reasons = append(reasons, refusal)
+			for _, reason := range uncovered(standards, made) {
+				if !slices.Contains(reasons, reason) {
+					reasons = append(reasons, reason)
+				}
+			}
 		}
 	}
 	for _, need := range needs {

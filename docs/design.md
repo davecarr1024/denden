@@ -1316,8 +1316,9 @@ decisions](#decisions), and `Answered` goes on from the answer. Nothing stays al
 and there is no pull request yet.
 
 - **The owner decides by what a change means, and not by its code.** `AskOwner` first returns
-  what has to be explained. `ExplainChange` has a model that did not write the change, in a
-  question of its own, read the difference and compare it with what the writer says. It tells
+  what has to be explained. `ExplainChange` has a model read the difference, in a question of
+  its own, and compare it with what the writer says. It can be the provider that also wrote the
+  change, and the page names it. It tells
   what is different once the change is live, what could go wrong, how to go back, and what the
   writer left out. Then `AskOwner` puts exactly that into the question. The page shows no code,
   only a link to it. For the rare change that is critical, it says why, and links to the few
