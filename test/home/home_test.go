@@ -501,6 +501,12 @@ PATH="${PATH#*:}" exec docker "$@"
 		h.expectWriter(next)
 		h.expectSecret()
 		h.buildsAgain(next)
+		full := h.try
+		if out, err := full("bash", "-c", `DENDEN_HOME_ROOM_MB=999999999 scripts/den.sh up "$0"`, h.newerCommit()); err == nil ||
+			!strings.Contains(out, "not enough room on the disk") {
+			h.t.Errorf("up on a full disk: %v\n%s", err, out)
+		}
+		h.expectVersion(next)
 		h.failAtHome(next)
 		h.script("restore", backup)
 		h.expectVersion(first)
@@ -512,6 +518,15 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Errorf("a writer is left without a login: %s", left)
 		}
 	})
+}
+
+// newerCommit returns a commit that follows the one that Den runs.
+func (h *home) newerCommit() string {
+	h.t.Helper()
+	if err := os.WriteFile(filepath.Join(h.source, "NEWER"), []byte("newer"), 0o600); err != nil {
+		h.t.Fatal(err)
+	}
+	return commit(h.t, h.source)
 }
 
 // stopped returns the services of each call that stops some, in their order.

@@ -623,6 +623,29 @@ expect_none() {
   [ -z "$containers" ] || fail "there is a Den, but $dir/current does not say which volume holds its data"
 }
 
+# free_mb PATH prints how much is free on the disk that holds it, or nothing.
+free_mb() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }'; }
+
+# make_room fails unless the disk has room to build a version, back Den up and try it on
+# a copy. It first gives up most of what builds have kept, which only makes them slower.
+make_room() {
+  local root newest size=0 need free
+  root="$(docker info --format '{{.DockerRootDir}}')" || return 1
+  newest="$(find "$dir/backups" -mindepth 1 -maxdepth 1 2>/dev/null | sort | tail -n 1)"
+  [ -z "$newest" ] || size="$(du -sm "$newest" | cut -f1)"
+  # The new backup, and the copy of the data, which takes more than its backup.
+  need=$((${DENDEN_HOME_ROOM_MB:-3072} + 6 * ${size:-0}))
+  free="$(free_mb "$root")"
+  [ -n "$free" ] && [ "$free" -lt "$need" ] || return 0
+  docker builder prune --force --max-used-space 1gb >/dev/null 2>&1 ||
+    docker builder prune --force --keep-storage 1gb >/dev/null 2>&1 || true
+  docker image prune --force >/dev/null 2>&1 || true
+  free="$(free_mb "$root")"
+  [ -n "$free" ] && [ "$free" -lt "$need" ] || return 0
+  say "not enough room on the disk for a release: $free MB free, $need MB wanted"
+  return 1
+}
+
 up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
@@ -647,6 +670,7 @@ up() {
     git merge-base --is-ancestor "$home_commit" "$commit" ||
       fail "${commit:0:12} does not follow ${home_commit:0:12}, which Den runs. To start Den as it is: scripts/den.sh up $home_commit. To go back: scripts/den.sh restore BACKUP"
     need_volume
+    make_room || exit 1
     replace "$commit"
   else
     need_volume
