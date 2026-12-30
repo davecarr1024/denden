@@ -18,10 +18,12 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/plans"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -66,6 +68,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 	s.tasks = tasks
 	handler := pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: plans.NewService(pool, log)}, "scripts/denden", "", log)
 	decide := decision.Handler(tasks, log)
+	wishes := propose.WishHandler(tasks, build.Commit(), log)
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.broken.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -89,6 +92,10 @@ func newSite(t *testing.T, lease time.Duration) *site {
 		}
 		if r.Method == http.MethodPost && r.URL.Path == decision.Path {
 			decide.ServeHTTP(w, r)
+			return
+		}
+		if r.Method == http.MethodPost && r.URL.Path == propose.WishPath {
+			wishes.ServeHTTP(w, r)
 			return
 		}
 		handler.ServeHTTP(w, r)

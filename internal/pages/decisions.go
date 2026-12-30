@@ -13,6 +13,7 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
@@ -51,6 +52,8 @@ type forYou struct {
 	Others  []*taskv1.Task
 	Pending []*taskv1.Task
 	Decided []proposal
+	// Wish is the key of the form of a wish, or "" if none can be taken.
+	Wish string
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became
@@ -66,6 +69,10 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 		return page{}, err
 	}
 	var content forYou
+	// A proposal is about the commit that the server was built from.
+	if build.Commit() != build.Unknown {
+		content.Wish = propose.NewWishKey()
+	}
 	asked := map[string]bool{}
 	for _, t := range waiting.Tasks {
 		asked[task.Root(t.Id)] = true

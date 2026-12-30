@@ -83,7 +83,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		form := "'none'"
-		if r.URL.Path == "/decision" {
+		if r.URL.Path == "/decision" || r.URL.Path == "/for-you" { // Where a form is.
 			form = "'self'"
 		}
 		for name, value := range map[string]string{

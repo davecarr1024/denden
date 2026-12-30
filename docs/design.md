@@ -538,8 +538,9 @@ Tests are part of the product, not a check on it.
 The pages of Den and what they show have [a document of their own](watching.md). What
 keeps them safe is a rule, and stays here:
 
-- Reading a page changes nothing. Only the form of a [decision](#decisions) and
-  the buttons for [alerts](#alerts) do.
+- Reading a page changes nothing. Only the form of a [decision](#decisions), the form
+  of a wish for a [proposal](#proposals), and the buttons for [alerts](#alerts) do. The
+  server takes either form only if a browser says it came from the same origin.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -993,7 +994,9 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a wish or none. Its steps are tasks:
+takes a repository at a commit, and a wish or none. A wish written on *For you* becomes one
+for this project at the commit that the server was built from, with a cap of 2 dollars; a
+server that does not know its commit takes none. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
