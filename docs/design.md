@@ -710,7 +710,9 @@ Every minute each server looks at the tasks for states that are wrong. Its
 [Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
 of a case only if its owner can act on it or is losing something: a request from Den's box
 that ended with nothing or is held by its cap, work held by the month's budget, work that no
-worker takes, a sign-in that no longer works, and a plan that will not last until its weekly reset. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
+worker takes, a sign-in that no longer works, a
+plan that will not last until its weekly reset, and a copy of Knowledge that is too old or that only a
+person can get going again. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, all that are ready, and the plans'
 readings.
 
@@ -721,6 +723,7 @@ readings.
 | Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
+| The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
 
 If the same trouble comes up twice in a program of the server's own commit, and no older attempt among
 those tasks had it, the case says that it is new since the last release. One failure alone says too
@@ -953,6 +956,42 @@ then opens the page even on failure. It never upgrades Den.
 `scripts/den.sh` builds from a commit, and the old `scripts/home.sh` forwards to it. A
 backup holds the database dump, each table's row count and hash, the commit, and the
 page's address. It stays on this machine.
+
+**A copy of Knowledge alone** is made to leave the machine. `denden knowledge-copy DIRECTORY`,
+beside the database, writes each version of each item into two small files: its value as it is
+stored, and the rest as JSON. A version never changes, so the next copy into that directory only
+adds files, and refuses to change or remove one, or to go on beside a file that is no part of a copy.
+It is all from one moment, and `@contents`, which
+is written last, holds the number of versions and a hash over all that was read. One copy at a time may
+use a directory. If one is cut off, the directory cannot be restored from until the next has finished,
+so whoever sends copies keeps the finished ones, as Git does below. A text that [looks like a key or
+token](knowledge-sync.md) stops the copy, which then names the version and not the text.
+`denden knowledge-restore DIRECTORY` fills an empty Knowledge with all of a finished copy or with
+nothing, and keeps the time at which each version was recorded. A copy holds no tasks, answers,
+approvals or spending, and no login.
+
+`den.sh knowledge-backup` sends such a copy to a private repository on GitHub, each night once it
+is [set up](hosting.md#keep-knowledge-off-the-machine). It makes the only key itself, which is for
+that repository alone, stays in Den's data directory, and is in no backup. Each repository has a
+key and a history of its own there, so a new one gets only what Knowledge holds now. While it waits
+for a person or for GitHub, it does not hold the lock of `den.sh`, so a stop or a release never waits
+for that, and each transfer ends after 15 minutes. Each time it starts from
+what the repository holds, and it sends nothing if:
+
+- somebody without a login can see the repository, or GitHub does not say. It asks before anything
+  else, and again right before it sends;
+- the repository holds something other than copies, or no longer the last one that was sent;
+- Knowledge lacks anything that the last copy holds, so that a smaller one never replaces it
+  unnoticed. A person can say that this is right, with `start-over`. The old copy then stays in the
+  repository's history. What is not a whole copy of a format that this version knows is not replaced;
+- a text looks like a key or token.
+
+The copy is not encrypted. That suits what Knowledge holds today, which is copies of
+public documents, rules for Denden's work, and who helped with a change. It has to be decided anew before private decisions go in.
+
+How it went is noted in the table `knowledge_sent`, as one of a few fixed words, for
+[Trouble](#noticing-trouble). `den.sh knowledge-restore` fills an empty Den from the repository,
+and then sends a copy as well, so that only one that has arrived counts as sent.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the

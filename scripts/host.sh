@@ -4,7 +4,8 @@
 #
 #   scripts/host.sh setup     install what Den needs, join Tailscale, and start Den
 #   scripts/host.sh deploy    bring Den to main, if main is new (a timer runs this)
-#   scripts/host.sh nightly   back up Den, and remove old backups (a timer runs this)
+#   scripts/host.sh nightly   back up Den, remove old backups, and send a copy of its
+#                             Knowledge away if that is set up (a timer runs this)
 #
 # docs/hosting.md says how to get the server.
 #
@@ -276,9 +277,12 @@ prune_backups() {
 }
 
 nightly() {
+  local failed=0
   # A deployment may be at work, and the next backup is a day away.
-  DENDEN_HOME_WAIT=3600 scripts/den.sh backup
-  prune_backups
+  { DENDEN_HOME_WAIT=3600 scripts/den.sh backup && prune_backups; } || failed=1
+  # Either is worth having without the other.
+  DENDEN_HOME_WAIT=3600 scripts/den.sh knowledge-backup || failed=1
+  return "$failed"
 }
 
 # measure keeps the collecting of measurements going, which Den does not depend on. It has
@@ -291,5 +295,5 @@ case "${1:-}" in
   # Last, and whatever became of the deployment, so that it holds up none.
   deploy) trap measure EXIT; deploy ;;
   setup | nightly) "$1" ;;
-  *) sed -n '4,8s/^# *//p' "$0"; exit 2 ;;
+  *) sed -n '4,9s/^# *//p' "$0"; exit 2 ;;
 esac

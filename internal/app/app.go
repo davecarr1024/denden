@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -55,6 +56,7 @@ import (
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/publish/credential"
 	"github.com/davecarr1024/denden/internal/push"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
@@ -80,6 +82,14 @@ commands:
   stop         let no work start, on Den's own machine
   start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
+  knowledge-copy DIRECTORY
+               copy all that Knowledge holds into a directory, or add what is new
+  knowledge-restore DIRECTORY
+               fill an empty Knowledge from such a copy
+  knowledge-check DIRECTORY
+               tell whether such a copy is whole
+  knowledge-sent OUTCOME
+               note how sending a copy away went, for scripts/den.sh
 
 commands for people:
 ` + cli.Usage
@@ -143,6 +153,13 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 	}
 	if len(args) > 0 && cli.Has(args[0]) {
 		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
+	}
+	if len(args) == 2 && aboutKnowledge[args[0]] != nil {
+		do, about := aboutKnowledge[args[0]], args[1]
+		commands[args[0]] = func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+			return withKnowledge(ctx, getenv, log, do, about)
+		}
+		args = args[:1]
 	}
 	if len(args) != 1 || commands[args[0]] == nil {
 		_, _ = io.WriteString(out, usage)
@@ -643,6 +660,42 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 		log.InfoContext(ctx, "applied migration", "name", m.Name)
 	}
 	log.InfoContext(ctx, "schema is up to date")
+	return nil
+}
+
+// keyOrToken recognizes what must not leave Den's machine.
+var keyOrToken = regexp.MustCompile(credential.Pattern)
+
+// aboutKnowledge are the commands beside the database about its Knowledge. Each takes a directory
+// or, to note how sending one went, a word, and returns how many versions it was about.
+var aboutKnowledge = map[string]func(ctx context.Context, pool *pgxpool.Pool, about string) (int, error){
+	"knowledge-copy": func(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
+		return knowledge.Copy(ctx, pool, dir, keyOrToken.Match)
+	},
+	"knowledge-check":   func(_ context.Context, _ *pgxpool.Pool, dir string) (int, error) { return knowledge.Check(dir) },
+	"knowledge-restore": knowledge.Restore,
+	"knowledge-sent": func(ctx context.Context, pool *pgxpool.Pool, outcome string) (int, error) {
+		return 0, knowledge.RecordSent(ctx, pool, outcome)
+	},
+}
+
+func withKnowledge(ctx context.Context, getenv func(string) string, log *slog.Logger, do func(context.Context, *pgxpool.Pool, string) (int, error), about string) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	versions, err := do(ctx, pool, about)
+	if err != nil {
+		// scripts/den.sh reads the outcome, and people the error.
+		log.WarnContext(ctx, "refused", "outcome", knowledge.ProblemOf(err))
+		return err
+	}
+	log.InfoContext(ctx, "done", "versions", versions)
 	return nil
 }
 
