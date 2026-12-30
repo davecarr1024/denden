@@ -30,6 +30,9 @@ func TestAnEmptyDenKnowsAgainWhatWasCopied(t *testing.T) {
 	}
 	url := dbtest.URL(dbtest.New(t))
 	server := servertest.Start(t, url)
+	if code, logs := run(t, env{config.DatabaseURL: url}, "knowledge-check", dir); code != 0 {
+		t.Fatalf("the check exited with %d:\n%s", code, logs)
+	}
 
 	code, logs := run(t, env{config.DatabaseURL: url}, "knowledge-restore", dir)
 
@@ -58,6 +61,8 @@ func TestACopyThatFailsSaysWhy(t *testing.T) {
 		{"no settings", "knowledge-copy", nil, "set DENDEN_DATABASE_URL"},
 		{"malformed database URL", "knowledge-restore", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
 		{"a token", "knowledge-copy", env{config.DatabaseURL: url}, "version 1 of made-up/leak holds what looks like a key or token"},
+		{"the outcome of a token", "knowledge-copy", env{config.DatabaseURL: url}, `"outcome":"secret"`},
+		{"the outcome of no copy", "knowledge-check", env{config.DatabaseURL: url}, `"outcome":"failed"`},
 		{"no copy", "knowledge-restore", env{config.DatabaseURL: url}, "this is no finished copy"},
 		{"nowhere to note it", "knowledge-sent", nil, "set DENDEN_DATABASE_URL"},
 		{"nowhere valid to note it", "knowledge-sent", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},

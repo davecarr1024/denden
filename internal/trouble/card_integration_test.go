@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -655,36 +656,41 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 // The copy of Knowledge is about no task, and only the owner can repair it.
 func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
 	d := newDen(t)
-	last := &knowledge.Sent{At: time.Now(), Problem: knowledge.VersionsLost}
-	d.s.Sent = func(context.Context) (*knowledge.Sent, error) { return last, nil }
+	note := func(outcome string) {
+		t.Helper()
+		if err := knowledge.RecordSent(t.Context(), d.pool, outcome); err != nil {
+			t.Fatal(err)
+		}
+		d.look()
+	}
+	note(knowledge.Arrived)
+	note(knowledge.VersionsLost)
 
-	d.look()
-
-	report, err := d.s.Report(t.Context())
-	if err != nil || len(report.Cases) != 1 {
-		t.Fatalf("cases %+v, %v", report.Cases, err)
-	}
-	open := report.Cases[0]
-	got, err := d.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: open.Card}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	asked := &decisionv1.DecideRequest{}
-	if err := got.Msg.Task.CompleteInput.UnmarshalTo(asked); err != nil {
-		t.Fatal(err)
-	}
-	if b := asked.Brief; b.Title != open.Title || !strings.Contains(b.Summary, "den.sh knowledge-backup start-over") ||
+	if _, b := d.card(); !strings.Contains(b.Title, "has lost something") || !strings.Contains(b.Summary, "den.sh knowledge-backup start-over") ||
 		optionKeys(b) != "no" || len(b.Links) != 0 {
 		t.Errorf("the card is %v", b)
 	}
 	// It goes once a copy has arrived.
-	last = &knowledge.Sent{At: time.Now()}
-	d.look()
-	if report, err := d.s.Report(t.Context()); err != nil || len(report.Cases) != 0 {
-		t.Errorf("still open: %+v, %v", report.Cases, err)
+	note(knowledge.Arrived)
+	if cases := report(t, d.s).Cases; len(cases) != 0 {
+		t.Errorf("still open: %+v", cases)
 	}
-	d.s.Sent = func(context.Context) (*knowledge.Sent, error) { return nil, errors.New("broken") }
-	if err := d.s.Look(t.Context()); err == nil {
-		t.Error("a look that could not read this says nothing")
+}
+
+// The signal to the watcher outside goes on too, since the look succeeds.
+func TestWhatIsNotKnownOfTheCopyHidesNoOtherTrouble(t *testing.T) {
+	d := newDen(t)
+	d.fail("wish-other", "A wish.", "broke")
+	d.s = d.service(dbtest.Breaking(t, d.pool, "FROM knowledge_sent"))
+
+	d.look()
+
+	var got []string
+	for _, c := range report(t, d.s).Cases {
+		got = append(got, c.Key)
+	}
+	slices.Sort(got)
+	if want := []string{"copy|unknown", "ended|wish-other"}; !slices.Equal(got, want) {
+		t.Errorf("cases %q, want %q", got, want)
 	}
 }

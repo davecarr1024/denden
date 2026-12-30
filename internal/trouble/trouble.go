@@ -42,8 +42,6 @@ type Service struct {
 	Alive func(context.Context) error
 	// Ask starts a request as the box would. With it, cases get cards.
 	Ask func(ctx context.Context, key, wish string) error
-	// Sent says how the last copy of Knowledge was sent away, if it is set.
-	Sent func(context.Context) (*knowledge.Sent, error)
 	// NoRequests says that no request can be started, so no card offers to.
 	NoRequests bool
 	// Settle is how long the service runs before it asks or cancels a card by itself.
@@ -86,12 +84,6 @@ func (s *Service) Look(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var sent *knowledge.Sent
-	if s.Sent != nil {
-		if sent, err = s.Sent(ctx); err != nil {
-			return err
-		}
-	}
 	var tasks []*taskv1.Task
 	var now time.Time
 	seen := map[string]bool{}
@@ -114,9 +106,16 @@ func (s *Service) Look(ctx context.Context) error {
 			}
 		}
 	}
+	copied := []Case{unsentCase(unknown)}
+	if last, err := knowledge.LastSent(ctx, s.pool); err == nil {
+		copied = Unsent(last, now)
+	} else {
+		// This alone does not stop the look at everything else, nor the signal that Den is alive.
+		s.log.WarnContext(ctx, "trouble: how the last copy of Knowledge was sent could not be read")
+	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		return keep(ctx, tx, append(Find(tasks, ended, now, stopped), Unsent(sent, now)...), unread, now)
+		return keep(ctx, tx, append(Find(tasks, ended, now, stopped), copied...), unread, now)
 	})
 	if err == nil && s.Ask != nil {
 		s.cards(ctx)

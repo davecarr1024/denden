@@ -304,7 +304,7 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Options = []*decisionv1.Option{leave}
 		}
 	case "copy":
-		b.Title, b.Summary = c.Title, remedies[strings.TrimPrefix(c.Key, sending)]
+		b.Title, b.Summary = c.Title, unsents[strings.TrimPrefix(c.Key, sending)].remedy
 		b.Options = []*decisionv1.Option{leave}
 	}
 	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: short(about.happened, 4000)}}

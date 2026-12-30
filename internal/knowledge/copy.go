@@ -65,8 +65,8 @@ type statedLink struct {
 //
 // A copy that is cut off after it has added something leaves a directory that Restore refuses
 // until the next copy finishes. So whoever sends copies keeps each finished one, as
-// scripts/den.sh does in Git. Only one may work in a directory at a time: the lock of
-// scripts/den.sh sees to that.
+// scripts/den.sh does in Git. Only one may work in a directory at a time: scripts/den.sh has a
+// lock for that.
 func Copy(ctx context.Context, pool *pgxpool.Pool, dir string, secret func([]byte) bool) (int, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -95,11 +95,11 @@ func Copy(ctx context.Context, pool *pgxpool.Pool, dir string, secret func([]byt
 				s.Links[i] = statedLink{Relation: relations[i], Item: targets[i]}
 			}
 			if secret([]byte(s.Item)) {
-				return errors.New("the name of an item holds what looks like a key or token, so nothing more is copied")
+				return refusal{SecretFound, errors.New("the name of an item holds what looks like a key or token, so nothing more is copied")}
 			}
 			statement := encode(s)
 			if secret(statement) || secret(value) {
-				return fmt.Errorf("%s holds what looks like a key or token, so nothing more is copied", versionName(s.Item, s.Version))
+				return refusal{SecretFound, fmt.Errorf("%s holds what looks like a key or token, so nothing more is copied", versionName(s.Item, s.Version))}
 			}
 			name := fileName(s.Item, s.Version)
 			copied[name] = digest(statement, value)
@@ -116,7 +116,7 @@ func Copy(ctx context.Context, pool *pgxpool.Pool, dir string, secret func([]byt
 	}
 	for _, name := range slices.Sorted(maps.Keys(held)) {
 		if copied[name] == "" {
-			return 0, fmt.Errorf("the copy has %s, which Knowledge does not: use an empty directory if that is right", name)
+			return 0, refusal{VersionsLost, fmt.Errorf("the copy has %s, which Knowledge does not: use an empty directory if that is right", name)}
 		}
 	}
 	if !maps.Equal(held, copied) {
@@ -133,10 +133,7 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 		return 0, err
 	}
 	defer func() { _ = root.Close() }()
-	want, err := readContents(root)
-	if err != nil {
-		return 0, fmt.Errorf("this is no finished copy: %w", err)
-	}
+	var want int
 	err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
 		// Nobody may write a version while this one looks and fills.
 		if _, err := tx.Exec(ctx, "LOCK TABLE versions IN EXCLUSIVE MODE"); err != nil {
@@ -149,7 +146,8 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 		if used {
 			return errors.New("there are versions already, and a copy only fills an empty Knowledge")
 		}
-		held, err := readCopy(root, func(s stated, value []byte) error {
+		var err error
+		want, err = readWhole(root, func(s stated, value []byte) error {
 			relations, targets := make([]string, len(s.Links)), make([]string, len(s.Links))
 			for i, link := range s.Links {
 				relations[i], targets[i] = link.Relation, link.Item
@@ -164,15 +162,37 @@ func Restore(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
 				s.Item, s.Version, s.Type, value, s.SourceURI, s.SourceRevision, s.RecordedAt, relations, targets)
 			return err
 		})
-		if err == nil && contentsOf(held) != want {
-			err = fmt.Errorf("the files are not those that %s describes: some are missing, added or changed", contentsFile)
-		}
 		return err
 	})
 	if err != nil {
 		return 0, fmt.Errorf("restore Knowledge: %w", err)
 	}
-	return want.Versions, nil
+	return want, nil
+}
+
+// Check returns how many versions a finished copy holds, if it is whole and this version could
+// restore from it.
+func Check(dir string) (int, error) {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = root.Close() }()
+	return readWhole(root, func(stated, []byte) error { return nil })
+}
+
+// readWhole gives each version of a finished copy to use, and returns how many there are. It
+// fails unless the files are all that the copy says it holds.
+func readWhole(root *os.Root, use func(stated, []byte) error) (int, error) {
+	want, err := readContents(root)
+	if err != nil {
+		return 0, fmt.Errorf("this is no finished copy: %w", err)
+	}
+	held, err := readCopy(root, use)
+	if err == nil && contentsOf(held) != want {
+		err = refusal{PlaceChanged, fmt.Errorf("the files are not those that %s describes: some are missing, added or changed", contentsFile)}
+	}
+	return len(held), err
 }
 
 // readContents reads what a finished copy holds, if this version knows its format.
@@ -183,7 +203,7 @@ func readContents(root *os.Root) (contents, error) {
 	}
 	var held contents
 	if err := json.Unmarshal(encoded, &held); err != nil || held.Format != copyFormat {
-		return contents{}, fmt.Errorf("%s is not of a format that this version reads", contentsFile)
+		return contents{}, refusal{PlaceChanged, fmt.Errorf("%s is not of a format that this version reads", contentsFile)}
 	}
 	return held, nil
 }
@@ -217,8 +237,10 @@ func readCopy(root *os.Root, use func(stated, []byte) error) (map[string]string,
 		name, isStatement := strings.CutSuffix(file, statedSuffix)
 		if !isStatement || !entry.Type().IsRegular() {
 			name, isValue := strings.CutSuffix(file, valueSuffix)
-			if _, err := root.Stat(name + statedSuffix); !isValue || !entry.Type().IsRegular() || err != nil {
-				return fmt.Errorf("the directory has %s, which is no part of a copy", file)
+			beside, err := root.Lstat(name + statedSuffix)
+			// A folder there is no statement, and then nobody would read this.
+			if !isValue || !entry.Type().IsRegular() || err != nil || !beside.Mode().IsRegular() {
+				return refusal{PlaceChanged, fmt.Errorf("the directory has %s, which is no part of a copy", file)}
 			}
 			return nil // It is read with its statement.
 		}
@@ -229,7 +251,7 @@ func readCopy(root *os.Root, use func(stated, []byte) error) (map[string]string,
 		}
 		var s stated
 		if err := json.Unmarshal(statement, &s); err != nil || fileName(s.Item, s.Version) != name {
-			return fmt.Errorf("%s does not describe the version that it is named after", file)
+			return refusal{PlaceChanged, fmt.Errorf("%s does not describe the version that it is named after", file)}
 		}
 		if err := use(s, value); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
@@ -247,7 +269,7 @@ func add(root *os.Root, name string, data []byte) error {
 	case err == nil && bytes.Equal(held, data):
 		return nil
 	case err == nil:
-		return fmt.Errorf("the copy has another %s: a version never changes, so one of the two is wrong", name)
+		return refusal{VersionsLost, fmt.Errorf("the copy has another %s: a version never changes, so one of the two is wrong", name)}
 	case !errors.Is(err, fs.ErrNotExist):
 		return err
 	}

@@ -879,21 +879,26 @@ approvals or spending, and no login.
 
 `den.sh knowledge-backup` sends such a copy to a private repository on GitHub, each night once it
 is [set up](hosting.md#keep-knowledge-off-the-machine). It makes the only key itself, which is for
-that repository alone, stays in Den's data directory, and is in no backup. Each time it starts from
+that repository alone, stays in Den's data directory, and is in no backup. Each repository has a
+key and a history of its own there, so a new one gets only what Knowledge holds now. While it waits
+for a person or for GitHub, it does not hold the lock of `den.sh`, so a stop or a release never waits
+for that, and each transfer ends after 15 minutes. Each time it starts from
 what the repository holds, and it sends nothing if:
 
-- somebody without a login can see the repository, or GitHub does not say;
-- the repository holds something other than copies, or no longer the last one;
+- somebody without a login can see the repository, or GitHub does not say. It asks before anything
+  else, and again right before it sends;
+- the repository holds something other than copies, or no longer the last one that was sent;
 - Knowledge lacks anything that the last copy holds, so that a smaller one never replaces it
   unnoticed. A person can say that this is right, with `start-over`. The old copy then stays in the
-  repository's history;
+  repository's history. What is not a whole copy of a format that this version knows is not replaced;
 - a text looks like a key or token.
 
 The copy is not encrypted. That suits what Knowledge holds today, which is copies of
 public documents, rules for Denden's work, and who helped with a change. It has to be decided anew before private decisions go in.
 
 How it went is noted in the table `knowledge_sent`, as one of a few fixed words, for
-[Trouble](#noticing-trouble). `den.sh knowledge-restore` fills an empty Den from the repository.
+[Trouble](#noticing-trouble). `den.sh knowledge-restore` fills an empty Den from the repository,
+and then sends a copy as well, so that only one that has arrived counts as sent.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the

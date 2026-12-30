@@ -198,6 +198,9 @@ stops. Set it up once:
 3. Open the link, paste the line, tick **Allow write access**, and add the key.
 4. Press Enter in the terminal. The first copy goes at once, and it says how many versions it sent.
 
+To stop, delete the key on GitHub and, on the server, `~/.local/share/denden/home/knowledge`. Den then
+says on its Trouble page once that no copy arrives; answer that it is not a problem.
+
 The key opens only that repository. Its private half never leaves the server. Whoever has it could
 also change what the repository holds, so delete the key there if the server is ever given up.
 

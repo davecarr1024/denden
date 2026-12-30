@@ -29,6 +29,21 @@ const (
 	NotSent = "failed"
 )
 
+// refusal is an error that is one of these problems.
+type refusal struct {
+	problem string
+	error
+}
+
+// ProblemOf returns which problem an error of Copy, Check or Restore is.
+func ProblemOf(err error) string {
+	var refused refusal
+	if errors.As(err, &refused) {
+		return refused.problem
+	}
+	return NotSent
+}
+
 // Sent is how the last sending of a copy went.
 type Sent struct {
 	// At is when a copy last arrived, or zero if none did.

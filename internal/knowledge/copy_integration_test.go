@@ -260,8 +260,14 @@ func TestADamagedCopyRestoresNothing(t *testing.T) {
 		"a later format":    {func(t *testing.T, dir string) { change(t, dir, "@contents", []byte(`{"format": 2}`)) }, "not of a format"},
 		"a missing version": {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.json", "made-up/@1.value") }, "missing, added or changed"},
 		"a value alone":     {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.json") }, "made-up/@1.value, which is no part of a copy"},
-		"a missing value":   {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.value") }, "no such file"},
-		"a changed value":   {func(t *testing.T, dir string) { change(t, dir, "made-up/@1.value", []byte("x")) }, "missing, added or changed"},
+		"a value beside a folder": {func(t *testing.T, dir string) {
+			remove(t, dir, "made-up/@1.json")
+			if err := os.Mkdir(filepath.Join(dir, "made-up/@1.json"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+		}, "made-up/@1.value, which is no part of a copy"},
+		"a missing value": {func(t *testing.T, dir string) { remove(t, dir, "made-up/@1.value") }, "no such file"},
+		"a changed value": {func(t *testing.T, dir string) { change(t, dir, "made-up/@1.value", []byte("x")) }, "missing, added or changed"},
 		"a wrong name": {func(t *testing.T, dir string) {
 			change(t, dir, "made-up/@1.json", []byte(`{"item": "other", "version": 1}`))
 		}, "does not describe"},
@@ -284,6 +290,10 @@ func TestADamagedCopyRestoresNothing(t *testing.T) {
 			}
 			if got := rows(t, fresh); strings.TrimSpace(got) != "" {
 				t.Errorf("a refused restore left\n%s", got)
+			}
+			// All but what only the database refuses.
+			if _, err := knowledge.Check(dir); name != "an unusable version" && (err == nil || !strings.Contains(err.Error(), test.want)) {
+				t.Errorf("check = %v, want %q", err, test.want)
 			}
 		})
 	}
@@ -330,6 +340,9 @@ func TestACopyNeverLosesWhatItHas(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), step.want) {
 			t.Errorf("copy = %v, want %q", err, step.want)
 		}
+		if got := knowledge.ProblemOf(err); got != knowledge.VersionsLost {
+			t.Errorf("the problem is %q", got)
+		}
 		if after := filesIn(t, dir); !maps.Equal(before, after) {
 			t.Errorf("the copy became\n%v\nwant\n%v", after, before)
 		}
@@ -350,6 +363,8 @@ func TestACopySaysWhatItCannotReadOrWrite(t *testing.T) {
 	expect("copy to no directory", "missing", err)
 	_, err = knowledge.Restore(t.Context(), pool, missing)
 	expect("restore from no directory", "missing", err)
+	_, err = knowledge.Check(missing)
+	expect("check of no directory", "missing", err)
 
 	for name, block := range map[string]string{
 		"a file in place of a directory":         "made-up",

@@ -11,14 +11,12 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -901,20 +899,39 @@ PATH="${PATH#*:}" exec docker "$@"
 func (h *home) sendsItsKnowledgeAway() {
 	h.t.Helper()
 	const name = "nobody/knowledge"
-	var status atomic.Int32 // What GitHub answers to a stranger who asks for the repository.
-	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/repos/"+name || r.Header.Get("Authorization") != "" {
-			w.WriteHeader(http.StatusTeapot)
-			return
+	remote, other, bin := filepath.Join(h.t.TempDir(), "remote"), filepath.Join(h.t.TempDir(), "other"), h.t.TempDir()
+	write := func(path, text string) {
+		h.t.Helper()
+		if err := os.WriteFile(path, []byte(text), 0o700); err != nil {
+			h.t.Fatal(err)
 		}
-		w.WriteHeader(int(status.Load()))
-	}))
-	defer api.Close()
-	remote := filepath.Join(h.t.TempDir(), "remote")
-	run(h.t, "", nil, "git", "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	}
+	// What GitHub answers to a stranger who asks for the repository, in the order of the
+	// questions. The last answer stays.
+	answers := filepath.Join(bin, "answers")
+	answer := func(all ...int) {
+		h.t.Helper()
+		write(answers, strings.Trim(strings.Join(strings.Fields(fmt.Sprint(all)), "\n"), "[]")+"\n")
+	}
+	write(filepath.Join(bin, "curl"), `#!/bin/sh
+case "$*" in
+*[Aa]uthorization*https://api.github.com/*) printf 599 ;;
+*https://api.github.com/repos/nobody/*)
+	head -1 "`+answers+`" | tr -d '\n'
+	[ "$(wc -l <"`+answers+`")" = 1 ] || sed -i 1d "`+answers+`" ;;
+*) PATH="${PATH#*:}" exec curl "$@" ;;
+esac
+`)
+	// Nothing that waits for GitHub may keep Den's lock from a stop or a release.
+	hook := "#!/bin/sh\necho pushed >>'" + filepath.Join(bin, "pushes") + "'\nflock --nonblock '" + filepath.Join(h.dir, "home", "lock") + "' true || { echo 'the lock is held' >&2; exit 1; }\n"
+	for _, dir := range []string{remote, other} {
+		run(h.t, "", nil, "git", "init", "--quiet", "--bare", "--initial-branch=main", dir)
+		write(filepath.Join(dir, "hooks", "pre-receive"), hook)
+	}
 	h.env = []string{
-		"DENDEN_GITHUB_API=" + api.URL, "no_proxy=127.0.0.1,localhost", "NO_PROXY=127.0.0.1,localhost",
-		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url." + remote + ".insteadOf", "GIT_CONFIG_VALUE_0=git@github.com:" + name + ".git",
+		"PATH=" + bin + ":" + os.Getenv("PATH"), "GIT_CONFIG_COUNT=2",
+		"GIT_CONFIG_KEY_0=url." + remote + ".insteadOf", "GIT_CONFIG_VALUE_0=git@github.com:" + name + ".git",
+		"GIT_CONFIG_KEY_1=url." + other + ".insteadOf", "GIT_CONFIG_VALUE_1=git@github.com:nobody/other.git",
 	}
 	git := func(args ...string) string {
 		h.t.Helper()
@@ -953,24 +970,27 @@ func (h *home) sendsItsKnowledgeAway() {
 		h.t.Errorf("without a repository:\n%s", out)
 	}
 	h.refused("OWNER/NAME", "knowledge-backup", "https://github.com/"+name)
-	status.Store(http.StatusOK)
+	answer(200)
 	h.refused("make it private first", "knowledge-backup", name)
-	status.Store(http.StatusForbidden) // It has been asked too often.
+	answer(403) // It has been asked too often.
 	h.refused("does not say whether the repository is private", "knowledge-backup", name)
 	if got := h.sql("SELECT count(*) FROM knowledge_sent"); strings.TrimSpace(got) != "0" {
 		h.t.Error("what was never set up is missed")
 	}
 
-	status.Store(http.StatusNotFound)
+	answer(404)
 	out := h.script("knowledge-backup", name)
 	if !strings.Contains(out, "\nssh-ed25519 ") || !strings.Contains(out, "github.com/"+name+"/settings/keys/new") || strings.Contains(out, "PRIVATE") {
 		h.t.Errorf("the setup does not show the public key alone, and where it goes:\n%s", out)
 	}
-	if info, err := os.Stat(filepath.Join(h.dir, "home", "knowledge", "key")); err != nil || info.Mode().Perm() != 0o600 {
+	if info, err := os.Stat(filepath.Join(h.dir, "home", "knowledge", "places", name, "key")); err != nil || info.Mode().Perm() != 0o600 {
 		h.t.Errorf("others can use the key: %v, %v", info, err)
 	}
 	noted("")
 	commits("1")
+	if _, err := os.Stat(filepath.Join(bin, "pushes")); err != nil {
+		h.t.Error("nobody looked whether a copy that is sent leaves Den's lock alone")
+	}
 	if got := git("show", file); got != "first" {
 		h.t.Errorf("the repository holds %q", got)
 	}
@@ -980,10 +1000,16 @@ func (h *home) sendsItsKnowledgeAway() {
 	h.script("knowledge-backup")
 	commits("2")
 
-	status.Store(http.StatusOK)
+	answer(200)
 	h.refused("make it private first", "knowledge-backup")
 	noted("public")
-	status.Store(http.StatusNotFound)
+	// It became public while the copy was made.
+	put(3, "third")
+	answer(404, 200)
+	h.refused("make it private first", "knowledge-backup")
+	commits("2")
+	remove(3)
+	answer(404)
 	put(3, "ghp_abcdefghijklmnopqrstuvwx")
 	if out := h.refused("looks like a key or token", "knowledge-backup"); strings.Contains(out, "ghp_") {
 		h.t.Errorf("the token is shown:\n%s", out)
@@ -1012,6 +1038,30 @@ func (h *home) sendsItsKnowledgeAway() {
 	noted("changed")
 	h.script("knowledge-backup", "start-over")
 	noted("")
+	// It went back to an earlier copy, while Den knows no more than that either.
+	last := git("rev-parse", "main")
+	git("update-ref", "refs/heads/main", "main~1")
+	h.refused("no longer holds the last copy", "knowledge-backup")
+	h.refused("no longer holds the last copy", "knowledge-restore")
+	git("update-ref", "refs/heads/main", last)
+	// Starting over replaces only a copy that this version knows.
+	index := []string{"GIT_INDEX_FILE=" + filepath.Join(bin, "index")}
+	run(h.t, remote, index, "git", "read-tree", "main")
+	write(filepath.Join(bin, "contents"), `{"format": 2}`)
+	run(h.t, remote, index, "git", "update-index", "--cacheinfo", "100644,"+git("hash-object", "-w", filepath.Join(bin, "contents"))+",@contents")
+	later := strings.TrimSpace(run(h.t, remote, index, "git", "-c", "user.name=den", "-c", "user.email=den@example.com",
+		"commit-tree", "-p", "main", "-m", "later", strings.TrimSpace(run(h.t, remote, index, "git", "write-tree"))))
+	git("update-ref", "refs/heads/main", later)
+	h.refused("not of a format that this version reads", "knowledge-backup", "start-over")
+	noted("changed")
+	git("update-ref", "refs/heads/main", last)
+
+	// Another repository gets what Knowledge holds now, and nothing of the history.
+	h.script("knowledge-backup", "nobody/other")
+	if got := strings.TrimSpace(run(h.t, other, nil, "git", "rev-list", "--count", "main")); got != "1" {
+		h.t.Errorf("a new repository got %s commits, want only the last copy", got)
+	}
+	h.script("knowledge-backup", name)
 
 	// The machine is lost, and a new Den knows nothing. Only the repository is left.
 	before := held()
@@ -1026,7 +1076,7 @@ func (h *home) sendsItsKnowledgeAway() {
 	}
 	h.refused("Knowledge was not restored", "knowledge-restore")
 	// A copy that was cut off spoils nothing: what was sent last is still restored.
-	copied := filepath.Join(h.dir, "home", "knowledge", "copy", "made-up", "rule")
+	copied := filepath.Join(h.dir, "home", "knowledge", "places", name, "copy", "made-up", "rule")
 	for _, end := range []string{".json", ".value"} {
 		run(h.t, copied, nil, "cp", "@1"+end, "@4"+end)
 	}

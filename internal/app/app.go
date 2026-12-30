@@ -85,6 +85,8 @@ commands:
                copy all that Knowledge holds into a directory, or add what is new
   knowledge-restore DIRECTORY
                fill an empty Knowledge from such a copy
+  knowledge-check DIRECTORY
+               tell whether such a copy is whole
   knowledge-sent OUTCOME
                note how sending a copy away went, for scripts/den.sh
 
@@ -151,17 +153,10 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 	if len(args) > 0 && cli.Has(args[0]) {
 		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
 	}
-	if len(args) == 2 && (args[0] == "knowledge-copy" || args[0] == "knowledge-restore") {
-		restore, dir := args[0] == "knowledge-restore", args[1]
+	if len(args) == 2 && aboutKnowledge[args[0]] != nil {
+		do, about := aboutKnowledge[args[0]], args[1]
 		commands[args[0]] = func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
-			return copyKnowledge(ctx, getenv, log, restore, dir)
-		}
-		args = args[:1]
-	}
-	if len(args) == 2 && args[0] == "knowledge-sent" {
-		outcome := args[1]
-		commands[args[0]] = func(ctx context.Context, getenv func(string) string, _ *slog.Logger) error {
-			return knowledgeSent(ctx, getenv, outcome)
+			return withKnowledge(ctx, getenv, log, do, about)
 		}
 		args = args[:1]
 	}
@@ -296,8 +291,6 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
-	// Not by Knowledge's own connections, which can all hang while the looks go on.
-	noticing.Sent = func(ctx context.Context) (*knowledge.Sent, error) { return knowledge.LastSent(ctx, pool) }
 	noticing.NoRequests = build.Commit() == build.Unknown
 	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {
@@ -643,8 +636,20 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 // keyOrToken recognizes what must not leave Den's machine.
 var keyOrToken = regexp.MustCompile(credential.Pattern)
 
-// copyKnowledge copies Knowledge to a directory, or fills it from there.
-func copyKnowledge(ctx context.Context, getenv func(string) string, log *slog.Logger, restore bool, dir string) error {
+// aboutKnowledge are the commands beside the database about its Knowledge. Each takes a directory
+// or, to note how sending one went, a word, and returns how many versions it was about.
+var aboutKnowledge = map[string]func(ctx context.Context, pool *pgxpool.Pool, about string) (int, error){
+	"knowledge-copy": func(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
+		return knowledge.Copy(ctx, pool, dir, keyOrToken.Match)
+	},
+	"knowledge-check":   func(_ context.Context, _ *pgxpool.Pool, dir string) (int, error) { return knowledge.Check(dir) },
+	"knowledge-restore": knowledge.Restore,
+	"knowledge-sent": func(ctx context.Context, pool *pgxpool.Pool, outcome string) (int, error) {
+		return 0, knowledge.RecordSent(ctx, pool, outcome)
+	},
+}
+
+func withKnowledge(ctx context.Context, getenv func(string) string, log *slog.Logger, do func(context.Context, *pgxpool.Pool, string) (int, error), about string) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return err
@@ -654,32 +659,14 @@ func copyKnowledge(ctx context.Context, getenv func(string) string, log *slog.Lo
 		return err
 	}
 	defer pool.Close()
-
-	var versions int
-	if restore {
-		versions, err = knowledge.Restore(ctx, pool, dir)
-	} else {
-		versions, err = knowledge.Copy(ctx, pool, dir, keyOrToken.Match)
-	}
+	versions, err := do(ctx, pool, about)
 	if err != nil {
+		// scripts/den.sh reads the outcome, and people the error.
+		log.WarnContext(ctx, "refused", "outcome", knowledge.ProblemOf(err))
 		return err
 	}
 	log.InfoContext(ctx, "done", "versions", versions)
 	return nil
-}
-
-// knowledgeSent keeps how the sending of a copy of Knowledge went.
-func knowledgeSent(ctx context.Context, getenv func(string) string, outcome string) error {
-	cfg, err := config.Load(getenv)
-	if err != nil {
-		return err
-	}
-	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	return knowledge.RecordSent(ctx, pool, outcome)
 }
 
 // owner is who may start Denden from a page. The key is from the commit that this program
