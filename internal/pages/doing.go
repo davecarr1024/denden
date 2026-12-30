@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -49,8 +48,8 @@ type activity struct {
 // doing reads what an unfinished request for a change does now, from the tasks
 // below it that wait for nothing else of the request. Until there is a task below
 // it, that is the request itself.
-func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
-	listed, err := p.list(ctx, &taskv1.ListRequest{Root: root})
+func (o *onceReader) doing(ctx context.Context, root string) ([]activity, error) {
+	listed, err := o.tree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +95,7 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	if len(now) == 0 {
 		return nil, nil
 	}
-	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+	history, err := o.history(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +105,7 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	// One that failed or was cancelled while it still waited never began.
 	begun := map[string]bool{}    // Tasks.
 	latest := map[string]string{} // The words of the step that began last, by owner.
-	for _, change := range history.Msg.Transitions {
+	for _, change := range history {
 		t := tree.Task(change.Task)
 		never := change.To == taskv1.State_STATE_BLOCKED ||
 			change.To == taskv1.State_STATE_FAILED || change.To == taskv1.State_STATE_CANCELLED

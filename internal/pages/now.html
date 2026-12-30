@@ -1,0 +1,17 @@
+{{define "nowname"}}{{if .Listed}}<a href="#change-{{.ID}}">{{else}}<a href="{{link .ID}}">{{end}}{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a>{{end}}
+
+{{define "now"}}
+<section id="now">
+<h2>What is happening now</h2>
+{{if .Unread}}<p class="flag">Denden cannot read the open requests now.</p>
+{{else}}{{if .Idle}}<p>Nothing runs{{if not .Open}}, and no request is open{{end}}.</p>
+{{end}}{{with .Open}}<ul id="now-open">{{range .}}<li>{{template "nowname" .}}: {{if .Unread}}Denden cannot read where this request stands.{{else}}{{with .Node}}{{template "sign" .Sign}} {{if eq .Sign.Look "asks"}}{{text .Waits}}{{else}}{{text .Name}}{{if ne .Sign.Look "lit"}} {{template "why" .Sign}}{{end}}{{end}}{{end}}{{end}}</li>
+{{end}}</ul>
+{{end}}{{with .More}}<p class="why">Open requests with no line here: {{.}} more.</p>
+{{end}}{{end}}<h3>Ended in the last 24 hours</h3>
+{{with .Ended}}<ul id="now-ended">{{range .}}<li>{{template "nowname" .}}: {{.Result | text}}{{if .Unread}}. Denden cannot read when it ended.{{end}}</li>
+{{end}}</ul>
+{{else}}<p class="none">{{if .Short}}None among those that were read.{{else}}Nothing ended.{{end}}</p>
+{{end}}{{if .Short}}<p class="flag">The reading does not reach back 24 hours, so more may have ended than is listed here.</p>
+{{end}}</section>
+{{end}}

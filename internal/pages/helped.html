@@ -1,18 +1,18 @@
 {{define "helped"}}
 <div id="helped">
 {{with .Problem}}<p class="flag">{{.}}</p>
-{{else}}{{if .Partial}}<p class="flag">Only the newer part of the record is read so far. All counts, including this week's share and breakdown, may change. Reload to read more.</p>{{end}}{{if .Since}}<p class="answer">{{if .Week.Total}}Recorded landings of the last 7 days that needed no development agent: {{.Week.Without}} of {{.Week.Total}} ({{.Week.Share}}%).{{else}}No landing recorded for the last 7 days.{{end}}</p>
+{{else}}{{if .Partial}}<p class="flag">Only the newer part of the record is read so far. All counts, including this week's share and breakdown, may change. Reload to read more.</p>{{end}}{{if .Since}}<p class="answer">{{if .Week.Total}}Of the changes recorded as landed in the last 7 days, Denden wrote and landed {{.Week.Without}} of {{.Week.Total}} ({{.Week.Share}}%) by itself, for a request in a person's words.{{else}}No landing recorded for the last 7 days.{{end}}</p>
 <p>Through the latest recorded landing: Days without an agent's help on a landed change: <strong>{{.Stretch}}</strong>. The longest in the record: <strong>{{.Longest}}</strong>.{{if not .Needed}} Every change read meets the strict measure, so both count from the first landing read.{{end}}</p>
 <p class="why">This is not yet the stretch of seven days with five releases: that also ends when an agent helps a request that never lands, and releases are not counted here yet.</p>
 {{if .Reasons}}<h3>What held back the others, in the last 7 days</h3>
 <ul>{{range .Reasons}}<li><details><summary>{{.Words}}: {{len .Pulls}}</summary><p>Pull requests{{range .Pulls}} <a href="https://github.com/{{$.Repository}}/pull/{{.}}">#{{.}}</a>{{end}}</p></details></li>{{end}}</ul>
 <p class="why">A change can count in several. A change qualifies only if a person worded the request and Denden wrote every commit and landed it. Unknown counts against that measure. Of the {{.Week.Others}} that did not qualify, {{.UnknownOnly}} count so only because something is unknown.</p>
 {{end}}<p>What a person did, which does not count against Denden, for the changes of these 7 days: requests that a person worded: {{.Requests}}.{{with .Answered}} Proposals that a person answered: {{.}}.{{end}}</p>
-<h3>By day, in UTC</h3>
+{{if .Days}}<h3>By day, in UTC</h3>
 <p class="why">Filled: without a development agent. Outlined: the others.</p>
 <ol class="days">{{range .Days}}<li>{{.Day}}: {{if .Total}}{{.Without}} of {{.Total}} without an agent ({{.Share}}%), {{.Others}} other{{else}}no landing recorded{{end}}<svg width="100%" height="14" aria-hidden="true" focusable="false">{{if .Filled}}<rect class="without" x="0" y="1" width="{{.Filled}}%" height="12"/>{{end}}{{if .Rest}}<rect class="other" x="{{.Filled}}%" y="1" width="{{.Rest}}%" height="12"/>{{end}}</svg></li>
 {{end}}</ol>
-{{else}}<p class="answer">The record that was read holds no landed change.</p>
+{{end}}{{else}}<p class="answer">The record that was read holds no landed change.</p>
 {{end}}<p class="why">{{with .Since}}The record that was read begins with a change that landed on {{.}}. {{end}}It reaches main at {{text .Through}}{{with .Updated}}, and was last brought up to date {{template "time" .}}{{end}}. Later landings are not known from this record.</p>
 {{end}}</div>
 {{end}}
