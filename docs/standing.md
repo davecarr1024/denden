@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:49 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:52 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -123,6 +123,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
+| A second Claude in Codex's place for the first review of an ordinary change, while Codex is at its limit; then a second Claude writer | A session | They run |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
 | Everything in view at once | `ask-8232405098` | It has landed |
 | What is happening now | `ask-8233608231` | It has landed |
