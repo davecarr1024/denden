@@ -95,8 +95,12 @@ name a task, as in `/world?id=…`.
   map is not counted. A reading that is loading, old, or incomplete says that instead, and an
   incomplete one says why.
   **Names are words.** A request is named by the title of its change once one is written, else
-  by the first line of its text, cut at a word, else by what its task does. A step of a
-  proposal keeps the title of the step. A task is named by what it does, such as *Writing the
+  by the first line of its text, else by what its task does. A step of a proposal keeps the
+  title of the step. A request that is only a review is named *Review:* and the first line of
+  the message of its newest commit, or, of several, such as *Review of 3 commits:* and that
+  line. Until the review is prepared, and if the reading has no such message, it is *Review
+  of* and the first 7 characters of its head. A title, first line, or message longer than
+  80 characters is cut, at a word if it can be. A task is named by what it does, such as *Writing the
   change*, and one under a contract that the page does not know by the contract's short name
   in words. The map and the list of what waits show no task identifiers. The inspector does,
   and where two names are the same, a screen reader is told them too, also in the label of a

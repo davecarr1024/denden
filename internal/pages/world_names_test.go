@@ -9,7 +9,9 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/review"
 )
 
 func TestTheWorldNamesEachRequestByWhatItIsAbout(t *testing.T) {
@@ -31,8 +33,9 @@ func TestTheWorldNamesEachRequestByWhatItIsAbout(t *testing.T) {
 	}
 	world := &clocked{}
 	world.set(noon,
-		asks("long", "\n  Make the very long thing that goes on past forty runes surely \nmore"),
-		asks("word", strings.Repeat("x", 50)),
+		asks("between", "\n  Make the very long thing that goes on past forty runes surely \nmore"),
+		asks("long", "Make the very long thing that goes on past forty runes surely and then still further past eighty"),
+		asks("word", strings.Repeat("x", 90)),
 		asks("written", "Ring a bell."), writes("written/write", "Add a bell"), writes("written/fix", "Add a small bell"),
 		asks("wish-step-1", "The first step\n\nIts text."), writes("wish-step-1/write", "Another title"),
 		under("sync", "denden.review.v1.ProjectService.ReconcileDocuments"),
@@ -45,8 +48,9 @@ func TestTheWorldNamesEachRequestByWhatItIsAbout(t *testing.T) {
 
 	body := answer.Body.String()
 	for _, want := range []string{
-		`<a href="/task?id=long">Make the very long thing that goes on…</a>`,
-		`<a href="/task?id=word">` + strings.Repeat("x", 40) + `…</a>`,
+		`<a href="/task?id=between">Make the very long thing that goes on past forty runes surely</a>`,
+		`<a href="/task?id=long">Make the very long thing that goes on past forty runes surely and then still…</a>`,
+		`<a href="/task?id=word">` + strings.Repeat("x", 80) + `…</a>`,
 		`<a href="/task?id=written">Add a small bell</a>`,
 		`<a href="/task?id=wish-step-1">The first step</a>`,
 		`<a href="/task?id=sync">Reading the documents into Knowledge</a>`,
@@ -55,7 +59,67 @@ func TestTheWorldNamesEachRequestByWhatItIsAbout(t *testing.T) {
 		`<a href="/task?id=same">Sing <span class="sr">same</span></a>`,
 		`<strong>Sing</strong> <span class="sr">twin</span>`,
 		`<strong>Count the shells</strong>`,
-		"9 requests are being worked on. All is well.</span>",
+		"10 requests are being worked on. All is well.</span>",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("want %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestTheWorldSaysWhatAReviewReviews(t *testing.T) {
+	t.Parallel()
+	reviews := func(id, head string) *taskv1.Task {
+		task := running(id)
+		task.Contract = review.ReviewChange.Name
+		task.Input = packed(t, &reviewv1.ReviewChangeRequest{Change: &reviewv1.Change{
+			Repository: "owner/repository", Base: strings.Repeat("0", 40), Head: head,
+		}})
+		return task
+	}
+	preparing := func(id string) *taskv1.Task {
+		task := running(id + "/prepare")
+		task.Contract = review.Prepare.Name
+		return task
+	}
+	prepared := func(id string, messages ...string) *taskv1.Task {
+		material := &reviewv1.Material{}
+		for _, message := range messages {
+			material.Commits = append(material.Commits, &reviewv1.Commit{Message: message})
+		}
+		task := done(id+"/prepare", time.Second)
+		task.Contract = review.Prepare.Name
+		task.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packed(t, material)}}
+		return task
+	}
+	unread := running("unread") // Its reading does not say what it was asked.
+	unread.Contract = review.ReviewChange.Name
+	change := running("change")
+	change.Input = packed(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: "Ring a bell."}})
+	world := &clocked{}
+	world.set(noon,
+		reviews("before", strings.Repeat("a", 40)), preparing("before"),
+		reviews("other", strings.Repeat("b", 40)),
+		reviews("one", strings.Repeat("c", 40)),
+		prepared("one", "Zoom and move the <world> by touch\n\nWith two fingers."),
+		reviews("several", strings.Repeat("d", 40)),
+		prepared("several", "Add a bell", "Tune it", "Ring it twice"),
+		reviews("silent", strings.Repeat("e", 40)), prepared("silent", "An older message", " \n"),
+		unread,
+		change, reviews("change/review", strings.Repeat("f", 40)), prepared("change/review", "Add a gong"),
+	)
+
+	answer, _ := open(world, "/world")
+
+	body := answer.Body.String()
+	for _, want := range []string{
+		`<a href="/task?id=before">Review of aaaaaaa</a>`,
+		`<a href="/task?id=other">Review of bbbbbbb</a>`,
+		`<a href="/task?id=one">Review: Zoom and move the &lt;world&gt; by touch</a>`,
+		`<a href="/task?id=several">Review of 3 commits: Ring it twice</a>`,
+		`<a href="/task?id=silent">Review of eeeeeee</a>`,
+		`<a href="/task?id=unread">Reviewing</a>`,
+		`<a href="/task?id=change">Ring a bell.</a>`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("want %q:\n%s", want, body)
