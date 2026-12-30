@@ -142,7 +142,10 @@ func (s *Service) follow(ctx context.Context, c row, settled bool) error {
 		return s.settleCard(ctx, c, choice)
 	}
 	// Put off, asked for more, or said something without a button: the card comes
-	// again, after all that wait already.
+	// again, after all that wait already, if the case still holds.
+	if !c.Current {
+		return s.settleCard(ctx, c, "")
+	}
 	return s.ask(ctx, c, !answer.Defer)
 }
 
@@ -177,7 +180,11 @@ func (s *Service) act(ctx context.Context, card string, b *decisionv1.Brief, cho
 	if added != "" {
 		wish += "\n\nAlso said: " + added
 	}
-	return s.Ask(ctx, "wish-"+name(card + choice)[:26], wish)
+	prefix := "wish-"
+	if choice == fix {
+		prefix = repairPrefix
+	}
+	return s.Ask(ctx, prefix+name(card + choice)[:26], wish)
 }
 
 // subject is what a case is about.
@@ -194,10 +201,10 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 		return subject{}, err
 	}
 	t := got.Msg.Task
-	if owners(t.Id) {
+	if root := task.Root(t.Id); propose.FromBox(root) {
 		// What was asked is what the request was given, also when a step of it is held.
 		request := t
-		if root := task.Root(t.Id); root != t.Id {
+		if root != t.Id {
 			got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: root}))
 			if err != nil {
 				return subject{}, err
@@ -243,8 +250,18 @@ func (s *Service) ask(ctx context.Context, c row, more bool) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.pool.Exec(ctx, "UPDATE troubles SET card = $3, rounds = rounds + 1 WHERE key = $1 AND card = $2",
-		c.Key, c.Card, id)
+	// Only to the case as it was read: the same time that it happened, and no card since.
+	done, err := s.pool.Exec(ctx, `UPDATE troubles SET card = $3, rounds = rounds + 1
+		WHERE key = $1 AND card = $2 AND found_at = $4 AND rounds = $5`, c.Key, c.Card, id, c.FoundAt, c.Rounds)
+	if err != nil || done.RowsAffected() == 1 {
+		return err
+	}
+	// Another server noted it, or the case has changed and the card is nobody's.
+	var noted bool
+	if err := s.pool.QueryRow(ctx, "SELECT EXISTS (SELECT FROM troubles WHERE card = $1)", id).Scan(&noted); err != nil || noted {
+		return err
+	}
+	_, err = s.tasks.Cancel(ctx, connect.NewRequest(&taskv1.CancelRequest{Id: id, Reason: "the case changed"}))
 	return err
 }
 

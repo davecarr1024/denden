@@ -36,6 +36,7 @@ type faulty struct {
 	other               bool   // A card is found to be some other task.
 	step                string // A step of a request, which Get makes up.
 	onCancel            func() // Happens just before a cancellation.
+	onSubmit            func() // Happens just before a submission.
 }
 
 func (f *faulty) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
@@ -58,6 +59,9 @@ func (f *faulty) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest])
 func (f *faulty) Submit(ctx context.Context, r *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
 	if f.submit != nil {
 		return nil, f.submit
+	}
+	if f.onSubmit != nil {
+		f.onSubmit()
 	}
 	return f.TaskServiceClient.Submit(ctx, r)
 }
@@ -99,8 +103,8 @@ func (d *den) service(pool *pgxpool.Pool) *trouble.Service {
 	s := trouble.New(pool, d.tasks, running, slog.New(slog.DiscardHandler))
 	s.Settle = 0
 	s.Ask = func(_ context.Context, key, wish string) error {
-		if !propose.FromBox(key) {
-			return errors.New("not a key of the box")
+		if !propose.FromBox(key) && !strings.HasPrefix(key, "fix-") {
+			return errors.New("not a key of a request")
 		}
 		d.asked[key] = wish
 		return nil
@@ -222,7 +226,11 @@ func TestAFailedRequestGetsACardAndItsButtonsAct(t *testing.T) {
 			if got := report(t, d.s).Cases; len(got) != 0 || len(d.asked) != min(1, len(c.asked)) {
 				t.Fatal(got, d.asked)
 			}
-			for _, wish := range d.asked {
+			for key, wish := range d.asked {
+				// What Denden worded does not pass for a person's request.
+				if propose.FromBox(key) != (c.response.Choice == "again") {
+					t.Error("asked under the name", key)
+				}
 				for _, part := range c.asked {
 					if !strings.Contains(wish, part) {
 						t.Errorf("%q lacks %q", wish, part)
@@ -586,5 +594,58 @@ func TestAStepThatIsHeldCanStillBeTriedAgain(t *testing.T) {
 	d.exec("UPDATE troubles SET card = '', seen_at = seen_at - interval '1 hour'")
 	if code := tap(t, d.s, "same-origin", "stuck|cap|x"); code != http.StatusNotFound {
 		t.Fatal(code)
+	}
+}
+
+func TestACardIsNotedOnlyOnTheCaseThatItWasMadeFor(t *testing.T) {
+	d := newDen(t)
+	d.fail("ask-1", "Review this.", "too large")
+	d.look()
+	key := report(t, d.s).Cases[0].Key
+	// The case happens anew while its card is asked.
+	d.tasks.onSubmit = func() { d.exec("UPDATE troubles SET found_at = found_at + interval '1 second'") }
+	tap(t, d.s, "same-origin", key)
+	d.tasks.onSubmit = nil
+	var card, state string
+	if err := d.pool.QueryRow(t.Context(), "SELECT card FROM troubles").Scan(&card); err != nil || card != "" {
+		t.Fatal(card, err)
+	}
+	if err := d.pool.QueryRow(t.Context(), "SELECT state FROM tasks WHERE id LIKE 'trouble-%'").Scan(&state); err != nil {
+		t.Fatal(state, err)
+	}
+	// Another server notes the same card first.
+	d.tasks.onSubmit = func() {
+		d.exec("UPDATE troubles SET rounds = rounds + 1")
+	}
+	broken := d.service(dbtest.Breaking(t, d.pool, "SELECT EXISTS (SELECT FROM troubles WHERE card"))
+	if code := tap(t, broken, "same-origin", key); code != http.StatusServiceUnavailable {
+		t.Error(code)
+	}
+}
+
+func TestACardThatIsPutOffDoesNotComeForATroubleThatWent(t *testing.T) {
+	d := newDen(t)
+	d.fail(propose.NewWishKey(), "A wish.", "broke")
+	d.look()
+	id, _ := d.card()
+	d.answer(id, &decisionv1.Response{Defer: true})
+	d.exec("UPDATE troubles SET key = 'gone', seen_at = seen_at - interval '1 hour'")
+	d.look()
+	var card string
+	if err := d.pool.QueryRow(t.Context(), "SELECT card FROM troubles WHERE key = 'gone'").Scan(&card); err != nil || card != "" {
+		t.Fatal(card, err)
+	}
+}
+
+func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
+	d := newDen(t)
+	d.s.Ask = propose.Asker(d.tasks, strings.Repeat("a", 40))
+	d.fail(propose.NewWishKey(), strings.Repeat("w", 4000), "broke")
+	d.look()
+	id, _ := d.card()
+	d.answer(id, &decisionv1.Response{Choice: "again", Text: strings.Repeat("n", 4000)})
+	d.look()
+	if got := report(t, d.s).Cases; len(got) != 0 {
+		t.Fatal(got)
 	}
 }

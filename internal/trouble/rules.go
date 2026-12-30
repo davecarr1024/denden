@@ -38,9 +38,15 @@ type Case struct {
 // signIn is in what a task waits for when a sign-in no longer works.
 const signIn = "login works"
 
-// owners reports whether the owner asked for a request themselves, in Den's box.
-// What is asked on GitHub is answered there, to whoever asked.
-func owners(id string) bool { return strings.HasPrefix(id, "wish-") }
+// repairPrefix names a request that a card started in words of Denden's own. It is not
+// the name of one from the box, which says that a person worded it.
+const repairPrefix = "fix-"
+
+// owners reports whether a request was started in Den, in its box or by a button of
+// a card. What is asked on GitHub is answered there, to whoever asked.
+func owners(id string) bool {
+	return strings.HasPrefix(id, "wish-") || strings.HasPrefix(id, repairPrefix)
+}
 
 var varying = regexp.MustCompile(`"[^"]*"|'[^']*'|\S*[0-9/]\S*`)
 

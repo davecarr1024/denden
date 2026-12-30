@@ -648,7 +648,7 @@ budget or a sign-in, gets no button that starts work. A case that is only listed
 when a person asks on the Trouble page. The card's text is made by rules, without a model, since
 what is wrong may be what keeps a model from answering. *Try again* and *Let Denden fix it*
 start a request as the box of a request does, with its cap, from what the card showed, and only
-on a person's press. A case that was acted on or dismissed leaves the list, a card that is put
+on a person's press; a repair that Denden worded is not named as a request from the box. A case that was acted on or dismissed leaves the list, a card that is put
 off comes again after all that wait, and an open card is withdrawn if its case goes away. If a
 case has no card 5 minutes after one could be asked, the phone gets the plain alert. In its
 first 10 minutes a server asks, withdraws, and acts on no card by itself, so that an upgrade can
