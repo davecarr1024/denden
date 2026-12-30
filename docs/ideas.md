@@ -138,6 +138,14 @@ and two later concept texts, which the history of this directory keeps.
 A measurement can start a request, much as a rule for an alert calls a person. It is one more kind
 of event for the desk that starts work, and needs no desk of its own.
 
+**One part starts work without being asked, and three things use it:** an alert, a measurement, and a
+[review that is due](design-reviews.md#what-denden-needs-to-do-this-itself) after so many landed changes. Each is a
+rule with a condition over what is recorded. The part looks at the rules at intervals, and for one that is
+met it submits the request of that rule, with a key made of the rule and of what met it. So a restart, or a
+second look, starts nothing twice. It decides nothing else: what to do is in the request, and
+whether there is room is for the scheduler. The first rule to use it brings it along. It is
+built once, and not for each of the three.
+
 - **A rule** names a measurement, a threshold, how long it has to hold, and the request that it
   opens. Rules are state of the project, so they change as its
   [other rules](v2.md#who-owns-what) do.

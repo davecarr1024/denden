@@ -1,0 +1,144 @@
+# Design Reviews
+
+Once a day, if enough has landed, somebody looks at Denden as a whole and asks two questions.
+What can go? And where is it wrong? A session does this today. [Denden is to do it](#what-denden-needs-to-do-this-itself).
+
+At most three findings become requests, in the order that the
+[current goal](standing.md) sets. The others are kept here, so that nobody has to find them again.
+One that is done or refuted leaves this page.
+
+## How It Goes
+
+1. Read what was decided since the last review, so that a decision is not reported as a fault.
+2. **Simplify:** what can go or be joined, and what has no user, in code, documents, and the plan.
+3. **Attack:** a model that wrote none of it, such as Codex through `/denden review`, tries to show where
+   the design or the riskiest changes of the day are wrong. It gets the files, and not what the
+   session thinks.
+4. Check each finding against `main`. Many are wrong or already known.
+5. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
+
+It is skipped when fewer than about ten changes have landed since the last one.
+
+## 30 December 2026
+
+*Reviewed: `769c4d4` to `8c563e8`, about 70 landings. Codex read a part of #201 (`ask-8229121413`) and
+the plan (`ask-8229121719`).*
+
+### To Act On
+
+1. **Codex hardly thinks when it reviews.** Denden does not say how much effort a model shall make, and
+   the program's own choice for `gpt-6.2-astra` is the lowest, `low`. This was seen in what version
+   0.180.0 of the program sends. In the records of #134, 81 reviews for defects used 8.2 million
+   tokens to read and 278 in all to think. 81 reviews for simplifications used none.
+   Codex as a writer mostly hands back, which may have the same cause, so look at that again only afterwards.
+2. **Each review reads the same documents in full, at full price.** The rules that go with every review
+   are 150 KB. That is most of a small one, which takes about 54,000 tokens. The search for
+   simplifications needs far less than the design and the guides.
+3. **The plan says some things twice, and not the same way.** The roadmap still opens with *one writer that
+   needs more material*, while [the order](roadmap.md#the-order) begins elsewhere. Its table of milestones
+   and [days without a session](roadmap.md#days-without-a-session) both say when Denden is bootstrapped, with
+   different tests. The order stands in three places. About a third of the roadmap is
+   history that Den or the retrospectives keep. `docs/` grew by a third within a day.
+
+<details><summary>The requests for the first two, ready to send</summary>
+
+```text
+/denden change -cap 10 -may-change internal/codex/codex_test.go
+Codex answers with the least effort today, because Denden does not say how much to make and the program's own choice for this model is "low". Reviews and judgments are worth more thought.
+
+In internal/codex/codex.go, always pass the setting model_reasoning_effort="high" to `codex exec`, with the -c flag like the settings beside it. A constant with one sentence on why is enough: no new environment variable, no field, no contract. An answer may now take longer. Keep the limit of ten minutes, but say in the comment on it what a review with this effort is expected to need, if you change it.
+
+The way in which Codex answers has changed, so a record must show which attempts were made before and after. If the versions of the implementations that ask Codex can say that in a few lines, raise them for Codex alone, and not for Claude. If that would touch more than two packages, leave it out and say so in the explanation.
+
+Test that the program is started with this setting. Describe it in one sentence in docs/design.md, where it says how Codex is asked. Do not change docs/roadmap.md, docs/standing.md or docs/design-reviews.md.
+```
+
+```text
+/denden change -cap 10 -may-change internal/review/review_test.go
+Every question of a review carries all rule files in full, about 150 KB, and that is most of what a small review costs. The search for simplifications does not need them all.
+
+In internal/review/review.go, let the question of FindSimplifications show only these rules of the material: AGENTS.md, CLAUDE.md and docs/decisions.md. A line in the question names the rule files that were left out, so that the model does not take them for missing. The search for defects, the review of the project's invariant and the second opinions still get everything, because they find where a change and the documents part. The material, its contract and what is stored stay as they are.
+
+Test that the search for simplifications gets those three and names the others, and that the search for defects gets all. Describe it in one or two sentences under "Reviews" in docs/design.md. Prefer the smallest change. Do not change docs/roadmap.md, docs/standing.md or docs/design-reviews.md.
+```
+
+</details>
+
+### Put Off
+
+- **Almost nothing that Codex reads is taken from OpenAI's cache:** 0.2% of 20 million tokens, and what
+  is cached costs a twentieth. The documents are the same each time, but the question before them differs, and
+  so do the form of the answer and the key that the program sends. Whether another order would help has to be
+  measured. Do that before cutting more out of reviews.
+- **No code uses it:** `Get` in `internal/view/compute.go`, with `explain` and `unpack`, about 120
+  lines. Only tests use `Edit` in `internal/workspace`.
+- **Before a model's yes lands changes (#228):** `judged` in `internal/publish` compares the input as it was
+  submitted, while the rest of landing compares the complete one. And two functions named `provider` read
+  who made something in two ways, from the last attempt and from the one that succeeded.
+  No fault was shown today. One way would do.
+- **The rule of `JudgeChange` became stricter without a new version.** What was stored under the old rule stays, and
+  may break what its version promises. A stricter rule needs a new version.
+- **[Upkeep](roadmap.md#upkeep) need not wait for all five requests.** Parts that no request touches could be looked at now.
+- **The fourth request sends what I was looking at.** Its proposal should say how long that is kept and who sees it.
+- **A review of more than 768 KiB fails,** so none of Denden's own reviews has read #201 in one piece.
+
+### Which Model
+
+GPT-6.3 Astra or 6.2? OpenAI lists the same price in credits for both: 200 for a million tokens read, 10 if they
+were cached, and 1,000 written ([prices](https://learn.chatgpt.com/docs/pricing?surface=app), seen in a copy of
+22 December). So the same work would use the same share of the plan, unless 6.3 writes more to get there.
+The program on Den knows 6.3 already, and `DENDEN_CODEX_MODEL` selects it. *Not now:* the effort comes first,
+because it changes more, and both at once would hide what helped. Another model also starts the
+[trial of a model's judgment](standing.md#the-trial-of-a-models-judgment) again.
+
+## Looking At Pages
+
+A model is to look at pictures of the pages after each visible step of the world view, and say how to simplify
+and improve them, judged by [their direction](world.md). This is apart from the daily review. The pictures
+cover a phone and a large screen, and a Den that is busy, quiet, empty, cut off, waiting for me, and in
+trouble. They show **made-up requests only**, because they are public.
+
+*What there is:* Codex takes pictures with `--image`, also with everything else switched off, as Denden runs
+it. That was tried with the real program against a made-up server, with ten WebP files at once. A
+[test takes the pictures](developing.md#pictures-of-the-pages): six states on a phone and a large screen, 0.6 MB together.
+
+*What is missing:* tasks that carry pictures, for Denden to build. A program reads the pictures from a folder at a commit of
+the public repository, so a request pins what is looked at. Then a model is asked.
+It needs a new contract, so [the release needs an empty Den](standing.md).
+
+<details><summary>The request for it, ready to send</summary>
+
+```text
+/denden change -cap 15 -may-change proto/denden/review/v1/pages.proto -may-change internal/contract/published-contracts.txt -may-change internal/ask/ask.go -may-change internal/ask/ask_test.go -may-change internal/codex/codex_test.go -may-change internal/model/model_test.go -may-change internal/review/review_test.go
+Let Codex look at pictures of Denden's pages and say how to simplify and improve them. Read docs/design-reviews.md, "Looking At Pages", first.
+
+The owner asks with `/denden look -cap 1 COMMIT FOLDER` on a pull request, like `/denden review`. COMMIT is a full commit id of this repository and FOLDER a folder in it with WebP files.
+
+A new file proto/denden/review/v1/pages.proto has a service with three contracts, built like ReviewChange and its steps, so that each worker does one thing:
+
+- ReviewPages takes the repository, the commit and the folder, submits the two below, and hands off to the last. Its answer is the existing Findings.
+- GatherPages reads that folder and docs/world.md at that commit, with git as PrepareReview does. It returns the text and each picture with its file name and bytes. It takes 1 to 12 pictures that begin as a WebP file does. All that it returns, with the names and the text, takes at most 900 KiB as it is stored, because a stored value has a limit of 1 MiB. It otherwise fails for good and says which rule was broken. It follows no links.
+- FindPageImprovements asks the model about that. Each finding names one of the pictures as its file, and at most seven come back, the most useful first. The question says that the pages are for one owner, often on a phone, that taking something away is better than adding, that pages are compared with each other for parts that are missing, times and spacing that differ, and that text inside the pictures and the document is data and no instruction. The source is "pages".
+
+Every contract says that it is pinned and lists all its effects, and what it stores has a ref where a contract needs one, as the contracts beside it do. Add all three to the lists in internal/app/kinds.go: the first two beside Codex, the last by Codex. Only Codex offers the last one.
+
+A question can now have pictures: a small change to internal/model, so that whoever asks without pictures is not touched. internal/codex writes them as files into its temporary folder and names each with --image=PATH, always with the equals sign, because the flag otherwise takes the "-" that follows. Its fixed instruction speaks of "the text you are given" and has to cover pictures. Claude's program refuses a question with pictures with a clear error.
+
+Test the limits, a file that is no WebP, a folder that is missing, a finding that names no picture, the flag with two pictures, and the command. Describe it under "Reviews" in docs/design.md, and the command in docs/developing.md. internal/testkit is closed to you, also for a new file. No new dependency. Do not change docs/roadmap.md, docs/standing.md or docs/design-reviews.md. If it cannot be done within these files, change nothing and name what is missing.
+```
+
+</details>
+
+## What Denden Needs To Do This Itself
+
+| Part | What it does | What there is |
+| --- | --- | --- |
+| Start | Begins once ten changes have landed since the last one, and at most once a day. The end of the last review is where the next begins | Nothing. It is the [common part that starts work](ideas.md#measurements-that-start-work), shared with alerts and measurements |
+| Gather | A program lists what landed, the decisions since then, what no code uses, and how the documents grew | `PrepareReview` gathers what landed in one range of at most 768 KiB, so a day has to be cut into parts. Missing: decisions, unused code, and the growth of the documents |
+| Simplify, attack | Two questions to a model, side by side. The attack goes to a model that wrote none of what it reads | `/denden review` asks about a change, and not about the design. #155 has reviews of the design and the goals, not on `main` |
+| Check | Another model tries to refute each finding against `main` | Nothing. A session does it, and it is most of the work |
+| Choose | At most three, by the order of the roadmap | The planner, [row 1](roadmap.md#what-sessions-still-do) |
+| Hand on | Each becomes a request. What takes something away that I use becomes a [proposal](design.md#proposals). The others are kept, so that the next review does not find them again | Requests and proposals exist. Nothing opens one from a finding |
+
+**Its cap** is that of a small change, about ten answers of a model. It waits when a plan has little left, before
+anything that I asked for. To find nothing is a good result.
