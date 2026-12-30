@@ -5,7 +5,9 @@ package app_test
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -56,21 +58,37 @@ func TestWorkGoesOnWhileKnowledgeIsAway(t *testing.T) {
 			inTime(t, server.Tasks.Cancel, &taskv1.CancelRequest{Id: "stopped", Reason: "enough"})
 			inTime(t, server.Tasks.Submit, tt.Review("draft").Request("question", nil))
 
-			for _, path := range []string{
-				httpserver.ReadyPath, "/", "/overview", "/for-you", "/world", "/changes", "/tasks", "/execution", "/views", "/task?id=question",
-			} {
+			// open returns what a page says.
+			open := func(path string) string {
+				t.Helper()
 				ctx, cancel := context.WithTimeout(t.Context(), patience)
+				defer cancel()
 				request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+path, nil)
 				if err != nil {
 					t.Fatal(err)
 				}
 				response, err := http.DefaultClient.Do(request)
 				if err != nil {
-					t.Errorf("%s does not open: %v", path, err)
-				} else if _ = response.Body.Close(); response.StatusCode != http.StatusOK {
-					t.Errorf("%s = %s, want it to open", path, response.Status)
+					t.Fatalf("%s does not open: %v", path, err)
 				}
-				cancel()
+				defer func() { _ = response.Body.Close() }()
+				body, err := io.ReadAll(response.Body)
+				if err != nil || response.StatusCode != http.StatusOK {
+					t.Errorf("%s = %s, %v, want it to open", path, response.Status, err)
+				}
+				return string(body)
+			}
+			for _, path := range []string{httpserver.ReadyPath, "/", "/overview", "/world", "/changes", "/tasks", "/execution", "/views"} {
+				open(path)
+			}
+			if body := open("/for-you"); !strings.Contains(body, "question") {
+				t.Errorf("the page does not say what waits for a person:\n%s", body)
+			}
+			inTime(t, server.Tasks.Answer, &taskv1.AnswerRequest{
+				Id: "question", By: "ann", ContractVersion: 1, Value: tt.Pack(tt.Yes),
+			})
+			if body := open("/task?id=question"); !strings.Contains(body, "approved") {
+				t.Errorf("the page does not show the answer:\n%s", body)
 			}
 			waitFor(t, server, "finished", tt.Succeeded)
 			waitFor(t, server, "stopped", tt.Cancelled)
