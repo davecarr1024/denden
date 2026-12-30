@@ -274,7 +274,8 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	rows, _ := s.pool.Query(ctx, `
 		SELECT id, number FROM tasks JOIN unnest($2::text[], $3::integer[], $4::boolean[], $5::text[])
 		WITH ORDINALITY AS offers (contract, contract_version, routed, quota, number) USING (contract, contract_version)
-		WHERE state=$1 AND NOT human AND CASE WHEN routed AND plan_wait IS NOT NULL
+		-- Only to spare the work. Each claim asks again, in its own transaction.
+		WHERE state=$1 AND NOT human AND (SELECT stopped FROM stop) IS NOT TRUE AND CASE WHEN routed AND plan_wait IS NOT NULL
             THEN coalesce((plan_wait ->> quota)::timestamptz <= clock_timestamp(), true)
             ELSE coalesce(not_before <= clock_timestamp(), true) END
 		ORDER BY (number > $6), position, number`,

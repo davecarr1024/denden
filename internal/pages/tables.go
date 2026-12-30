@@ -35,6 +35,7 @@ var tabs = []tab{
 	{"execution", "/execution", "Execution"},
 	{"knowledge", "/knowledge", "Knowledge"},
 	{"views", "/views", "Views"},
+	{"stop", "/stop", "Stop"},
 }
 
 // stats are the numbers at the top of the overview. The first five are about the

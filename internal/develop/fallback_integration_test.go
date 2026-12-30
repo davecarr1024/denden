@@ -60,6 +60,7 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 			o.Worker("planner", develop.Implementations()...).Start()
 			o.Worker("publisher", publish.Publisher{
 				Hub: hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: time.Now,
+				Stopped: func(context.Context) (bool, error) { return false, nil },
 			}.Implementations()...).Start()
 			// A quota response can arrive after the editor has begun work.
 			// Its unfinished edit must never be published.

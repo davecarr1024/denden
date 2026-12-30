@@ -1,6 +1,7 @@
 package publish_test
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -34,6 +35,8 @@ type office struct {
 	wrote *changev1.Patch
 	// skip is how far ahead the publisher's clock is.
 	skip *atomic.Int64
+	// stopped, if set, answers whether the owner has stopped Denden.
+	stopped *atomic.Pointer[func() (bool, error)]
 }
 
 func (o office) later() time.Duration { return time.Duration(o.skip.Load()) }
@@ -47,9 +50,15 @@ func publishing(t *testing.T) office {
 func publishingTo(t *testing.T, files map[string]string) office {
 	t.Helper()
 	hub := githubtest.New(t, files)
-	o := office{Office: worktest.Real(t, time.Minute, map[string]string{config.HumanContracts: decision.Approve.Name}), t: t, hub: hub, skip: &atomic.Int64{}}
+	o := office{Office: worktest.Real(t, time.Minute, map[string]string{config.HumanContracts: decision.Approve.Name}), t: t, hub: hub, skip: &atomic.Int64{}, stopped: &atomic.Pointer[func() (bool, error)]{}}
 	o.first = o.Worker("publisher", publish.Publisher{
 		Hub: hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: func() time.Time { return time.Now().Add(o.later()) },
+		Stopped: func(context.Context) (bool, error) {
+			if answer := o.stopped.Load(); answer != nil {
+				return (*answer)()
+			}
+			return false, nil
+		},
 	}.Implementations()...).Start()
 	return o
 }

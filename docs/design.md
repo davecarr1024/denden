@@ -526,6 +526,27 @@ for development.
 Old and new workers do not mix here: a server that knows the secret refuses a worker that
 does not, which then does nothing. `den.sh` never runs two versions at once.
 
+## Stopping Den
+
+The owner can stop Den from its **Stop** page, such as on a phone, and start it again
+there. While it is stopped:
+
+- No server hands out work, so no attempt starts, nothing new is spent, and nothing
+  lands. A claim reads this in its own transaction, so a stop and a claim at the same
+  moment cannot both win.
+- A landing that was claimed before the stop asks again just before it moves `main`,
+  and waits for a start. One that is already past that question finishes.
+- Running attempts go on to their end and are settled. A task that waits for a child
+  keeps waiting.
+- Cancelling, answering, submitting, and alerts work as before. Requests from GitHub
+  are taken in and wait.
+
+The stop is stored in the database, so it holds across restarts and upgrades. It uses
+no model, so it works when both plans are used up.
+
+Start is only as protected as [an answer on the pages](#decisions): whoever reaches
+Den can start it again. An authorized restart waits for the owner's key.
+
 ## Testing
 
 Tests are part of the product, not a check on it.
@@ -551,8 +572,9 @@ The pages of Den and what they show have [a document of their own](watching.md).
 keeps them safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
-  of a wish for a [proposal](#proposals), and the buttons for [alerts](#alerts) do. The
-  server takes either form only if a browser says it came from the same origin.
+  of a wish for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
+  for [alerts](#alerts) do. The server takes each form only if a browser says it came from
+  the same origin.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
