@@ -167,7 +167,7 @@ before trying this with live subscriptions.
 
 `TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,
 waiting for me, and in trouble, on a phone and on a large screen. It runs only if `DENDEN_TEST_PICTURES`
-names a folder that exists by its full path, and puts the pictures there, as in
+names a folder by its full path, and puts the pictures there. If that folder does not exist, it fails.
 
 ```sh
 mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
