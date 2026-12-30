@@ -69,7 +69,10 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
   tasks        list root tasks
   task ID      show a task: its children, attempts, cost, history, and outcome
   plans        show how much of each subscription plan is used
-  questions    list the tasks that wait for a person
+  watch [-every DURATION]
+               until interrupted, write a JSON line for each change in the open
+               and recently ended requests; it looks every 10s, or from 2s to 5m
+  questions   list the tasks that wait for a person
   answer ID JSON
                answer one of them
   cancel ID REASON
@@ -105,6 +108,8 @@ type CLI struct {
 	MaxCap float64
 	Out    io.Writer
 	Now    func() time.Time
+	// After is how watching waits between two looks. Nil means time.After.
+	After func(time.Duration) <-chan time.Time
 }
 
 // command is something a person can ask for, with how many arguments it takes.
@@ -120,6 +125,7 @@ var commands = map[string]command{
 	"propose":   {1, math.MaxInt, CLI.propose},
 	"tasks":     {0, 0, CLI.tasks},
 	"plans":     {0, 0, CLI.plans},
+	"watch":     {0, 2, CLI.watch},
 	"task":      {1, 1, CLI.task},
 	"questions": {0, 0, CLI.questions},
 	"answer":    {2, 2, CLI.answer},
