@@ -65,6 +65,7 @@ Whatever glows or moves on them stands for something recorded.
   on it if nobody does. Each of the ten that ended last says how long it took from its
   submission to its end, and what the attempts of all its tasks cost, in the words of a task's
   page: the money, and for each plan what counts against the cap. Older ones leave both empty.
+  Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -95,6 +96,30 @@ Whatever glows or moves on them stands for something recorded.
   light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
+
+## How Are We Doing?
+
+The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
+asks whether Denden can develop itself without a session. The answer is *Not measured yet*:
+Denden records no evidence that is tied to a sign of the roadmap, and the page infers no pass
+from releases or ended requests.
+
+- **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
+  project documents, and the page names the source revision and the version. The page keeps
+  no list of goals of its own, calls no model, and fetches nothing from outside Den.
+- **Checked editions.** The latest version is shown only if a
+  [reconciliation](knowledge-sync.md#reconcile-a-change) at its source revision recorded or
+  confirmed it. Otherwise, as after an edit by hand, the section says so and shows nothing
+  of it.
+- **Stated status** is shown apart from observations. It is taken from a table with a
+  *Status* column, in a row that links to `#the-proof-run`.
+- **Sections.** *The Goal*, up to its first subsection, *What Stays Firm*, and *The Proof
+  Run* are shown as plain text. A section that the roadmap lacks is named as missing.
+  Each item of a list and each row of a table is a sign. A measure stays beside its
+  threshold, and other long entries open on a tap.
+- **Failures.** If the documents are not synced, cannot be read within two seconds, or
+  hold a roadmap over 256 KiB, the section says so, and the list of changes is still shown.
+  A version that was read is kept in memory and used again until there is a newer one.
 
 ## Phone Alerts
 
