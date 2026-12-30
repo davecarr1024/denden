@@ -38,7 +38,7 @@ body:has(.world) { max-width: none; }
 .map-layout.closed .everything { top: 2.8rem; }
 .reopen a, .everything a { padding: .2rem .6rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
 /* The room for a scrollbar is always kept, so that one does not change the width. */
-.viewport { overflow: hidden auto; scrollbar-gutter: stable;padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
+.viewport { position: relative; overflow: hidden auto;scrollbar-gutter: stable;padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
 .canvas { position: relative; transform-origin: 0 0; }
 /* One finger scrolls while the whole map shows, and moves it once it is closer.
    Two are the map's own. */
@@ -198,6 +198,23 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 
 /* The request that is looked at names every task, in words that stay of one size. */
 .canvas .region.near .point.nameless .select strong { position: static; width: calc(var(--shape) + 4px); max-width: none; height: auto; margin: 1px -2px 0; clip-path: none; font-size: calc(11px / var(--scale)); white-space: normal; }
+
+/* A crowded map that counts nothing may be drawn smaller than it is laid out,
+   and then takes no room of its own to scroll to. What must still be read or hit
+   grows by as much as the map shrinks. */
+.canvas.bare { position: absolute; --grow: max(1, 1 / var(--scale)); }
+.canvas.bare .region h2 { display: block; text-align: center; font-size: calc(12px / var(--scale)); }
+.canvas.bare .region h2 a { display: block; overflow: hidden; white-space: nowrap; }
+.canvas.bare .region h2 :is(.counts, .left-out, .more) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* A name without room is still read aloud. */
+.canvas.bare .region.unnamed:not(.near) h2 { width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.canvas.bare .outlines path { stroke-width: calc(1.5px * var(--grow)); }
+.canvas.bare .point .shape::before { inset: calc(1.5px * var(--grow)); }
+.canvas.bare .point.placed.asks { width: calc(var(--shape) * var(--grow)); transform: translate(-50%, calc((var(--shape) / -2 - 6px) * var(--grow))); }
+.canvas.bare .point.asks .shape { width: calc(var(--shape) * var(--grow)); height: calc(var(--shape) * var(--grow)); font-size: calc(var(--shape) * .48 * var(--grow)); }
+.canvas.bare .point.asks .shape::before { inset: calc(3px * var(--grow)); }
+.canvas.bare .point.asks .halo { margin-block: calc(6px * var(--grow)); }
+.canvas.bare .point.asks .halo::after { inset: calc(-6px * var(--grow)); border-width: calc(3px * var(--grow)); }
 
 /* On a narrow screen the inspector and the legend stand below the map. */
 @media (max-width: 49.99rem) {
