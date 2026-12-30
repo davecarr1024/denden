@@ -180,6 +180,11 @@ type node struct {
 	// Blocked says that it waits to be given values, and Behind that some of
 	// those are of tasks that are not done.
 	Blocked, Behind bool
+	// Name says what it does. Of is the name of its request, Twin says that the
+	// map has the name twice, and Alike that what waits above it reads the same
+	// as another. Only the map asks for these three.
+	Name, Of    string
+	Twin, Alike bool
 }
 
 // ForYou is where For you shows what a task asks: the decision by itself, or its
@@ -189,14 +194,6 @@ func (n *node) ForYou() string {
 		return "/for-you?id=" + url.QueryEscape(n.Id)
 	}
 	return "/for-you#ask-" + n.Id
-}
-
-// Question says in a few words what a task asks.
-func (n *node) Question() string {
-	if q, ok := questionOf(n.Task); ok {
-		return q.Brief.GetTitle()
-	}
-	return n.Key + " asks for " + n.Contract
 }
 
 // request is a root task with everything below it.
@@ -223,6 +220,9 @@ type request struct {
 	Live         bool
 	Age          string
 	LeftOutTasks int
+	// Name says on the map what it is about, and Twin that another has the name.
+	Name string
+	Twin bool
 	// Awaited is what it waits for if nothing of it runs, and AlsoAwaited counts
 	// the other tasks that it waits for.
 	Awaited     *node
@@ -320,6 +320,10 @@ type world struct {
 	Incomplete bool
 	// Unread says that it is incomplete because a history could not be read.
 	Unread bool
+	// Working counts the requests that have not ended and have a task at work,
+	// Idle those that have none and ask nothing, and Failed those on the map in
+	// which a task failed.
+	Working, Idle, Failed int
 	counts
 }
 
@@ -338,12 +342,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	// The oldest first, as For you lists them, so that one which was put off, and
-	// so asked again, does not keep its request's place before the others.
-	slices.SortStableFunc(shown.Asks, func(a, b *node) int {
-		return a.SubmittedAt.AsTime().Compare(b.SubmittedAt.AsTime())
-	})
-	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done), Asks: shown.Asks}
+	content := world{Regions: slices.Concat(shown.Unfinished, shown.Done)}
 	if id := r.URL.Query().Get("id"); id != "" {
 		root := task.Root(id)
 		if root == "" { // The API would list every root.
@@ -372,7 +371,27 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		region.findKnown()
 		content.add(region.counts)
 		content.Live = content.Live || region.Live
+		if region.Live && slices.ContainsFunc(region.All, func(n *node) bool { return n.Sign.Look == "failed" }) {
+			content.Failed++
+		}
+		// Counted here, so that a request which only the address brought to the
+		// map is counted too.
+		if !region.Ended {
+			content.Asks = append(content.Asks, region.Asks...)
+			switch {
+			case region.Running > 0:
+				content.Working++
+			case region.Asking == 0:
+				content.Idle++
+			}
+		}
 	}
+	// The oldest first, as For you lists them, so that one which was put off, and
+	// so asked again, does not keep its request's place before the others.
+	slices.SortStableFunc(content.Asks, func(a, b *node) int {
+		return a.SubmittedAt.AsTime().Compare(b.SubmittedAt.AsTime())
+	})
+	content.named()
 	// Only so many ended requests are read. If the list is full, there may be
 	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
@@ -410,7 +429,7 @@ func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) requ
 		n := &node{
 			Task: t, Key: key(t.Id), Contract: show.ShortName(t.Contract),
 			Sign: signOf(tree, t, readAt), Selected: t.Id == selected,
-			Order: i, Cost: cost(t), Asked: asked,
+			Order: i, Cost: cost(t), Asked: asked, Name: taskWords(t.Contract),
 			Blocked: t.State == taskv1.State_STATE_BLOCKED,
 		}
 		n.Behind = n.Blocked && !t.Stalled && len(unfinishedInputs(tree, t)) > 0

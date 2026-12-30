@@ -1,13 +1,14 @@
 {{define "world"}}
 <div class="world">
 {{with .Asks}}<section id="waits" aria-label="Waits for you">
-<ul>{{range $.First}}<li><a href="{{.ForYou}}"><strong>{{text .Question}}</strong> <span class="why">{{text .Id}} asks</span></a></li>
+<ul>{{range $.First}}<li><a href="{{.ForYou}}"><strong>{{text .Waits}}</strong>{{if ne .Of .Waits}} <span class="why">{{text .Of}}</span>{{end}}{{if .Alike}} <span class="sr">{{text .Id}}</span>{{end}}</a></li>
 {{end}}</ul>{{with $.More}}<p><a href="/for-you">and {{.}} more on For you</a></p>{{end}}
 </section>{{end}}
 <div class="map-title"><h1>Task world</h1>
 <p class="feed"><span class="loading">○ Loading</span><span class="fresh">● Live</span><span class="stale">○ Stale</span></p>
 <p class="totals">{{template "counts" .}}</p></div>
-{{if .Incomplete}}<p class="incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}}</p>{{end}}
+{{if .Incomplete}}<p class="glance incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}} How things are is not known. <span class="stale">These facts are also old.</span></p>
+{{else}}<p class="glance"><span class="loading">Loading: how things are is not confirmed yet.</span><span class="fresh">{{.Glance}}</span><span class="stale">These facts are old: how things are now is not known.</span></p>{{end}}
 {{if .Live}}
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">
@@ -18,7 +19,7 @@
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
 <section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}}>
-<h2><a href="{{link .ID}}">{{text .ID}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
+<h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
 </section>
@@ -51,8 +52,8 @@
 <div id="inspect" aria-live="polite">Open a task for its attempts and history, or knowledge for its contents.</div>
 </aside>
 </div>
-<p class="guide">Select a shape or line to inspect it. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
-{{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .ID}}</a>: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Id}}</a>, {{.Awaited.Sign.Words}}: {{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
+<p class="guide">Select a shape or line to inspect it. A shape that waits for you opens For you, and every other one the inspector. A pulse marks a change seen between two readings: a new child, a handoff, an input filled, a view reused, or knowledge stored or given.</p>
+{{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .Name}}</a>{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Name}}</a>{{if .Awaited.Twin}} <span class="sr">{{text .Awaited.Id}}</span>{{end}}, {{.Awaited.Sign.Words}}:{{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
 {{end}}{{end}}
 {{else if not .Incomplete}}<p class="none nothing" tabindex="-1"><span class="loading">Loading: this reading is not confirmed as live yet.</span><span class="fresh">Nothing running.</span><span class="stale">These facts are old: whether anything is running now is not known.</span></p>{{end}}
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
@@ -88,11 +89,12 @@
 <div class="point {{.Sign.Look}}"{{with .Age}} data-age="{{.}}"{{end}}data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}"{{if .Blocked}} data-blocked="yes"{{end}} {{if .Selected}}data-selected{{end}}>
   <a href="{{if eq .Sign.Look "asks"}}{{.ForYou}}{{else}}{{link .Id}}{{end}}" class="select">
     <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i></span>
-    <strong>{{text .Key}}</strong>
+    <strong>{{text .Name}}</strong>{{if .Twin}} <span class="sr">{{text .Id}}</span>{{end}}
     <span class="sign">{{.Sign.Words}}</span>
   </a>
   <template>
     <h3>{{text .Id}}</h3>
+    <p>{{text .Name}}</p>
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
     <p>{{template "why" .Sign}}</p>
     {{with .Asked}}<p class="asked">The request asked: {{text .}}</p>{{end}}

@@ -64,19 +64,25 @@ const wishStart = 80
 // startOf is how the text of a request for a proposal or a change begins, or ""
 // for any other task.
 func startOf(t *taskv1.Task) string {
-	proposed, change := &proposalv1.ProposeRequest{}, &changev1.DevelopChangeRequest{}
-	input := cmp.Or(t.GetCompleteInput(), t.GetInput())
-	text := ""
-	switch {
-	case input.UnmarshalTo(proposed) == nil:
-		text = proposed.Wish
-	case input.UnmarshalTo(change) == nil:
-		text = change.Request.GetText()
-	}
+	text := textOf(t)
 	if start := []rune(text); len(start) > wishStart {
 		return string(start[:wishStart]) + "…"
 	}
 	return text
+}
+
+// textOf is the text of a request for a proposal or a change, or "" for any
+// other task.
+func textOf(t *taskv1.Task) string {
+	proposed, change := &proposalv1.ProposeRequest{}, &changev1.DevelopChangeRequest{}
+	input := cmp.Or(t.GetCompleteInput(), t.GetInput())
+	switch {
+	case input.UnmarshalTo(proposed) == nil:
+		return proposed.Wish
+	case input.UnmarshalTo(change) == nil:
+		return change.Request.GetText()
+	}
+	return ""
 }
 
 type forYou struct {
