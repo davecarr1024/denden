@@ -242,3 +242,28 @@ func TestReadiness(t *testing.T) {
 		}
 	})
 }
+
+func TestOpenQuestionsLeaveEarlierTasksAlone(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.Empty(t)
+	all := postgres.Migrations()
+	migrate(t, pool, all[:8]...)
+	execute(t, pool, `INSERT INTO trees(root) VALUES ('job');
+		INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record)
+		VALUES ('job/a', 'job', 2, 'ask', 1, true, false, 'a'),
+		       ('job/b', 'job', 2, 'ask', 1, true, false, 'b')`)
+
+	migrate(t, pool, all...)
+	// Older servers can still add questions. Only a human question that
+	// waits for an answer reserves its key, and only within its contract.
+	execute(t, pool, `INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record)
+		VALUES ('job/c', 'job', 2, 'ask', 1, true, false, 'c');
+		INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record, open_key)
+		VALUES ('job/d', 'job', 2, 'ask', 2, true, false, 'd', 'one'),
+		       ('job/e', 'job', 2, 'other', 2, true, false, 'e', 'one'),
+		       ('job/f', 'job', 2, 'ask', 2, false, false, 'f', 'one')`)
+	var unkeyed int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM tasks WHERE open_key IS NULL").Scan(&unkeyed); err != nil || unkeyed != 3 {
+		t.Errorf("tasks without keys = %d, %v, want 3", unkeyed, err)
+	}
+}

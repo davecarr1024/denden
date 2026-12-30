@@ -27,8 +27,13 @@ type ApproveRequest struct {
 	// What the owner is shown. Its options are "yes" and "no".
 	Brief *Brief `protobuf:"bytes,1,opt,name=brief,proto3" json:"brief,omitempty"`
 	// What exactly a yes permits. Whoever acts on it compares this.
-	Subject       *Subject `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
-	Owner         *Owner   `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	Subject *Subject `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Owner   *Owner   `protobuf:"bytes,3,opt,name=owner,proto3" json:"owner,omitempty"`
+	// The GitHub owner/name in lowercase and the full lowercase commit ID of
+	// the reviewed head. Both are part of the signed question. A later rebase
+	// can keep the approval if the publisher verifies the same change.
+	Repository    string `protobuf:"bytes,4,opt,name=repository,proto3" json:"repository,omitempty"`
+	Head          string `protobuf:"bytes,5,opt,name=head,proto3" json:"head,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -82,6 +87,20 @@ func (x *ApproveRequest) GetOwner() *Owner {
 		return x.Owner
 	}
 	return nil
+}
+
+func (x *ApproveRequest) GetRepository() string {
+	if x != nil {
+		return x.Repository
+	}
+	return ""
+}
+
+func (x *ApproveRequest) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
 }
 
 type Subject struct {
@@ -320,11 +339,15 @@ var File_denden_decision_v1_approve_proto protoreflect.FileDescriptor
 
 const file_denden_decision_v1_approve_proto_rawDesc = "" +
 	"\n" +
-	" denden/decision/v1/approve.proto\x12\x12denden.decision.v1\x1a!denden/contract/v1/contract.proto\x1a!denden/decision/v1/decision.proto\"\xa9\x01\n" +
+	" denden/decision/v1/approve.proto\x12\x12denden.decision.v1\x1a!denden/contract/v1/contract.proto\x1a!denden/decision/v1/decision.proto\"\xdd\x01\n" +
 	"\x0eApproveRequest\x12/\n" +
 	"\x05brief\x18\x01 \x01(\v2\x19.denden.decision.v1.BriefR\x05brief\x125\n" +
 	"\asubject\x18\x02 \x01(\v2\x1b.denden.decision.v1.SubjectR\asubject\x12/\n" +
-	"\x05owner\x18\x03 \x01(\v2\x19.denden.decision.v1.OwnerR\x05owner\"S\n" +
+	"\x05owner\x18\x03 \x01(\v2\x19.denden.decision.v1.OwnerR\x05owner\x12\x1e\n" +
+	"\n" +
+	"repository\x18\x04 \x01(\tR\n" +
+	"repository\x12\x12\n" +
+	"\x04head\x18\x05 \x01(\tR\x04head\"S\n" +
 	"\aSubject\x12\x16\n" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x16\n" +
 	"\x06digest\x18\x02 \x01(\fR\x06digest\x12\x18\n" +
@@ -341,7 +364,7 @@ const file_denden_decision_v1_approve_proto_rawDesc = "" +
 	"\x12authenticator_data\x18\x02 \x01(\fR\x11authenticatorData\x12\x1c\n" +
 	"\tsignature\x18\x03 \x01(\fR\tsignature2f\n" +
 	"\x0fApprovalService\x12S\n" +
-	"\aApprove\x12\".denden.decision.v1.ApproveRequest\x1a\x1c.denden.decision.v1.Approval\"\x06\xa2\xbb\x18\x02\b\x01BBZ@github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1b\x06proto3"
+	"\aApprove\x12\".denden.decision.v1.ApproveRequest\x1a\x1c.denden.decision.v1.Approval\"\x06\xa2\xbb\x18\x02\b\x02BBZ@github.com/davecarr1024/denden/gen/denden/decision/v1;decisionv1b\x06proto3"
 
 var (
 	file_denden_decision_v1_approve_proto_rawDescOnce sync.Once

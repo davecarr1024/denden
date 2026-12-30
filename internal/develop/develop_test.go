@@ -184,6 +184,10 @@ func (s *team) implementations() []work.Implementation {
 			}
 			question := proto.CloneOf(s.question)
 			question.Subject = publish.Subject(task.Root(t.ID), in.Patch)
+			question.Repository = in.Patch.Request.Repository.Name
+			if question.Head == "" {
+				question.Head = in.Head
+			}
 			return work.Return(&changev1.Asked{Question: question})
 		}),
 		work.Implement(publish.LandChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.LandChangeRequest) (work.Result[*changev1.Landing], error) {

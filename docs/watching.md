@@ -20,6 +20,9 @@ Whatever glows or moves on them stands for something recorded.
   once the answer is confirmed, or once the tab sees that the decision no longer waits.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
+  Below the list, a wish can be written and sent, which Denden makes a
+  [proposal](design.md#proposals) from; it needs no script, and what is written can become
+  public on GitHub.
 - **The world** draws the requests of the overview as a map, with as many list calls.
   Each request is a region, and each task in it a shape that differs for each sign.
   A knowledge version has a shape too, once in each request, if it is among the first 20 that
@@ -58,6 +61,9 @@ Whatever glows or moves on them stands for something recorded.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it, and
   one with a brief also links to its own page.
+  Each attempt shows the tokens that its models read and wrote, as here and in `denden task`,
+  with the parts that the provider named: cached, written to a cache, and reasoning. A part
+  that is not named is not known.
   Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.
@@ -85,6 +91,13 @@ passkey: that needs JavaScript.
 
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
   *Alerts are on for this device*.
+- **Test.** While alerts are on, tap *Send test alert*, then look at the phone for *Den test
+  alert — no action needed.* Only this device is sent one, and no decision has to wait. The
+  page can say that the push service accepted it, not that it arrived. Tapping the alert only
+  closes it.
+  - If the page says that the test could not be confirmed, try again.
+  - If it says that this device can no longer be alerted, tap *Turn off alerts*, then
+    *Enable alerts*.
 - **Disable.** Tap *Turn off alerts*. If Denden cannot be reached, the device is off all the
   same, and the server drops it once the push service says that it is gone.
 - **Recover.**
@@ -97,10 +110,16 @@ passkey: that needs JavaScript.
     enrolled.
     Look at *For you* for what still waits.
 
+### Trying A Test Alert On A Phone
+
+To see whether alerts reach a phone, without waiting for a decision: connect private access,
+open *For you* in Chrome, enable alerts, tap *Send test alert*, and leave Chrome. Look for
+the test alert, and tap it: it should close and open nothing. This has not been recorded as
+tried on a real phone, and it does not replace the trial below.
+
 ### Acceptance On A Phone
 
-This trial is by hand, and **has not been recorded as passed.** On a real Android phone, in
-Chrome:
+This trial is by hand. On a real Android phone, in Chrome:
 
 1. Connect private access, open *For you*, and enable alerts.
 2. Close every Den tab.
@@ -110,3 +129,7 @@ Chrome:
 6. Check that the page shows that decision's question, and that it is still unanswered.
 
 Record the date, the phone's Android and Chrome versions, and what was seen.
+
+| Date | Seen | Not known |
+| --- | --- | --- |
+| 2026-12-29 | A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, when Den sent the alert and when it arrived, and what opened the page |

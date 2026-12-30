@@ -168,6 +168,10 @@ function display(next, asked, confirmed = false, stale = false) {
   const html = next.querySelector("main").innerHTML;
   const read = next.getElementById("read").innerHTML;
   forgetDecided(next); // Also when the draft keeps the old page in view.
+  // The form of a wish is outside main. A page without it, such as one that said
+  // it could not be read, is given it. One that is there keeps what is typed.
+  const wish = next.getElementById("wish");
+  if (wish && !document.getElementById("wish")) main.after(wish);
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
   } else {

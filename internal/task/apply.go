@@ -179,7 +179,7 @@ func (s *step) forward(task *taskv1.Task) bool {
 		// Both contracts have the same type of value, but this one may promise
 		// more. Its version is known, or the task would be stalled.
 		promised, _ := contractOf(task)
-		if _, err := promised.CheckOutput(task.CompleteInput, value); err != nil {
+		if _, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, value); err != nil {
 			s.fail(task, &taskv1.Failure{
 				Reason:      taskv1.Reason_REASON_DEPENDENCY_FAILED,
 				Explanation: fmt.Sprintf("%s took over, but its value will not do: %v", child.Id, err),
@@ -237,11 +237,24 @@ func (c Submit) apply(s *step) error {
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
 		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
 	}
+	openKey, err := wanted.OpenKey(input)
+	if err != nil {
+		return refuse(Invalid, "%v", err)
+	}
 	if existing := s.tree.Task(task.Id); existing != nil {
 		if !sameRequest(existing, task) {
+			if openKey != "" {
+				return QuestionTaken
+			}
 			return refuse(Conflict, "%s already exists and asks for something else", task.Id)
 		}
 		return nil
+	}
+	// A question must reserve its key at submission. Bindings would defer
+	// that decision until another task finished, when refusing is too late.
+	task.Human = s.env.Human(task.Contract)
+	if openKey != "" && (r.Owner == nil || !task.Human || len(task.Bindings) != 0) {
+		return refuse(Invalid, "an exclusive question must be a human child with no bindings")
 	}
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
@@ -249,7 +262,13 @@ func (c Submit) apply(s *step) error {
 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
 		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
-	task.Human, task.SubmittedAt = s.env.Human(task.Contract), s.now()
+	if openKey != "" {
+		if s.tree.openKeys == nil {
+			s.tree.openKeys = make(map[string]string)
+		}
+		s.tree.openKeys[task.Id] = openKey
+	}
+	task.SubmittedAt = s.now()
 	s.tree.tasks[task.Id] = task
 	s.move(task, taskv1.State_STATE_BLOCKED, "submitted")
 	return nil
@@ -475,7 +494,7 @@ func (c Finish) apply(s *step) error {
 		if err != nil {
 			return refuse(Elsewhere, "%v", err)
 		}
-		value, err := promised.CheckOutput(task.CompleteInput, result.Value)
+		value, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, result.Value)
 		if err != nil {
 			s.breakAttempt(task, attempt, err.Error())
 			break
@@ -639,7 +658,7 @@ func (c Answer) apply(s *step) error {
 	if task.CompleteInput == nil {
 		return refuse(Conflict, "%s cannot be answered now: it is %s", task.Id, task.State)
 	}
-	value, err := promised.CheckOutput(task.CompleteInput, c.Value)
+	value, err := promised.CheckTaskOutput(task.Id, task.CompleteInput, c.Value)
 	if err != nil {
 		return refuse(Invalid, "%v", err)
 	}
@@ -687,7 +706,8 @@ func (c ReportUsage) apply(s *step) error {
 	if task == nil || c.Lease.Attempt < 1 || int(c.Lease.Attempt) > len(task.Attempts) {
 		return refuse(NotFound, "no attempt %d of %q", c.Lease.GetAttempt(), c.Lease.GetTask())
 	}
-	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens) < 0 {
+	if c.Usage == nil || min(c.Usage.Microdollars, c.Usage.InputTokens, c.Usage.OutputTokens,
+		c.Usage.GetCachedInputTokens(), c.Usage.GetCacheWriteInputTokens(), c.Usage.GetReasoningTokens()) < 0 {
 		return refuse(Invalid, "a usage report needs a cost, and its numbers cannot be negative")
 	}
 	attempt := task.Attempts[c.Lease.Attempt-1]

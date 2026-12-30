@@ -69,7 +69,12 @@ func TestAnAnswerComesWithItsCost(t *testing.T) {
 		t.Errorf("answer = %s", got)
 	}
 	// The recording cost $0.0003604, which is rounded up.
-	want := &taskv1.Usage{Microdollars: 361, InputTokens: 1253, OutputTokens: 220}
+	// What was written to the cache is part of the input. The recording names no
+	// reasoning, so that is not known.
+	want := &taskv1.Usage{
+		Microdollars: 361, InputTokens: 1253, OutputTokens: 220,
+		CachedInputTokens: proto.Int64(0), CacheWriteInputTokens: proto.Int64(1251),
+	}
 	if !proto.Equal(usage, want) {
 		t.Errorf("usage = %v, want %v", usage, want)
 	}
