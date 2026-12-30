@@ -201,6 +201,11 @@ func (h *home) denden(args ...string) string {
 	return run(h.t, h.dir, []string{"DENDEN_SERVER_URL=http://localhost:" + h.port}, h.program(), args...)
 }
 
+// tasks returns a client that submits as a person whom Den knows by name.
+func (h *home) tasks() taskv1connect.TaskServiceClient {
+	return taskv1connect.NewTaskServiceClient(&http.Client{Transport: authority.As("ann", http.DefaultTransport)}, "http://localhost:"+h.port)
+}
+
 // ask submits a drift check of projects that do not exist.
 func (h *home) ask(key string) {
 	h.t.Helper()
@@ -211,7 +216,7 @@ func (h *home) ask(key string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	tasks := h.tasks()
 	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
 		Key: key, Contract: "denden.drift.v1.DriftService.CheckDrift", ContractVersion: 1, Input: input,
 	})); err != nil {
@@ -262,7 +267,7 @@ func (h *home) expectCommit(commit string) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	tasks := taskv1connect.NewTaskServiceClient(http.DefaultClient, "http://localhost:"+h.port)
+	tasks := h.tasks()
 	if _, err := tasks.Submit(h.t.Context(), connect.NewRequest(&taskv1.SubmitRequest{
 		Key: key, Contract: "denden.drift.v1.DriftService.Compare", ContractVersion: 1, Input: input,
 	})); err != nil {

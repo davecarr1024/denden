@@ -289,6 +289,19 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 	tab.Wait(has("ask", "succeeded", "succeeded") + ` && !document.body.classList.contains("old") && document.getElementById("old").innerText === "" && document.title === "Denden"`)
 }
 
+func TestAPageOnWhichNothingChangesIsNotDrawnAnew(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "job", tt.Look("rail"))
+	s.claim("ann")
+	tab := browser.Open(t, s.URL+"/task?id=job")
+	browser.Eval[any](tab, `window.drawn = 0; document.addEventListener("pagechange", () => window.drawn++)`)
+	tab.Wait(`performance.getEntriesByType("resource").filter((r) => r.initiatorType === "fetch").length > 1`)
+	if !browser.Eval[bool](tab, `document.querySelectorAll("main time").length > 0 && window.drawn === 0`) {
+		t.Error("the page shows no time, or was drawn anew although nothing had changed")
+	}
+}
+
 func TestAPageGoesDarkWhenTheComputerSlept(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)

@@ -44,9 +44,9 @@ var source embed.FS
 var embedded embed.FS
 
 var templates = template.Must(template.Must(template.New("").Funcs(template.FuncMap{
-	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []tab { return tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
+	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []show.Tab { return show.Tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
 	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
-}).Parse(propose.BoxTemplate)).ParseFS(source, "*.html"))
+}).Parse(propose.BoxTemplate+show.TabsTemplate)).ParseFS(source, "*.html"))
 
 // API is what the pages read.
 type API struct {

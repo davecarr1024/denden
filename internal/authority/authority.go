@@ -49,6 +49,7 @@ var ofPeople = map[string]bool{
 // Require has a server refuse the calls that are not the caller's to make, and record what
 // people did. It covers calls with one request and one answer, which all of Denden's are.
 func Require(workers Workers, record Recorder) connect.HandlerOption {
+	guard := workers.guard()
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
 			call := request.Spec().Procedure
@@ -59,18 +60,18 @@ func Require(workers Workers, record Recorder) connect.HandlerOption {
 			if submit, ok := request.Any().(*taskv1.SubmitRequest); ok && submit.Owner != nil {
 				forPeople = false // A child is for the worker of its parent to submit.
 			}
-			who, person := Person(ctx)
+			who, acts := Person(ctx)
 			switch {
-			case forPeople && person:
+			case forPeople && acts:
 				response, err := next(ctx, request)
 				if err == nil {
 					record(ctx, Act{Who: who, What: path.Base(call), Subject: subject(request.Any())})
 				}
 				return response, err
 			case forPeople && !forWorkers:
-				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person may do this, by the entrance for people"))
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person whom Den knows may do this, by the entrance for people"))
 			}
-			if err := workers.refuse(ctx, request.Header().Get(header), call, request.Any()); err != nil {
+			if err := guard.refuse(ctx, request.Header().Get(header), call, request.Any()); err != nil {
 				return nil, err
 			}
 			return next(ctx, request)
