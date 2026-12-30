@@ -113,15 +113,16 @@ in this order.
 <details><summary>The world follows a mouse</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 The map of the world view can be moved by touch. Let it follow a mouse as well, as in a game, with the same position and scale.
 
 - The wheel over the map zooms towards the pointer, without a key. At the whole map, turning it to zoom out scrolls the page as now, so that nobody is caught there.
-- Dragging the background with the main button moves a zoomed map, and the pointer shows that it can be dragged. A drag that ends on a shape opens nothing.
+- Dragging the background with the main button moves a zoomed map, as it does already. Now the pointer shows that it can be dragged. A drag that ends on a shape opens nothing.
 - A click on a cluster goes to it. A click on a task still opens the inspector, and one that waits for the owner still opens For you. A click on empty space goes back to the whole map, and so does Escape.
-- A zoomed view stays while the owner uses it. It glides back to the whole map after 2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel, instead of after 30 seconds, for touch and mouse alike. Not while the inspector is open. If one request was gone to, the view follows it as the map arranges itself. While the map is zoomed, one plain link in words, such as "Show everything", is in a corner of the map. If the request ends and fades, the map goes back to the whole.
+- A zoomed view stays while the owner uses it. It glides back to the whole map after 2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel, instead of after 30 seconds, for touch and mouse alike. Not while something is selected in the inspector. On a wide screen the inspector stands open from the start, and that alone does not hold the map back. If one request was gone to, the view follows it as the map arranges itself. While the map is zoomed, one plain link in words, such as "Show everything", is in a corner of the map. If the request that was gone to ends and fades, the map goes back to the whole. A free zoom or drag goes to no request, so none is guessed for it, and the end of one does not move the view.
+- Repair with it, because the view is now used longer: while the map is zoomed, whatever a growing request adds can be reached by dragging on every side, also when the request was gone to without being enlarged; and the room that ended requests leave is used again, so that the map does not grow without end.
 
 Every motion stays, also while zoomed: the pulses, the growing and fading, and shapes that glide. The look stays, and nothing else on the page changes. No new dependency, no call to the server, no write. Prefer little code. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make the mouse in the tests with events that browser.Eval dispatches in the page. Test the 2 minutes with a clock of the test. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
@@ -131,7 +132,7 @@ Every motion stays, also while zoomed: the pulses, the growing and fading, and s
 <details><summary>A view that stays, and a selection that stays in place</summary>
 
 ```text
-/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, let the owner keep an eye on one thing for as long as they like.
@@ -149,7 +150,7 @@ Prefer the smallest change. No new dependency. internal/testkit is closed to you
 <details><summary>Cut off looks different from quiet, and quiet says why</summary>
 
 ```text
-/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/first_page_test.go
+/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/first_page_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, a picture that has lost Den must never look like a healthy one that is quiet.
@@ -168,7 +169,7 @@ Prefer the smallest change. No new dependency. internal/testkit is closed to you
 <details><summary>What waits and what is in trouble stands out</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go
+/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/world_zoom_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, a request that waits for the owner and one that is in trouble must be seen at once. These two matter most on the map.
@@ -189,7 +190,7 @@ The motion, the titles and what a click opens stay as they are otherwise. A mark
 <details><summary>Names of single steps only from nearby</summary>
 
 ```text
-/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, let zoom show more, and not only larger. This is the first piece of that.
@@ -209,7 +210,7 @@ Prefer the smallest change. No new dependency. internal/testkit is closed to you
 <details><summary>Things in the world push each other</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/world_zoom_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, nothing jumps and things push. Today the shapes of the tasks glide to their new places, while outlines and names jump there at once, and a new arrangement can move everything.
@@ -230,7 +231,7 @@ Keep it cheap on a phone with the largest map that is drawn, and add no dependen
 <details><summary>Active cells breathe</summary>
 
 ```text
-/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_touch_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, one sees from a distance which cells are being worked on.
@@ -250,7 +251,7 @@ Prefer the smallest change. No new dependency. internal/testkit is closed to you
 <details><summary>The inspector shows contents</summary>
 
 ```text
-/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/world_zoom_test.go
 The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, let the owner see what a piece of information or a result really is. A click on an item of Knowledge, on a line between tasks, or on a task that has a result shows its content in the inspector, in place.
