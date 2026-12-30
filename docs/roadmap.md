@@ -108,7 +108,8 @@ Disabling notifications must leave execution unchanged.
 [Stop and Start](design.md#stopping-den) are built, and Start needs my passkey. Still open:
 one stop and one start on Den from my phone, and the same with both plans used up.
 
-**Roles.** I decided on 2026-12-30 that being on Den's network is not enough to act.
+**Roles.** I asked on 2026-12-30 for discipline about roles and security, so being on Den's
+network is not to be enough to act.
 [Who may do what](design.md#who-may-do-what) names the roles, and each step brings Den closer
 to them. Start comes first.
 

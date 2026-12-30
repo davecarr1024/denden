@@ -531,8 +531,9 @@ for development.
 
 ### Who May Do What
 
-I decided on 2026-12-30 that being on Den's network is not enough to act. Each role has the
-least rights that it needs, and refusal is the default.
+I asked on 2026-12-30 for discipline about roles and security. So being on Den's network is
+not to be enough to act, each role has the least rights that it needs, and refusal is the
+default.
 
 | Role | How it is known | What it may do |
 | --- | --- | --- |
