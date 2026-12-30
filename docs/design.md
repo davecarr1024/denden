@@ -581,7 +581,8 @@ else. It needs no sign-in and no passkey for each request.
   why I can only read, if so. `scripts/den.sh people` changes the list. The first name on it
   is whoever put the machine into their network, which Tailscale says there. Den does not
   upgrade while nobody is named. A restore does not wait for a name, and says so if nobody can
-  act. The names stay on the machine, and out of the logs and the backups.
+  act. A version from before the list, as in an old backup, lets everyone with a name act. The
+  list stays on the machine, and out of the logs and the backups.
 - A request at the workers' address can read, and do nothing as a person.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.
@@ -688,10 +689,10 @@ The pages of Den and what they show have [a document of their own](watching.md).
 keeps them safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
-  of a request for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
-  for [alerts](#alerts) do. The server takes each form only if a browser says it came from
-  the same origin, and from [a person](#who-may-do-what) unless it stops Den. Every page lets
-  its forms be sent only to Den itself.
+  of a request for a [proposal](#proposals), the one that asks for a card about a trouble,
+  [Stop and Start](#stopping-den), and the buttons for [alerts](#alerts) do. The server takes
+  each form only if a browser says it came from the same origin, and from
+  [a person](#who-may-do-what). Every page lets its forms be sent only to Den itself.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load

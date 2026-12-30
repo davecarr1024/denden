@@ -144,7 +144,6 @@ Taken for now, until I say otherwise:
 - If two ways are equally good, the better one is that which does not assume that every project is
   code, or that Denden has one user.
 - At night Den recovers alone, or else stops safely without loss, and tells me in the morning.
-- Being on Den's private network is not enough to act there.
 - What people want to do in Den is to ask, get it done, decide, see what goes on, and stop it. How each is
   measured is open. Open too: an ordinary release goes out alone while people can
   still do what they came for, and needs approval only if too much has gone wrong lately.
