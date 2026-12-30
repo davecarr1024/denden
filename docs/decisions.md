@@ -80,6 +80,7 @@ UTC. How it works is in the document that it links to.
 | The box in which I write to Denden is at the top of every page, with the tabs, and what I write there is called a request. | 2026-12-30 |
 | The world is to become the first page of Den. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
+| A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
 | Details open on demand instead of filling the page. | 2026-12-28 |
 | The use of a plan is shown as a share of it, and not as money. | 2026-12-28 |
