@@ -761,9 +761,20 @@ An alert of [trouble](#noticing-trouble) holds only `{"decision": "<reference>",
 "<reference>"}`, both the same. It is stored and sent like the alert of a decision, and its
 reference leads to the Trouble page. A worker from before this takes it for a decision.
 
-The alert of a decision holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
-and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
-random: no brief, project, task name, or address is in it. The push service keeps it for a
+The alert of a decision holds `{"decision": "<reference>"}` and may hold `"title"`, encrypted
+for that browser (RFC 8291) and sent with a token that shows which server sent it (VAPID,
+RFC 8292). The reference is random. **An alert may hold the title of the question, and no brief,
+task name, address or link. It can be read on a locked phone.**
+
+The title is *Decide:*, or *Fix:* for the [card of a trouble case](#noticing-trouble), and
+the title of the brief. It is made without a model, when the alert is sent, and is stored
+nowhere else and logged nowhere. It is one line, without control characters and marks that
+change the direction of writing, and at most 60 characters after the verb, cut at a word if
+there is one, then *…*. No title is sent if there is none, or if it seems to hold a link, a
+path of a web address, or an e-mail address. A file name such as `design.md` looks like a host
+and so counts. A single slash between words, as in *and/or*, does not.
+
+The push service cannot read the message, and keeps it for a
 day if the phone is away. It is sent with `Urgency: high` (RFC 8030), so that the push service
 need not hold it back while the phone is idle.
 
@@ -798,13 +809,18 @@ necessarily arrived.
 permission, fetches the key, registers a service worker, subscribes, and sends the
 subscription. The page says that alerts are on only after the server took it, which it
 remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
-none, and it caches nothing. About a decision it shows only *Den needs a decision*, tagged by
-the reference. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
+none, and it caches nothing. About a decision it shows only the title that was sent, or else
+*Den needs a decision*, tagged by
+the reference, so that a repeat replaces it. A worker or a server from before titles shows the
+latter. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
 the headers of that route to learn which page it is, and focuses a tab that shows it.
 Otherwise it sends the reference alone to the most recently focused window. The page has a
-second to say whether it can leave. If it cannot, or is visible and does not answer, a new
-window opens. A hidden page that does not answer is focused all the same, and acts when it
-wakes. If it has not answered five seconds later, the notification stays, to be tapped
+second to say whether it can leave. It cannot while it holds text that it could lose, sends
+or signs, or shows that an answer is not confirmed. If it says no, or is visible and does not
+answer, the other windows are asked at once, with one more second, and one that says yes comes
+before a hidden one that is silent. If none can be led, a new window opens. Only a page that
+is led is told to go. A hidden page that does not answer is focused all the same, and acts
+when it wakes. If it has not answered five seconds later, the notification stays, to be tapped
 again. The page accepts only a reference from Den's alerts worker and follows the local
 route itself. It never follows an address from a message or sends an answer. Trouble uses
 the same path.
