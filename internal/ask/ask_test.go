@@ -94,7 +94,7 @@ func (o office) start() <-chan struct{} {
 // run has a new desk look until stop is called or the test ends. done closes when
 // it has stopped.
 func (o office) run(hub github.Client, login func(context.Context) (string, error)) (stop func(), done <-chan struct{}) {
-	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
+	desk := ask.Desk{Hub: hub, Login: login, Tasks: o.tasks, Plans: o.real.Plans, Log: o.logs.Logger(), Every: 5 * time.Millisecond, Now: time.Now}
 	ctx, cancel := context.WithCancel(context.Background())
 	stopped := make(chan struct{})
 	go func() { defer close(stopped); desk.Run(ctx) }()
