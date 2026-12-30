@@ -188,8 +188,12 @@ database. It does not hold what stays on the server: the logins, the workers' se
 address of the watcher, who may act, the budget, and the key below. `den.sh` makes another secret by
 itself; set the others anew on another machine. The smaller [copy of Knowledge](design.md#den-and-backup) does not replace it.
 
-While an upgrade or its trial runs, Den's pages can be read and what you send comes back to
+An upgrade that changes no stored data leaves Den working while it is tried. During any other,
+Den's pages can be read and what you send comes back to
 you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
+
+The backup of an upgrade that changes no stored data is from before its trial. Going back to
+it loses what Den accepted since, also while the upgrade waited for private workers.
 
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
