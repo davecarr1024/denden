@@ -52,6 +52,16 @@ that is an `e2-medium` in a region near you:
 Whoever your tailnet lets reach the server can use Den, which has no sign-in. Keep
 only your own devices on it.
 
+**The rules of the network** are in [tailnet-policy.hujson](../scripts/tailnet-policy.hujson):
+your devices reach everything, and nothing else is allowed. No program applies them, so
+neither Den's server nor GitHub holds a key to your network. To use them:
+
+1. In Tailscale's admin console, check under **Users** that you are the Owner. Copy what is
+   under **Access controls** into a file of your own, because that is the way back.
+2. Paste the rules over it and save. If Tailscale refuses them, nothing has changed.
+3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
+   your copy back. The console does not run in your network, so it stays within reach.
+
 ## Let Den Write Changes
 
 Den can write changes to code with your Claude plan, which bills nothing extra. In a
