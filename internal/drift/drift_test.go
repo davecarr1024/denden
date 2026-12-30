@@ -721,7 +721,7 @@ func TestRememberingNeedsTheOlderVersions(t *testing.T) {
 	}
 	s.stop()
 	startWorker(t, s.server, s.server.Tasks, drift.Implementations(s.github.GitHub, forgetful{s.server.Knowledge})...)
-	expectBrokenAttempt(t, s.server, drift.Remember.Name, about(3), "cannot recall")
+	expectBrokenAttempt(t, s.server, drift.Remember.Name, about(3), "Knowledge to answer (unavailable)")
 }
 
 func TestThePublicGitHubIsUsedOutsideTests(t *testing.T) {

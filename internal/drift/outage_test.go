@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -144,11 +143,10 @@ func TestWhatWasStoredBeforeAnOutageIsFoundAgain(t *testing.T) {
 	}
 }
 
-func TestTheAddressOfAnUnreachableKnowledgeIsNotRecorded(t *testing.T) {
+func TestTheTextOfAnOutageIsNotRecorded(t *testing.T) {
 	t.Parallel()
-	// Nothing listens on this port, so the client's own error names the address.
-	s, _ := outlasting(t, func(knowledgev1connect.KnowledgeServiceClient) knowledgev1connect.KnowledgeServiceClient {
-		return knowledgev1connect.NewKnowledgeServiceClient(http.DefaultClient, "http://127.0.0.1:1")
+	s, _ := outlasting(t, func(k knowledgev1connect.KnowledgeServiceClient) knowledgev1connect.KnowledgeServiceClient {
+		return &unreachable{KnowledgeServiceClient: k, outages: 1_000_000}
 	})
 	if _, err := work.Submit(t.Context(), s.client, "remember", drift.Remember, &driftv1.RememberRequest{
 		Claims: &driftv1.Claims{Record: recordAt},

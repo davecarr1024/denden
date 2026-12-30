@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"net"
 	"net/http"
 	"regexp"
 	"slices"
@@ -238,15 +237,9 @@ func (s store) remember(ctx context.Context, _ *work.Task, in *driftv1.RememberR
 		ref, err := s.save(ctx, item, value, from)
 		// An outage is no fault of the task, so it costs no attempt.
 		if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
-			// An error of the network can name an address, which can hold a
-			// password, so of such an error only the code is recorded.
-			why := code.String()
-			var answer *connect.Error
-			var network net.Error
-			if errors.As(err, &answer) && !errors.As(err, &network) {
-				why += ": " + answer.Message()
-			}
-			return &work.Postponement{Delay: knowledgeDelay, WaitingFor: "Knowledge to answer (" + why + ")"}
+			// Only the code is recorded, because the text of an error can name an
+			// address, which can hold a password, and tasks are shown in public.
+			return &work.Postponement{Delay: knowledgeDelay, WaitingFor: "Knowledge to answer (" + code.String() + ")"}
 		}
 		if err == nil {
 			remembered.Refs = append(remembered.Refs, ref)

@@ -1019,7 +1019,7 @@ Say here, in as many lines as it takes, what to change.
   to build what the lines below it wish for.
 - `/denden status` counts unfinished tasks across Den, children included, at the
   database's time. It takes up to 200, starting with the requests that changed last,
-  and says when the count is partial. The public reply gives fixed labels, counts and times.
+  and says when the count is partial. The public reply gives fixed labels, counts, times and names that Denden made.
   It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
   time includes the earliest plan retry. A plan wait may still permit another
   implementation to take the task.
