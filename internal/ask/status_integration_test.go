@@ -30,6 +30,39 @@ func TestStatusWaitsForTheListAndTakesNoArguments(t *testing.T) {
 	}
 }
 
+func TestStatusListsAFailedRequestFromTheBoxWithoutItsText(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	ctx := t.Context()
+	const name = "wish-abcdefghijklmnopqrstuvwx27"
+	root := tt.Study("Private wish").Request(name, nil)
+	if _, err := o.real.Tasks.Submit(ctx, connect.NewRequest(root)); err != nil {
+		t.Fatal(err)
+	}
+	claim, err := o.real.Tasks.Claim(ctx, connect.NewRequest(&taskv1.ClaimRequest{
+		Worker: "reader", Offers: []*taskv1.Offer{{Contract: root.Contract, ContractVersion: root.ContractVersion, Implementation: "reader", ImplementationVersion: "1"}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := o.real.Tasks.Finish(ctx, connect.NewRequest(&taskv1.FinishRequest{
+		Lease: claim.Msg.Lease,
+		Result: &taskv1.FinishRequest_Failure{Failure: &taskv1.Failure{
+			Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "Private explanation",
+		}},
+	})); err != nil {
+		t.Fatal(err)
+	}
+
+	o.start()
+	o.hub.Comment(7, "/denden status")
+	got := o.said(1)
+	expect(t, got, "Unfinished tasks: 0\n", "Requests ended in the last 24 hours, newest first:\n"+name+", failed ", " ago: not possible\n")
+	if strings.Contains(got, "Private") {
+		t.Errorf("private details in %q", got)
+	}
+}
+
 func TestStatusCountsChildrenAndOmitsFinishedWork(t *testing.T) {
 	t.Parallel()
 	o := open(t)

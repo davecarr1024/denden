@@ -47,7 +47,8 @@ const usage = `A comment that asks for something starts with one of these lines:
   have a new feature proposed, about what the lines below it say, if there are any;
   what is approved in Den is then carried out
 /denden status
-  count unfinished tasks by activity or reason for waiting
+  count unfinished tasks by activity or reason for waiting, and list the requests
+  that are unfinished or ended in the last 24 hours
 /denden task ID
   show a task
 /denden cancel ID
@@ -190,13 +191,11 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 		if len(r.words) != 1 || r.text != "" {
 			return d.say(ctx, me, outcome, r, usage)
 		}
-		list, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{
-			Progress: taskv1.Progress_PROGRESS_UNFINISHED, LastChangedFirst: true, Limit: statusLimit + 1,
-		}))
+		text, err := d.status(ctx)
 		if err != nil {
 			return err
 		}
-		return d.say(ctx, me, outcome, r, statusText(list.Msg))
+		return d.say(ctx, me, outcome, r, text)
 	}
 	found, err := d.find(ctx, r.key())
 	if err != nil {
