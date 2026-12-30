@@ -11,12 +11,14 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -41,6 +43,7 @@ type home struct {
 	project string
 	port    string
 	path    string // Where to look for programs first.
+	env     []string
 }
 
 // in returns the same Den for a subtest.
@@ -166,12 +169,12 @@ func (h *home) volumes() []string {
 func (h *home) program() string { return filepath.Join(h.dir, "bin", "denden") }
 
 func (h *home) try(script string, args ...string) (string, error) {
-	return try(h.source, []string{
+	return try(h.source, append([]string{
 		"PATH=" + h.path + os.Getenv("PATH"),
 		// A value in the owner's shell must not relabel Den.
 		"DENDEN_INSTANCE=Other", "DENDEN_HOME_PROJECT=" + h.project, "DENDEN_HOME_PORT=" + h.port,
 		"DENDEN_HOME_DIR=" + filepath.Join(h.dir, "home"), "DENDEN_HOME_PROGRAM=" + h.program(),
-	}, script, args...)
+	}, h.env...), script, args...)
 }
 
 func (h *home) script(args ...string) string {
@@ -420,6 +423,7 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.expectVersion(first)
 		// The backup does not say who may act, so the restore asks Tailscale.
 		h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
+		h.sendsItsKnowledgeAway()
 	})
 	t.Run("broken", func(t *testing.T) {
 		t.Parallel()
@@ -890,4 +894,144 @@ PATH="${PATH#*:}" exec docker "$@"
 		h.t.Error("following this advice would undo the restore")
 	}
 	h.script("up")
+}
+
+// sendsItsKnowledgeAway sends copies of Knowledge to a repository that stands in for one on
+// GitHub, refuses what could show or lose them, and fills Den from there again.
+func (h *home) sendsItsKnowledgeAway() {
+	h.t.Helper()
+	const name = "nobody/knowledge"
+	var status atomic.Int32 // What GitHub answers to a stranger who asks for the repository.
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/repos/"+name || r.Header.Get("Authorization") != "" {
+			w.WriteHeader(http.StatusTeapot)
+			return
+		}
+		w.WriteHeader(int(status.Load()))
+	}))
+	defer api.Close()
+	remote := filepath.Join(h.t.TempDir(), "remote")
+	run(h.t, "", nil, "git", "init", "--quiet", "--bare", "--initial-branch=main", remote)
+	h.env = []string{
+		"DENDEN_GITHUB_API=" + api.URL, "no_proxy=127.0.0.1,localhost", "NO_PROXY=127.0.0.1,localhost",
+		"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=url." + remote + ".insteadOf", "GIT_CONFIG_VALUE_0=git@github.com:" + name + ".git",
+	}
+	git := func(args ...string) string {
+		h.t.Helper()
+		return strings.TrimSpace(run(h.t, remote, nil, "git", args...))
+	}
+	put := func(version int, value string) {
+		h.t.Helper()
+		h.sql(fmt.Sprintf(`INSERT INTO versions (item, version, type, value, source_uri, source_revision, recorded_at)
+			VALUES ('made-up/rule', %d, 'made.up.Type', '%s', 'https://example.com', 'made-up', '2026-01-02T03:04:05.678901Z')`, version, value))
+	}
+	remove := func(version int) {
+		h.t.Helper()
+		h.sql(fmt.Sprintf("DELETE FROM versions WHERE item = 'made-up/rule' AND version = %d", version))
+	}
+	held := func() string {
+		h.t.Helper()
+		return h.sql("SELECT v FROM versions v ORDER BY item, version")
+	}
+	noted := func(want string) {
+		h.t.Helper()
+		if got := strings.TrimSpace(h.sql("SELECT problem FROM knowledge_sent")); got != want {
+			h.t.Errorf("Den noted the problem %q, want %q", got, want)
+		}
+	}
+	commits := func(want string) {
+		h.t.Helper()
+		if got := git("rev-list", "--count", "main"); got != want {
+			h.t.Errorf("the repository has %s commits, want %s", got, want)
+		}
+	}
+	const file = "main:made-up/rule/@1.value"
+	put(1, "first")
+
+	// Until it is set up, the nightly run does nothing, and nobody misses it.
+	if out := h.script("knowledge-backup"); !strings.Contains(out, "go nowhere yet") {
+		h.t.Errorf("without a repository:\n%s", out)
+	}
+	h.refused("OWNER/NAME", "knowledge-backup", "https://github.com/"+name)
+	status.Store(http.StatusOK)
+	h.refused("make it private first", "knowledge-backup", name)
+	status.Store(http.StatusForbidden) // It has been asked too often.
+	h.refused("does not say whether the repository is private", "knowledge-backup", name)
+	if got := h.sql("SELECT count(*) FROM knowledge_sent"); strings.TrimSpace(got) != "0" {
+		h.t.Error("what was never set up is missed")
+	}
+
+	status.Store(http.StatusNotFound)
+	out := h.script("knowledge-backup", name)
+	if !strings.Contains(out, "\nssh-ed25519 ") || !strings.Contains(out, "github.com/"+name+"/settings/keys/new") || strings.Contains(out, "PRIVATE") {
+		h.t.Errorf("the setup does not show the public key alone, and where it goes:\n%s", out)
+	}
+	if info, err := os.Stat(filepath.Join(h.dir, "home", "knowledge", "key")); err != nil || info.Mode().Perm() != 0o600 {
+		h.t.Errorf("others can use the key: %v, %v", info, err)
+	}
+	noted("")
+	commits("1")
+	if got := git("show", file); got != "first" {
+		h.t.Errorf("the repository holds %q", got)
+	}
+	h.script("knowledge-backup") // Nothing is new.
+	commits("1")
+	put(2, "second")
+	h.script("knowledge-backup")
+	commits("2")
+
+	status.Store(http.StatusOK)
+	h.refused("make it private first", "knowledge-backup")
+	noted("public")
+	status.Store(http.StatusNotFound)
+	put(3, "ghp_abcdefghijklmnopqrstuvwx")
+	if out := h.refused("looks like a key or token", "knowledge-backup"); strings.Contains(out, "ghp_") {
+		h.t.Errorf("the token is shown:\n%s", out)
+	}
+	noted("secret")
+	remove(3)
+
+	// A Knowledge that has shrunk does not replace the copy, unless somebody says so.
+	remove(1)
+	h.refused("lacks something that the last copy holds", "knowledge-backup")
+	noted("lost")
+	commits("2")
+	h.script("knowledge-backup", "start-over")
+	noted("")
+	commits("3")
+	if _, err := try(remote, nil, "git", "show", file); err == nil {
+		h.t.Error("a copy that starts over holds what Knowledge does not")
+	}
+	git("show", "main~1:made-up/rule/@1.value") // It stays in the history.
+	put(1, "first")
+
+	// Somebody else replaced what the repository holds.
+	git("update-ref", "refs/heads/main", git("-c", "user.name=eve", "-c", "user.email=eve@example.com",
+		"commit-tree", "-m", "other", "main^{tree}"))
+	h.refused("no longer holds the last copy", "knowledge-backup")
+	noted("changed")
+	h.script("knowledge-backup", "start-over")
+	noted("")
+
+	// The machine is lost, and a new Den knows nothing. Only the repository is left.
+	before := held()
+	h.sql("TRUNCATE versions, links, knowledge_sent")
+	if err := os.RemoveAll(filepath.Join(h.dir, "home", "knowledge")); err != nil {
+		h.t.Fatal(err)
+	}
+	h.refused("lacks something that the last copy holds", "knowledge-backup", name)
+	h.script("knowledge-restore", name)
+	if after := held(); after != before || !strings.Contains(after, "first") && !strings.Contains(after, `\x6669727374`) {
+		h.t.Errorf("Knowledge holds\n%s\nwant\n%s", after, before)
+	}
+	h.refused("Knowledge was not restored", "knowledge-restore")
+	h.script("knowledge-backup") // It goes on from there.
+	noted("")
+
+	// Another repository than one for copies is left alone.
+	git("update-ref", "refs/heads/main", git("-c", "user.name=ann", "-c", "user.email=ann@example.com",
+		"commit-tree", "-m", "code", git("hash-object", "-t", "tree", "-w", "/dev/null")))
+	h.refused("something other than copies", "knowledge-backup", "start-over")
+	noted("changed")
+	h.env = nil
 }

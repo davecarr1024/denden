@@ -178,3 +178,31 @@ you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
+
+## Keep Knowledge Off The Machine
+
+Den can send what it knows to a private repository on GitHub each night, and tell you if that
+stops. Set it up once:
+
+1. [Make a repository](https://github.com/new) for nothing else. Choose **Private**, and add no
+   README, license or other file.
+2. On the server, with your own name and the repository's:
+
+   ```sh
+   denden/scripts/den.sh knowledge-backup OWNER/NAME
+   ```
+
+   It prints a link and a line that starts with `ssh-ed25519`.
+3. Open the link, paste the line, tick **Allow write access**, and add the key.
+4. Press Enter in the terminal. The first copy goes at once, and it says how many versions it sent.
+
+The key opens only that repository. Its private half never leaves the server. Whoever has it could
+also change what the repository holds, so delete the key there if the server is ever given up.
+
+If it goes wrong, Den's [Trouble page](design.md#noticing-trouble) says so. To see why, run the
+command again without a name. If Knowledge has lost something that the last copy holds, such as after
+a restore of an older backup, nothing is sent until you run it with `start-over`.
+
+If the server is lost, and no whole backup is left, start a new Den and run
+`denden/scripts/den.sh knowledge-restore OWNER/NAME` before anything else. It makes a new key in the
+same way. Then delete the old one on GitHub. This brings back Knowledge, and no tasks or answers.

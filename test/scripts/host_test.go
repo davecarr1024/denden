@@ -23,7 +23,8 @@ const fakeDen = `#!/usr/bin/env bash
 # A deployment pass first lets Den take writes again, which is kept apart.
 [ "$1" != thaw ] || { echo thaw >>"$DENDEN_HOME_DIR/thaws"; exit 0; }
 echo "$*" >>"$DENDEN_HOME_DIR/asked"
-[ "$1" != backup ] || echo "${DENDEN_HOME_WAIT:-0}" >"$DENDEN_HOME_DIR/waits"
+case "$1" in backup | knowledge-backup) echo "${DENDEN_HOME_WAIT:-0}" >>"$DENDEN_HOME_DIR/waits" ;; esac
+[ "$1" != backup ] || [ ! -e "$DENDEN_HOME_DIR/broken" ] || exit 1
 [ "$1" = up ] || exit 0
 [ ! -e "$DENDEN_HOME_DIR/broken" ] ||
   { sed -n 's/^den: //p' "$DENDEN_HOME_DIR/broken" >>"$DENDEN_HOME_SAID"
@@ -230,11 +231,22 @@ func TestHostWaitsToBackUp(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
 
-	if asked, ok := s.run("nightly"); asked != "backup" || !ok {
+	if asked, ok := s.run("nightly"); asked != "backup\nknowledge-backup" || !ok {
 		t.Fatalf("nightly asked den.sh %q and succeeded: %t", asked, ok)
 	}
-	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n" {
-		t.Errorf("the backup waits %q, %v; want an hour", waits, err)
+	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n3600\n" {
+		t.Errorf("the backups wait %q, %v; want an hour each", waits, err)
+	}
+}
+
+// The copy that leaves the machine is worth most when the backup on it fails.
+func TestHostSendsACopyAlthoughTheBackupFails(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	s.write(filepath.Join(s.dir, "broken"), "den: Den cannot be backed up\n")
+
+	if asked, ok := s.run("nightly"); asked != "backup\nknowledge-backup" || ok {
+		t.Fatalf("nightly asked den.sh %q and succeeded: %t; want both and a failure", asked, ok)
 	}
 }
 

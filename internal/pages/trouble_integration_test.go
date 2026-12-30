@@ -21,10 +21,14 @@ func TestTheTroublePageSaysWhatIsWrongAndHowFreshThatIs(t *testing.T) {
 	var failure error
 	handler := pages.Handler(pages.API{Trouble: func(context.Context) (trouble.Report, error) { return report, failure }},
 		"denden", "", slog.New(slog.DiscardHandler))
-	expect := func(status int, parts ...string) {
-		t.Helper()
+	show := func() *httptest.ResponseRecorder {
 		got := httptest.NewRecorder()
 		handler.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/trouble", nil))
+		return got
+	}
+	expect := func(status int, parts ...string) {
+		t.Helper()
+		got := show()
 		for _, part := range parts {
 			if got.Code != status || !strings.Contains(got.Body.String(), part) {
 				t.Errorf("status %d, without %q: %s", got.Code, part, got.Body)
@@ -40,6 +44,10 @@ func TestTheTroublePageSaysWhatIsWrongAndHowFreshThatIs(t *testing.T) {
 	expect(http.StatusOK, `action="/trouble/card"`, "Give me a card")
 	report.Cases[0].Card = "trouble-1"
 	expect(http.StatusOK, "Answer its card", "trouble-1")
+	report.Cases[0].Task = ""
+	if got := show(); strings.Contains(got.Body.String(), "/task?id=") {
+		t.Errorf("a trouble about no task links to one: %s", got.Body)
+	}
 	failure = errors.New("broken")
 	expect(http.StatusServiceUnavailable, "Not available")
 }

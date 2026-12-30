@@ -22,6 +22,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -426,6 +427,7 @@ func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
 		"stuck|wait|a worker whose Claude login works": "no",
 		"stuck|wait|the usage limit to reset":          "fix no",
 		"twice|broke":                                  "fix no",
+		"copy|public":                                  "no",
 	} {
 		d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
 			SELECT $1, 'Title', $2, now(), at, true FROM trouble_looks`, key, wish)
@@ -647,5 +649,42 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 	d.look()
 	if got := report(t, d.s).Cases; len(got) != 0 {
 		t.Fatal(got)
+	}
+}
+
+// The copy of Knowledge is about no task, and only the owner can repair it.
+func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
+	d := newDen(t)
+	last := &knowledge.Sent{At: time.Now(), Problem: knowledge.VersionsLost}
+	d.s.Sent = func(context.Context) (*knowledge.Sent, error) { return last, nil }
+
+	d.look()
+
+	report, err := d.s.Report(t.Context())
+	if err != nil || len(report.Cases) != 1 {
+		t.Fatalf("cases %+v, %v", report.Cases, err)
+	}
+	open := report.Cases[0]
+	got, err := d.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: open.Card}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	asked := &decisionv1.DecideRequest{}
+	if err := got.Msg.Task.CompleteInput.UnmarshalTo(asked); err != nil {
+		t.Fatal(err)
+	}
+	if b := asked.Brief; b.Title != open.Title || !strings.Contains(b.Summary, "den.sh knowledge-backup start-over") ||
+		optionKeys(b) != "no" || len(b.Links) != 0 {
+		t.Errorf("the card is %v", b)
+	}
+	// It goes once a copy has arrived.
+	last = &knowledge.Sent{At: time.Now()}
+	d.look()
+	if report, err := d.s.Report(t.Context()); err != nil || len(report.Cases) != 0 {
+		t.Errorf("still open: %+v, %v", report.Cases, err)
+	}
+	d.s.Sent = func(context.Context) (*knowledge.Sent, error) { return nil, errors.New("broken") }
+	if err := d.s.Look(t.Context()); err == nil {
+		t.Error("a look that could not read this says nothing")
 	}
 }

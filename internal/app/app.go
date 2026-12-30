@@ -85,6 +85,8 @@ commands:
                copy all that Knowledge holds into a directory, or add what is new
   knowledge-restore DIRECTORY
                fill an empty Knowledge from such a copy
+  knowledge-sent OUTCOME
+               note how sending a copy away went, for scripts/den.sh
 
 commands for people:
 ` + cli.Usage
@@ -153,6 +155,13 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		restore, dir := args[0] == "knowledge-restore", args[1]
 		commands[args[0]] = func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
 			return copyKnowledge(ctx, getenv, log, restore, dir)
+		}
+		args = args[:1]
+	}
+	if len(args) == 2 && args[0] == "knowledge-sent" {
+		outcome := args[1]
+		commands[args[0]] = func(ctx context.Context, getenv func(string) string, _ *slog.Logger) error {
+			return knowledgeSent(ctx, getenv, outcome)
 		}
 		args = args[:1]
 	}
@@ -283,6 +292,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
+	// Not by Knowledge's own connections, which can all hang while the looks go on.
+	noticing.Sent = func(ctx context.Context) (*knowledge.Sent, error) { return knowledge.LastSent(ctx, pool) }
 	noticing.NoRequests = build.Commit() == build.Unknown
 	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {
@@ -652,6 +663,20 @@ func copyKnowledge(ctx context.Context, getenv func(string) string, log *slog.Lo
 	}
 	log.InfoContext(ctx, "done", "versions", versions)
 	return nil
+}
+
+// knowledgeSent keeps how the sending of a copy of Knowledge went.
+func knowledgeSent(ctx context.Context, getenv func(string) string, outcome string) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	return knowledge.RecordSent(ctx, pool, outcome)
 }
 
 // owner is who may start Denden from a page. The key is from the commit that this program

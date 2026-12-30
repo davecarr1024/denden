@@ -196,6 +196,9 @@ type subject struct {
 
 func (s *Service) about(ctx context.Context, c row) (subject, error) {
 	about := subject{happened: c.Title}
+	if c.Task == "" {
+		return about, nil
+	}
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Task}))
 	if err != nil {
 		return subject{}, err
@@ -300,6 +303,9 @@ func brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Title, b.Summary = "A sign-in no longer works", "Only you can renew it, on the server."
 			b.Options = []*decisionv1.Option{leave}
 		}
+	case "copy":
+		b.Title, b.Summary = c.Title, remedies[strings.TrimPrefix(c.Key, sending)]
+		b.Options = []*decisionv1.Option{leave}
 	}
 	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: short(about.happened, 4000)}}
 	if about.wish != "" {

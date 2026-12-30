@@ -58,7 +58,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | A warning when a plan is on its way to run out | An alert starts a request that finds the cause |
-| 5. Updates | A secret for each kind of worker. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy; nothing runs it by itself yet, and it needs a private repository and a login from me | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
+| 5. Updates | A secret for each kind of worker. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to a private repository, once I have [made that and added a key](hosting.md#keep-knowledge-off-the-machine) | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
@@ -106,8 +106,8 @@ screen, and after it the approved proposal `ask-8208629955` from its first step.
 ## What Is Not Here
 
 Private notes exist, and I know where. They hold what cannot be public, such as addresses, budgets,
-open security gaps, and what I said in my own words. The [copy of Knowledge](v2.md#backup-away-from-the-machine)
-can go to the same place later. Passwords, tokens and keys are in neither place.
+open security gaps, and what I said in my own words. The [copy of Knowledge](hosting.md#keep-knowledge-off-the-machine)
+goes to a private repository of its own. Passwords, tokens and keys are in neither place.
 
 ## What Waits For Me
 

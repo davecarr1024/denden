@@ -3,13 +3,17 @@
 package app_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
 	"github.com/davecarr1024/denden/internal/config"
+	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
+	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/knowledgetest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
@@ -55,6 +59,9 @@ func TestACopyThatFailsSaysWhy(t *testing.T) {
 		{"malformed database URL", "knowledge-restore", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
 		{"a token", "knowledge-copy", env{config.DatabaseURL: url}, "version 1 of made-up/leak holds what looks like a key or token"},
 		{"no copy", "knowledge-restore", env{config.DatabaseURL: url}, "this is no finished copy"},
+		{"nowhere to note it", "knowledge-sent", nil, "set DENDEN_DATABASE_URL"},
+		{"nowhere valid to note it", "knowledge-sent", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
+		{"an outcome that is none", "knowledge-sent", env{config.DatabaseURL: url}, "this is no outcome"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
@@ -64,4 +71,21 @@ func TestACopyThatFailsSaysWhy(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestTheTroublePageSaysThatACopyDidNotArrive(t *testing.T) {
+	t.Parallel()
+	url := dbtest.URL(dbtest.New(t))
+	if code, logs := run(t, env{config.DatabaseURL: url}, "knowledge-sent", knowledge.PlacePublic); code != 0 {
+		t.Fatalf("exited with %d:\n%s", code, logs)
+	}
+
+	server := servertest.Start(t, url)
+
+	eventually.Within(t, time.Minute, "a look for trouble", func() error {
+		if _, page := servertest.Get(t, server.URL+"/trouble"); !strings.Contains(page, "Everybody can read the repository") {
+			return errors.New("the page does not say it")
+		}
+		return nil
+	})
 }

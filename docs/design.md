@@ -661,7 +661,8 @@ Every minute each server looks at the tasks for states that are wrong. Its
 [Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
 of a case only if its owner can act on it or is losing something: a request from Den's box
 that ended with nothing or is held by its cap, work held by the month's budget, work that no
-worker takes, and a sign-in that no longer works. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
+worker takes, a sign-in that no longer works, and a copy of Knowledge that is too old or that
+only a person can get going again. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, and all that are ready.
 
 | A case | When | One for each |
@@ -669,6 +670,7 @@ are used up. They read the 2000 tasks that changed last, and all that are ready.
 | A request ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended | Request |
 | The same trouble twice | In the last day, twice for one cause, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
 | Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+| The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
 
 A cause is the explanation with its numbers, names in quotes, and words with digits or
 slashes left out. The ten minutes are counted for each task from the first look that saw it
@@ -870,8 +872,22 @@ is written last, holds the number of versions and a hash over all. A text that [
 token](knowledge-sync.md) stops the copy, which then names the version and not the text.
 `denden knowledge-restore DIRECTORY` fills an empty Knowledge with all of a finished copy or with
 nothing, and keeps the time at which each version was recorded. A copy holds no tasks, answers,
-approvals or spending, and no login. Nothing makes one by itself yet: it still needs [a place to
-go](v2.md#backup-away-from-the-machine).
+approvals or spending, and no login.
+
+`den.sh knowledge-backup` sends such a copy to a private repository on GitHub, each night once it
+is [set up](hosting.md#keep-knowledge-off-the-machine). It makes the only key itself, which is for
+that repository alone, stays in Den's data directory, and is in no backup. Each time it starts from
+what the repository holds, and it sends nothing if:
+
+- somebody without a login can see the repository, or GitHub does not say;
+- the repository holds something other than copies, or no longer the last one;
+- Knowledge lacks anything that the last copy holds, so that a smaller one never replaces it
+  unnoticed. A person can say that this is right, with `start-over`. The old copy then stays in the
+  repository's history;
+- a text looks like a key or token.
+
+How it went is noted in the table `knowledge_sent`, as one of a few fixed words, for
+[Trouble](#noticing-trouble). `den.sh knowledge-restore` fills an empty Den from the repository.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the
