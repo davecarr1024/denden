@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -17,6 +18,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/cli"
+	"github.com/davecarr1024/denden/internal/task"
 )
 
 var watchedAt = time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
@@ -199,6 +201,61 @@ func TestAWatchNamesEachWait(t *testing.T) {
 	said(t, got, want...)
 }
 
+func TestAWatchPicksTheTaskInTheOrderOfTheStatus(t *testing.T) {
+	t.Parallel()
+	later, earlier := timestamppb.New(watchedAt.Add(time.Hour)), timestamppb.New(watchedAt.Add(-time.Hour))
+	running := func(deadline *timestamppb.Timestamp) *taskv1.Task {
+		return &taskv1.Task{State: runs, Attempts: []*taskv1.Attempt{{Deadline: deadline}}}
+	}
+	planned := func(attempt *taskv1.Attempt) *taskv1.Task {
+		attempt.Quota, attempt.EndedAt = "claude-plan", timestamppb.New(watchedAt)
+		return &taskv1.Task{State: queued, NotBefore: later, Attempts: []*taskv1.Attempt{attempt}}
+	}
+	postponed := func(why string) *taskv1.Task {
+		return &taskv1.Task{State: queued, NotBefore: later, WaitingFor: why}
+	}
+	// The most direct first.
+	order := []struct {
+		wait string
+		task *taskv1.Task
+	}{
+		{"", running(later)},
+		{"owner", &taskv1.Task{State: queued, Human: true}},
+		{"plan_timer", planned(&taskv1.Attempt{PlanRetryAt: later})},
+		{"plan_timer", planned(&taskv1.Attempt{PlanRetryAt: timestamppb.New(task.IncompatibleUntil())})},
+		{"timer", postponed("the Claude usage limit to reset")},
+		{"timer", postponed("the Codex usage limit to reset")},
+		{"timer", postponed("another try")},
+		// The time to try a plan again has come, whatever the task's own says.
+		{"queued", planned(&taskv1.Attempt{PauseUntil: earlier})},
+		{"", running(earlier)},
+		{"budget", &taskv1.Task{State: queued, UnaffordableMicrodollars: 1}},
+		{"other_server", &taskv1.Task{State: blocked, Stalled: true}},
+	}
+	all := sight{trees: map[string][]*taskv1.Task{}}
+	var want []string
+	for i := range order[1:] {
+		id := fmt.Sprintf("ask-%d", i)
+		better, worse := proto.CloneOf(order[i].task), proto.CloneOf(order[i+1].task)
+		better.Id, worse.Id = id+"/better", id+"/worse"
+		root := in(id, handedOff)
+		all.unfinished = append(all.unfinished, root)
+		// The worse one stands first, so that the place in the list does not decide.
+		all.trees[id] = []*taskv1.Task{root, worse, better}
+		want = append(want, about(id, "handed off", order[i].wait, better.Id))
+	}
+	got, _ := watching(t, all)
+	said(t, got, want...)
+}
+
+func TestAWatchForgetsWhatIsNoLongerOpenOrListed(t *testing.T) {
+	t.Parallel()
+	done := sight{ended: []*taskv1.Task{in("ask-1", succeeded)}}
+	// While it is listed it is said once. What comes back after it left is new.
+	got, _ := watching(t, done, done, sight{}, done)
+	said(t, got, about("ask-1", "succeeded", "", ""), about("ask-1", "succeeded", "", ""))
+}
+
 func TestAWatchSeesWhatEndedBeforeItWasSeenRunning(t *testing.T) {
 	t.Parallel()
 	box := "wish-" + strings.Repeat("a", 26)
@@ -239,20 +296,25 @@ func TestAWatchReadsABoundedNumberAndSaysWhatItLeavesOut(t *testing.T) {
 			want = append(want, about(id, "ready", "queued", id))
 		}
 	}
+	want = append(want, `{"event":"partial","reasons":["open_list_full","requests_unread"],"not_looked_at":80}`)
+	// The next look reads the next 20, and what it leaves out is as many, so quiet.
+	for i := 20; i < 40; i++ {
+		id := fmt.Sprintf("ask-%d", i)
+		want = append(want, about(id, "ready", "queued", id))
+	}
 	// Those that were seen and are no longer listed are read, to say what became of them.
 	ends.trees = map[string][]*taskv1.Task{}
-	for i := range 20 {
+	for i := range 40 {
 		id := fmt.Sprintf("ask-%d", i)
 		ends.trees[id] = []*taskv1.Task{in(id, succeeded)}
 	}
-	got, server := watching(t, many, many, ends)
-	want = append(want, `{"event":"partial","reasons":["open_list_full","requests_unread"]}`)
-	// The same again is quiet. Then each of the 20 has its end, and all is covered.
+	got, server := watching(t, many, many, ends, ends)
 	lines := strings.SplitAfter(got, "\n")
-	if len(lines) != 43 || lines[41] != `{"event":"covered"}`+"\n" || !strings.Contains(got, about("ask-7", "succeeded", "", "")) {
+	if len(lines) != 84 || lines[61] != `{"event":"partial","reasons":["requests_unread"],"not_looked_at":20}`+"\n" ||
+		lines[82] != `{"event":"covered"}`+"\n" || !strings.Contains(got, about("ask-27", "succeeded", "", "")) {
 		t.Fatalf("the watch said:\n%s", got)
 	}
-	said(t, strings.Join(lines[:21], ""), want...)
+	said(t, strings.Join(lines[:41], ""), want...)
 	for i, asked := range server.asked {
 		if len(asked) != 22 || asked[0].Limit != 101 || asked[1].Limit != 50 || !asked[0].Roots || !asked[1].Roots {
 			t.Errorf("look %d asked %d times: %v", i, len(asked), asked[:2])
@@ -299,7 +361,7 @@ func TestAWatchReportsADisconnectAndRecovery(t *testing.T) {
 		about("ask-1", "running", "", "ask-1"),
 		`{"event":"disconnected"}`,
 		`{"event":"recovered"}`,
-		`{"event":"partial","reasons":["requests_unread"]}`,
+		`{"event":"partial","reasons":["requests_unread"],"not_looked_at":1}`,
 		`{"event":"covered"}`,
 	)
 }
