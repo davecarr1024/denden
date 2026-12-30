@@ -25,12 +25,10 @@ import (
 // The parts of a roadmap, in the order in which the real one has them.
 const goalPart = "## The Goal\n\n**Bootstrapped means [working](#x) alone.** This remains open.\n\nA second paragraph of the goal.\n\n"
 
-const runPart = "### The Proof Run\n\nIt starts when all of this is true:\n\n- Rows are in use,\n  on Den.\n- I can stop it.\n\n" +
+const runPart = "### Days Without A Session\n\nIt starts when all of this is true:\n\n- Rows are in use,\n  on Den.\n- I can stop it.\n\n" +
 	"```\n## inside a fence\n```\n\n| Measure | Reached when |\n| --- | --- |\n| What a session did | Nothing |\n\n"
 
 const firmPart = "## What Stays Firm\n\n- Checks stay *on*.\n\n### Also\n\n1. Caps hold.\n\n"
-
-const statusPart = "## Plan\n\n| Milestone | Needs | Status |\n| --- | --- | --- |\n| [Other](#other) | | Built |\n| [Bootstrapped](#the-proof-run) | 5 | Open |\n"
 
 // shelf is Knowledge that holds the project documents, or fails to give them.
 type shelf struct {
@@ -139,12 +137,12 @@ func shows(t *testing.T, body string, wants ...string) {
 
 func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 	t.Parallel()
-	knowledge := roadmapOf(t, goalPart+runPart+firmPart+statusPart)
+	knowledge := roadmapOf(t, goalPart+runPart+firmPart)
 	read := changesWith(t, knowledge)
 	body := read()
 	shows(t, body,
 		`<a href="#list">Jump to the list of changes</a>`, "Not measured yet.",
-		"Bootstrapped: <strong>Open</strong>", "<p>Bootstrapped means working alone. This remains open.</p>",
+		"<p>Bootstrapped means working alone. This remains open.</p>",
 		"A second paragraph of the goal.", `<p>Checks stay on.</p><p class="why">Not measured yet</p>`,
 		"<p>Also</p>", "<p>Caps hold.</p>", "Rows are in use, on Den.",
 		`<p>What a session did — Reached when: Nothing</p><p class="why">Not measured yet</p>`,
@@ -160,11 +158,10 @@ func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 		t.Errorf("the version was fetched %d times, want once", knowledge.gets)
 	}
 	long := strings.Repeat("é", 150)
-	newer := roadmapOf(t, goalPart+long+"\n\n### The Proof Run\n\n| Measure | Reached when |\n| --- | --- |\n| Lost answers | None at all |\n"+
-		strings.Replace(statusPart, "| Open |", "| Reached |", 1))
+	newer := roadmapOf(t, goalPart+long+"\n\n### Days Without A Session\n\n| Measure | Reached when |\n| --- | --- |\n| Lost answers | None at all |\n")
 	knowledge.value, knowledge.version, knowledge.checkedBy = newer.value, 2, "docs-abc123-1"
 	body = read()
-	shows(t, body, "Lost answers — Reached when: None at all", "Bootstrapped: <strong>Reached</strong>",
+	shows(t, body, "Lost answers — Reached when: None at all",
 		"<summary>"+strings.Repeat("é", 140)+"…</summary><p>"+long+"</p>", "Not measured yet.", "version 2")
 	if strings.Contains(body, "What a session did") || knowledge.gets != 2 {
 		t.Errorf("the page keeps the old version, after %d fetches:\n%s", knowledge.gets, body)
@@ -174,9 +171,9 @@ func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 func TestEachMissingSectionIsNamed(t *testing.T) {
 	t.Parallel()
 	for name, text := range map[string]string{
-		"The Goal":        runPart + firmPart + statusPart,
-		"What Stays Firm": goalPart + runPart + statusPart,
-		"The Proof Run":   goalPart + firmPart + statusPart,
+		"The Goal":               runPart + firmPart,
+		"What Stays Firm":        goalPart + runPart,
+		"Days Without A Session": goalPart + firmPart,
 	} {
 		body := changesWith(t, roadmapOf(t, text))()
 		shows(t, body, "has no “"+name+"” section", "Not measured yet.")
@@ -184,7 +181,6 @@ func TestEachMissingSectionIsNamed(t *testing.T) {
 			t.Errorf("want only %s missing:\n%s", name, body)
 		}
 	}
-	shows(t, changesWith(t, roadmapOf(t, goalPart))(), "states no status for the proof run")
 }
 
 func TestTheListStaysWithoutTheRoadmap(t *testing.T) {
@@ -228,12 +224,11 @@ func TestAnEditionIsShownOnceItIsChecked(t *testing.T) {
 	shows(t, read(), "A second paragraph of the goal.")
 }
 
-func TestAnExampleIsNeitherAStatusNorASign(t *testing.T) {
+func TestAnExampleHoldsNoSign(t *testing.T) {
 	t.Parallel()
-	example := "```\n- An example item.\n\n| Milestone | Status |\n| --- | --- |\n| [Example](#the-proof-run) | Passed |\n```\n"
-	body := changesWith(t, roadmapOf(t, goalPart+"### The Proof Run\n\n"+example))()
-	shows(t, body, "states no status for the proof run",
-		"<p>- An example item. | Milestone | Status | | --- | --- | | [Example](#the-proof-run) | Passed |</p></li>")
+	example := "```\n- An example item.\n\n| Measure | Reached when |\n| --- | --- |\n| Example | Never |\n```\n"
+	body := changesWith(t, roadmapOf(t, goalPart+"### Days Without A Session\n\n"+example))()
+	shows(t, body, "<p>- An example item. | Measure | Reached when | | --- | --- | | Example | Never |</p></li>")
 }
 
 func TestTheRoadmapIsShownAsText(t *testing.T) {

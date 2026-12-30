@@ -111,10 +111,8 @@ from releases or ended requests.
   [reconciliation](knowledge-sync.md#reconcile-a-change) at its source revision recorded or
   confirmed it. Otherwise, as after an edit by hand, the section says so and shows nothing
   of it.
-- **Stated status** is shown apart from observations. It is taken from a table with a
-  *Status* column, in a row that links to `#the-proof-run`.
-- **Sections.** *The Goal*, up to its first subsection, *What Stays Firm*, and *The Proof
-  Run* are shown as plain text. A section that the roadmap lacks is named as missing.
+- **Sections.** *The Goal*, up to its first subsection, *What Stays Firm*, and *Days Without
+  A Session* are shown as plain text. A section that the roadmap lacks is named as missing.
   Each item of a list and each row of a table is a sign. A measure stays beside its
   threshold, and other long entries open on a tap.
 - **Failures.** If the documents are not synced, cannot be read within two seconds, or

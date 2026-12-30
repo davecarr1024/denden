@@ -7,7 +7,6 @@ package pages
 import (
 	"context"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -40,15 +39,11 @@ type goalReading struct {
 	Problem  string
 	Version  int32
 	Revision string
-	// Statuses are what the roadmap itself states about the proof run.
-	Statuses []goalStatus
 	Missing  []string
 	Goal     []goalEntry
 	Firm     []goalEntry
 	Run      []goalEntry
 }
-
-type goalStatus struct{ Name, Status string }
 
 // goalEntry is a paragraph, an item of a list, or a row of a table.
 type goalEntry struct {
@@ -122,7 +117,7 @@ func readingOf(version *knowledgev1.Version) goalReading {
 		return goalReading{Problem: "docs/roadmap.md is too large to show here."}
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	read := goalReading{Statuses: statedStatuses(lines)}
+	read := goalReading{}
 	section := func(name string, whole bool) []goalEntry {
 		found, ok := roadmapSection(lines, name, whole)
 		if !ok {
@@ -133,7 +128,7 @@ func readingOf(version *knowledgev1.Version) goalReading {
 	// The goal has the other sections below it, so it ends at the first of them.
 	read.Goal = section("The Goal", false)
 	read.Firm = section("What Stays Firm", true)
-	read.Run = section("The Proof Run", true)
+	read.Run = section("Days Without A Session", true)
 	// The first paragraph of the goal says whether it is open. Show it whole.
 	if len(read.Goal) > 0 {
 		read.Goal[0].Summary = ""
@@ -257,30 +252,6 @@ func tableAt(lines []string, start int) ([][]string, int) {
 		rows = append(rows, cells)
 	}
 	return rows, end
-}
-
-// statedStatuses finds what a table with a Status column says of a row that
-// links to the proof run.
-func statedStatuses(lines []string) []goalStatus {
-	var statuses []goalStatus
-	fenced := false
-	for i := 0; i < len(lines); i++ {
-		if fences(lines[i]) {
-			fenced = !fenced
-		}
-		rows, next := tableAt(lines, i)
-		if fenced || next == i {
-			continue
-		}
-		i = next - 1
-		for n := 1; n < len(rows); n++ {
-			column := slices.Index(rows[0], "Status")
-			if column > 0 && column < len(rows[n]) && rows[n][column] != "" && strings.Contains(rows[n][0], "](#the-proof-run)") {
-				statuses = append(statuses, goalStatus{Name: plain(rows[n][0]), Status: plain(rows[n][column])})
-			}
-		}
-	}
-	return statuses
 }
 
 // plain takes the marks of links and emphasis out of a text. The page shows
