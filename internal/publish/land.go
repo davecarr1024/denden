@@ -227,7 +227,7 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	}
 	diverse := first.provider != second.provider
 	if !diverse && second.standsFor != "" {
-		assessed, assessErr := p.assessed(ctx, made, in.GetPatch())
+		assessed, _, assessErr := p.assessed(ctx, made, in.GetPatch())
 		err = errors.Join(err, assessErr)
 		diverse = assessed.GetOrdinary()
 	}
@@ -325,27 +325,59 @@ func replaced(task *taskv1.Task) (plan string) {
 }
 
 // assess says whether a change is ordinary, before anything is paid for its review.
-func (p Publisher) assess(ctx context.Context, _ *work.Task, in *changev1.AssessChangeRequest) (result work.Result[*changev1.Assessment], err error) {
+func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.AssessChangeRequest) (result work.Result[*changev1.Assessment], err error) {
 	made, err := p.make(ctx, in.GetPatch())
 	if err != nil {
 		return result, err
 	}
 	defer func() { err = errors.Join(err, made.files.Close()) }()
-	assessed, err := p.assessed(ctx, made, in.Patch)
-	if err == nil {
-		result, err = work.Return(assessed)
+	assessed, byModel, err := p.assessed(ctx, made, in.Patch)
+	if err == nil && byModel {
+		assessed.Writers, err = p.writers(ctx, t, in.Patch)
 	}
-	return result, err
+	if err != nil {
+		return result, err
+	}
+	return work.Return(assessed)
 }
 
-func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (*changev1.Assessment, error) {
+// writers returns the tasks that wrote a change, if one provider wrote all of it, so that
+// a model of another one can judge it.
+func (p Publisher) writers(ctx context.Context, t *work.Task, patch *changev1.Patch) (ids []string, err error) {
+	tasks, err := p.tree(ctx, t)
+	history, byID, providers := made{tasks: tasks, seen: map[*taskv1.Task]bool{}}, map[string]*taskv1.Task{}, map[string]bool{}
+	if !history.written(patch) {
+		return nil, err
+	}
+	for _, one := range tasks {
+		byID[one.Id] = one
+	}
+	for one := range history.seen {
+		if one.Contract == writeChange || one.Contract == fixChange {
+			for one.HandedOffTo != "" { // Whoever asked for more files wrote nothing.
+				one = byID[one.HandedOffTo]
+			}
+			ids, providers[provider(one)] = append(ids, one.Id), true
+		}
+	}
+	if len(providers) != 1 || providers[""] {
+		return nil, err
+	}
+	slices.Sort(ids) // The same change has to give the same answer.
+	return slices.Compact(ids), err
+}
+
+func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (assessed *changev1.Assessment, byModel bool, err error) {
 	_, needs, reasons, err := p.standards(ctx, made, patch)
+	settled, highest := err == nil && len(reasons) == 0, approval.Rule
 	for _, need := range needs {
+		highest = max(highest, need.Step)
 		if need.Step > approval.Rule {
 			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
 		}
 	}
-	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, err
+	byModel = settled && (highest == approval.Model || highest == approval.StrongerModel)
+	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, byModel, err
 }
 
 func ordinaryOrNot(_ *changev1.AssessChangeRequest, out *changev1.Assessment) error {

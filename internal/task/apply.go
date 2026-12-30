@@ -256,7 +256,7 @@ func (c Submit) apply(s *step) error {
 	}
 	task := &taskv1.Task{
 		Id: c.ID(), Contract: wanted.Name, ContractVersion: wanted.Version,
-		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars,
+		Input: input, Bindings: proto.CloneOf(r).Bindings, CapMicrodollars: r.CapMicrodollars, Unlike: slices.Clone(r.Unlike),
 	}
 	openKey, err := wanted.OpenKey(input)
 	if err != nil {
@@ -280,6 +280,11 @@ func (c Submit) apply(s *step) error {
 	if err := s.checkBindings(task, wanted); err != nil {
 		return err
 	}
+	for _, id := range task.Unlike {
+		if madeBy(s.tree.Task(id)) == "" {
+			return refuse(Invalid, "%s cannot be left to another provider than %q, of which no attempt here made a value", task.Id, id)
+		}
+	}
 	if len(s.tree.tasks) >= maxTasks || strings.Count(task.Id, "/") >= MaxDepth {
 		return refuse(Invalid, "%s has too many descendants: a tree holds %d tasks, %d deep", Root(task.Id), maxTasks, MaxDepth)
 	}
@@ -295,9 +300,26 @@ func (c Submit) apply(s *step) error {
 	return nil
 }
 
+// provider is who stands behind an implementation, such as "codex" for "codex/NAME".
+func provider(implementation string) string {
+	name, _, _ := strings.Cut(implementation, "/")
+	return name
+}
+
+// madeBy returns the provider whose attempt made a task's value, if one did. An attempt that
+// was refused, failed, or handed the task off made none.
+func madeBy(task *taskv1.Task) string {
+	for _, attempt := range task.GetAttempts() {
+		if attempt.State == taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED {
+			return provider(attempt.Implementation)
+		}
+	}
+	return ""
+}
+
 func sameRequest(a, b *taskv1.Task) bool {
 	return a.Contract == b.Contract && a.ContractVersion == b.ContractVersion &&
-		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars &&
+		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars && slices.Equal(a.Unlike, b.Unlike) &&
 		slices.EqualFunc(a.Bindings, b.Bindings, func(x, y *taskv1.Binding) bool { return proto.Equal(x, y) })
 }
 
@@ -374,6 +396,11 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 	case len(offer.Quota) > maxQuotaLength:
 		// Cut or dropped, it would read as money or as another plan.
 		return refuse(Invalid, "the name of a quota has at most %d bytes", maxQuotaLength)
+	}
+	for _, id := range task.Unlike {
+		if madeBy(t.Task(id)) == provider(offer.Implementation) {
+			return refuse(Conflict, "%s needs another provider than %s", task.Id, id)
+		}
 	}
 	// While servers are being replaced, one that lacks this version of the
 	// contract leaves the task to another, because it could not check the value.

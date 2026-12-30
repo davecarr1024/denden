@@ -941,7 +941,34 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 a rule all the same: they describe what is built and may change with it.
 
 **The rule and the owner are built.** What needs a step in between waits as an open pull
-request, and the reasons name the step and the effect.
+request, and the reasons name the step and the effect. A model's step is on trial.
+
+#### A Model's Opinion On Landing
+
+If a change needs a model or a stronger model, and nothing else is in its way, a model says
+whether it may land: yes, no, or unsure, with a reason. **Nothing lands by that.** The pull
+request shows it, so that it can be compared with what became of the change.
+
+- `AssessChange` names the tasks that wrote the change, if a model may approve it and one
+  provider wrote all of it. Nobody is asked about what two providers wrote, because then
+  neither is independent.
+- `NextStep` asks for a `JudgeChange` once both reviews are in and nothing is blocking. The
+  model gets the request, the difference, what the writer says, what the reviewers found, and
+  why a rule was not enough, and not the whole files. It takes the request as given, so whether
+  something was worth asking for is not its question.
+- **Another provider than the writer's does it.** `Submit` can name ended tasks of the same
+  tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
+  the value of one of them. An attempt that was refused, failed, or handed off made none. The
+  provider is what stands before the slash in the name of an implementation.
+- The pull request shows a judgment only if it is of the same work, about this very patch, and
+  was kept from the writers of the change.
+- If a review failed or the judge fails, the change goes on without an opinion. If the judge's
+  plan is used up, the request waits as it does for a second opinion.
+
+**Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
+claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
+A repair that changes nothing loses the judgment of the head it started from. And a head that
+could not be brought up to a `main` that moved is judged all the same.
 
 #### The Owner's Approval
 

@@ -41,6 +41,7 @@ import (
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/httpserver"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
@@ -203,6 +204,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
+			judge.JudgeChange.Name,
 		},
 		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers},
 		StandIns:      []string{review.AvailableOpinion.Name},
@@ -286,7 +288,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(model, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -459,7 +461,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		}
 		reviewer = asked
 		plan = codex.PlanName
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan))
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}

@@ -51,6 +51,8 @@ message Task {
   // Zero if there is none, if there is enough left again, or if the task is not
   // ready.
   int64 monthly_held_microdollars = 19;
+  // As in SubmitRequest.
+  repeated string unlike = 20;
 }
 
 // Binding fills one field of a task's input with the value of a sibling.
@@ -223,6 +225,12 @@ message SubmitRequest {
   // The version of the contract that the caller was built with. A server that
   // has another version refuses the request.
   int32 contract_version = 7;
+  // The IDs of tasks of the same tree, each with an attempt that made its value. Only
+  // an implementation of another provider than those of these attempts may claim this
+  // task, such as to judge what they made. The provider is what stands before the slash
+  // in an implementation's name. Only claims are checked, not a view that is reused, a
+  // person's answer, or a task that this one is handed off to.
+  repeated string unlike = 8;
 }
 
 // OpenQuestionConflict accompanies a failed-precondition response to Submit
