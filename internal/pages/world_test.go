@@ -20,6 +20,7 @@ import (
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/pages"
@@ -221,13 +222,51 @@ func TestTheWorldFinishesAndKeepsItsPlaces(t *testing.T) {
 	}
 	w := watch(t, s.URL+"/world?id=first")
 	w.Wait(shape("first", "lit", "running") + " && " + shape("second", "lit", "running"))
-	before := browser.Eval[map[string]string](w.Tab, places)
 
 	s.returns(lease, "done")
 	w.Wait(shape("first", "succeeded", "succeeded"))
 	w.expectPulses()
-	w.stayed(before)
+	// What goes on stands above what has ended.
+	w.Wait(rested + ` && document.querySelector('[data-task="second"] .shape').getBoundingClientRect().bottom <
+		document.querySelector('[data-task="first"] .shape').getBoundingClientRect().top`)
 	w.inspects("#1 · ann · succeeded")
+}
+
+func TestTheWorldPutsWhatRunsFirstAndNamesItInWords(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	const reconcile = "denden.review.v1.ProjectService.ReconcileDocuments"
+	s.submit(nil, "big", tt.Draft("big"))
+	big := s.take("ann")
+	for i := range 12 {
+		s.submit(big, fmt.Sprintf("part-%d", i), tt.Draft(fmt.Sprint(i)))
+	}
+	for range 12 {
+		s.returns(s.take("bob"), "done")
+	}
+	s.returns(big, "done")
+	s.submit(nil, "sync", tt.Any(reconcile, &reviewv1.ReconcileDocumentsRequest{Commit: strings.Repeat("a", 40)}))
+	s.takeUnder("cat", reconcile)
+
+	w := watch(t, s.URL+"/world")
+	for _, size := range [][2]int64{{390, 844}, {1440, 900}} {
+		w.Resize(size[0], size[1])
+		w.Wait(`document.querySelectorAll(".point.placed").length === 14 && ` + rested)
+		// The running request is above the ended one, and its name can be read.
+		w.Wait(`(() => {
+			const box = (of) => of.getBoundingClientRect();
+			const name = document.querySelector('.region[data-root="sync"] h2 a');
+			const running = box(document.querySelector('[data-task="sync"] .shape'));
+			const ended = [...document.querySelectorAll('.region[data-root="big"] .shape')];
+			return name.innerText === "Reading the documents into Knowledge" &&
+				box(name).width > 100 && box(name).height > 20 && box(name).left >= 0 && box(name).right <= innerWidth &&
+				ended.length === 13 && ended.every((n) => box(n).top > running.bottom && box(n).top > box(name).bottom);
+		})()`)
+		// No identifier is seen on the map.
+		w.Wait(`[...document.querySelectorAll(".canvas h2 a, .canvas .point strong, .canvas .point .sign")]
+			.every((n) => !/big|sync|part-/.test(n.firstChild.textContent)) &&
+			[...document.querySelectorAll(".canvas .sr")].every((n) => n.getBoundingClientRect().width <= 1)`)
+	}
 }
 
 func TestTheWorldCanBeInspected(t *testing.T) {
