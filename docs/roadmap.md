@@ -219,6 +219,10 @@ inside the existing permissions, checks, round limit and cap.
 registered writers using the room left under plan ceilings. Codex can
 [add files](developing.md) and wrote #138 and #142, tests and documentation.
 Those do not establish that it can write a program change from scratch.
+On 30 December the look-up gave Codex the files that it had asked for in
+#189, and it still handed back: it must return whole files, and these did
+not fit its answer. It asked to return a diff. Until it can, Claude writes
+most changes to the pages. So the compact edit in step 2 comes next.
 The history of a started attempt now explains ties settled by configured
 order and offers excluded by the remaining cap. If no attempt starts,
 there is still no selection record.
@@ -261,7 +265,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 2 | Reads and lands what is not [ordinary](design.md#landing-ordinary-changes), looks for ways that a change to a guarded part could be abused, and reads afterwards what landed by itself | [Settling a decision](v2.md#settling-a-decision): a rule approves what is obvious, then a model, then a stronger one, then I. Pull requests are its first use. Findings are judged too: of Codex's on large changes, about a third were worth a change | Under way |
 | 3 | Starts the next piece of work, when nothing else runs and the plans have room | The desk that starts the steps of a proposal, with the readings of both plans | After 1 |
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
-| 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
+| 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114. Three times on 30 December a session put late findings into the next request |
 | 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. [One idea](v2.md#pieces-from-documents) for that takes no model. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
 | 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | [One alert arrived on the phone](watching.md#acceptance-on-a-phone). The full phone trial and reports are open |
@@ -513,6 +517,13 @@ three stages:
    | Three faults of the world | `ask-8206613019` | none | 3 | Joining: main had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
    | The next step of a plan, *Compare weekly finishes* | `ask-8205468782-step-3` | none | - | Cancelled. Landing the step before it started this one, just as Den tried a release that needs it to be without open work, so Den refused the release. Denden should hold new work by itself while such a release waits |
    | A request without meaning, sent from the box to test it | about a minute | - | - | None. Denden guessed a meaning and made a proposal, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
+   | The box for a request at the top of every page, my third request | `ask-8208629463` | #189 | 3 | Landing. A first try without a file that Codex was missing was cancelled, so that [the look-up](design.md#choosing-an-implementation) could be released first. Then Codex asked for its files and got them, but handed back because its answer would have been too long |
+   | The pace week by week, asked again after step 3 was cancelled | `ask-8208629689` | #188 | 2 | None |
+   | A request fades as a whole in the world | `ask-8209903905` | none | | Asked again: two tests in the way were not named. The writer found them, and said what to ask for |
+   | The same, with those tests named | `ask-8210577463` | #192 | 3 | Landing, because of its size and the script of the page |
+   | Repairs of the box, asked for from the reviews of #189 | `ask-8210577760` | #193 | 3 | Landing, because the words of a request are guarded |
+   | The world arranges itself without a zoom | `ask-8211690794` | #195 | 3 | Landing, because of its size and two tests that went with the zoom |
+   | Decisions stand first in the world | `ask-8212808882` | #197 | 2 | Landing, because of the pages and styles |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
