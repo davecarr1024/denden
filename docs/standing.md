@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 17:35 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 17:43 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -53,7 +53,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | The mouse in the world (`ask-8228985171`). `/denden status` also says how much of the plans is used (`ask-8229030413`). A record of who helped with each change (#243), back for repairs | [In this order](#what-comes-first): the record of who helped is released, then the board of the way to being bootstrapped; beside it steps 1 to 4 of the world's [direction](world.md#order-of-work) |
+| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, which no page shows yet | The mouse in the world (`ask-8228985171`). `/denden status` also says how much of the plans is used (`ask-8229030413`). | [In this order](#what-comes-first): once Den runs the record of who helped, the board of the way to being bootstrapped; beside it steps 1 to 4 of the world's [direction](world.md#order-of-work) |
 | 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
@@ -69,7 +69,7 @@ brings that closer. What helps me understand or decide does. What is only nice t
 [ideas](ideas.md). So for now, three things
 go on beside each other, and the rest waits:
 
-1. **I can see the progress.** First #243, the record of who helped. Then the page *How are we doing?*
+1. **I can see the progress.** The record of who helped is on `main` (#243). Once Den runs it, the page *How are we doing?*
    answers, one small part after the other: how close Denden is to being bootstrapped, and what is in the
    way; what is happening now; and what comes next and why, read from this very list. What the plans have
    left is in Den already.
@@ -78,7 +78,7 @@ go on beside each other, and the rest waits:
    repaired before a judge reads it. The first try, `ask-8228815386`, showed what comes before it: a round
    that the cap cannot pay for has to end instead of waiting for good (`ask-8228985514`). Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
-3. **The world, as far as it helps me see and decide:** its controls, cut off or quiet, what waits or is in
+3. **The world, as far as it helps me see and decide.** This means its controls, cut off or quiet, what waits or is in
    trouble, and the content of a piece of information or a result.
 
 Then, in no fixed order: the rest of the world's direction; a mark at the edge of a zoomed map; a record of
@@ -117,17 +117,20 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 
 ## The Trial Of A Model's Judgment
 
-The [measure](roadmap.md#what-sessions-still-do) stands below the table there. It counts changes
-that began after Den ran #207, at 14:13 UTC on 30 December.
+The [measure](roadmap.md#what-sessions-still-do) stands below the table there. **Both counts begin again**
+with the first change that starts after Den runs Codex with more effort (`ask-8229358993`). Until then
+Codex answered with the least effort, because Denden did not say how much to make, and
+[another effort](roadmap.md#what-sessions-still-do) is another trial. The two rows below were judged before that and
+do not count. Both were a no to a good change, so the new start also clears what spoke against Codex.
 
 | Judge | Change | A session decided | The judge said | In a row without a wrong yes | Yes to good ones |
 | --- | --- | --- | --- | --- | --- |
-| Codex | #217 | [Yes](https://github.com/davecarr1024/denden/pull/217#issuecomment-8224170696), before it read the opinion | No | 1 of 10 | 0 of 1 |
-| Codex | #225 | [Yes](https://github.com/davecarr1024/denden/pull/225#issuecomment-8225447554), before it read the opinion | No | 2 of 10 | 0 of 2 |
+| Codex | #217 | [Yes](https://github.com/davecarr1024/denden/pull/217#issuecomment-8224170696), before it read the opinion | No | Not counted | 0 of 1 |
+| Codex | #225 | [Yes](https://github.com/davecarr1024/denden/pull/225#issuecomment-8225447554), before it read the opinion | No | Not counted | 0 of 2 |
 
 Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
 *should fix*. The question stays as it is until the trial has a result, because another question starts
-a new trial.
+a new trial too.
 
 ## Requests That Are Ready
 
@@ -137,7 +140,7 @@ The board comes once #243 runs on Den. The world pauses after *The inspector sho
 <details><summary>More of what reviews find is repaired</summary>
 
 ```text
-/denden change -cap 12 -may-change internal/develop/develop_test.go -may-change internal/develop/owner_test.go -may-change internal/develop/behind_test.go -may-change internal/develop/guarded_test.go -may-change internal/develop/judge_integration_test.go -may-change internal/develop/fallback_integration_test.go -may-change internal/develop/owner_open_question_integration_test.go -may-change docs/design.md -may-change docs/developing.md
+/denden change -cap 12 -may-change internal/develop/develop_test.go -may-change internal/develop/owner_test.go -may-change internal/develop/behind_test.go -may-change internal/develop/guarded_test.go -may-change internal/develop/judge_integration_test.go -may-change internal/develop/fallback_integration_test.go -may-change internal/develop/owner_open_question_integration_test.go -may-change docs/developing.md
 Let more of what the reviews say should be fixed be repaired before a change is judged or opened, so that fewer changes wait for a person.
 
 Today, in internal/develop/develop.go, worthARound starts a round for findings ranked "should fix" only after the first review. What the review of that repair finds stays unrepaired if nothing blocks. Then the model that judges the change reads those findings and says no, and a session repairs them by hand. On 30 December it said no to two good changes for that reason.
@@ -147,7 +150,7 @@ Today, in internal/develop/develop.go, worthARound starts a round for findings r
 - A head that passed is never lost by it. If the further round fails, cannot be paid or repairs nothing, the head before it goes on to the judge and to its pull request, as after the first. A paid task that the cap cannot pay for ends by itself, as docs/design.md says under Money.
 - What is reviewed, judged and required for landing stays the same. No contract changes, and no limit gets looser.
 
-Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, and a cap that is used up. Correct docs/developing.md, and docs/design.md if it says otherwise. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, a cap that is used up, and a cap that has something left but too little for the round. Correct docs/developing.md. Do not change docs/design.md, docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
@@ -159,11 +162,11 @@ Prefer the smallest change. Test it with the fake models that are there: a secon
 Show at the top of the page Changes, under How are we doing?, how close Denden is to being bootstrapped, that is, to developing itself with its owner and without a development agent. This is the first of three parts; what happens now, and what comes next, are asked for later. Keep it simple. It reads the record of who helped, the Knowledge item project/davecarr1024/denden/help with the type HelpRecords, described in docs/watching.md under "Who Helped". It is the source, and no other is made.
 
 - One sentence first, readable at a glance: of the changes that landed in the last 7 days, how many needed no development agent, as a number of how many, with the share.
-- Then the stretch: how many days it is since a change last landed that needed a development agent, and the longest such stretch that the record holds, beside the mark of seven days with five releases. Denden does not count releases there yet, and the page says so in a few words.
+- Then how many days it is since a change last landed that needed a development agent, and the longest such time that the record holds. The page calls it what it is: days without an agent's help on a landed change. It is not yet the stretch of seven days with five releases, because that also ends when an agent helps a request that never lands, and releases are not counted here yet. The page says so in one short sentence.
 - A graph by day, for as long as the record reaches, at most 28 days: for each day the changes that landed, split into those without a development agent and the others, and the share. It is drawn on the server as plain SVG or HTML in the look of the page. It is readable on a phone, says its numbers in words too, and color is not its only sign.
 - What held back the others, counted over those 7 days, the most frequent first, in plain words: an agent worded the request, an agent wrote a commit, or Denden did not land it itself. A change can count in several. Each leads to the list of its pull requests by number, with a link to GitHub.
 - The measure is strict. A change counts as without an agent only if the record shows that Denden wrote every commit and landed it, and that a person or Denden worded the request. Unknown counts as help by an agent, and the page says how many count so only because something is unknown. That a person answered a proposal, or that this is unknown, does not count against it.
-- What a person did is shown beside it as a second number, and does not count against Denden: requests that a person worded.
+- What a person did is shown beside it as a second number, and does not count against Denden: requests that a person worded, and where the record says it, proposals that a person answered.
 - It says since when there is a record, how far on main it reaches, and when it was last brought up to date. Days before it are not drawn as zero. Without a record, or if it cannot be read, it says so, and the rest of the page stays.
 
 Below it stays what is there. Shorten there only what the board now says better, such as "Not measured yet". Read each version of the record once and keep it in memory, since versions never change, and bound how many are read for one page. No model, no call outside Den, no write, no new dependency, no JavaScript that is needed to read it. internal/testkit is closed to you, also for a new file.
@@ -180,13 +183,13 @@ Prefer the smallest change. Test the strict counting for each kind of help and f
 On the page Changes, under How are we doing?, say what is happening now, below how close Denden is to being bootstrapped.
 
 - One line for each open request, in the words that the world view has for names and states: what it is about, and whether it is being worked on, waits for the owner, waits for something else and for what, or is held up. What waits for the owner comes first, then what runs. At most seven lines, and then how many more there are.
-- Then what ended in the last 24 hours, one line each: landed, left for a person to land, or ended without a result, with the reason in plain words. If the reading does not reach back that far, it says so.
-- A line opens for its detail: which step runs and since when, what it used of its cap, and links to its page, its place in the world, and its pull request.
+- Then what ended in the last 24 hours, one line each: landed, left for a person to land, ended well without a change, such as a review that gave its findings or a proposal that was answered with no, or ended without a result, with the reason in plain words. If the reading does not reach back that far, it says so.
+- Each line leads to where the page or Den shows the details already: the same request in the list of changes below, or else its own page. It shows no second list of details.
 - Use the reading and the words that the world and the list of changes have already. Make no second rule for a state. If something cannot be read, that part says so, and the rest stays. If nothing runs, it says so in one sentence.
 
 Test each state, more than seven requests, a name that is given twice, a reading that fails, and nothing at all.
 
-Lines open for detail with a tap, and work without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+It works without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
@@ -197,10 +200,10 @@ Lines open for detail with a tap, and work without JavaScript. No model, no call
 /denden change -cap 12 -may-change internal/pages/goals_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/app/tasks_integration_test.go -may-change internal/project/project_test.go
 On the page Changes, under How are we doing?, say what comes next and why, below what is happening now.
 
-- The source is one place in the repository: the section "What Comes First" of docs/standing.md, which holds a numbered list. Each entry begins with a short title in bold, ending with a period, and goes on with the reason. The page keeps no list of its own.
+- The source is one place in the repository: the section "What Comes First" of docs/standing.md, which holds a numbered list. Each entry begins with a short title in bold and goes on with the reason. The page keeps no list of its own.
 - It shows the titles in their order, and each opens for its reason, with links as plain text. Under it stand the revision of main and the time when that was read.
 - Read it as the page already reads docs/roadmap.md: from the synced project documents, only an edition that a reconciliation confirmed, kept in memory until there is a newer one. Share that code instead of copying it.
-- A test that runs in GitHub's check reads the real docs/standing.md of the repository and fails if the section is missing, if it has fewer than two or more than nine entries, or if an entry has no title or no reason. The failure says what form is wanted. So the page and the documents cannot drift apart unnoticed.
+- A test that runs in GitHub's check reads the real docs/standing.md of the repository and fails if the section is missing, or has no entry, or if an entry has no title or no reason. The failure says what form is wanted. So the page and the documents cannot drift apart unnoticed.
 - If the section is missing or in another form, the page says so and shows nothing of it, and the rest stays.
 
 Test each of these, and an entry that goes over several lines.

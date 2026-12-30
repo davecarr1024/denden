@@ -122,8 +122,9 @@ I made these on 30 December. Denden builds them, and the
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
    and opens what it shows. Next it names everything in plain words, then it becomes the first
-   page, and then come the steps of its [direction](world.md#order-of-work), before the board of
-   the second request.
+   page, and then come the steps of its [direction](world.md#order-of-work). The first four go on
+   beside the board of the second request, and the others wait, as
+   [what comes first](standing.md#what-comes-first) says.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
    Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
@@ -343,7 +344,7 @@ result:
   an unsure on a good change is never wrong, only less useful.
 - **Passed:** ten in a row without a wrong yes, at least three of them with a real fault
   and at least three good ones. At least seven are new changes. Old ones with a known fault may fill up the rest, if the question
-  was not tried on them before. Another question or another model starts a new trial.
+  was not tried on them before. Another question, another model or another effort starts a new trial.
 - **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
   judge. I am told of every wrong yes, also if the judge passes.
 - **Useful:** a yes to at least half of the good ones.
