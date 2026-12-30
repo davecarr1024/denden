@@ -501,7 +501,8 @@ PATH="${PATH#*:}" exec docker "$@"
 		h.expectWriter(next)
 		h.expectSecret()
 		h.buildsAgain(next)
-		h.failAtHome(next)
+		same := h.takesOverInPlace(next)
+		h.failAtHome(same)
 		h.script("restore", backup)
 		h.expectVersion(first)
 		h.expectWriter(first)
@@ -512,6 +513,46 @@ PATH="${PATH#*:}" exec docker "$@"
 			t.Errorf("a writer is left without a login: %s", left)
 		}
 	})
+}
+
+// takesOverInPlace upgrades to a version that keeps the data as it is, which never
+// holds Den still, and returns it. One that does not start gives way to the one before.
+func (h *home) takesOverInPlace(old string) string {
+	h.t.Helper()
+	change := func(text string) string {
+		if err := os.WriteFile(filepath.Join(h.source, "CHANGED"), []byte(text), 0o600); err != nil {
+			h.t.Fatal(err)
+		}
+		return commit(h.t, h.source)
+	}
+	broken := change("one")
+	h.stub("docker", "TARGET="+broken+`
+case "$*" in *"--project-name $DENDEN_HOME_PROJECT "*" up "*server) if [ "$DENDEN_IMAGE" = "denden:home-$TARGET" ]; then exit 1; fi ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	h.refused("goes back to", "up", broken)
+	h.expectVersion(old)
+
+	next := change("two")
+	if err := os.Remove(filepath.Join(h.dir, "home", "during")); err != nil {
+		h.t.Fatal(err)
+	}
+	volumes := h.volumes()
+	h.stub("docker", `case "$*" in *"-copy "*" migrate preflight"*)
+	curl -s --noproxy localhost "http://localhost:$DENDEN_HOME_PORT/overview" | grep -c "Den is updating" >>"$DENDEN_HOME_DIR/during" ;;
+esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	h.script("up", next)
+	h.expectVersion(next)
+	during, err := os.ReadFile(filepath.Join(h.dir, "home", "during"))
+	if err != nil || strings.TrimSpace(string(during)) != "0" {
+		h.t.Errorf("Den was held still while a version that keeps its data was tried: %q, %v", during, err)
+	}
+	if got := h.volumes(); !slices.Equal(got, volumes) {
+		h.t.Errorf("the data moved: %q, was %q", got, volumes)
+	}
+	return next
 }
 
 // stopped returns the services of each call that stops some, in their order.
@@ -849,6 +890,8 @@ PATH="${PATH#*:}" exec docker "$@"
 func (h *home) goBack(old, next, backup string) {
 	h.t.Helper()
 
+	// With a new migration, the data moves, and the way back is a backup.
+	addMigration(h.t, h.source, "CREATE TABLE unreached (a integer)")
 	// Its server is healthy, but the port on this machine leads nowhere.
 	run(h.t, h.source, nil, "sed", "-i", `s/^\(  *- "127.0.0.1:.*\):8081"$/\1:8099"/`, "compose.yaml")
 	unreachable := commit(h.t, h.source)

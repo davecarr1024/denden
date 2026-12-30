@@ -375,6 +375,9 @@ prepare() {
   quietly copy down --volumes
 }
 
+# answers tells whether people reach Den now.
+answers() { quietly curl -fsS --noproxy localhost --max-time 5 "http://localhost:$port/readyz"; }
+
 # open_server and open_workers start Den.
 open_server() {
   has_volume "$home_volume" || return 1
@@ -559,6 +562,61 @@ replace() {
   trap - EXIT INT TERM HUP
 }
 
+# keeps_data COMMIT tells whether a version leaves the data just as Den has it: the same
+# migrations, and the same database server.
+keeps_data() {
+  local before after
+  git diff --quiet "$home_commit" "$1" -- internal/postgres/migrations || return 1
+  before="$(database_of "$home_commit")" && after="$(database_of "$1")" && [ -n "$before" ] && [ "$before" = "$after" ]
+}
+# database_of COMMIT prints what the Compose file says of the database server.
+database_of() { git show "$1:compose.yaml" | sed -n '/^  postgres:/,/^  [a-z][a-z-]*:$/p' | sed '$d'; }
+
+# swap COMMIT changes Den to a version that keeps its data as it is. Den goes on while
+# the version is tried on a copy, and is never held still: the server is replaced on the
+# same data. The one before can go on with that too, and does if the new one does not start.
+swap() {
+  local previous="$home_commit" stored
+  old_volume="$home_volume"
+  retire || say "a volume that is no longer needed is left"
+  since=$SECONDS
+  build "$1"
+  build "$previous"
+  mark build
+  trap recover EXIT
+  trap 'exit 130' INT TERM HUP
+  start_database home && stored="$(store)" || exit 1
+  say "backed up to $stored"
+  mark backup
+  say "trying ${1:0:12} on a copy, while Den goes on"
+  prepare "$1" "$stored" && discard_copy || exit 1
+  mark drill
+  say "letting private workers finish"
+  finish_private || { say "a private worker did not finish"; exit 1; }
+  # What was asked meanwhile is in Den, and not in the copy.
+  home_commit="$1"
+  if ! quietly home run --rm --no-deps migrate preflight; then
+    home_commit="$previous"
+    say "this version cannot go on with the tasks"
+    exit 1
+  fi
+  mark wait
+  say "switching Den over"
+  # What there was to go back to is older than what Den held just now.
+  rm -f "$dir/back" "$dir/after"
+  # Den counts as changed only once the new server answers, so that a run that is cut
+  # off leaves the version before.
+  if ! open_server; then
+    say "Den does not start as ${1:0:12}, so it goes back to ${previous:0:12}, with the same data"
+    home_commit="$previous"
+    trap - EXIT INT TERM HUP
+    start
+    exit 42
+  fi
+  write current "$1 $home_volume"
+  trap - EXIT INT TERM HUP
+}
+
 # can_go_back tells whether there is a backup to go back to, and Den still holds just
 # what it did when it changed, so that going back would hide nothing. The database must
 # run, and the server not.
@@ -647,7 +705,8 @@ up() {
     git merge-base --is-ancestor "$home_commit" "$commit" ||
       fail "${commit:0:12} does not follow ${home_commit:0:12}, which Den runs. To start Den as it is: scripts/den.sh up $home_commit. To go back: scripts/den.sh restore BACKUP"
     need_volume
-    replace "$commit"
+    # A Den that does not work now is nothing to go back to.
+    if keeps_data "$commit" && answers 2>/dev/null; then swap "$commit"; else replace "$commit"; fi
   else
     need_volume
     build "$home_commit"

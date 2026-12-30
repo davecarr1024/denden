@@ -173,7 +173,8 @@ newest 10 backups and the last one of each of the newest 14 days that have one. 
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
 copy the newest directory from `~/.local/share/denden/home/backups`.
 
-While an upgrade or its trial runs, Den's pages can be read and what you send comes back to
+An upgrade that changes no stored data leaves Den working while it is tried. During any other,
+Den's pages can be read and what you send comes back to
 you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 
 To move Den, set up the new server, copy a backup there, and run

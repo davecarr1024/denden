@@ -959,7 +959,12 @@ devices use from `public-name` in Den's data directory, and the server accepts i
 follows `main`, [deploying](hosting.md#deployments) its newest commit once that has passed
 `presubmit`.
 
-An upgrade first holds Den still: the workers stop, and the database is made
+A version that changes no migration and nothing of the database server, on a Den that answers, is tried on a copy
+while Den goes on as it was. The private workers then finish, and the new server takes over
+on the same data, so Den is away only while the server is replaced. If the new one does not
+start, the one before takes over again, which it can with the same data.
+
+Any other upgrade first holds Den still: the workers stop, and the database is made
 read-only, so that it refuses every write while the server goes on showing what it holds.
 What people send then comes back to them to send again, except a [Stop](#stopping-den), which
 is written all the same, and for which the upgrade gives up. The upgrade backs Den up, and
