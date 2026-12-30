@@ -652,8 +652,8 @@ only to read it.
   every 15 minutes, which uses none of the plan.
 - **Claude:** Claude Code says it beside an answer, so it is only as fresh as the
   last one. Denden does not ask for it in any other way, because no documented way
-  without asking a model was found. Version 2.1.358 said it against a made-up
-  server; that Anthropic says it to a token from `claude setup-token` is unproven.
+  without asking a model was found. Anthropic does say it to
+  a token from `claude setup-token`: since 29 December 2026 Den chooses writers by it.
 
 A plan that was never read is *not known*, and so is a window that has reset since
 it was read. Denden stops asking Claude only when the plan refuses, at 100%,
