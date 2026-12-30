@@ -72,6 +72,9 @@ type team struct {
 	question *decisionv1.ApproveRequest
 	// ordinary says that a rule may approve the change.
 	ordinary bool
+	// defects makes the review have a task of its own look for defects, in a repository
+	// that is not o/r.
+	defects string
 	// writers are the tasks that wrote it, if a model may approve it.
 	writers []string
 	// explain has a model explain a change before the owner is asked, unless it fails.
@@ -113,9 +116,11 @@ func text(p *changev1.Patch) string {
 
 func (s *team) implementations() []work.Implementation {
 	return append(develop.Implementations(),
-		work.Implement(develop.WriteChange, "fake", "1", func(context.Context, *work.Task, *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
+		work.Implement(develop.WriteChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
 			s.writes.Add(1)
-			return work.Return(patch("d1"))
+			first := patch("d1")
+			first.Request = in.Request
+			return work.Return(first)
 		}),
 		work.Implement(develop.FixChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.FixChangeRequest) (work.Result[*changev1.Patch], error) {
 			s.fixes.Add(1)
@@ -167,12 +172,18 @@ func (s *team) implementations() []work.Implementation {
 			}
 			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + in.Head.Repository.Commit[:2]})
 		}),
-		work.Implement(review.ReviewChange, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
+		work.Implement(review.ReviewChange, "fake", "1", func(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
 			s.reviews.Add(1)
+			if s.defects != "" {
+				return work.HandOff(work.Submit(ctx, t, "defects", review.FindDefects, &reviewv1.FindDefectsRequest{}))
+			}
 			if in.Change.Repository != "o/r" || strings.HasPrefix(in.Change.Head, "d") != (in.Change.Base == full("b0")) {
 				return work.Result[*reviewv1.Findings]{}, fmt.Errorf("a review of %v was asked for", in.Change)
 			}
 			return found(s.review, in.Change)
+		}),
+		work.Implement(review.FindDefects, "codex/a", "1", func(context.Context, *work.Task, *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {
+			return work.Return(&reviewv1.Findings{})
 		}),
 		work.Implement(review.Prepare, "fake", "1", func(_ context.Context, _ *work.Task, in *reviewv1.PrepareReviewRequest) (work.Result[*reviewv1.Material], error) {
 			return work.Return(&reviewv1.Material{Change: in.Change, Files: []*reviewv1.File{{Path: "docs/a.md"}}})
@@ -761,22 +772,45 @@ func check[In, Out proto.Message](t *testing.T, c contract.Contract[In, Out], in
 	return err
 }
 
-func TestOnlyAnOrdinaryChangeTakesAnyAvailableOpinion(t *testing.T) {
+// The project of Denden wants two reviews of different providers and needs one. Another
+// needs both, and waits for them.
+func TestASecondOpinionIsAskedForAsTheProjectSays(t *testing.T) {
 	t.Parallel()
-	for ordinary, want := range map[bool]string{true: review.AvailableOpinion.Name, false: review.SecondOpinion.Name} {
-		o := worktest.Simulated(t, time.Minute)
-		s := &team{good: "d1", ordinary: ordinary}
-		o.Worker("w", s.implementations()...).Start()
-		if _, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()})); err != nil {
-			t.Fatal(err)
-		}
-		if got := o.Task("change/next/second-opinion").Contract; got != want {
-			t.Errorf("ordinary: %t, and the second opinion is asked for as %s", ordinary, got)
-		}
-		asked := &reviewv1.ReviewChangeRequest{}
-		if err := o.Task("change/next/review").Input.UnmarshalTo(asked); err != nil || asked.Ordinary != ordinary {
-			t.Errorf("ordinary: %t, and the review is asked for %v (%v)", ordinary, asked, err)
-		}
+	byCodex := []*taskv1.Attempt{{Implementation: "codex/a"}}
+	for name, test := range map[string]struct {
+		repository  string
+		by          []*taskv1.Attempt
+		want, skips string
+	}{
+		"both needed":     {"davecarr1024/elsewhere", byCodex, review.SecondOpinion.Name, ""},
+		"one needed":      {"davecarr1024/denden", byCodex, review.AvailableOpinion.Name, ""},
+		"Codex was out":   {"davecarr1024/denden", append(byCodex, &taskv1.Attempt{Implementation: "claude-code/b", StandsInFor: "codex-plan"}), "", "one of two reviews, Codex was out"},
+		"Claude reviewed": {"davecarr1024/denden", []*taskv1.Attempt{{Implementation: "claude-code/b"}}, "", "one of two reviews, both would have been Claude's"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := worktest.Simulated(t, time.Minute)
+			o.Tasks.Alter(func(response any) {
+				if got, ok := response.(*taskv1.GetResponse); ok && got.Task.GetId() == "change/next/review/defects" && len(got.Task.Attempts) > 0 {
+					got.Task.Attempts = test.by
+				}
+			})
+			s := &team{good: "d1", defects: test.repository}
+			o.Worker("w", s.implementations()...).Start()
+			asked := request()
+			asked.Repository.Name = test.repository
+			got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: asked}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var contract string
+			if id := got.Reviewed.GetSecondOpinion(); id != "" {
+				contract = o.Task(id).Contract
+			}
+			if contract != test.want || got.Reviewed.GetSkipped() != test.skips {
+				t.Errorf("the second opinion is asked for as %q, and %q was skipped", contract, got.Reviewed.GetSkipped())
+			}
+		})
 	}
 }
 

@@ -423,7 +423,7 @@ func TestOnlyTheReviewsOfTheSameWorkCount(t *testing.T) {
 			"one-provider-twice":   {"round/next/review", "round/next/review"},
 		} {
 			in.Review, in.SecondOpinion = test.first, test.second
-			if got, err := landing(p, key, in); err != nil || strings.Join(got.Reasons, "; ") != unreviewed {
+			if got, err := landing(p, key, in); err != nil || !strings.HasPrefix(strings.Join(got.Reasons, "; "), unreviewed) {
 				t.Errorf("%s gave %v, %v", key, got, err)
 			}
 		}

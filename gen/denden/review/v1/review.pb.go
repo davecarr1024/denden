@@ -194,11 +194,8 @@ func (x *Change) GetHead() string {
 }
 
 type ReviewChangeRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Change *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
-	// Whoever asks has assessed that a rule may approve everything that the change
-	// does. Then the search for defects may be done by AvailableProjectDefects.
-	Ordinary      bool `protobuf:"varint,2,opt,name=ordinary,proto3" json:"ordinary,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -238,13 +235,6 @@ func (x *ReviewChangeRequest) GetChange() *Change {
 		return x.Change
 	}
 	return nil
-}
-
-func (x *ReviewChangeRequest) GetOrdinary() bool {
-	if x != nil {
-		return x.Ordinary
-	}
-	return false
 }
 
 type PrepareReviewRequest struct {
@@ -1056,10 +1046,9 @@ const file_denden_review_v1_review_proto_rawDesc = "" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x12\n" +
 	"\x04base\x18\x02 \x01(\tR\x04base\x12\x12\n" +
-	"\x04head\x18\x03 \x01(\tR\x04head\"c\n" +
+	"\x04head\x18\x03 \x01(\tR\x04head\"G\n" +
 	"\x13ReviewChangeRequest\x120\n" +
-	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\x12\x1a\n" +
-	"\bordinary\x18\x02 \x01(\bR\bordinary\"H\n" +
+	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\"H\n" +
 	"\x14PrepareReviewRequest\x120\n" +
 	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\"\x86\x02\n" +
 	"\bMaterial\x120\n" +
@@ -1124,7 +1113,7 @@ const file_denden_review_v1_review_proto_rawDesc = "" +
 	"\x0fVERDICT_UNKNOWN\x10\x032\xba\x06\n" +
 	"\rReviewService\x12]\n" +
 	"\fReviewChange\x12%.denden.review.v1.ReviewChangeRequest\x1a\x1a.denden.review.v1.Findings\"\n" +
-	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x02\x12`\n" +
+	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12`\n" +
 	"\rPrepareReview\x12&.denden.review.v1.PrepareReviewRequest\x1a\x1a.denden.review.v1.Material\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12Z\n" +
 	"\vFindDefects\x12$.denden.review.v1.FindDefectsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12j\n" +
 	"\x13FindSimplifications\x12,.denden.review.v1.FindSimplificationsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12^\n" +

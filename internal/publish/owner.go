@@ -221,7 +221,10 @@ func (p Publisher) briefOf(in *changev1.AskOwnerRequest, made commit, said *chan
 	section("Where it comes from", "Denden wrote it for a request.",
 		&decisionv1.Detail{Title: "What was asked for", Text: shown(in.Patch.Request.GetText())},
 		&decisionv1.Detail{Title: "What its writer says", Text: shown(in.Patch.Explanation)})
-	reviewers := slices.Compact([]string{first.provider, second.provider})
+	reviewers := []string{first.provider}
+	if counted(first, second) > 1 {
+		reviewers = append(reviewers, second.provider)
+	}
 	brief.Facts = append(brief.Facts,
 		&decisionv1.Fact{Label: "Tests", Value: "Passed"},
 		&decisionv1.Fact{Label: "Reviewed by", Value: strings.Join(reviewers, " and ")},
