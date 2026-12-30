@@ -18,7 +18,6 @@ import (
 	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/work"
-	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 // maxShown is the most bytes of a text that the owner's page shows. The rest is behind a
@@ -81,7 +80,7 @@ func aboutThatChange(in *changev1.AskOwnerRequest, out *changev1.Asked) error {
 
 func (p Publisher) askOwner(ctx context.Context, t *work.Task, in *changev1.AskOwnerRequest) (work.Result[*changev1.Asked], error) {
 	asking, err := p.question(ctx, t, in, p.stuck)
-	if asking.explain != nil && in.Approved != "" {
+	if err == nil && asking.explain != nil && in.Approved != "" {
 		var refusal string
 		land := &changev1.LandChangeRequest{Patch: in.Patch, Approved: in.Approved}
 		if refusal, err = p.disapproved(ctx, t, asking.owner, asking.permits, land); err == nil && refusal == "" {
@@ -145,11 +144,11 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	if in.Explained == "" {
 		return ask, nil
 	}
-	said, err := p.explanation(ctx, t, in.Explained, ask.explain)
+	said, by, err := p.explanation(ctx, t, in.Explained, ask.explain)
 	if err != nil || said == nil {
 		return ask, err
 	}
-	brief := p.briefOf(in, made, said, first, second)
+	brief := p.briefOf(in, made, said, by, first, second)
 	brief.Sections = append(brief.Sections, ask.permits)
 	ask.question = &decisionv1.ApproveRequest{
 		Brief:      brief,
@@ -161,19 +160,30 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	return ask, nil
 }
 
-// explanation looks up what a model said about exactly this change in this work, or nothing.
-func (p Publisher) explanation(ctx context.Context, t *work.Task, id string, asked *changev1.ExplainChangeRequest) (*changev1.Consequences, error) {
+// explanation looks up what a model said about exactly this change in this work, and whose
+// model that was, or nothing.
+func (p Publisher) explanation(ctx context.Context, t *work.Task, id string, asked *changev1.ExplainChangeRequest) (*changev1.Consequences, string, error) {
 	look, said := lookup{ctx: ctx, tasks: p.Tasks}, &changev1.Consequences{}
 	explained := look.succeeded(id, judge.ExplainChange.Name, asked)
 	if !strings.HasPrefix(id, task.Root(t.ID)+"/") || explained.GetContractVersion() != judge.ExplainChange.Version || !succeeded(explained, said) {
-		return nil, look.err
+		return nil, "", look.err
 	}
-	return said, nil
+	return said, provider(explained), nil
 }
 
 // signable reports whether the project lets a signed yes cover every file of a change.
 func signable(standards approval.Standards, made commit) bool {
-	return len(standards.Owner.Keys) > 0 && !slices.ContainsFunc(made.changes, func(c workspace.Changed) bool { return !standards.Signable(c.Path) })
+	return len(standards.Owner.Keys) > 0 && len(uncovered(standards, made)) == 0
+}
+
+// uncovered names the files of a change that no signed yes may cover.
+func uncovered(standards approval.Standards, made commit) (reasons []string) {
+	for _, c := range made.changes {
+		if !standards.Signable(c.Path) {
+			reasons = append(reasons, "no signed yes may cover "+c.Path)
+		}
+	}
+	return reasons
 }
 
 // stuck finds what keeps a commit from landing just now, whatever the owner says.
@@ -188,7 +198,7 @@ func (p Publisher) stuck(ctx context.Context, t *work.Task, made commit) ([]stri
 
 // briefOf tells the owner what a change means, in the words of a model that read it for them,
 // and what speaks for and against it. The code is behind a link.
-func (p Publisher) briefOf(in *changev1.AskOwnerRequest, made commit, said *changev1.Consequences, first, second opinion) *decisionv1.Brief {
+func (p Publisher) briefOf(in *changev1.AskOwnerRequest, made commit, said *changev1.Consequences, by string, first, second opinion) *decisionv1.Brief {
 	brief := &decisionv1.Brief{
 		Title:   title(in.Patch),
 		Summary: said.Changes,
@@ -228,6 +238,7 @@ func (p Publisher) briefOf(in *changev1.AskOwnerRequest, made commit, said *chan
 	brief.Facts = append(brief.Facts,
 		&decisionv1.Fact{Label: "Tests", Value: "Passed"},
 		&decisionv1.Fact{Label: "Reviewed by", Value: strings.Join(reviewers, " and ")},
+		&decisionv1.Fact{Label: "Explained by", Value: by},
 		&decisionv1.Fact{Label: "Small things found", Value: fmt.Sprint(len(found))},
 	)
 	link("The change on GitHub", fmt.Sprintf("/compare/%s...%s", made.source.Base, made.id))

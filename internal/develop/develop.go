@@ -375,7 +375,8 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 	}
 	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, ask))
 	if err == nil && asked.Unexplained != nil {
-		// The owner decides by what a change does, and somebody else than its writer says that.
+		// The owner decides by what a change does. A model says that in a question of its own,
+		// which can be the model that wrote it.
 		explained := work.Step(p, "explain", judge.ExplainChange, asked.Unexplained)
 		if _, err = work.Outcome(p, explained); err == nil {
 			ask = proto.CloneOf(ask)

@@ -103,8 +103,8 @@ func ExplainedBy(m model.Model, plan string) work.Implementation {
 }
 
 const explainingGuidance = `A person has to decide whether a change to a program may go live. They read what you write, on a
-phone, and not the code. So it has to be true, and complete in what matters. You did not write
-the change. Read the difference itself, and take what its writer says as a claim to compare.
+phone, and not the code. So it has to be true, and complete in what matters. Read the
+difference itself, and take what its writer says as a claim to compare.
 
 Write for somebody who knows what the program is for and not how it is built: short, plain
 sentences, no names of files, functions or types, and no praise. Each answer has at most three
