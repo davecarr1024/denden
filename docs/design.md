@@ -537,8 +537,8 @@ does not, which then does nothing. `den.sh` never runs two versions at once.
 The owner can stop Den from its **Stop** page, such as on a phone, and start it again
 there. While it is stopped:
 
-- No server hands out work, so no attempt starts, nothing new is spent, and nothing
-  lands. A claim reads this in its own transaction, so a stop and a claim at the same
+- No server hands out work, so no attempt starts, nothing new is spent, and no landing
+  starts. A claim reads this in its own transaction, so a stop and a claim at the same
   moment cannot both win.
 - A landing that was claimed before the stop asks again just before it moves `main`,
   and waits for a start. One that is already past that question finishes.

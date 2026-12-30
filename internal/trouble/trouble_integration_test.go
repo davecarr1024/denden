@@ -104,8 +104,10 @@ func TestACaseIsNamedOnceWhileItLasts(t *testing.T) {
 	if names := look(0, "ask-a"); len(names) != 1 {
 		t.Fatal(names)
 	}
-	// Once it has been gone for long, it is forgotten.
+	// Once it has been gone for long, it is forgotten, by the look after the one
+	// that missed it.
 	look(-time.Hour)
+	look(-time.Hour - time.Minute)
 	var kept int
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM troubles").Scan(&kept); err != nil || kept != 0 {
 		t.Fatal(kept, err)
@@ -169,14 +171,14 @@ func TestFailuresAreReported(t *testing.T) {
 		return trouble.New(dbtest.Breaking(t, pool, text), tasks, running, log)
 	}
 	for name, s := range map[string]*trouble.Service{
-		"stop":    trouble.New(pool, &lister{}, func(context.Context) (bool, error) { return false, broken }, log),
-		"list":    trouble.New(pool, &lister{err: broken}, running, log),
-		"history": trouble.New(pool, &lister{tasks: []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}, historys: broken}, running, log),
-		"first":   breaking("FROM trouble_looks", &lister{}),
-		"wait":    breaking("INSERT INTO trouble_waits", &lister{tasks: ready}),
+		"stop":  trouble.New(pool, &lister{}, func(context.Context) (bool, error) { return false, broken }, log),
+		"list":  trouble.New(pool, &lister{err: broken}, running, log),
+		"first": breaking("FROM trouble_looks", &lister{}),
+		"wait":  breaking("INSERT INTO trouble_waits", &lister{tasks: ready}),
 		"keep": breaking("INSERT INTO troubles", &lister{tasks: []*taskv1.Task{{Id: "ask-2", State: taskv1.State_STATE_FAILED}},
 			history: []*taskv1.Transition{{Task: "ask-2", At: timestamppb.Now()}}}),
 		"forget": breaking("DELETE FROM troubles", &lister{}),
+		"waits":  breaking("DELETE FROM trouble_waits", &lister{}),
 		"time":   breaking("INSERT INTO trouble_looks", &lister{}),
 	} {
 		if err := s.Look(t.Context()); err == nil {
@@ -187,6 +189,46 @@ func TestFailuresAreReported(t *testing.T) {
 		if _, err := breaking(text, &lister{}).Report(t.Context()); err == nil {
 			t.Errorf("%s: no error", text)
 		}
+	}
+}
+
+func TestAnUnreadableHistoryStopsNothingElse(t *testing.T) {
+	pool := dbtest.New(t)
+	tasks := &lister{at: time.Now(), historys: errors.New("broken"),
+		tasks: []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}}
+	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	if err := s.Look(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := report(t, s); got.Stale || len(got.Cases) != 0 {
+		t.Fatal(got)
+	}
+}
+
+func TestACaseThatWasGoneForLongIsNamedAnew(t *testing.T) {
+	pool := dbtest.New(t)
+	now := time.Now()
+	failed := []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}
+	tasks := &lister{history: []*taskv1.Transition{{Task: "ask-1", At: timestamppb.New(now)}}}
+	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	var names []string
+	// Seen, then missed by a look, and found again after just over half an hour.
+	for _, look := range []struct {
+		after time.Duration
+		found []*taskv1.Task
+	}{{0, nil}, {time.Minute, failed}, {30 * time.Minute, nil}, {32 * time.Minute, failed}} {
+		tasks.at, tasks.tasks = now.Add(look.after), look.found
+		if err := s.Look(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		told, err := s.ToTell(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, told...)
+	}
+	if len(names) != 2 || names[0] == names[1] {
+		t.Fatal(names)
 	}
 }
 

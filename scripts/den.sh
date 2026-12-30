@@ -247,13 +247,15 @@ start_database() { quietly "$1" up --detach --no-build --wait postgres; }
 
 sql() { "$1" exec --no-TTY postgres psql --username denden --dbname denden --quiet --no-align --tuples-only --set ON_ERROR_STOP=1; }
 
-# The columns of each table, except the schema version, which an upgrade changes,
-# and the tables of what is wrong. A server writes those by itself, also on the copy
-# that it is tried on, and they hold only what a look can find again.
+# The columns of each table, except the schema version, which an upgrade changes.
 columns="SELECT table_name, string_agg(quote_ident(column_name), ', ' ORDER BY ordinal_position) AS columns
   FROM information_schema.tables JOIN information_schema.columns USING (table_schema, table_name)
-  WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name NOT IN ('schema_version', 'troubles', 'trouble_waits', 'trouble_looks')
-  GROUP BY table_name"
+  WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name <> 'schema_version' GROUP BY table_name"
+
+# The same without the tables of what is wrong, for telling whether Den has changed
+# since an upgrade. A server writes those by itself, also on the copy that it is
+# tried on, and they hold only what a look can find again.
+kept="SELECT * FROM ($columns) AS all_tables WHERE table_name NOT IN ('troubles', 'trouble_waits', 'trouble_looks')"
 
 # summarize SELECT prints the commands for psql that sum up the given columns of the
 # given tables. A migration may add columns and tables, and nothing else. One that
@@ -268,8 +270,13 @@ END
 # same_contents home|copy BACKUP [SELECT] tells whether the one holds what the backup says, and
 # nothing else, unless it is asked for certain columns only.
 same_contents() {
-  local got
-  got="$(summarize "${3:-$columns}" | sql "$1")" || return 1
+  local got wanted="${3:-}"
+  if [ -z "$wanted" ]; then
+    # A backup that was made while these were left out does not list them.
+    wanted="$columns"
+    grep -q '^troubles|' "$2/contents" || wanted="$kept"
+  fi
+  got="$(summarize "$wanted" | sql "$1")" || return 1
   if [ "$got" != "$(cat "$2/contents")" ]; then
     if [ "$1" = home ]; then
       say "Den differs from the backup"
@@ -341,7 +348,7 @@ prepare() {
   uses_volume || { say "this version keeps its data outside Den's volume"; return 1; }
   copy run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
   if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
-  prepared="$(summarize "$columns" | sql copy)" && [ -n "$prepared" ] || return 1
+  prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
   quietly copy up --detach --no-build --wait server || { say "the server does not start"; return 1; }
   quietly copy down --volumes
 }
@@ -482,7 +489,7 @@ replace() {
 can_go_back() {
   local got
   [ -e "$dir/back" ] && [ -e "$dir/after" ] && [ -e "$(cat "$dir/back")/database" ] || return 1
-  got="$(summarize "$columns" | sql home)" && [ "$got" = "$(cat "$dir/after")" ]
+  got="$(summarize "$kept" | sql home)" && [ "$got" = "$(cat "$dir/after")" ]
 }
 
 # start starts Den and its workers, and does what an upgrade leaves for the end.
