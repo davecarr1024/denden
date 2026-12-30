@@ -744,7 +744,7 @@ import json, sys
 status = json.load(sys.stdin)
 print(status["User"][str(status["Self"]["UserID"])]["LoginName"])' 2>/dev/null)" && are_people "$owner" ||
     { say "Tailscale does not say whose machine this is. $names"; return 1; }
-  write people "$owner"
+  write people "$owner" || { say "cannot keep who may act on Den's pages"; return 1; }
   people="$owner"
 }
 

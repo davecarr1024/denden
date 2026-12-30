@@ -24,6 +24,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
@@ -62,7 +63,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}}
+	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*reviewv1.HelpRecords{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -107,6 +108,7 @@ type pages struct {
 	instance string
 	log      *slog.Logger
 	roadmap  *goalCache
+	help     *helpCache
 }
 
 // page is what a template shows.

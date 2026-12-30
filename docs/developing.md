@@ -35,11 +35,11 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
-A first head that fails the check is brought up too, if `main` has moved, and checked again
-before a fixer is asked. A request that waited for quota keeps its old base, on which the
-check can fail for a reason that no repair fixes, such as a contract that `main` published
-meanwhile. This is one of the two times. If `main` has not moved or the patch does not fit
-onto it, the head is repaired if another round remains. A failed head has nothing to fall
+A head that fails the check in any round is brought up if `main` has moved and an update
+remains. Even a repair can fail because `main` published a contract while its check ran.
+The new head is checked in the same round before a fixer is asked. This uses one of the
+two updates. If neither remains, `main` has not moved, or the patch does not fit, the
+usual repair and stopping rules apply. A failed head has nothing to fall
 back on, so if the new one ends without a value, so does the change.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
@@ -124,10 +124,10 @@ the test harness, the writer fails the request before it asks a model, and says 
 and why.
 
 **Not yet:** the reasons for not following a finding, and the obstacle and follow-up that a
-blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason. So does a review.
-Once nothing at all is left of the cap for good, it fails as *budget exhausted*.
-A head that passed waits with them, and cancelling the request gives it up; cancelling only
-the round or the review that waits has it opened.
+blocked fixer names, are lost if the fixer changed nothing at all. A round that what is left of the cap does not cover is still started, and waits, *held by budget*, instead of ending with that reason at once. So does a review.
+It fails as *budget exhausted* [once the cap can no longer pay for it](design.md#tasks-execution-rules).
+A head that passed waits until then, and goes on to its pull request. Cancelling the request
+meanwhile gives it up; cancelling only the round or the review that waits has it opened.
 
 ## Looking At A Page
 
@@ -162,3 +162,16 @@ use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+## Pictures Of The Pages
+
+`TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,
+waiting for me, and in trouble, on a phone and on a large screen. It runs only if `DENDEN_TEST_PICTURES`
+names a folder that exists by its full path, and puts the pictures there, as in
+
+```sh
+mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
+```
+
+All that they show is made up. Never take such a picture of the real Den, because
+[whoever looks at them](design-reviews.md#looking-at-pages) finds them in a public place.

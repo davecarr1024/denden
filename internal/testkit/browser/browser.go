@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
 	"github.com/chromedp/chromedp/remote"
@@ -131,6 +132,19 @@ func (b *Tab) describe(expression string) string {
 func (b *Tab) Resize(width, height int64) {
 	b.t.Helper()
 	run(b, chromedp.EmulateViewport(width, height))
+}
+
+// Picture returns what the window shows now, as a WebP file, which is small.
+func (b *Tab) Picture() []byte {
+	b.t.Helper()
+	quality := int64(90)
+	shown, err := chromedp.Call(b.ctx, page.CaptureScreenshot, page.CaptureScreenshotParams{
+		Format: page.CaptureScreenshotFormatWebp, Quality: &quality,
+	})
+	if err != nil {
+		b.t.Fatalf("take a picture: %v", err)
+	}
+	return shown.Data
 }
 
 // Follow clicks what leads to another page, and waits until that has loaded.

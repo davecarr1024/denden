@@ -70,11 +70,17 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			}
 			command = claim
 		}
+		var started time.Time
+		if _, ok := command.(task.GiveUp); ok {
+			if started, err = lastStart(ctx, tx); err != nil {
+				return err
+			}
+		}
 
 		var viewErr, spendErr error
 		var transitions []*taskv1.Transition
 		transitions, refusal = task.Apply(tree, command, task.Env{
-			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget,
+			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget, DatePrices: true, Started: started,
 			SpentElsewhere: func(since time.Time) int64 {
 				own := task.CommittedSince(tree.Tasks(), since)
 				if claim, ok := command.(task.Claim); ok && seen != nil && seen.since.Equal(since) &&

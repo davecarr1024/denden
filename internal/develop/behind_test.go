@@ -19,10 +19,15 @@ func TestAFailedFirstHeadIsBroughtUpBeforeItIsRepaired(t *testing.T) {
 		head, base    string
 		rounds, fixes int32
 	}{
-		"behind main it is checked again":    {&team{good: "c1", newer: moving("c1")}, "c1", full("b1"), 1, 0},
-		"still failing it is repaired first": {&team{good: "c2", newer: moving("c1", "c2")}, "c2", full("b2"), 2, 1},
-		"not behind it is repaired":          {&team{good: "d2"}, "d2", full("b0"), 2, 1},
-		"and so if it does not fit on main":  {&team{good: "d2", newer: conflict}, "d2", full("b0"), 2, 1},
+		"behind main it is checked again":        {&team{good: "c1", newer: moving("c1")}, "c1", full("b1"), 1, 0},
+		"still failing it is repaired first":     {&team{good: "c2", newer: moving("c1", "", "c2")}, "c2", full("b3"), 2, 1},
+		"main moves during a repair check":       {&team{good: "c2", newer: moving("", "c1", "c2")}, "c2", full("b3"), 2, 1},
+		"a current repair goes to the fixer":     {&team{good: "d3"}, "d3", full("b0"), 3, 2},
+		"a conflicting repair goes to the fixer": {&team{good: "d3", newer: conflict}, "d3", full("b0"), 3, 2},
+		// After two failed updates the next move is seen only when publishing the next repair.
+		"failed updates stop at the limit":  {&team{good: "c3", newer: moving("", "", "c1", "c2", "c3")}, "c3", full("b5"), 3, 2},
+		"not behind it is repaired":         {&team{good: "d2"}, "d2", full("b0"), 2, 1},
+		"and so if it does not fit on main": {&team{good: "d2", newer: conflict}, "d2", full("b0"), 2, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			simulate(t, func(t *testing.T, o *worktest.Office) {
@@ -45,19 +50,19 @@ func TestAFailedFirstHeadIsBroughtUpBeforeItIsRepaired(t *testing.T) {
 	}
 }
 
-// The look at main for the failed first head comes before those of the repairs,
-// so both counted updates still follow the last round, as deep as a tree gets.
+// Main stays put through the failed checks and repairs. Both counted updates
+// follow the sixth round, as deep as a tree gets.
 func TestTheMostRoundsAndBothUpdatesFitInATree(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
-		s := &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "", "c1", "c2")}
+		s := &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "", "", "", "", "", "c1", "c2")}
 		o.Worker("w", s.implementations()...).Start()
 		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 6}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		head := got.GetPullRequest().GetHead()
-		if head.GetRepository().GetCommit() != full("c2") || head.GetBase() != full("b8") || got.Rounds != 6 {
-			t.Errorf("it ended with %v, want c2 on b8 after 6 rounds", got)
+		if head.GetRepository().GetCommit() != full("c2") || head.GetBase() != full("bc") || got.Rounds != 6 {
+			t.Errorf("it ended with %v, want c2 on bc after 6 rounds", got)
 		}
 		if s.writes.Load() != 1 || s.fixes.Load() != 5 {
 			t.Errorf("there were %d writes and %d fixes, want 1 and 5", s.writes.Load(), s.fixes.Load())

@@ -43,6 +43,14 @@ UTC. How it works is in the document that it links to.
 | Subsystems become services with clear interfaces and boundaries, so that each can be tested, copied, and changed alone, and Denden can change a feature by adding or removing an implementation. | 2026-12-30 |
 | Not all data of the running system may depend on one central store of Knowledge, because that is a risk to all of it. | 2026-12-30 |
 | An invariant is configuration of the project, and not Knowledge. That tasks read or change something does not make it Knowledge, which is more like the results of research. Tasks read and write what a project holds, and policies guard it. This replaces the wish to move all configuration into Knowledge. [How](v2.md#who-owns-what) | 2026-12-30 |
+| The goals for a service are about what its users care about: can they complete what they want to do? An alert comes when Den falls short of that over time, and at once when it is down in a way that matters. | 2026-12-30 |
+| The goal of being bootstrapped leads. What gives me an accurate picture of the work, or helps me decide, brings it closer, because my guidance depends on it. An idea that does neither, and is only nice to look at, goes to the ideas and is not started. The board of the way there comes beside the first steps of the world. | 2026-12-30 |
+| The page that says how Denden is doing answers, in this order: how close it is to being bootstrapped, what is happening now, the next goals and why, what was used, and what is left of the plans and of the budget. | 2026-12-30 |
+| How much of each plan is used, in percent, and when it resets may be public, so that work can be planned around the limits. Amounts, accounts and names of subscriptions may not. | 2026-12-30 |
+| How well Den works and how far the move of development onto Denden has come are two goals with their own meaning. Both read one record of each request: what came of it, and who helped. They are never one number, or a session's rescue would make Denden look healthier than it is. [How](v2.md#two-goals-from-one-record) | 2026-12-30 |
+| I am warned when a plan is on its way to run out before it resets. | 2026-12-30 |
+| Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is under way, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
+| Den is never restarted by the clock. A restart needs a reason. | 2026-12-30 |
 | Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
 | Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
 | Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
@@ -61,6 +69,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Denden looks after its own deployment on three levels: alone if users notice nothing; with a person's approval if production is affected; and by proposing a step that a person takes, for the ways in and out, basic operations, and security. [How](v2.md#looking-after-its-own-deployment) | 2026-12-30 |
 | What it takes to tell people, programs and development sessions apart is built properly and is part of the plan: a list of who may act in Den with a role that only reads, the access rules of my private network as a reviewed file, and an identity on GitHub for sessions, if it makes sense. I take each step on my own accounts myself, and nothing is created there before. [The order](roadmap.md#the-order) | 2026-12-30 |
 | Roles and security are handled with discipline, also while I am the only one on Den's private network. | 2026-12-30 |
 | I use the box for my requests, and the sessions watch over what runs. | 2026-12-30 |
@@ -105,6 +114,9 @@ UTC. How it works is in the document that it links to.
 | The page that says how Denden is doing becomes the board of its way to being [bootstrapped](roadmap.md#days-without-a-session): what has been done, and a graph of how much of its work needs no session, growing, and measured all the time by the running system. | 2026-12-30 |
 | That measure is strict: a change counts as helped if a development agent intervened or guided it in any way. My own part does not count as help, and is shown beside it, because one may shift to the other over time. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
+| A notification says in a few words what is needed, beginning with what I am to do, and they may be read on my locked phone. Nothing else of the question goes along. | 2026-12-30 |
+| How much of each model plan is used may be public, in the answer to `/denden status`: the provider, the window, the percentage, the percentage at which Denden stops, when it resets, and how old the reading is. Nothing else of a plan, and no amount of money. | 2026-12-30 |
+| A tap on a notification goes to its page in a page of Den that is open, and opens a new one only if there is none. | 2026-12-30 |
 | A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A question that I do not answer expires after a while, and that is never a yes. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
@@ -130,11 +142,14 @@ Taken for now, until I say otherwise:
 - On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
   this project well: a brief has to be enough for somebody who does not.
 - In the world, cells that are being worked on breathe, and quiet ones stand still and are a bit dimmer.
-  This is the working design, and I judge it once I can see it.
+- In the world, a faint tint and the posture of a cell show its kind of work, such as writing or reviewing.
+  Both are the working design, and I judge them once I can see them.
 - If two ways are equally good, the better one is that which does not assume that every project is
   code, or that Denden has one user.
 - At night Den recovers alone, or else stops safely without loss, and tells me in the morning.
-- Being on Den's private network is not enough to act there.
+- What people want to do in Den is to ask, get it done, decide, see what goes on, and stop it. How each is
+  measured is open. Open too: an ordinary release goes out alone while people can
+  still do what they came for, and needs approval only if too much has gone wrong lately.
 - Knowledge in small pieces, and as a service of its own, stays last in the order, unless a review
   finds a broken rule that nobody had noticed.
 

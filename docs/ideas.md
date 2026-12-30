@@ -82,6 +82,9 @@ and two later concept texts, which the history of this directory keeps.
   embeddings; self-hosted and shared, with batching and scaling to zero.
 - **Scaling** workers and models separately, and Kubernetes or another way to use
   several machines.
+- **A deployment described in files:** first Terraform for the machine and what is around it, and
+  Kubernetes once there is more than one machine. Then administration is indirect: a change of a file is
+  proposed, reviewed, and applied like any other, and one can go back.
 
 ## Knowledge
 
@@ -89,6 +92,8 @@ and two later concept texts, which the history of this directory keeps.
   examples, searched before a request is split.
 - **Knowledge of every kind:** projects, designs, decisions, preferences, documents,
   research, people, and results, linked.
+- **Vague notifications** as a setting of a project whose content is private: they then say only that something
+  waits.
 - **Settings in levels,** from organization to task. Defaults can be replaced, and
   requirements cannot be weakened.
 - **Selecting knowledge** by expressions over links, versions, relevance, freshness,
@@ -135,6 +140,14 @@ and two later concept texts, which the history of this directory keeps.
 A measurement can start a request, much as a rule for an alert calls a person. It is one more kind
 of event for the desk that starts work, and needs no desk of its own.
 
+**One part starts work without being asked, and three things use it:** an alert, a measurement, and a
+[review that is due](design-reviews.md#what-denden-needs-to-do-this-itself) after so many landed changes. Each is a
+rule with a condition over what is recorded. The part looks at the rules at intervals, and for one that is
+met it submits the request of that rule, with a key made of the rule and of what met it. So a restart, or a
+second look, starts nothing twice. It decides nothing else: what to do is in the request, and
+whether there is room is for the scheduler. The first rule to use it brings it along. It is
+built once, and not for each of the three.
+
 - **A rule** names a measurement, a threshold, how long it has to hold, and the request that it
   opens. Rules are state of the project, so they change as its
   [other rules](v2.md#who-owns-what) do.
@@ -147,6 +160,11 @@ of event for the desk that starts work, and needs no desk of its own.
 - **Retrospectives write the rules.** Each proposes one for a problem that could have been seen
   earlier. The rule is first tried on past records, to see that it would have fired, and how
   often wrongly.
+- **One loop for every signal:** notice it, act if a safe answer is known, check whether that helped, and
+  tell a person if it did not, with what was tried, and always where I asked for a warning, such as for the plans. Quick signals go to the scheduler: a plan that
+  runs low changes the choice for the next task. Patterns go to the planner, which may start work. There
+  is one attempt at a time for each kind of signal, with a small budget, and it never loosens its own
+  limits. The same signal coming back goes to a person.
 - **It has to help.** The request names the number that it should move, and that is measured after
   the release. A rule whose requests do not help is reported, and not repeated.
 - **What Denden records already comes first.** A server for metrics needs a reason of its own.

@@ -114,25 +114,29 @@ name a task, as in `/world?id=…`.
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
   The map arranges itself for the room that it has, and fits it without any zoom.
-  **Looking closer** is by touch, and has no buttons. Two fingers zoom around the point between
-  them, as does a wheel with Ctrl or a trackpad's pinch, from the whole map to a size at which
-  one task fills much of it. While the whole map shows, one finger scrolls as on any page; a
-  closer map it moves, as a mouse that drags does, never past its edge. A tap on a request, or
-  its name, goes to it, so that it fills the map and names all its tasks, also those of a
-  crowded map; a request that fills the map already is brought to its middle and not made
-  larger. A tap on a task or a
-  line does what it always does, and a tap on empty space or Escape goes back to the whole map.
-  By keyboard, Enter on the name of a request goes to it. The map glides there, or with less
-  motion is there at once. The browser's own magnification works everywhere outside the map,
-  and by its menu or keys also on it.
+  **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
+  and the wheel over the map zooms towards the pointer, from the whole map to a size at which
+  one task fills much of it. At the whole map, turning the wheel to zoom out scrolls the page.
+  While the whole map shows, one finger scrolls as on any page; a closer map it moves, as a
+  mouse that drags the background does, as far as what is drawn reaches, and the pointer shows
+  that it can. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
+  that it fills the map and names all its tasks, also those of a crowded map; a request that
+  fills the map already is brought to its middle and not made larger. A zoom or a drag goes to
+  no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
+  space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
+  whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
+  with less motion is there at once. The browser's own magnification works everywhere outside
+  the map, and by its menu or keys also on it.
   While the map is closer, its motion goes on, and what is drawn keeps its place and size.
-  A task that arrives takes a free place in its request, and a new request stands below the
-  others, so that a request that grows may reach over its neighbour until the map is whole
-  again. The map goes back to the whole when the request that is looked at ends or leaves,
-  when the window's width changes, when the room grows past what the closer map covers, as
-  it can when the inspector is closed, and after 30 seconds without a touch, a key or a pointer,
-  unless the inspector is open. Where the inspector lies over the map, it is open until it is
-  closed. Where it stands below, it is open once something is selected in the closer map.
+  A task that arrives takes a free place in its request, and a new request takes free room,
+  also what an ended one has left, or else stands below the others. A request that grows may
+  reach over its neighbour until the map is whole again, and past any side of the map, which
+  can be dragged that far. The map goes back to the whole when the request that was gone to
+  ends or leaves, when the window's width changes, when the room grows past what the closer
+  map covers, as it can when the inspector is closed, and after 2 minutes without a touch, a
+  key, a move of the pointer over the page or a turn of the wheel, unless something is selected
+  in the inspector. That is what the reader selected, until it leaves the map or the inspector
+  that lies over the map is closed; what the map selects by itself does not count.
   Each request is a round cluster, in which a task stands
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
@@ -307,10 +311,32 @@ task chose. Den's history of the task stays the record of what happened.
 ## How Are We Doing?
 
 The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
-asks whether Denden can develop itself without a session. The answer is *Not measured yet*:
-Denden records no evidence that is tied to a sign of the roadmap, and the page infers no pass
-from releases or ended requests.
+asks whether Denden can develop itself without a session: with its owner, and without a
+development agent. First it shows what the [record of who helped](#who-helped) says, and below
+that the goal as the roadmap words it. No sign of the roadmap is marked as met, and each
+still reads *Not measured yet*.
 
+- **The measure** is strict. A landed change needed no development agent only if the record
+  shows that Denden wrote every commit and landed it, and that a person worded the request.
+  A step of a proposal is worded by Denden, and then whoever asked for the proposal counts too.
+  Unknown counts as help by an agent, also what the record leaves out. Who answered a
+  proposal does not count.
+- **Numbers.** Of the changes that landed in the last 7 days, how many needed none, with the
+  share, and how many of the others count so only because something is unknown. What held
+  those back (the wording, a commit or the landing) has each of its pull requests behind it.
+  A change can count in several. Beside them are the requests that a person worded, and the
+  proposals that a person answered where the record says so.
+- **Days without an agent's help on a landed change:** the whole days between the last change that did not meet the strict measure and the latest recorded landing, and the longest such interval since the first recorded landing. Time after the latest landing is unknown, not evidence of inactivity.
+  This is not the roadmap's stretch of seven days with five releases, which also ends when an
+  agent helps a request that never lands. Releases are not counted here.
+- **By day,** for at most 28 days and none before the record's first change, a bar shows the
+  changes without an agent filled and the others outlined, with the numbers in words. It needs
+  no script. The window includes today in UTC, but the bars stop at the latest recorded landing.
+- **The record** is read from Knowledge only, at most 100 versions that are new to the server
+  for each page, within a second. Versions that were read are kept in memory. While older ones
+  are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
+  record reaches and when it was last brought up to date. Without a record, or if one of the
+  versions to be read cannot be, it says so, and the rest of the page is still shown.
 - **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
   project documents, and the page names the source revision and the version. The page keeps
   no list of goals of its own, calls no model, and fetches nothing from outside Den.
@@ -328,8 +354,8 @@ from releases or ended requests.
 
 ### Who Helped
 
-Denden records who helped with each change on `main`, to later show how much of its work it
-does without a development agent. No page shows the record yet. The publisher looks every
+Denden records who helped with each change on `main`, to show how much of its work it
+does without a development agent, [at the top of *Changes*](#how-are-we-doing). The publisher looks every
 15 minutes and, if `main` has moved, asks for a `RecordHelp` task.
 
 - **The record.** `project/davecarr1024/denden/help` in Knowledge. Each version holds what one
@@ -393,6 +419,13 @@ Chrome on Android, and Den under its public name over `https`, with
 The list and the answers need neither alerts nor JavaScript, except a yes that needs your
 passkey: that needs JavaScript.
 
+- **Tap a decision or trouble alert.** Den brings its page forward if it is open. Otherwise
+  it uses the Den window you used last; Back returns to the page you left. If there is no
+  window, or the page cannot leave safely, or a visible one does not answer within a second,
+  a new one opens. A sleeping window wakes first. If it cannot keep your text, it stays put
+  and shows a link to open the notification separately. If the alert stays after the tap,
+  Den could not tell that the page received it: tap it again. A tap never sends what you
+  typed.
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
   *Alerts are on for this device*.
 - **Test.** While alerts are on, tap *Send test alert*, then look at the phone for *Den test
@@ -443,4 +476,5 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
 each case with a link to a task that shows it. If Denden could not look lately, it says
 since when. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
-for each case [that you can act on](design.md#noticing-trouble), and a tap leads to this page.
+for each case [that you can act on](design.md#noticing-trouble). It is the alert of the case's
+card under **For you**, where you answer it. Press **Give me a card** on a case that has none.

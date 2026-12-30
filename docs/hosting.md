@@ -59,6 +59,23 @@ denden/scripts/den.sh people ann@example.com,bob@github
 
 Without names it prints who may.
 
+**The rules of the network** are in [tailnet-policy.hujson](../scripts/tailnet-policy.hujson):
+your devices reach everything, and nothing else is allowed. No program applies them, so
+neither Den's server nor GitHub holds a key to your network. To use them:
+
+1. In Tailscale's admin console, check under **Users** that you are the Owner. Copy what is
+   under **Access controls** into a file of your own, because that is the way back.
+2. Paste the rules over it and save. If Tailscale refuses them, nothing has changed. Saving
+   can end an open SSH session, so do it while none matters.
+3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
+   your copy back. The console does not run in your network, so it stays within reach.
+
+Somebody else who is to use Den needs a rule here that lets their devices reach it, beside
+their name in `scripts/den.sh people`.
+
+Until Den's machine carries the tag `tag:den`, it counts as one of your own devices, and the
+rules let it reach the others.
+
 ## Let Den Write Changes
 
 Den can write changes to code with your Claude plan, which bills nothing extra. In a

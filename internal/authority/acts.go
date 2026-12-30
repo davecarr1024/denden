@@ -72,6 +72,7 @@ var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.F
 <title>Who did what · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
 <script src="/static/page.js" defer></script>
+<script src="/static/follow-alert.js" defer></script>
 </head>
 <body>
 <header><a class="name" href="/" aria-label="Denden world">{{template "logo"}} denden</a>{{template "tabs" ""}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
