@@ -8,7 +8,6 @@ const interval = 2000;
 const patience = 5000;
 const main = document.querySelector("main");
 let shown = main.innerHTML;
-let title = document.title;
 // When the facts on the page were asked for. performance.timeOrigin would be wrong
 // after the computer slept.
 let current = Date.now() - performance.now();
@@ -22,7 +21,6 @@ function old(is) {
   dark = is;
   document.body.classList.toggle("old", is);
   if (is) document.dispatchEvent(new Event("stale"));
-  document.title = is ? `old: ${title}` : title;
   document.getElementById("old").textContent = is ? "These facts are old." : "";
 }
 
@@ -179,7 +177,7 @@ function display(next, asked, confirmed = false, stale = false) {
       replace(html);
       restore();
     }
-    document.title = title = next.title;
+    document.title = next.title;
     document.getElementById("read").innerHTML = read;
     localize();
     current = asked;

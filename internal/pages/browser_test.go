@@ -276,7 +276,7 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 	tab := browser.Open(t, s.URL)
 	tab.Wait(has("ask", "asks", "waits for you"))
 	browser.Eval[any](tab, `Object.defineProperty(document, "hidden", { get: () => window.away }); window.away = true; document.dispatchEvent(new Event("visibilitychange"))`)
-	tab.Wait(dark + ` && document.title === "old: (1) Denden"`)
+	tab.Wait(dark + ` && document.title === "(1) Denden"`)
 
 	s.sayYes()
 	// Meanwhile the clock of the computer was set back.
@@ -284,6 +284,30 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 	browser.Eval[any](tab, `window.away = false; document.dispatchEvent(new Event("visibilitychange"))`)
 
 	tab.Wait(has("ask", "succeeded", "succeeded") + ` && !document.body.classList.contains("old")`)
+}
+
+func TestAPageThatIsHiddenAndShownAgainKeepsItsTitle(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "ask", tt.Review("draft"))
+	tab := browser.Open(t, s.URL)
+	tab.Wait(has("ask", "asks", "waits for you"))
+	// Every title that the page takes from here on is kept.
+	browser.Eval[any](tab, `(() => {
+		window.titles = [];
+		new MutationObserver(() => window.titles.push(document.title)).observe(document.head, { childList: true, characterData: true, subtree: true });
+		Object.defineProperty(document, "hidden", { get: () => window.away });
+		window.away = true;
+		document.dispatchEvent(new Event("visibilitychange"));
+	})()`)
+	tab.Wait(dark + ` && document.title === "(1) Denden"`)
+
+	browser.Eval[any](tab, `window.away = false; document.dispatchEvent(new Event("visibilitychange"))`)
+
+	tab.Wait(`!document.body.classList.contains("old") && document.getElementById("old").innerText === ""`)
+	if browser.Eval[bool](tab, `window.titles.some((title) => title !== "(1) Denden")`) {
+		t.Errorf("the titles were %q, want only the plain one", browser.Eval[string](tab, `window.titles.join(", ")`))
+	}
 }
 
 func TestAPageGoesDarkWhenTheComputerSlept(t *testing.T) {
@@ -302,7 +326,7 @@ func TestAPageThatArrivedLateIsDark(t *testing.T) {
 	s.slow.Store(true)
 	tab := browser.Open(t, s.URL)
 	arrived := time.Now()
-	tab.Wait(dark + ` && document.title === "old: Denden"`)
+	tab.Wait(dark + ` && document.title === "Denden"`)
 	// Without looking at its age, it goes dark when its first refresh fails.
 	if waited := time.Since(arrived); waited > 5*time.Second {
 		t.Errorf("the page was lit for another %v", waited)
