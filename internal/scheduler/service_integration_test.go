@@ -843,3 +843,20 @@ func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing
 		t.Errorf("handed off parent cannot replay its finished child: %v", err)
 	}
 }
+
+func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	request := tt.Study("rail").Cap(100)
+	left.submit("job", request)
+	first := left.claim("job", costing(study, 100))
+	if err := left.tryReportUsage(first, 100); err != nil {
+		t.Fatal(err)
+	}
+	left.finish(first, postpone(time.Millisecond))
+	time.Sleep(10 * time.Millisecond)
+	if claimed, err := left.tryClaim("worker", costing(study, 1)); err != nil || claimed.Task != nil {
+		t.Fatalf("claim = %v, %v; want no work", claimed, err)
+	}
+	left.expectState("job", tt.Failed)
+}

@@ -786,3 +786,43 @@ func TestWhenAnOwnerGivesUpItsExpiredChildIsNotRetried(t *testing.T) {
 	s.ExpectAttempts("job/child", tt.AttemptCancelled)
 	s.ExpectCommitted(10)
 }
+
+func TestATaskEndsOnceNothingIsLeftToPayForIt(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	giveUp := task.GiveUp{Task: "job"}
+	refused := func() {
+		t.Helper()
+		s.Refused(task.Conflict, "may still be done").Do(giveUp)
+	}
+	refused() // Nothing waits for a price.
+	first := s.ClaimCosting("job", 60)
+	first.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 50)
+	refused() // What the first attempt reserved may come back.
+	first.Spent(60)
+	refused() // Something is left for a cheaper offer.
+	second := s.ClaimCosting("job", 40)
+	second.Postpone(time.Second, "a limit")
+	s.Advance(time.Minute)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	refused()
+	second.Spent(40)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	s.Do(giveUp)
+	got := s.Task("job")
+	if got.State != tt.Failed || got.Outcome.GetFailure().GetReason() != taskv1.Reason_REASON_BUDGET_EXHAUSTED {
+		t.Errorf("the task is %v with %v, want failed for its budget", got.State, got.Outcome)
+	}
+	s.Refused(task.NotFound, "no task").Do(task.GiveUp{Task: "nothing"})
+}
+
+func TestATaskWithoutACapIsNotGivenUp(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail"))
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+}

@@ -117,6 +117,23 @@ func (t *Tree) Left() int64 {
 	return left
 }
 
+// usedUp reports whether a tree had money to spend and has none, for good: every
+// attempt that reserved some has ended and said what it cost.
+func (t *Tree) usedUp() bool {
+	var limit int64
+	for id, task := range t.tasks {
+		if Owner(id) == "" {
+			limit += task.CapMicrodollars
+		}
+		for _, attempt := range task.Attempts {
+			if attempt.ReservedMicrodollars > 0 && (attempt.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE || attempt.Usage == nil) {
+				return false
+			}
+		}
+	}
+	return limit > 0 && t.Left() <= 0
+}
+
 // Committed returns what the tree has spent or may still turn out to have
 // spent. An attempt that is still running, or has not reported its cost, counts
 // with all that it reserved.

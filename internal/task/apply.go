@@ -55,6 +55,27 @@ func (s *step) forgetPrices() {
 	}
 }
 
+// GiveUp ends a task that waits for a price although nothing at all is left of
+// the cap and nothing reserved in the tree can come back, so that no paid
+// attempt can ever fit. It refuses otherwise. A tree without a cap is left
+// alone: free work may still take its tasks.
+type GiveUp struct{ Task string }
+
+func (c GiveUp) apply(s *step) error {
+	task := s.tree.Task(c.Task)
+	if task == nil {
+		return refuse(NotFound, "no task %q", c.Task)
+	}
+	if task.State != taskv1.State_STATE_READY || task.UnaffordableMicrodollars == 0 || !s.tree.usedUp() {
+		return refuse(Conflict, "%s may still be done", task.Id)
+	}
+	s.fail(task, &taskv1.Failure{
+		Reason:      taskv1.Reason_REASON_BUDGET_EXHAUSTED,
+		Explanation: "the cap is used up, so no paid attempt can fit",
+	})
+	return nil
+}
+
 // Expire only does what Apply does before any command.
 type Expire struct{}
 

@@ -288,6 +288,11 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			failure = err
 			continue
 		case connect.CodeFailedPrecondition:
+			// A task that can never be paid for ends, and says why.
+			if errors.Is(err, task.ErrUnaffordable) {
+				// Refused, it stays. A failure is logged, and the next claim tries again.
+				_, _ = s.do(ctx, "give up", c.ID, task.GiveUp{Task: c.ID})
+			}
 			continue
 		}
 		if err != nil {
