@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -54,6 +55,7 @@ import (
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/publish/credential"
 	"github.com/davecarr1024/denden/internal/push"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
@@ -79,6 +81,10 @@ commands:
   stop         let no work start, on Den's own machine
   start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
+  knowledge-copy DIRECTORY
+               copy all that Knowledge holds into a directory, or add what is new
+  knowledge-restore DIRECTORY
+               fill an empty Knowledge from such a copy
 
 commands for people:
 ` + cli.Usage
@@ -142,6 +148,13 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 	}
 	if len(args) > 0 && cli.Has(args[0]) {
 		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
+	}
+	if len(args) == 2 && (args[0] == "knowledge-copy" || args[0] == "knowledge-restore") {
+		restore, dir := args[0] == "knowledge-restore", args[1]
+		commands[args[0]] = func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+			return copyKnowledge(ctx, getenv, log, restore, dir)
+		}
+		args = args[:1]
 	}
 	if len(args) != 1 || commands[args[0]] == nil {
 		_, _ = io.WriteString(out, usage)
@@ -594,6 +607,34 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 		log.InfoContext(ctx, "applied migration", "name", m.Name)
 	}
 	log.InfoContext(ctx, "schema is up to date")
+	return nil
+}
+
+// keyOrToken recognizes what must not leave Den's machine.
+var keyOrToken = regexp.MustCompile(credential.Pattern)
+
+// copyKnowledge copies Knowledge to a directory, or fills it from there.
+func copyKnowledge(ctx context.Context, getenv func(string) string, log *slog.Logger, restore bool, dir string) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+
+	var versions int
+	if restore {
+		versions, err = knowledge.Restore(ctx, pool, dir)
+	} else {
+		versions, err = knowledge.Copy(ctx, pool, dir, keyOrToken.Match)
+	}
+	if err != nil {
+		return err
+	}
+	log.InfoContext(ctx, "done", "versions", versions)
 	return nil
 }
 

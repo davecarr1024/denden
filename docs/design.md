@@ -850,6 +850,17 @@ then opens the page even on failure. It never upgrades Den.
 backup holds the database dump, each table's row count and hash, the commit, and the
 page's address. It stays on this machine.
 
+**A copy of Knowledge alone** is made to leave the machine. `denden knowledge-copy DIRECTORY`,
+beside the database, writes each version of each item into two small files: its value as it is
+stored, and the rest as JSON. A version never changes, so the next copy into that directory only
+adds files, and refuses to change or remove one. It is all from one moment, and `@contents`, which
+is written last, holds the number of versions and a hash over all. A text that [looks like a key or
+token](knowledge-sync.md) stops the copy, which then names the version and not the text.
+`denden knowledge-restore DIRECTORY` fills an empty Knowledge with all of a finished copy or with
+nothing, and keeps the time at which each version was recorded. A copy holds no tasks, answers,
+approvals or spending, and no login. Nothing makes one by itself yet: it still needs [a place to
+go](v2.md#backup-away-from-the-machine).
+
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the
 [writer](developing.md). `den.sh login codex` signs in to a ChatGPT plan with a

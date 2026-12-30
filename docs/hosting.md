@@ -154,7 +154,8 @@ The server runs whatever reaches `main`, so only what may run there may reach it
 A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
 newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
-copy the newest directory from `~/.local/share/denden/home/backups`.
+copy the newest directory from `~/.local/share/denden/home/backups`. It holds all of Den's
+data. The smaller [copy of Knowledge](design.md#den-and-backup) does not replace it.
 
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
