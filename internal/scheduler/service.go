@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -38,9 +37,7 @@ type Service struct {
 	monthlyBudget int64
 	routes        map[string][]string
 	disabled      []string
-	// free holds each contract and version that a worker has offered to do for
-	// nothing since this server started.
-	free sync.Map
+	paid          []string
 }
 
 // Options are the scheduler's settings.
@@ -55,6 +52,9 @@ type Options struct {
 	// Disabled lists plans whose registrations are turned off. Ordinary
 	// offers such as review still run. Unlisted custom quotas keep working.
 	Disabled []string
+	// Paid lists the contracts that no implementation does for nothing. Only
+	// their tasks end once nothing is left of the cap.
+	Paid []string
 	// Routes lists the plans compared for each shared contract, in tie-break
 	// order. With just one plan, normal postponement applies.
 	Routes map[string][]string
@@ -64,7 +64,7 @@ type Options struct {
 func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service {
 	return &Service{
 		pool: pool, log: log, lease: options.Lease, human: options.Human,
-		monthlyBudget: options.MonthlyBudget, routes: options.Routes, disabled: options.Disabled,
+		monthlyBudget: options.MonthlyBudget, routes: options.Routes, disabled: options.Disabled, paid: options.Paid,
 	}
 }
 
@@ -263,11 +263,6 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	if err := value.CheckText("the offer", texts...); err != nil {
 		return nil, rpcerr.Invalid("%w", err)
 	}
-	for _, offer := range offers {
-		if offer.MaxMicrodollars == 0 {
-			s.free.Store(freeKey{offer.Contract, offer.ContractVersion}, true)
-		}
-	}
 	// This only looks for candidates. Another worker may take one first, or it
 	// may be held by its budget, which the rules decide under the tree's lock.
 	// Query reports its own failure through the rows it returns.
@@ -298,8 +293,8 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			continue
 		case connect.CodeFailedPrecondition:
 			// A task that can never be paid for ends, and says why, unless
-			// some worker does its contract for nothing.
-			if errors.Is(err, task.ErrUnaffordable) && !s.doneForFree(offer) {
+			// its contract can be done for nothing.
+			if errors.Is(err, task.ErrUnaffordable) && slices.Contains(s.paid, offer.Contract) {
 				if _, err := s.do(ctx, "give up", c.ID, task.GiveUp{Task: c.ID}); connect.CodeOf(err) == connect.CodeUnavailable {
 					failure = err
 				}
@@ -403,16 +398,4 @@ func (s *Service) Watch(ctx context.Context, interval time.Duration) {
 		case <-time.After(interval):
 		}
 	}
-}
-
-// freeKey names what a free offer can do.
-type freeKey struct {
-	contract string
-	version  int32
-}
-
-// doneForFree reports whether some worker does the offered contract for nothing.
-func (s *Service) doneForFree(offer *taskv1.Offer) bool {
-	_, ok := s.free.Load(freeKey{offer.Contract, offer.ContractVersion})
-	return ok
 }

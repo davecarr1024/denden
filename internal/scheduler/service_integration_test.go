@@ -5,6 +5,7 @@ package scheduler_test
 import (
 	"context"
 	"errors"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -847,13 +848,7 @@ func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing
 func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
-	left.submit("job", tt.Study("rail").Cap(100))
-	first := left.claim("job", costing(study, 100))
-	if err := left.tryReportUsage(first, 100); err != nil {
-		t.Fatal(err)
-	}
-	left.finish(first, postpone(time.Hour))
-	rewrite(t, left.pool, "job", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+	left.spendCap("job")
 
 	// A failure that cannot be saved is reported.
 	broken := serve(t, dbtest.Breaking(t, left.pool, "INSERT INTO transitions"), lease)
@@ -864,20 +859,28 @@ func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 	left.expectState("job", tt.Failed)
 }
 
-// A contract that some worker does for nothing is not given up, whether that
-// worker asks in the same request or in another, earlier one.
+// A contract that can be done for nothing, such as a comparison by rules, waits
+// for whoever does that, however often the price is refused.
 func TestATaskThatCanBeDoneForFreeIsNotGivenUp(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
-	left.claim("", offer(study)) // The free worker, before there is any work.
-	left.submit("job", tt.Study("rail").Cap(100))
-	first := left.claim("job", costing(study, 100))
-	if err := left.tryReportUsage(first, 100); err != nil {
-		t.Fatal(err)
-	}
-	left.finish(first, postpone(time.Hour))
-	rewrite(t, left.pool, "job", func(stored *taskv1.Task) { stored.NotBefore = stored.SubmittedAt })
+	left.Service = scheduler.NewService(left.pool, left.logs.Logger(), scheduler.Options{
+		Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(string) bool { return false },
+	})
+	left.spendCap("job")
 
 	left.claim("", costing(study, 1))
 	left.claim("job", costing(study, 1), offer(study))
+}
+
+// spendCap submits a task, has one attempt use all of its cap, and leaves it
+// ready for another.
+func (s server) spendCap(id string) {
+	s.t.Helper()
+	s.submit(id, tt.Study("rail").Cap(100))
+	first := s.claim(id, costing(study, 100))
+	if err := s.tryReportUsage(first, 100); err != nil {
+		s.t.Fatal(err)
+	}
+	s.finish(first, postpone(time.Nanosecond))
 }
