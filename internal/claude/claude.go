@@ -237,6 +237,8 @@ func (o output) failure(rejected bool) error {
 	case o.APIErrorStatus == 429 || usageLimit.MatchString(o.Result):
 		return &work.Postponement{
 			Delay: limitDelay, WaitingFor: "the Claude usage limit to reset",
+			// Verified or not, Claude did not answer, and another plan need not wait.
+			Unavailable:  true,
 			QuotaLimited: rejected && o.APIErrorStatus == 429,
 		}
 	default:
