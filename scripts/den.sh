@@ -461,6 +461,14 @@ recover() {
   start
 }
 
+# mark NAME notes how long the part of an upgrade that has just ended took, for
+# scripts/host.sh to say with the deployment. Numbers alone, because it is published.
+since=0
+mark() {
+  echo "$1 $((SECONDS - since))s" >>"$dir/times" || true
+  since=$SECONDS
+}
+
 # retire keeps the volume that Den had before, which can be useful if something is
 # wrong after all, and removes the one from before that, which is in a backup.
 retire() {
@@ -484,11 +492,13 @@ replace() {
   old_volume="$home_volume"
   # An earlier run may have been cut short.
   retire || say "a volume that is no longer needed is left"
+  since=$SECONDS
   build "$1"
   if [ -n "$old_volume" ]; then has_volume "$old_volume" || found=$?; else found=1; fi
   [ "$found" != 2 ] || exit 1
   # Going back needs it. But a restore must not depend on it.
   [ "$found" = 1 ] || build "$home_commit" || [ -n "$backup" ] || exit 1
+  mark build
   trap recover EXIT
   trap 'exit 130' INT TERM HUP
   if [ "$found" = 0 ]; then
@@ -504,6 +514,7 @@ replace() {
     others="$users"
     # A restore replaces what Den shows, so its server does not go on.
     [ -n "$backup" ] || others="$(grep -vx server <<<"$users")"
+    mark wait
     say "holding Den at ${home_commit:0:12} still"
     # shellcheck disable=SC2086 # One argument for each service.
     quietly home --profile '*' stop $others
@@ -515,8 +526,10 @@ replace() {
       exit 1
     fi
   fi
+  mark backup
   say "trying ${1:0:12} on a copy"
   prepare "$1" "${backup:-$stored}" || exit 1
+  mark drill
 
   if [ "$found" = 0 ]; then
     # A restart of Docker starts a stopped server again, and it may have accepted
@@ -613,6 +626,7 @@ up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
   go_back="${DENDEN_HOME_GO_BACK:-}"
+  rm -f "$dir/times"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
     say "cannot fetch the newest version, so Den stays at ${home_commit:0:12}"
@@ -638,6 +652,8 @@ up() {
     build "$home_commit"
   fi
   start
+  # Only an upgrade has parts to say.
+  [ ! -e "$dir/times" ] || mark switch
 }
 
 backup() {

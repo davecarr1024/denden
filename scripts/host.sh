@@ -190,7 +190,7 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit running previous out number status=0 reason said
+  local commit running previous out number status=0 reason said times
   # A run of den.sh that was cut off may have left Den taking no writes. While
   # one is at work, this does nothing.
   if ! said="$(scripts/den.sh thaw 2>&1)" && [[ $said != *"another den.sh is at work"* ]]; then
@@ -216,7 +216,9 @@ deploy() {
     previous="$(content deployed)"
     echo "$commit" >"$dir/deployed"
     rm -f "$dir/failed"
-    report "$number" success "running ${commit:0:12}"
+    # How long each part took, such as to tell how long Den was held still.
+    times="$(content times | paste -sd , - || true)"
+    report "$number" success "running ${commit:0:12}${times:+; $times}"
     # A retry after a failed switch finds Den there already.
     [ "$running" != "$commit" ] || running="$previous"
     tidy "$commit" "$running" || echo "host: could not free disk space" >&2
