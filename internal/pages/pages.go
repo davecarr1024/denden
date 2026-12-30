@@ -202,9 +202,7 @@ type overview struct {
 func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 	made, content, err := p.requests(ctx)
 	if err == nil {
-		err = p.count(ctx, &content.Stats)
-	}
-	if err == nil {
+		p.count(ctx, &content.Stats)
 		content.Plans, err = p.plans(ctx)
 	}
 	made.Name, made.Content = "overview", content
