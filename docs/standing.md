@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 17:55 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 18:30 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -53,7 +53,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, which no page shows yet | The mouse in the world (`ask-8229590648`). `/denden status` also says how much of the plans is used (`ask-8229030413`). A tap on a notification goes to a page of Den that is open (`ask-8229723958`), and then the notification [says what is needed](#requests-that-are-ready) | [In this order](#what-comes-first): once Den runs the record of who helped, the board of the way to being bootstrapped; beside it steps 1 to 4 of the world's [direction](world.md#order-of-work) |
+| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, which no page shows yet | The mouse in the world (`ask-8229590648`). `/denden status` also says how much of the plans is used (#253). How close Denden is to being bootstrapped (`ask-8230665065`), the first part of the board. A tap on a notification goes to a page of Den that is open (`ask-8229723958`), and then the notification [says what is needed](#requests-that-are-ready) | [In this order](#what-comes-first): the board of the way to being bootstrapped; beside it steps 1 to 4 of the world's [direction](world.md#order-of-work) |
 | 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
@@ -69,15 +69,15 @@ brings that closer. What helps me understand or decide does. What is only nice t
 [ideas](ideas.md). So for now, three things
 go on beside each other, and the rest waits:
 
-1. **I can see the progress.** The record of who helped is on `main` (#243). Once Den runs it, the page *How are we doing?*
+1. **I can see the progress.** The record of who helped is on `main` (#243). Den runs it. The page *How are we doing?*
    answers, one small part after the other: how close Denden is to being bootstrapped, and what is in the
    way; what is happening now; and what comes next and why, read from this very list. What the plans have
    left is in Den already.
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
    that counts, and six touched guarded files. So first more of what reviews say should be fixed is
    repaired before a judge reads it. The first try, `ask-8228815386`, showed what comes before it: a round
-   that the cap cannot pay for has to end instead of waiting for good (`ask-8228985514`). And a change whose check
-   fails only because `main` has moved has to be brought up instead of given up (`ask-8229591004`). Then the [trial](#the-trial-of-a-models-judgment)
+   that the cap cannot pay for has to end instead of waiting for good (`ask-8230689026`, after a first try, #252, that could end a task too early). A change whose check
+   fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
 3. **The world, as far as it helps me see and decide.** This means its controls, titles that say what a cell is about, cut off or quiet, what waits or is in
    trouble, and the content of a piece of information or a result.
@@ -119,7 +119,7 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 ## The Trial Of A Model's Judgment
 
 The [measure](roadmap.md#what-sessions-still-do) stands below the table there. **Both counts begin again**
-with the first change that starts after Den runs Codex with more effort (`ask-8229358993`). Until then
+with the first change that starts after Den runs Codex with more effort (#250). Until then
 Codex answered with the least effort, because Denden did not say how much to make, and
 [another effort](roadmap.md#what-sessions-still-do) is another trial. The two rows below were judged before that and
 do not count. Both were a no to a good change, so the new start also clears what spoke against Codex. Whoever
@@ -137,7 +137,7 @@ a new trial too.
 ## Requests That Are Ready
 
 Written and not sent. Each is sent as a comment when the one that changes the same page has landed.
-The board comes once #243 runs on Den. The world pauses after *The inspector shows contents*.
+The world pauses after *The inspector shows contents*.
 
 <details><summary>More of what reviews find is repaired</summary>
 
@@ -153,27 +153,6 @@ Today, in internal/develop/develop.go, worthARound starts a round for findings r
 - What is reviewed, judged and required for landing stays the same. No contract changes, and no limit gets looser.
 
 Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, a cap that is used up, and a cap that has something left but too little for the round. Correct docs/developing.md. Do not change docs/design.md, docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>How close Denden is to being bootstrapped</summary>
-
-```text
-/denden change -cap 15 -may-change internal/pages/goals_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/app/tasks_integration_test.go
-Show at the top of the page Changes, under How are we doing?, how close Denden is to being bootstrapped, that is, to developing itself with its owner and without a development agent. This is the first of three parts; what happens now, and what comes next, are asked for later. Keep it simple. It reads the record of who helped, the Knowledge item project/davecarr1024/denden/help with the type HelpRecords, described in docs/watching.md under "Who Helped". It is the source, and no other is made.
-
-- One sentence first, readable at a glance: of the changes that landed in the last 7 days, how many needed no development agent, as a number of how many, with the share.
-- Then how many days it is since a change last landed that needed a development agent, and the longest such time that the record holds. The page calls it what it is: days without an agent's help on a landed change. It is not yet the stretch of seven days with five releases, because that also ends when an agent helps a request that never lands, and releases are not counted here yet. The page says so in one short sentence.
-- A graph by day, for as long as the record reaches, at most 28 days: for each day the changes that landed, split into those without a development agent and the others, and the share. It is drawn on the server as plain SVG or HTML in the look of the page. It is readable on a phone, says its numbers in words too, and color is not its only sign.
-- What held back the others, counted over those 7 days, the most frequent first, in plain words: an agent worded the request, an agent wrote a commit, or Denden did not land it itself. A change can count in several. Each leads to the list of its pull requests by number, with a link to GitHub.
-- The measure is strict. A change counts as without an agent only if the record shows that Denden wrote every commit and landed it, and that a person worded the request. A step of a proposal is worded by Denden, and then the request for the proposal counts too: the record holds both, and if an agent worded that one, an agent helped. Unknown counts as help by an agent, and the page says how many count so only because something is unknown. That a person answered a proposal, or that this is unknown, does not count against it.
-- What a person did is shown beside it as a second number, and does not count against Denden: requests that a person worded, and where the record says it, proposals that a person answered.
-- It says since when there is a record, how far on main it reaches, and when it was last brought up to date. Days before it are not drawn as zero. Without a record, or if it cannot be read, it says so, and the rest of the page stays.
-
-Below it stays what is there. Shorten there only what the board now says better, such as "Not measured yet". Read each version of the record once and keep it in memory, since versions never change, and bound how many are read for one page. No model, no call outside Den, no write, no new dependency, no JavaScript that is needed to read it. internal/testkit is closed to you, also for a new file.
-
-Prefer the smallest change. Test the strict counting for each kind of help and for unknown, several changes on a day, a day without any, a record of several versions, one that cannot be read, and none. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

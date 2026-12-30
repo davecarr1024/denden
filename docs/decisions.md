@@ -114,6 +114,7 @@ UTC. How it works is in the document that it links to.
 | That measure is strict: a change counts as helped if a development agent intervened or guided it in any way. My own part does not count as help, and is shown beside it, because one may shift to the other over time. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A notification says in a few words what is needed, beginning with what I am to do, and they may be read on my locked phone. Nothing else of the question goes along. | 2026-12-30 |
+| How much of each model plan is used may be public, in the answer to `/denden status`: the provider, the window, the percentage, the percentage at which Denden stops, when it resets, and how old the reading is. Nothing else of a plan, and no amount of money. | 2026-12-30 |
 | A tap on a notification goes to its page in a page of Den that is open, and opens a new one only if there is none. | 2026-12-30 |
 | A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A question that I do not answer expires after a while, and that is never a yes. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
