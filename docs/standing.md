@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 21:43 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 22:01 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -129,12 +129,12 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. Then a second Claude writer | A session | They run |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
 | Everything in view at once | `ask-8232405098`, whose tests never end. The session with the pages takes it over | The map fills the window |
-| What is happening now | #290, then its repairs | Both have landed |
+| What is happening now | #290 was read and does not land. A request with its faults goes to Denden after the next release | It has landed |
 | The notification says what is needed | #285, `-no-review` | Read by an independent Claude and by Codex, then landed |
 | Repairs of `denden watch` | #288, `-no-review` | Read by an independent Claude, then landed |
-| Repairs of `/denden status` | `ask-8235368382`, `-no-review` | The same |
+| Repairs of `/denden status` | #294, `-no-review` | The same |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
-| What waits for the owner outside Den, on For you | `ask-8235547246`, `-no-review` | Read by an independent Claude, then landed |
+| What waits for the owner outside Den, on For you | #301, `-no-review` | Read by an independent Claude, then landed |
 | Where a request came from | #292, `-no-review` | Read by an independent Claude and by Codex, then landed |
 
 ### Pull Requests And Branches That Are Not On Main
@@ -158,6 +158,10 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 
 ## What Waits For Me
 
+- **A private repository for the nightly copy of Knowledge,** and a key that the server makes, once #276 runs
+  on Den. A session gives me the steps then. Until I have done them, nothing is sent.
+- **Letting Denden start the next piece of its plan by itself,** at first one a day, once #283 runs on Den.
+  That uses the plans without a request of mine, so it needs my yes.
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
 - **A suggestion** that is not built until I say yes: the sessions leave the last fifth of Claude's plan
   to Denden.
@@ -171,7 +175,7 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 The [measure](roadmap.md#what-sessions-still-do) stands below the table there. **Both counts begin again**
 with the first change that starts after Den runs Codex with more effort, which is on `main` (#250). Until then
 Codex answered with the least effort, because Denden did not say how much to make, and
-[another effort](roadmap.md#what-sessions-still-do) is another trial. The two rows below were judged before that and
+[another effort](roadmap.md#what-sessions-still-do) is another trial. The first two rows below were judged before that and
 do not count. Both were a no to a good change, so the new start also clears what spoke against Codex. Whoever
 tells me how the trial ended says so, and why.
 
@@ -179,9 +183,10 @@ tells me how the trial ended says so, and why.
 | --- | --- | --- | --- | --- | --- |
 | Codex | #217 | [Yes](https://github.com/davecarr1024/denden/pull/217#issuecomment-8224170696), before it read the opinion | No | Not counted | Not counted (0 of 1) |
 | Codex | #225 | [Yes](https://github.com/davecarr1024/denden/pull/225#issuecomment-8225447554), before it read the opinion | No | Not counted | Not counted (0 of 2) |
+| Codex | #290 | [No](https://github.com/davecarr1024/denden/pull/290), from the diff alone. The findings of a second reader were known to it | No | 1 | None yet |
 
-The new count began on 30 December at 19:32 UTC, and both judges stand at 0. The first change that counts is
-#290. A request with `-no-review` asks no judge. So until 5 January one or two requests a day for pages
+The new count began on 30 December at 19:32 UTC, and the first change that counts is
+#290: Codex stands at 1 and Opus at 0. A request with `-no-review` asks no judge. So until 5 January one or two requests a day for pages
 or documents go the whole way, with both reviews, and the others do not.
 
 Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
