@@ -148,7 +148,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 		_, _ = io.WriteString(out, usage)
 		return 2
 	}
-	log := slog.New(slog.NewJSONHandler(out, nil)).With("command", args[0])
+	level := slog.LevelInfo
+	if getenv(config.LogAll) != "" {
+		level = slog.LevelDebug
+	}
+	log := slog.New(slog.NewJSONHandler(out, &slog.HandlerOptions{Level: level})).With("command", args[0])
 	if err := commands[args[0]](ctx, getenv, log); err != nil {
 		log.ErrorContext(ctx, "failed", "error", err)
 		return 1

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -196,7 +197,9 @@ func outlive(ctx context.Context, d time.Duration) (longer context.Context, end 
 // attempt runs one implementation while holding a slot, and reports its result.
 // The lease began at some time after asked.
 func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, asked time.Time) {
-	log := w.Log.With("task", claimed.Task.Id, "attempt", claimed.Lease.Attempt)
+	// The name of a request begins the names of all its tasks.
+	root, _, _ := strings.Cut(claimed.Task.Id, "/")
+	log := w.Log.With("request", root, "task", claimed.Task.Id, "attempt", claimed.Lease.Attempt)
 	if lease := claimed.LeaseDuration.AsDuration(); !time.Now().Before(asked.Add(lease)) {
 		// Either the scheduler was slow to grant the lease, or the answer was
 		// slow to arrive and another worker has the task by now.
@@ -232,6 +235,7 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 	if err != nil && errors.Is(cause, errStopping) {
 		err = &Postponement{Delay: w.Poll, WaitingFor: "another worker, because " + w.Name + " stopped"}
 	}
+	succeeded := err == nil
 	if err != nil {
 		log.InfoContext(ctx, "attempt did not succeed", "error", err)
 		request = finishError(err)
@@ -243,7 +247,9 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 	defer end()
 	if err := w.finish(reporting, claimed.Lease, request); err != nil {
 		log.WarnContext(ctx, "result not accepted", "error", err)
+		return
 	}
+	log.InfoContext(ctx, "attempt ended", "contract", claimed.Task.Contract, "succeeded", succeeded, "duration", time.Since(asked))
 }
 
 // run calls the implementation. A panic breaks only this attempt.

@@ -131,6 +131,9 @@ func TestAPostponementUsesNoAttempt(t *testing.T) {
 	})).Start()
 
 	o.ExpectNote(asked, "patient")
+	for attempt := 1; attempt <= 5; attempt++ {
+		o.Logs.Wait(t, "attempt ended", map[string]any{"request": asked.ID, "task": asked.ID, "attempt": attempt, "succeeded": attempt == 5})
+	}
 	attempts := o.ExpectAttempts(asked.ID, postponed, postponed, postponed, postponed, succeeded)
 	if got := attempts[0].Explanation; got != "the limit to reset" {
 		t.Errorf("explanation is %q, want what it waited for", got)
@@ -359,7 +362,7 @@ func TestALostLeaseCancelsTheAttempt(t *testing.T) {
 	if got := receive(t, "the context to end", causes).Error(); got != "the scheduler no longer accepts this attempt" {
 		t.Errorf("cause is %q, want it to say that the lease is lost", got)
 	}
-	o.Logs.Wait(t, "attempt abandoned", map[string]any{"task": asked.ID, "attempt": 1})
+	o.Logs.Wait(t, "attempt abandoned", map[string]any{"request": asked.ID, "task": asked.ID, "attempt": 1})
 	first.Stop()
 	first.Wait()
 	o.Tasks.Repair("Renew")

@@ -518,8 +518,10 @@ The following rules let workers and servers come and go.
 - **Configuration comes from outside.** Settings and secrets arrive through
   environment variables or mounted files, and are never built into images.
 - **Services report health.** Each has health and readiness checks, and writes
-  structured logs to standard output. They name the task, and in a worker the
-  attempt, that a line is about.
+  structured logs to standard output. They name the task, and in a worker the request and the
+  attempt, that a line is about. A worker writes a line for each attempt that ended. An answered
+  call has one only if it failed or took a second, because the rest is
+  [counted](#measurements). `DENDEN_LOG_ALL=1` logs all.
 - **No server can hold up the others.** One that freezes or is cut off while it
   holds a tree's lock loses its transaction after a few seconds.
 - **Schema changes are a separate step**, not a side effect of starting a

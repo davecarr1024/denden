@@ -136,6 +136,9 @@ rm -rf "$dir"/partial.* # Backups that were cut short.
 declare -A private=([claude]=writer [codex]=reviewer [publisher]=publisher)
 # Codex renews its login where it keeps it, so it lives in a volume and not here.
 codex_volume="$project-codex-login"
+# What Den says outlives its containers where the machine keeps a journal on its disk.
+log_driver=json-file
+[ ! -S /run/systemd/journal/socket ] || [ ! -d /var/log/journal ] || log_driver=journald
 copy_commit="" copy_volume=""
 prepared="" # What the copy holds once it is up to date, in short.
 
@@ -155,7 +158,7 @@ publisher_login() {
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 # The copy has no public name, so it sends no alerts, and no heartbeat.
 home() {
-  DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
+  DENDEN_LOG_DRIVER="$log_driver" DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
     DENDEN_HEARTBEAT_URL="$heartbeat_url" DENDEN_PEOPLE="$people" \
     DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
