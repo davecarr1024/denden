@@ -66,7 +66,7 @@ task at once, because asking the same again would most likely cost the same for 
 answer.
 
 **Writing by answering.** When [selected by the scheduler](design.md#choosing-an-implementation),
-the Codex worker can answer a question with replacement files. It has no
+the Codex worker can answer a question with new files and changes to the ones it is shown. It has no
 editing tools. The question lists the files of the commit, without `gen/`, and includes
 complete those that the request or its permissions name by path, those of a patch under
 repair, and the agent guide, README, decisions, design and roadmap where present. A repair includes
@@ -81,8 +81,13 @@ were left out. It also gets, as far as they fit, the names that the other Go fil
 directories declare, so that a new name does not clash with one. That list may be
 incomplete, and GitHub's check still decides.
 
-It can replace the files that the request, its permissions, or the patch name, and add new
+It can change the files that the request, its permissions, or the patch name, and add new
 ones, but not change a document that it was shown only as a guide. It cannot delete or rename.
+
+A change to a file is its complete new contents, or a list of pieces to replace, so that a
+long file need not be written out again. Each old piece must be in the file exactly once,
+after the pieces before it. If one is not, the attempt is deferred and nothing is changed.
+The patch that results is judged as any other.
 
 A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
 off to a second write that is shown them as well and cannot ask again, under the same cap.

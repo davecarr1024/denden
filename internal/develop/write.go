@@ -273,9 +273,13 @@ far as they could be given, for reading only; "tests_left_out" names the others.
 "declared" lists, for other Go files of those packages, the package-level names
 that each declares, so that a new name does not clash with one. It may be
 incomplete, so a name missing from it may still be taken. To change a file of the commit, it must be in "files":
-return its path and its complete new contents. To add a file, return a path that
-the commit does not have, with its contents. Leave out unchanged files. You
-cannot delete or rename files.
+return its path, and either its complete new "contents", or "replace": pieces,
+each with "old", copied from the file so exactly that it is in it just once, and
+"new", which takes its place. They are applied in order. Set the other of the two
+to null. Replace pieces of a long file, so that the answer stays small. To add a
+file, return a path that the commit does not have, with its contents and a null
+"replace". Give each path once and leave out unchanged files. You cannot delete
+or rename files.
 If you cannot do all of what is asked in this way, set edits to null and explain
 what is missing. For a repair, return [] if you have enough information and find
 nothing to fix.
@@ -290,8 +294,12 @@ to read. Otherwise set need to null.
   "properties":{
     "title":{"type":"string"},"explanation":{"type":"string"},
     "edits":{"type":["array","null"],"items":{
-      "type":"object","additionalProperties":false,"required":["path","contents"],
-      "properties":{"path":{"type":"string"},"contents":{"type":"string"}}
+      "type":"object","additionalProperties":false,"required":["path","contents","replace"],
+      "properties":{"path":{"type":"string"},"contents":{"type":["string","null"]},
+        "replace":{"type":["array","null"],"items":{
+          "type":"object","additionalProperties":false,"required":["old","new"],
+          "properties":{"old":{"type":"string"},"new":{"type":"string"}}
+        }}}
     }},
     "need":{"type":["array","null"],"items":{"type":"string"}}
   }
@@ -573,6 +581,27 @@ func printable(r rune) rune {
 	return r
 }
 
+// piece is a part of a file that an answer replaces.
+type piece struct {
+	Old string `json:"old"`
+	New string `json:"new"`
+}
+
+// replaced returns a file with its pieces replaced, one after another. It reports
+// false unless each old piece is in what there is then exactly once, which an
+// empty one never is in a file that has any text.
+func replaced(contents string, pieces []piece) (string, bool) {
+	for _, p := range pieces {
+		at := strings.Index(contents, p.Old)
+		// Searched from the next byte, so that overlapping matches count too.
+		if p.Old == "" || at < 0 || strings.Contains(contents[at+1:], p.Old) || len(contents) > materialLimit {
+			return "", false
+		}
+		contents = contents[:at] + p.New + contents[at+len(p.Old):]
+	}
+	return contents, len(pieces) > 0
+}
+
 // replacements checks the answer independently of the schema. Never quote an
 // answer in an error. A missing or null contents must not empty a file.
 func replacements(raw []byte, shown map[string]string, tree []string) (said, map[string]string, []string, error) {
@@ -581,7 +610,7 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		Edits jsontext.Value `json:"edits"`
 		Need  []string       `json:"need"`
 	}
-	bad := &workspace.Refusal{Reason: "the answer is not a list of complete contents of new files and of files shown"}
+	bad := &workspace.Refusal{Reason: "the answer is not a list of new files and of changes to files shown"}
 	if len(raw) > materialLimit || strict.Unmarshal(raw, &answer, strict.RejectUnknownMembers(true)) != nil || answer.Edits == nil ||
 		publish.HoldsSecret(answer.Title) || publish.HoldsSecret(answer.Explanation) ||
 		strings.TrimSpace(answer.Title) == "" || utf8.RuneCountInString(answer.Title) > 72 ||
@@ -589,8 +618,9 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		return said{}, nil, nil, bad
 	}
 	var list []struct {
-		Path     string  `json:"path"`
-		Contents *string `json:"contents"`
+		Path     string   `json:"path"`
+		Contents *string  `json:"contents"`
+		Replace  *[]piece `json:"replace"`
 	}
 	if strict.Unmarshal(answer.Edits, &list, strict.RejectUnknownMembers(true)) != nil {
 		return said{}, nil, nil, bad
@@ -598,7 +628,7 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 	if list == nil {
 		return answer.said, nil, answer.Need, nil
 	}
-	edits, unseen := map[string]string{}, ""
+	edits, unseen, unmatched := map[string]string{}, "", ""
 	for _, edit := range list {
 		_, seen := edits[edit.Path]
 		_, ok := shown[edit.Path]
@@ -606,16 +636,33 @@ func replacements(raw []byte, shown map[string]string, tree []string) (said, map
 		if !ok && exists {
 			unseen = edit.Path
 		}
-		if seen || edit.Contents == nil || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(edit.Path) || publish.HoldsSecret(*edit.Contents) {
+		if seen || (edit.Contents == nil) == (edit.Replace == nil) || strings.HasPrefix(edit.Path, "gen/") || publish.HoldsSecret(edit.Path) {
 			return said{}, nil, nil, bad
 		}
-		edits[edit.Path] = *edit.Contents
+		var contents string
+		if edit.Contents != nil {
+			contents = *edit.Contents
+		} else {
+			var matched bool
+			if contents, matched = replaced(shown[edit.Path], *edit.Replace); !matched {
+				unmatched = edit.Path
+			}
+		}
+		if publish.HoldsSecret(contents) || len(contents) > materialLimit {
+			return said{}, nil, nil, bad
+		}
+		edits[edit.Path] = contents
 	}
 	// Changing a file that it was not shown would lose what is in it. An editor
 	// that has the repository can do it, so this counts as missing material.
 	if unseen != "" {
 		// What it said is about its change, which is not used.
 		return said{Explanation: "it would have changed " + unseen + ", which it was not given to change"}, nil, nil, nil
+	}
+	// A piece that is not in the file, or is in it twice, leaves open what was
+	// meant. Nothing is guessed.
+	if unmatched != "" {
+		return said{Explanation: "a piece to replace in " + unmatched + " is not in it exactly once"}, nil, nil, nil
 	}
 	return answer.said, edits, nil, nil
 }
