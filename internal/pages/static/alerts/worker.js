@@ -33,7 +33,23 @@ self.addEventListener("push", (event) => {
   }));
 });
 
-// Focuses the tab that shows the decision of a reference, or opens one.
+// A visible page only leaves after we accept its reply. A reply arriving after
+// the timeout therefore cannot navigate a second window.
+function offer(tab, decision) {
+  const { port1, port2 } = new MessageChannel();
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { port1.close(); resolve(false); }, 1000);
+    port1.onmessage = ({ data }) => {
+      clearTimeout(timer);
+      if (data === true) port1.postMessage(true);
+      port1.close();
+      resolve(data === true);
+    };
+    tab.postMessage(decision, [port2]);
+  });
+}
+
+// matchAll lists windows in most recently focused order.
 async function lead(decision) {
   const way = `/push/decision?ref=${decision}`;
   const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -44,7 +60,17 @@ async function lead(decision) {
       const tab = answer.ok && answer.redirected && tabs.find((one) => one.url === answer.url);
       if (tab) return await tab.focus();
     } catch {
-      // Without an answer, or if that tab was just closed, a new one opens.
+      // The destination may be unknown, or that tab may just have closed.
+    }
+    const tab = tabs[0];
+    try {
+      if (tab.visibilityState === "hidden") {
+        tab.postMessage(decision);
+        return await tab.focus();
+      }
+      if (await offer(tab, decision)) return await tab.focus();
+    } catch {
+      // No window left to receive the tap.
     }
   }
   return self.clients.openWindow(way);

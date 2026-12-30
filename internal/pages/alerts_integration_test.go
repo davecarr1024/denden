@@ -430,6 +430,22 @@ func TestATapOpensItsOwnDecisionAndAnswersNothing(t *testing.T) {
 		tab.Wait(tap)
 		tab.Wait(`window.opened.length === 2`)
 
+		// The first window was used last. A visible one must agree; a hidden
+		// one gets the message before focus, without having to wake to reply.
+		browser.Eval[any](tab, `window.events = []; window.tabs = [{
+			url: location.origin + "/overview", visibilityState: "visible",
+			postMessage(ref, ports) { window.events.push(ref); if (ports && window.respond) ports[0].postMessage(true); },
+			focus() { window.events.push("focus"); }
+		}, {url: location.origin + "/tasks", focus() { window.events.push("wrong"); }}]`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 3 && window.events.join() === "` + reference + `"`)
+		browser.Eval[any](tab, `window.respond = true; window.events = []`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 3 && window.events.join() === "` + reference + `,focus"`)
+		browser.Eval[any](tab, `window.respond = false; window.events = []; window.tabs[0].visibilityState = "hidden"`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 3 && window.events.join() === "` + reference + `,focus"`)
+
 		// In a tab of its own, because a wait can fail while its page is replaced.
 		tab = browser.Open(t, d.URL+way)
 		shows := `!!document.querySelector('form [value="yes"]')`

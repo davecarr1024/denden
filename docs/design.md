@@ -750,8 +750,11 @@ subscription. The page says that alerts are on only after the server took it, wh
 remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
 none, and it caches nothing. About a decision it shows only *Den needs a decision*, tagged by
 the reference. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
-the headers of that route to learn which page it is, and focuses a tab that shows it. It
-opens no address that a message holds.
+the headers of that route to learn which page it is, and focuses a tab that shows it. Otherwise it sends the reference alone to the most recently focused window. A visible
+page has a second to agree before the worker opens a new window instead. A hidden page gets
+the message before focus, so it can act when it wakes. The page accepts only a reference
+from Den's alerts worker and follows the local route itself. It never follows an address
+from a message or sends an answer. Trouble uses the same path.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secrets). A copy for
