@@ -28,6 +28,8 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/build"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -82,12 +84,9 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 // sending anything elsewhere, whatever text they show.
 func guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		form := "'none'"
-		if r.URL.Path == "/decision" || r.URL.Path == "/for-you" { // Where a form is.
-			form = "'self'"
-		}
 		for name, value := range map[string]string{
-			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action " + form + "; frame-ancestors 'none'",
+			// Every page has a form, the one of a request, and it is sent only here.
+			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 			"X-Content-Type-Options":  "nosniff",
 			"Referrer-Policy":         "no-referrer",
 			"Cache-Control":           "no-store",
@@ -115,6 +114,8 @@ type page struct {
 	Name    string
 	Content any
 	Problem string
+	// RequestKey is the key of the form of a request, or "" if none can be taken.
+	RequestKey string
 }
 
 // show writes the page that build returns, or says why there is none. The kind
@@ -130,6 +131,10 @@ func (p pages) show(kind string, build func(context.Context, *http.Request) (pag
 			}
 		}
 		made.Instance = p.instance
+		// A proposal is about the commit that the server was built from.
+		if build.Commit() != build.Unknown {
+			made.RequestKey = propose.NewWishKey()
+		}
 		var b bytes.Buffer
 		if err := templates.ExecuteTemplate(&b, "page", made); err != nil {
 			p.log.ErrorContext(r.Context(), "a page could not be written", "error", err)

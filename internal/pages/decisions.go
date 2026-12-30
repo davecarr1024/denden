@@ -13,7 +13,6 @@ import (
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
@@ -52,13 +51,13 @@ type forYou struct {
 	Others  []*taskv1.Task
 	Pending []*taskv1.Task
 	Decided []proposal
-	// Wish is the key of the form of a wish, or "" if none can be taken.
-	Wish string
+	// Sent is the request that was just taken from the box, or "".
+	Sent string
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became
 // of what was decided.
-func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
+func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 	// In this order, so that a question answered in between is not shown as open and decided.
 	roots, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows})
 	if err != nil {
@@ -69,10 +68,6 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 		return page{}, err
 	}
 	var content forYou
-	// A proposal is about the commit that the server was built from.
-	if build.Commit() != build.Unknown {
-		content.Wish = propose.NewWishKey()
-	}
 	asked := map[string]bool{}
 	for _, t := range waiting.Tasks {
 		asked[task.Root(t.Id)] = true
@@ -85,6 +80,10 @@ func (p pages) forYou(ctx context.Context, _ *http.Request) (page, error) {
 	started := map[string]*taskv1.Task{}
 	for _, t := range roots.Tasks {
 		started[t.Id] = t
+	}
+	// The address can name anything, so only a proposal that is there is said to be taken.
+	if sent := started[r.URL.Query().Get("sent")]; sent.GetContract() == propose.Propose.Name {
+		content.Sent = sent.Id
 	}
 	for _, t := range roots.Tasks {
 		end := &proposalv1.Decided{}
