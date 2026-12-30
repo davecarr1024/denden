@@ -52,6 +52,19 @@ not know which commit it was built from shows no box.
   was submitted, or when what it waited for did.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
   with its state in words. A blocked one is hollow. Lines join only what is shown.
+  **At a glance,** one line above the map says how many requests have not ended, in how many
+  requests on the map a task failed, and how many questions wait for a person, or else that all
+  is well. A failure that has left the map is not counted. A reading that is loading, old, or
+  incomplete says that instead.
+  **Names are words.** A request is named by the title of its change once one is written, else
+  by the first line of its text, cut at a word, else by what its task does. A step of a
+  proposal keeps the title of the step. A task is named by what it does, such as *Writing the
+  change*, and one under a contract that the page does not know by the contract's short name
+  in words. The map and the list of what waits show no task identifiers. The inspector does,
+  and where two names are the same, a screen reader is told them too. The label that a screen
+  reader gets for a line still names its tasks by identifier.
+  **What goes on comes first.** Requests that have not ended have the top of the map, and
+  alone decide how large it is drawn. Those that ended stand below, at the smallest size.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. In the map, a question is larger than any
@@ -62,6 +75,7 @@ not know which commit it was built from shows no box.
   A region has room for 40 tasks: questions come first, then what runs, then what waits or
   is blocked, then the rest, each in the order of submission. The request's name says how
   many others are left out.
+  A shape that waits for you opens For you, and every other one the inspector.
   Below the map, a request of which nothing runs says what it waits for: a question, or else
   a task that does not merely wait for the values of others.
   The inspector says for a task how the text of its request begins, the first 80 characters,

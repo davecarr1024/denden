@@ -25,7 +25,8 @@ func TestWhatWaitsForAPersonStandsAboveTheMap(t *testing.T) {
 	s := asked(t)
 	// Answered at a terminal.
 	s.submit(nil, "old", tt.Review("draft"))
-	s.expect("/world", http.StatusOK, `href="/for-you#ask-old"`, "old asks for Review")
+	s.expect("/world", http.StatusOK, `href="/for-you#ask-old"`, "<strong>Review</strong>")
+	s.lacks("/world", "old asks")
 	s.lacks("/world", "more on For you")
 	s.expect("/for-you", http.StatusOK, `id="ask-old"`)
 	for _, key := range []string{"a", "b", "c", "d"} {
@@ -149,5 +150,5 @@ func TestTheOldestQuestionStandsFirstAboveTheMap(t *testing.T) {
 	s.submit(plan, "late", question)
 
 	w := watch(t, s.URL+"/world")
-	w.Wait(`[...document.querySelectorAll("#waits .why")].map((n) => n.textContent).join() === "early asks,plan/late asks"`)
+	w.Wait(`[...document.querySelectorAll("#waits a")].map((n) => n.getAttribute("href")).join() === "/for-you?id=early,/for-you?id=plan%2Flate"`)
 }
