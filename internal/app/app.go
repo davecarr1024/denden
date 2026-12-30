@@ -84,7 +84,8 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxShortAnswer caps a Claude draft, judgment or search for simplifications, in
+	// maxShortAnswer caps a Claude draft, judgment, search for simplifications or search
+	// for defects under the invariant, in
 	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
 	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
@@ -230,10 +231,15 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
 		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
 	}
+	standIns := []string{review.AvailableOpinion.Name}
 	if cfg.RouteWrites {
 		// Otherwise whoever reviews does this too, and not only Claude, so that a review
 		// never lacks a reviewer.
 		routes[review.FindSimplifications.Name] = writers
+		// Codex's first, the other way round. Unrouted, only its offer counts, and it is
+		// not turned off with its writing.
+		routes[review.AvailableProjectDefects.Name] = []string{codex.PlanName, "claude-plan"}
+		standIns = append(standIns, review.AvailableProjectDefects.Name)
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
@@ -241,10 +247,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
-			judge.JudgeChange.Name,
+			judge.JudgeChange.Name, review.AvailableProjectDefects.Name,
 		},
 		Routes:        routes,
-		StandIns:      []string{review.AvailableOpinion.Name},
+		StandIns:      standIns,
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
@@ -401,7 +407,9 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
 			// A review asks for this search beside the one for defects, which stays with Codex.
 			// With a price like Codex's it also fits a review's small cap.
-			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
+			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),
+			// One answer too, so that it fits the same cap.
+			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {

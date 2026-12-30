@@ -483,7 +483,8 @@ func failed(err error) bool {
 }
 
 // reviewHead has a head reviewed, and asks for a second opinion by another provider, or by
-// whoever is available if the change is ordinary.
+// whoever is available if the change is ordinary. So may the search for defects under the
+// project's invariant then.
 // If one of them fails, such as for the size of the change, what the other found
 // still counts. No failure of a review is a reason to lose the change. It also returns
 // what the standards ask of the change, or nil if that could not be told.
@@ -493,7 +494,7 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
 	}
 	material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
-	// Only for a change that a rule may approve can the second opinion come from whoever is
+	// Only for a change that a rule may approve can a review come from whoever is
 	// available. For any other it waits.
 	assessed, err := work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
 	if err != nil && !failed(err) {
@@ -506,7 +507,7 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 		second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
 	}
 	asked := []work.Handle[*reviewv1.Findings]{
-		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change}),
+		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change, Ordinary: assessed.GetOrdinary()}),
 		second,
 	}
 	reviewed := &changev1.Reviewed{Review: asked[0].ID, SecondOpinion: asked[1].ID}

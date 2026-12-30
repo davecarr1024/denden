@@ -26,7 +26,7 @@ func TestOnlyWhatAsksCodexHasARevisedVersion(t *testing.T) {
 	standIn(t, "claude", "exit 1")
 	asking := []string{
 		reviews.FindProjectDefects.Name, reviews.FindDefects.Name,
-		reviews.FindSimplifications.Name, propose.DraftProposal.Name,
+		reviews.FindSimplifications.Name, propose.DraftProposal.Name, reviews.AvailableProjectDefects.Name,
 	}
 	for reviewer, want := range map[string][]string{
 		"codex": append(slices.Clone(asking),

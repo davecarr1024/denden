@@ -393,8 +393,9 @@ view, if there was one.
 Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
-Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` is
-offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
+Only the scheduler chooses. The two reviews stay separate contracts. `AvailableOpinion` and
+`AvailableProjectDefects` are offered by both as well, but by
+[a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
 
 - The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
   `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
@@ -968,7 +969,9 @@ Then the review waits until a newer program takes the task, which uses no attemp
 other rule it fails. Nothing here asks Knowledge. The rule is still named like the Knowledge
 item that it once was, so that older reviews count and no contract changed.
 
-`FindProjectDefects` takes the place of `FindDefects` in the same model call.
+`FindProjectDefects` takes the place of `FindDefects` in the same model call. For an ordinary
+change `ReviewChange` asks for it as `AvailableProjectDefects`, which
+[another provider may give while a plan is used up](#a-second-opinion-while-a-plan-is-used-up).
 It asks whether workers still do one bounded operation each and the execution
 layer records how those operations compose. Its report records the base, head,
 the rule and its version, verdict and explanation. Run `denden task ID/defects`
@@ -1019,11 +1022,20 @@ by the provider of the first may stand in, and only then:
 - **It is a fresh judgment.** Whoever stands in gets the same question and material as the
   other provider would, and nothing of what the first review found.
 
+**The search for defects under the invariant** has the same rule the other way round. The
+loop says in `ReviewChange` that the change is ordinary, and the review then asks for
+`AvailableProjectDefects` under the same name, `defects`. Codex's plan is first on its list, so
+Claude does it only after Codex refused that task for its quota. For Codex, a reading of its
+plan at Denden's ceiling counts as such a refusal, and so does one that says the limit is
+reached. A message alone does not. The writer's worker gives the answer for at most $1.
+`denden review`, and any change that is not ordinary, asks for `FindProjectDefects`, which waits.
+
 `LandChange` believes none of this. It assesses the change again and looks up what the
 scheduler wrote on the attempt. The pull request names both reviews and says which one stood in. With
 `DENDEN_ROUTE_WRITES` off nobody stands in. The writer may be of the same provider too, so such
-a change can land without another provider having seen it. Nothing stands in for the first
-review, which waits for its own provider.
+a change can land without another provider having seen it, and Codex does the search for
+defects itself. Where a project has no invariant, `FindDefects` has no stand-in and waits for
+its own provider.
 
 ## Publishing
 

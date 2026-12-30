@@ -3,6 +3,7 @@ syntax = "proto3";
 package denden.review.v1;
 
 import "denden/contract/v1/contract.proto";
+import "denden/knowledge/v1/knowledge.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
 
@@ -14,7 +15,7 @@ service ReviewService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc ReviewChange(ReviewChangeRequest) returns (Findings) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -75,6 +76,17 @@ service ReviewService {
       effects: [EFFECT_SPEND_MONEY]
     };
   }
+  // AvailableProjectDefects is InvariantService.FindProjectDefects for a change that a
+  // rule may approve. Only while the plan of the provider that does that search is
+  // verifiably used up may another provider stand in. The attempts say which it was.
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AvailableProjectDefects(AvailableProjectDefectsRequest) returns (ProjectReport) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
   // CombineFindings puts two lists together and leaves out nothing.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -97,6 +109,9 @@ message Change {
 
 message ReviewChangeRequest {
   Change change = 1;
+  // Whoever asks has assessed that a rule may approve everything that the change
+  // does. Then the search for defects may be done by AvailableProjectDefects.
+  bool ordinary = 2;
 }
 
 message PrepareReviewRequest {
@@ -147,6 +162,12 @@ message AvailableOpinionRequest {
   Material material = 1;
 }
 
+message AvailableProjectDefectsRequest {
+  Material material = 1;
+  denden.knowledge.v1.Ref ref = 2;
+  ProjectInvariant invariant = 3;
+}
+
 message CombineFindingsRequest {
   Findings defects = 1;
   Findings simplifications = 2;
@@ -174,4 +195,30 @@ message Finding {
   // Which kind of review found it: "defects",
   // "simplifications", or "second opinion".
   string source = 4;
+}
+
+// The knowledge value at a pinned project item and version.
+message ProjectInvariant {
+  string statement = 1;
+  string test = 2;
+}
+
+enum Verdict {
+  VERDICT_UNSPECIFIED = 0;
+  VERDICT_PASS = 1;
+  VERDICT_FAIL = 2;
+  VERDICT_UNKNOWN = 3;
+}
+
+// The program supplies the identity of the change and the knowledge ref.
+// The model names a file and explains its judgment from the material.
+message ProjectReport {
+  Change change = 1;
+  denden.knowledge.v1.Ref ref = 2;
+  Verdict verdict = 3;
+  string file = 4;
+  string evidence = 5;
+  Findings defects = 6;
+  // Text from the named file at the reviewed head.
+  string quote = 7;
 }

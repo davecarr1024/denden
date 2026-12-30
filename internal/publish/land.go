@@ -296,7 +296,11 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	}
 	change := &reviewv1.Change{Repository: p.Hub.Repository, Base: made.source.Base, Head: made.id}
 	look := lookup{ctx: ctx, tasks: p.Tasks}
-	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
+	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, nil)
+	// Whether it was asked for as ordinary does not say which commit it read.
+	if asked := (&reviewv1.ReviewChangeRequest{}); review1.GetInput().UnmarshalTo(asked) != nil || !proto.Equal(asked.Change, change) {
+		review1 = nil
+	}
 	defects, passed := look.defects(in.GetReview()+"/defects", change)
 	review2 := look.task(in.GetSecondOpinion(), review.SecondOpinion.Name, review.AvailableOpinion.Name)
 	if review2.GetState() != taskv1.State_STATE_SUCCEEDED {

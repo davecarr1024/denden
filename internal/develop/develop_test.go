@@ -762,6 +762,10 @@ func TestOnlyAnOrdinaryChangeTakesAnyAvailableOpinion(t *testing.T) {
 		if got := o.Task("change/next/second-opinion").Contract; got != want {
 			t.Errorf("ordinary: %t, and the second opinion is asked for as %s", ordinary, got)
 		}
+		asked := &reviewv1.ReviewChangeRequest{}
+		if err := o.Task("change/next/review").Input.UnmarshalTo(asked); err != nil || asked.Ordinary != ordinary {
+			t.Errorf("ordinary: %t, and the review is asked for %v (%v)", ordinary, asked, err)
+		}
 	}
 }
 

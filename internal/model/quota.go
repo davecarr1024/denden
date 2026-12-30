@@ -52,6 +52,8 @@ func Room(plan string, windows []Window, ceiling int, now time.Time) error {
 	}
 	return &work.Postponement{
 		Delay: min(delay, longestDelay), Unavailable: true,
-		WaitingFor: fmt.Sprintf("the %s to refresh, because Denden stops at %d%%", plan, ceiling),
+		// The provider's own numbers say that what Denden may use of the plan is used up.
+		QuotaLimited: true,
+		WaitingFor:   fmt.Sprintf("the %s to refresh, because Denden stops at %d%%", plan, ceiling),
 	}
 }

@@ -263,7 +263,7 @@ func both(in *reviewv1.CombineFindingsRequest) *reviewv1.Findings {
 func submitReview(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
 	// Every step is submitted, and one that cannot be breaks the attempt.
 	material, materialErr := work.Submit(ctx, t, "prepare", Prepare, &reviewv1.PrepareReviewRequest{Change: in.Change})
-	found, foundErr := submitDefects(ctx, t, in.Change, material)
+	found, foundErr := submitDefects(ctx, t, in, material)
 	needless, needlessErr := work.Submit(ctx, t, "simplifications", FindSimplifications,
 		&reviewv1.FindSimplificationsRequest{}, work.Bind("material", material))
 	combined, combinedErr := work.Submit(ctx, t, "combine", Combine, &reviewv1.CombineFindingsRequest{},
@@ -308,6 +308,7 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 		work.Implement(Prepare, "git", version, repositories.prepare),
 		work.Implement(ReadInvariant, "project", version, readInvariant),
 		projectReviewer(m, plan),
+		AvailableProject(m, plan),
 		work.Implement(ProjectFindings, "invariant", version, projectFindings),
 		work.Implement(FindDefects, m.Name(), version,
 			func(ctx context.Context, t *work.Task, in *reviewv1.FindDefectsRequest) (work.Result[*reviewv1.Findings], error) {

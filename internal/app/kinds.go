@@ -20,11 +20,12 @@ var (
 	byClaude = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name,
 		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name, review.FindSimplifications.Name,
+		review.AvailableProjectDefects.Name,
 	}
 	byCodex = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name,
 		review.AvailableOpinion.Name, review.FindDefects.Name, review.FindProjectDefects.Name,
-		review.FindSimplifications.Name, propose.DraftProposal.Name,
+		review.FindSimplifications.Name, propose.DraftProposal.Name, review.AvailableProjectDefects.Name,
 	}
 	// besideCodex is what programs do in the worker that holds Codex's login.
 	besideCodex = []string{

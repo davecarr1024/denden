@@ -8,6 +8,7 @@ package reviewv1
 
 import (
 	_ "github.com/davecarr1024/denden/gen/denden/contract/v1"
+	v1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -77,6 +78,58 @@ func (Rank) EnumDescriptor() ([]byte, []int) {
 	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{0}
 }
 
+type Verdict int32
+
+const (
+	Verdict_VERDICT_UNSPECIFIED Verdict = 0
+	Verdict_VERDICT_PASS        Verdict = 1
+	Verdict_VERDICT_FAIL        Verdict = 2
+	Verdict_VERDICT_UNKNOWN     Verdict = 3
+)
+
+// Enum value maps for Verdict.
+var (
+	Verdict_name = map[int32]string{
+		0: "VERDICT_UNSPECIFIED",
+		1: "VERDICT_PASS",
+		2: "VERDICT_FAIL",
+		3: "VERDICT_UNKNOWN",
+	}
+	Verdict_value = map[string]int32{
+		"VERDICT_UNSPECIFIED": 0,
+		"VERDICT_PASS":        1,
+		"VERDICT_FAIL":        2,
+		"VERDICT_UNKNOWN":     3,
+	}
+)
+
+func (x Verdict) Enum() *Verdict {
+	p := new(Verdict)
+	*p = x
+	return p
+}
+
+func (x Verdict) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (Verdict) Descriptor() protoreflect.EnumDescriptor {
+	return file_denden_review_v1_review_proto_enumTypes[1].Descriptor()
+}
+
+func (Verdict) Type() protoreflect.EnumType {
+	return &file_denden_review_v1_review_proto_enumTypes[1]
+}
+
+func (x Verdict) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use Verdict.Descriptor instead.
+func (Verdict) EnumDescriptor() ([]byte, []int) {
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{1}
+}
+
 // Change is the commits from a base to a head of a public GitHub repository.
 type Change struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -141,8 +194,11 @@ func (x *Change) GetHead() string {
 }
 
 type ReviewChangeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Change        *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Change *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	// Whoever asks has assessed that a rule may approve everything that the change
+	// does. Then the search for defects may be done by AvailableProjectDefects.
+	Ordinary      bool `protobuf:"varint,2,opt,name=ordinary,proto3" json:"ordinary,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -182,6 +238,13 @@ func (x *ReviewChangeRequest) GetChange() *Change {
 		return x.Change
 	}
 	return nil
+}
+
+func (x *ReviewChangeRequest) GetOrdinary() bool {
+	if x != nil {
+		return x.Ordinary
+	}
+	return false
 }
 
 type PrepareReviewRequest struct {
@@ -608,6 +671,66 @@ func (x *AvailableOpinionRequest) GetMaterial() *Material {
 	return nil
 }
 
+type AvailableProjectDefectsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Material      *Material              `protobuf:"bytes,1,opt,name=material,proto3" json:"material,omitempty"`
+	Ref           *v1.Ref                `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Invariant     *ProjectInvariant      `protobuf:"bytes,3,opt,name=invariant,proto3" json:"invariant,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AvailableProjectDefectsRequest) Reset() {
+	*x = AvailableProjectDefectsRequest{}
+	mi := &file_denden_review_v1_review_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AvailableProjectDefectsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AvailableProjectDefectsRequest) ProtoMessage() {}
+
+func (x *AvailableProjectDefectsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_review_v1_review_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AvailableProjectDefectsRequest.ProtoReflect.Descriptor instead.
+func (*AvailableProjectDefectsRequest) Descriptor() ([]byte, []int) {
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *AvailableProjectDefectsRequest) GetMaterial() *Material {
+	if x != nil {
+		return x.Material
+	}
+	return nil
+}
+
+func (x *AvailableProjectDefectsRequest) GetRef() *v1.Ref {
+	if x != nil {
+		return x.Ref
+	}
+	return nil
+}
+
+func (x *AvailableProjectDefectsRequest) GetInvariant() *ProjectInvariant {
+	if x != nil {
+		return x.Invariant
+	}
+	return nil
+}
+
 type CombineFindingsRequest struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
 	Defects         *Findings              `protobuf:"bytes,1,opt,name=defects,proto3" json:"defects,omitempty"`
@@ -618,7 +741,7 @@ type CombineFindingsRequest struct {
 
 func (x *CombineFindingsRequest) Reset() {
 	*x = CombineFindingsRequest{}
-	mi := &file_denden_review_v1_review_proto_msgTypes[10]
+	mi := &file_denden_review_v1_review_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -630,7 +753,7 @@ func (x *CombineFindingsRequest) String() string {
 func (*CombineFindingsRequest) ProtoMessage() {}
 
 func (x *CombineFindingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_review_v1_review_proto_msgTypes[10]
+	mi := &file_denden_review_v1_review_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -643,7 +766,7 @@ func (x *CombineFindingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CombineFindingsRequest.ProtoReflect.Descriptor instead.
 func (*CombineFindingsRequest) Descriptor() ([]byte, []int) {
-	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{10}
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CombineFindingsRequest) GetDefects() *Findings {
@@ -669,7 +792,7 @@ type Findings struct {
 
 func (x *Findings) Reset() {
 	*x = Findings{}
-	mi := &file_denden_review_v1_review_proto_msgTypes[11]
+	mi := &file_denden_review_v1_review_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -681,7 +804,7 @@ func (x *Findings) String() string {
 func (*Findings) ProtoMessage() {}
 
 func (x *Findings) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_review_v1_review_proto_msgTypes[11]
+	mi := &file_denden_review_v1_review_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -694,7 +817,7 @@ func (x *Findings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Findings.ProtoReflect.Descriptor instead.
 func (*Findings) Descriptor() ([]byte, []int) {
-	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{11}
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Findings) GetFindings() []*Finding {
@@ -719,7 +842,7 @@ type Finding struct {
 
 func (x *Finding) Reset() {
 	*x = Finding{}
-	mi := &file_denden_review_v1_review_proto_msgTypes[12]
+	mi := &file_denden_review_v1_review_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -731,7 +854,7 @@ func (x *Finding) String() string {
 func (*Finding) ProtoMessage() {}
 
 func (x *Finding) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_review_v1_review_proto_msgTypes[12]
+	mi := &file_denden_review_v1_review_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -744,7 +867,7 @@ func (x *Finding) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Finding.ProtoReflect.Descriptor instead.
 func (*Finding) Descriptor() ([]byte, []int) {
-	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{12}
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Finding) GetRank() Rank {
@@ -775,19 +898,168 @@ func (x *Finding) GetSource() string {
 	return ""
 }
 
+// The knowledge value at a pinned project item and version.
+type ProjectInvariant struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Statement     string                 `protobuf:"bytes,1,opt,name=statement,proto3" json:"statement,omitempty"`
+	Test          string                 `protobuf:"bytes,2,opt,name=test,proto3" json:"test,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectInvariant) Reset() {
+	*x = ProjectInvariant{}
+	mi := &file_denden_review_v1_review_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectInvariant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectInvariant) ProtoMessage() {}
+
+func (x *ProjectInvariant) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_review_v1_review_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectInvariant.ProtoReflect.Descriptor instead.
+func (*ProjectInvariant) Descriptor() ([]byte, []int) {
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ProjectInvariant) GetStatement() string {
+	if x != nil {
+		return x.Statement
+	}
+	return ""
+}
+
+func (x *ProjectInvariant) GetTest() string {
+	if x != nil {
+		return x.Test
+	}
+	return ""
+}
+
+// The program supplies the identity of the change and the knowledge ref.
+// The model names a file and explains its judgment from the material.
+type ProjectReport struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Change   *Change                `protobuf:"bytes,1,opt,name=change,proto3" json:"change,omitempty"`
+	Ref      *v1.Ref                `protobuf:"bytes,2,opt,name=ref,proto3" json:"ref,omitempty"`
+	Verdict  Verdict                `protobuf:"varint,3,opt,name=verdict,proto3,enum=denden.review.v1.Verdict" json:"verdict,omitempty"`
+	File     string                 `protobuf:"bytes,4,opt,name=file,proto3" json:"file,omitempty"`
+	Evidence string                 `protobuf:"bytes,5,opt,name=evidence,proto3" json:"evidence,omitempty"`
+	Defects  *Findings              `protobuf:"bytes,6,opt,name=defects,proto3" json:"defects,omitempty"`
+	// Text from the named file at the reviewed head.
+	Quote         string `protobuf:"bytes,7,opt,name=quote,proto3" json:"quote,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProjectReport) Reset() {
+	*x = ProjectReport{}
+	mi := &file_denden_review_v1_review_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProjectReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProjectReport) ProtoMessage() {}
+
+func (x *ProjectReport) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_review_v1_review_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProjectReport.ProtoReflect.Descriptor instead.
+func (*ProjectReport) Descriptor() ([]byte, []int) {
+	return file_denden_review_v1_review_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ProjectReport) GetChange() *Change {
+	if x != nil {
+		return x.Change
+	}
+	return nil
+}
+
+func (x *ProjectReport) GetRef() *v1.Ref {
+	if x != nil {
+		return x.Ref
+	}
+	return nil
+}
+
+func (x *ProjectReport) GetVerdict() Verdict {
+	if x != nil {
+		return x.Verdict
+	}
+	return Verdict_VERDICT_UNSPECIFIED
+}
+
+func (x *ProjectReport) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *ProjectReport) GetEvidence() string {
+	if x != nil {
+		return x.Evidence
+	}
+	return ""
+}
+
+func (x *ProjectReport) GetDefects() *Findings {
+	if x != nil {
+		return x.Defects
+	}
+	return nil
+}
+
+func (x *ProjectReport) GetQuote() string {
+	if x != nil {
+		return x.Quote
+	}
+	return ""
+}
+
 var File_denden_review_v1_review_proto protoreflect.FileDescriptor
 
 const file_denden_review_v1_review_proto_rawDesc = "" +
 	"\n" +
-	"\x1ddenden/review/v1/review.proto\x12\x10denden.review.v1\x1a!denden/contract/v1/contract.proto\"P\n" +
+	"\x1ddenden/review/v1/review.proto\x12\x10denden.review.v1\x1a!denden/contract/v1/contract.proto\x1a#denden/knowledge/v1/knowledge.proto\"P\n" +
 	"\x06Change\x12\x1e\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\tR\n" +
 	"repository\x12\x12\n" +
 	"\x04base\x18\x02 \x01(\tR\x04base\x12\x12\n" +
-	"\x04head\x18\x03 \x01(\tR\x04head\"G\n" +
+	"\x04head\x18\x03 \x01(\tR\x04head\"c\n" +
 	"\x13ReviewChangeRequest\x120\n" +
-	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\"H\n" +
+	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\x12\x1a\n" +
+	"\bordinary\x18\x02 \x01(\bR\bordinary\"H\n" +
 	"\x14PrepareReviewRequest\x120\n" +
 	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\"\x86\x02\n" +
 	"\bMaterial\x120\n" +
@@ -813,7 +1085,11 @@ const file_denden_review_v1_review_proto_rawDesc = "" +
 	"\x14SecondOpinionRequest\x126\n" +
 	"\bmaterial\x18\x01 \x01(\v2\x1a.denden.review.v1.MaterialR\bmaterial\"Q\n" +
 	"\x17AvailableOpinionRequest\x126\n" +
-	"\bmaterial\x18\x01 \x01(\v2\x1a.denden.review.v1.MaterialR\bmaterial\"\x94\x01\n" +
+	"\bmaterial\x18\x01 \x01(\v2\x1a.denden.review.v1.MaterialR\bmaterial\"\xc6\x01\n" +
+	"\x1eAvailableProjectDefectsRequest\x126\n" +
+	"\bmaterial\x18\x01 \x01(\v2\x1a.denden.review.v1.MaterialR\bmaterial\x12*\n" +
+	"\x03ref\x18\x02 \x01(\v2\x18.denden.knowledge.v1.RefR\x03ref\x12@\n" +
+	"\tinvariant\x18\x03 \x01(\v2\".denden.review.v1.ProjectInvariantR\tinvariant\"\x94\x01\n" +
 	"\x16CombineFindingsRequest\x124\n" +
 	"\adefects\x18\x01 \x01(\v2\x1a.denden.review.v1.FindingsR\adefects\x12D\n" +
 	"\x0fsimplifications\x18\x02 \x01(\v2\x1a.denden.review.v1.FindingsR\x0fsimplifications\"A\n" +
@@ -823,21 +1099,38 @@ const file_denden_review_v1_review_proto_rawDesc = "" +
 	"\x04rank\x18\x01 \x01(\x0e2\x16.denden.review.v1.RankR\x04rank\x12\x12\n" +
 	"\x04file\x18\x02 \x01(\tR\x04file\x12\x18\n" +
 	"\aproblem\x18\x03 \x01(\tR\aproblem\x12\x16\n" +
-	"\x06source\x18\x04 \x01(\tR\x06source*T\n" +
+	"\x06source\x18\x04 \x01(\tR\x06source\"D\n" +
+	"\x10ProjectInvariant\x12\x1c\n" +
+	"\tstatement\x18\x01 \x01(\tR\tstatement\x12\x12\n" +
+	"\x04test\x18\x02 \x01(\tR\x04test\"\x9e\x02\n" +
+	"\rProjectReport\x120\n" +
+	"\x06change\x18\x01 \x01(\v2\x18.denden.review.v1.ChangeR\x06change\x12*\n" +
+	"\x03ref\x18\x02 \x01(\v2\x18.denden.knowledge.v1.RefR\x03ref\x123\n" +
+	"\averdict\x18\x03 \x01(\x0e2\x19.denden.review.v1.VerdictR\averdict\x12\x12\n" +
+	"\x04file\x18\x04 \x01(\tR\x04file\x12\x1a\n" +
+	"\bevidence\x18\x05 \x01(\tR\bevidence\x124\n" +
+	"\adefects\x18\x06 \x01(\v2\x1a.denden.review.v1.FindingsR\adefects\x12\x14\n" +
+	"\x05quote\x18\a \x01(\tR\x05quote*T\n" +
 	"\x04Rank\x12\x14\n" +
 	"\x10RANK_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rRANK_BLOCKING\x10\x01\x12\x13\n" +
 	"\x0fRANK_SHOULD_FIX\x10\x02\x12\x0e\n" +
 	"\n" +
-	"RANK_MINOR\x10\x032\xc1\x05\n" +
+	"RANK_MINOR\x10\x03*[\n" +
+	"\aVerdict\x12\x17\n" +
+	"\x13VERDICT_UNSPECIFIED\x10\x00\x12\x10\n" +
+	"\fVERDICT_PASS\x10\x01\x12\x10\n" +
+	"\fVERDICT_FAIL\x10\x02\x12\x13\n" +
+	"\x0fVERDICT_UNKNOWN\x10\x032\xba\x06\n" +
 	"\rReviewService\x12]\n" +
 	"\fReviewChange\x12%.denden.review.v1.ReviewChangeRequest\x1a\x1a.denden.review.v1.Findings\"\n" +
-	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12`\n" +
+	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x02\x12`\n" +
 	"\rPrepareReview\x12&.denden.review.v1.PrepareReviewRequest\x1a\x1a.denden.review.v1.Material\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12Z\n" +
 	"\vFindDefects\x12$.denden.review.v1.FindDefectsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12j\n" +
 	"\x13FindSimplifications\x12,.denden.review.v1.FindSimplificationsRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12^\n" +
 	"\rSecondOpinion\x12&.denden.review.v1.SecondOpinionRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12d\n" +
-	"\x10AvailableOpinion\x12).denden.review.v1.AvailableOpinionRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12a\n" +
+	"\x10AvailableOpinion\x12).denden.review.v1.AvailableOpinionRequest\x1a\x1a.denden.review.v1.Findings\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12w\n" +
+	"\x17AvailableProjectDefects\x120.denden.review.v1.AvailableProjectDefectsRequest\x1a\x1f.denden.review.v1.ProjectReport\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12a\n" +
 	"\x0fCombineFindings\x12(.denden.review.v1.CombineFindingsRequest\x1a\x1a.denden.review.v1.Findings\"\b\xa2\xbb\x18\x04\b\x01\x10\x01B>Z<github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1b\x06proto3"
 
 var (
@@ -852,58 +1145,72 @@ func file_denden_review_v1_review_proto_rawDescGZIP() []byte {
 	return file_denden_review_v1_review_proto_rawDescData
 }
 
-var file_denden_review_v1_review_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_denden_review_v1_review_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
+var file_denden_review_v1_review_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_denden_review_v1_review_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_denden_review_v1_review_proto_goTypes = []any{
-	(Rank)(0),                          // 0: denden.review.v1.Rank
-	(*Change)(nil),                     // 1: denden.review.v1.Change
-	(*ReviewChangeRequest)(nil),        // 2: denden.review.v1.ReviewChangeRequest
-	(*PrepareReviewRequest)(nil),       // 3: denden.review.v1.PrepareReviewRequest
-	(*Material)(nil),                   // 4: denden.review.v1.Material
-	(*Commit)(nil),                     // 5: denden.review.v1.Commit
-	(*File)(nil),                       // 6: denden.review.v1.File
-	(*FindDefectsRequest)(nil),         // 7: denden.review.v1.FindDefectsRequest
-	(*FindSimplificationsRequest)(nil), // 8: denden.review.v1.FindSimplificationsRequest
-	(*SecondOpinionRequest)(nil),       // 9: denden.review.v1.SecondOpinionRequest
-	(*AvailableOpinionRequest)(nil),    // 10: denden.review.v1.AvailableOpinionRequest
-	(*CombineFindingsRequest)(nil),     // 11: denden.review.v1.CombineFindingsRequest
-	(*Findings)(nil),                   // 12: denden.review.v1.Findings
-	(*Finding)(nil),                    // 13: denden.review.v1.Finding
+	(Rank)(0),                              // 0: denden.review.v1.Rank
+	(Verdict)(0),                           // 1: denden.review.v1.Verdict
+	(*Change)(nil),                         // 2: denden.review.v1.Change
+	(*ReviewChangeRequest)(nil),            // 3: denden.review.v1.ReviewChangeRequest
+	(*PrepareReviewRequest)(nil),           // 4: denden.review.v1.PrepareReviewRequest
+	(*Material)(nil),                       // 5: denden.review.v1.Material
+	(*Commit)(nil),                         // 6: denden.review.v1.Commit
+	(*File)(nil),                           // 7: denden.review.v1.File
+	(*FindDefectsRequest)(nil),             // 8: denden.review.v1.FindDefectsRequest
+	(*FindSimplificationsRequest)(nil),     // 9: denden.review.v1.FindSimplificationsRequest
+	(*SecondOpinionRequest)(nil),           // 10: denden.review.v1.SecondOpinionRequest
+	(*AvailableOpinionRequest)(nil),        // 11: denden.review.v1.AvailableOpinionRequest
+	(*AvailableProjectDefectsRequest)(nil), // 12: denden.review.v1.AvailableProjectDefectsRequest
+	(*CombineFindingsRequest)(nil),         // 13: denden.review.v1.CombineFindingsRequest
+	(*Findings)(nil),                       // 14: denden.review.v1.Findings
+	(*Finding)(nil),                        // 15: denden.review.v1.Finding
+	(*ProjectInvariant)(nil),               // 16: denden.review.v1.ProjectInvariant
+	(*ProjectReport)(nil),                  // 17: denden.review.v1.ProjectReport
+	(*v1.Ref)(nil),                         // 18: denden.knowledge.v1.Ref
 }
 var file_denden_review_v1_review_proto_depIdxs = []int32{
-	1,  // 0: denden.review.v1.ReviewChangeRequest.change:type_name -> denden.review.v1.Change
-	1,  // 1: denden.review.v1.PrepareReviewRequest.change:type_name -> denden.review.v1.Change
-	1,  // 2: denden.review.v1.Material.change:type_name -> denden.review.v1.Change
-	5,  // 3: denden.review.v1.Material.commits:type_name -> denden.review.v1.Commit
-	6,  // 4: denden.review.v1.Material.files:type_name -> denden.review.v1.File
-	6,  // 5: denden.review.v1.Material.rules:type_name -> denden.review.v1.File
-	4,  // 6: denden.review.v1.FindDefectsRequest.material:type_name -> denden.review.v1.Material
-	4,  // 7: denden.review.v1.FindSimplificationsRequest.material:type_name -> denden.review.v1.Material
-	4,  // 8: denden.review.v1.SecondOpinionRequest.material:type_name -> denden.review.v1.Material
-	4,  // 9: denden.review.v1.AvailableOpinionRequest.material:type_name -> denden.review.v1.Material
-	12, // 10: denden.review.v1.CombineFindingsRequest.defects:type_name -> denden.review.v1.Findings
-	12, // 11: denden.review.v1.CombineFindingsRequest.simplifications:type_name -> denden.review.v1.Findings
-	13, // 12: denden.review.v1.Findings.findings:type_name -> denden.review.v1.Finding
-	0,  // 13: denden.review.v1.Finding.rank:type_name -> denden.review.v1.Rank
-	2,  // 14: denden.review.v1.ReviewService.ReviewChange:input_type -> denden.review.v1.ReviewChangeRequest
-	3,  // 15: denden.review.v1.ReviewService.PrepareReview:input_type -> denden.review.v1.PrepareReviewRequest
-	7,  // 16: denden.review.v1.ReviewService.FindDefects:input_type -> denden.review.v1.FindDefectsRequest
-	8,  // 17: denden.review.v1.ReviewService.FindSimplifications:input_type -> denden.review.v1.FindSimplificationsRequest
-	9,  // 18: denden.review.v1.ReviewService.SecondOpinion:input_type -> denden.review.v1.SecondOpinionRequest
-	10, // 19: denden.review.v1.ReviewService.AvailableOpinion:input_type -> denden.review.v1.AvailableOpinionRequest
-	11, // 20: denden.review.v1.ReviewService.CombineFindings:input_type -> denden.review.v1.CombineFindingsRequest
-	12, // 21: denden.review.v1.ReviewService.ReviewChange:output_type -> denden.review.v1.Findings
-	4,  // 22: denden.review.v1.ReviewService.PrepareReview:output_type -> denden.review.v1.Material
-	12, // 23: denden.review.v1.ReviewService.FindDefects:output_type -> denden.review.v1.Findings
-	12, // 24: denden.review.v1.ReviewService.FindSimplifications:output_type -> denden.review.v1.Findings
-	12, // 25: denden.review.v1.ReviewService.SecondOpinion:output_type -> denden.review.v1.Findings
-	12, // 26: denden.review.v1.ReviewService.AvailableOpinion:output_type -> denden.review.v1.Findings
-	12, // 27: denden.review.v1.ReviewService.CombineFindings:output_type -> denden.review.v1.Findings
-	21, // [21:28] is the sub-list for method output_type
-	14, // [14:21] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	2,  // 0: denden.review.v1.ReviewChangeRequest.change:type_name -> denden.review.v1.Change
+	2,  // 1: denden.review.v1.PrepareReviewRequest.change:type_name -> denden.review.v1.Change
+	2,  // 2: denden.review.v1.Material.change:type_name -> denden.review.v1.Change
+	6,  // 3: denden.review.v1.Material.commits:type_name -> denden.review.v1.Commit
+	7,  // 4: denden.review.v1.Material.files:type_name -> denden.review.v1.File
+	7,  // 5: denden.review.v1.Material.rules:type_name -> denden.review.v1.File
+	5,  // 6: denden.review.v1.FindDefectsRequest.material:type_name -> denden.review.v1.Material
+	5,  // 7: denden.review.v1.FindSimplificationsRequest.material:type_name -> denden.review.v1.Material
+	5,  // 8: denden.review.v1.SecondOpinionRequest.material:type_name -> denden.review.v1.Material
+	5,  // 9: denden.review.v1.AvailableOpinionRequest.material:type_name -> denden.review.v1.Material
+	5,  // 10: denden.review.v1.AvailableProjectDefectsRequest.material:type_name -> denden.review.v1.Material
+	18, // 11: denden.review.v1.AvailableProjectDefectsRequest.ref:type_name -> denden.knowledge.v1.Ref
+	16, // 12: denden.review.v1.AvailableProjectDefectsRequest.invariant:type_name -> denden.review.v1.ProjectInvariant
+	14, // 13: denden.review.v1.CombineFindingsRequest.defects:type_name -> denden.review.v1.Findings
+	14, // 14: denden.review.v1.CombineFindingsRequest.simplifications:type_name -> denden.review.v1.Findings
+	15, // 15: denden.review.v1.Findings.findings:type_name -> denden.review.v1.Finding
+	0,  // 16: denden.review.v1.Finding.rank:type_name -> denden.review.v1.Rank
+	2,  // 17: denden.review.v1.ProjectReport.change:type_name -> denden.review.v1.Change
+	18, // 18: denden.review.v1.ProjectReport.ref:type_name -> denden.knowledge.v1.Ref
+	1,  // 19: denden.review.v1.ProjectReport.verdict:type_name -> denden.review.v1.Verdict
+	14, // 20: denden.review.v1.ProjectReport.defects:type_name -> denden.review.v1.Findings
+	3,  // 21: denden.review.v1.ReviewService.ReviewChange:input_type -> denden.review.v1.ReviewChangeRequest
+	4,  // 22: denden.review.v1.ReviewService.PrepareReview:input_type -> denden.review.v1.PrepareReviewRequest
+	8,  // 23: denden.review.v1.ReviewService.FindDefects:input_type -> denden.review.v1.FindDefectsRequest
+	9,  // 24: denden.review.v1.ReviewService.FindSimplifications:input_type -> denden.review.v1.FindSimplificationsRequest
+	10, // 25: denden.review.v1.ReviewService.SecondOpinion:input_type -> denden.review.v1.SecondOpinionRequest
+	11, // 26: denden.review.v1.ReviewService.AvailableOpinion:input_type -> denden.review.v1.AvailableOpinionRequest
+	12, // 27: denden.review.v1.ReviewService.AvailableProjectDefects:input_type -> denden.review.v1.AvailableProjectDefectsRequest
+	13, // 28: denden.review.v1.ReviewService.CombineFindings:input_type -> denden.review.v1.CombineFindingsRequest
+	14, // 29: denden.review.v1.ReviewService.ReviewChange:output_type -> denden.review.v1.Findings
+	5,  // 30: denden.review.v1.ReviewService.PrepareReview:output_type -> denden.review.v1.Material
+	14, // 31: denden.review.v1.ReviewService.FindDefects:output_type -> denden.review.v1.Findings
+	14, // 32: denden.review.v1.ReviewService.FindSimplifications:output_type -> denden.review.v1.Findings
+	14, // 33: denden.review.v1.ReviewService.SecondOpinion:output_type -> denden.review.v1.Findings
+	14, // 34: denden.review.v1.ReviewService.AvailableOpinion:output_type -> denden.review.v1.Findings
+	17, // 35: denden.review.v1.ReviewService.AvailableProjectDefects:output_type -> denden.review.v1.ProjectReport
+	14, // 36: denden.review.v1.ReviewService.CombineFindings:output_type -> denden.review.v1.Findings
+	29, // [29:37] is the sub-list for method output_type
+	21, // [21:29] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_denden_review_v1_review_proto_init() }
@@ -916,8 +1223,8 @@ func file_denden_review_v1_review_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_review_v1_review_proto_rawDesc), len(file_denden_review_v1_review_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   13,
+			NumEnums:      2,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
