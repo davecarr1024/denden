@@ -36,8 +36,8 @@ This is how far Denden was on 30 December 2026:
 
 A design that makes one of them worse says so and says why.
 
-Each gets one measured number among the signs of how close Denden is to being bootstrapped, never a grade from a
-model. None is a condition for it: [days without a session](roadmap.md#days-without-a-session) stay the only test.
+Each gets one measured number among the signs of how close Denden is to being bootstrapped, and beside it, kept
+apart from it, a [judgment by a model](#judgment-of-the-principles). None is a condition for it: [days without a session](roadmap.md#days-without-a-session) stay the only test.
 
 | Principle | The number, for a week | What has to be recorded first |
 | --- | --- | --- |
@@ -46,6 +46,30 @@ model. None is a condition for it: [days without a session](roadmap.md#days-with
 | Graceful degradation | During releases, full plans and outages, for how much of the time pages could be read and other work went on | When each of these began and ended, and whether pages answered |
 | Scalability | How long work waited for a free worker, against how long it ran | Nothing: the history of each task holds it |
 | Replication | How long the last real restore took, and how much would have been lost | Each drill, with its times |
+
+### Judgment Of The Principles
+
+The daily review writes this anew, with its date: for each principle what the number does not show, the weakest
+point, what would improve it most, and what has changed since the last judgment. It links what it rests on. It
+is an opinion and no measurement.
+
+*30 December 2026, by a session of Claude. The first one, so there is nothing to compare it with.*
+
+- **Observability:** one request can be followed well, and the whole over time hardly at all. The weakest point is
+  that only the latest reading of each plan is kept, so no choice of tuning can be checked afterwards. Measurements
+  with a history would improve it most. It rests on the [plan readings](../internal/plans/service.go).
+- **Controllability:** stopping is good and steering is coarse. The weakest point is that nothing lies between one
+  request and everything. A pause for one plan would improve it most. It rests on
+  [who may do what](design.md#who-may-do-what).
+- **Graceful degradation:** writing goes on when one plan is used up, and landing does not. The weakest point is
+  the first review, which waits for its own provider for days. A second Claude in that place, for ordinary changes,
+  would improve it most. It rests on [the rule for a second opinion](design.md#a-second-opinion-while-a-plan-is-used-up).
+- **Scalability:** the scheduler is ready for more workers, and the workers are not. The weakest point is the one
+  writer, which several requests waited for today while most of Claude's week was unused. A second writer would
+  improve it most. It rests on [how work is assigned](design.md#choosing-an-implementation).
+- **Replication:** several servers can share the database, and everything still stands on one machine. The weakest
+  point is that Den's own backups lie on that machine too, and only daily copies of its disk are elsewhere. Versions side by side would improve releases most,
+  and a tried restore elsewhere would improve safety most. It rests on [how Den is run](hosting.md).
 
 ## 30 December 2026
 
