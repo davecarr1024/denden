@@ -3,9 +3,34 @@
 The server also serves web pages, in light colors, which are a client of the public API.
 Whatever glows or moves on them stands for something recorded.
 
+**On a phone,** which is a window up to 49.99rem wide or up to 30rem high, the top of every
+page is one slim bar, also on the page that stops Denden and on **Who did what**. A wider and
+higher window shows the name, the tabs and the box of a request instead.
+
+- **The bar** has the sign of Denden, which leads to the first page, the name of the page, a
+  button for the menu, and one for a request.
+- **The menu** holds the tabs, with the present page marked, the time of the reading on a page
+  that is kept current, and the name of the running copy. The request button opens the box,
+  ready to write in. Both open under the bar, over the page, one at a time. Escape, a tap
+  beside it, its button and, with scripts on, going back close it. With scripts on, a tap on
+  the page beside it does nothing else. The request button shows that the box holds text.
+  Sending closes the box.
+- **What needs you** shows in the closed bar: how many questions wait for a person, which
+  leads to For you, and how many cases [Trouble](#trouble) has open, which leads there. Each
+  is read for at most a second, and one that cannot be read says that it is not known, as
+  Trouble does if Denden did not look lately and has no case. Cases from a look that is not
+  recent are marked as perhaps out of date. On the page that stops Denden
+  and **Who did what**, it is as it was when the page was loaded. Old facts show in the bar
+  too.
+- **It gives way.** It leaves while the page scrolls down, and returns at a move up, at the
+  top, when something in it gets the focus, and when what needs you changes. It stays while
+  the menu or the box is open.
+
+Without JavaScript the menu and the box still open, and the bar stays.
+
 **A request** can be written at the top of every page, and Denden makes a
-[proposal](design.md#proposals) from it. The box stays in view with the tabs while the page
-scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
+[proposal](design.md#proposals) from it. In a wide window the box stays in view with the tabs
+while the page scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
 use, it says that what is written can become public on GitHub, and that sending it lets its
 proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
 that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer

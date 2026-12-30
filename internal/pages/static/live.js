@@ -240,7 +240,7 @@ main.addEventListener("submit", async (event) => {
       const next = new DOMParser().parseFromString(await answer.text(), "text/html");
       if (!next.querySelector("nav") || !next.querySelector("main #open") || !next.getElementById("read")) throw new Error();
       store(""); // Before the address stops naming the decision.
-      history.replaceState(null, "", "/for-you");
+      history.replaceState(history.state, "", "/for-you"); // The entry may be that of an open panel.
       const stale = hidings !== before || document.hidden || Date.now() - asked > patience;
       hidings++; // Ignore an outstanding read of the decision.
       sending = false;
@@ -281,6 +281,13 @@ function display(next, asked, confirmed = false, stale = false) {
     document.querySelector("header").append(box);
     restoreRequest();
   }
+  // What needs the owner is outside main too, and says so when it changes.
+  const needs = next.getElementById("needs");
+  const needed = document.getElementById("needs");
+  if (needs && needed && needs.innerHTML !== needed.innerHTML) {
+    needed.innerHTML = needs.innerHTML;
+    document.dispatchEvent(new Event("needs"));
+  }
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
   } else {
@@ -291,6 +298,9 @@ function display(next, asked, confirmed = false, stale = false) {
       renew(content);
     }
     document.title = next.title;
+    // What the bar of a narrow window calls the page is outside main too.
+    const here = next.querySelector(".here");
+    if (here) document.querySelector(".here").textContent = here.textContent;
     document.getElementById("read").innerHTML = read;
     localize();
     current = asked;
@@ -335,10 +345,6 @@ forgetDecided(document);
 restore();
 forgetTaken(); // Before the text is put back.
 restoreRequest();
-// Where the tabs are one line, it starts at the current one.
-const tabs = document.querySelector("header nav");
-const here = tabs?.querySelector("[aria-current]");
-if (here) tabs.scrollLeft = here.offsetLeft - tabs.offsetLeft;
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);
