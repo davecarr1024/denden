@@ -75,7 +75,7 @@ something new is opened. Each row delivers something that runs on Den.
 
 | | What to deliver on Den | How to challenge it |
 | --- | --- | --- |
-| 1. What is in review | A task ends once its cap is used up for good. A login that fails, or a limit that is reached, pauses its own plan only. A second Codex review [stands in](v2.md#falling-back) for Claude's on ordinary changes. [My key](v2.md#settling-a-decision) covers only the files that the standards name, and I sign a first small change. | Let an ordinary request finish while Claude is out. Try an unauthorized override, contradictory reviews, a stale signature, and a file outside the list. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). |
+| 1. What is in review | A task ends once its cap is used up for good. A login that fails, or a limit that is reached, pauses its own plan only. A second Codex review [stands in](v2.md#falling-back) for Claude's on ordinary changes. [My key](v2.md#settling-a-decision) covers only the files that the standards name, and I [signed a first small change](#the-first-signed-change). | Let an ordinary request finish while Claude is out. Try an unauthorized override, contradictory reviews, a stale signature, and a file outside the list. Show different reasons and no unauthorized landing. Use the [staged rollout](#milestone-5-my-approval-and-landing). |
 | 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
 | 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
 | 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
@@ -443,7 +443,7 @@ another with no step by hand, and show the list:
 | [2. Write, check, fix](#milestone-2-write-check-fix) | V1 | Open |
 | [3. First review](#milestone-3-first-review) | steps 1 and 2 of 2 | Open |
 | [4. A ready pull request](#milestone-4-a-ready-pull-request) | 2 and 3 | Landing ordinary changes is brought forward |
-| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) is brought forward |
+| [5. My approval, and landing](#milestone-5-my-approval-and-landing) | 4 | [One signed change](#the-first-signed-change) was brought forward and landed |
 | [Repeatable loop](#a-repeatable-development-loop) | Rows 1 and 2 of [the order](#the-order), milestone 4, and safe recovery | Open |
 | [Bootstrapped](#days-without-a-session) | Repeatable loop, protected delivery from 5, required backups, and seven days without a session | Open |
 | [6. Reports, backups, and rules](#milestone-6-reports-backups-and-rules) | 5 | |
@@ -849,7 +849,8 @@ even a change that [only I may decide](v2.md#settling-a-decision), but only with
 
 **First, two passkey checks.** A trial on another port, on the branch
 `passkey-trial`, worked: Chrome asked for a PIN, a cancelled
-request left nothing to verify, and another answer or port was refused. Still to show: the same at Den's own address, and verification on another
+request left nothing to verify, and another answer or port was refused. Signing at Den's own
+address [worked too](#the-first-signed-change). Still to show: verification on another
 computer. If they fail, this milestone changes. Synced passkeys may approve changes
 for now.
 
@@ -859,18 +860,20 @@ files that the standards list for it.
 
 #### The First Signed Change
 
-I [decided](decisions.md#who-decides) to try this on Den before the rehearsal below.
+I [decided](decisions.md#who-decides) to try this on Den before the rehearsal below. *Done* on
+30 December 2026 with #203, one small change to `docs/decisions.md`. The list of files is empty
+again, so no signature lands anything until step 2 of the rollout below allows it.
 
-- **What limits it:** the standards let my signature cover `docs/decisions.md` and nothing else.
-  A change left to me that touches any other file is not put to me, and waits as a pull request.
-- **What we do:** Denden is asked for one small change to that document. The coordinator reads
-  its patch before I sign. It shows that I can sign at Den's own address and that the change
-  lands. The program limits the files, not the number: nobody asks for a second before the
-  rehearsal, and those who send the requests keep that count.
-- **What it goes without:** the [off-machine copy](v2.md#backup-away-from-the-machine) of my
-  approval, which landing is to require later.
-- **What comes next:** the coordinator empties the list of files, so no signature lands anything
-  during step 1 of the rollout below. The list is filled again when step 2 allows it.
+- **What it showed:** I can sign at Den's own address. Two reviews by models and GitHub's check
+  came first, then the question, and nothing ran while it waited for an hour and three quarters.
+  Denden landed the change 12 seconds after my answer, without a session, as exactly the commit
+  that was checked, reviewed and signed.
+- **What sessions still did:** they worded the request, chose an hour at which the question would
+  not wake me, because an alert goes out at any time, read the patch before I was told, and held
+  all other landings back. A newer `main` would have had the change checked and reviewed again.
+- **What it did not show:** a refusal on Den, `main` moving while a question waits, checking
+  the signature on another computer, and the [off-machine
+  copy](v2.md#backup-away-from-the-machine) of my approval, which landing is to require later.
 
 #### Landing What I Signed
 

@@ -3,7 +3,6 @@ package approval_test
 import (
 	"encoding/base64"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -137,8 +136,8 @@ func TestThisProjectsStandards(t *testing.T) {
 			}
 		}
 	}
-	// A signature is tried on one document alone. Whoever ends the trial changes this too.
-	if !slices.Equal(s.Owner.Files, []string{"docs/decisions.md"}) || !s.Signable("docs/decisions.md") || s.Signable("docs/design.md") {
+	// The trial of a signature is over. Whoever lets one cover files again changes this too.
+	if len(s.Owner.Files) != 0 || s.Signable("docs/decisions.md") {
 		t.Errorf("a signed yes may cover %q", s.Owner.Files)
 	}
 	for name, want := range map[string]approval.Step{
