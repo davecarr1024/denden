@@ -256,7 +256,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
-	readings := plans.NewService(pool, log)
+	readings := authority.ReadPlans{PlanServiceClient: plans.NewService(pool, log)}
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	// What people send while an update holds Den still comes back to them.
 	held := func(h http.Handler, subject string) http.Handler {

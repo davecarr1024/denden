@@ -2,6 +2,7 @@ package authority
 
 import (
 	"context"
+	"errors"
 	"regexp"
 
 	"connectrpc.com/connect"
@@ -12,6 +13,8 @@ import (
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
@@ -31,6 +34,7 @@ var plain = fields(map[protoreflect.FullName][]protoreflect.Name{
 	"denden.task.v1.Binding":    {"field", "from"},
 	"denden.task.v1.Attempt":    {"implementation", "implementation_version", "build", "models", "quota", "stands_in_for"},
 	"denden.task.v1.Transition": {"task"},
+	"denden.task.v1.Failure":    {"cause"},
 
 	"denden.knowledge.v1.Ref":            {"item"},
 	"denden.knowledge.v1.Link":           {"relation", "item"},
@@ -39,16 +43,21 @@ var plain = fields(map[protoreflect.FullName][]protoreflect.Name{
 	"denden.view.v1.View":        {"contract"},
 	"denden.view.v1.ViewSummary": {"contract"},
 	"denden.view.v1.Producer":    {"implementation", "version"},
-
-	"denden.change.v1.Repository":  {"name", "commit"},
-	"denden.change.v1.PullRequest": {"url"},
-	"denden.change.v1.Landing":     {"commit"},
 })
 
-// revision is plain only if it is a commit, because whoever writes an item can put any text there.
-const revision = "denden.knowledge.v1.Source.revision"
-
 var commit = regexp.MustCompile(`^[0-9a-f]{40}$`)
+
+// formed are the fields that a reader sees only if they look as they should, because whoever
+// writes an item or reports a reading can put any text there.
+var formed = map[protoreflect.FullName]*regexp.Regexp{
+	"denden.change.v1.Repository.name":    regexp.MustCompile(`^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$`),
+	"denden.change.v1.Repository.commit":  commit,
+	"denden.change.v1.PullRequest.url":    regexp.MustCompile(`^https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/pull/[0-9]+$`),
+	"denden.change.v1.Landing.commit":     commit,
+	"denden.knowledge.v1.Source.revision": commit,
+	"denden.plan.v1.Reading.plan":         regexp.MustCompile(`^(claude|codex)-plan$`),
+	"denden.plan.v1.Window.name":          regexp.MustCompile(`^(5-hour|weekly)$`),
+}
 
 func fields(of map[protoreflect.FullName][]protoreflect.Name) map[protoreflect.FullName]bool {
 	all := map[protoreflect.FullName]bool{}
@@ -70,12 +79,22 @@ func Reader(ctx context.Context) bool {
 // hide takes the texts out of an answer to a reader. What is left keeps its form, so that a
 // page still counts and links. The answer is the caller's own: every service makes a new one.
 func hide[T any](ctx context.Context, response *connect.Response[T], err error) (*connect.Response[T], error) {
-	if err == nil && Reader(ctx) {
-		if message, ok := response.Any().(proto.Message); ok {
-			hideIn(message.ProtoReflect())
-		}
+	if !Reader(ctx) {
+		return response, err
 	}
-	return response, err
+	if err != nil {
+		return nil, wordless(err)
+	}
+	if message, ok := response.Any().(proto.Message); ok {
+		hideIn(message.ProtoReflect())
+	}
+	return response, nil
+}
+
+// wordless is an error of the same kind, without what a service says about it, which can
+// quote what was asked or stored.
+func wordless(err error) error {
+	return connect.NewError(connect.CodeOf(err), errors.New("this cannot be shown"))
 }
 
 func hideIn(m protoreflect.Message) {
@@ -102,7 +121,7 @@ func hideIn(m protoreflect.Message) {
 	m.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
 		switch {
 		case plain[field.FullName()]:
-		case field.FullName() == revision && commit.MatchString(value.String()):
+		case formed[field.FullName()] != nil && formed[field.FullName()].MatchString(value.String()):
 		case field.IsMap(), field.Kind() == protoreflect.BytesKind:
 			m.Clear(field) // The keys of a map are texts too.
 		case field.Kind() == protoreflect.StringKind && field.IsList():
@@ -191,11 +210,26 @@ func (v ReadViews) ListViews(ctx context.Context, r *connect.Request[viewv1.List
 	return hide(ctx, response, err)
 }
 
+// ReadPlans gives the readings of the plans to whoever asks, and a reader no name that Denden
+// does not know.
+type ReadPlans struct {
+	planv1connect.PlanServiceClient
+}
+
+// ListReadings returns the latest reading of each plan.
+func (p ReadPlans) ListReadings(ctx context.Context, r *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	response, err := p.PlanServiceClient.ListReadings(ctx, r)
+	return hide(ctx, response, err)
+}
+
 // ReadTrouble gives what is wrong to whoever asks, and a reader no titles, which quote tasks.
 func ReadTrouble(report func(context.Context) (trouble.Report, error)) func(context.Context) (trouble.Report, error) {
 	return func(ctx context.Context) (trouble.Report, error) {
 		found, err := report(ctx)
 		if Reader(ctx) {
+			if err != nil {
+				return trouble.Report{}, wordless(err)
+			}
 			for i := range found.Cases {
 				found.Cases[i].Key, found.Cases[i].Title = "", Hidden
 			}
