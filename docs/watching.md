@@ -307,10 +307,33 @@ task chose. Den's history of the task stays the record of what happened.
 ## How Are We Doing?
 
 The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
-asks whether Denden can develop itself without a session. The answer is *Not measured yet*:
-Denden records no evidence that is tied to a sign of the roadmap, and the page infers no pass
-from releases or ended requests.
+asks whether Denden can develop itself without a session: with its owner, and without a
+development agent. First it shows what the [record of who helped](#who-helped) says, and below
+that the goal as the roadmap words it. No sign of the roadmap is marked as met, and each
+still reads *Not measured yet*.
 
+- **The measure** is strict. A landed change needed no development agent only if the record
+  shows that Denden wrote every commit and landed it, and that a person worded the request.
+  A step of a proposal is worded by Denden, and then whoever asked for the proposal counts too.
+  Unknown counts as help by an agent, also what the record leaves out. Who answered a
+  proposal does not count.
+- **Numbers.** Of the changes that landed in the last 7 days, how many needed none, with the
+  share, and how many of the others count so only because something is unknown. What held
+  those back (the wording, a commit or the landing) has each of its pull requests behind it.
+  A change can count in several. Beside them are the requests that a person worded, and the
+  proposals that a person answered where the record says so.
+- **Days without an agent's help on a landed change:** the whole days since one last landed
+  that needed an agent, and the longest such time in the record, counted from its first change.
+  This is not the roadmap's stretch of seven days with five releases, which also ends when an
+  agent helps a request that never lands. Releases are not counted here.
+- **By day,** for at most 28 days and none before the record's first change, a bar shows the
+  changes without an agent filled and the others outlined, with the numbers in words. It needs
+  no script. All days are in UTC, today included.
+- **The record** is read from Knowledge only, at most 100 versions that are new to the server
+  for each page, within a second. Versions that were read are kept in memory. While older ones
+  are missing, the page says so, and a reload reads on. It also says how far on main the
+  record reaches and when it was last brought up to date. Without a record, or if one of the
+  versions to be read cannot be, it says so, and the rest of the page is still shown.
 - **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
   project documents, and the page names the source revision and the version. The page keeps
   no list of goals of its own, calls no model, and fetches nothing from outside Den.
@@ -328,8 +351,8 @@ from releases or ended requests.
 
 ### Who Helped
 
-Denden records who helped with each change on `main`, to later show how much of its work it
-does without a development agent. No page shows the record yet. The publisher looks every
+Denden records who helped with each change on `main`, to show how much of its work it
+does without a development agent, [at the top of *Changes*](#how-are-we-doing). The publisher looks every
 15 minutes and, if `main` has moved, asks for a `RecordHelp` task.
 
 - **The record.** `project/davecarr1024/denden/help` in Knowledge. Each version holds what one

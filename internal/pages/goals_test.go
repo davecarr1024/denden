@@ -141,7 +141,7 @@ func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 	read := changesWith(t, knowledge)
 	body := read()
 	shows(t, body,
-		`<a href="#list">Jump to the list of changes</a>`, "Not measured yet.",
+		`<a href="#list">Jump to the list of changes</a>`, "There is no record of who helped yet.",
 		"<p>Bootstrapped means working alone. This remains open.</p>",
 		"A second paragraph of the goal.", `<p>Checks stay on.</p><p class="why">Not measured yet</p>`,
 		"<p>Also</p>", "<p>Caps hold.</p>", "Rows are in use, on Den.",
@@ -162,7 +162,7 @@ func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 	knowledge.value, knowledge.version, knowledge.checkedBy = newer.value, 2, "docs-abc123-1"
 	body = read()
 	shows(t, body, "Lost answers — Reached when: None at all",
-		"<summary>"+strings.Repeat("é", 140)+"…</summary><p>"+long+"</p>", "Not measured yet.", "version 2")
+		"<summary>"+strings.Repeat("é", 140)+"…</summary><p>"+long+"</p>", "version 2")
 	if strings.Contains(body, "What a session did") || knowledge.gets != 2 {
 		t.Errorf("the page keeps the old version, after %d fetches:\n%s", knowledge.gets, body)
 	}
@@ -176,7 +176,7 @@ func TestEachMissingSectionIsNamed(t *testing.T) {
 		"Days Without A Session": goalPart + firmPart,
 	} {
 		body := changesWith(t, roadmapOf(t, text))()
-		shows(t, body, "has no “"+name+"” section", "Not measured yet.")
+		shows(t, body, "has no “"+name+"” section", "Can Denden develop itself without a session?")
 		if strings.Count(body, "has no “") != 1 || strings.Contains(body, "<h2>"+name+"</h2>") {
 			t.Errorf("want only %s missing:\n%s", name, body)
 		}
@@ -206,7 +206,7 @@ func TestTheListStaysWithoutTheRoadmap(t *testing.T) {
 		"no check":        {with(func(s *shelf) { s.checkFails = true }), "cannot read the project documents now."},
 	} {
 		body := changesWith(t, test.knowledge)()
-		shows(t, body, test.want, "Not measured yet.")
+		shows(t, body, test.want, "Can Denden develop itself without a session?")
 		if strings.Contains(body, "secret") || strings.Contains(body, "A second paragraph") {
 			t.Errorf("%s: want neither detail nor roadmap:\n%s", name, body)
 		}

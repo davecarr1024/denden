@@ -147,6 +147,12 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 #goal li p { margin: .35rem 0; }
 #goal .answer { font-size: 1.3rem; font-weight: 700; }
 #goal .flag { color: var(--asks); }
+/* The two parts of a day differ by being filled or outlined, not only in color. */
+#goal .days { list-style: none; padding: 0; }
+#goal .days li { padding: .2rem 0; font-variant-numeric: tabular-nums; }
+#goal .days svg { display: block; overflow: visible; }
+#goal .days .without { fill: var(--lit); stroke: var(--lit); }
+#goal .days .other { fill: var(--wall); stroke: var(--text); }
 
 details + button { margin-top: .75rem; }
 button:disabled { cursor: wait; opacity: .65; }

@@ -69,6 +69,7 @@ type changeRow struct {
 }
 
 type changeTable struct {
+	Help     helpBoard
 	Goals    goalReading
 	Improved improvements
 	Weekly   weeklyPace
@@ -103,6 +104,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		}
 		content.Rows = append(content.Rows, row)
 	}
+	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
 	content.Goals = p.goals(ctx)
 	content.Improved = improvedBy(content.Rows)
 	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())
