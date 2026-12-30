@@ -3,6 +3,7 @@ package app_test
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"slices"
 	"strings"
@@ -116,7 +117,7 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 	}}.start(t)
 
 	code := app.Run(ctx, []string{"work"}, environment(map[string]string{
-		config.ServerURL: url, config.Write: "claude", config.ClaudeModel: "haiku",
+		config.ServerURL: url, config.Write: "claude", config.ClaudeModel: "haiku", config.JudgeModel: "judge", config.ClaudeBudget: "4",
 	}), &bytes.Buffer{}, &bytes.Buffer{})
 
 	if code != 0 {
@@ -124,10 +125,13 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 	}
 	var got []string
 	for _, o := range <-offers {
-		got = append(got, o.Contract[strings.LastIndex(o.Contract, ".")+1:]+" by "+o.Implementation)
+		got = append(got, fmt.Sprintf("%s by %s for %d", o.Contract[strings.LastIndex(o.Contract, ".")+1:], o.Implementation, o.MaxMicrodollars/1_000_000))
 	}
 	slices.Sort(got)
-	if want := []string{"AvailableOpinion by claude-code/haiku", "FixChange by claude-code/haiku", "JudgeChange by claude-code/opus", "SecondOpinion by claude-code/haiku", "WriteChange by claude-code/haiku"}; !slices.Equal(got, want) {
+	if want := []string{
+		"AvailableOpinion by claude-code/haiku for 4", "FixChange by claude-code/haiku for 4", "JudgeChange by claude-code/judge for 1",
+		"SecondOpinion by claude-code/haiku for 4", "WriteChange by claude-code/haiku for 4",
+	}; !slices.Equal(got, want) {
 		t.Errorf("the worker offers %q, want %q", got, want)
 	}
 }

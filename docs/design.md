@@ -960,8 +960,9 @@ request shows it, so that it can be compared with what became of the change.
   tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
   the value of one of them. An attempt that was refused, failed, or handed off made none. The
   provider is what stands before the slash in the name of an implementation.
-- **The judge is the stronger model.** Claude judges with Opus, also where Sonnet writes and
-  reviews, and Codex with the one model that it has here. So one judge serves both steps.
+- **The judge is the stronger model.** Claude judges with Opus by default, also where Sonnet writes
+  and reviews. `DENDEN_CLAUDE_JUDGE_MODEL` names another, and one judgment may cost 1 dollar of
+  the plan. Codex has one model here. So one judge serves both steps.
 - The pull request shows a judgment only if it is of the same work, about this very patch, and
   was kept from the writers of the change.
 - If a review failed or the judge fails, the change goes on without an opinion. If the judge's

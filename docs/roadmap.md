@@ -320,8 +320,8 @@ result:
   judge. I am told of every wrong yes, also if the judge passes.
 - **Useful:** a yes to at least half of the good ones.
 
-Ten without a miss still allow that one in four is wrong. Only a judge that passed may later land
-what I allowed.
+Ten without a miss still allow that one in four is wrong. Only a judge that both passed and was
+useful may later land what I allowed.
 
 **Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
 Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
