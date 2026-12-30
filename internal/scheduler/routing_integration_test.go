@@ -96,6 +96,7 @@ func TestAPlanThatCostsMoreThanTheCapDoesNotHoldTheTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.submit("job", tt.Study("rail").Cap(150))
+	keepRecentOffers(t, pool, "old-plan", 1)
 	keepRecentOffers(t, pool, "claude-plan", 1)
 	s.registered("job", b)
 	history := s.history("job")
@@ -123,6 +124,7 @@ func TestOneOfferWithinTheCapKeepsItsPlanInTheRunning(t *testing.T) {
 	if got := history[len(history)-1].Why; strings.Contains(got, "cap") {
 		t.Errorf("the cheaper offer fits exactly, history = %q", got)
 	}
+	checkChoice(t, s, "claude-plan needed a larger reservation")
 }
 
 func TestAPlanWaitIsNotReportedAsARefusalForCost(t *testing.T) {
