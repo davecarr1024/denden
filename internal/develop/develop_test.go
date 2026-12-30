@@ -94,7 +94,7 @@ func moving(names ...string) func(*changev1.Patch) (*changev1.Patch, error) {
 			return old, nil
 		}
 		moved := patch(names[n-1])
-		moved.Request.Repository.Commit = full(fmt.Sprintf("b%d", n))
+		moved.Request.Repository.Commit = full(fmt.Sprintf("b%x", n))
 		return moved, nil
 	}
 }
@@ -257,7 +257,7 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
 		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
-		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
+		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "", "", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
 			team: &team{fix: func(diff string) string { return diff }}, rounds: 2, head: "d1", stopped: nothingChanged,
 		},
