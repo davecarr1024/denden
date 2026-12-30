@@ -15,6 +15,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
 | Work is [one prioritized list](roadmap.md#the-order), done from the top. Nothing is planned for after a test or a date. | 2026-12-30 |
 | The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
 | The sessions that develop Denden for now use their judgment, within what was decided and these documents, and may change or add goals. That gives Denden itself no such right. | 2026-12-30 |
