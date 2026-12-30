@@ -188,7 +188,7 @@ A click, a wheel or a finger in a test has to go through the browser. An event t
 starts only the code of the page, and nothing that the browser does by itself, such as selecting text,
 scrolling, or opening a link. So a test with such events passed while a drag on the map selected its text.
 
-[`hand.go`](../internal/testkit/browser/hand.go) has the hands: `Point`, `Click` and `Wheel` for the mouse, and `Tap`,
+[`hand.go`](../internal/testkit/browser/hand.go) and `Tab.Drag` beside it are the hands: `Point`, `Click`, `Drag` and `Wheel` for the mouse, and `Tap`,
 `Swipe` and `Pinch` for fingers, after `Phone` has given the tab a screen that is touched. `Middle` says where
 something is, and `Arrives` waits for the page that a click leads to.
 [`hand_test.go`](../internal/pages/hand_test.go) uses them, and has what a reader would notice:

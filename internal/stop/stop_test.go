@@ -177,7 +177,7 @@ func TestAReaderCanNeitherStopNorStart(t *testing.T) {
 	t.Parallel()
 	for name, why := range map[string]string{"eve@example.com": "Den&#39;s owner says who may act", "": "Den does not know who you are"} {
 		for _, stopped := range []bool{false, true} {
-			d, key := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7}}, passkeytest.New(t)
+			d, key := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7, By: "ann@example.com"}}, passkeytest.New(t)
 			form := "to=stop"
 			if stopped {
 				form = signed(key.Sign(stop.Statement(d.now)))
@@ -185,8 +185,8 @@ func TestAReaderCanNeitherStopNorStart(t *testing.T) {
 			at := serve(t, d, key.Public()) + stop.Path
 			status, body := send(t, http.MethodGet, at, "", "", name)
 			expect(t, status, body, http.StatusOK, why)
-			if strings.Contains(body, `action="/stop"`) || strings.Contains(body, "You can still answer") {
-				t.Errorf("the page offers %q what a reader cannot do:\n%s", name, body)
+			if strings.Contains(body, `action="/stop"`) || strings.Contains(body, "You can still answer") || strings.Contains(body, "ann@") {
+				t.Errorf("the page offers or tells %q what is not for a reader:\n%s", name, body)
 			}
 			status, body = send(t, http.MethodPost, at, form, "same-origin", name)
 			expect(t, status, body, http.StatusForbidden, html.UnescapeString(why))

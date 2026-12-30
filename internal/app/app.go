@@ -249,20 +249,27 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// saves, and workers ask often.
 	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
-	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
-	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
-	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
+	// Whoever may only read gets these without what somebody wrote, by a call or on a page.
+	shown := pages.API{Tasks: authority.ReadTasks{TaskServiceClient: tasks}, Knowledge: authority.ReadKnowledge{KnowledgeServiceClient: items}, Views: authority.ReadViews{ViewServiceClient: views}}
+	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
+	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
+	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
-	server.Handle("POST "+decision.Path, authority.People(decision.Handler(tasks, log), "id", acts.Record))
-	server.Handle("POST "+propose.WishPath, authority.People(propose.WishHandler(tasks, build.Commit(), log), "key", acts.Record))
+	// What people send while an update holds Den still comes back to them.
+	held := func(h http.Handler, subject string) http.Handler {
+		// Whoever may not act is refused before anything they sent is shown back.
+		return authority.People(unlessUpdating(tasks.Updating, h), subject, acts.Record)
+	}
+	server.Handle("POST "+decision.Path, held(decision.Handler(tasks, log), "id"))
+	server.Handle("POST "+propose.WishPath, held(propose.WishHandler(tasks, build.Commit(), log), "key"))
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
 	noticing.NoRequests = build.Commit() == build.Unknown
-	server.Handle("POST "+trouble.CardPath, authority.People(noticing.CardHandler(), "key", acts.Record))
+	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.
 		if signal, err := heartbeat.New(cfg.Heartbeat); err != nil {
@@ -274,7 +281,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
-		server.Handle(push.Path, authority.People(alerts.Handler(), "", acts.Record))
+		server.Handle(push.Path, held(alerts.Handler(), ""))
 		// A test alert changes nothing, so it is not recorded.
 		server.Handle(push.Path+"test", authority.People(alerts.Handler(), "", func(context.Context, authority.Act) {}))
 	}
@@ -282,7 +289,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
+	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
+	server.Handle("/", pages.Handler(shown, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
