@@ -85,6 +85,13 @@ passkey: that needs JavaScript.
 
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
   *Alerts are on for this device*.
+- **Test.** While alerts are on, tap *Send test alert*, then look at the phone for *Den test
+  alert — no action needed.* Only this device is sent one, and no decision has to wait. The
+  page can say that the push service accepted it, not that it arrived. Tapping the alert only
+  closes it.
+  - If the page says that the test could not be confirmed, try again.
+  - If it says that this device can no longer be alerted, tap *Turn off alerts*, then
+    *Enable alerts*.
 - **Disable.** Tap *Turn off alerts*. If Denden cannot be reached, the device is off all the
   same, and the server drops it once the push service says that it is gone.
 - **Recover.**
@@ -96,6 +103,13 @@ passkey: that needs JavaScript.
   - A decision that was already alerted is normally not sent again to a device that stays
     enrolled.
     Look at *For you* for what still waits.
+
+### Trying A Test Alert On A Phone
+
+To see whether alerts reach a phone, without waiting for a decision: connect private access,
+open *For you* in Chrome, enable alerts, tap *Send test alert*, and leave Chrome. Look for
+the test alert, and tap it: it should close and open nothing. This has not been recorded as
+tried on a real phone, and it does not replace the trial below.
 
 ### Acceptance On A Phone
 

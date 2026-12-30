@@ -552,6 +552,7 @@ The full trial is still open.
 | `POST /push/key` | Returns `{"publicKey": …}`, the VAPID key to subscribe with, making one first if needed |
 | `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, with the `publicKey` that the browser subscribed with added to it, and stores it; 204. Answers 409 if that is not the present key, and 507 if there is no room |
 | `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
+| `POST /push/test` | Takes the same as unsubscribing, and tries once to send a [test alert](#alerts) to the stored subscription with that endpoint; 204 once the push service accepts it. Answers 410 if that device can no longer be alerted, and 502 if the push service did not accept |
 | `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
 
 **Only a server with a public name has these routes and sends alerts.** `scripts/den.sh`
@@ -590,13 +591,24 @@ A message whose reply was lost, or not recorded, is sent again, so it can arrive
 has the same reference, with which a browser can show one notification. Its `Topic` is the
 same too, but differs for each subscription, and does not give the reference away.
 
+**Test alerts.** While this device's alerts are on, *Send test alert* asks for one. The
+request only picks the stored subscription: the address and keys are the stored ones, the
+message is fixed at `{"test": "alert"}`, and it never enrolls a device or turns to another.
+It goes through the same encryption and signing, once, for at most 10 seconds. It is not
+retried, records nothing, creates no decision, and removes no subscription. Its `Topic` is
+its own. Before asking, the page brings the service worker up to date, because an older one
+would show the test as a decision. The worker shows *Den test alert — no action needed.*,
+with a tag of its own, no actions, and nothing to open. An accepted test has not
+necessarily arrived.
+
 **The browser.** Loading a page only reads what the browser has. A tap on *Enable* asks for
 permission, fetches the key, registers a service worker, subscribes, and sends the
 subscription. The page says that alerts are on only after the server took it, which it
 remembers in the browser. The worker's scope, `/static/alerts/`, holds no page, so it controls
-none, and it caches nothing. It shows only *Den needs a decision*, tagged by the reference. A
-tap opens `/push/decision`. If Den has tabs open, it first asks for the headers of that route
-to learn which page it is, and focuses a tab that shows it. It opens no address that a message holds.
+none, and it caches nothing. About a decision it shows only *Den needs a decision*, tagged by
+the reference. A tap on that opens `/push/decision`. If Den has tabs open, it first asks for
+the headers of that route to learn which page it is, and focuses a tab that shows it. It
+opens no address that a message holds.
 
 **Secrets.** The signing key and each subscription are stored encrypted with AES-GCM, under
 a key derived for this purpose from [the workers' secret](#the-workers-secret). A copy for
