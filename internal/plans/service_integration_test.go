@@ -3,6 +3,8 @@
 package plans_test
 
 import (
+	"log/slog"
+	"maps"
 	"math"
 	"strings"
 	"testing"
@@ -13,6 +15,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
@@ -44,6 +47,44 @@ func reading(plan string, at time.Time, used int32) *planv1.Reading {
 		{Name: "5-hour", UsedPercent: used, ResetsAt: timestamppb.New(at.Add(time.Hour).Truncate(time.Second))},
 		{Name: "weekly", UsedPercent: 1},
 	}}
+}
+
+func TestLeftRanksPlansWithRoomAboveUsedUpOnes(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.New(t)
+	service := plans.NewService(pool, slog.New(slog.DiscardHandler))
+	now := time.Now()
+	at := now.Truncate(time.Second).Add(-time.Minute)
+	window := func(used int32, resets time.Duration) *planv1.Window {
+		return &planv1.Window{Name: "weekly", UsedPercent: used, ResetsAt: timestamppb.New(at.Add(resets))}
+	}
+	for plan, windows := range map[string][]*planv1.Window{
+		"roomy":   {window(10, time.Hour)},
+		"overrun": {window(10, time.Hour), window(30, 6*24*time.Hour)},
+		"used-up": {window(10, time.Hour), window(80, time.Hour)},
+		"reset":   {window(100, 0)},
+	} {
+		_, err := service.ReportReading(t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
+			Plan: plan, ReadAt: timestamppb.New(at), StopPercent: 80, Windows: windows,
+		}}))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(t.Context()) }()
+
+	got, err := plans.Left(t.Context(), tx, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]int32{"roomy": 1069, "overrun": 955, "used-up": 0, "reset": 1080}
+	if !maps.Equal(got, want) {
+		t.Errorf("left = %v, want %v", got, want)
+	}
 }
 
 // Old and new workers run side by side during an upgrade.

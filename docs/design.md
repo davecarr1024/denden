@@ -404,11 +404,22 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
 - Under the task tree lock the server checks contract, version, per-plan
   retry times and remaining cap using database time. It counts earlier
   attempts at this task against each plan, except those with a plan retry
-  time. Among eligible plans it prefers the lower count, then the larger
-  share of the allowance [left](#plan-readings) below where Denden stops,
-  then the smaller reservation, and last the configured order. A window
-  that has reset since its reading counts as empty. A plan without a
-  reading in the last hour counts as having nothing left.
+  time. Among eligible plans it prefers the lower count, then the one
+  heading to have more left, then the smaller reservation, and last the
+  configured order.
+- What a plan is heading to have left comes from its
+  [reading](#plan-readings): for each window, the percent of the allowance
+  below where Denden stops that will remain when it resets, at its pace so
+  far. The window with the least counts. A negative value means that it runs
+  out before the reset. The share of the window that had passed at the
+  reading is `share`, and the pace is
+  `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use early in a
+  window says little. What is left is `stop - used - pace * (1 - share)`,
+  rounded down. A window's length is the last word of its name, `5-hour` or
+  `weekly`. Without that or a reset time, what was left at the reading
+  counts. A window that has reset since its reading counts as empty. A plan
+  with a window that is used up to where Denden stops, or without a reading
+  in the last hour, ranks below every plan with room.
 - The history of the attempt says how the chosen plan stood against the
   other. It distinguishes a plan waiting to
   retry, one unable to take this input, one with no recent offer and one
