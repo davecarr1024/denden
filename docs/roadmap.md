@@ -275,12 +275,13 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 16 | Carries a new decision to all the work that it affects | Recording a decision lists the unfinished requests it bears on, and the planner settles each | Open. After 1 and 13 |
 | 17 | Corrects what was believed or reported wrongly | A claim keeps its evidence. A review that refutes it changes the document, and tells whoever was told | Open. With 14 |
 | 18 | Finds out what the repository does not say, by looking it up, measuring, or trying the real program | Tasks of their own: one looks something up and keeps the source, one runs a named measurement in isolation. No writer gets a network | Open |
-| 19 | Fits together changes that conflict | A change that does not fit a `main` that moved goes to the fixer, instead of to a person | Partly there: one that still fits is brought up to date, also when its first check failed on an old base |
+| 19 | Fits together changes that conflict | A change that does not fit a `main` that moved goes to the fixer, instead of to a person | Partly there: one that still fits is brought up to date, also when its first check failed on an old base. One that does not fit was refused again in every round while its repairs went on (`ask-8206613019`) |
 | 20 | Looks at a change as it will run: how the server starts it, and what a page looks like | Reviewers get the files of the deployment for changes that need them. A check draws the changed pages, and a model looks at them | Open. In #114 this found an alert that a trial copy would have sent |
 | 21 | Makes sure that something works on Den after its release, not only that it landed | Each request says what will show that it works, and a check after the release looks for that | Open. With 7 |
 | 22 | Prepares what only I can do | One list in Den: each entry with its current steps, its date if it has one, and what waits for it. A program checks it once it is done | Open. With 8 |
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
+| 25 | Empties Den before a release that changes contracts: holds new requests back, waits, and stops what starts by itself | Den takes no new work that such a release could not go on with, finishes what it has, upgrades, and goes on. A question that waits for me must not hold it up | Open. With [updates without a gap](#den-stays-reachable). On 30 December a step of a proposal started seconds before the release, which was then refused. Den went on with the old version |
 
 Rows 1 to 4 turn this plan into a stream of work without a session.
 “After 1” in the table refers to row 1. Name the applicable rows in
@@ -360,7 +361,8 @@ The retrospective says whether seven days and five releases were enough.
 I lost an answer to a proposal on 29 December 2026 because Den was unavailable when I sent
 it. That fits the upgrade that ran from 01:00:39 to 01:03:08 UTC: the next answer to that
 proposal was recorded at 01:03:36. Den stops at every upgrade, for part of the two to three
-minutes that one takes, and there can be two an hour. In this order:
+minutes that one takes, and there can be two an hour. On 30 December Den answered nothing for eight and a half minutes
+in one of them. In this order:
 
 1. **An answer is never lost.** It is recorded, or the page says that it may not be, and
    sending it again is safe. #119 built that for a page that stays open. A draft is still
