@@ -150,8 +150,8 @@ func TestACancellationFromAWatchIsRefused(t *testing.T) {
 		server      *cancellable
 		line        string
 	}{
-		"a child":            {"ask-1/write", "running", having(t, in("ask-1/write", runs)), `"root":"ask-1/write","why":"not_a_root"`},
-		"no request":         {"build-1", "running", having(t, in("build-1", runs)), `"root":"build-1","why":"not_a_request"`},
+		"a child":            {"ask-1/write", "running", having(t, in("ask-1/write", runs)), `"root":"\"ask-1/write\"","why":"not_a_root"`},
+		"no request":         {"build-1", "running", having(t, in("build-1", runs)), `"root":"\"build-1\"","why":"not_a_request"`},
 		"a made-up state":    {"ask-1", "SECRET", having(t, in("ask-1", runs)), `"root":"ask-1","why":"unknown_state"`},
 		"no state":           {"ask-1", "unspecified", having(t, in("ask-1", runs)), `"root":"ask-1","why":"unknown_state"`},
 		"a newer state":      {"ask-1", "running", having(t, in("ask-1", taskv1.State(99))), `"root":"ask-1","why":"unknown_state"`},
@@ -167,6 +167,24 @@ func TestACancellationFromAWatchIsRefused(t *testing.T) {
 		}
 		if len(test.server.asked) != 0 {
 			t.Errorf("%s was cancelled", name)
+		}
+	}
+}
+
+func TestARefusedIDCannotForgeALineOrFillTheLog(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("9", 100_000)
+	for name, test := range map[string]struct{ id, root, why string }{
+		"a new line":          {"x\n{\"event\":\"gap\"}", `"\"x\\n{\\\"event\\\":\\\"gap\\\"}\""`, "not_a_request"},
+		"a reversal":          {"x\u202ey", `"\"x\\u202ey\""`, "not_a_request"},
+		"a long one":          {"x" + long, `"\"x` + long[:99] + `\"..."`, "not_a_request"},
+		"a long request name": {"ask-" + long, `"\"ask-` + long[:96] + `\"..."`, "missing"},
+	} {
+		out := &appended{lines: 9}
+		err := cancelWatched(t, having(t), out, test.id, "running", "wrong-scope")
+		want := `{"event":"cancel_refused","root":` + test.root + `,"why":"` + test.why + "\"}\n"
+		if got := out.written(t); err == nil || got != want {
+			t.Errorf("%s: %v, and wrote %s", name, err, got)
 		}
 	}
 }

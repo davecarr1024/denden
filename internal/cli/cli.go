@@ -73,10 +73,11 @@ const Usage = `  drift [-cap DOLLARS] [-key ID] RECORD PROJECT...
                until interrupted, write a JSON line for each change in the open
                and recently ended requests; it looks every 10s, or from 2s to 5m
   watch-cancel ROOT STATE CATEGORY
-               cancel a root task that a watch showed, if it still has that
-               state, and write JSON lines about it for the same log; CATEGORY
-               is wrong-scope, repeated-failure, or no-longer-wanted
-  questions   list the tasks that wait for a person
+               cancel a root task that a watch showed, and write JSON lines
+               about it for the same log; STATE is checked before the
+               cancellation is sent, and is no condition of it; CATEGORY is
+               wrong-scope, repeated-failure, or no-longer-wanted
+  questions    list the tasks that wait for a person
   answer ID JSON
                answer one of them
   cancel ID REASON
