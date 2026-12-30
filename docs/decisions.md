@@ -131,3 +131,8 @@ Suggested, and not decided:
 - **A file of the design on GitHub that Denden watches,** to keep design and Knowledge the same,
   if that is not too expensive.
 - **A person's review while a plan is used up,** as a fallback.
+- **More services that Denden acts on,** beside more sources that it reads. Today that is only
+  GitHub, because I want software. Each action would be a small worker with a declared contract
+  that says what it changes and whether that can be undone, and the policy says who approves it.
+  GitHub is then the first such service and no special case. Nothing is built for this now, but
+  new code does not tie the planner or the scheduler to GitHub.
