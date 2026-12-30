@@ -129,11 +129,16 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 		work.Implement(FollowUp, "plan", version, followUp),
 		work.Implement(BriefProposal, "layout", version, brief),
 		work.Implement(GatherProject, "git", version, repositories.gather),
-		work.Implement(DraftProposal, m.Name(), version,
-			func(ctx context.Context, t *work.Task, in *proposalv1.DraftProposalRequest) (work.Result[*proposalv1.Proposal], error) {
-				return draft(ctx, t, m, in)
-			}).Costing(m.MaxMicrodollars()).OnQuota(plan),
+		DraftBy(m, plan),
 	}
+}
+
+// DraftBy registers just the model's offer to draft a proposal.
+func DraftBy(m model.Model, plan string) work.Implementation {
+	return work.Implement(DraftProposal, m.Name(), version,
+		func(ctx context.Context, t *work.Task, in *proposalv1.DraftProposalRequest) (work.Result[*proposalv1.Proposal], error) {
+			return draft(ctx, t, m, in)
+		}).Costing(m.MaxMicrodollars()).OnQuota(plan).Registered()
 }
 
 // propose hands off, so that nothing has to stay alive while a person thinks.
