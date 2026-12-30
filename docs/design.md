@@ -693,6 +693,11 @@ are used up. They read the 2000 tasks that changed last, and all that are ready.
 | A request ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended | Request |
 | The same trouble twice | In the last day, twice for one cause, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
 | Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+| The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
+
+If the same trouble comes up twice in a program of the server's own commit, and no older attempt among
+those tasks had it, the case says that it is new since the last release. One failure alone says too
+little. This does not say whether a release does what was asked for.
 
 A cause is the explanation with its numbers, names in quotes, and words with digits or
 slashes left out. The ten minutes are counted for each task from the first look that saw it
