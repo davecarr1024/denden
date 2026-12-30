@@ -36,6 +36,17 @@ func (frank) Ask(_ context.Context, _, schema string) (model.Answer, error) {
 	return model.Answer{Output: []byte(said), Usage: &taskv1.Usage{Microdollars: 5}}, nil
 }
 
+// leaving is a model whose worker is told to stop during its first answer.
+type leaving struct {
+	model.Model
+	leave func()
+}
+
+func (l leaving) Ask(ctx context.Context, question, schema string) (model.Answer, error) {
+	l.leave()
+	return l.Model.Ask(ctx, question, schema)
+}
+
 // Whoever began a change is not who wrote it, if its plan was used up or if it only asked
 // for more files. The writer, the scheduler, the publisher and the judge are the real ones.
 func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
@@ -79,7 +90,9 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 				for i := range offers {
 					offers[i] = offers[i].Registered()
 				}
-				return o.Worker(name, offers...).Start()
+				worker := o.Worker(name, offers...)
+				worker.Grace = worktest.Limit
+				return worker.Start()
 			}
 			first := writer("first", usedUp)
 			h, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 12_000_000}, "phone", develop.DevelopChange, &changev1.DevelopChangeRequest{
@@ -92,11 +105,16 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 			o.Until("phone/write", "a refusal", func(t *taskv1.Task) bool { return len(t.Attempts) == 1 && t.State == tt.Ready })
 			first.Stop()
 			first.Wait()
-			second := writer("second", test.looks)
+			var second *worktest.Worker
+			started := make(chan struct{})
+			if test.again { // It stops while it answers, so that it cannot take what it hands off.
+				test.looks.Answerer = leaving{test.looks.Answerer, func() { <-started; second.Stop() }}
+			}
+			second = writer("second", test.looks)
+			close(started)
 			if test.again {
-				o.Until("phone/write", "a hand-off", func(t *taskv1.Task) bool { return t.State == taskv1.State_STATE_HANDED_OFF })
-				second.Stop()
 				second.Wait()
+				o.Until("phone/write", "a hand-off", func(t *taskv1.Task) bool { return t.State == taskv1.State_STATE_HANDED_OFF })
 				writer("third", develop.Writer{Editor: claudeWrites, Quota: "claude-plan"})
 			}
 			o.Until("phone/publish", tt.Succeeded.String(), func(t *taskv1.Task) bool { return t.State == tt.Succeeded })

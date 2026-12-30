@@ -429,7 +429,7 @@ func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenCh
 	look := lookup{ctx: ctx, tasks: p.Tasks}
 	one := look.succeeded(in.Judgment, judge.JudgeChange.Name, nil)
 	asked, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
-	if one == nil || one.Input.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, in.Patch) || !succeeded(one, said) {
+	if one == nil || one.HandedOffTo != "" || one.Input.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, in.Patch) || !succeeded(one, said) {
 		return "", look.err
 	}
 	// Tasks name only others of their own work there, so this is a judgment of this work too.
