@@ -244,3 +244,10 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 | Date | Seen | Not known |
 | --- | --- | --- |
 | 2026-12-29 | A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, when Den sent the alert and when it arrived, and what opened the page |
+
+## Trouble
+
+The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
+each case with a link to a task that shows it. If Denden could not look lately, it says
+since when. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
+for each case, and a tap leads to this page.
