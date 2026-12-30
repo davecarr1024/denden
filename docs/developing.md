@@ -152,9 +152,9 @@ before trying this with live subscriptions.
 
 ## Pictures Of The Pages
 
-`TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, cut off,
-waiting for me, and in trouble, on a phone and on a large screen. It puts the pictures into a folder if
-`DENDEN_TEST_PICTURES` names one that exists by its full path, as in
+`TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,
+waiting for me, and in trouble, on a phone and on a large screen. It runs only if `DENDEN_TEST_PICTURES`
+names a folder that exists by its full path, and puts the pictures there, as in
 
 ```sh
 mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test

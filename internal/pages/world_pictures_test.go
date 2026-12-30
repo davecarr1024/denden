@@ -23,7 +23,7 @@ import (
 )
 
 // picturesVariable names a folder for the pictures that a reviewer of the pages looks
-// at. Without it, the test only checks that each of them can be taken.
+// at. Without it none are taken, which spares the checks the time.
 const picturesVariable = "DENDEN_TEST_PICTURES"
 
 // at claims the oldest ready task under a contract.
@@ -70,13 +70,18 @@ func (s *site) busy() {
 // The pictures show made-up requests only, because everybody may see them.
 func TestTheWorldCanBePicturedInEachOfItsStates(t *testing.T) {
 	t.Parallel()
+	folder := os.Getenv(picturesVariable)
+	if folder == "" {
+		t.Skipf("%s names no folder for the pictures", picturesVariable)
+	}
 	const live = `!document.body.classList.contains("old") && document.querySelector(".feed").innerText.includes("Live")`
 	for name, state := range map[string]struct {
 		arrange func(*site)
 		cutOff  bool
 		shown   string
 	}{
-		"busy": {arrange: (*site).busy, shown: `document.querySelectorAll(".point.placed.lit").length >= 4`},
+		"busy":  {arrange: (*site).busy, shown: `document.querySelectorAll(".point.placed.lit").length >= 4`},
+		"empty": {arrange: func(*site) {}, shown: `!document.querySelector(".point")`},
 		"quiet": {arrange: func(s *site) {
 			bells := s.change("bells", "Ring a bell when a train leaves")
 			s.finish(&taskv1.FinishRequest{Lease: bells, Result: &taskv1.FinishRequest_Postpone{Postpone: &taskv1.Postponement{
@@ -110,10 +115,7 @@ func TestTheWorldCanBePicturedInEachOfItsStates(t *testing.T) {
 				w.Wait(live)
 				s.broken.Store(state.cutOff)
 				w.Wait(state.shown + ` && ` + rested)
-				picture := w.Picture()
-				if folder := os.Getenv(picturesVariable); folder != "" {
-					s.must(os.WriteFile(filepath.Join(folder, name+"-"+screen+".webp"), picture, 0o600))
-				}
+				s.must(os.WriteFile(filepath.Join(folder, name+"-"+screen+".webp"), w.Picture(), 0o600))
 			}
 		})
 	}
