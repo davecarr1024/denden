@@ -96,17 +96,14 @@ func (s *Service) Look(ctx context.Context) error {
 			}
 		}
 	}
-	ended, err := s.endings(ctx, EndedWithout(tasks))
-	if err != nil {
-		return err
-	}
+	ended := s.endings(ctx, EndedWithout(tasks))
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		return keep(ctx, tx, Find(tasks, ended, now, stopped), now)
 	})
 }
 
 // endings returns when each of these requests ended.
-func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.Time, error) {
+func (s *Service) endings(ctx context.Context, roots []string) map[string]time.Time {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	found := map[string]time.Time{}
@@ -115,7 +112,9 @@ func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.
 		if !known {
 			history, err := s.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
 			if err != nil {
-				return nil, fmt.Errorf("read the history of %s: %w", root, err)
+				// One request that cannot be read does not stop the look at the others.
+				s.log.WarnContext(ctx, "trouble: a history could not be read", "task", root, "error", err)
+				continue
 			}
 			for _, step := range history.Msg.Transitions {
 				if step.Task == root {
@@ -127,7 +126,7 @@ func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.
 		found[root] = at
 	}
 	s.ended = found // Those that left the look are forgotten.
-	return found, nil
+	return found
 }
 
 // keep records what a look at a time found.
@@ -135,6 +134,12 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
 	var looked bool
 	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM trouble_looks)").Scan(&looked); err != nil {
 		return fmt.Errorf("read whether there was a look: %w", err)
+	}
+	// A case that was gone for long comes back anew. One that the last look saw was
+	// not gone, however long ago that look was.
+	if _, err := tx.Exec(ctx, "DELETE FROM troubles WHERE seen_at < $1 AND seen_at < (SELECT at FROM trouble_looks)",
+		now.Add(-forgotten)); err != nil {
+		return fmt.Errorf("forget old cases: %w", err)
 	}
 	for _, c := range cases {
 		if c.Waits {
@@ -157,13 +162,8 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
 			return fmt.Errorf("keep a case: %w", err)
 		}
 	}
-	for _, old := range []struct {
-		table string
-		after time.Duration
-	}{{"DELETE FROM troubles", forgotten}, {"DELETE FROM trouble_waits", gap}} {
-		if _, err := tx.Exec(ctx, old.table+" WHERE seen_at < $1", now.Add(-old.after)); err != nil {
-			return fmt.Errorf("forget what is old: %w", err)
-		}
+	if _, err := tx.Exec(ctx, "DELETE FROM trouble_waits WHERE seen_at < $1", now.Add(-gap)); err != nil {
+		return fmt.Errorf("forget old waits: %w", err)
 	}
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO trouble_looks AS l (at) VALUES ($1)

@@ -28,5 +28,6 @@ func (p pages) trouble(ctx context.Context, _ *http.Request) (page, error) {
 			content.Since = timestamppb.New(report.Looked)
 		}
 	}
-	return page{Title: "Trouble", ReadAt: timestamppb.Now(), Name: "trouble", Content: content}, nil
+	// The facts are as old as the look that found them.
+	return page{Title: "Trouble", ReadAt: content.Since, Name: "trouble", Content: content}, nil
 }

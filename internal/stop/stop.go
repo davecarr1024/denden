@@ -71,7 +71,7 @@ var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTem
 <header><a class="name" href="/">denden</a>{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
-<p>{{if .Stopped}}No new work starts, and nothing lands. What was running goes on to its end. You can still answer and cancel.{{else}}Stopping starts no new work and lands nothing. What runs goes on to its end.{{end}}</p>
+<p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
 {{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{.By}}, {{.At}}.</p>
 {{end}}{{if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
 {{else}}{{if .Statement}}<form method="post" action="/stop">
