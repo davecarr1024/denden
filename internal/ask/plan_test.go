@@ -212,6 +212,19 @@ func TestOnlySoManyChangesAreStartedInADay(t *testing.T) {
 	p.changes(2)
 }
 
+func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	p.chooses(nil)
+	for n := range 5 {
+		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
+		stop := p.plans(p.hub.Base)
+		p.chosen(min(n+1, 4))
+		stop()
+		p.later(time.Hour)
+	}
+}
+
 func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
@@ -331,7 +344,7 @@ func TestAChoiceIsToldWhatBecameOfEarlierWork(t *testing.T) {
 	if w := said["repair-refused-files-2"]; w.GetText() != "Wait for a repair" {
 		t.Errorf("knows of the further try of a repair %v", w)
 	}
-	if w := said["fix-1-step-1"]; w.GetText() != "Wait for this" {
+	if w := said["other"]; w.GetText() != "Wait for this" {
 		t.Errorf("knows of the other private one %v", w)
 	}
 }

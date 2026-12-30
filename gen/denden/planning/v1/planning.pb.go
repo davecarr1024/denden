@@ -136,7 +136,7 @@ type Record struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Requests for changes that have ended, the latest first.
 	Recent []*Work `protobuf:"bytes,1,rep,name=recent,proto3" json:"recent,omitempty"`
-	// The titles of the open pull requests, whoever made them.
+	// The titles of the open pull requests from the repository itself.
 	Open          []string `protobuf:"bytes,2,rep,name=open,proto3" json:"open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
