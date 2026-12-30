@@ -4,6 +4,7 @@ package denden.review.v1;
 
 import "denden/contract/v1/contract.proto";
 import "denden/knowledge/v1/knowledge.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
 
@@ -20,6 +21,77 @@ service ProjectService {
       ]
     };
   }
+
+  // Record who helped with the pull requests that landed on main, from the
+  // commit that the stored record reached up to the pinned one, at most 50
+  // commits of main's first-parent line at a time. The answer names the version
+  // of the record that the task stored. If there was nothing new to record, it
+  // stores none and names the version that it was to go on from, which may
+  // reach past the pinned commit.
+  rpc RecordHelp(RecordHelpRequest) returns (RecordHelpResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_WRITE_KNOWLEDGE
+      ]
+    };
+  }
+}
+
+message RecordHelpRequest {
+  // The commit of main to reach.
+  string commit = 1;
+  // The version of the stored record to go on from, zero if there is none.
+  int32 version = 2;
+}
+
+message RecordHelpResponse {
+  denden.knowledge.v1.Ref ref = 1;
+}
+
+// HelpRecords is one version of the stored record. The versions together hold
+// all that was recorded.
+message HelpRecords {
+  // The commit that the request asked to reach.
+  string commit = 1;
+  // The newest commit of main that is recorded, at or before the one asked for.
+  string through = 2;
+  repeated LandedChange changes = 3;
+}
+
+// LandedChange is one pull request that landed on main.
+message LandedChange {
+  int32 number = 1;
+  string commit = 2;
+  google.protobuf.Timestamp landed_at = 3;
+  repeated Help helps = 4;
+}
+
+// Help is one thing that someone did for a change.
+message Help {
+  HelpKind kind = 1;
+  HelpActor actor = 2;
+  // The commit that was written or landed.
+  string commit = 3;
+  // The name of the task, if Denden made that name.
+  string task = 4;
+}
+
+enum HelpKind {
+  HELP_KIND_UNSPECIFIED = 0;
+  HELP_KIND_WORDED_REQUEST = 1;
+  HELP_KIND_WROTE_COMMIT = 2;
+  HELP_KIND_LANDED = 3;
+  HELP_KIND_ANSWERED_PROPOSAL = 4;
+}
+
+enum HelpActor {
+  HELP_ACTOR_UNSPECIFIED = 0;
+  HELP_ACTOR_DENDEN = 1;
+  HELP_ACTOR_DEVELOPMENT_AGENT = 2;
+  HELP_ACTOR_PERSON = 3;
+  HELP_ACTOR_UNKNOWN = 4;
 }
 
 message ReconcileDocumentsRequest {
