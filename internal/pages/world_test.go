@@ -135,7 +135,7 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 
 	// Submitted, and only waiting.
 	s.submit(nil, "plan", tt.Look("rail"))
-	w.Wait(totals("0 running · 1 waiting · 0 for you") + ` && !document.querySelector(".point")`)
+	w.Wait(totals("0 running · 1 waiting · 0 for you") + " && " + shape("plan", "dim", "ready"))
 	w.expectPulses()
 
 	// Claimed.
@@ -146,7 +146,7 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	// It branches: work, a question, and what needs both.
 	s.submit(plan, "facts", tt.Draft("facts"))
 	w.Wait(totals("1 running · 1 waiting"))
-	w.expectPulses()
+	w.expectPulses("plan submitted plan/facts")
 	s.person.Store(look)
 	s.submit(plan, "ask", tt.Look("which"))
 	w.Wait(shape("plan/ask", "asks", "waits for you"))
@@ -155,9 +155,9 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	before := browser.Eval[map[string]string](w.Tab, places)
 	s.submit(plan, "report", tt.Draft("report").Fill("sources", "facts").Fill("sources", "ask"))
 	w.Wait(totals("1 running · 2 waiting · 1 for you"))
-	w.expectPulses()
+	w.expectPulses("plan submitted plan/report")
 	w.stayed(before)
-	w.Wait(`document.querySelectorAll(".wires a.child").length === 1 && !document.querySelector(".wires a.input")`)
+	w.Wait(`document.querySelectorAll(".wires a.child").length === 3 && document.querySelectorAll(".wires a.input").length === 2`)
 
 	// It waits for a worker's value, and nothing moves along a line.
 	facts := s.take("bob")
@@ -178,13 +178,13 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 
 	// The parent hands off, and waits without a worker.
 	s.finish(&taskv1.FinishRequest{Lease: plan, Result: &taskv1.FinishRequest_HandOffTo{HandOffTo: "report"}})
-	w.Wait(totals("0 running · 1 waiting") + ` && !document.querySelector('.point[data-task="plan"]')`)
-	w.expectPulses()
+	w.Wait(totals("0 running · 1 waiting") + " && " + shape("plan", "passed", "handed off"))
+	w.expectPulses("plan handed off to plan/report")
 
 	// The question holds up what needs its answer, and what was handed to that.
 	w.click(`[data-task="plan/ask"] .select`)
 	w.inspects("Holds up", "plan/report", "Look · v1", "Read the question")
-	w.Wait(`!!document.querySelector('#inspect a[href="/task?id=plan%2Freport"]') && !!document.querySelector('#inspect a[href="/task?id=plan"]')`)
+	w.Wait(`!!document.querySelector('#inspect a[href="#plan/report"]') && !!document.querySelector('#inspect a[href="#plan"]')`)
 
 	// A second request that only waits leaves the first where it was.
 	before = browser.Eval[map[string]string](w.Tab, places)
@@ -198,7 +198,7 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	_, err = s.tasks.Answer(t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: "plan/ask", By: "dave", ContractVersion: 1, Value: answer}))
 	s.must(err)
 	w.Wait(shape("plan/ask", "succeeded", "succeeded"))
-	w.expectPulses()
+	w.expectPulses("plan/ask supplies an input to plan/report", "plan/facts supplies an input to plan/report")
 	w.inspects("plan/ask", "succeeded") // It stays selected.
 
 	// What only comes to be shown is not news.
@@ -370,9 +370,11 @@ func TestTheWorldShowsKnowledgeStoredAndGiven(t *testing.T) {
 	// What is stored appears.
 	s.gives(remembering, &driftv1.Remembered{Refs: []*knowledgev1.Ref{facts, claims, claims}})
 	w.Wait(`!!document.querySelector('` + fact + `.placed') && !!document.querySelector('` + claim + `.placed')`)
-	w.expectPulses("plan/remember stored facts/dave/denden v2", "plan/remember stored claims/dave v1")
+	w.expectPulses("plan/remember stored facts/dave/denden v2", "plan/remember stored claims/dave v1",
+		"plan/remember supplies an input to plan/report",
+		"facts/dave/denden v2 was given to plan/report", "claims/dave v1 was given to plan/report")
 
-	// The task that was waiting for it comes to be shown, which is not news.
+	// The task that was waiting for it comes to run, which is not news.
 	s.takeUnder("cat", report)
 	w.Wait(shape("plan/report", "lit", "running"))
 	w.expectPulses()
@@ -517,8 +519,8 @@ func TestTheWorldPutsOutAnExpiredLease(t *testing.T) {
 	w := watch(t, s.URL+"/world")
 	w.Wait(shape("job", "lit", "running"))
 	release()
-	// An expired lease is no finish: the shape leaves, and does not fade.
-	w.Wait(`!document.querySelector(".point") && document.querySelector(".nothing")?.innerText === "Nothing running."`)
+	// An expired lease is no finish: the shape stays, dim, and does not fade.
+	w.Wait(`!!document.querySelector('.point.placed.dim[data-task="job"]') && !document.querySelector("[data-age]")`)
 	w.Wait(`document.querySelector(".totals").innerText.startsWith("0 running · 1 waiting")`)
 	w.expectPulses()
 }
