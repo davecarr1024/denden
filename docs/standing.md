@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:37 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 20:42 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -42,7 +42,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **Every change gets an independent reading of its last version** before it lands, also when
   several are combined.
 - **How that session lands:** it merges the approved heads on a branch of its own, has Codex read
-  exactly that commit, and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
+  exactly that commit (until 5 January a second Claude, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
   built or run. If one of several fails GitHub's check, it is left out and the rest land.
 - **Den takes over `main` by itself,** at most every 30 minutes. A release that raises the version
   of a contract needs Den without open work, or Den refuses it and goes on with the old version.
@@ -125,6 +125,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
 | Everything in view at once | `ask-8232405098` | It has landed |
 | What is happening now | `ask-8233608231` | It has landed |
+| The notification says what is needed; repairs of `denden watch` and of `/denden status` | Sent after the release of 83c9c01, with `-no-review` | A second reading, then landed |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
 
 ### Pull Requests And Branches That Are Not On Main
@@ -248,6 +249,57 @@ Lines open for detail with a tap, and work without JavaScript. No model, no call
 
 </details>
 
+<details><summary>The notification says what is needed</summary>
+
+```text
+/denden change -cap 12 -no-review -may-change internal/push/push_integration_test.go -may-change internal/push/webpush_test.go -may-change internal/pages/alerts_integration_test.go -may-change internal/pages/alerts_upgrade_integration_test.go -may-change internal/trouble/card_integration_test.go -may-change docs/design.md
+A notification on the phone should say in a few words what is needed, so that the owner knows from the lock screen whether it is worth picking up.
+
+Today docs/design.md, under "Alerts", allows only a random reference in an alert, and the phone shows only "Den needs a decision". The owner changes that rule: the title of the question may go along, and nothing else of it.
+
+- The notification begins with what to do: "Decide: " and the title of the decision's brief, or "Fix: " and the title if the decision is the card of a trouble case. For example "Decide: May a second model approve pages?". At most about 60 characters after the verb, cut at a word, on one line. No model is asked for it.
+- The title is text only. A title that holds a link, a path of a web address or an e-mail address is not sent, and the notification says what it says now. So does one without a title, and one that a server or a worker of the older version is part of. Control characters and marks that change the direction of writing are taken out.
+- It is read when the alert is sent, from the decision itself. It is stored nowhere else and written to no log. It goes only inside the message that is encrypted for that browser, whose size stays within what Web Push allows. What the push service can see, the topic and the address, does not change.
+- A tap still goes by the reference alone, and still answers nothing. A repeat replaces its notification, also if the title has changed. The test alert stays as it is.
+- Repair with it what the review of #258 found in internal/pages/static/alerts/worker.js: a tab that says no gets no permission to go, so that one tap never opens the page twice; if the tab that was used last says no or a visible one is silent, the others are asked, all within the time that a tap allows, before a new page opens; and a page that shows that an answer is not confirmed says no.
+
+Change the rule in docs/design.md: an alert may hold the title of the question, and no brief, task name, address or link, and say that it can be read on a locked phone. Correct docs/watching.md under "Phone Alerts" too, where a trial on a phone still expects only "Den needs a decision"; leave the row on what was seen. No new contract and no migration. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a decision and a trouble card, a long title, one with a link, one with an e-mail address, one without a title, and that nothing else of the brief is in the message. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>Repairs of the watch command</summary>
+
+```text
+/denden change -cap 10 -no-review -may-change internal/cli/watch_test.go -may-change internal/cli/watchcancel_test.go -may-change internal/cli/cli_test.go -may-change internal/app/watch_test.go -may-change internal/app/watchcancel_test.go
+Repair what reviews found in `denden watch` and `denden watch-cancel`, in internal/cli/watch.go, internal/cli/watchcancel.go and their help in internal/cli/cli.go.
+
+- With more than 20 open requests, those beyond the first 20 never get a turn. Let every open request be looked at within a few looks, with no more calls for each look than today, and say how many were not looked at this time.
+- The memory of a watch grows with each request that it ever saw. Forget what is no longer open and was reported.
+- The task that explains why a request does not go on is picked by another rule than `/denden status` has in internal/ask/status.go. Take over the order that the status has there, and test it. Do not change internal/ask, where another request works now.
+- The help of `denden watch` lost a space. Compare it with its neighbors.
+- `denden watch-cancel` writes a refused ID into its log as it was typed. Quote it, and cut it at a sensible length, so that it cannot forge a line or fill the log.
+- The help of `watch-cancel` should say that the state is checked before the cancellation is sent, and is no condition of it.
+
+Prefer the smallest change. No contract, no migration, no new dependency. internal/testkit is closed to you, also for a new file. Test each of the first three and the refused ID. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>Repairs of the status answer</summary>
+
+```text
+/denden change -cap 10 -no-review -may-change internal/ask/status_test.go -may-change internal/ask/status_integration_test.go
+Repair two faults that reviews found in `/denden status`, in internal/ask/status.go.
+
+- A request that ends between its two readings is shown in both lists, as unfinished and as ended. Show it once, as ended.
+- It stops looking at the first history that is older than a day. A clock that was set back, or two that differ, can bring such a history too early, and then younger ones are missed. Go on through the bounded number of histories that it reads anyway, and leave out only what is too old.
+
+The answer is public. It shows no more than today: fixed labels, counts, times and names that Denden made. No more calls than today at most. Prefer the smallest change. internal/testkit is closed to you, also for a new file. Test both. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>What waits for the owner outside Den</summary>
 
 ```text
@@ -268,7 +320,7 @@ Test each of these. It works without JavaScript. No model, no call outside Den, 
 <details><summary>The map fills the window</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 15 -no-review -may-change internal/pages/hand_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
 Let the map of the world view fill the window, on a large screen and on a phone, so that nobody has to think about what a finger or the mouse is moving. The direction of the view is in docs/world.md. Read it first.
 
 Today the title, the request box, the lines above the map, the legend and the inspector take much of the window, and the page scrolls. So the same drag or turn of the wheel does different things.
@@ -284,7 +336,7 @@ Today the title, the request box, the lines above the map, the legend and the in
 
 Only one panel is open at a time. The browser's button for going back closes an open panel first. Every control is at least 44 pixels in size where a finger is used, has a name for a screen reader, and works with a keyboard, and the focus goes into a panel and back. Without JavaScript the page looks and scrolls as now. The titles of cells whose work is running are the last words to go when there is little room.
 
-Where you decide by the zoom what is shown, keep that in one place, since later more layers follow. The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file. Use its real input in the tests, such as Tab.Drag in internal/testkit/browser, and not events made in the page, wherever it has what you need.
+Where you decide by the zoom what is shown, keep that in one place, since later more layers follow. The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file. Use its real input in the tests, and not events made in the page: Drag, Click, Wheel, Phone, Tap, Swipe and Pinch in internal/testkit/browser, and inHand with its checks selectsNothing, keepsPage, seesWhatRuns and fits in internal/pages/hand_test.go. docs/developing.md explains them under "Using A Page In A Test".
 
 Test at 1280 by 800 with the mouse and at 360 by 640 and 640 by 360 by touch: that the document cannot scroll, that a drag moves a closer map and leaves the page in place and selects nothing, the wheel and two fingers zoom, a click and a tap open, a panel scrolls and the map behind it does not, what is selected is not covered, each panel opens and closes in each way, unsent text is kept, a new reading leaves an open panel and its text alone, and that the map gets at least four fifths of the height. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
@@ -294,13 +346,13 @@ Test at 1280 by 800 with the mouse and at 360 by 640 and 640 by 360 by touch: th
 <details><summary>Titles say what a cell is about</summary>
 
 ```text
-/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
+/denden change -cap 12 -no-review -may-change internal/pages/world_names_test.go -may-change internal/pages/world_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/browser_test.go
 Let the title of each cell in the world view say what it is about.
 
-- **A review says what is reviewed.** A request that is only a review is called "Reviewing" today, so two of them cannot be told apart. Its request holds nothing but a repository and two commits. Once PrepareReview has succeeded, its Material holds the commits, oldest first. So call it "Review: " and the first line of the message of the newest commit, and if there are several, how many more, such as "Review: Zoom and move the world by touch, and 2 more commits". What is cut is the message, and never the number. Until then, and if that result is not in the reading, call it "Review of" and the first 7 characters of the head. Read nothing more than the page reads now. A message of a commit is text from outside: show it as text only.
-- **Titles have room.** beginning in internal/pages/names.go cuts every title at 40 characters, although a cell is often much wider, and the style allows two lines. Let it cut at about 80, still at a word, and let the page show as much as fits in at most two lines, with the mark for what was cut. The whole title stays readable to a screen reader and in the inspector. A title never covers a shape, the title of another cell, or the counts, also in a narrow cell and at a phone's size.
+- **A review says what is reviewed.** A request that is only a review is called "Reviewing" today, so two of them cannot be told apart. Its request holds nothing but a repository and two commits. Once PrepareReview has succeeded, its Material holds the commits, oldest first. So call it "Review: " and the first line of the message of the newest commit, such as "Review: Zoom and move the world by touch". If there are several, say how many first, so that the number is never what is cut: "Review of 3 commits: Zoom and move the world by touch". Until then, and if that result is not in the reading or holds no message, call it "Review of" and the first 7 characters of the head. Read nothing more than the page reads now. A message of a commit is text from outside: show it as text only. This is for a request whose own task is the review. A change that has reviews below it keeps its title.
+- **Titles have room.** beginning in internal/pages/names.go cuts every title at 40 characters, although a cell is often much wider, and the style already shows two lines and marks what does not fit. Let it cut at about 80, still at a word.
 
-What a title is taken from otherwise stays: the title of the change, else how the request begins. Every motion stays. No model, no new reading, no new dependency, no contract change. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a review before and after its preparation, one with several commits, two at once, a long title in a wide and in a narrow cell, and one word that is longer than a line. Correct what docs/watching.md says about titles. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+What a title is taken from otherwise stays: the title of the change, else how the request begins. Change internal/pages/names.go and the tests, and nothing under internal/pages/static, which another change is working on. No model, no new reading, no new dependency, no contract change. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a review before and after its preparation, one with several commits, one whose message is empty, two at once, a change with a review below it, a title of between 40 and 80 characters, a longer one, and one word that is longer than that. Correct what docs/watching.md says about titles, in the paragraph "Names are words" only. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

@@ -84,10 +84,9 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxAnswer is the most that Claude's judgment of a change, or its search for
-	// simplifications, may cost, in millionths of a dollar. Each is one answer without
-	// tools, and a patch may cost more.
-	maxAnswer          = 1_000_000
+	// maxShortAnswer caps a Claude draft, judgment or search for simplifications, in
+	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
+	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
 	requestTimeout = 10 * time.Second
@@ -227,7 +226,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		writers = append(writers, codex.PlanName)
 		disabled = nil
 	}
-	routes := map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers}
+	routes := map[string][]string{
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
+		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+	}
 	if cfg.RouteWrites {
 		// Otherwise whoever reviews does this too, and not only Claude, so that a review
 		// never lacks a reviewer.
@@ -385,17 +387,18 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
+		drafts := model
+		drafts.Budget = min(model.Budget, maxShortAnswer)
 		// A judgment may need a stronger model than the writing, and is asked for seldom.
-		judges := model
-		judges.Model, judges.Budget = cfg.JudgeModel, min(cfg.ClaudeBudget, maxAnswer)
-		// A review asks for this search beside the one for defects, which stays with Codex.
-		// With a price like Codex's it also fits a review's small cap.
-		searches := model
-		searches.Budget = min(cfg.ClaudeBudget, maxAnswer)
-		// These are questions of their own, which know nothing of the writing.
+		judges := drafts
+		judges.Model = cfg.JudgeModel
+		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
-			review.Simplifications(searches, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
+			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
+			// A review asks for this search beside the one for defects, which stays with Codex.
+			// With a price like Codex's it also fits a review's small cap.
+			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -552,7 +555,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
 func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items knowledgev1connect.KnowledgeServiceClient) ([]work.Implementation, func(context.Context), error) {
-	var reviewer model.Model
+	var reviewer, drafter model.Model
 	var writes []work.Implementation
 	var plan string
 	// revision marks the versions of what asks a model, once the way in which
@@ -564,13 +567,15 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		claude := claudeCode(cfg)
 		claude.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		reviewer, plan = claude, cfg.ClaudeQuota
+		claude.Budget = min(claude.Budget, maxShortAnswer)
+		drafter = claude
 	case "codex":
 		asked := codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling,
 			Report: readings.of(codex.PlanName, cfg.CodexPlanCeiling), Turn: &sync.Mutex{}}
 		watch = func(ctx context.Context) {
 			asked.Watch(ctx, readingPause, func(err error) { log.WarnContext(ctx, "the plan's usage was not read", "error", err) })
 		}
-		reviewer = asked
+		reviewer, drafter = asked, asked
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
@@ -579,7 +584,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), writes)
+		propose.Implementations(drafter, plan, propose.Repositories{}), writes)
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)
 	}
