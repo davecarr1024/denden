@@ -8,25 +8,10 @@ import (
 	"context"
 	"regexp"
 	"strings"
-	"sync"
-	"time"
-
-	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/structpb"
-
-	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
-	"github.com/davecarr1024/denden/internal/authority"
-	"github.com/davecarr1024/denden/internal/project"
 )
 
-const (
-	// roadmapWait is how long reading the roadmap may hold up the list below it.
-	roadmapWait = 2 * time.Second
-	// roadmapBytes is the longest roadmap that is shown.
-	roadmapBytes = 256 << 10
-	// summaryRunes is how much of a longer entry is shown before it is opened.
-	summaryRunes = 140
-)
+// summaryRunes is how much of a longer entry is shown before it is opened.
+const summaryRunes = 140
 
 var (
 	listMarker     = regexp.MustCompile(`^\s*([-*+]|[0-9]+\.)\s+`)
@@ -55,75 +40,16 @@ type goalEntry struct {
 	Sign bool
 }
 
-// goalCache keeps what was read of the latest version that was checked against
-// its source. A version never changes, so a page that asks again and again
-// does not fetch it again.
-type goalCache struct {
-	mu   sync.Mutex
-	last goalReading
-}
-
-// goals reads the roadmap. A failure is something to say on the page, and
-// never keeps the rest of the page from being shown.
+// goals reads the roadmap.
 func (p pages) goals(ctx context.Context) goalReading {
-	if authority.Reader(ctx) { // Also what is kept from an earlier reading is not for them.
-		return goalReading{Problem: "Only who may act here sees what the project documents say."}
+	document := p.document(ctx, "docs/roadmap.md")
+	read := goalReading{Problem: document.Problem, Version: document.Version, Revision: document.Revision}
+	if read.Problem != "" {
+		return read
 	}
-	ctx, cancel := context.WithTimeout(ctx, roadmapWait)
-	defer cancel()
-	unreadable := goalReading{Problem: "Denden cannot read the project documents now."}
-	listed, err := p.Knowledge.ListItems(ctx, connect.NewRequest(&knowledgev1.ListItemsRequest{Prefix: project.Documents, Limit: 1}))
-	if err != nil {
-		return unreadable
-	}
-	items := listed.Msg.Items
-	if len(items) == 0 || items[0].GetRef().GetItem() != project.Documents {
-		return goalReading{Problem: "The project documents have not been synced yet."}
-	}
-	version, revision := items[0].Ref.Version, items[0].GetSource().GetRevision()
-	p.roadmap.mu.Lock()
-	last := p.roadmap.last
-	p.roadmap.mu.Unlock()
-	if last.Version == version && last.Revision == revision {
-		return last
-	}
-	// The latest version may be an edit by hand, which is not what docs/roadmap.md
-	// says at its revision.
-	checked, err := project.Reconciled(ctx, p.Tasks, revision, version)
-	if err != nil {
-		return unreadable
-	}
-	if !checked {
-		return goalReading{Problem: "Denden has no record that it checked the latest project documents against main, so nothing of them is shown."}
-	}
-	got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
-	if err != nil {
-		return unreadable
-	}
-	read := readingOf(got.Msg.GetVersion())
-	read.Version, read.Revision = version, revision
-	p.roadmap.mu.Lock()
-	p.roadmap.last = read
-	p.roadmap.mu.Unlock()
-	return read
-}
-
-func readingOf(version *knowledgev1.Version) goalReading {
-	documents := &structpb.Struct{}
-	if version.GetValue().UnmarshalTo(documents) != nil {
-		return goalReading{Problem: "The project documents are in a form that this program does not know."}
-	}
-	text := documents.Fields["docs/roadmap.md"].GetStringValue()
-	switch {
-	case text == "":
-		return goalReading{Problem: "The project documents hold no docs/roadmap.md."}
-	case len(text) > roadmapBytes:
-		return goalReading{Problem: "docs/roadmap.md is too large to show here."}
-	}
-	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
-	read := goalReading{}
+	lines := strings.Split(document.Text, "\n")
 	section := func(name string, whole bool) []goalEntry {
-		found, ok := roadmapSection(lines, name, whole)
+		found, ok := sectionOf(lines, name, whole)
 		if !ok {
 			read.Missing = append(read.Missing, name)
 		}
@@ -140,9 +66,9 @@ func readingOf(version *knowledgev1.Version) goalReading {
 	return read
 }
 
-// roadmapSection returns the lines below a heading, up to the next heading that
+// sectionOf returns the lines below a heading, up to the next heading that
 // is not below it. A section that is not whole ends at any heading.
-func roadmapSection(lines []string, name string, whole bool) ([]string, bool) {
+func sectionOf(lines []string, name string, whole bool) ([]string, bool) {
 	var found []string
 	level, fenced := 0, false
 	for _, line := range lines {
