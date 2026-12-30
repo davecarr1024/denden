@@ -56,7 +56,7 @@ proves none of this.
    between steps, then trying the same update again.
 
 Move authority one subject at a time. Until an approved transition, keep
-reviewed files authoritative for file-backed rules. Ultimately the files
-people read should be reproducible from versioned Knowledge. Keep private
+reviewed files authoritative for file-backed rules. Rules and settings are
+[state of the project](v2.md#who-owns-what) and stay with those files. Keep private
 records scoped to the project and out of public review material. Secrets
 remain in their dedicated stores.
