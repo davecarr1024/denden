@@ -136,14 +136,25 @@ name a task, as in `/world?id=…`.
   map covers, as it can when the inspector is closed, and after 2 minutes without a touch, a
   key, a move of the pointer over the page or a turn of the wheel, unless something is selected
   in the inspector. That is what the reader selected, until it leaves the map or the inspector
-  that lies over the map is closed; what the map selects by itself does not count.
+  that lies over the map is closed; what the map selects by itself does not count. On a narrow
+  screen, where the inspector cannot be closed, going back to the whole map ends the selection.
   Each request is a round cluster, in which a task stands
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
   crowded map only tasks that run or wait for a person are named, and the words for the states
-  are not drawn; the inspector has both. If even that is too much, the map grows downwards,
-  never sideways. A cluster too wide to be round takes the map's width, and its outline then
-  has straight sides and round corners.
+  are not drawn; the inspector has both. A cluster too wide to be round takes the map's width,
+  and its outline then has straight sides and round corners.
+  **The whole map shows everything drawn at once.** If the smallest size has no room, no task
+  is named, and in a window wider than high a request that is too high for it spreads
+  sideways; if that is not enough, no request is counted; and if that is not enough either,
+  the map is arranged in a larger room with the proportions of its window and drawn smaller,
+  as small as it takes. The name of a request then has one line, of a size that can be read,
+  shortened where need be, and is left out only where it would cover another name or cluster.
+  A question keeps its size on the screen, and its ring. Such a map gets larger again only
+  once that leaves some room to spare. Below the smallest size, a tap or click on a shape or
+  line other than a question goes to its request first, at least at the smallest size, where
+  everything is named. Looking closer goes as far as from any other map, and *whole* below
+  means this smaller map.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
   does, and when its room changes, such as when a phone is turned or the inspector is closed,
   and in a crowded map also when which shapes are named changes. A shape stays near where it

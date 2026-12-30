@@ -24,8 +24,9 @@ function unfragment(hash) {
 
 // The sizes in which the map can be drawn, in pixels: a shape, and the room that
 // it takes with its words. The largest that has room for everything is taken. In
-// the last, only what runs or waits for a person is named, and the map may grow
-// downwards.
+// the last, only what runs or waits for a person is named. If even that has not,
+// no task is named, then no request is counted, and then the map is arranged in
+// a larger room of the window's proportions and drawn smaller.
 const sizes = [
   {shape: 60, width: 132, height: 100},
   {shape: 46, width: 112, height: 86},
@@ -52,10 +53,13 @@ let legend = false; // Whether the reader opened the legend.
 // While somebody looks closer, it also says which request is looked at, whether
 // that had ended then, and how wide the window was. A request that fills the map
 // already is looked at closer without being made larger.
+// The scale of the whole map is below 1 where it is drawn smaller to fit.
 const whole = {scale: 1, x: 0, y: 0};
 let view = whole;
+let shown; // The scale of the whole map as it was last placed.
 const closer = () => view !== whole;
-const magnified = () => view.scale > 1;
+const magnified = () => view.scale > arranged.fit;
+const shownAs = () => closer() || view.scale < 1 ? transformed(view) : "";
 const transformed = ({scale, x, y}) => `translate(${x}px, ${y}px) scale(${scale})`;
 let asked = false; // Whether the reader selected what the inspector shows.
 let scrolled = 0; // How far the map was scrolled before the page was replaced.
@@ -112,13 +116,15 @@ function read(node) {
 const hexWidth = size => Math.max(18, Math.round(size.shape * .6));
 
 // The room that a shape takes. One that showed reuse has its mark beside it.
-function footprint(point, level) {
+// A tight map names no task, and one drawn smaller by k keeps a question as
+// large on the screen.
+function footprint(point, level, tight = 0, k = 1) {
   const size = sizes[level];
   const asks = point.look === "asks";
-  const named = level < last || point.look === "lit" || asks;
+  const named = !tight && (level < last || point.look === "lit" || asks);
   // A question is larger than any other shape, and has room for its ring.
-  const shape = asks ? Math.round(size.shape * 1.35) : size.shape;
-  const ring = asks ? 6 : 0;
+  const shape = asks ? Math.round(size.shape * 1.35 * k) : size.shape;
+  const ring = asks ? 6 * k : 0;
   let width = named ? Math.max(size.width, shape + 2 * ring) : shape + 4;
   if (point.reused) width = Math.max(width, size.shape * 1.5 + hexWidth(size));
   // A name that does not fit on one line takes a second.
@@ -131,12 +137,15 @@ function footprint(point, level) {
 // near its owner and reaches the least from the middle, so that a family stays
 // together and the request stays small. One that had a place keeps it while it is free. No shape
 // stands further to a side than half the width of the map.
-function cluster(own, level, half, old, long, notes, fixed) {
+// One that is stretched is that many times as wide as high, and has straight
+// sides.
+function cluster(own, level, half, old, long, notes, fixed, tight, k, stretch = 1) {
   // A long name of a request takes two lines, its counts a third, and each note
   // of what is not drawn one more. A small cluster is made wide enough to read
-  // them.
-  const above = long ? 46 + 14 * notes : band;
-  const least = long ? Math.min(84, half) : 0;
+  // them. Without counts the name has one line, of the same size on the screen.
+  const bare = tight > 1;
+  const above = bare ? band * k : long ? 46 + 14 * notes : band;
+  const least = bare ? Math.min(28 * k, half) : long ? Math.min(84, half) : 0;
   const spots = new Map();
   const free = (x, y, box) => [...spots.values()].every(other =>
     Math.abs(x - other.x) >= (box.width + other.width) / 2 + gap ||
@@ -147,7 +156,7 @@ function cluster(own, level, half, old, long, notes, fixed) {
   const left = [...old].filter(([task, spot]) => spot.item && !here.has(task)).map(([, spot]) => spot);
   const rest = [];
   for (const point of own) {
-    const box = footprint(point, level);
+    const box = footprint(point, level, tight, k);
     const before = old.get(point.task) ?? (point.item ? left.shift() : undefined);
     if (before && fixed) {
       // The middle of the shape stays, also where its words take other room.
@@ -169,10 +178,10 @@ function cluster(own, level, half, old, long, notes, fixed) {
       const steps = Math.max(1, Math.round(radius * Math.PI / 5));
       for (let step = 0; step < steps; step++) {
         const angle = radius + 2 * Math.PI * step / steps;
-        const x = Math.max(-side, Math.min(side, radius * Math.cos(angle)));
+        const x = Math.max(-side, Math.min(side, stretch * radius * Math.cos(angle)));
         const y = radius * Math.sin(angle);
-        const reach = Math.hypot(Math.abs(x) + box.width / 2, Math.abs(y) + box.height / 2);
-        const cost = reach + Math.hypot(x - owner.x, y - owner.y);
+        const reach = Math.hypot((Math.abs(x) + box.width / 2) / stretch, Math.abs(y) + box.height / 2);
+        const cost = reach + Math.hypot((x - owner.x) / stretch, y - owner.y);
         if ((!best || cost < best.cost) && free(x, y, box)) best = {x, y, cost};
       }
     }
@@ -184,16 +193,16 @@ function cluster(own, level, half, old, long, notes, fixed) {
   const radius = Math.max(least, ...all.map(spot => Math.max(
     Math.hypot(Math.abs(spot.x) + spot.width / 2, Math.abs(spot.y) + spot.height / 2) / .96,
     spot.height / 2 - spot.y + above)));
-  if (radius <= half) return {spots, round: true, rx: radius, ry: radius};
+  if (radius <= half && stretch === 1) return {spots, round: true, rx: radius, ry: radius};
   // One too wide for the map to be round takes its whole width.
-  return {spots, round: false, rx: half + gap,
+  return {spots, round: false, stretch, rx: half + gap,
     ry: Math.max(...all.map(spot => Math.abs(spot.y) + spot.height / 2)) + above};
 }
 
 // Where the requests stand, none over another, each as near as it can to where
 // it is wanted. Those that are standing already stay there. It returns nothing
 // if there is no room for all.
-function pack(clusters, width, height, wanted, hold, standing = []) {
+function pack(clusters, width, height, wanted, hold, standing = [], step = 8) {
   const centres = new Map(standing.map(([made, at]) => [made.root, at]));
   const done = standing.map(([made]) => made);
   // Without a limit, there is room for all of them one below another.
@@ -213,7 +222,7 @@ function pack(clusters, width, height, wanted, hold, standing = []) {
   const between = (low, high, aim) => {
     if (low > high) return [];
     const all = [Math.max(low, Math.min(high, aim)), high];
-    for (let at = low; at < high; at += 8) all.push(at);
+    for (let at = low; at < high; at += step) all.push(at);
     return all;
   };
   const held = made => hold && wanted.has(made.root) ? 1 : 0;
@@ -255,7 +264,7 @@ function spread(clusters, centres, axis, reach, length) {
 // free, also what an ended one has left, or else stands below the others. The map
 // is arranged again once it is looked at as a whole.
 function keepPlaces(regions, key) {
-  const {width, height, level} = arranged;
+  const {width, height, level, tight, k} = arranged;
   const centres = new Map();
   const radii = new Map();
   const standing = [];
@@ -263,7 +272,7 @@ function keepPlaces(regions, key) {
   for (const {root, own, long, notes} of regions) {
     const was = arranged.radii.get(root);
     const at = was?.level ?? level;
-    const made = {root, level: at, ...cluster(own, at, width / 2 - gap, was?.spots ?? new Map(), long, notes, true)};
+    const made = {root, level: at, ...cluster(own, at, width / 2 - gap, was?.spots ?? new Map(), long, notes, true, tight, k, was?.stretch)};
     radii.set(root, made);
     const centre = arranged.centres.get(root);
     if (!centre) {
@@ -273,7 +282,7 @@ function keepPlaces(regions, key) {
     centres.set(root, centre);
     standing.push([made, centre]);
   }
-  for (const [root, centre] of pack(arrived, width, Infinity, new Map(), false, standing)) centres.set(root, centre);
+  for (const [root, centre] of pack(arrived, width, Infinity, new Map(), false, standing, 8 * k)) centres.set(root, centre);
   // A request that grows may reach past any side of the map, which can then be
   // moved that far, and no farther than what is drawn now. A map that is
   // scrolled stays long enough to stay so.
@@ -303,63 +312,115 @@ function arrange(regions, width, height) {
   const later = regions.filter(region => !first.includes(region));
   if (arranged && key(arranged.level) === arranged.key) return arranged;
   if (closer()) return arranged = keepPlaces(regions, key);
-  const same = arranged?.width === width && arranged.height === height;
-  const wanted = new Map([...arranged?.centres ?? []].map(([root, {x, y}]) =>
-    [root, {x: x * width / arranged.width, y: y * height / arranged.height}]));
-  for (let level = going.length ? 0 : last; ; level++) {
-    const area = first.flatMap(({own}) => own).reduce((sum, point) => {
-      const box = footprint(point, level);
+  const same = arranged?.seen.width === width && arranged.seen.height === height;
+
+  // The arrangement of one rank, if all of it fits. The ranks are the sizes, then
+  // the last without the names of tasks, then without counts too, and then in
+  // ever larger rooms. A part of the room can be left out, to see what is spare.
+  function attempt(rank, part = 1) {
+    const level = Math.min(rank, last);
+    const tight = Math.max(0, Math.min(rank - last, 2));
+    const k = 1.08 ** Math.max(0, rank - last - 2);
+    const [wide, high] = [width, height].map(length => Math.round(length * k * part));
+    const area = (of, at) => of.flatMap(({own}) => own).reduce((sum, point) => {
+      const box = footprint(point, at, tight, k);
       return sum + box.width * box.height;
     }, 0);
-    if (level < last && area > width * height) continue;
+    if (area(first, level) + area(later, last) > wide * high) return undefined;
     // Places made for a width or height that differs by more than a quarter, such
     // as before a phone was turned, are not kept: a new arrangement fits better.
     // Small changes are measured from the room in which the places were made.
     const near = (now, then) => Math.abs(now - then) <= then / 4;
-    const kept = arranged?.level === level && near(width, arranged.basis.width) && near(height, arranged.basis.height);
-    const basis = kept ? arranged.basis : {width, height};
-    const make = ({root, own, long, notes}, at) =>
-      ({root, level: at, ...cluster(own, at, width / 2 - gap, kept ? arranged.clusters.get(root) ?? new Map() : new Map(), long, notes)});
+    const kept = arranged?.level === level && arranged.tight === tight &&
+      near(wide, arranged.basis.width) && near(high, arranged.basis.height);
+    const basis = kept ? arranged.basis : {width: wide, height: high};
+    const make = ({root, own, long, notes}, at) => {
+      const laid = stretch => cluster(own, at, wide / 2 - gap,
+        kept ? arranged.clusters.get(root) ?? new Map() : new Map(), long, notes, false, tight, k, stretch);
+      let made = laid(1);
+      // In a flat window, a request that is too high for it spreads sideways.
+      if (tight && wide > high && 2 * made.ry > high) made = laid(wide / high);
+      return {root, level: at, ...made};
+    };
     const clusters = first.map(region => make(region, level));
-    if (level < last && clusters.some(made => !made.round)) continue;
-    // What fits without scrolling comes before the places of a map that had grown.
-    let centres = same && kept ? pack(clusters, width, height, wanted, true) : undefined;
-    if (!centres) {
-      // A request that takes the middle, or an old place, may leave no room for
-      // the others. From a corner there is the most left.
-      const corner = new Map(clusters.map(({root}) => [root, {x: 0, y: 0}]));
-      centres = pack(clusters, width, height, wanted, false) ?? pack(clusters, width, height, corner, false);
-      if (centres) {
-        spread(clusters, centres, "x", "rx", width);
-        if (!later.length) spread(clusters, centres, "y", "ry", height);
-      } else if (level === last) {
-        // A map that has grown keeps its places where it can.
-        centres = same && kept ? pack(clusters, width, arranged.tall, wanted, true) : undefined;
-        if (!centres) {
-          // With no old places to aim at, each finds room below those before it.
-          centres = pack(clusters, width, Infinity, wanted, false) ?? pack(clusters, width, Infinity, new Map(), false);
-          spread(clusters, centres, "x", "rx", width);
+    if (level < last && clusters.some(made => !made.round)) return undefined;
+    const ended = later.map(region => make(region, last));
+    const wanted = new Map([...arranged?.centres ?? []].map(([root, {x, y}]) =>
+      [root, {x: x * wide / arranged.width, y: y * high / arranged.height}]));
+    const corner = new Map(clusters.map(({root}) => [root, {x: 0, y: 0}]));
+    const packed = (of, tallest, aims, hold) => pack(of, wide, tallest, aims, hold, [], 8 * k);
+    // A request that takes the middle, or an old place, may leave no room for the
+    // others. From a corner there is the most left, and one below another takes
+    // the least height, which leaves the most for what has ended.
+    const ways = [
+      () => same && kept && arranged.width === wide ? packed(clusters, high, wanted, true) : undefined,
+      () => packed(clusters, high, wanted, false),
+      () => packed(clusters, high, corner, false),
+      () => later.length ? packed(clusters, Infinity, new Map(), false) : undefined,
+    ];
+    for (const [way, find] of ways.entries()) {
+      const centres = find();
+      if (!centres) continue;
+      if (way) {
+        spread(clusters, centres, "x", "rx", wide);
+        if (!later.length) spread(clusters, centres, "y", "ry", high);
+      }
+      if (later.length) {
+        const top = Math.min(...clusters.map(made => centres.get(made.root).y - made.ry));
+        for (const centre of centres.values()) centre.y -= top;
+        const below = Math.max(...clusters.map(made => centres.get(made.root).y + made.ry)) + gap;
+        for (const [root, {x, y}] of packed(ended, Infinity, new Map(), false)) {
+          centres.set(root, {x, y: y + below});
         }
-      } else {
-        continue;
       }
+      const all = [...clusters, ...ended];
+      if (all.some(made => centres.get(made.root).y + made.ry > high + .001)) continue;
+      return {width: wide, height: high, basis, left: 0, wide, top: 0, tall: high, level, tight, k, rank,
+        fit: Math.min(width / wide, height / high), seen: {width, height}, centres,
+        clusters: new Map(all.map(made => [made.root, made.spots])),
+        radii: new Map(all.map(made => [made.root, made]))};
     }
-    if (later.length) {
-      const top = Math.min(...clusters.map(made => centres.get(made.root).y - made.ry));
-      for (const centre of centres.values()) centre.y -= top;
-      const below = Math.max(...clusters.map(made => centres.get(made.root).y + made.ry)) + gap;
-      const ended = later.map(region => make(region, last));
-      for (const [root, {x, y}] of pack(ended, width, Infinity, new Map(), false)) {
-        centres.set(root, {x, y: y + below});
-      }
-      clusters.push(...ended);
-    }
-    const tall = Math.ceil(Math.max(height, ...clusters.map(made => centres.get(made.root).y + made.ry)));
-    arranged = {key: key(level), width, height, basis, left: 0, wide: width, top: 0, tall, level, centres,
-      clusters: new Map(clusters.map(made => [made.root, made.spots])),
-      radii: new Map(clusters.map(made => [made.root, made]))};
-    return arranged;
+    return undefined;
   }
+
+  for (let rank = going.length ? 0 : last; ; rank++) {
+    const made = attempt(rank);
+    if (!made) continue;
+    // A map that was tight gets larger again only once that leaves some room to
+    // spare, so that it does not go back and forth between two sizes.
+    if (same && arranged.rank > last && rank < arranged.rank && !attempt(rank, .94)) continue;
+    return arranged = {...made, key: key(made.level)};
+  }
+}
+
+// Where the whole map names no counts, the name of a request has one line, of a
+// size that can be read, and takes what no other name or cluster covers.
+function title(region, root, plan, taken) {
+  const name = region.querySelector("h2");
+  const centre = plan.centres.get(root);
+  const made = plan.radii.get(root);
+  const grown = 1 / plan.fit;
+  name.style.maxWidth = "none";
+  const line = name.offsetHeight;
+  const top = centre.y - made.ry + 3 * grown;
+  const natural = name.offsetWidth + 1;
+  let half = Math.min(natural / 2, centre.x, plan.width - centre.x);
+  for (const [other, {round, rx, ry}] of plan.radii) {
+    if (other === root) continue;
+    const at = plan.centres.get(other);
+    const dy = Math.max(0, at.y - top - line, top - at.y);
+    if (dy < ry) half = Math.min(half, Math.abs(at.x - centre.x) - (round ? Math.sqrt(rx * rx - dy * dy) : rx));
+  }
+  for (const box of taken) {
+    if (top < box.top + box.line && box.top < top + line) half = Math.min(half, Math.abs(box.x - centre.x) - box.half);
+  }
+  // Too little to show some letters of a longer name is no room.
+  const unnamed = 2 * half < Math.min(natural, 30 * grown);
+  region.classList.toggle("unnamed", unnamed);
+  name.style.maxWidth = (unnamed ? 2 * made.rx : Math.floor(2 * half)) + "px";
+  if (!unnamed) taken.push({x: centre.x, top, line, half});
+  name.style.left = centre.x + "px";
+  name.style.top = top + "px";
 }
 
 // The outline is round, and wavers a little in a way that depends only on the
@@ -445,10 +506,15 @@ function route({from, to, kind, paths, head}) {
 // Places all that is drawn in the room that there is.
 function place() {
   const {canvas, viewport, regions, links} = scene;
-  const {width, height} = closer() ? arranged : room(viewport);
+  const {width, height} = closer() ? arranged.seen : room(viewport);
   const plan = arrange(regions, width, height);
+  whole.scale = plan.fit;
   const size = sizes[plan.level];
   canvas.dataset.size = plan.level;
+  canvas.classList.toggle("bare", plan.tight > 1);
+  // Names are measured as they are on the whole map.
+  canvas.style.setProperty("--scale", plan.fit);
+  const taken = [];
   canvas.style.setProperty("--shape", size.shape + "px");
   canvas.style.setProperty("--width", size.width + "px");
   canvas.style.setProperty("--hex", hexWidth(size) + "px");
@@ -465,9 +531,11 @@ function place() {
     const {rx, ry} = made;
     for (const point of own) {
       const spot = plan.clusters.get(root).get(point.task);
-      Object.assign(point, {radius: spot.shape / 2, x: Math.round(centre.x + spot.x),
+      // The style sheet enlarges a question by how closely the map is looked at.
+      const shape = point.look === "asks" ? Math.round(size.shape * 1.35) : spot.shape;
+      Object.assign(point, {radius: shape / 2, x: Math.round(centre.x + spot.x),
         y: Math.round(centre.y + spot.y - spot.height / 2 + spot.ring + spot.shape / 2)});
-      point.node.style.setProperty("--shape", spot.shape + "px");
+      point.node.style.setProperty("--shape", shape + "px");
       point.node.classList.toggle("nameless", !spot.named);
       put(before, point.node, point.task, point.x, point.y);
     }
@@ -480,7 +548,12 @@ function place() {
     region.classList.toggle("alone", ended && own.length === 1 && own[0].title === called &&
       !own[0].node.classList.contains("nameless"));
     region.classList.add("placed");
+    if (plan.tight > 1) {
+      title(region, root, plan, taken);
+      continue;
+    }
     // The name stands at the top of the request, and within the map.
+    region.classList.remove("unnamed");
     const name = region.querySelector("h2");
     name.style.maxWidth = 2 * rx - 8 + "px";
     const half = name.offsetWidth / 2;
@@ -498,19 +571,25 @@ function place() {
   }
   canvas.querySelectorAll(".region[data-age]").forEach(fade);
   apply();
+  // A map that comes to be drawn smaller or larger glides there.
+  if (!closer() && shown !== undefined && shown !== plan.fit) glide(transformed({scale: shown, x: 0, y: 0}));
+  shown = plan.fit;
 }
 
 // Shows the map as closely as it is looked at. Of the request that is looked at,
 // every task is named.
 function apply() {
   const {canvas, viewport, regions} = scene;
-  canvas.style.transform = closer() ? transformed(view) : "";
+  canvas.style.transform = shownAs();
   canvas.style.setProperty("--scale", view.scale);
   viewport.classList.toggle("closer", closer());
   // A page of an older server has no such link.
   document.querySelector(".everything")?.toggleAttribute("hidden", !closer());
   const named = view.near ?? view.root;
-  for (const {region, root} of regions) region.classList.toggle("near", closer() && root === named);
+  // Below the smallest size, the names of tasks would cover one another.
+  for (const {region, root} of regions) {
+    region.classList.toggle("near", closer() && view.scale >= 1 && root === named);
+  }
 }
 
 // The request whose middle is nearest to the middle of the window of a map that
@@ -527,14 +606,14 @@ function nearest(scale, x, y, seen) {
 }
 
 // The closest look: one task then fills much of the map.
-const most = () => Math.max(1, .6 * Math.min(arranged.width, arranged.height) / sizes[arranged.level].shape);
+const most = () => Math.max(1, .6 * Math.min(arranged.seen.width, arranged.seen.height) / sizes[arranged.level].shape);
 
 // Ends a glide of the whole map, so that it can be measured where it goes.
 const settle = () => scene.canvas.getAnimations().forEach(moving => moving.finish());
 
 function glide(from) {
   if (reduced.matches) return;
-  scene.canvas.animate({transform: [from, closer() ? transformed(view) : "none"]},
+  scene.canvas.animate({transform: [from, shownAs() || "none"]},
     {duration: 600, easing: "ease-in-out", id: "move"});
 }
 
@@ -551,14 +630,15 @@ function closeIn(next) {
 function look(scale, x, y, root) {
   scale = Math.min(most(), scale);
   // Nearly whole on the way out is whole. A slow pinch on the way in is not.
-  if (scale < 1 || (scale < 1.01 && scale < view.scale)) return back();
+  const {fit} = arranged;
+  if (scale < fit || (scale < 1.01 * fit && scale < view.scale)) return back();
   // The whole map is not moved here.
-  if (scale === 1 && !closer()) return;
+  if (scale === fit && !closer()) return;
   const {viewport} = scene;
   const seen = room(viewport);
   // A map that is not made larger could scroll less far once it is moved, so how
   // far it is scrolled becomes part of its position.
-  if (scale === 1) {
+  if (scale === fit) {
     y -= viewport.scrollTop;
     viewport.scrollTop = 0;
   }
@@ -575,6 +655,9 @@ function back() {
   if (!closer()) return;
   clearTimeout(idle);
   settle();
+  // Where the inspector lies over no map, it cannot be closed, so this is how a
+  // selection ends that would hold every later look.
+  if (asked && getComputedStyle(document.querySelector(".map-layout aside")).position !== "absolute") scene.end();
   const from = transformed(view);
   view = whole;
   scene.viewport.scrollLeft = 0;
@@ -599,8 +682,10 @@ function visit(root) {
   const {rx, ry} = arranged.radii.get(root);
   const centre = arranged.centres.get(root);
   const seen = room(viewport);
-  const scale = Math.min(most(), seen.width / 2 / rx, seen.height / 2 / ry);
-  if (scale >= 1.01) {
+  const filling = Math.min(most(), seen.width / 2 / rx, seen.height / 2 / ry);
+  // From a map that is drawn smaller, it comes near enough to hit its shapes.
+  const scale = arranged.fit < 1 ? Math.max(1, filling) : filling;
+  if (scale >= 1.01 * arranged.fit) {
     look(scale, viewport.scrollLeft + seen.width / 2 - centre.x * scale,
       viewport.scrollTop + seen.height / 2 - centre.y * scale, root);
     glide(from);
@@ -630,7 +715,7 @@ function resize() {
     return;
   }
   const {width, height} = room(scene.viewport);
-  if (width !== arranged.width || height !== arranged.height) place();
+  if (width !== arranged.seen.width || height !== arranged.seen.height) place();
 }
 const watching = new ResizeObserver(resize);
 
@@ -694,8 +779,9 @@ function draw(live) {
     expired ||= selected !== undefined;
     selected = undefined;
     previous = facts;
-    arranged = scene = undefined;
+    arranged = scene = shown = undefined;
     view = whole;
+    whole.scale = 1;
     stood.clear();
     watching.disconnect();
     refocus(world.querySelector(".nothing"));
@@ -725,7 +811,19 @@ function draw(live) {
     }
   }
   canvas.querySelectorAll(".wires > *, .hex").forEach(old => old.remove());
-  scene = {canvas, viewport, regions, links};
+  // Ends what is selected, and takes it out of the address, so that no later
+  // reading selects it again.
+  function end() {
+    selected = undefined;
+    expired = true;
+    asked = false;
+    const url = new URL(location);
+    url.searchParams.delete("id");
+    url.hash = "";
+    history.replaceState(null, "", url);
+    render();
+  }
+  scene = {canvas, viewport, regions, links, end};
   const pinned = new URL(location).searchParams.get("id") ??
     canvas.querySelector("[data-selected]")?.dataset.task;
 
@@ -743,12 +841,13 @@ function draw(live) {
   const anchor = id => points.has(id) ? points.get(id).node.querySelector("a") : links.get(id).element;
   function choose(id) {
     if (!points.has(id) && !links.has(id)) return;
+    closed = false;
+    layout.classList.remove("closed");
+    // It may go back to the whole map, which would end the selection.
+    resize();
     selected = id;
     asked = true;
     expired = false;
-    closed = false;
-    layout.classList.remove("closed");
-    resize();
     remember(id);
     render();
   }
@@ -1098,6 +1197,18 @@ document.addEventListener("click", event => {
   dragged = false;
   event.preventDefault();
   event.stopPropagation();
+}, true);
+// Below the smallest size a finger can hardly hit a shape or a line, so a tap or
+// click on one goes to its request first. A question stays large enough, and a
+// key does what it always does.
+document.addEventListener("click", event => {
+  if (!scene || view.scale >= 1 || !event.detail || event.defaultPrevented) return;
+  if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const link = event.target.closest?.(".viewport a");
+  if (!link || link.closest("h2, .point.asks")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  visit(link.closest(".region")?.dataset.root ?? link.dataset.of);
 }, true);
 // The browser neither scrolls nor magnifies under two fingers on the map, nor
 // under one while the map is closer.
