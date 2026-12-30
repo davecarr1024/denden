@@ -14,17 +14,10 @@
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
-# An upgrade first fills a new volume from a backup, brings it up to date, and checks
-# it. If anything fails until then, Den goes on as it was.
-#
-# Usually Den then changes without a stop: the data that Den has is brought up to date,
-# which only adds to it, a server of the new version starts beside the old one, and the
-# old one finishes its requests and stops. Both use the one database, and the tried
-# copy is thrown away. So two copies of the data never both take answers.
-#
-# If Den cannot change so, because it has no router yet or the router or the database
-# change, it stops, and the tried volume becomes Den's. From that moment it may accept
-# something, so only a restore goes back.
+# Nothing here changes Den's data in place. An upgrade fills a new volume from a
+# backup, brings it up to date, and checks it. If anything fails until then, Den goes
+# on with the old volume. Then Den changes to the new one, and from that moment it
+# may accept something, so only a restore goes back.
 from="$PWD" # lib.sh changes to the checkout.
 source "$(dirname "$0")/lib.sh"
 shopt -s inherit_errexit
@@ -38,8 +31,7 @@ dir="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}"
 program="${DENDEN_HOME_PROGRAM:-$HOME/.local/bin/denden}"
 # For scripts/host.sh, which nobody watches. DENDEN_HOME_WAIT is how many seconds to
 # wait for another den.sh. With DENDEN_HOME_GO_BACK, an up whose new version does not
-# start goes back by itself if that loses nothing, and then exits with 42, as it
-# does after a new version did not start beside the old one.
+# start goes back by itself if that loses nothing, and then exits with 42.
 # DENDEN_HOME_SAID names a file that also gets what den.sh says, without what other
 # programs print.
 go_back=""
@@ -348,10 +340,8 @@ prepare() {
 
 # open_server and open_workers start Den.
 open_server() {
-  local router=()
   has_volume "$home_volume" || return 1
-  ! has_router "$home_commit" || router=(router)
-  if ! quietly home up --detach --no-build --wait --remove-orphans server "${router[@]}"; then
+  if ! quietly home up --detach --no-build --wait --remove-orphans server; then
     home logs --tail 20 >&2 || true
     return 1
   fi
@@ -378,82 +368,10 @@ finish_private() {
   [ "${#services[@]}" = 0 ] || quietly home --profile '*' stop "${services[@]}"
 }
 
-# all_but_database prints the services of Den's version that use the database. The
-# router does not, and goes on saying that Den is being upgraded.
+# all_but_database prints the services of Den's version that use the database.
 all_but_database() {
   local services
-  services="$(home --profile '*' config --services)" && grep -vxE 'postgres|router' <<<"$services"
-}
-
-# has_router COMMIT tells whether that version has a router in front of its server.
-has_router() { grep -q '^  router:' "$dir/versions/$1.yaml"; }
-
-# kept COMMIT prints how that version runs what an upgrade without a stop keeps.
-kept() {
-  local home_commit="$1"
-  home config router postgres
-}
-
-# servers prints the containers of Den's server, each with its image.
-servers() {
-  docker ps --all --filter "label=com.docker.compose.project=$project" \
-    --filter "label=com.docker.compose.service=server" --format '{{.ID}} {{.Image}}'
-}
-
-# keep_server COMMIT stops and removes every server of another version, and lets it
-# finish its requests first.
-keep_server() {
-  local all id image others=()
-  all="$(servers)" || return 1
-  while read -r id image; do
-    [ -z "$id" ] || [ "$image" = "denden:home-$1" ] || others+=("$id")
-  done <<<"$all"
-  [ "${#others[@]}" = 0 ] || { quietly docker stop "${others[@]}" && quietly docker rm "${others[@]}"; }
-}
-
-# same_kept COMMIT tells whether an upgrade to it can keep the router and the database.
-same_kept() {
-  local old new
-  has_router "$home_commit" && has_router "$1" || return 1
-  old="$(kept "$home_commit")" && new="$(kept "$1")" && [ -n "$old" ] && [ "$old" = "$new" ]
-}
-
-# can_roll COMMIT tells whether Den can change to that version without a stop.
-can_roll() {
-  local all
-  same_kept "$1" && all="$(servers)" && grep -q " denden:home-$home_commit$" <<<"$all"
-}
-
-# beside COMMIT brings Den's data up to date, and starts a server of that version
-# beside the one that runs. The router sends it requests as soon as it listens.
-beside() {
-  local home_commit="$1"
-  home run --rm --no-deps migrate >&2 || { say "the migration failed"; return 1; }
-  home run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
-  quietly home up --detach --no-build --no-deps --wait --no-recreate --scale server=2 server && return 0
-  home logs --tail 20 server >&2 || true
-  say "${1:0:12} does not start beside what Den runs"
-  return 1
-}
-
-# roll COMMIT changes Den to a version without a stop.
-roll() {
-  local stored
-  start_database home && stored="$(store)" || return 1
-  say "backed up to $stored"
-  say "trying ${1:0:12} on a copy"
-  prepare "$1" "$stored" || return 1
-  # One that an earlier run left would count as the one to start.
-  keep_server "$home_commit" || return 1
-  if ! beside "$1"; then
-    keep_server "$home_commit" || say "a server of ${1:0:12} is left behind"
-    return 2
-  fi
-  write current "$1 $home_volume" || return 1
-  read_current || return 1
-  rm "$dir/unfinished" || true
-  discard_copy || say "a copy is left behind"
-  keep_server "$1" || say "the old server is still there"
+  services="$(home --profile '*' config --services)" && grep -vx postgres <<<"$services"
 }
 
 # recover starts Den after replace failed or was interrupted. Den is whatever
@@ -502,17 +420,6 @@ replace() {
   [ "$found" = 1 ] || build "$home_commit" || [ -n "$backup" ] || exit 1
   trap recover EXIT
   trap 'exit 130' INT TERM HUP
-  if [ "$found" = 0 ] && [ -z "$backup" ] && can_roll "$1"; then
-    # Private workers go on meanwhile, and are replaced afterwards.
-    local rolled=0
-    roll "$1" || rolled=$?
-    # As after going back: this version is not to be tried again unwatched.
-    [ "$rolled" != 2 ] || [ -z "$go_back" ] || exit 42
-    [ "$rolled" = 0 ] || exit 1
-    rm -f "$dir/back" "$dir/after"
-    trap - EXIT INT TERM HUP
-    return 0
-  fi
   if [ "$found" = 0 ]; then
     say "letting private workers finish"
     # What it does was paid for, and would be lost with the server. A restore
@@ -551,10 +458,7 @@ replace() {
       can_go_back || write back "$stored"
       write after "$prepared"
     fi
-    # A router stays, to say that Den is being upgraded, unless it changes. Compose
-    # does not notice a change to its routes, so it goes then.
-    quietly home --profile '*' rm --stop --force postgres
-    ! has_router "$home_commit" || same_kept "$1" || quietly home rm --stop --force router
+    quietly home --profile '*' down
   fi
   # The Den that a restore replaces is not one to go back to.
   [ -z "$backup" ] || rm -f "$dir/back" "$dir/after"
