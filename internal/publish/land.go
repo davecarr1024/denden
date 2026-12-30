@@ -521,7 +521,7 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 		switch {
 		case err != nil:
 			return nil, err
-		case refusal == "":
+		case refusal == "" && signable(standards, made):
 			approved = approval.Owner
 		default:
 			reasons = append(reasons, refusal)

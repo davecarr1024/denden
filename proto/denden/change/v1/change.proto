@@ -64,11 +64,12 @@ service ChangeService {
   // Version 6 asks for the exclusive decision on the reviewed head.
   // Version 7 lets a second opinion on an ordinary change come from whoever is available.
   // Version 8 asks a model whether a change may land that a model may approve.
+  // Version 9 has a change explained before its owner is asked.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 8
+      version: 9
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -146,14 +147,25 @@ service ChangeService {
       effects: [EFFECT_SPEND_MONEY]
     };
   }
+  // ExplainChange has a model say in plain words what a change would do, for a person who
+  // decides by that and not by the code. It reads the difference, and compares it with what
+  // the writer says.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ExplainChange(ExplainChangeRequest) returns (Consequences) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
   // AskOwner makes the question whether a head may land, if the project's standards
   // leave that to its owner. It asks nothing if anything else keeps the head from
   // landing.
   // Version 2 names the repository and reviewed head in the question.
+  // Version 3 first says what has to be explained, and asks with the explanation.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc AskOwner(AskOwnerRequest) returns (Asked) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [EFFECT_READ_NETWORK]
     };
   }
@@ -163,11 +175,12 @@ service ChangeService {
   // Version 2 must be a child so a root cannot re-ask an arbitrary question.
   // It keeps the reviewed head when the owner puts the question off.
   // Version 3 goes on with that next step, and so does 4.
+  // Version 5 has the change repaired if the owner asks for that.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Answered(AnsweredRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 4
+      version: 5
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -335,6 +348,35 @@ message Judgment {
   string reason = 2;
 }
 
+message ExplainChangeRequest {
+  Patch patch = 1;
+  // Why a person has to approve it.
+  repeated string reasons = 2;
+  // What its reviewers found.
+  repeated denden.review.v1.Finding findings = 3;
+}
+
+// Consequences is what a person needs to know of a change to decide on it.
+message Consequences {
+  // What is different once it is live.
+  string changes = 1;
+  string could_go_wrong = 2;
+  string way_back = 3;
+  // What it does that its writer does not say, or says otherwise.
+  repeated string unsaid = 4;
+  // Why the person should look at the code too. It is empty for nearly every change.
+  string critical = 5;
+  // The few lines to look at then.
+  repeated Lines look_at = 6;
+}
+
+// Lines are some lines of a file as it is after the change.
+message Lines {
+  string file = 1;
+  int32 first = 2;
+  int32 last = 3;
+}
+
 message AskOwnerRequest {
   Patch patch = 1;
   // The tasks that reviewed its head, as in LandChangeRequest.
@@ -345,11 +387,17 @@ message AskOwnerRequest {
   string approved = 4;
   // The full commit ID of the head that passed the check and both reviews.
   string head = 5;
+  // The task that explained the patch. It is looked up too. Without it nothing is asked.
+  string explained = 6;
+  // No repair can follow, so the owner cannot ask for one.
+  bool last = 7;
 }
 
 message Asked {
   // It is missing if there is nothing to ask.
   denden.decision.v1.ApproveRequest question = 1;
+  // What has to be explained before the question can be put, or nothing.
+  ExplainChangeRequest unexplained = 2;
 }
 
 message AnsweredRequest {

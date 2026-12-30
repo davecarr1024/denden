@@ -21,6 +21,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
@@ -59,6 +60,7 @@ func opened(t *testing.T, setting, command string, mayChange ...string) (office,
 	o.hub.LetIn()
 	o.Worker("first", review.Implementations(reviewer("codex/a"), "plan", review.Repositories{Local: o.hub.Repositories})...).Start()
 	o.Worker("second", review.Second(reviewer("claude-code/b"), "plan")).Start()
+	o.Worker("explainer", work.Implement(judge.ExplainChange, "claude-code/c", "1", explains)).Start()
 	return o, &changev1.LandChangeRequest{Patch: patch, PullRequest: pull}
 }
 

@@ -74,6 +74,8 @@ type team struct {
 	ordinary bool
 	// writers are the tasks that wrote it, if a model may approve it.
 	writers []string
+	// explain has a model explain a change before the owner is asked, unless it fails.
+	explain func() error
 	// askAgain says that an approval does not hold on another base.
 	askAgain bool
 	// shown is what the fixer was last told that reviewers found.
@@ -207,7 +209,16 @@ func (s *team) implementations() []work.Implementation {
 			if question.Head == "" {
 				question.Head = in.Head
 			}
+			if in.Explained == "" && s.explain != nil {
+				return work.Return(&changev1.Asked{Unexplained: &changev1.ExplainChangeRequest{Patch: in.Patch}})
+			}
 			return work.Return(&changev1.Asked{Question: question})
+		}),
+		work.Implement(judge.ExplainChange, "fake", "1", func(context.Context, *work.Task, *changev1.ExplainChangeRequest) (work.Result[*changev1.Consequences], error) {
+			if err := s.explain(); err != nil {
+				return work.Result[*changev1.Consequences]{}, err
+			}
+			return work.Return(&changev1.Consequences{Changes: "a", CouldGoWrong: "b", WayBack: "c"})
 		}),
 		work.Implement(publish.LandChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.LandChangeRequest) (work.Result[*changev1.Landing], error) {
 			s.lands.Add(1)
@@ -606,7 +617,7 @@ func TestTheOpenedHeadIsAskedToBeLandedWithItsReview(t *testing.T) {
 func TestAPullRequestThatCannotBeOpenedFailsTheChange(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		implementations := (&team{good: "d1"}).implementations()
-		implementations[len(implementations)-3] = work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
+		implementations[len(implementations)-4] = work.Implement(publish.OpenChange, "fake", "1", func(context.Context, *work.Task, *changev1.OpenChangeRequest) (work.Result[*changev1.PullRequest], error) {
 			return work.Result[*changev1.PullRequest]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "refused"}
 		})
 		o.Worker("w", implementations...).Start()

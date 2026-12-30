@@ -27,7 +27,7 @@ import (
 )
 
 const (
-	version = "v11"
+	version = "v12"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -38,6 +38,8 @@ const (
 	// roomToAsk is how many levels a question to the owner and all that can follow it
 	// take: the answer, the next step, two updates, and a review.
 	roomToAsk = 7
+	// roomToRepair is roomToAsk after a round that the owner asked for.
+	roomToRepair = 2 + roomToAsk
 	// maxUpdates is how often a change is brought up to a main that moved. After
 	// that, it is opened as it is.
 	maxUpdates = 2
@@ -366,10 +368,20 @@ func judged(p *work.Plan, patch *changev1.Patch, assessed *changev1.Assessment, 
 // returns the task that goes on with the answer, or none if there is nothing to ask.
 // Nothing stays alive while the owner thinks.
 func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
-	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
+	ask := &changev1.AskOwnerRequest{
 		Patch: in.Patch, Head: in.GetChecked().GetHead().GetRepository().GetCommit(),
 		Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
-	}))
+	}
+	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, ask))
+	if err == nil && asked.Unexplained != nil {
+		// The owner decides by what a change does, and somebody else than its writer says that.
+		explained := work.Step(p, "explain", judge.ExplainChange, asked.Unexplained)
+		if _, err = work.Outcome(p, explained); err == nil {
+			ask = proto.CloneOf(ask)
+			ask.Explained = explained.ID
+			asked, err = work.Outcome(p, work.Step(p, "ask-explained", publish.AskOwner, ask))
+		}
+	}
 	if err != nil || asked.Question == nil {
 		if failed(err) { // Then the pull request waits for a person, as it does without an owner.
 			err = nil
@@ -433,7 +445,37 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 	if in.Approval.GetResponse().GetChoice() != decision.Yes {
 		step.Develop.Updates = maxUpdates // It will not land, so nothing more is paid for it.
 	}
+	if wish := wished(in, t); wish != nil {
+		repaired, err := work.Outcome(p, work.Step(p, "round", DevelopChange, wish))
+		switch {
+		case failed(err): // The head that passed is not lost.
+			step.RepairFailed = err.Error()
+		case err != nil:
+			return work.Result[*changev1.Developed]{}, err
+		case repaired.GetPullRequest() != nil:
+			return work.Return(repaired)
+		}
+	}
 	return work.HandOff(work.Step(p, "next", NextStep, step), p.Err)
+}
+
+// byPerson is the source of a finding that is what the owner asks to have changed.
+const byPerson = "the person who decides"
+
+// wished returns the round that repairs what the owner asks for in an answer of words alone.
+// It returns nil for any other answer, and if there is no room to ask about the repair. A round
+// that the owner wants is not refused because the writer has used up its own.
+func wished(in *changev1.AnsweredRequest, t *work.Task) *changev1.DevelopChangeRequest {
+	said, develop := in.Approval.GetResponse(), proto.CloneOf(in.Step.Develop)
+	develop.FinishedRounds = min(develop.FinishedRounds+1, rounds(develop)-1)
+	if said.GetChoice() != "" || said.GetDefer() || develop.FinishedRounds == 0 || strings.Count(t.ID, "/")+roomToRepair > task.MaxDepth {
+		return nil
+	}
+	develop.Approved = in.Approved
+	wish := &changev1.Reviewed{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_BLOCKING, Problem: said.GetText(), Source: byPerson}}}
+	proto.Merge(wish, develop.LastReviewed)
+	develop.LastReviewed = wish
+	return develop
 }
 
 // keepUp brings a head that passed up to main, if that has moved, and waits for

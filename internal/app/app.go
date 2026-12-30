@@ -247,7 +247,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
-			judge.JudgeChange.Name, review.AvailableProjectDefects.Name,
+			judge.JudgeChange.Name, judge.ExplainChange.Name, review.AvailableProjectDefects.Name,
 		},
 		Routes:        routes,
 		StandIns:      standIns,
@@ -409,7 +409,8 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			// With a price like Codex's it also fits a review's small cap.
 			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),
 			// One answer too, so that it fits the same cap.
-			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
+			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
+			judge.ExplainedBy(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -590,7 +591,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan), judge.ExplainedBy(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}

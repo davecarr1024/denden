@@ -1173,13 +1173,22 @@ could not be brought up to a `main` that moved is judged all the same.
 
 #### The Owner's Approval
 
-Some changes only the project's owner may approve. `NextStep` gives a head that passed the
-check and both reviews to `AskOwner`, which reads the standards and returns a question if
+Some changes only the project's owner may approve, and others need a person, who is the owner
+where the standards list the files for that. `NextStep` gives a head that passed the
+check and its reviews to `AskOwner`, which reads the standards and returns a question if
 the owner's yes is all that is missing: `main` has not moved away, and GitHub's check passed
 each time that it ran. `Approve` puts it on [the page for
 decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
 and there is no pull request yet.
 
+- **The owner decides by what a change means, and not by its code.** `AskOwner` first returns
+  what has to be explained. `ExplainChange` has a model that did not write the change, in a
+  question of its own, read the difference and compare it with what the writer says. It tells
+  what is different once the change is live, what could go wrong, how to go back, and what the
+  writer left out. Then `AskOwner` puts exactly that into the question. The page shows no code,
+  only a link to it. For the rare change that is critical, it says why, and links to the few
+  lines that matter. If no model can explain a change, nothing is asked, and the pull request
+  waits for a person.
 - **One open question per head.** `NextStep` gives `AskOwner` the full commit ID
   of the checked head. The contract accepts a question only if it names that
   commit and the patch’s repository. Together they are its exclusive key, even across
@@ -1208,15 +1217,20 @@ and there is no pull request yet.
 - **It permits what the page listed.** If the standards on a newer `main` ask for something
   else for this change, or name another key, the yes no longer counts and the question is put
   again. Cancelling the request takes a yes back, until the change lands.
-- **It covers only the files that the standards list for it.** The list stands beside the keys.
+- **It covers only the files that the standards list for it.** The list stands beside the keys,
+  and also says which changes that need a person come to the owner.
   If a change touches any other file, the question is not put, a yes given earlier no longer
   lands it, and the pull request waits for a person. Without a list a signed yes lands
   nothing.
 - **It covers the whole change,** also what a person or a model could have approved. The page
   lists all of it.
-- **A yes has no conditions.** Words can only go with another answer, and the pull request then
-  waits with them as a reason. *Not now* asks again, at the end of the list, for as long as the
-  tree of tasks has room.
+- **A yes has no conditions.** Words can only go with another answer. With *No* they are the
+  reason that the pull request waits with. *Not now* asks again, at the end of the list, for as
+  long as the tree of tasks has room.
+- **Words alone ask for changes.** `Answered` hands them to the fixer as a part of the request,
+  in one more round, even if the writer has used up its own. The new head is checked, reviewed,
+  explained, and asked about like any other, and the yes that it needs is a new one. If the
+  repair comes to nothing or the tree has no room for it, the pull request waits with the words.
 
 The owner makes a passkey on `/passkey`. Its public key is not sent anywhere: it goes into
 `.denden/project.json` by hand, in a change that Denden cannot make. Until then, what is left

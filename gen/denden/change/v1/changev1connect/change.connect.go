@@ -61,6 +61,9 @@ const (
 	// ChangeServiceJudgeChangeProcedure is the fully-qualified name of the ChangeService's JudgeChange
 	// RPC.
 	ChangeServiceJudgeChangeProcedure = "/denden.change.v1.ChangeService/JudgeChange"
+	// ChangeServiceExplainChangeProcedure is the fully-qualified name of the ChangeService's
+	// ExplainChange RPC.
+	ChangeServiceExplainChangeProcedure = "/denden.change.v1.ChangeService/ExplainChange"
 	// ChangeServiceAskOwnerProcedure is the fully-qualified name of the ChangeService's AskOwner RPC.
 	ChangeServiceAskOwnerProcedure = "/denden.change.v1.ChangeService/AskOwner"
 	// ChangeServiceAnsweredProcedure is the fully-qualified name of the ChangeService's Answered RPC.
@@ -99,6 +102,7 @@ type ChangeServiceClient interface {
 	// Version 6 asks for the exclusive decision on the reviewed head.
 	// Version 7 lets a second opinion on an ordinary change come from whoever is available.
 	// Version 8 asks a model whether a change may land that a model may approve.
+	// Version 9 has a change explained before its owner is asked.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -130,10 +134,16 @@ type ChangeServiceClient interface {
 	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
+	// ExplainChange has a model say in plain words what a change would do, for a person who
+	// decides by that and not by the code. It reads the difference, and compares it with what
+	// the writer says.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ExplainChange(context.Context, *connect.Request[v1.ExplainChangeRequest]) (*connect.Response[v1.Consequences], error)
 	// AskOwner makes the question whether a head may land, if the project's standards
 	// leave that to its owner. It asks nothing if anything else keeps the head from
 	// landing.
 	// Version 2 names the repository and reviewed head in the question.
+	// Version 3 first says what has to be explained, and asks with the explanation.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
 	// Answered goes on after the owner has answered: a change that was put off is
@@ -142,6 +152,7 @@ type ChangeServiceClient interface {
 	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
 	// It keeps the reviewed head when the owner puts the question off.
 	// Version 3 goes on with that next step, and so does 4.
+	// Version 5 has the change repaired if the owner asks for that.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -228,6 +239,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("JudgeChange")),
 			connect.WithClientOptions(opts...),
 		),
+		explainChange: connect.NewClient[v1.ExplainChangeRequest, v1.Consequences](
+			httpClient,
+			baseURL+ChangeServiceExplainChangeProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("ExplainChange")),
+			connect.WithClientOptions(opts...),
+		),
 		askOwner: connect.NewClient[v1.AskOwnerRequest, v1.Asked](
 			httpClient,
 			baseURL+ChangeServiceAskOwnerProcedure,
@@ -261,6 +278,7 @@ type changeServiceClient struct {
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
 	assessChange  *connect.Client[v1.AssessChangeRequest, v1.Assessment]
 	judgeChange   *connect.Client[v1.JudgeChangeRequest, v1.Judgment]
+	explainChange *connect.Client[v1.ExplainChangeRequest, v1.Consequences]
 	askOwner      *connect.Client[v1.AskOwnerRequest, v1.Asked]
 	answered      *connect.Client[v1.AnsweredRequest, v1.Developed]
 	landChange    *connect.Client[v1.LandChangeRequest, v1.Landing]
@@ -316,6 +334,11 @@ func (c *changeServiceClient) JudgeChange(ctx context.Context, req *connect.Requ
 	return c.judgeChange.CallUnary(ctx, req)
 }
 
+// ExplainChange calls denden.change.v1.ChangeService.ExplainChange.
+func (c *changeServiceClient) ExplainChange(ctx context.Context, req *connect.Request[v1.ExplainChangeRequest]) (*connect.Response[v1.Consequences], error) {
+	return c.explainChange.CallUnary(ctx, req)
+}
+
 // AskOwner calls denden.change.v1.ChangeService.AskOwner.
 func (c *changeServiceClient) AskOwner(ctx context.Context, req *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error) {
 	return c.askOwner.CallUnary(ctx, req)
@@ -360,6 +383,7 @@ type ChangeServiceHandler interface {
 	// Version 6 asks for the exclusive decision on the reviewed head.
 	// Version 7 lets a second opinion on an ordinary change come from whoever is available.
 	// Version 8 asks a model whether a change may land that a model may approve.
+	// Version 9 has a change explained before its owner is asked.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -391,10 +415,16 @@ type ChangeServiceHandler interface {
 	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
+	// ExplainChange has a model say in plain words what a change would do, for a person who
+	// decides by that and not by the code. It reads the difference, and compares it with what
+	// the writer says.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ExplainChange(context.Context, *connect.Request[v1.ExplainChangeRequest]) (*connect.Response[v1.Consequences], error)
 	// AskOwner makes the question whether a head may land, if the project's standards
 	// leave that to its owner. It asks nothing if anything else keeps the head from
 	// landing.
 	// Version 2 names the repository and reviewed head in the question.
+	// Version 3 first says what has to be explained, and asks with the explanation.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
 	// Answered goes on after the owner has answered: a change that was put off is
@@ -403,6 +433,7 @@ type ChangeServiceHandler interface {
 	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
 	// It keeps the reviewed head when the owner puts the question off.
 	// Version 3 goes on with that next step, and so does 4.
+	// Version 5 has the change repaired if the owner asks for that.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -485,6 +516,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("JudgeChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceExplainChangeHandler := connect.NewUnaryHandler(
+		ChangeServiceExplainChangeProcedure,
+		svc.ExplainChange,
+		connect.WithSchema(changeServiceMethods.ByName("ExplainChange")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceAskOwnerHandler := connect.NewUnaryHandler(
 		ChangeServiceAskOwnerProcedure,
 		svc.AskOwner,
@@ -525,6 +562,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceAssessChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceJudgeChangeProcedure:
 			changeServiceJudgeChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceExplainChangeProcedure:
+			changeServiceExplainChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceAskOwnerProcedure:
 			changeServiceAskOwnerHandler.ServeHTTP(w, r)
 		case ChangeServiceAnsweredProcedure:
@@ -578,6 +617,10 @@ func (UnimplementedChangeServiceHandler) AssessChange(context.Context, *connect.
 
 func (UnimplementedChangeServiceHandler) JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.JudgeChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) ExplainChange(context.Context, *connect.Request[v1.ExplainChangeRequest]) (*connect.Response[v1.Consequences], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.ExplainChange is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error) {

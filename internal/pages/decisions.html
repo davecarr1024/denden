@@ -35,7 +35,7 @@
 <p class="summary">{{text .Brief.GetSummary}}</p>
 {{template "facts" .Brief}}
 {{with .Brief.GetStages}}<ol class="stages" aria-label="How it works">{{range .}}<li{{if .New}} class="new"{{end}}>{{text .Label}}{{if .New}} <small>new</small>{{end}}</li>{{end}}</ol>{{end}}
-{{range .Brief.GetSections}}<details><summary>{{text .Heading}}</summary><p>{{text .Text}}</p>{{range .Details}}<details><summary>{{text .Title}}</summary><p>{{text .Text}}</p></details>{{end}}</details>
+{{range .Brief.GetSections}}<details{{if and $.Statement (not .Details)}} open{{end}}><summary>{{text .Heading}}</summary><p>{{text .Text}}</p>{{range .Details}}<details><summary>{{text .Title}}</summary><p>{{text .Text}}</p></details>{{end}}</details>
 {{end}}
 <ul class="links">{{range .Brief.GetLinks}}<li><a href="{{target .}}">{{text .Label}}</a></li>{{end}}<li><a href="/world?id={{.Request}}">On the map</a></li><li><a href="{{link .Request}}">The whole request</a></li></ul>
 {{if .Said}}<p class="said">{{text .Said}}</p><p><a href="/for-you">Back to what waits for you</a></p>
@@ -47,7 +47,7 @@
 {{end}}<div class="chips">{{range .Brief.GetOptions}}<button name="choice" value="{{.Key}}">{{text .Label}}</button>{{end}}{{if not .Statement}}<button name="say" value="more">Tell me more</button>{{end}}<button name="say" value="defer">Not now</button></div>
 {{if .Proposal}}<p class="why">Development agents can only see GitHub, not this page. A note beside Yes goes into every change request. Anyone can read it on the pull request. Leave out private details.</p>
 {{end}}
-<div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="Or say it in your own words"></textarea><button name="say" value="text">Send</button></div>
+<div class="write"><textarea name="text" rows="2" maxlength="4000" aria-label="In your own words" placeholder="{{if .Statement}}Or say what to change{{else}}Or say it in your own words{{end}}"></textarea><button name="say" value="text">{{if .Statement}}Ask for changes{{else}}Send{{end}}</button></div>
 <p class="why">What you write can become public on GitHub.</p>
 <div id="send-status" role="status"></div>
 <a id="check-answer" href="{{decisionlink .Task.Id}}" target="_blank" rel="noopener" hidden>Check the decision in a new tab</a>

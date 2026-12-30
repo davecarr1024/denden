@@ -37,6 +37,7 @@ var doingWords = map[string]string{
 	review.AvailableProjectDefects.Name: "being reviewed",
 	publish.AssessChange.Name:           "being reviewed",
 	judge.JudgeChange.Name:              "being reviewed",
+	judge.ExplainChange.Name:            "being explained for you",
 }
 
 // activity is what a request for a change is doing now.

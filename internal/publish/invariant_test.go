@@ -83,7 +83,7 @@ func TestInvariantRequiredToLand(t *testing.T) {
 				alter(r)
 				tasks["round/r/defects"] = done(review.FindProjectDefects.Name, &reviewv1.FindProjectDefectsRequest{}, r, "codex/a")
 				if strings.HasSuffix(name, "available") {
-					tasks["round/r/defects"].Contract = availableDefects
+					tasks["round/r/defects"].Contract = review.AvailableProjectDefects.Name
 				}
 			}
 			reasons, err := p.unreviewed(t.Context(), &work.Task{ID: "round/land"}, commit{id: "b", source: workspace.Source{Base: "a"}},
@@ -95,5 +95,12 @@ func TestInvariantRequiredToLand(t *testing.T) {
 				t.Errorf("reasons = %v, error = %v", reasons, err)
 			}
 		})
+	}
+}
+
+func TestALongTextSaysThatItGoesOn(t *testing.T) {
+	t.Parallel()
+	if got := shown(strings.Repeat("ü", maxShown)); len(got) > maxShown+200 || !strings.HasSuffix(got, "which are linked below.") {
+		t.Errorf("got %d bytes that end with %q", len(got), got[len(got)-40:])
 	}
 }

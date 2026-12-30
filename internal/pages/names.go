@@ -32,6 +32,7 @@ var mapWords = map[string]string{
 	publish.LandChange.Name:             "Landing the change",
 	publish.AssessChange.Name:           "Reviewing",
 	judge.JudgeChange.Name:              "Reviewing",
+	judge.ExplainChange.Name:            "Explaining it for you",
 	review.Prepare.Name:                 "Preparing the review",
 	review.ReviewChange.Name:            "Reviewing",
 	review.SecondOpinion.Name:           "Reviewing",
