@@ -1,5 +1,6 @@
 {{define "for-you"}}
-<section id="open"><h1>Waits for you</h1>
+{{with .Sent}}<p class="said" id="taken" data-key="{{.}}" role="status">Your request was taken. <a href="{{link .}}">See where it is prepared</a>.</p>
+{{end}}<section id="open"><h1>Waits for you</h1>
 {{range .Open}}<article class="card"><h2><a href="{{decisionlink .Task.Id}}">{{text .Brief.GetTitle}}</a></h2><p>{{text .Brief.GetSummary}}</p>{{template "facts" .Brief}}<p><a class="button" href="{{decisionlink .Task.Id}}">Open</a></p></article>
 {{end}}{{range .Others}}<article class="card"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
 {{end}}{{if not (or .Open .Others)}}<p class="none">Nothing.</p>{{end}}</section>
@@ -12,15 +13,13 @@
 {{else}}<p class="none">Nothing yet.</p>{{end}}</section>
 {{end}}
 
-{{define "wish"}}
-<section id="wish">
-<h2>Wish for something</h2>
-<form method="post" action="/wish">
+{{/* The browser must not put old text back over what the tab keeps. The field
+keeps its name, which the handler reads. */}}{{define "request-box"}}
+<form id="request" method="post" action="/wish" autocomplete="off">
 <input type="hidden" name="key" value="{{.}}">
-<div class="write"><textarea name="wish" rows="3" maxlength="4000" required aria-label="Your wish" placeholder="Denden makes a proposal from it"></textarea><button>Send</button></div>
+<div class="write"><textarea name="wish" rows="1" maxlength="4000" required aria-label="Your request" placeholder="Your request"></textarea><button>Send request</button></div>
 <p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars.</p>
 </form>
-</section>
 {{end}}
 
 {{define "alerts"}}

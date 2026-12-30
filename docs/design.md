@@ -578,9 +578,9 @@ The pages of Den and what they show have [a document of their own](watching.md).
 keeps them safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
-  of a wish for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
+  of a request for a [proposal](#proposals), [Stop and Start](#stopping-den), and the buttons
   for [alerts](#alerts) do. The server takes each form only if a browser says it came from
-  the same origin.
+  the same origin, and every page lets its forms be sent only to Den itself.
 - The server refuses requests for pages and for the API that name another host than
   localhost, a numeric address, or one in `DENDEN_SERVER_NAMES`.
 - Pages escape text from outside, show its control characters, cannot be framed, and load
@@ -1090,9 +1090,10 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 ## Proposals
 
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
-takes a repository at a commit, and a wish or none. A wish written on *For you* becomes one
-for this project at the commit that the server was built from, with a cap of 2 dollars; a
-server that does not know its commit takes none. Its steps are tasks:
+takes a repository at a commit, and a request or none. A request written at the top of
+[a page](watching.md) becomes one for this project at the commit that the server was built
+from, with a cap of 2 dollars; a server that does not know its commit takes none. Its steps
+are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
@@ -1102,7 +1103,7 @@ server that does not know its commit takes none. Its steps are tasks:
    dollars. The model reads what an earlier proposal was answered.
 3. **Brief.** A program lays that out for a person, as above.
 4. **Decide,** which a person does.
-5. **Follow up.** Yes or no ends it. A wish to be told more, or a text, goes back to the
+5. **Follow up.** Yes or no ends it. Asking to be told more, or a text, goes back to the
    model with all that was said. Putting it off asks the same again as a new question, which
    comes last in the list. After twelve questions without a decision it ends as not approved.
 
@@ -1123,7 +1124,7 @@ be forgotten.
 
 ### Decisions
 
-`Decide` takes a brief and returns the response: one of its options, putting it off, a wish
+`Decide` takes a brief and returns the response: one of its options, putting it off, asking
 to be told more, or a text of the person's own, which can also go with the others. A
 brief has a title, a summary, facts, a few stages to draw, sections with details to open, and
 links to tasks, knowledge, and web pages. It does not know what is decided, so alerts and

@@ -81,10 +81,8 @@ const draftKey = () => {
   return id && `draft:${id}`;
 };
 
-// Keeps the text of the decision that is shown, or forgets it if there is none.
-function store(text) {
-  const key = draftKey();
-  if (!key) return;
+// Keeps a text under a key, or forgets it if there is none.
+function keep(key, text) {
   try {
     // Removed first, so that text which does not fit leaves no older one behind.
     sessionStorage.removeItem(key);
@@ -94,17 +92,52 @@ function store(text) {
   }
 }
 
+function kept(key) {
+  try {
+    return sessionStorage.getItem(key) ?? "";
+  } catch {
+    return ""; // Refused.
+  }
+}
+
+// Keeps the text of the decision that is shown, or forgets it if there is none.
+function store(text) {
+  const key = draftKey();
+  if (key) keep(key, text);
+}
+
 // Puts the kept text back, unless something is typed already. It sends nothing.
 function restore() {
   const key = draftKey();
   const box = main.querySelector('form[action="/decide"] textarea');
   if (!key || !box || box.value) return;
-  try {
-    box.value = sessionStorage.getItem(key) ?? "";
-  } catch {
-    // Refused.
-  }
+  box.value = kept(key);
 }
+
+// The box of a request is on every page, and its text is kept in the same way. It
+// is forgotten once a page says that the form in which it was sent was taken.
+function restoreRequest() {
+  const box = document.querySelector("#request textarea");
+  if (box && !box.value) box.value = kept("request-draft");
+}
+
+function forgetTaken() {
+  const taken = document.getElementById("taken");
+  if (!taken || taken.dataset.key !== kept("request-sent")) return;
+  keep("request-draft", "");
+  keep("request-sent", "");
+}
+
+document.addEventListener("input", (event) => {
+  if (!event.target.matches("#request textarea")) return;
+  keep("request-draft", event.target.value);
+  keep("request-sent", ""); // What is written now was not sent.
+});
+
+// The browser sends the form itself. Only its key is noted, to know it again.
+document.addEventListener("submit", (event) => {
+  if (event.target.matches("#request")) keep("request-sent", event.target.elements.namedItem("key").value);
+});
 
 // A decision that is shown without its form no longer waits. A page that only
 // reports a problem shows no decision, and says nothing about that.
@@ -195,10 +228,14 @@ function display(next, asked, confirmed = false, stale = false) {
   const html = comparable(content);
   const read = next.getElementById("read").innerHTML;
   forgetDecided(next); // Also when the draft keeps the old page in view.
-  // The form of a wish is outside main. A page without it, such as one that said
-  // it could not be read, is given it. One that is there keeps what is typed.
-  const wish = next.getElementById("wish");
-  if (wish && !document.getElementById("wish")) main.after(wish);
+  // The box of a request is outside main. A page without it, such as one from a
+  // server that could not take a request, is given it. One that is there keeps
+  // its key and what is typed.
+  const box = next.getElementById("request");
+  if (box && !document.getElementById("request")) {
+    document.querySelector("header").append(box);
+    restoreRequest();
+  }
   if (!confirmed && html !== shown && keepDraft()) {
     old(true);
   } else {
@@ -251,6 +288,12 @@ document.addEventListener("visibilitychange", () => {
 localize();
 forgetDecided(document);
 restore();
+forgetTaken(); // Before the text is put back.
+restoreRequest();
+// Where the tabs are one line, it starts at the current one.
+const tabs = document.querySelector("header nav");
+const here = tabs?.querySelector("[aria-current]");
+if (here) tabs.scrollLeft = here.offsetLeft - tabs.offsetLeft;
 old(document.hidden);
 checkAge(); // The page itself may have been slow to arrive.
 setInterval(checkAge, 500);
