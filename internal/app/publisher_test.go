@@ -97,9 +97,13 @@ func TestPublisherReconcilesOnlyItsOwnProject(t *testing.T) {
 			defer stop()
 			got := make(chan bool, 1)
 			url := scheduler{offered: func(offers []*taskv1.Offer) {
-				reconciles := slices.ContainsFunc(offers, func(o *taskv1.Offer) bool {
-					return o.Contract == "denden.review.v1.ProjectService.ReconcileDocuments"
-				})
+				has := func(contract string) bool {
+					return slices.ContainsFunc(offers, func(o *taskv1.Offer) bool { return o.Contract == contract })
+				}
+				reconciles := has("denden.review.v1.ProjectService.ReconcileDocuments")
+				if has("denden.change.v1.ChangeService.RecordHelp") != reconciles {
+					t.Error("help is recorded for another project than documents are")
+				}
 				select {
 				case got <- reconciles:
 				default:

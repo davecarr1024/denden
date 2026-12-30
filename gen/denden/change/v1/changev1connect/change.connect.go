@@ -68,6 +68,9 @@ const (
 	// ChangeServiceLandChangeProcedure is the fully-qualified name of the ChangeService's LandChange
 	// RPC.
 	ChangeServiceLandChangeProcedure = "/denden.change.v1.ChangeService/LandChange"
+	// ChangeServiceRecordHelpProcedure is the fully-qualified name of the ChangeService's RecordHelp
+	// RPC.
+	ChangeServiceRecordHelpProcedure = "/denden.change.v1.ChangeService/RecordHelp"
 )
 
 // ChangeServiceClient is a client for the denden.change.v1.ChangeService service.
@@ -154,6 +157,11 @@ type ChangeServiceClient interface {
 	// Version 5 accepts a review that stood in, for an ordinary change.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
+	// RecordHelp says who helped with the pull requests that landed with the next
+	// commits of main, at most 50 of them, from the oldest, and stores that in
+	// Knowledge. The first time, it only notes where main is. Asked again, it
+	// returns what was stored for the same request.
+	RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error)
 }
 
 // NewChangeServiceClient constructs a client for the denden.change.v1.ChangeService service. By
@@ -245,6 +253,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("LandChange")),
 			connect.WithClientOptions(opts...),
 		),
+		recordHelp: connect.NewClient[v1.RecordHelpRequest, v1.RecordHelpResponse](
+			httpClient,
+			baseURL+ChangeServiceRecordHelpProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("RecordHelp")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -263,6 +277,7 @@ type changeServiceClient struct {
 	askOwner      *connect.Client[v1.AskOwnerRequest, v1.Asked]
 	answered      *connect.Client[v1.AnsweredRequest, v1.Developed]
 	landChange    *connect.Client[v1.LandChangeRequest, v1.Landing]
+	recordHelp    *connect.Client[v1.RecordHelpRequest, v1.RecordHelpResponse]
 }
 
 // DevelopChange calls denden.change.v1.ChangeService.DevelopChange.
@@ -328,6 +343,11 @@ func (c *changeServiceClient) Answered(ctx context.Context, req *connect.Request
 // LandChange calls denden.change.v1.ChangeService.LandChange.
 func (c *changeServiceClient) LandChange(ctx context.Context, req *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error) {
 	return c.landChange.CallUnary(ctx, req)
+}
+
+// RecordHelp calls denden.change.v1.ChangeService.RecordHelp.
+func (c *changeServiceClient) RecordHelp(ctx context.Context, req *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error) {
+	return c.recordHelp.CallUnary(ctx, req)
 }
 
 // ChangeServiceHandler is an implementation of the denden.change.v1.ChangeService service.
@@ -414,6 +434,11 @@ type ChangeServiceHandler interface {
 	// Version 5 accepts a review that stood in, for an ordinary change.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
+	// RecordHelp says who helped with the pull requests that landed with the next
+	// commits of main, at most 50 of them, from the oldest, and stores that in
+	// Knowledge. The first time, it only notes where main is. Asked again, it
+	// returns what was stored for the same request.
+	RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error)
 }
 
 // NewChangeServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -501,6 +526,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("LandChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceRecordHelpHandler := connect.NewUnaryHandler(
+		ChangeServiceRecordHelpProcedure,
+		svc.RecordHelp,
+		connect.WithSchema(changeServiceMethods.ByName("RecordHelp")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/denden.change.v1.ChangeService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ChangeServiceDevelopChangeProcedure:
@@ -529,6 +560,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceAnsweredHandler.ServeHTTP(w, r)
 		case ChangeServiceLandChangeProcedure:
 			changeServiceLandChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceRecordHelpProcedure:
+			changeServiceRecordHelpHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -588,4 +621,8 @@ func (UnimplementedChangeServiceHandler) Answered(context.Context, *connect.Requ
 
 func (UnimplementedChangeServiceHandler) LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.LandChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.RecordHelp is not implemented"))
 }

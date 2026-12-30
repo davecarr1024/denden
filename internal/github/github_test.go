@@ -36,6 +36,32 @@ func TestABranchIsMadeOnceThoughTheAnswerIsLost(t *testing.T) {
 	}
 }
 
+func TestWhatLandedIsRead(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	commits, total, err := answering(t, http.StatusOK, `{"total_commits":3,"commits":[{"sha":"a","commit":{"message":"m"}}]}`).Compare(ctx, "b", "c", 1, 1)
+	if err != nil || total != 3 || len(commits) != 1 || commits[0].SHA != "a" || commits[0].Commit.Message != "m" {
+		t.Errorf("compared: %v, %d, %v", commits, total, err)
+	}
+	pulls, err := answering(t, http.StatusOK, `[{"number":2,"merged_at":null,"merge_commit_sha":"d"}]`).PullsOf(ctx, "a")
+	if err != nil || len(pulls) != 1 || !pulls[0].MergedAt.IsZero() || pulls[0].MergeCommit != "d" {
+		t.Errorf("pulls: %v, %v", pulls, err)
+	}
+	full := "[" + strings.Repeat(`{"sha":"a"},`, 99) + `{"sha":"a"}]`
+	if all, err := answering(t, http.StatusOK, full).PullCommits(ctx, 2); err != nil || len(all) != 300 {
+		t.Errorf("commits of a pull request: %d, %v", len(all), err)
+	}
+	if _, err := answering(t, http.StatusBadGateway, `{}`).PullCommits(ctx, 2); err == nil {
+		t.Error("a failure was not said")
+	}
+	if _, found, err := answering(t, http.StatusNotFound, `{}`).CommentNumbered(ctx, 1); found || err != nil {
+		t.Errorf("a comment that is gone: %t, %v", found, err)
+	}
+	if c, found, err := answering(t, http.StatusOK, `{"body":"b"}`).CommentNumbered(ctx, 1); !found || err != nil || c.Body != "b" {
+		t.Errorf("a comment: %v, %t, %v", c, found, err)
+	}
+}
+
 // answering is a client of a server that answers every request the same way,
 // after giving a token.
 func answering(t *testing.T, status int, body string) github.Client {
