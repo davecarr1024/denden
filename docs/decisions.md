@@ -15,6 +15,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
 | Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
 | Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
 | Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design in Knowledge and the invariants with the project, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |

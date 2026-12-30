@@ -48,6 +48,23 @@ For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
 
+### What Stays Firm
+
+These goals are firm. How Denden reaches them is [the best answer so far](v2.md#where-this-leads),
+and may change with what experiments show. Each goal has a sign by which I can see whether it is
+getting better. Look at them at each [retrospective](#finishing-a-milestone).
+
+| Goal | It gets better when | Where that is seen |
+| --- | --- | --- |
+| Denden develops itself | A session has to do less for each release | Interventions, noted by hand on pull requests. The [proof run](#the-proof-run) counts them |
+| Cost stays under control | An accepted change uses less of the plans, and less work waits because one is used up | Tokens, where a provider reports them, and the money of each attempt are recorded. How full a plan was over time is not, and comes [before step 4](#the-order) |
+| It is easy to watch and to look into | I find out in Den why something waits, failed or was chosen, without a session | [Den's pages](watching.md) show the history of each task. How often I still had to ask is not counted. Until it is, sessions are to note it like an intervention |
+| It tunes itself | A change that Denden proposed is measured, and kept or undone | Nothing yet. [Records of each choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement) |
+| It is dependable and heals itself | No answer is lost, Den is away for less time, and more faults are repaired without anyone | Failed attempts and retries are recorded. Time away is not, and comes before step 4. [Repairs](#the-order) come with step 7 |
+
+A sign is never a reason to skip a check. A change that saves tokens and lets more faults through
+is not better.
+
 ### The Order
 
 Adopt [hierarchical execution](v2.md#from-knowledge-to-work) one decision
