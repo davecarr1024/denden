@@ -191,6 +191,9 @@ tried() {
 # the old one if that fails.
 deploy() {
   local commit running previous out number status=0 reason
+  # A run of den.sh that was cut off may have left Den taking no writes. While
+  # one is at work, this does nothing.
+  scripts/den.sh thaw >/dev/null 2>&1 || true
   git fetch --quiet origin main || fail "cannot fetch main"
   commit="$(git rev-parse FETCH_HEAD)"
   running="$(den_commit)"

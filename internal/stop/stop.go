@@ -37,6 +37,11 @@ type Control interface {
 	Start(ctx context.Context, number int64, by string) error
 }
 
+// updatable is a Control that knows of updates.
+type updatable interface {
+	Updating(ctx context.Context) (bool, time.Time, error)
+}
+
 // Owner is how a start is recognized as the owner's: by a passkey, used on a page of the
 // origin. Without keys, no page starts Denden.
 type Owner struct {
@@ -72,6 +77,8 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <header><a class="name" href="/" aria-label="Denden world">{{template "logo"}} denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
+{{if .Updating}}<p role="status"><strong>Den is updating, and nothing runs now.</strong> A Stop is still taken: the update then gives up. A start has to wait.</p>
+{{end}}
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes.{{if not .Refusal}} You can still answer and cancel.{{end}}{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
 {{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, <time datetime="{{.At}}">{{.At}}</time>.</p>
 {{end}}{{if .Refusal}}<p class="why">{{.Refusal}}</p>
@@ -134,7 +141,7 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	// The template takes these values, so only a failed write is left, which
 	// means that the reader has gone and there is nobody to tell.
 	shown := struct {
-		Stopped                                     bool
+		Stopped, Updating                           bool
 		By, At, Statement, Command, RequestKey, You string
 		// Refusal says why who reads this can neither stop nor start it.
 		Refusal string
@@ -142,6 +149,9 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	shown.You, shown.Refusal = reader(r)
 	if shown.By != "" && authority.Reader(r.Context()) {
 		shown.By = authority.Hidden
+	}
+	if u, can := h.control.(updatable); can {
+		shown.Updating, _, _ = u.Updating(r.Context())
 	}
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)

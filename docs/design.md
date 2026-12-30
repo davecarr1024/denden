@@ -876,9 +876,16 @@ devices use from `public-name` in Den's data directory, and the server accepts i
 follows `main`, [deploying](hosting.md#deployments) its newest commit once that has passed
 `presubmit`.
 
-An upgrade stops Den and backs it up. It rehearses a restore and migration
+An upgrade first holds Den still: the workers stop, and the database is made
+read-only, so that it refuses every write while the server goes on showing what it holds.
+What people send then comes back to them to send again, except a [Stop](#stopping-den), which
+is written all the same, and for which the upgrade gives up. The upgrade backs Den up, and
+rehearses a restore and migration
 in a new volume, checks the old contents and starts the server there before
-switching. A failure before the switch leaves the old volume intact. After
+switching. Only the switch itself leaves Den unreachable. A failure before it leaves the old
+volume intact, and Den takes writes again. A run of `den.sh` that was cut off can leave Den
+read-only: each deployment pass undoes that, the pages say so once it has lasted 20 minutes,
+and the [watcher outside](hosting.md#hear-when-den-is-silent) hears no heartbeat meanwhile. After
 the switch Den may have accepted new work, so going back needs an explicit
 restore. The previous volume survives to the next upgrade. Upgrades must
 descend from the installed commit. Complete or cancel any unfinished work
