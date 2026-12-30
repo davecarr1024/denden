@@ -1165,10 +1165,16 @@ Say here, in as many lines as it takes, what to change.
   Denden makes: `ask-NUMBER`, `wish-` and its 26 characters, or either with `-step-NUMBER`.
   Every other request is `other`. The answer says how many requests it does not show. When
   it is partial, that number is a minimum, and a label may miss tasks that were not read.
+  Below them it lists at most 20 requests that ended in the last 24 hours, newest first:
+  the name in the same forms, whether it succeeded, failed or was cancelled, how long ago,
+  and for a failure the fixed name of its reason. No explanation or other text of a task is
+  shown. It reads the history of up to 100 ended requests, those that changed last first,
+  to learn when each ended. If that does not reach back 24 hours, the answer says so, and
+  its number of requests not shown is a minimum.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-Status reads the unfinished tasks directly. The other commands run through the
+Status reads the tasks and their histories directly. The other commands run through the
 [command line](#services). A line of
 three dashes ends the text, so that a signature can follow.
 
