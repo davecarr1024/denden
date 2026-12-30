@@ -164,6 +164,9 @@ type node struct {
 	// finished, if it has. Only the map asks for them.
 	Visible bool
 	Age     string
+	// FailedAt is when the history says that it failed for want of budget, if
+	// the map has asked.
+	FailedAt time.Time
 }
 
 // request is a root task with everything below it.
@@ -278,6 +281,8 @@ type world struct {
 	Live bool
 	// Incomplete says that a request which ended lately may not have been read.
 	Incomplete bool
+	// Unread says that it is incomplete because a history could not be read.
+	Unread bool
 	counts
 }
 
@@ -310,17 +315,20 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	}
 	for i := range content.Regions {
 		region := &content.Regions[i]
+		if !p.timeFailures(ctx, region) {
+			content.Incomplete, content.Unread = true, true
+		}
 		region.keepLive()
 		region.findKnown()
 		content.add(region.counts)
 		content.Live = content.Live || region.Live
 	}
-	// Only so many ended requests are read. If the list is full, and its last one
-	// ended within the window, there may be more that did.
+	// Only so many ended requests are read. If the list is full, there may be
+	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
-		last := shown.Done[recentRequests-1]
-		at := last.ends()(last.ID)
-		content.Incomplete = at.IsZero() || last.ReadAt.Sub(at) < liveFor
+		short, read := p.fallsShort(ctx, shown.Done)
+		content.Incomplete = content.Incomplete || short
+		content.Unread = content.Unread || !read
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"

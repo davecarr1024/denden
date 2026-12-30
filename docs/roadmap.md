@@ -501,6 +501,9 @@ three stages:
    | A fixer can say that a request cannot be done | `ask-8166480581` | #110, closed | 3 | Dropped: too much for a case that has not happened |
    | The world shows only running work, step 1 of my first request | `ask-8204266394-step-1` | none | | Asked again: Codex needed six files that the request did not name, and Claude found a test in the way that was not named |
    | The same, with those tests named | `ask-8204427080` | none | 2 | Cancelled and asked again: tests still demanded that shapes keep their places, which my request had ended. The step should have said so. It wants row 1: the wording of a step is checked against the tests that it breaks |
+   | The tab's title stays the same, my fifth request | `ask-8205468300` | none | 2 | Landing: the reviews needed more than was left of a cap of 6 dollars, so it would have waited for good. Denden should say at the start that a cap cannot pay for its own reviews |
+   | What a repeated send from the box says | `ask-8205561661` | none | 2 | The same |
+   | Three faults of the world | `ask-8206613019` | none | 3 | Joining: main had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
    | A request without meaning, sent from the box to test it | about a minute | - | - | None. Denden guessed a meaning and made a proposal, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
