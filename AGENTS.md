@@ -17,8 +17,8 @@ Use them where this repository is silent, and promote reusable lessons there.
 
 ## Invariants
 
-- **The contract rule.** Any implementation satisfies its contract, and a caller
-  cannot depend on which one was used.
+- **The contract rule.** Any implementation satisfies its [contract](docs/design.md#the-contract-rule),
+  and a caller cannot depend on which one was used.
 - **Workers do one job.** A worker implements a contract and reports what it
   can do, what it used, and what prevented it from finishing. It never chooses
   a substitute or depends on the worker before or after it. Compose tasks to
@@ -26,13 +26,13 @@ Use them where this repository is silent, and promote reusable lessons there.
   Test with implementations exchanged, delayed and absent. At each
   [retrospective](docs/roadmap.md#finishing-a-milestone), check the boundaries
   again against the code that actually ran.
-- **Layers point down.** Platform, Knowledge, Views, Tasks: a layer never
+- **Layers point down.** Platform, Knowledge, Views, Tasks: a [layer](docs/design.md#layers) never
   imports, names, or assumes anything about a layer above it.
-- **PostgreSQL is the authority.** Services keep no authoritative state in
+- **PostgreSQL is the authority.** [Services](docs/design.md#services) keep no authoritative state in
   memory, and correctness never depends on only one copy running.
-- **Containers are disposable.** Nothing may rely on a clean stop, a shared
-  disk, or a fixed address.
-- **Use the names in the design.** In particular, do not call knowledge
+- **Containers are disposable.** Nothing may rely on a [clean stop](docs/design.md#restart-and-recovery),
+  a shared disk, or a fixed address.
+- **Use the [names](docs/design.md#names) in the design.** In particular, do not call knowledge
   "context", because Go already uses that word.
 - **Build only what an open milestone needs.**
 
@@ -79,7 +79,11 @@ screens that it is for. It checks what a reader would notice, and fails without 
 
 Each subject has one home, and other places link to it. The design says only what runs.
 What is planned is in the roadmap and the proposal, and moves to the design when it ships.
-Check the claims about today against the code, and check the links.
+Check the claims about today against the code. A test checks that links lead somewhere.
+
+**Each section of the [design](docs/design.md) has a name that stays,** on a line right above its
+heading. A link uses the name. Whoever words the heading anew or moves the section keeps the name, and a new
+section gets a new one, which no other section of any document has.
 
 ## Safety
 

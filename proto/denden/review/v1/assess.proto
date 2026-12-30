@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package denden.review.v1;
+
+import "denden/contract/v1/contract.proto";
+import "denden/knowledge/v1/knowledge.proto";
+import "denden/review/v1/project.proto";
+import "denden/review/v1/review.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1";
+
+// AssessmentService holds the contracts of a review of the whole project: whether what
+// landed keeps what the project says about itself. Each statement is judged on its own.
+service AssessmentService {
+  // ReviewProject has every statement judged that the commits from a base to a head
+  // could touch, and records each judgment. It changes nothing else.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ReviewProject(ReviewProjectRequest) returns (ProjectReview) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_WRITE_KNOWLEDGE,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // PrepareEvidence keeps of the material what shows whether a statement still holds.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc PrepareEvidence(PrepareEvidenceRequest) returns (Evidence) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+    };
+  }
+  // SelectClaims finds the statements that the evidence could touch: every invariant,
+  // the goal, and each part of the design that names something that changed.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc SelectClaims(SelectClaimsRequest) returns (StatedClaims) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+    };
+  }
+  // AssessClaim judges one statement against the evidence. The same statement and
+  // evidence need no second judgment.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AssessClaim(AssessClaimRequest) returns (Assessment) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      reusable: true
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // RecordAssessment keeps a judgment as an item of its own, linked to what it is about.
+  rpc RecordAssessment(RecordAssessmentRequest) returns (RecordAssessmentResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_WRITE_KNOWLEDGE]
+    };
+  }
+  // RecordReview keeps which commits were reviewed, so that the next review goes on from
+  // there.
+  rpc RecordReview(RecordReviewRequest) returns (RecordReviewResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_WRITE_KNOWLEDGE]
+    };
+  }
+}
+
+message ReviewProjectRequest {
+  Change change = 1;
+  // The outline of the edition whose statements are judged.
+  denden.knowledge.v1.Ref outline = 2;
+}
+
+message PrepareEvidenceRequest {
+  Material material = 1;
+}
+
+message Evidence {
+  Change change = 1;
+  // The difference between the trees, without generated files.
+  string difference = 2;
+  // What the commits say about themselves, oldest first.
+  repeated string messages = 3;
+}
+
+message SelectClaimsRequest {
+  Evidence evidence = 1;
+  denden.knowledge.v1.Ref outline = 2;
+}
+
+// StatedClaim is a statement of the project about itself, with what it refers to.
+message StatedClaim {
+  denden.knowledge.v1.Ref ref = 1;
+  Piece piece = 2;
+  repeated Piece related = 3;
+}
+
+message StatedClaims {
+  repeated StatedClaim claims = 1;
+  // Parts of the design that the evidence could touch, and that were left out because
+  // there were too many.
+  repeated denden.knowledge.v1.Ref left_out = 2;
+}
+
+message AssessClaimRequest {
+  StatedClaim claim = 1;
+  Evidence evidence = 2;
+}
+
+enum Standing {
+  STANDING_UNSPECIFIED = 0;
+  // What landed has no bearing on the statement.
+  STANDING_UNAFFECTED = 1;
+  STANDING_HOLDS = 2;
+  STANDING_VIOLATED = 3;
+  // The evidence is not enough to tell.
+  STANDING_UNVERIFIED = 4;
+}
+
+// Remedy is what kind of work would settle a violation.
+enum Remedy {
+  REMEDY_UNSPECIFIED = 0;
+  REMEDY_CODE = 1;
+  REMEDY_DOCUMENT = 2;
+  REMEDY_PLAN = 3;
+  // Only the owner can tell which of the two is right.
+  REMEDY_QUESTION = 4;
+}
+
+message Assessment {
+  // The statement, and the commits that it was judged against.
+  denden.knowledge.v1.Ref claim = 1;
+  Change change = 2;
+  Standing standing = 3;
+  // Literal text of the evidence. A statement that holds or is violated needs it.
+  string quote = 4;
+  string explanation = 5;
+  // What should be done about a violation, in a sentence.
+  string follow_up = 6;
+  Remedy remedy = 7;
+}
+
+message RecordAssessmentRequest {
+  Assessment assessment = 1;
+}
+
+message RecordAssessmentResponse {
+  // Nothing if the statement was unaffected, which says nothing new about it.
+  denden.knowledge.v1.Ref ref = 1;
+}
+
+message ProjectReview {
+  Change change = 1;
+  denden.knowledge.v1.Ref outline = 2;
+  // The recorded judgments.
+  repeated denden.knowledge.v1.Ref assessments = 3;
+  repeated denden.knowledge.v1.Ref left_out = 4;
+  // Of assessments, those of violated statements.
+  repeated denden.knowledge.v1.Ref violated = 5;
+  // Statements whose judgment failed. They are not known to hold.
+  repeated denden.knowledge.v1.Ref unjudged = 6;
+}
+
+message RecordReviewRequest {
+  ProjectReview review = 1;
+}
+
+message RecordReviewResponse {
+  denden.knowledge.v1.Ref ref = 1;
+}

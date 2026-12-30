@@ -32,6 +32,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
 	"github.com/davecarr1024/denden/internal/approval"
 	"github.com/davecarr1024/denden/internal/ask"
+	"github.com/davecarr1024/denden/internal/assess"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/claude"
@@ -442,7 +443,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
 	}.Implementations()
 	if project.Composition(hub.Repository) != nil {
-		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, tasks, hub, log))
+		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, tasks, hub, log), project.PieceRecorder(items, log))
 	}
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
@@ -578,7 +579,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(drafter, plan, propose.Repositories{}), writes)
+		propose.Implementations(drafter, plan, propose.Repositories{}), assess.Implementations(reviewer, plan, items), writes)
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)
 	}

@@ -15,6 +15,8 @@ denden items project/davecarr1024/denden/
 denden item project/davecarr1024/denden/documents
 denden item project/davecarr1024/denden/documents 1
 denden item project/davecarr1024/denden/invariants/atomic-workers 1
+denden item project/davecarr1024/denden/outline
+denden item project/davecarr1024/denden/pieces/docs/design.md/reviews
 ```
 
 The first line of an item gives its version. The next gives its source and
@@ -28,6 +30,17 @@ inputs must all be present and nonempty. At most 64 documents and 512 KiB
 of text fit. Unsafe paths, unreadable files, excess size or a recognized
 credential stop the whole update. The publisher does not copy environment
 settings, images, local files or credentials from its GitHub client.
+
+**Each edition is also broken into pieces,** one item for each section, without the
+sections below it, and one for each rule under Invariants in the agent guide. A piece is
+named after its file and the anchor of its heading. `part-of` links it to the piece above
+it, and `refers-to` to each piece that its text links to. `RecordPieces` does this once for
+each edition, from Knowledge alone and without a model. Only a piece whose text or links
+changed gets a new version, so whatever read an unchanged one is still up to date. The
+outline names the version of each piece of the edition, in order. A piece that is gone is
+missing there, and keeps its history. A new heading makes a new piece. If somebody else
+wrote a version of a piece, the task stops and leaves it. The files on `main` stay the
+original.
 
 The atomic worker rule has its own item. The publisher installs the
 definition shipped in the program as version one, even when GitHub is

@@ -170,6 +170,11 @@ func requestDocuments(ctx context.Context, items knowledgev1connect.KnowledgeSer
 		}
 		result := &reviewv1.ReconcileDocumentsResponse{}
 		if last.Msg.Task.Outcome.GetValue().UnmarshalTo(result) == nil && proto.Equal(result.Ref, got.Msg.Version.Ref) {
+			// This edition is main's, so its pieces can be recorded. The key asks once.
+			_, err = work.Submit(ctx, work.Client{Tasks: tasks}, "pieces-"+strconv.Itoa(int(version)), RecordPieces, &reviewv1.RecordPiecesRequest{Documents: result.Ref})
+			if err != nil {
+				return errUnavailable
+			}
 			return nil
 		}
 	}

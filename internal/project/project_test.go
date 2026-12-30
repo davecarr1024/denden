@@ -299,9 +299,14 @@ func TestMissingDocumentsAfterASuccessAreReported(t *testing.T) {
 		t.Errorf("unexpected task %q or missing consistency warning: %v", key, err)
 	}
 	complete := &answers{latest: &knowledgev1.Version{Ref: &knowledgev1.Ref{Item: documents, Version: 1}}}
-	if err := requestDocuments(t.Context(), &afterFirstRead{&answers{}, complete}, m, head); err != nil || key != "" {
+	if err := requestDocuments(t.Context(), &afterFirstRead{&answers{}, complete}, m, head); err != nil || key != "pieces-1" {
 		t.Errorf("completion between reads: %q, %v", key, err)
 	}
+	m.submitErr = errors.New("connection lost")
+	if err := requestDocuments(t.Context(), complete, m, head); !errors.Is(err, errUnavailable) {
+		t.Errorf("failed request for the pieces: %v", err)
+	}
+	key = ""
 	failed := &answers{readErr: errors.New("connection lost")}
 	if err := requestDocuments(t.Context(), &afterFirstRead{&answers{}, failed}, m, head); !errors.Is(err, errUnavailable) || key != "" {
 		t.Errorf("failed second read: %q, %v", key, err)

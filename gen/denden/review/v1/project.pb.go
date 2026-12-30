@@ -524,6 +524,168 @@ func (x *ReconcileDocumentsResponse) GetRef() *v1.Ref {
 	return nil
 }
 
+type RecordPiecesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The edition that ReconcileDocuments recorded.
+	Documents     *v1.Ref `protobuf:"bytes,1,opt,name=documents,proto3" json:"documents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecordPiecesRequest) Reset() {
+	*x = RecordPiecesRequest{}
+	mi := &file_denden_review_v1_project_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecordPiecesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecordPiecesRequest) ProtoMessage() {}
+
+func (x *RecordPiecesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_review_v1_project_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecordPiecesRequest.ProtoReflect.Descriptor instead.
+func (*RecordPiecesRequest) Descriptor() ([]byte, []int) {
+	return file_denden_review_v1_project_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *RecordPiecesRequest) GetDocuments() *v1.Ref {
+	if x != nil {
+		return x.Documents
+	}
+	return nil
+}
+
+// Outline says which versions of which pieces make up one edition, in the order of
+// the documents. It is the value of an item too.
+type Outline struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Documents     *v1.Ref                `protobuf:"bytes,1,opt,name=documents,proto3" json:"documents,omitempty"`
+	Pieces        []*v1.Ref              `protobuf:"bytes,2,rep,name=pieces,proto3" json:"pieces,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Outline) Reset() {
+	*x = Outline{}
+	mi := &file_denden_review_v1_project_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Outline) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Outline) ProtoMessage() {}
+
+func (x *Outline) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_review_v1_project_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Outline.ProtoReflect.Descriptor instead.
+func (*Outline) Descriptor() ([]byte, []int) {
+	return file_denden_review_v1_project_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *Outline) GetDocuments() *v1.Ref {
+	if x != nil {
+		return x.Documents
+	}
+	return nil
+}
+
+func (x *Outline) GetPieces() []*v1.Ref {
+	if x != nil {
+		return x.Pieces
+	}
+	return nil
+}
+
+// Piece is the text of one section, without the sections below it, or of one
+// invariant. A document's own piece holds what comes before its first section.
+type Piece struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The file that it was taken from, such as "docs/design.md".
+	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	Title         string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Piece) Reset() {
+	*x = Piece{}
+	mi := &file_denden_review_v1_project_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Piece) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Piece) ProtoMessage() {}
+
+func (x *Piece) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_review_v1_project_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Piece.ProtoReflect.Descriptor instead.
+func (*Piece) Descriptor() ([]byte, []int) {
+	return file_denden_review_v1_project_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Piece) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *Piece) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Piece) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 var File_denden_review_v1_project_proto protoreflect.FileDescriptor
 
 const file_denden_review_v1_project_proto_rawDesc = "" +
@@ -551,7 +713,16 @@ const file_denden_review_v1_project_proto_rawDesc = "" +
 	"\x19ReconcileDocumentsRequest\x12\x16\n" +
 	"\x06commit\x18\x01 \x01(\tR\x06commit\"H\n" +
 	"\x1aReconcileDocumentsResponse\x12*\n" +
-	"\x03ref\x18\x01 \x01(\v2\x18.denden.knowledge.v1.RefR\x03ref*\x96\x01\n" +
+	"\x03ref\x18\x01 \x01(\v2\x18.denden.knowledge.v1.RefR\x03ref\"M\n" +
+	"\x13RecordPiecesRequest\x126\n" +
+	"\tdocuments\x18\x01 \x01(\v2\x18.denden.knowledge.v1.RefR\tdocuments\"s\n" +
+	"\aOutline\x126\n" +
+	"\tdocuments\x18\x01 \x01(\v2\x18.denden.knowledge.v1.RefR\tdocuments\x120\n" +
+	"\x06pieces\x18\x02 \x03(\v2\x18.denden.knowledge.v1.RefR\x06pieces\"E\n" +
+	"\x05Piece\x12\x12\n" +
+	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text*\x96\x01\n" +
 	"\bHelpKind\x12\x19\n" +
 	"\x15HELP_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18HELP_KIND_WORDED_REQUEST\x10\x01\x12\x1a\n" +
@@ -563,13 +734,14 @@ const file_denden_review_v1_project_proto_rawDesc = "" +
 	"\x11HELP_ACTOR_DENDEN\x10\x01\x12 \n" +
 	"\x1cHELP_ACTOR_DEVELOPMENT_AGENT\x10\x02\x12\x15\n" +
 	"\x11HELP_ACTOR_PERSON\x10\x03\x12\x16\n" +
-	"\x12HELP_ACTOR_UNKNOWN\x10\x042\xf2\x01\n" +
+	"\x12HELP_ACTOR_UNKNOWN\x10\x042\xcf\x02\n" +
 	"\x0eProjectService\x12{\n" +
 	"\x12ReconcileDocuments\x12+.denden.review.v1.ReconcileDocumentsRequest\x1a,.denden.review.v1.ReconcileDocumentsResponse\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x03\x12c\n" +
 	"\n" +
 	"RecordHelp\x12#.denden.review.v1.RecordHelpRequest\x1a$.denden.review.v1.RecordHelpResponse\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x03B>Z<github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1b\x06proto3"
+	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x03\x12[\n" +
+	"\fRecordPieces\x12%.denden.review.v1.RecordPiecesRequest\x1a\x19.denden.review.v1.Outline\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x03B>Z<github.com/davecarr1024/denden/gen/denden/review/v1;reviewv1b\x06proto3"
 
 var (
 	file_denden_review_v1_project_proto_rawDescOnce sync.Once
@@ -584,7 +756,7 @@ func file_denden_review_v1_project_proto_rawDescGZIP() []byte {
 }
 
 var file_denden_review_v1_project_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_denden_review_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_denden_review_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_denden_review_v1_project_proto_goTypes = []any{
 	(HelpKind)(0),                      // 0: denden.review.v1.HelpKind
 	(HelpActor)(0),                     // 1: denden.review.v1.HelpActor
@@ -595,26 +767,34 @@ var file_denden_review_v1_project_proto_goTypes = []any{
 	(*Help)(nil),                       // 6: denden.review.v1.Help
 	(*ReconcileDocumentsRequest)(nil),  // 7: denden.review.v1.ReconcileDocumentsRequest
 	(*ReconcileDocumentsResponse)(nil), // 8: denden.review.v1.ReconcileDocumentsResponse
-	(*v1.Ref)(nil),                     // 9: denden.knowledge.v1.Ref
-	(*timestamppb.Timestamp)(nil),      // 10: google.protobuf.Timestamp
+	(*RecordPiecesRequest)(nil),        // 9: denden.review.v1.RecordPiecesRequest
+	(*Outline)(nil),                    // 10: denden.review.v1.Outline
+	(*Piece)(nil),                      // 11: denden.review.v1.Piece
+	(*v1.Ref)(nil),                     // 12: denden.knowledge.v1.Ref
+	(*timestamppb.Timestamp)(nil),      // 13: google.protobuf.Timestamp
 }
 var file_denden_review_v1_project_proto_depIdxs = []int32{
-	9,  // 0: denden.review.v1.RecordHelpResponse.ref:type_name -> denden.knowledge.v1.Ref
+	12, // 0: denden.review.v1.RecordHelpResponse.ref:type_name -> denden.knowledge.v1.Ref
 	5,  // 1: denden.review.v1.HelpRecords.changes:type_name -> denden.review.v1.LandedChange
-	10, // 2: denden.review.v1.LandedChange.landed_at:type_name -> google.protobuf.Timestamp
+	13, // 2: denden.review.v1.LandedChange.landed_at:type_name -> google.protobuf.Timestamp
 	6,  // 3: denden.review.v1.LandedChange.helps:type_name -> denden.review.v1.Help
 	0,  // 4: denden.review.v1.Help.kind:type_name -> denden.review.v1.HelpKind
 	1,  // 5: denden.review.v1.Help.actor:type_name -> denden.review.v1.HelpActor
-	9,  // 6: denden.review.v1.ReconcileDocumentsResponse.ref:type_name -> denden.knowledge.v1.Ref
-	7,  // 7: denden.review.v1.ProjectService.ReconcileDocuments:input_type -> denden.review.v1.ReconcileDocumentsRequest
-	2,  // 8: denden.review.v1.ProjectService.RecordHelp:input_type -> denden.review.v1.RecordHelpRequest
-	8,  // 9: denden.review.v1.ProjectService.ReconcileDocuments:output_type -> denden.review.v1.ReconcileDocumentsResponse
-	3,  // 10: denden.review.v1.ProjectService.RecordHelp:output_type -> denden.review.v1.RecordHelpResponse
-	9,  // [9:11] is the sub-list for method output_type
-	7,  // [7:9] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	12, // 6: denden.review.v1.ReconcileDocumentsResponse.ref:type_name -> denden.knowledge.v1.Ref
+	12, // 7: denden.review.v1.RecordPiecesRequest.documents:type_name -> denden.knowledge.v1.Ref
+	12, // 8: denden.review.v1.Outline.documents:type_name -> denden.knowledge.v1.Ref
+	12, // 9: denden.review.v1.Outline.pieces:type_name -> denden.knowledge.v1.Ref
+	7,  // 10: denden.review.v1.ProjectService.ReconcileDocuments:input_type -> denden.review.v1.ReconcileDocumentsRequest
+	2,  // 11: denden.review.v1.ProjectService.RecordHelp:input_type -> denden.review.v1.RecordHelpRequest
+	9,  // 12: denden.review.v1.ProjectService.RecordPieces:input_type -> denden.review.v1.RecordPiecesRequest
+	8,  // 13: denden.review.v1.ProjectService.ReconcileDocuments:output_type -> denden.review.v1.ReconcileDocumentsResponse
+	3,  // 14: denden.review.v1.ProjectService.RecordHelp:output_type -> denden.review.v1.RecordHelpResponse
+	10, // 15: denden.review.v1.ProjectService.RecordPieces:output_type -> denden.review.v1.Outline
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_denden_review_v1_project_proto_init() }
@@ -628,7 +808,7 @@ func file_denden_review_v1_project_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_review_v1_project_proto_rawDesc), len(file_denden_review_v1_project_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   7,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

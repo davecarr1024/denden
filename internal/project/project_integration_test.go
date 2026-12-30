@@ -94,7 +94,7 @@ func TestOnlyTheSchedulerRunsReconciliationAndAnEditGetsAnotherCheck(t *testing.
 		t.Fatalf("queued = %v, %v", queued, err)
 	}
 	offer := (reconciler{items, client, log, hub.Repositories}).offer()
-	w := work.NewWorker("publisher", tasks, log, offer)
+	w := work.NewWorker("publisher", tasks, log, offer, PieceRecorder(items, log))
 	w.Poll = 20 * time.Millisecond
 	done := make(chan struct{})
 	go func() { defer close(done); w.Run(ctx) }()
@@ -107,6 +107,10 @@ func TestOnlyTheSchedulerRunsReconciliationAndAnEditGetsAnotherCheck(t *testing.
 		t.Fatalf("initial result = %v, %v", out, err)
 	}
 	check()
+	made, err := work.Await(ctx, work.Client{Tasks: tasks}, work.Handle[*reviewv1.Outline]{ID: "pieces-1"})
+	if err != nil || made.GetDocuments().GetVersion() != 1 || len(made.Pieces) != len(publicFiles()) {
+		t.Errorf("pieces = %v, %v", made, err)
+	}
 	if _, err := get("1"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unchanged head scheduled more work: %v", err)
 	}
