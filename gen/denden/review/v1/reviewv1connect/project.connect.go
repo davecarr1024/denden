@@ -47,11 +47,14 @@ type ProjectServiceClient interface {
 	// The publisher verifies the commit against main before recording it.
 	ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error)
 	// Record who helped with the pull requests that landed on main, from the
-	// commit that the stored record reached up to the pinned one, at most 50
-	// commits of main's first-parent line at a time. The answer names the version
-	// of the record that the task stored. If there was nothing new to record, it
-	// stores none and names the version that it was to go on from, which may
-	// reach past the pinned commit.
+	// commit that the stored record reached up to the pinned one, about 50
+	// commits of main's first-parent line at a time: it goes on past 50 until the
+	// commit where it ends contains the one that it started from. The answer names
+	// the version of the record that the task stored. If there was nothing new to
+	// record, it stores none and names the version that it was to go on from,
+	// which may reach past the pinned commit. If another task had gone on from
+	// that version already, it stores none and names the version that the other
+	// task stored.
 	RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error)
 }
 
@@ -103,11 +106,14 @@ type ProjectServiceHandler interface {
 	// The publisher verifies the commit against main before recording it.
 	ReconcileDocuments(context.Context, *connect.Request[v1.ReconcileDocumentsRequest]) (*connect.Response[v1.ReconcileDocumentsResponse], error)
 	// Record who helped with the pull requests that landed on main, from the
-	// commit that the stored record reached up to the pinned one, at most 50
-	// commits of main's first-parent line at a time. The answer names the version
-	// of the record that the task stored. If there was nothing new to record, it
-	// stores none and names the version that it was to go on from, which may
-	// reach past the pinned commit.
+	// commit that the stored record reached up to the pinned one, about 50
+	// commits of main's first-parent line at a time: it goes on past 50 until the
+	// commit where it ends contains the one that it started from. The answer names
+	// the version of the record that the task stored. If there was nothing new to
+	// record, it stores none and names the version that it was to go on from,
+	// which may reach past the pinned commit. If another task had gone on from
+	// that version already, it stores none and names the version that the other
+	// task stored.
 	RecordHelp(context.Context, *connect.Request[v1.RecordHelpRequest]) (*connect.Response[v1.RecordHelpResponse], error)
 }
 

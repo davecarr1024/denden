@@ -316,8 +316,10 @@ does without a development agent. No page shows the record yet. The publisher lo
   task added: for each pull request that landed, its number, its commit on `main`, when
   GitHub says it was merged, and its helps. It holds no text of a request, comment or commit.
 - **Progress.** The first record holds only the newest commit and what it merged. Each later
-  one goes on from there, at most 50 commits of `main`'s first-parent line at a time, so a
-  long backlog takes one look for each 50.
+  one goes on from there, about 50 commits of `main`'s first-parent line at a time, so a
+  long backlog takes one look for each 50. It goes on past 50 until the commit where it ends
+  contains the one where the last record ended, so that nothing is recorded twice. If two
+  tasks go on from the same version, the first one records, and the other ends well without.
 - **Landed** is Denden if a `LandChange` task succeeded with that commit, and otherwise
   unknown: GitHub shows the same account for the owner and for an agent.
 - **Wrote** is Denden for a commit that was published for a `DevelopChange` of that pull

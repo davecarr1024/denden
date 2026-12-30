@@ -439,8 +439,10 @@ func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 			t.Fatalf("again: %v, %v", ref, err)
 		}
 	}
-	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(11), Version: 1}); err == nil {
-		t.Error("another task's version was taken as this one's")
+	// Another task that was to go on from the same version is overtaken, and
+	// nothing is wrong.
+	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(11), Version: 1}); err != nil || len(l.versions) != 2 {
+		t.Errorf("overtaken: %v, %d versions", err, len(l.versions))
 	}
 }
 
@@ -595,6 +597,68 @@ func TestOneTaskRecordsAtMostFiftyCommits(t *testing.T) {
 	}
 }
 
+func TestABatchEndsWhereItContainsWhatWasRecorded(t *testing.T) {
+	t.Parallel()
+	f := newForge()
+	// Main was at 2. A branch of 60 commits from before that merged it and
+	// became main, so that its own commits are main's first parents.
+	f.add(2, 1)
+	f.pull(2)
+	f.add(3, 1)
+	for n := 4; n <= 62; n++ {
+		f.add(n, n-1)
+	}
+	f.add(63, 62, 2)
+	f.add(64, 63)
+	f.pull(64)
+	l := from(t, 2)
+	r := recording(t, f, newBoard(), l)
+	for version, through := range []int{63, 64} {
+		if _, err := r.store(t.Context(), sha(64), int32(version+1)); err != nil {
+			t.Fatal(err)
+		}
+		records := l.last(t)
+		if records.Through != sha(through) {
+			t.Fatalf("through %s, want %s", records.Through, sha(through))
+		}
+		for _, change := range records.Changes {
+			if change.Number == 1 {
+				t.Error("what was recorded came again")
+			}
+		}
+	}
+}
+
+func TestALandingCountsForItsOwnPullRequest(t *testing.T) {
+	t.Parallel()
+	f, b := newForge(), newBoard()
+	f.add(2, 1)
+	f.pull(2)
+	f.pull(2)
+	b.developed(t, wishA, 1, 2)
+	b.land(t, wishA, 2)
+	l := from(t, 1)
+	if _, err := recording(t, f, b, l).store(t.Context(), sha(2), 1); err != nil {
+		t.Fatal(err)
+	}
+	changes := l.last(t).Changes
+	if len(changes) != 2 || !strings.HasSuffix(summary(changes[0]), "landed:denden") || !strings.HasSuffix(summary(changes[1]), "landed:unknown") {
+		t.Errorf("changes = %v", changes)
+	}
+}
+
+func TestOnlyALineThatNamesAModelIsAnAgents(t *testing.T) {
+	t.Parallel()
+	for line, want := range map[string]bool{
+		"Co-Authored-By: Claude Opus <noreply@anthropic.com>": true,
+		"Co-Authored-By: Someone <someone@anthropic.com>":     false,
+	} {
+		if modelLine.MatchString("A change\n\n"+line) != want {
+			t.Errorf("%s: want %v", line, want)
+		}
+	}
+}
+
 func TestALandingThatHasNotEndedIsWaitedFor(t *testing.T) {
 	t.Parallel()
 	f, b := newForge(), newBoard()
@@ -717,12 +781,6 @@ func TestAFailureLeavesTheRecordAsItWas(t *testing.T) {
 	r.items, f.fail = from(t, 0), "/commits/"
 	if _, err := r.store(t.Context(), sha(3), 0); !errors.Is(err, errUnavailable) {
 		t.Errorf("first: %v", err)
-	}
-	// A later version that cannot be read.
-	two := from(t, 1)
-	two.versions, two.failRead, r.items = append(two.versions, two.versions[0]), 1, two
-	if _, err := r.store(t.Context(), sha(3), 0); !errors.Is(err, errUnavailable) {
-		t.Errorf("later: %v", err)
 	}
 	f.fail, r.items = "/compare/", from(t, 1)
 	var later *work.Postponement
