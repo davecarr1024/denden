@@ -15,6 +15,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Normal use of Denden needs no terminal. What I type on the server today gets a place in Den, with the right proof of who does it, and a record. Only the way in for an emergency stays a matter of the terminal. [How](roadmap.md#what-sessions-still-do) | 2026-12-30 |
 | The state of the work is kept in this repository, so that the loss of a conversation loses nothing. [Where things stand](standing.md) | 2026-12-30 |
 | The sessions set the order of the work. | 2026-12-30 |
 | Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
@@ -91,7 +92,11 @@ UTC. How it works is in the document that it links to.
 | The world becomes the first page of Den. I tried it on my phone and like it. | 2026-12-30 |
 | The world can be scanned: it says only in words for people what goes on, and shows the shape of the execution. I look there for whether all is well, that something is happening, and what each part is about, such as a feature that I asked for. | 2026-12-30 |
 | The world is artificial life: each cluster is a cell or an organism, made of the parts of a diagram. It lives by its layout and behavior. The look stays plain, in the direction that it has now, and is not heavily styled. | 2026-12-30 |
-| The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
+| The world runs all day beside my other work. It can be read from a distance, stays light, and needs no input. I lean over to zoom in on something, and after about two minutes without input it drifts back to everything. | 2026-12-30 |
+| From a cell of the world I can see what a piece of information or a result really is. I can also hold its work, let it go on, stop it, or write to it, for that cell alone. What I write is recorded, appears in the cell, and changes what comes next. Denden proposes how. | 2026-12-30 |
+| In the world, what waits for me and what is in trouble matter most and stand out by themselves. | 2026-12-30 |
+| In the world nothing jumps, and things push each other to make room. A new part pushes its neighbors, they push the border of their cell, and the cell pushes the cells beside it. When something ends, the others settle back. That shows how the system works together and changes. Readable titles over the cells, and a click for more, stay. | 2026-12-30 |
+| The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. With a mouse, dragging moves it and the wheel zooms. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
 | The page that says how Denden is doing becomes the board of its way to being [bootstrapped](roadmap.md#days-without-a-session): what has been done, and a graph of how much of its work needs no session, growing, and measured all the time by the running system. | 2026-12-30 |
 | That measure is strict: a change counts as helped if a development agent intervened or guided it in any way. My own part does not count as help, and is shown beside it, because one may shift to the other over time. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
@@ -119,7 +124,8 @@ Taken for now, until I say otherwise:
 - My own decisions, and a project's mode, change only with my yes.
 - On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
   this project well: a brief has to be enough for somebody who does not.
-- After a tap on empty space, or some time without a touch, the world shows everything again.
+- In the world, movement will mean only that something is being worked on. Quiet cells stand still and are a
+  bit dimmer. Not built until I answer.
 - If two ways are equally good, the better one is that which does not assume that every project is
   code, or that Denden has one user.
 - At night Den recovers alone, or else stops safely without loss, and tells me in the morning.
