@@ -21,7 +21,7 @@ func TestEveryPartOfDendenHasATable(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	for path, words := range map[string]string{
-		"/": "Nothing.", "/tasks": "None yet.", "/execution": "No attempts yet.", "/knowledge": "Nothing is known yet.", "/views": "No views yet.",
+		"/overview": "Nothing.", "/tasks": "None yet.", "/execution": "No attempts yet.", "/knowledge": "Nothing is known yet.", "/views": "No views yet.",
 	} {
 		s.expect(path, http.StatusOK, words)
 	}
@@ -40,7 +40,7 @@ func TestEveryPartOfDendenHasATable(t *testing.T) {
 		s.must(err)
 	}
 
-	s.expect("/", http.StatusOK,
+	s.expect("/overview", http.StatusOK,
 		`Waiting for you</a></dt><dd>1<`, `Running</a></dt><dd>1<`, `Waiting</a></dt><dd>0<`, `Open requests</a></dt><dd>1<`,
 		`Knowledge items</a></dt><dd>1<`, `Stored views</a></dt><dd>1<`)
 	s.expect("/tasks", http.StatusOK, "plan/facts", "succeeded", "plan/ask", "waits for you", "by pen on ann; unfinished below it: ask")

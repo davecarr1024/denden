@@ -290,7 +290,7 @@ func TestManyViewsAreCutShort(t *testing.T) {
 			pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, path, nil))
 			return answer.Body.String()
 		}
-		if body := get("/"); !strings.Contains(body, want) {
+		if body := get("/overview"); !strings.Contains(body, want) {
 			t.Errorf("with %d views, the overview does not show %s:\n%s", views, want, body)
 		}
 		body := get("/views")

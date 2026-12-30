@@ -64,7 +64,7 @@ func (s *site) requests() int {
 func TestNoRequestIsAskedForWithoutACommit(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
-	for _, path := range []string{"/", "/for-you", "/world", "/tasks"} {
+	for _, path := range []string{"/overview", "/for-you", "/world", "/tasks"} {
 		s.lacks(path, `action="/wish"`)
 	}
 }
@@ -73,7 +73,7 @@ func TestEveryPageHasTheBoxOfARequest(t *testing.T) {
 	builtFrom(t)
 	s := newSite(t, time.Hour)
 	s.submit(nil, "job", tt.Look("rail"))
-	for _, path := range []string{"/", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/passkey", "/task?id=job"} {
+	for _, path := range []string{"/overview", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/passkey", "/task?id=job"} {
 		s.expect(path, http.StatusOK, `action="/wish"`, "What you write can become public on GitHub.", "count up to 2 dollars", "takes 1333 characters", "Send request")
 	}
 	s.expect("/task?id=missing", http.StatusNotFound, "There is no such task.", `action="/wish"`)
@@ -155,8 +155,8 @@ func TestAHalfWrittenRequestIsNotLost(t *testing.T) {
 	tab.Wait(stillThere)
 	load(tab, `location.assign("/task?id=missing")`)
 	tab.Wait(`location.pathname === "/task" && ` + stillThere)
-	tab.Follow(`nav [href="/"]`)
-	tab.Wait(`location.pathname === "/" && ` + stillThere)
+	tab.Follow(`nav [href="/overview"]`)
+	tab.Wait(`location.pathname === "/overview" && ` + stillThere)
 
 	// A request that is refused was not sent, and is kept.
 	browser.Eval[bool](tab, `(document.querySelector("#request [name=key]").value = "another", true)`)

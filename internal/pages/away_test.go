@@ -66,7 +66,7 @@ func TestTheOverviewOpensWhileItsCountsCannotBeTaken(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			answer := httptest.NewRecorder()
-			pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil))
+			pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequestWithContext(ctx, http.MethodGet, "/overview", nil))
 
 			body := answer.Body.String()
 			if ctx.Err() != nil || answer.Code != http.StatusOK || strings.Contains(body, "secret") {
