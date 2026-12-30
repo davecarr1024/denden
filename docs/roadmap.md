@@ -119,11 +119,14 @@ I made these on 30 December. Denden builds them, and the
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
    Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
-   is the share of the changes on `main` that no session helped with. Beside it stand the present
-   stretch in days and releases, what has been done, and why the other changes needed help. All of it
-   is computed from records. So the first piece is that Den records what it cannot tell yet: which
-   commits on `main` it did not land itself, whether a session or I worded a request, and who
-   cancelled, repaired, or raised a cap. What is not known counts as help, and is shown as unknown.
+   is the share of the changes on `main` that no development agent touched or guided, not even by
+   wording the request. A second line shows my own part, which does not count against Denden: what
+   I was asked for, such as requests and approvals, apart from where I had to step in because
+   something went wrong. Beside them stand the present stretch in days and releases, what has been
+   done, and why the other changes needed help. All of it is computed from records. So the first
+   piece is that Den records for each change who helped, an agent or a person, and how: a request,
+   an answer, an approval, or a repair. That includes commits on `main` that Denden did not make.
+   What is not known counts as an agent's help, and is shown as unknown.
 3. The box for a request is at the top of every page, and is called that.
 4. A request carries what I was looking at. That gives it context, and no rights. I approved the
    proposal, and its first step failed: it wanted to use what the box does not send yet, and a file

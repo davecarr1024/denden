@@ -86,6 +86,7 @@ UTC. How it works is in the document that it links to.
 | The world is artificial life: each cluster is a cell or an organism, made of the parts of a diagram. It lives by its layout and behavior. The look stays plain, in the direction that it has now, and is not heavily styled. | 2026-12-30 |
 | The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |
 | The page that says how Denden is doing becomes the board of its way to being [bootstrapped](roadmap.md#days-without-a-session): what has been done, and a graph of how much of its work needs no session, growing, and measured all the time by the running system. | 2026-12-30 |
+| That measure is strict: a change counts as helped if a development agent intervened or guided it in any way. My own part does not count as help, and is shown beside it, because one may shift to the other over time. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A task can say that it does not know, at every stage. That is escalated like any decision, and is not turned into a proposal. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
 | A question that I do not answer expires after a while, and that is never a yes. [How](roadmap.md#saying-that-it-does-not-know) | 2026-12-30 |
