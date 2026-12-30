@@ -22,7 +22,8 @@ did to build Denden, up to that point, has to be something that Denden does. Tha
 than writing changes. It is also what keeps a project on track: checking its invariants,
 keeping its rules and what it learned, reviewing the design and whether the work
 still fits the goal, holding retrospectives, and improving the plan from what they find.
-[The table below](#what-sessions-still-do) lists what is left, and the history of this
+Developing Denden is its pilot: what a session still has to do by hand is the next
+requirement. [The table below](#what-sessions-still-do) lists what is left, and the history of this
 repository is the test that nothing is missing from it.
 
 Two things matter equally.
@@ -47,6 +48,24 @@ scheduler and contract changes, upgrades, testing, documentation and recovery.
 For each kind, distinguish a static permission check, a rehearsal, and a
 delivered live request. Report what was omitted and why. Repeat the comparison
 at each retrospective. A short run of easy changes cannot establish autonomy.
+
+### What Stays Firm
+
+These goals are firm. How Denden reaches them is [the best answer so far](v2.md#where-this-leads),
+and may change with what experiments show. Each goal has a sign by which I can see whether it is
+getting better. Look at them at each [retrospective](#finishing-a-milestone). If two are in each
+other's way, the one that stands higher comes first.
+
+| Goal | It gets better when | Where that is seen |
+| --- | --- | --- |
+| It is dependable and heals itself | No answer is lost, Den is away for less time, and more faults are repaired without anyone | Failed attempts and retries are recorded. Time away is not, and comes before step 4. [Repairs](#the-order) come with step 7 |
+| Denden develops itself | A session has to do less for each release | Interventions, noted by hand on pull requests. The [proof run](#the-proof-run) counts them |
+| Cost stays under control | An accepted change uses less of the plans, and less work waits because one is used up | Tokens, where a provider reports them, and the money of each attempt are recorded. How full a plan was over time is not, and comes [before step 4](#the-order) |
+| It is easy to watch and to look into | I find out in Den why something waits, failed or was chosen, without a session | [Den's pages](watching.md) show the history of each task. How often I still had to ask is not counted. Until it is, sessions are to note it like an intervention |
+| It tunes itself | A change that Denden proposed is measured, and kept or undone | Nothing yet. [Records of each choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement) |
+
+A sign is never a reason to skip a check. A change that saves tokens and lets more faults through
+is not better.
 
 ### The Order
 
