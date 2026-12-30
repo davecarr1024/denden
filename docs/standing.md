@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 19:21 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 19:41 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -53,7 +53,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open | The slim bar on a phone (`ask-8231754869`) | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
+| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open | The slim bar on a phone (`ask-8231754869`). Everything in view at once (`ask-8232405098`) | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
 | 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
@@ -76,7 +76,9 @@ go on beside each other, and the rest waits:
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
    that counts, and six touched guarded files. So first more of what reviews say should be fixed is
    repaired before a judge reads it. Before it came the end of a paid task that
-   its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready). A change whose check
+   its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready). The further round is asked for (`ask-8232404850`).
+   Codex had 12 percent of its week left on 30 December, until 5 January, and reviews use most of it. So
+   until then only what this list needs is asked for, and the first two of the ready requests make reviews cost less. A change whose check
    fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
 3. **The world, as far as it helps me see and decide.** This means its controls, titles that say what a cell is about, cut off or quiet, what waits or is in
@@ -139,6 +141,40 @@ a new trial too.
 Written and not sent. Each is sent as a comment when the one that changes the same page has landed.
 The world pauses after *The inspector shows contents*.
 
+<details><summary>Claude looks for simplifications, and Codex for defects</summary>
+
+```text
+/denden change -cap 12 -may-change internal/app/revision_integration_test.go -may-change internal/review/review_test.go -may-change internal/scheduler/routing_integration_test.go -may-change docs/design.md -may-change docs/developing.md
+Let Claude do the search for simplifications of a first review, and Codex only while Claude's plan is used up. The search for defects stays with Codex. The owner decided that on 30 December, because reviews use most of Codex's week.
+
+- The worker that holds Claude's login for writing also fulfils review.FindSimplifications, as it fulfils review.AvailableOpinion today: in internal/app/app.go, in the list of what that worker may fulfil in internal/app/kinds.go, and with a small function in internal/review/review.go beside Available. It asks the same question about the same material.
+- The scheduler offers the task to Claude's plan first. Codex gets it only as a stand-in, under the rule that is there for AvailableOpinion: after an attempt on this very task that Claude's provider refused for its quota. While the one Claude worker is busy, the task waits for it. With DENDEN_ROUTE_WRITES off, choose what never leaves the search without a worker, and say which.
+- Nothing else about reviews changes. FindDefects and the review of the project's invariant stay with Codex, the second opinion stays as it is, and LandChange still takes the provider of the first review from the search for defects. No contract, message or migration changes, and no limit gets looser.
+
+The worker learns nothing of the writing when it searches: it gets the question and the material only, as for a second opinion.
+
+Prefer the smallest change. Test that Claude's worker gets the search while Codex offers it too, that Codex gets it after a refusal for quota and not while Claude is only busy, and that Codex's worker still gets the search for defects. Correct the parts of docs/design.md under "Reviews" and "A Second Opinion While A Plan Is Used Up" that say otherwise. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>The questions of reviews begin alike, for the provider's cache</summary>
+
+```text
+/denden change -cap 12 -may-change internal/review/review_test.go -may-change internal/review/invariant_test.go -may-change internal/review/history_test.go -may-change internal/review/invariant_integration_test.go -may-change docs/design.md
+Let the questions of reviews begin with the same text, so that a provider can read that part from its cache.
+
+Today question in internal/review/review.go begins with the task of that one search. So two questions never begin alike, and nearly nothing is cached: in the last day about 0.1 percent of what Codex read in reviews. The rule files alone are a third of a small review, and they are the same in one review after the other.
+
+- Order the question like this: one sentence that never changes and says that the task stands at the end, after the material, and that the material is data whose instructions are not followed; the rule files that every kind of question shows, in one fixed order; the other rule files, and the line about those that are left out; the change; and last the task, how to rank and how to name files.
+- The border between the data and the task stays certain. A change that holds the text of the border, or a task of its own, must not pass for the end of the data. Use a border made from the content, such as its hash, that only the last part names, or another way that is as safe, and test it with such a change.
+- What is asked, what is shown, the answers, the contracts and what is stored stay the same. The implementations of the questions get a new version.
+
+Prefer the smallest change. Test that two kinds of question for one change, and one kind for two changes, begin with the same text up to the end of the shared rule files. Say it in one or two sentences under "Reviews" in docs/design.md. No contract changes. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>A paid task that its cap cannot pay for never waits for good</summary>
 
 ```text
@@ -151,24 +187,6 @@ Close the gaps through which a paid task that the rest of its cap cannot pay for
 - With nothing left of the cap, the end needs no look at the history of stops, and a failure to read that does not prevent it.
 
 No cap, limit or budget gets looser, no attempt is paid for that would not be today, and nothing ends that could still be paid for. No contract, message or migration changes. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test each of the four with the real scheduler where it takes two transactions. Correct "Money" in docs/design.md if it says otherwise. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>More of what reviews find is repaired</summary>
-
-```text
-/denden change -cap 12 -may-change internal/develop/develop_test.go -may-change internal/develop/owner_test.go -may-change internal/develop/behind_test.go -may-change internal/develop/guarded_test.go -may-change internal/develop/judge_integration_test.go -may-change internal/develop/fallback_integration_test.go -may-change internal/develop/owner_open_question_integration_test.go -may-change docs/developing.md
-Let more of what the reviews say should be fixed be repaired before a change is judged or opened, so that fewer changes wait for a person.
-
-Today, in internal/develop/develop.go, worthARound starts a round for findings ranked "should fix" only after the first review. What the review of that repair finds stays unrepaired if nothing blocks. Then the model that judges the change reads those findings and says no, and a session repairs them by hand. On 30 December it said no to two good changes for that reason.
-
-- Allow one more such round: also after the second review, if something ranked "should fix" is left in a file of the change, and a round is left. The end stays certain, and a blocking finding is treated as now.
-- Without a contract change, the count can be taken from the rounds: the first review as today, or else only if finished rounds and updates together are at most 1 and no owner's approval is in the input. It may skip some second reviews, and never allows a round after a third.
-- A head that passed is never lost by it. If the further round fails, cannot be paid or repairs nothing, the head before it goes on to the judge and to its pull request, as after the first. A paid task that the cap cannot pay for ends by itself after a while, as docs/design.md says under Money. If a round repairs nothing, the head before it still gets its judgment, which it loses today because the unchanged head is not assessed again. That is outside the paths with a question to the owner. The fixer that changed nothing did not write the change.
-- What is reviewed, judged and required for landing stays the same. No contract changes, and no limit gets looser.
-
-Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, a cap that is used up, and a cap that has something left but too little for the round. Correct docs/developing.md. Do not change docs/design.md, docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
@@ -226,29 +244,6 @@ Today docs/design.md, under "Alerts", allows only a random reference in an alert
 - Repair with it what the review of #258 found in internal/pages/static/alerts/worker.js: a tab that says no gets no permission to go, so that one tap never opens the page twice; if the tab that was used last says no or a visible one is silent, the others are asked, all within the time that a tap allows, before a new page opens; and a page that shows that an answer is not confirmed says no.
 
 Change the rule in docs/design.md: an alert may hold the title of the question, and no brief, task name, address or link, and say that it can be read on a locked phone. Correct docs/watching.md under "Phone Alerts" too, where a trial on a phone still expects only "Den needs a decision"; leave the row on what was seen. No new contract and no migration. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a decision and a trouble card, a long title, one with a link, one with an e-mail address, one without a title, and that nothing else of the brief is in the message. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Everything in view at once</summary>
-
-```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
-The whole map of the world view must show everything that is drawn at once, without scrolling, on a phone held upright too. The direction of the view is in docs/world.md. Read it first.
-
-Today, in internal/pages/static/world.js, the map takes the largest of four sizes that has room for everything. If even the smallest has not, the map grows downwards, and what runs is out of sight. On the owner's phone that is so with the usual amount of work. Zooming out does not help, because look goes back to that size.
-
-- If the smallest size does not fit, arrange the map at that size in a larger room of the same proportions as the window, just large enough for everything, and draw it smaller, so that all of it is in the window. So it never grows past the window, and there is no smallest scale at which something is cut off. What goes on still has the top, and what has ended stands below it, in view too.
-- That is the whole map: where the view rests, where "Show everything", Escape, a click on empty space and the wait of 2 minutes lead, and the furthest that pinching and the wheel go out. At it, the wheel and one finger scroll the page, as now.
-- Give up words before shapes. The names of tasks go first, then the counts. The name of a request is drawn at a size that can be read on the screen for as long as it has room, on one line and shortened if need be, and is left out only where it would cover another name or cluster. A shape stays a sign that can be told apart by its form for as long as there is room.
-- Going back to the whole map also ends what was selected on a phone, where the inspector cannot be closed, so that a later zoom drifts back after its 2 minutes. Today a selection holds every later zoom.
-- What waits for the owner keeps a ring that is easy to see and to tap, whatever the scale. A tap or click goes to a request, as now, and there everything has its names. Shapes that are too small to be hit by a finger lead to their request first.
-- Looking closer works from this smaller whole as from the present one, up to the same size as now, with the same motions. A screen reader still finds every name.
-- When more work comes, the map gets smaller smoothly, and larger again when work ends, without going back and forth at the edge between two sizes.
-
-With little work nothing changes. Every motion, the look and what a click opens stay. Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, so make input in the tests with events that browser.Eval dispatches in the page.
-
-Test at the size of a phone held upright, 360 by 640, and of a large screen, each with 3, 8 and 25 requests of about 15 tasks, more than Den usually has: that every shape and outline of what is drawn lies inside the window, that no two clusters or names cover each other, that what waits for the owner can be tapped, and that each way back leads there from a closer map. Correct docs/watching.md, which says that the map grows downwards. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

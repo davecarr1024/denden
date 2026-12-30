@@ -83,6 +83,7 @@ UTC. How it works is in the document that it links to.
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
 | While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
+| In a first review Claude looks for simplifications and Codex for defects, so that Codex's weekly limit lasts. Codex takes both only while Claude's plan is used up. | 2026-12-30 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
 | Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
