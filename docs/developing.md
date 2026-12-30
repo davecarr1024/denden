@@ -144,3 +144,22 @@ use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+The offline regression in `internal/develop/writer_trial_test.go` uses scripted
+answers. Missing source material postpones work for an editor with the full
+repository. A valid 512 KiB answer is accepted. One byte over gets a distinct size
+refusal that preserves reported usage and reveals no answer text. The first test checks the wait reason only.
+[The request history on #134](https://github.com/davecarr1024/denden/pull/134)
+records two earlier postponements for missing package material: `ask-8178692946`,
+pinned at `f825781cc31a49ae1f91f2eecdc9f8097bcb0736`, and `ask-8179672043`, pinned
+at `b7a1e2ecc46a8c119a8ffb098f4799dfc40ae296`. The size-boundary answer is
+synthetic; the public record has no historical oversized-answer case.
+
+The [writer trial](roadmap.md#claude-and-codex-are-interchangeable) also
+exercises a possible recovery in `source_trial_integration_test.go`.
+A scripted writer requests one authorized Go file at the pinned commit.
+A separate task reads at most 16 KiB in ten seconds. The scheduler loses
+the reply to submitting the follow-up, then a replacement script edits
+the original target using the bound source. The test uses PostgreSQL,
+local Git, the production patch checks and test contracts. It exercises
+neither a live provider nor a change to the published writer contract.
