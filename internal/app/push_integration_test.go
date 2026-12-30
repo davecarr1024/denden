@@ -37,6 +37,7 @@ func TestOnlyAServerWithAPublicNameSendsTestAlerts(t *testing.T) {
 			t.Fatal(err)
 		}
 		request.Header.Set("Origin", sent.server.URL)
+		request.Header.Set("Tailscale-User-Login", "ann")
 		if sent.host != "" {
 			request.Host = sent.host
 		}

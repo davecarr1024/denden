@@ -70,21 +70,43 @@ func (s *Server) Handle(pattern string, handler http.Handler) {
 	s.mux.Handle(pattern, handler)
 }
 
-// Serve answers requests until ctx ends, then lets running requests finish.
-func (s *Server) Serve(ctx context.Context, listener net.Listener) error {
+// Door is where requests come in. Through, if there is one, sees them first.
+type Door struct {
+	Listener net.Listener
+	Through  func(http.Handler) http.Handler
+}
+
+type doorKey struct{}
+
+// Serve answers requests from every door until ctx ends, then lets running requests finish.
+func (s *Server) Serve(ctx context.Context, doors ...Door) error {
 	// Clients that speak gRPC need HTTP/2, here without encryption.
 	protocols := &http.Protocols{}
 	protocols.SetHTTP1(true)
 	protocols.SetUnencryptedHTTP2(true)
+	behind := map[net.Listener]http.Handler{}
+	for _, door := range doors {
+		behind[door.Listener] = s.mux
+		if door.Through != nil {
+			behind[door.Listener] = door.Through(s.mux)
+		}
+	}
 	server := &http.Server{
-		Handler:     s.logRequests(s.checkHost(s.mux)),
+		Handler: s.logRequests(s.checkHost(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			r.Context().Value(doorKey{}).(http.Handler).ServeHTTP(w, r)
+		}))),
 		ReadTimeout: s.ReceiveTimeout,
 		ErrorLog:    slog.NewLogLogger(s.log.Handler(), slog.LevelError),
 		Protocols:   protocols,
+		BaseContext: func(l net.Listener) context.Context {
+			return context.WithValue(context.Background(), doorKey{}, behind[l])
+		},
 	}
-	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(listener) }()
-	s.log.InfoContext(ctx, "listening", "addr", listener.Addr().String())
+	failed := make(chan error, len(doors))
+	for _, door := range doors {
+		s.log.InfoContext(ctx, "listening", "addr", door.Listener.Addr().String())
+		go func() { failed <- server.Serve(door.Listener) }()
+	}
 
 	select {
 	case err := <-failed:

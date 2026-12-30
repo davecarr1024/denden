@@ -3,6 +3,7 @@
 package app_test
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -13,6 +14,7 @@ import (
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/propose"
 	schedulers "github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -157,5 +159,44 @@ func TestAStartOnTheMachineNeedsNoPasskey(t *testing.T) {
 	}
 	if code, _ := run(t, settings, "start"); code != 1 {
 		t.Errorf("a start without the record exited with %d, want 1", code)
+	}
+}
+
+// Workers come in by another door, where nobody is a person, whatever they say.
+func TestOnlyTheEntranceForPeopleTakesWhatPeopleDecide(t *testing.T) {
+	t.Parallel()
+	url := dbtest.URL(dbtest.New(t))
+	server := servertest.Start(t, url, map[string]string{config.PeopleAddr: "localhost:0", config.PublicName: "den.example"})
+	server.WaitReady()
+	var entrance string
+	for _, listening := range server.Logs.Find("listening", nil) {
+		entrance = "http://" + fmt.Sprint(listening["addr"])
+	}
+	if entrance == server.URL {
+		t.Fatal("the server has one door")
+	}
+	// Its form is empty, so whoever gets through is told that the form is wrong.
+	for _, test := range []struct {
+		door, login string
+		want        int
+	}{
+		{server.URL, "ann", http.StatusForbidden},
+		{entrance, "", http.StatusForbidden},
+		{entrance, "ann", http.StatusBadRequest},
+	} {
+		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, test.door+propose.WishPath, http.NoBody)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Sec-Fetch-Site", "same-origin")
+		request.Header.Set("Tailscale-User-Login", test.login)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = response.Body.Close()
+		if response.StatusCode != test.want {
+			t.Errorf("a request from %q at %s = %d, want %d", test.login, test.door, response.StatusCode, test.want)
+		}
 	}
 }

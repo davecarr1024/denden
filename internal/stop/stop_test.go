@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/passkey"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/stop"
@@ -46,7 +47,7 @@ func (d *den) set(stopped bool, by string) error {
 func serve(t *testing.T, d *den, keys ...[]byte) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger()))
+	server := httptest.NewServer(authority.Entrance(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger()), true))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -164,20 +165,12 @@ func TestOnlyTheOwnerStarts(t *testing.T) {
 	}
 }
 
-func TestAStopIsRecordedWithTheNameThatTheProxyGives(t *testing.T) {
+func TestAStopIsRecordedWithTheNameOfWhoPressedIt(t *testing.T) {
 	t.Parallel()
-	for name, want := range map[string]string{
-		"ann@example.com":         "ann@example.com, as Tailscale names them",
-		"":                        "someone on the page, whom nothing named",
-		strings.Repeat("é", 1000): strings.Repeat("é", 50) + ", as Tailscale names them",
-		"\xff":                    "someone on the page, whom nothing named",
-	} {
+	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "": "someone on the page, whom nothing named"} {
 		d := &den{}
 		status, body := send(t, http.MethodPost, serve(t, d)+stop.Path, "to=stop", "same-origin", name)
-		expect(t, status, body, http.StatusOK, "Denden is stopped")
-		if d.now.By != want {
-			t.Errorf("recorded %q, want %q", d.now.By, want)
-		}
+		expect(t, status, body, http.StatusOK, "Denden is stopped", "Stopped by "+want)
 	}
 }
 

@@ -22,6 +22,11 @@ const (
 	DatabaseURLFile = "DENDEN_DATABASE_URL_FILE"
 	// ListenAddr names the address the service listens on.
 	ListenAddr = "DENDEN_LISTEN_ADDR"
+	// PeopleAddr names the address of the entrance for people, apart from ListenAddr, where
+	// workers come in. No worker may reach it. Without it, ListenAddr serves both, as where
+	// everything runs on a person's own machine. A name may stand for several addresses, of
+	// which the server takes its own.
+	PeopleAddr = "DENDEN_PEOPLE_ADDR"
 	// Instance names this copy in the browser.
 	Instance = "DENDEN_INSTANCE"
 	// ServerNames names the hosts, besides localhost, under which clients reach
@@ -142,6 +147,7 @@ type Config struct {
 	Instance    string
 	DatabaseURL string
 	ListenAddr  string
+	PeopleAddr  string
 	ServerNames []string
 	PublicName  string
 	// Heartbeat is secret.
@@ -359,6 +365,7 @@ func Load(getenv func(string) string) (Config, error) {
 		RouteWrites:   getenv(RouteWrites) == "1",
 		MonthlyBudget: monthly,
 		Instance:      getenv(Instance),
+		PeopleAddr:    getenv(PeopleAddr),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
 		Heartbeat: getenv(Heartbeat),

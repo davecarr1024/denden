@@ -1,5 +1,6 @@
-// Package authority keeps the calls that do a worker's job for those who know the
-// workers' secret. Everyone who reaches the server may make the others.
+// Package authority says who may do what. Whoever reaches the server may read. A worker's
+// job is for those who know the workers' secret, and what a person decides is for those who
+// come in by the entrance for people, which records them.
 package authority
 
 import (
@@ -7,6 +8,8 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"errors"
+	"path"
+	"strconv"
 
 	"connectrpc.com/connect"
 
@@ -20,38 +23,59 @@ import (
 // header carries the secret.
 const header = "Authorization"
 
-// open are the calls that need no secret. One that is missing here needs it, so
-// that a new call is guarded until somebody decides otherwise. Submit is open for
-// root tasks only.
-var open = map[string]bool{
-	taskv1connect.TaskServiceSubmitProcedure:                 true,
+// reads are the calls that change nothing, which anyone may make. One that is missing here
+// and in ofPeople needs the secret, so that a new call is guarded until somebody decides
+// otherwise.
+var reads = map[string]bool{
 	taskv1connect.TaskServiceGetProcedure:                    true,
 	taskv1connect.TaskServiceListProcedure:                   true,
 	taskv1connect.TaskServiceHistoryProcedure:                true,
-	taskv1connect.TaskServiceCancelProcedure:                 true,
-	taskv1connect.TaskServiceAnswerProcedure:                 true,
 	knowledgev1connect.KnowledgeServiceGetVersionProcedure:   true,
 	knowledgev1connect.KnowledgeServiceListVersionsProcedure: true,
 	knowledgev1connect.KnowledgeServiceListItemsProcedure:    true,
 	viewv1connect.ViewServiceFindViewProcedure:               true,
 	viewv1connect.ViewServiceGetViewProcedure:                true,
 	viewv1connect.ViewServiceListViewsProcedure:              true,
-	viewv1connect.ViewServiceRetireViewProcedure:             true,
 	planv1connect.PlanServiceListReadingsProcedure:           true,
 }
 
-// Require has a server refuse the calls of a worker's job without the secret. It
-// covers calls with one request and one answer, which all of Denden's are.
-func Require(secret string) connect.HandlerOption {
+// ofPeople are the calls that people make, and whether a worker may make them too. The
+// worker that takes requests from GitHub submits and cancels. None answers for a person.
+var ofPeople = map[string]bool{
+	taskv1connect.TaskServiceSubmitProcedure:     true,
+	taskv1connect.TaskServiceCancelProcedure:     true,
+	taskv1connect.TaskServiceAnswerProcedure:     false,
+	viewv1connect.ViewServiceRetireViewProcedure: false,
+}
+
+// Require has a server refuse the calls that are not the caller's to make, and record what
+// people did. It covers calls with one request and one answer, which all of Denden's are.
+func Require(secret string, record Recorder) connect.HandlerOption {
 	want := sha256.Sum256([]byte(value(secret)))
 	return connect.WithInterceptors(connect.UnaryInterceptorFunc(func(next connect.UnaryFunc) connect.UnaryFunc {
 		return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
-			if !needsSecret(request) {
+			call := request.Spec().Procedure
+			if reads[call] {
 				return next(ctx, request)
 			}
 			// Of equal length, so that the time it takes tells nothing.
 			got := sha256.Sum256([]byte(request.Header().Get(header)))
-			if subtle.ConstantTimeCompare(got[:], want[:]) != 1 {
+			worker := subtle.ConstantTimeCompare(got[:], want[:]) == 1
+			forWorkers, forPeople := ofPeople[call]
+			if submit, ok := request.Any().(*taskv1.SubmitRequest); ok && submit.Owner != nil {
+				forPeople = false // A child is for the worker of its parent to submit.
+			}
+			who, person := Person(ctx)
+			switch {
+			case forPeople && person:
+				response, err := next(ctx, request)
+				if err == nil {
+					record(ctx, Act{Who: who, What: path.Base(call), Subject: subject(request.Any())})
+				}
+				return response, err
+			case forPeople && !forWorkers:
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person may do this, whom Den can name"))
+			case !worker:
 				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("only a worker that knows the server's secret may do this"))
 			}
 			return next(ctx, request)
@@ -59,9 +83,17 @@ func Require(secret string) connect.HandlerOption {
 	}))
 }
 
-func needsSecret(request connect.AnyRequest) bool {
-	submit, ok := request.Any().(*taskv1.SubmitRequest)
-	return !open[request.Spec().Procedure] || ok && submit.Owner != nil
+// subject names what a call is about: a task, or a view.
+func subject(request any) (about string) {
+	switch r := request.(type) {
+	case *taskv1.SubmitRequest:
+		about = r.Key
+	case interface{ GetId() string }:
+		about = r.GetId()
+	case interface{ GetId() int64 }:
+		about = strconv.FormatInt(r.GetId(), 10)
+	}
+	return about
 }
 
 // Show has a client show the secret with every call.

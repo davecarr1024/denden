@@ -36,7 +36,7 @@ func serve(t *testing.T, server *httpserver.Server) *running {
 	ctx, stop := context.WithCancel(context.Background())
 	t.Cleanup(stop)
 	r := &running{addr: listener.Addr().String(), stop: stop, result: make(chan error, 1)}
-	go func() { r.result <- server.Serve(ctx, listener) }()
+	go func() { r.result <- server.Serve(ctx, httpserver.Door{Listener: listener}) }()
 	return r
 }
 
@@ -275,7 +275,7 @@ func TestServeReportsAFailedListener(t *testing.T) {
 	listener := listen(t)
 	_ = listener.Close()
 
-	err := httpserver.New((&servertest.Logs{}).Logger(), alwaysReady).Serve(t.Context(), listener)
+	err := httpserver.New((&servertest.Logs{}).Logger(), alwaysReady).Serve(t.Context(), httpserver.Door{Listener: listener})
 
 	if !errors.Is(err, net.ErrClosed) {
 		t.Errorf("Serve = %v, want the listener's error", err)

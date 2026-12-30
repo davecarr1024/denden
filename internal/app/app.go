@@ -163,7 +163,7 @@ func runForPerson(ctx context.Context, name string, args []string, getenv func(s
 		if name != "watch" {
 			_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
 		}
-		client := &http.Client{Timeout: requestTimeout}
+		client := &http.Client{Timeout: requestTimeout, Transport: authority.As(cfg.Person, http.DefaultTransport)}
 		err = cli.CLI{
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
 			Knowledge: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL),
@@ -229,19 +229,21 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
+	acts := authority.Acts{Pool: pool, Log: log}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(secret))
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(secret, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
-	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
-	server.Handle("POST "+propose.WishPath, propose.WishHandler(tasks, build.Commit(), log))
+	server.Handle("POST "+decision.Path, authority.People(decision.Handler(tasks, log), "id", acts.Record))
+	server.Handle("POST "+propose.WishPath, authority.People(propose.WishHandler(tasks, build.Commit(), log), "key", acts.Record))
+	server.Handle("GET "+authority.ActsPath, acts)
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
@@ -256,7 +258,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
-		server.Handle(push.Path, alerts.Handler())
+		server.Handle(push.Path, authority.People(alerts.Handler(), "", acts.Record))
 	}
 	// Apart from the pages, which Denden may change by itself.
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
@@ -264,9 +266,22 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(stop.StatePath, stopping)
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
 
+	// Den has a public name, and a proxy that names people. A copy without one does not.
+	forPeople := func(next http.Handler) http.Handler { return authority.Entrance(next, cfg.PublicName != "") }
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
+	}
+	doors := []httpserver.Door{{Listener: listener}}
+	if cfg.PeopleAddr == "" {
+		doors[0].Through = forPeople
+	} else {
+		entrance, err := listenAsOneOf(ctx, cfg.PeopleAddr)
+		if err != nil {
+			_ = listener.Close()
+			return fmt.Errorf("listen for people: %w", err)
+		}
+		doors = append(doors, httpserver.Door{Listener: entrance, Through: forPeople})
 	}
 
 	watching, stopWatching := context.WithCancel(ctx)
@@ -279,7 +294,27 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	watch.Go(func() { noticing.Watch(watching, lookInterval) })
 	defer watch.Wait()
 	defer stopWatching()
-	return server.Serve(ctx, listener)
+	return server.Serve(ctx, doors...)
+}
+
+// listenAsOneOf listens on the one of a name's addresses that is this machine's own. Every
+// copy of a server has the same name in a network of containers.
+func listenAsOneOf(ctx context.Context, address string) (net.Listener, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return nil, err
+	}
+	found, err := net.DefaultResolver.LookupHost(ctx, host)
+	if err != nil {
+		return nil, err
+	}
+	for _, each := range found {
+		var listener net.Listener
+		if listener, err = net.Listen("tcp", net.JoinHostPort(each, port)); err == nil {
+			return listener, nil
+		}
+	}
+	return nil, err
 }
 
 func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, implementations []work.Implementation) error {

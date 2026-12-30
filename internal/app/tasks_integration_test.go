@@ -173,6 +173,7 @@ func TestOnlyAServerWithAPublicNameAlerts(t *testing.T) {
 			t.Fatal(err)
 		}
 		request.Header.Set("Origin", server.URL)
+		request.Header.Set("Tailscale-User-Login", "ann")
 		response, err := http.DefaultClient.Do(request)
 		if err != nil {
 			t.Fatal(err)

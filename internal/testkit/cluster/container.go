@@ -188,7 +188,7 @@ func (s *Server) mustURL() string {
 
 // url looks up the server's address, which changes whenever it restarts.
 func (s *Server) url() (string, error) {
-	addr, err := docker("port", s.id, "8080/tcp")
+	addr, err := docker("port", s.id, "8081/tcp")
 	if err != nil {
 		return "", fmt.Errorf("find the address of %s: %w", s.name, err)
 	}
