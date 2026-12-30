@@ -186,7 +186,7 @@ func TestFailuresAreReported(t *testing.T) {
 		"waits":  breaking("DELETE FROM trouble_waits", &lister{}),
 		"unread": breaking("UPDATE troubles", &lister{historys: broken,
 			tasks: []*taskv1.Task{{Id: "wish-2", State: taskv1.State_STATE_FAILED}}}),
-		"time":   breaking("INSERT INTO trouble_looks", &lister{}),
+		"time": breaking("INSERT INTO trouble_looks", &lister{}),
 	} {
 		if err := s.Look(t.Context()); err == nil {
 			t.Errorf("%s: no error", name)
