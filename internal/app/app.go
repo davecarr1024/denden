@@ -194,6 +194,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	if err != nil {
 		return err
 	}
+	// Otherwise a setting that was forgotten would make every worker a person.
+	if cfg.PublicName != "" && cfg.PeopleAddr == "" {
+		return fmt.Errorf("with %s, set %s to an address that no worker reaches", config.PublicName, config.PeopleAddr)
+	}
 	secret, err := config.LoadWorkerSecret(getenv)
 	if err != nil {
 		return err
@@ -279,15 +283,17 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		return fmt.Errorf("listen: %w", err)
 	}
 	doors := []httpserver.Door{{Listener: listener}}
+	// With a public name, Tailscale's proxy is in front and names who comes.
+	people := authority.Entrance(cfg.PublicName != "")
 	if cfg.PeopleAddr == "" {
-		doors[0].Through = authority.Entrance
+		doors[0].Through = people
 	} else {
 		entrance, err := listenAsOneOf(ctx, cfg.PeopleAddr)
 		if err != nil {
 			_ = listener.Close()
 			return err
 		}
-		doors = append(doors, httpserver.Door{Listener: entrance, Through: authority.Entrance})
+		doors = append(doors, httpserver.Door{Listener: entrance, Through: people})
 	}
 
 	watching, stopWatching := context.WithCancel(ctx)

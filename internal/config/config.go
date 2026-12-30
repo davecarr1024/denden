@@ -361,10 +361,6 @@ func Load(getenv func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	// Otherwise a setting that was forgotten would make every worker a person.
-	if getenv(PublicName) != "" && getenv(PeopleAddr) == "" {
-		return Config{}, fmt.Errorf("with %s, set %s to an address that no worker reaches", PublicName, PeopleAddr)
-	}
 	return Config{
 		RouteWrites:   getenv(RouteWrites) == "1",
 		MonthlyBudget: monthly,

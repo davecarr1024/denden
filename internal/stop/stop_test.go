@@ -47,7 +47,7 @@ func (d *den) set(stopped bool, by string) error {
 func serve(t *testing.T, d *den, keys ...[]byte) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(true)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -167,7 +167,7 @@ func TestOnlyTheOwnerStarts(t *testing.T) {
 
 func TestAStopIsRecordedWithTheNameOfWhoPressedIt(t *testing.T) {
 	t.Parallel()
-	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "": authority.Nameless} {
+	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "ann\u202e": "ann[U&#43;202E]", "": authority.Nameless} {
 		d := &den{}
 		status, body := send(t, http.MethodPost, serve(t, d)+stop.Path, "to=stop", "same-origin", name)
 		expect(t, status, body, http.StatusOK, "Denden is stopped", "Stopped by "+want, "Den knows you as "+want)

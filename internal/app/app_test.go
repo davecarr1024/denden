@@ -83,6 +83,7 @@ func TestCommandFailuresAreLogged(t *testing.T) {
 			env{config.DatabaseURL: unreachable, config.HumanContracts: "no.such.Contract"},
 			`read DENDEN_HUMAN_CONTRACTS: no contract named "no.such.Contract"`,
 		},
+		{"a public name without an entrance for people", "serve", env{config.DatabaseURL: unreachable, config.PublicName: "den.example"}, "set DENDEN_PEOPLE_ADDR"},
 		{"an entrance without a port", "serve", env{config.DatabaseURL: unreachable, config.ListenAddr: "127.0.0.1:0", config.PeopleAddr: "entrance"}, "DENDEN_PEOPLE_ADDR must be"},
 		{"an entrance that no name leads to", "serve", env{config.DatabaseURL: unreachable, config.ListenAddr: "127.0.0.1:0", config.PeopleAddr: "no such name:0"}, "DENDEN_PEOPLE_ADDR must be"},
 		{"an entrance on another machine", "serve", env{config.DatabaseURL: unreachable, config.ListenAddr: "127.0.0.1:0", config.PeopleAddr: "192.0.2.1:0"}, "DENDEN_PEOPLE_ADDR must be"},

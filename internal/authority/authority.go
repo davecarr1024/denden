@@ -65,16 +65,16 @@ func Require(secret string, record Recorder) connect.HandlerOption {
 			if submit, ok := request.Any().(*taskv1.SubmitRequest); ok && submit.Owner != nil {
 				forPeople = false // A child is for the worker of its parent to submit.
 			}
-			who, person := Person(ctx)
+			who, acts := Person(ctx)
 			switch {
-			case forPeople && person:
+			case forPeople && acts:
 				response, err := next(ctx, request)
 				if err == nil {
 					record(ctx, Act{Who: who, What: path.Base(call), Subject: subject(request.Any())})
 				}
 				return response, err
 			case forPeople && !forWorkers:
-				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person may do this, by the entrance for people"))
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person whom Den knows may do this, by the entrance for people"))
 			case !worker:
 				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("only a worker that knows the server's secret may do this"))
 			}

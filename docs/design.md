@@ -363,7 +363,7 @@ view, if there was one.
 - **Authority.** Only the [publisher](#publishing) has Denden's GitHub
   write credential. A [writer](developing.md) returns a patch. In the
   drift check, model implementations see only the selected material.
-  Whoever can reach the API can also submit a comparison of other text.
+  A [person](#who-may-do-what) can also submit a comparison of other text.
   The comparison prompt can be reconstructed from the task's pinned input
   and implementation version. Keep [access to Den](hosting.md) restricted.
   Denden allows only repositories that are already public.
@@ -555,8 +555,8 @@ takes away such a name if a device wrote it. So Den believes the name there and 
 else. It needs no sign-in and no passkey for each request.
 
 - A request at the workers' address can read and stop, and do nothing else as a person.
-- A request at the entrance without a name is taken for now, and recorded as such. The
-  **Stop** page shows what Den knows me as. Once my name is there, the nameless are refused.
+- A request at the entrance without a name can do no more, where Den has a public name and so
+  a proxy that gives names. The **Stop** page shows what Den knows me as.
 - Denden's command line on the machine names the user who runs it. Whoever has a shell
   there could write any name.
 - Without the setting, one address serves all, as for development. A server with a public
@@ -1126,9 +1126,9 @@ that start from it.
 hour, beside the key of the GitHub App and the logins of both providers, and a server or a
 worker is one program. So an ordinary file could hold code that does what no ordinary
 change may. Nothing but the two reviews and the check would see that, and reviewers can be
-wrong together. Whoever reaches Den can ask for a change, which then lands after the same
-reviews and check. The App also could move `main` to any commit that passed the check, if
-its key were stolen.
+wrong together. A [person](#who-may-do-what) can ask for a change, which then lands after
+the same reviews and check. The App also could move `main` to any commit that passed the
+check, if its key were stolen.
 
 **Not yet:** a setting of an organization or of a person. And a change that does not fit
 onto a moved `main` is left to a person, instead of being given to the fixer.

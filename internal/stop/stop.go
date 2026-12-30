@@ -3,6 +3,7 @@
 package stop
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	"github.com/davecarr1024/denden/internal/passkey"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/scheduler"
+	"github.com/davecarr1024/denden/internal/show"
 )
 
 const (
@@ -56,7 +58,7 @@ func Statement(now scheduler.Stopping) string {
 	return fmt.Sprintf("Start Denden again\nThis ends stop %d, of %s", now.Number, now.At.UTC().Format(time.RFC3339Nano))
 }
 
-var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTemplate)).Parse(`<!DOCTYPE html>
+var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncMap{"text": show.Visible}).Parse(propose.BoxTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -70,7 +72,7 @@ var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTem
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
-{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{.By}}, {{.At}}.</p>
+{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, {{.At}}.</p>
 {{end}}{{if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
 {{else}}{{if .Statement}}<form method="post" action="/stop">
 <input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
@@ -80,7 +82,7 @@ var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTem
 <div id="send-status" role="status"></div>
 </form>
 {{end}}<p class="why">{{if .Statement}}Without the passkey, run{{else}}To start it again, run{{end}} <code>{{.Command}}</code> on Den's machine.</p>
-{{end}}{{with .You}}<p class="why">Den knows you as {{.}}.</p>
+{{end}}{{with .You}}<p class="why">Den knows you as {{text .}}.</p>
 {{end}}<p><a href="/execution">What runs now</a> · <a href="/acts">Who did what</a></p>
 </main>
 </body>
@@ -153,10 +155,8 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	var err error
 	// A stop is taken from anyone.
-	by, ok := authority.Person(r.Context())
-	if !ok {
-		by = byWorker
-	}
+	by, _ := authority.Person(r.Context())
+	by = cmp.Or(by, byWorker)
 	to := r.PostFormValue("to")
 	switch to {
 	case "stop":
