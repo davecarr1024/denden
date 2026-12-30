@@ -135,12 +135,12 @@ func TestLoadWorker(t *testing.T) {
 		{
 			"named after its host",
 			map[string]string{config.ServerURL: "http://server:8080"},
-			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", Write: "none", ClaudeModel: "sonnet", ClaudeBudget: 500_000, CodexPlanCeiling: 80, Review: "none", CodexModel: "gpt-6.2-astra", CodexCharge: 500_000},
+			config.Worker{ServerURL: "http://server:8080", Name: host, Compare: "rules", Write: "none", ClaudeModel: "sonnet", JudgeModel: "opus", ClaudeBudget: 500_000, CodexPlanCeiling: 80, Review: "none", CodexModel: "gpt-6.2-astra", CodexCharge: 500_000},
 		},
 		{
 			"chosen name",
 			map[string]string{config.ServerURL: "https://server", config.WorkerName: "ann", config.ClaudeQuota: "claude-plan"},
-			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", Write: "none", ClaudeModel: "sonnet", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan", CodexPlanCeiling: 80, Review: "none", CodexModel: "gpt-6.2-astra", CodexCharge: 500_000},
+			config.Worker{ServerURL: "https://server", Name: "ann", Compare: "rules", Write: "none", ClaudeModel: "sonnet", JudgeModel: "opus", ClaudeBudget: 500_000, ClaudeQuota: "claude-plan", CodexPlanCeiling: 80, Review: "none", CodexModel: "gpt-6.2-astra", CodexCharge: 500_000},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

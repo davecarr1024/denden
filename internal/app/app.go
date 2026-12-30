@@ -77,6 +77,9 @@ commands for people:
 ` + cli.Usage
 
 const (
+	// maxJudgment is the most that Claude's judgment of a change may cost, in millionths of
+	// a dollar. It is one answer without tools, and a patch may cost more.
+	maxJudgment        = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
 	requestTimeout = 10 * time.Second
@@ -288,7 +291,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		// A judgment may need a stronger model than the writing, and is asked for seldom.
 		judges := model
-		judges.Model = "opus"
+		judges.Model, judges.Budget = cfg.JudgeModel, min(cfg.ClaudeBudget, maxJudgment)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)

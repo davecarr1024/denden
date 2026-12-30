@@ -58,6 +58,8 @@ const (
 	Write = "DENDEN_WRITE"
 	// ClaudeModel names the model that Claude Code uses.
 	ClaudeModel = "DENDEN_CLAUDE_MODEL"
+	// JudgeModel names the model that Claude Code judges changes with, where it writes.
+	JudgeModel = "DENDEN_CLAUDE_JUDGE_MODEL"
 	// ClaudeBudget names what is set aside for one answer, in dollars.
 	ClaudeBudget = "DENDEN_CLAUDE_BUDGET"
 	// GitHubRepository names the repository that a publisher serves, as
@@ -121,6 +123,7 @@ const (
 	defaultCompare      = "rules"
 	defaultWrite        = "none"
 	defaultClaudeModel  = "sonnet"
+	defaultJudgeModel   = "opus"
 	defaultClaudeBudget = "0.50"
 	defaultReview       = "none"
 	defaultCodexModel   = "gpt-6.2-astra"
@@ -152,6 +155,7 @@ type Worker struct {
 	Compare     string
 	Write       string
 	ClaudeModel string
+	JudgeModel  string
 	// ClaudeBudget is in millionths of a dollar.
 	ClaudeBudget int64
 	ClaudeQuota  string
@@ -292,6 +296,7 @@ func LoadWorker(getenv func(string) string) (Worker, error) {
 		ServerURL: server, Name: getenv(WorkerName),
 		Compare: cmp.Or(getenv(Compare), defaultCompare), Write: cmp.Or(getenv(Write), defaultWrite),
 		ClaudeModel: cmp.Or(getenv(ClaudeModel), defaultClaudeModel), ClaudeBudget: budget,
+		JudgeModel:       cmp.Or(getenv(JudgeModel), defaultJudgeModel),
 		ClaudeQuota:      getenv(ClaudeQuota),
 		CodexPlanCeiling: ceiling,
 		Review:           cmp.Or(getenv(Review), defaultReview),

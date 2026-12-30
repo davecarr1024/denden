@@ -303,22 +303,25 @@ For rows 1, 4 and 15, replay the original queue with the same information
 available then. Require an explicit disposition for every request before
 crediting a better plan.
 
-**The trial of a model's judgment (row 2).** A model of another provider than the writer's says
-whether a change may land, and a session decides as before. The measure was fixed before the
-first result:
+**The trial of a model's judgment (row 2).** Before a session reads what the model says of a
+change, it writes down its own decision and its reasons. The measure was fixed before the first
+result:
 
-- **What counts:** each change on which the model gave an answer and the session decided. The
-  session writes down its decision and reasons before it reads the answer.
+- **What counts:** each change on which the model gave an answer and the session decided. Each
+  judge has a count of its own: Codex judges what Claude wrote, Opus what Codex wrote, and the
+  answers of one say nothing about the other.
 - **A wrong yes:** the model said yes, and a fault had to be repaired before landing or during the
   trial, or the session decided against the change for a reason that the model was shown. A no or
   an unsure on a good change is never wrong, only less useful.
 - **Passed:** ten in a row without a wrong yes, at least three of them with a real fault. At
   least seven are new changes. Old ones with a known fault may fill up the rest, if the question
-  was not tried on them before. A wrong yes, a new question, or a new model starts the count again.
+  was not tried on them before. Another question or another model starts a new trial.
+- **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
+  judge. I am told of every wrong yes, also if the judge passes.
 - **Useful:** a yes to at least half of the good ones.
 
-Ten without a miss still allow that one in four is wrong. So if pages and documents then land on
-a model's yes, a session reads them afterwards for a while, and one wrong yes ends it.
+Ten without a miss still allow that one in four is wrong. Only a judge that passed may later land
+what I allowed.
 
 **Nothing dead gets merged.** Each step is something that Denden uses as soon as it runs on
 Den. A switch that is off is a step that is not done: it is turned on soon after it lands, or
