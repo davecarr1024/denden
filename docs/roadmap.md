@@ -63,6 +63,11 @@ other's way, the one that stands higher comes first.
 | It is easy to watch and to look into | I find out in Den why something waits, failed or was chosen, without a session | [Den's pages](watching.md) show the history of each task. How often I still had to ask is not counted. Until it is, sessions are to note it like an intervention |
 | It tunes itself | A change that Denden proposed is measured, and kept or undone | Nothing yet. [Records of each choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement) |
 
+**Staying data driven is the principle that matters most to me.** A choice of tuning, such as how many
+writers there are, begins with what was measured, names the number that it should move, and is looked at
+again afterwards. It is kept only if the number moved. [Measurements can start such work](ideas.md#measurements-that-start-work)
+themselves. What was not recorded cannot be collected later, so recording comes first.
+
 A sign is never a reason to skip a check. A change that saves tokens and lets more faults through
 is not better.
 
@@ -1110,12 +1115,19 @@ Separate ideas, none planned. One is promoted when its evidence appears.
 
 | Direction | Evidence |
 | --- | --- |
-| Kubernetes and more machines | Work waits because one machine is full or off. |
+| Kubernetes and more machines | Work waits because one machine is full or off, seen in what was [recorded over time](#what-stays-firm). |
 | Self-hosted models | One passes a contract's conformance test and the known cases. |
 | Choosing implementations automatically | Results show where a cheaper one is good enough. |
 | Approximate reuse of views | The same work is repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
 | [Projects that are not code](ideas.md#projects-that-are-not-code) | Denden is bootstrapped, another software project runs on it, and private data and roles are ready. |
+
+**Growing to where Kubernetes is needed is a direction of mine,** low on the list and with no date. In this order,
+each step only if the one before it is measured to be too small: find out what limits the machine, take a
+bigger one, put workers on a second one, and then a cluster that starts and ends workers by the load. Technical
+questions and cost are planned first. Today it only means that a design counts as worse if it blocks this:
+state that is kept only on the disk of one machine, workers that have to sit beside the scheduler, or code
+that assumes one copy of the server.
 | Several people | Someone else needs to decide something. |
 | [Practice incidents](ideas.md#replay-and-practice) | Three failures of Denden have a known cause and recorded evidence. |
 | [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |

@@ -80,8 +80,8 @@ and two later concept texts, which the history of this directory keeps.
   market.
 - **More kinds of model,** small open ones and ones for images, sound, and
   embeddings; self-hosted and shared, with batching and scaling to zero.
-- **Scaling** workers and models separately, and Kubernetes or another way to use
-  several machines.
+- **Scaling** workers and models separately, as the load asks for it: more writers while much work waits and
+  a plan has room, and fewer when not. The [direction](roadmap.md#v6-reach) says what comes before Kubernetes.
 - **A deployment described in files:** first Terraform for the machine and what is around it, and
   Kubernetes once there is more than one machine. Then administration is indirect: a change of a file is
   proposed, reviewed, and applied like any other, and one can go back.
