@@ -12,12 +12,28 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"net/url"
 	"slices"
 )
 
 // Signature is what the browser returned.
 type Signature struct{ ClientData, AuthenticatorData, Signature []byte }
+
+// FromForm reads what the pages' script put into a form.
+func FromForm(r *http.Request) (Signature, error) {
+	var s Signature
+	var failed []error
+	for field, to := range map[string]*[]byte{"client_data": &s.ClientData, "authenticator_data": &s.AuthenticatorData, "signature": &s.Signature} {
+		read, err := base64.StdEncoding.DecodeString(r.PostFormValue(field))
+		if err != nil {
+			failed = append(failed, fmt.Errorf("read %s: %w", field, err))
+		}
+		*to = read
+	}
+	return s, errors.Join(failed...)
+}
 
 // Flags in the authenticator data: https://www.w3.org/TR/webauthn-3/#authdata-flags
 const (

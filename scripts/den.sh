@@ -12,6 +12,7 @@
 #   scripts/den.sh logout NAME      stop one of these, and forget the login
 #   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
 #   scripts/den.sh heartbeat        tell a watcher outside that Den is alive
+#   scripts/den.sh start-again      let work start after a stop, without your passkey
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
@@ -719,7 +720,13 @@ heartbeat() {
   start
 }
 
+start-again() {
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden start || fail "Den did not take this"
+  say "Den is not stopped"
+}
+
 case "${1:-}" in
-  up | backup | check | restore | login | logout | budget | heartbeat) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,14s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget | heartbeat | start-again) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,15s/^# *//p' "$0"; exit 2 ;;
 esac

@@ -1,17 +1,18 @@
-// Uses the owner's passkey: it makes one, and signs a yes with it. The browser asks for
+// Uses the owner's passkey: it makes one, and signs a yes or a start with it. The browser asks for
 // the fingerprint, face, or PIN, which no page sees.
 "use strict";
 
 const toBase64 = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)));
 let signing = false;
 
-// Before live.js sees a yes to the owner's question, it is signed.
+// Before live.js sees a yes to the owner's question, it is signed. A start is too, on the
+// page that stops Denden, which has no words.
 document.addEventListener("submit", async (event) => {
   const form = event.target;
   const button = event.submitter;
   const statement = form.querySelector("#statement");
-  if (!statement || button?.value !== "yes") return;
-  const words = form.elements.text.value.trim();
+  if (!statement || !["yes", "start"].includes(button?.value)) return;
+  const words = form.elements.text?.value.trim();
   if (form.elements.signature.value && !words) return; // Signed already.
   event.preventDefault();
   event.stopImmediatePropagation();

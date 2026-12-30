@@ -8,6 +8,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/postgres"
+	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
@@ -15,7 +16,17 @@ import (
 
 func (s server) stop(stopped bool) {
 	s.t.Helper()
-	if err := s.SetStopped(s.t.Context(), stopped); err != nil {
+	if stopped {
+		if err := s.Stop(s.t.Context(), "ann"); err != nil {
+			s.t.Fatal(err)
+		}
+		return
+	}
+	now, err := s.Stopping(s.t.Context())
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if err := s.Start(s.t.Context(), now.Number, "bob"); err != nil {
 		s.t.Fatal(err)
 	}
 }
@@ -99,6 +110,46 @@ func TestAStopAndAClaimAtTheSameMomentDoNotBothWin(t *testing.T) {
 	}
 }
 
+func TestAStartIsForOneStopOnly(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.stop(true)
+	first, err := right.Stopping(t.Context())
+	if err != nil || first.By != "ann" || first.At.IsZero() {
+		t.Fatalf("after a stop: %+v, %v", first, err)
+	}
+	left.stop(true)
+
+	if err := right.Start(t.Context(), first.Number, "bob"); !errors.Is(err, scheduler.ErrMoved) {
+		t.Errorf("a start for an earlier stop = %v", err)
+	}
+	last, err := left.Stopping(t.Context())
+	if err != nil || !last.Stopped || last.Number == first.Number {
+		t.Fatalf("after a second stop: %+v, %v", last, err)
+	}
+	if err := right.Start(t.Context(), last.Number, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	started, err := left.Stopping(t.Context())
+	if err != nil || started.Stopped || started.By != "bob" {
+		t.Errorf("after the start: %+v, %v", started, err)
+	}
+	// Sent again, or for what is not stopped, it does nothing.
+	for _, number := range []int64{last.Number, started.Number} {
+		if err := right.Start(t.Context(), number, "eve"); !errors.Is(err, scheduler.ErrMoved) {
+			t.Errorf("start %d again = %v", number, err)
+		}
+	}
+	left.stop(true)
+	if err := right.Start(t.Context(), last.Number, "bob"); !errors.Is(err, scheduler.ErrMoved) {
+		t.Errorf("an old start after a later stop = %v", err)
+	}
+	var said string
+	if err := left.pool.QueryRow(t.Context(), "SELECT string_agg(by_whom || ' ' || stopped, ', ' ORDER BY number) FROM stop_changes").Scan(&said); err != nil || said != " false, ann true, ann true, bob false, ann true" {
+		t.Errorf("recorded %q, %v", said, err)
+	}
+}
+
 func TestStopFailsWithoutItsRecord(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
@@ -113,13 +164,13 @@ func TestStopFailsWithoutItsRecord(t *testing.T) {
 	if _, err := left.Stopped(t.Context()); err == nil {
 		t.Error("said whether work is stopped without knowing")
 	}
-	if err := left.SetStopped(t.Context(), true); err == nil {
+	if err := left.Stop(t.Context(), "ann"); err == nil {
 		t.Error("claimed to stop without its record")
 	}
 	if _, err := left.pool.Exec(t.Context(), "DROP TABLE stop"); err != nil {
 		t.Fatal(err)
 	}
-	if err := left.SetStopped(t.Context(), true); err == nil {
+	if err := left.Stop(t.Context(), "ann"); err == nil {
 		t.Error("claimed to stop without storing it")
 	}
 }
