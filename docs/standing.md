@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 19:41 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 19:43 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -78,7 +78,8 @@ go on beside each other, and the rest waits:
    repaired before a judge reads it. Before it came the end of a paid task that
    its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready). The further round is asked for (`ask-8232404850`).
    Codex had 12 percent of its week left on 30 December, until 5 January, and reviews use most of it. So
-   until then only what this list needs is asked for, and the first two of the ready requests make reviews cost less. A change whose check
+   until then only what this list needs is asked for, and the first two of the ready requests make reviews cost less. After them come the view and the bar that are under way,
+   then what is happening now, and then the full map on a phone. The rest of the world waits. A change whose check
    fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
 3. **The world, as far as it helps me see and decide.** This means its controls, titles that say what a cell is about, cut off or quiet, what waits or is in
@@ -153,7 +154,7 @@ Let Claude do the search for simplifications of a first review, and Codex only w
 
 The worker learns nothing of the writing when it searches: it gets the question and the material only, as for a second opinion.
 
-Prefer the smallest change. Test that Claude's worker gets the search while Codex offers it too, that Codex gets it after a refusal for quota and not while Claude is only busy, and that Codex's worker still gets the search for defects. Correct the parts of docs/design.md under "Reviews" and "A Second Opinion While A Plan Is Used Up" that say otherwise. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+Prefer the smallest change. Test that Claude's worker gets the search while Codex offers it too, that Codex gets it after a refusal for quota and not while Claude is only busy, and that Codex's worker still gets the search for defects. Test too that LandChange counts the provider of the first review from the search for defects alone: a change that Claude wrote, searched for simplifications and gave the second opinion on still needs Codex's search for defects, and two answers of Claude never count as two providers. Correct the parts of docs/design.md under "Reviews" and "A Second Opinion While A Plan Is Used Up" that say otherwise. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
