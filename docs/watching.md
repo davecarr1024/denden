@@ -147,6 +147,67 @@ not know which commit it was built from shows no box.
 
 What keeps the pages safe is [in the design](design.md#watching).
 
+## Watching From A Session
+
+A development session can follow the requests of Den from a terminal. `denden watch` only
+reads the [public API](#watching-denden), of the server that the other commands use
+(`DENDEN_SERVER_URL`, or Den). It starts no worker, calls no model, changes nothing on the
+server, and runs no longer than its terminal does.
+
+**Start** it in the foreground, and append its lines to a private log, outside any
+repository:
+
+```sh
+umask 077
+denden watch >> ~/den-watch.log
+```
+
+It looks every 10 seconds. `-every 30s` takes another interval, from 2 seconds to 5 minutes.
+**Stop** it with Ctrl-C. A stopped watch writes no line, so a quiet log does not show that
+one is running.
+
+**Which requests.** A root task counts if its name has a form that the request box gives
+(`wish-…`) or a comment on GitHub (`ask-NUMBER`), or is a step of such a proposal
+(`…-step-N`), which is a request of its own. Anyone can submit under such a name, so it does
+not show who asked.
+
+**Read the log** with `tail -f ~/den-watch.log`. Each line is JSON, with `at`, when this
+machine observed it, and `event`:
+
+- **`request`** is a request seen for the first time, or one whose `state`, `wait` or `task`
+  differs from its last line. `root` is its root task and `state` that task's state. `task`
+  is the task that the line is about, where one is known. An unchanged request has no new line.
+- **`wait`** is the first of these that a task of the request shows. A line without it has
+  a running `task`, has ended, or has no known reason. A task runs only while its lease holds
+  by the database's clock.
+  - `owner`: a person has to decide or answer.
+  - `other_server`: only a server with another version of a contract can go on.
+  - `plan_timer`: a plan wait until a time. Another plan may take the task earlier.
+  - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
+  - `timer`: a postponement until a time.
+  - `queued`: ready, and not yet taken.
+
+  A running task is listed after `owner`: while one runs and no person is asked, the line has
+  its `task` and no `wait`.
+- **A failure** is `"state":"failed"`. Its `task` is the one that caused it, if the watch has
+  seen that task in the request, and else the root. No wait is a failure.
+- **`disconnected`** and **`recovered`**: the server could not be read, and then could again.
+- **`partial`** and **`covered`**: from a `partial` line until the next `covered` or
+  `partial`, the looks leave something out, as its `reasons` say. `open_list_full`: more
+  than 100 root tasks of any kind are unfinished, and only those that changed last are
+  listed. `requests_unread`: more than 20 requests had to be read, or one could not be.
+  Those found are read in turn, so a change in one can show several looks later.
+- **`gap`**: the 50 root tasks that ended last are all others than at the look before, so
+  some may have ended unseen.
+
+**What it can miss.** It compares looks, so it does not see every transition between two of
+them. At its start, of what has ended it sees only what is among those 50 root tasks of any
+kind. That a request has no newer line never means that it is complete.
+
+**Inspect** the task that a line names with `denden task ID`, and `denden questions` for what
+waits for a person. Unlike the log, they show inputs, outcomes and explanations. The log
+holds only the fields above: no request text, error, server address, input or result.
+
 ## How Are We Doing?
 
 The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
