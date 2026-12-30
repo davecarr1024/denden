@@ -131,6 +131,11 @@ The answer takes the [way that every decision takes](v2.md#settling-a-decision):
 stronger model, and then ask me, with one short question on a page like any other decision. What
 comes back goes into the task that asked. There is no second way beside that one.
 
+**A question that I leave unanswered expires,** so that no backlog builds up: after a week, unless
+a setting says otherwise. Waiting spends nothing. Expiry is never a yes. The request then
+closes with a note that says why, and can be opened again with its text and its context. Today a
+[decision waits without a limit](design.md#tasks-execution-rules).
+
 It starts with a request from the box. I sent one without meaning, and Denden made a proposal of it.
 
 ### Upkeep
