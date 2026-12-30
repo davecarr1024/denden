@@ -63,7 +63,7 @@ func TestACopyThatFailsSaysWhy(t *testing.T) {
 		{"a token", "knowledge-copy", env{config.DatabaseURL: url}, "version 1 of made-up/leak holds what looks like a key or token"},
 		{"the outcome of a token", "knowledge-copy", env{config.DatabaseURL: url}, `"outcome":"secret"`},
 		{"the outcome of no copy", "knowledge-check", env{config.DatabaseURL: url}, `"outcome":"failed"`},
-		{"no copy", "knowledge-restore", env{config.DatabaseURL: url}, "this is no finished copy"},
+		{"no copy", "knowledge-check", env{config.DatabaseURL: url}, "this is no finished copy"},
 		{"nowhere to note it", "knowledge-sent", nil, "set DENDEN_DATABASE_URL"},
 		{"nowhere valid to note it", "knowledge-sent", env{config.DatabaseURL: "postgres://%zz"}, "database URL is not valid"},
 		{"an outcome that is none", "knowledge-sent", env{config.DatabaseURL: url}, "this is no outcome"},
