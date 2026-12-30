@@ -87,7 +87,7 @@ func TestWhatIsLeftToTheOwnerGoesOnWithTheirAnswer(t *testing.T) {
 						if err := t.CompleteInput.UnmarshalTo(question); err != nil || answer != nil {
 							return answer
 						}
-						return key.Yes(question)
+						return key.Yes(t.Id, question)
 					}); err != nil {
 						t.Fatal(err)
 					}
@@ -135,7 +135,7 @@ func TestARequestCancelledAfterTheYesDoesNotLand(t *testing.T) {
 			if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
 				t.Error(err)
 			}
-			return key.Yes(question)
+			return key.Yes(waiting.Id, question)
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -172,7 +172,7 @@ func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
 					if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
 						t.Error(err)
 					}
-					return key.Yes(question)
+					return key.Yes(waiting.Id, question)
 				}); err != nil {
 					t.Fatal(err)
 				}
@@ -187,7 +187,14 @@ func TestAFailedRepairIsReportedAfterTheOwnersAnswer(t *testing.T) {
 func TestAnAnswerNeedsItsStep(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
 		o.Worker("w", (&team{}).implementations()...).Start()
-		for name, in := range map[string]*changev1.AnsweredRequest{"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}}} {
+		for name, in := range map[string]*changev1.AnsweredRequest{
+			"nothing": {}, "no-request": {Step: &changev1.NextStepRequest{}},
+			"root-defer": {
+				Step:     &changev1.NextStepRequest{Develop: &changev1.DevelopChangeRequest{}},
+				Question: asksOwner(passkeytest.New(t)),
+				Approval: &decisionv1.Approval{Response: &decisionv1.Response{Defer: true}},
+			},
+		} {
 			id, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, name, develop.Answered, in)
 			if err != nil {
 				t.Fatal(err)
@@ -195,6 +202,62 @@ func TestAnAnswerNeedsItsStep(t *testing.T) {
 			if got, err := worktest.Await(o, id); err == nil || !strings.Contains(err.Error(), "needs the step") {
 				t.Errorf("it ended with %v, %v", got, err)
 			}
+		}
+	})
+}
+
+func TestTheOwnerQuestionMustNameTheCheckedHead(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		q := asksOwner(passkeytest.New(t))
+		q.Head = full("aa")
+		s := &team{good: "d1", question: q, land: func(in *changev1.LandChangeRequest) (*changev1.Landing, error) {
+			if in.Approved != "" {
+				t.Errorf("a question about another head supplied approval %q", in.Approved)
+			}
+			return &changev1.Landing{Reasons: []string{"a person lands"}}, nil
+		}}
+		o.Worker("w", s.implementations()...).Start()
+		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+		if err != nil || got.GetPullRequest().GetHead().GetRepository().GetCommit() != full("d1") || got.GetLanding().GetCommit() != "" || s.lands.Load() != 1 {
+			t.Fatalf("wrong head: got %v, %v, want the checked pull request left open", got, err)
+		}
+	})
+}
+
+func TestDeferredQuestionRequiresANewSignature(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		key := passkeytest.New(t)
+		s := &team{good: "d1", question: asksOwner(key)}
+		o.Worker("planner", s.implementations()...).Start()
+		asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+		const first = "change/next/approve"
+		const next = "change/next/answered/approve"
+		question := new(decisionv1.ApproveRequest)
+		if err := o.Answer(first, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+			if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+				t.Fatal(err)
+			}
+			return &decisionv1.Approval{Response: &decisionv1.Response{Defer: true}}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		sign := func(id string) error {
+			return o.Answer(next, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+				current := new(decisionv1.ApproveRequest)
+				if err := waiting.CompleteInput.UnmarshalTo(current); err != nil || !proto.Equal(question, current) {
+					t.Fatal("the question changed on deferral")
+				}
+				return key.Yes(id, question)
+			})
+		}
+		if err := sign(first); err == nil || !strings.Contains(err.Error(), "something else was signed") {
+			t.Fatalf("moved answer: %v", err)
+		}
+		if err := sign(next); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := worktest.Await(o, asked); err != nil {
+			t.Fatal(err)
 		}
 	})
 }

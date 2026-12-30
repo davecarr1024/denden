@@ -806,7 +806,7 @@ proof. It grants no authority over protected work.
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
   unknown or replaced key. *Tested* with a simulated passkey, but for another list of findings.
-  A second open question for a head is to be refused too, which is open.
+  A second open question for a head is refused across two schedulers sharing PostgreSQL.
 - **Landing refused** for missing or mismatched approval, unresolved
   blocking findings, no pull request, a failed check, moved `main`, missing
   off-machine copy, a conflicting approval in the same decision round

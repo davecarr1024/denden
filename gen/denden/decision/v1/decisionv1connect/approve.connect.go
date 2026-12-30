@@ -43,6 +43,8 @@ type ApprovalServiceClient interface {
 	// passkeys over exactly this question: over the text that
 	// Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
 	// because it permits nothing.
+	// Version 2 allows one open question per repository and head across requests
+	// and binds the signature to the ID of the task asking it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.Approval], error)
 }
@@ -83,6 +85,8 @@ type ApprovalServiceHandler interface {
 	// passkeys over exactly this question: over the text that
 	// Statement in internal/decision makes of it, in UTF-8. Every other response needs none,
 	// because it permits nothing.
+	// Version 2 allows one open question per repository and head across requests
+	// and binds the signature to the ID of the task asking it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Approve(context.Context, *connect.Request[v1.ApproveRequest]) (*connect.Response[v1.Approval], error)
 }
