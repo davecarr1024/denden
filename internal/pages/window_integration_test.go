@@ -76,5 +76,5 @@ func TestAnIdleWorldSaysThatItsFactsAreOldAndReconnectsQuietly(t *testing.T) {
 	filled.Bindings, filled.CompleteInput = blocked.Bindings, &anypb.Any{}
 	world.set(noon.Add(time.Second), running("job"), done("job/a", 0), filled)
 	w.Wait(shape("job/b", "lit", "running"))
-	w.expectPulses("job/a supplies an input to job/b")
+	w.expectPulses("input:job/a:job/b")
 }
