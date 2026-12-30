@@ -41,6 +41,7 @@ var mapWords = map[string]string{
 	review.ProjectFindings.Name:     "Reviewing",
 	review.ReadInvariant.Name:       "Reading the rule",
 	project.ReconcileDocuments.Name: "Reading the documents into Knowledge",
+	project.RecordHelp.Name:         "Recording who helped",
 	propose.Propose.Name:            "Planning the proposal",
 	propose.GatherProject.Name:      "Reading the project",
 	propose.DraftProposal.Name:      "Drafting the proposal",

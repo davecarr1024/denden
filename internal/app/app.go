@@ -407,7 +407,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
 	}.Implementations()
 	if project.Composition(hub.Repository) != nil {
-		offers = append(offers, project.Reconciler(items, hub, log))
+		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, tasks, hub, log))
 	}
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
