@@ -612,8 +612,11 @@ else. It needs no sign-in and no passkey for each request.
   results, reasons, documents, and the names of who acted show as `…`. States, times, costs,
   and the names of programs, contracts and items stay, and so do IDs, commits and pull requests.
   So nobody puts anything private into an ID or the name of an item. `internal/authority`
-  takes the texts out of every answer, for the pages and for calls alike. It hides each field
-  that it does not name, so a new one is hidden until somebody decides otherwise.
+  takes the texts out of every answer, for the pages and for calls alike. It hides each text
+  that it does not name, so a new one is hidden until somebody decides otherwise. Commits,
+  repositories, addresses of pull requests and names of plans show only if they look like one.
+  An error keeps its kind and loses its words. Numbers and choices always show, also in a new
+  field, so whoever adds one that is private has to hide it there.
 - A request at the workers' address can read, and do nothing as a person.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.
