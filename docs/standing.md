@@ -187,7 +187,8 @@ tells me how the trial ended says so, and why.
 
 The new count began on 30 December at 19:32 UTC, and the first change that counts is
 #290: Codex stands at 1 and Opus at 0. A request with `-no-review` asks no judge. So until 5 January one or two requests a day for pages
-or documents go the whole way, with both reviews, and the others do not.
+or documents go the whole way, with both reviews, and the others do not. Since 22:40 UTC on 30 December Codex
+stands at 79 percent of its week and Denden stops it at 80, so the count rests until 6 January, 01:39 UTC.
 
 Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
 *should fix*. The question stays as it is until the trial has a result, because another question starts
