@@ -1,0 +1,27 @@
+{{define "goalentry"}}<li>{{if .Summary}}<details><summary>{{text .Summary}}</summary><p>{{text .Text}}</p></details>{{else}}<p>{{text .Text}}</p>{{end}}{{if .Sign}}<p class="why">Not measured yet</p>{{end}}</li>
+{{end}}
+
+{{define "goals"}}
+<section id="goal">
+<h1>How are we doing?</h1>
+<p><a href="#list">Jump to the list of changes</a></p>
+<h2>Can Denden develop itself without a session?</h2>
+<p class="answer">Not measured yet.</p>
+{{with .Problem}}<p class="flag">{{.}}</p>
+{{else}}<h2>What the roadmap states</h2>
+{{range .Statuses}}<p>{{text .Name}}: <strong>{{text .Status}}</strong></p>
+{{else}}<p class="flag">The roadmap states no status for the proof run.</p>
+{{end}}<h2>What was observed</h2>
+<p>Denden records no evidence that is tied to a sign of the roadmap. A count of releases would not show that a run condition holds.</p>
+{{range .Missing}}<p class="flag">The roadmap has no “{{.}}” section, so nothing is shown from it.</p>
+{{end}}{{with .Goal}}<h2>The Goal</h2>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{with .Firm}}<h2>What Stays Firm</h2>
+<p class="why">Evidence: not measured yet</p>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{with .Run}}<h2>The Proof Run</h2>
+<p class="why">Evidence: not measured yet</p>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{end}}{{if .Version}}<p class="why">From docs/roadmap.md at revision {{with .Revision}}{{text .}}{{else}}unknown{{end}}, version {{.Version}} of the project documents.</p>{{end}}
+</section>
+{{end}}
