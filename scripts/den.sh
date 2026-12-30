@@ -58,6 +58,7 @@ go_back=""
 #                starts Den again with it
 #   monthly-budget  the dollars that Den may spend in a month, if any
 #   unfinished   a volume that was never Den's, and can be removed
+#   times        how long each part of the last upgrade took
 #   versions/    the Compose file of each commit
 #   backups/     each with the database, its contents in short, and settings
 umask 077 # A backup holds everything that Denden knows.
@@ -461,6 +462,14 @@ recover() {
   start
 }
 
+# mark NAME notes how long the part of an upgrade that has just ended took, for
+# scripts/host.sh to say with the deployment. Numbers alone, because it is published.
+since=0
+mark() {
+  echo "$1 $((SECONDS - since))s" >>"$dir/times" || true
+  since=$SECONDS
+}
+
 # retire keeps the volume that Den had before, which can be useful if something is
 # wrong after all, and removes the one from before that, which is in a backup.
 retire() {
@@ -484,11 +493,13 @@ replace() {
   old_volume="$home_volume"
   # An earlier run may have been cut short.
   retire || say "a volume that is no longer needed is left"
+  since=$SECONDS
   build "$1"
   if [ -n "$old_volume" ]; then has_volume "$old_volume" || found=$?; else found=1; fi
   [ "$found" != 2 ] || exit 1
   # Going back needs it. But a restore must not depend on it.
   [ "$found" = 1 ] || build "$home_commit" || [ -n "$backup" ] || exit 1
+  mark build
   trap recover EXIT
   trap 'exit 130' INT TERM HUP
   if [ "$found" = 0 ]; then
@@ -504,6 +515,7 @@ replace() {
     others="$users"
     # A restore replaces what Den shows, so its server does not go on.
     [ -n "$backup" ] || others="$(grep -vx server <<<"$users")"
+    mark wait
     say "holding Den at ${home_commit:0:12} still"
     # shellcheck disable=SC2086 # One argument for each service.
     quietly home --profile '*' stop $others
@@ -515,8 +527,10 @@ replace() {
       exit 1
     fi
   fi
+  mark backup
   say "trying ${1:0:12} on a copy"
   prepare "$1" "${backup:-$stored}" || exit 1
+  mark drill
 
   if [ "$found" = 0 ]; then
     # A restart of Docker starts a stopped server again, and it may have accepted
@@ -613,6 +627,7 @@ up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
   go_back="${DENDEN_HOME_GO_BACK:-}"
+  rm -f "$dir/times"
   if [ -z "${1:-}" ] && ! git fetch --quiet origin main; then
     [ -n "$home_commit" ] || fail "cannot fetch the newest version"
     say "cannot fetch the newest version, so Den stays at ${home_commit:0:12}"
@@ -638,6 +653,8 @@ up() {
     build "$home_commit"
   fi
   start
+  # Only an upgrade has parts to say.
+  [ ! -e "$dir/times" ] || mark switch
 }
 
 backup() {
@@ -823,7 +840,14 @@ heartbeat() {
 
 # For scripts/host.sh, and for a person after a run that was cut off.
 thaw-den() {
+  local mark
   [ -n "$home_commit" ] || return 0
+  # The running database says whether it was left held still, and mostly it was not.
+  # One that cannot say is started, and asked no more.
+  if mark="$(docker exec "$project-postgres-1" psql --username denden --dbname denden --no-align --tuples-only \
+    --command "SELECT current_setting('denden.frozen_at', true)" 2>/dev/null)" && [ -z "$mark" ]; then
+    return 0
+  fi
   need_volume
   build "$home_commit"
   start_database home

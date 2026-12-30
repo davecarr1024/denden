@@ -119,13 +119,14 @@ func TestAPageSaysThatDendenCannotBeRead(t *testing.T) {
 	t.Parallel()
 	for path, calls := range map[string]int{
 		"/overview": 7, "/task?id=open": 2, "/tasks": 1, "/execution": 1, "/knowledge": 1, "/views": 1, "/item?name=x": 2, "/view?id=1": 1,
-		"/world": 4, "/world?id=other": 5, "/changes": 1, "/for-you": 2,
+		"/world": 4, "/world?id=other": 5, "/changes": 1, "/for-you": 3,
 	} {
 		for failAt := range calls + 1 {
 			answer, _ := open(&flaky{failAt: failAt}, path)
 			want := http.StatusServiceUnavailable
-			// The overview shows the rest without its two counts, its calls 5 and 6.
-			if failAt == 0 || path == "/overview" && (failAt == 5 || failAt == 6) {
+			// The overview shows the rest without its two counts, its calls 5 and 6,
+			// and For you without the project documents, its call 3.
+			if failAt == 0 || path == "/overview" && (failAt == 5 || failAt == 6) || path == "/for-you" && failAt == 3 {
 				want = http.StatusOK
 			}
 			if !strings.Contains(answer.Body.String(), " · Den</title>") {

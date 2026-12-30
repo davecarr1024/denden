@@ -232,13 +232,13 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	var standIns []string
 	if cfg.RouteWrites {
-		// Otherwise whoever reviews does this too, and not only Claude, so that a review
-		// never lacks a reviewer.
+		// Claude does this, and Codex only while Claude's plan is used up. Otherwise
+		// whoever reviews does it too, so that a review never lacks a reviewer.
 		routes[review.FindSimplifications.Name] = writers
 		// Codex's first, the other way round. Unrouted, only its offer counts, and it is
 		// not turned off with its writing.
 		routes[review.AvailableProjectDefects.Name] = []string{codex.PlanName, "claude-plan"}
-		standIns = []string{review.AvailableProjectDefects.Name}
+		standIns = []string{review.FindSimplifications.Name, review.AvailableProjectDefects.Name}
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
@@ -255,7 +255,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
 	})
 
-	acts := authority.Acts{Pool: pool, Log: log}
+	acts := authority.Acts{Pool: pool, Log: log, Updating: tasks.Updating}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
 	// Compressing a small answer, such as that there is no work, costs more than it
@@ -267,7 +267,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
-	readings := plans.NewService(pool, log)
+	readings := authority.ReadPlans{PlanServiceClient: plans.NewService(pool, log)}
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	// What people send while an update holds Den still comes back to them.
 	held := func(h http.Handler, subject string) http.Handler {
@@ -285,7 +285,11 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
+	noticing.Commit = build.Commit()
 	noticing.NoRequests = build.Commit() == build.Unknown
+	if cfg.PublicName != "" {
+		noticing.StopPage = "https://" + cfg.PublicName + stop.Path
+	}
 	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.

@@ -52,12 +52,13 @@ function replace(html, compared) {
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
   document.dispatchEvent(new Event("pagereplace"));
-  // What the reader opened of the goal stays open. It is found by its words, so
-  // that no other entry opens in its place when the roadmap changes.
-  const opened = new Set([...main.querySelectorAll("#goal details[open]")].map((part) => part.textContent));
+  // What the reader opened of a project document stays open. It is found by its
+  // words, so that no other entry opens in its place when the document changes.
+  const read = () => [...main.querySelectorAll("#goal details, #outside details")];
+  const opened = new Set(read().filter((part) => part.open).map((part) => part.textContent));
   main.innerHTML = html;
   shown = compared;
-  main.querySelectorAll("#goal details").forEach((part) => opened.has(part.textContent) && (part.open = true));
+  read().forEach((part) => opened.has(part.textContent) && (part.open = true));
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;

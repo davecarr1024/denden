@@ -144,6 +144,7 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 			hub.Finish(result.Branch, "success")
 			codexReviews := phoneReviewer{"codex", head}
 			o.Worker("codex-review", review.Implementations(codexReviews, codex.PlanName, review.Repositories{Local: hub.Repositories})...).Start()
+			o.Worker("claude-search", review.Simplifications(phoneReviewer{"claude-code", head}, "claude-plan").Registered()).Start()
 			o.Until(round+"/next/review", tt.Succeeded.String(), func(t *taskv1.Task) bool { return t.State == tt.Succeeded })
 			o.Until(round+"/next/second-opinion", tt.Ready.String(), func(t *taskv1.Task) bool { return t.State == tt.Ready })
 			if pulls, _ := hub.Pulls(); len(pulls) != 0 || hub.Branches()["main"] != hub.Base {
@@ -171,7 +172,7 @@ func TestPhoneEnrollmentWaitsForBothReviewsAfterFallback(t *testing.T) {
 				}
 			}
 			// Each edit cost 10 on Claude or 25 on Codex, each review question 5.
-			if spent["claude-plan"] != int64(rounds*10+5) || spent[codex.PlanName] != 25+2*5 {
+			if spent["claude-plan"] != int64(rounds*10+2*5) || spent[codex.PlanName] != 25+5 {
 				t.Fatalf("wrong plan totals: %v", spent)
 			}
 		})

@@ -1,9 +1,10 @@
 // Package push alerts browsers that asked for it about decisions that wait for a
-// person, by Web Push. An alert holds only a reference, which means something to
-// this server alone and gives nobody authority to answer.
+// person, by Web Push. An alert holds a reference, which means something to this
+// server alone and gives nobody authority to answer, and may hold the title of
+// the question.
 //
-// No error of this package or log line of it holds an endpoint, a key, or a
-// message, and what the network says about a delivery is not kept at all.
+// No error of this package or log line of it holds an endpoint, a key, a title,
+// or a message, and what the network says about a delivery is not kept at all.
 package push
 
 import (
