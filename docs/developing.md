@@ -35,11 +35,11 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
-A first head that fails the check is brought up too, if `main` has moved, and checked again
-before a fixer is asked. A request that waited for quota keeps its old base, on which the
-check can fail for a reason that no repair fixes, such as a contract that `main` published
-meanwhile. This is one of the two times. If `main` has not moved or the patch does not fit
-onto it, the head is repaired if another round remains. A failed head has nothing to fall
+A head that fails the check in any round is brought up if `main` has moved and an update
+remains. Even a repair can fail because `main` published a contract while its check ran.
+The new head is checked in the same round before a fixer is asked. This uses one of the
+two updates. If neither remains, `main` has not moved, or the patch does not fit, the
+usual repair and stopping rules apply. A failed head has nothing to fall
 back on, so if the new one ends without a value, so does the change.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
