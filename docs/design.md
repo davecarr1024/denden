@@ -1340,7 +1340,8 @@ Say here, in as many lines as it takes, what to change.
   and for a failure the fixed name of its reason. No explanation or other text of a task is
   shown. It reads the history of up to 100 ended requests, those that changed last first,
   to learn when each ended. If that does not reach back 24 hours, the answer says so, and
-  its number of requests not shown is a minimum.
+  its number of requests not shown is a minimum. A request that ends while the answer is
+  read is listed as ended and not as unfinished, though the counts may still have its tasks.
   Last it says how much of each model plan is used, so that work can be planned to stay
   clear of the limits, from the latest [readings](#plan-readings) that the server keeps. For the
   Claude and Codex plans it gives a line for each 5-hour or weekly window: the percentage used,
