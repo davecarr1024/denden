@@ -129,7 +129,8 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 	}
 	slices.Sort(got)
 	if want := []string{
-		"AvailableOpinion by claude-code/haiku for 4000000", "FixChange by claude-code/haiku for 4000000", "JudgeChange by claude-code/judge for 1000000",
+		"AvailableOpinion by claude-code/haiku for 4000000", "DraftProposal by claude-code/haiku for 1000000",
+		"FixChange by claude-code/haiku for 4000000", "JudgeChange by claude-code/judge for 1000000",
 		"SecondOpinion by claude-code/haiku for 4000000", "WriteChange by claude-code/haiku for 4000000",
 	}; !slices.Equal(got, want) {
 		t.Errorf("the worker offers %q, want %q", got, want)
