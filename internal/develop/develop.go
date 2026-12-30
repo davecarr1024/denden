@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -298,7 +299,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			}
 			// The answer that this step goes on from was about this very head.
 			answered := unchanged && in.Develop.GetApproved() != ""
-			if behind == nil && !answered && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
+			if behind == nil && !answered && !in.WithoutQuestion && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
 				asked, err := askOwner(p, in, reviewed, end)
 				if err != nil || asked.ID != "" {
 					return work.HandOff(asked, err)
@@ -340,7 +341,8 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 // Nothing stays alive while the owner thinks.
 func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
 	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
-		Patch: in.Patch, Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
+		Patch: in.Patch, Head: in.GetChecked().GetHead().GetRepository().GetCommit(),
+		Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
 	}))
 	if err != nil || asked.Question == nil {
 		if failed(err) { // Then the pull request waits for a person, as it does without an owner.
@@ -353,12 +355,37 @@ func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Rev
 	step.Develop.LastPatch, step.Develop.LastChecked, step.Develop.LastReviewed = in.Patch, in.Checked, reviewed
 	step.Develop.FinishedRounds, step.RepairFailed = end.Rounds-1, end.RepairFailed
 	step.Develop.Updates = 0 // It can take the owner days, in which main moves again.
-	return put(p, &changev1.AnsweredRequest{Step: step, Question: asked.Question})
+	without := proto.CloneOf(step)
+	without.Develop.Approved, without.WithoutQuestion = "", true
+	return put(p, &changev1.AnsweredRequest{Step: step, Question: asked.Question}, without)
 }
 
-// put asks the owner, and hands the answer to what follows.
-func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.Developed], error) {
+func openQuestionConflict(err error) bool {
+	var failure *connect.Error
+	if !errors.As(err, &failure) || failure.Code() != connect.CodeFailedPrecondition {
+		return false
+	}
+	return slices.ContainsFunc(failure.Details(), func(d *connect.ErrorDetail) bool {
+		value, err := d.Value()
+		_, collision := value.(*taskv1.OpenQuestionConflict)
+		return err == nil && collision
+	})
+}
+
+// put asks the owner, and hands the answer to what follows. If another request's question
+// about this head is open, it goes on without this one. That takes the place of the question
+// among the children, so an attempt that starts over finds it there and does not ask after all.
+func put(p *work.Plan, next *changev1.AnsweredRequest, without *changev1.NextStepRequest) (work.Handle[*changev1.Developed], error) {
+	checked := next.Step.GetChecked().GetHead().GetRepository()
+	if next.Question.GetRepository() != strings.ToLower(checked.GetName()) || next.Question.GetHead() != checked.GetCommit() {
+		return work.Handle[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the owner question is for a different head than the one checked"}
+	}
 	approve := work.Step(p, "approve", decision.Approve, next.Question)
+	if openQuestionConflict(p.Err) {
+		p.Err = nil
+		without.Develop.Updates = maxUpdates // It will not land, so nothing more is paid for it.
+		return work.Step(p, "approve", NextStep, without), p.Err
+	}
 	next.Approved = approve.ID
 	return work.Step(p, "answered", Answered, next, work.Bind("approval", approve)), p.Err
 }
@@ -366,15 +393,17 @@ func put(p *work.Plan, next *changev1.AnsweredRequest) (work.Handle[*changev1.De
 // answered goes on once the owner has said something. What it means for landing is for
 // LandChange to read.
 func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (work.Result[*changev1.Developed], error) {
-	if in.Step.GetDevelop() == nil {
-		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that it is for"}
+	// A public root must not be able to supply a deferred question for a
+	// worker to put to the owner.
+	if in.Step.GetDevelop() == nil || task.Owner(t.ID) == "" {
+		return work.Result[*changev1.Developed]{}, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an answer needs the step that asked the question as an ancestor"}
 	}
 	p := work.NewPlan(ctx, t)
-	if in.Approval.GetResponse().GetDefer() && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
-		return work.HandOff(put(p, &changev1.AnsweredRequest{Step: in.Step, Question: in.Question}))
-	}
 	step := proto.CloneOf(in.Step)
 	step.Develop.Approved = in.Approved
+	if in.Approval.GetResponse().GetDefer() && strings.Count(t.ID, "/")+roomToAsk <= task.MaxDepth {
+		return work.HandOff(put(p, &changev1.AnsweredRequest{Step: in.Step, Question: in.Question}, step))
+	}
 	if in.Approval.GetResponse().GetChoice() != decision.Yes {
 		step.Develop.Updates = maxUpdates // It will not land, so nothing more is paid for it.
 	}

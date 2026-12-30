@@ -30,11 +30,16 @@ const (
 
 var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-// Tree is a root task and all its descendants. Everything a command can affect
-// is in one tree, so commands on different trees never interfere.
+// Tree is a root task and all its descendants. A command changes only one
+// tree. Storage enforces limits shared across trees.
 type Tree struct {
-	tasks map[string]*taskv1.Task
+	tasks    map[string]*taskv1.Task
+	openKeys map[string]string
 }
+
+// OpenKey gives storage the key to insert for a newly submitted question.
+// A loaded task already has its key in storage, where it never changes.
+func (t *Tree) OpenKey(id string) string { return t.openKeys[id] }
 
 // NewTree returns a tree of the given tasks, which it then owns.
 func NewTree(tasks ...*taskv1.Task) *Tree {
@@ -245,6 +250,10 @@ var ErrUnaffordable = errors.New("more than what is left of the cap")
 // ErrOverMonthlyBudget is the cause of refusing an attempt whose price is more
 // than what is left of the month's budget.
 var ErrOverMonthlyBudget = errors.New("more than what is left of the monthly budget")
+
+// QuestionTaken refuses an exclusive question because another open one has its key, or
+// because the caller has already asked for something else in its place.
+var QuestionTaken = &Refusal{Kind: Conflict, Message: "there is already an open question for this key, or something else in its place"}
 
 func refuse(kind Kind, format string, args ...any) error {
 	return &Refusal{Kind: kind, Message: fmt.Sprintf(format, args...)}

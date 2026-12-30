@@ -120,7 +120,7 @@ func questionOf(t *taskv1.Task) (question, bool) {
 	case t.CompleteInput.UnmarshalTo(asked) == nil:
 		q.Brief = asked.Brief
 	case t.CompleteInput.UnmarshalTo(ofOwner) == nil:
-		q.Brief, q.Statement = ofOwner.Brief, decision.Statement(ofOwner)
+		q.Brief, q.Statement = ofOwner.Brief, decision.Statement(t.Id, ofOwner)
 	default:
 		return question{}, false
 	}

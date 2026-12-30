@@ -25,7 +25,7 @@ import (
 
 // ownedBy are the ordinary standards with an owner.
 func ownedBy(key passkeytest.Key) string {
-	return strings.Replace(ordinary, "{", `{"owner": {"origin": "`+passkeytest.Origin+`", "keys": ["`+base64.StdEncoding.EncodeToString(key.Public())+`"]}, `, 1)
+	return strings.Replace(ordinary, "{", `{"owner": {"origin": "`+passkeytest.Origin+`", "keys": ["`+base64.StdEncoding.EncodeToString(key.Public())+`"], "files": ["docs/", "cmd/"]}, `, 1)
 }
 
 // askingOwner has a change reviewed, and the owner asked for it.
@@ -34,7 +34,7 @@ func (o office) askingOwner(in *changev1.LandChangeRequest, then func(*work.Plan
 	in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
 	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
 		asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
-			Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion,
+			Patch: in.Patch, Head: in.PullRequest.Head.Repository.Commit, Review: in.Review, SecondOpinion: in.SecondOpinion,
 		}))
 		if err != nil {
 			o.t.Error(err)
@@ -87,6 +87,37 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 			{key: "other-keys", alter: func(q *decisionv1.ApproveRequest) {
 				q.Owner.Keys = [][]byte{passkeytest.New(t).Public(), mine.Public()}
 			}, want: "the owner's passkeys have changed since"},
+			{key: "old-approval", lies: func(response any) {
+				if got, ok := response.(*taskv1.GetResponse); ok && got.Task.GetContract() == decision.Approve.Name {
+					got.Task.ContractVersion = 1
+				}
+			}, want: none},
+			{key: "old-question", lies: func(response any) {
+				if got, ok := response.(*taskv1.ListResponse); ok {
+					for _, one := range got.Tasks {
+						if one.Contract == publish.AskOwner.Name {
+							one.ContractVersion = 1
+						}
+					}
+				}
+			}, want: "the owner was shown something else than this change"},
+			{key: "different-reviewed-head", lies: func(response any) {
+				if got, ok := response.(*taskv1.ListResponse); ok {
+					for _, one := range got.Tasks {
+						if one.Contract == publish.AskOwner.Name {
+							in := &changev1.AskOwnerRequest{}
+							if err := one.CompleteInput.UnmarshalTo(in); err != nil {
+								t.Error(err)
+								return
+							}
+							in.Head = strings.Repeat("b", 40)
+							if err := one.CompleteInput.MarshalFrom(in); err != nil {
+								t.Error(err)
+							}
+						}
+					}
+				}
+			}, want: "the owner was shown something else than this change"},
 			{key: "no-question", approved: "round/next/review", want: none},
 			{key: "elsewhere", approved: "other/approve", want: none},
 		},
@@ -95,6 +126,17 @@ func TestOnlyTheOwnersYesToThisChangeLandsIt(t *testing.T) {
 			{key: "other-work", alter: func(q *decisionv1.ApproveRequest) { q.Subject.Request = "earlier" }, want: "the change is no longer the one that the owner approved"},
 		},
 		"a yes": {
+			{key: "other-head", alter: func(q *decisionv1.ApproveRequest) { q.Head = strings.Repeat("a", 40) }, want: "the owner was shown something else than this change"},
+			{key: "other-repository", alter: func(q *decisionv1.ApproveRequest) { q.Repository = "owner/other" }, want: "the owner was shown something else than this change"},
+			{key: "other-findings", alter: func(q *decisionv1.ApproveRequest) {
+				for _, section := range q.Brief.Sections {
+					if section.Heading == "What the reviewers found" && len(section.Details) > 0 {
+						section.Details[0].Text = "A different problem in the same file."
+						return
+					}
+				}
+				t.Error("the question has no review finding to change")
+			}, want: "the owner was shown something else than this change"},
 			{key: "misled", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Title = "Fix a typo" }, want: "the owner was shown something else than this change"},
 			{key: "less-told", alter: func(q *decisionv1.ApproveRequest) { q.Brief.Sections = nil }, want: "the change needs something else than when the owner approved it"},
 			{key: "unchecked", lies: unsigned, want: "the owner's signature does not count"},
@@ -136,7 +178,7 @@ func approveInTurn(t *testing.T, mine passkeytest.Key, cases []approving) {
 				if test.answer != nil {
 					return test.answer(put)
 				}
-				return mine.Yes(put)
+				return mine.Yes(approve.ID, put)
 			}); err != nil {
 				t.Errorf("%s: %v", test.key, err)
 				continue
@@ -165,6 +207,7 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 		before func(office, *changev1.Head)
 	}{
 		"it is":                  {setting: owned, command: decided, asked: true},
+		"a file beyond a yes":    {setting: owned, command: decided + "; echo b > internal/b"},
 		"a rule will do":         {setting: owned, command: "echo b >> docs/a.md"},
 		"a person will do":       {setting: owned, command: "echo b >> docs/a.md; mkdir cmd; echo b > cmd/b"},
 		"no owner is known":      {setting: ordinary, command: decided},
@@ -187,12 +230,15 @@ func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 				if !test.asked {
 					return
 				}
+				if question.Repository != githubtest.Name || question.Head != in.PullRequest.Head.Repository.Commit {
+					t.Errorf("the question is for %s at %s, want %v", question.Repository, question.Head, in.PullRequest.Head.Repository)
+				}
 				facts := question.Brief.Facts
 				if facts[0].Value != "2" || facts[1].Value != "2 added, 0 removed" || facts[2].Value != "codex and claude-code" || facts[3].Value != "3" || question.Brief.Options[0].Label != "Yes, let it go live" {
 					t.Errorf("the brief is %v", question.Brief)
 				}
 				o.hub.Commit("docs/a.md", "z\n")
-				moved, err := work.Outcome(p, work.Step(p, "ask-moved", publish.AskOwner, &changev1.AskOwnerRequest{Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion}))
+				moved, err := work.Outcome(p, work.Step(p, "ask-moved", publish.AskOwner, &changev1.AskOwnerRequest{Patch: in.Patch, Head: in.PullRequest.Head.Repository.Commit, Review: in.Review, SecondOpinion: in.SecondOpinion}))
 				if err != nil || moved.Question != nil {
 					t.Errorf("after main moved away, the owner is asked %v, %v", moved, err)
 				}
@@ -245,6 +291,36 @@ func TestAQuestionAboutAnotherChangeIsRefused(t *testing.T) {
 	}
 }
 
+func TestTheQuestionNamesTheRepositoryAndHead(t *testing.T) {
+	t.Parallel()
+	patch := &changev1.Patch{Request: &changev1.ChangeRequest{Repository: &changev1.Repository{Name: "Owner/Project"}}}
+	head := strings.Repeat("a", 40)
+	for _, test := range []struct {
+		repository, reviewed, commit string
+		valid                        bool
+	}{
+		{"owner/project", head, head, true},
+		{"other/project", head, head, false},
+		{"Owner/Project", head, head, false},
+		{"owner/project", head, strings.Repeat("b", 40), false},
+		{"owner/project", head[:12], head[:12], false},
+		{"owner/project", "", head, false},
+	} {
+		in, err := anypb.New(&changev1.AskOwnerRequest{Patch: patch, Head: test.reviewed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		q := &decisionv1.ApproveRequest{Subject: publish.Subject("work", patch), Repository: test.repository, Head: test.commit}
+		out, err := anypb.New(&changev1.Asked{Question: q})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := publish.AskOwner.CheckOutput(in, out); (err == nil) != test.valid {
+			t.Errorf("question for %s at %s after reviewing %s gave %v", q.Repository, q.Head, test.reviewed, err)
+		}
+	}
+}
+
 func TestAskingAndLandingFailIfTheyCannotLook(t *testing.T) {
 	t.Parallel()
 	for name, blind := range map[string]bool{"a base that is not there": false, "the tasks": true} {
@@ -261,7 +337,7 @@ func TestAskingAndLandingFailIfTheyCannotLook(t *testing.T) {
 				in.Patch.Request.Repository.Commit = strings.Repeat("0", 40)
 			}
 			o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
-				asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{Patch: in.Patch, Review: in.Review, SecondOpinion: in.SecondOpinion}))
+				asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{Patch: in.Patch, Head: in.PullRequest.Head.Repository.Commit, Review: in.Review, SecondOpinion: in.SecondOpinion}))
 				if err == nil {
 					t.Errorf("the owner is asked %v", asked)
 				}
@@ -277,25 +353,29 @@ func TestAYesHoldsOnceMainHasMovedUnlessItWouldPermitMore(t *testing.T) {
 	t.Parallel()
 	mine := passkeytest.New(t)
 	owned := ownedBy(mine)
-	for name, test := range map[string]struct{ file, text, want string }{
-		"the same is permitted": {"docs/roadmap.md", "n\n", ""},
-		"a policy has changed":  {".denden/project.json", strings.Replace(owned, `"files"`, `"files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it"},
-		"the key was replaced":  {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since"},
+	for name, test := range map[string]struct {
+		file, text, want string
+		again            bool
+	}{
+		"the same is permitted": {"docs/roadmap.md", "n\n", "", false},
+		"a policy has changed":  {".denden/project.json", strings.Replace(owned, `"rule", "files"`, `"rule", "files": ["none"]}, {"effect": "all", "step": "model", "files"`, 1), "the change needs something else than when the owner approved it", true},
+		"a yes covers less now": {".denden/project.json", strings.Replace(owned, `["docs/", "cmd/"]`, `["docs/decisions.md"]`, 1), "no signed yes may cover docs/a.md", false},
+		"the key was replaced":  {".denden/project.json", ownedBy(passkeytest.New(t)), "the owner's passkeys have changed since", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			yesThenMoved(t, mine, test.file, test.text, test.want)
+			yesThenMoved(t, mine, test.file, test.text, test.want, test.again)
 		})
 	}
 }
 
-// yesThenMoved has the owner approve a change, and then moves main.
-func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string) {
+// yesThenMoved has the owner approve a change, and then moves main. The owner may be asked again.
+func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string, again bool) {
 	t.Helper()
 	o, in := opened(t, ownedBy(mine), decided)
 	o.askingOwner(in, func(p *work.Plan, question *decisionv1.ApproveRequest) {
 		approve := work.Step(p, "approve", decision.Approve, question)
-		if err := o.Answer(approve.ID, decision.Approve.Version, func(*taskv1.Task) proto.Message { return mine.Yes(question) }); err != nil {
+		if err := o.Answer(approve.ID, decision.Approve.Version, func(*taskv1.Task) proto.Message { return mine.Yes(approve.ID, question) }); err != nil {
 			t.Error(err)
 			return
 		}
@@ -318,17 +398,17 @@ func yesThenMoved(t *testing.T, mine passkeytest.Key, file, text, want string) {
 		pull := work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{Patch: newer, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED}})
 		_, firstErr := work.Outcome(p, first)
 		_, secondErr := work.Outcome(p, second)
-		again, pullErr := work.Outcome(p, pull)
+		opened, pullErr := work.Outcome(p, pull)
 		if err := errors.Join(firstErr, secondErr, pullErr); err != nil {
 			t.Error(err)
 			return
 		}
-		askAgain := work.Step(p, "ask-again", publish.AskOwner, &changev1.AskOwnerRequest{Patch: newer, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID})
-		if asked, err := work.Outcome(p, askAgain); err != nil || (asked.Question != nil) != (want != "") {
+		askAgain := work.Step(p, "ask-again", publish.AskOwner, &changev1.AskOwnerRequest{Patch: newer, Head: opened.Head.Repository.Commit, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID})
+		if asked, err := work.Outcome(p, askAgain); err != nil || (asked.Question != nil) != again {
 			t.Errorf("the owner is asked %v, %v", asked, err)
 		}
 		got, err := landing(p, "land", &changev1.LandChangeRequest{
-			Patch: newer, PullRequest: again, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID,
+			Patch: newer, PullRequest: opened, Review: first.ID, SecondOpinion: second.ID, Approved: approve.ID,
 		})
 		if err != nil || !strings.HasPrefix(strings.Join(got.Reasons, "; "), want) || (got.Commit != "") != (want == "") {
 			t.Errorf("got %v, %v, want %q", got, err, want)

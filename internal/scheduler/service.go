@@ -80,7 +80,12 @@ func (s *Service) doSeeing(ctx context.Context, action, id string, command task.
 	tree, err := s.change(ctx, task.Root(id), command, seen)
 	var refusal *task.Refusal
 	if errors.As(err, &refusal) {
-		return nil, connect.NewError(codes[refusal.Kind], refusal)
+		failure := connect.NewError(codes[refusal.Kind], refusal)
+		if refusal == task.QuestionTaken {
+			detail, _ := connect.NewErrorDetail(&taskv1.OpenQuestionConflict{}) // An empty message always marshals.
+			failure.AddDetail(detail)
+		}
+		return nil, failure
 	}
 	if err != nil {
 		return nil, rpcerr.Storage(ctx, s.log.With("task", id), action, err)

@@ -38,6 +38,7 @@ import (
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	"github.com/davecarr1024/denden/internal/testkit/passkeytest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -380,10 +381,8 @@ func TestTheOwnersQuestionsAreAlertedToo(t *testing.T) {
 	d.publicKey(alerts)
 	d.enrol(alerts, "one")
 	brief := &decisionv1.Brief{Title: "A change", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}}}
-	for id, question := range map[string]*decisionv1.ApproveRequest{"whole": {Brief: brief}, "empty": {}} {
-		_, err := d.tasks.Submit(t.Context(), connect.NewRequest(tt.Any(decision.Approve.Name, question).Request(id, nil)))
-		d.must(err)
-	}
+	passkeytest.Ask(t, d.tasks, "a", &decisionv1.ApproveRequest{Brief: brief})
+	passkeytest.Ask(t, d.tasks, "b", &decisionv1.ApproveRequest{})
 	d.round(alerts)
 	if n := len(d.push.received()); n != 1 {
 		t.Errorf("%d alerts were sent, want one for the question that has a brief", n)
