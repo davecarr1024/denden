@@ -149,3 +149,16 @@ use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+## Pictures Of The Pages
+
+`TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, cut off,
+waiting for me, and in trouble, on a phone and on a large screen. It puts the pictures into a folder if
+`DENDEN_TEST_PICTURES` names one that exists by its full path, as in
+
+```sh
+mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
+```
+
+All that they show is made up. Never take such a picture of the real Den, because
+[whoever looks at them](design-reviews.md#looking-at-pages) finds them in a public place.
