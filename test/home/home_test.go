@@ -538,7 +538,13 @@ PATH="${PATH#*:}" exec docker "$@"
 		"on the copy": "*//127.0.0.1:*/trouble", "in place": `*"//localhost:$DENDEN_HOME_PORT/trouble"`,
 	} {
 		bad := change("pages fail " + where)
-		h.stub("curl", `case "$*" in `+url+`) printf 503; exit 0 ;; esac
+		h.stub("curl", "BAD="+bad+`
+case "$*" in `+url+`)
+	# Only the new version fails, not the one that Den ran before.
+	case "$*$(docker inspect --format '{{.Config.Image}}' "$DENDEN_HOME_PROJECT-server-1")" in
+	*//127.0.0.1:*|*"$BAD") printf 503; exit 0 ;;
+	esac ;;
+esac
 PATH="${PATH#*:}" exec curl "$@"
 `)
 		h.refused("its page /trouble does not load", "up", bad)
@@ -582,7 +588,15 @@ PATH="${PATH#*:}" exec docker "$@"
 	if got := h.volumes(); !slices.Equal(got, volumes) {
 		h.t.Errorf("the data moved: %q, was %q", got, volumes)
 	}
-	return next
+
+	// A page that failed already does not hold up an unrelated repair.
+	repair := change("three")
+	h.stub("curl", `case "$*" in */trouble) printf 503; exit 0 ;; esac
+PATH="${PATH#*:}" exec curl "$@"
+`)
+	h.script("up", repair)
+	h.expectVersion(repair)
+	return repair
 }
 
 // stopped returns the services of each call that stops some, in their order.

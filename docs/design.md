@@ -963,7 +963,7 @@ A version that changes no migration and nothing of the database server, on a Den
 while Den goes on as it was. The private workers then finish, the old server and worker stop, the version is asked once
 more whether it can do the unfinished work, and the new server takes over
 on the same data, so Den is away only while the server is replaced. The main pages are loaded on the copy and again from the new server. If the new one does not
-start or a page does not load, the one before takes over again, Den tells its owner, and
+start or a page that loaded before does not load, the one before takes over again, Den tells its owner, and
 that version is not tried again, which it can with the same data.
 
 Any other upgrade first holds Den still: the workers stop, and the database is made

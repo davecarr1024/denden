@@ -382,19 +382,25 @@ prepare() {
   quietly copy down --volumes
 }
 
-# loads URL prints the first of Den's main pages there that cannot be shown. A page
-# that a version does not have does not count.
-loads() {
+# failing URL prints which of Den's main pages there cannot be shown. A page that a
+# version does not have does not count.
+failing() {
   local page code
   for page in overview for-you tasks execution knowledge trouble stop; do
     code="$(curl -s --noproxy localhost,127.0.0.1 --max-time 30 --output /dev/null --write-out '%{http_code}' "$1/$page")" || true
-    case "$code" in 2?? | 3?? | 404) ;; *) echo "/$page"; return 1 ;; esac
+    case "$code" in 2?? | 3?? | 404) ;; *) echo "/$page" ;; esac
   done
 }
+# newly_failing URL leaves out the pages that already failed before the change, which
+# must not stop an unrelated repair.
+newly_failing() { failing "$1" | grep -vxF -e "${failed_before:-none}" || true; }
 # pages_load URL asks twice, so that one slow answer does not count against a version.
 pages_load() {
-  local page
-  loads "$1" >/dev/null || { sleep 5; page="$(loads "$1")" || { say "its page $page does not load"; return 1; }; }
+  local new
+  [ -n "$(newly_failing "$1")" ] || return 0
+  sleep 5
+  new="$(newly_failing "$1")"
+  [ -z "$new" ] || { say "its page ${new%%$'\n'*} does not load"; return 1; }
 }
 # gave_up COMMIT notes that a version was not kept, so that Den tells its owner.
 gave_up() { write went-back "${1:0:12}" || say "Den cannot say that it went back"; }
@@ -492,6 +498,7 @@ recover() {
 # mark NAME notes how long the part of an upgrade that has just ended took, for
 # scripts/host.sh to say with the deployment. Numbers alone, because it is published.
 looking="" # Set when a new version's pages are to be looked at on the copy.
+failed_before="" # The pages that failed on the version that Den ran.
 since=0
 mark() {
   echo "$1 $((SECONDS - since))s" >>"$dir/times" || true
@@ -752,6 +759,8 @@ up() {
       fail "${commit:0:12} does not follow ${home_commit:0:12}, which Den runs. To start Den as it is: scripts/den.sh up $home_commit. To go back: scripts/den.sh restore BACKUP"
     need_volume
     rm -f "$dir/went-back"
+    failed_before=""
+    ! answers 2>/dev/null || failed_before="$(failing "http://localhost:$port")"
     # A Den that does not work now is nothing to go back to.
     if keeps_data "$commit" && answers 2>/dev/null; then swap "$commit"; else replace "$commit"; fi
   else
