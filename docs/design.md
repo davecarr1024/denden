@@ -568,7 +568,7 @@ Making a key can remove subscriptions, so it takes a `POST`, and a page asks for
 once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
 reaches the server, so an alert gives no authority.
 
-A message holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
+The alert of a decision holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
 and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is
 random: no brief, project, task name, or address is in it. The push service keeps it for a
 day if the phone is away. It is sent with `Urgency: high` (RFC 8030), so that the push service
@@ -587,7 +587,7 @@ each alert for each subscription and decision, so that several servers send it o
 - No answer, 408, 429, or 5xx is tried again after 30 seconds, 2, 8, and 32 minutes, and
   then each hour, 8 tries in all. Any other answer ends it at once.
 
-A message whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
+An alert of a decision whose reply was lost, or not recorded, is sent again, so it can arrive twice. It
 has the same reference, with which a browser can show one notification. Its `Topic` is the
 same too, but differs for each subscription, and does not give the reference away.
 

@@ -85,7 +85,7 @@ Keep authorization and checks in force throughout.
 A short stop is acceptable until then. A safe way back is required
 throughout, and an answer of mine is never lost.
 
-**Phone alerts** are built, and one test alert arrived. Their [trial](watching.md#acceptance-on-a-phone)
+**Phone alerts** are built, and one alert arrived. Their [trial](watching.md#acceptance-on-a-phone)
 is still open and runs beside these steps, with real decisions.
 
 **Where steps depend on each other.** The live review exception remains
