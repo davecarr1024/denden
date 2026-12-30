@@ -78,8 +78,8 @@ How to pick:
   for is there.
 - Take the smallest piece that is useful by itself and is used at once. If a part of the
   plan is large, take its first piece.
-- These are not free: what docs/standing.md has under "Not For Denden To Pick" or calls under way;
-  what is done; what earlier work or an open pull request below does already; and what needs
+- These are not free: what docs/standing.md has under "Not For Denden To Pick", calls under
+  way, lists as an open pull request, or says waits or pauses; what is done; what earlier work or an open pull request below does already; and what needs
   one of them first. The documents can be behind the code. If the names of the files suggest
   that something is there already, pick something else.
 - Never pick what costs money, raises or loosens a limit, changes who may do or approve

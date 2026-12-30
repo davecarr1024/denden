@@ -201,6 +201,7 @@ func TestARequestThatRepeatsAnotherOrSaysNothingIsNotTaken(t *testing.T) {
 		"":                       {Title: "Show dates", Text: "Show them."},
 		"a title of one line":    {Title: "Show\ndates", Text: "Show them."},
 		"the text of the change": {Title: "Show dates", Text: " "},
+		"internal/testkit":       {Title: "Show dates", Text: "Show them.", MayChange: []string{"internal/testkit/a.go"}},
 		"old asked for this":     {Title: "Show times", Text: "Show them."},
 	} {
 		refused(t, "a request", planning.WordChange, in, step, want)

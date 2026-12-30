@@ -14,6 +14,7 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	"github.com/davecarr1024/denden/internal/contract"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/work"
@@ -101,6 +102,9 @@ func worded(in *planningv1.WordChangeRequest, out *proposalv1.Step) error {
 	}
 	if strings.TrimSpace(out.Text) == "" || len(out.Text) > propose.MaxText {
 		return fmt.Errorf("the text of the change must have from 1 to %d bytes", propose.MaxText)
+	}
+	if err := develop.Permitted(out.MayChange); err != nil {
+		return err
 	}
 	for _, w := range in.Record.GetRecent() {
 		if title, _, _ := strings.Cut(w.Text, "\n"); line(title) == line(out.Title) {

@@ -49,7 +49,7 @@ message ChooseNextRequest {
 message Record {
   // Requests for changes that have ended, the latest first.
   repeated Work recent = 1;
-  // The titles of the open pull requests, whoever made them.
+  // The titles of the open pull requests from the repository itself.
   repeated string open = 2;
 }
 

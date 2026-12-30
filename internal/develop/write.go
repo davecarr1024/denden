@@ -172,7 +172,7 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 ) (
 	patch *changev1.Patch, err error,
 ) {
-	if refused := permitted(request.GetMayChange()); refused != nil {
+	if refused := Permitted(request.GetMayChange()); refused != nil {
 		// A cost of nothing, or what was reserved for this attempt would count as spent.
 		return nil, errors.Join(
 			&work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: refused.Error()},
@@ -229,10 +229,10 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	return patch, nil
 }
 
-// permitted refuses a request that permits a file that Denden never writes, such as
+// Permitted refuses a request that permits a file that Denden never writes, such as
 // one of the test harness. A model might change it, and would be paid for an answer
 // that is then refused.
-func permitted(named []string) error {
+func Permitted(named []string) error {
 	allow := workspace.Allowed(named)
 	for _, name := range named {
 		// As a new file without contents, so that only the path is judged.

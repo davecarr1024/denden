@@ -18,6 +18,7 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
@@ -28,6 +29,9 @@ const (
 	// maxOpen is how many changes that Denden chose may wait for a person before it
 	// starts nothing more.
 	maxOpen = 3
+	// spareChoices is how many choices of a day may come to nothing. Each costs, and main
+	// can move all day.
+	spareChoices = 3
 	// remembered is how many earlier requests a choice is shown.
 	remembered = 25
 	// maxRemembered is the most bytes of each text of one.
@@ -71,23 +75,27 @@ func (d Desk) planNext(ctx context.Context) error {
 	if err != nil || len(unfinished) > 0 {
 		return err
 	}
-	now, today := d.Now(), 0
+	now, today, choices := d.Now(), 0, 0
 	var last, change *taskv1.Task
-	for hour := range 24 {
+	// A choice can wait for a plan, so its change may be from today when it is not.
+	for hour := range 48 {
 		id := choiceName(now.Add(-time.Duration(hour) * time.Hour))
 		choice, err := d.find(ctx, id)
 		started, startedErr := d.find(ctx, id+changeEnd)
 		if err := errors.Join(err, startedErr); err != nil {
 			return err
 		}
-		if started != nil {
+		if started != nil && now.Sub(started.SubmittedAt.AsTime()) < 24*time.Hour {
 			today++
 		}
-		if last == nil {
+		if choice != nil && hour < 24 {
+			choices++
+		}
+		if choice != nil && hour < 24 && last == nil {
 			last, change = choice, started
 		}
 	}
-	if today >= d.planned.daily {
+	if today >= d.planned.daily || choices >= d.planned.daily+spareChoices {
 		return nil
 	}
 	// An older main may have decided otherwise by now, so its choice is not started.
@@ -189,7 +197,7 @@ func (d Desk) record(ctx context.Context) (record *planningv1.Record, waiting in
 	}
 	for _, t := range tasks {
 		room := len(record.Recent) < remembered
-		if isChoice(t) || !room && !chosen(t) {
+		if isChoice(t) || !task.Final(t.State) || !room && !chosen(t) {
 			continue
 		}
 		how, onMain, err := d.became(ctx, t)
@@ -209,15 +217,16 @@ func (d Desk) record(ctx context.Context) (record *planningv1.Record, waiting in
 }
 
 // published is a request whose text was public when it was made. Any other, such as one
-// from the box, may hold what the owner said in private, and what is chosen becomes public.
-var published = regexp.MustCompile(`^(ask-[0-9]+(-step-[0-9]+)?|next-[0-9]{10}-change)$`)
+// from the box or a step with a note of the owner, may hold what was said in private, and
+// what is chosen becomes public.
+var published = regexp.MustCompile(`^(ask-[0-9]+|next-[0-9]{10}-change)$`)
 
 // remember says what a choice may know of an earlier change.
 func remember(t *taskv1.Task, how string, onMain bool) *planningv1.Work {
 	// mine has read it already.
 	asked, end := &changev1.DevelopChangeRequest{}, &changev1.Developed{}
 	_ = t.Input.UnmarshalTo(asked)
-	w := &planningv1.Work{Id: t.Id, State: planningv1.Work_STATE_LANDED, Text: short(asked.Request.Text)}
+	w := &planningv1.Work{Id: shownName(t.Id), State: planningv1.Work_STATE_LANDED, Text: short(asked.Request.Text)}
 	public := published.MatchString(t.Id)
 	if !public {
 		w.Text, _, _ = strings.Cut(w.Text, "\n")

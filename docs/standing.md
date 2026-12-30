@@ -507,7 +507,8 @@ three. What follows, in this order. The first comes once the first slice has don
 3. **Overlap:** it leaves alone a file that an open pull request changes.
 4. **Findings** of reviews, upkeep, alerts and measurements go to the same desk.
 
-Known limits of the first slice: a change that waits for my answer keeps the next one from
+Known limits of the first slice: only the number for a day holds it back when several changes in a
+row fail, a change that waits for my answer keeps the next one from
 starting, and it starts work only while Den runs exactly what is on `main`. That has to change once
 a release no longer happens for [every change](roadmap.md#den-stays-reachable).
 

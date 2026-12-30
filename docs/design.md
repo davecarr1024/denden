@@ -1347,7 +1347,8 @@ on with the plan while nobody asks for anything. `.denden/project.json` says how
 
 It looks for work only when no change goes on and Den runs exactly what is on `main`. So a release
 is not held up by something that starts just before it. A proposal that waits does not count, but
-a change that waits for the owner's answer does. Then it asks for a choice, at most once in an hour:
+a change that waits for the owner's answer does. Then it asks for a choice, at most once in an hour, and
+in a day at most three times more than it may start changes:
 
 1. **Record.** The publisher gives the choice what became of the last 25 changes, and the titles
    of the open pull requests from this repository. A stranger's would let them steer the choice.
