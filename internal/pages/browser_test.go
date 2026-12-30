@@ -276,14 +276,14 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 	tab := browser.Open(t, s.URL)
 	tab.Wait(has("ask", "asks", "waits for you"))
 	browser.Eval[any](tab, `Object.defineProperty(document, "hidden", { get: () => window.away }); window.away = true; document.dispatchEvent(new Event("visibilitychange"))`)
-	tab.Wait(dark + ` && document.title === "old: (1) Denden"`)
+	tab.Wait(dark + ` && document.title === "(1) Denden"`)
 
 	s.sayYes()
 	// Meanwhile the clock of the computer was set back.
 	browser.Eval[any](tab, `(() => { const now = Date.now; Date.now = () => now() - 3600e3 })()`)
 	browser.Eval[any](tab, `window.away = false; document.dispatchEvent(new Event("visibilitychange"))`)
 
-	tab.Wait(has("ask", "succeeded", "succeeded") + ` && !document.body.classList.contains("old")`)
+	tab.Wait(has("ask", "succeeded", "succeeded") + ` && !document.body.classList.contains("old") && document.getElementById("old").innerText === "" && document.title === "Denden"`)
 }
 
 func TestAPageGoesDarkWhenTheComputerSlept(t *testing.T) {
@@ -302,7 +302,7 @@ func TestAPageThatArrivedLateIsDark(t *testing.T) {
 	s.slow.Store(true)
 	tab := browser.Open(t, s.URL)
 	arrived := time.Now()
-	tab.Wait(dark + ` && document.title === "old: Denden"`)
+	tab.Wait(dark + ` && document.title === "Denden"`)
 	// Without looking at its age, it goes dark when its first refresh fails.
 	if waited := time.Since(arrived); waited > 5*time.Second {
 		t.Errorf("the page was lit for another %v", waited)
