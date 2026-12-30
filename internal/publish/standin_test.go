@@ -1,0 +1,139 @@
+package publish_test
+
+import (
+	"strings"
+	"testing"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/review"
+	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/work"
+)
+
+// standingIn has Codex give the second opinion as well, after what became of an attempt by Claude.
+func standingIn(t *testing.T, contract string, claude *taskv1.Attempt) func(any) {
+	t.Helper()
+	change := func(one *taskv1.Task) {
+		if !strings.HasSuffix(one.GetId(), "/next/second") || len(one.Attempts) == 0 {
+			return
+		}
+		asked := &reviewv1.SecondOpinionRequest{}
+		if one.Contract == review.SecondOpinion.Name && contract == review.AvailableOpinion.Name {
+			if err := one.CompleteInput.UnmarshalTo(asked); err != nil {
+				t.Error(err)
+			}
+			one.CompleteInput, _ = anypb.New(&reviewv1.AvailableOpinionRequest{Material: asked.Material})
+			one.Contract = contract
+		}
+		one.Attempts = []*taskv1.Attempt{claude, {Implementation: "codex/a", State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
+	}
+	return func(response any) {
+		switch got := response.(type) {
+		case *taskv1.GetResponse:
+			change(got.Task)
+		case *taskv1.ListResponse:
+			for _, one := range got.Tasks {
+				change(one)
+			}
+		}
+	}
+}
+
+func TestAReviewStandsInOnlyForAnOrdinaryChangeAndAUsedUpPlan(t *testing.T) {
+	t.Parallel()
+	const (
+		undiverse = "no reviews of this commit by two providers are recorded for the work that asks"
+		edit      = "echo b >> docs/a.md"
+	)
+	refused := &taskv1.Attempt{Implementation: "claude-code/b", QuotaLimited: true}
+	for name, test := range map[string]struct {
+		command, contract string
+		claude            *taskv1.Attempt
+		want              string
+	}{
+		"an ordinary change":          {edit, review.AvailableOpinion.Name, refused, ""},
+		"a protected file":            {edit + "; mkdir cmd; echo x > cmd/x", review.AvailableOpinion.Name, refused, "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them; " + undiverse},
+		"a plan that was not used up": {edit, review.AvailableOpinion.Name, &taskv1.Attempt{Implementation: "claude-code/b"}, undiverse},
+		"its own plan was used up":    {edit, review.AvailableOpinion.Name, &taskv1.Attempt{Implementation: "codex/a", QuotaLimited: true}, undiverse},
+		"another kind of opinion":     {edit, review.SecondOpinion.Name, refused, undiverse},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, ordinary, test.command)
+			got, err := o.land(in, func() { o.Tasks.Alter(standingIn(t, test.contract, test.claude)) })
+			if err != nil || strings.Join(got.Reasons, "; ") != test.want || (got.Commit != "") != (test.want == "") {
+				t.Errorf("got %v, %v, want %q", got, err, test.want)
+			}
+		})
+	}
+}
+
+func TestAPullRequestSaysWhoStoodIn(t *testing.T) {
+	t.Parallel()
+	o, _ := opened(t, ordinary, "echo b >> docs/a.md")
+	patch := o.patch("echo c >> docs/a.md")
+	head, err := o.publish("again", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.hub.Finish(head.Branch, "success")
+	o.round("round", head.Repository.Commit, func(p *work.Plan) {
+		o.Tasks.Alter(standingIn(t, review.AvailableOpinion.Name, &taskv1.Attempt{Implementation: "claude-code/b", QuotaLimited: true}))
+		if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
+			Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED},
+			Review: "round/next/review", SecondOpinion: "round/next/second",
+		})); err != nil {
+			t.Error(err)
+		}
+	})
+	_, bodies := o.hub.Pulls()
+	const want = "The next one stood in for claude-code, whose plan was used up. That is allowed because a rule may approve this change.\n\ncodex, in task round/next/second, found"
+	if !strings.Contains(bodies[2], want) || !strings.Contains(bodies[2], "codex, in task round/next/review, found") {
+		t.Errorf("the pull request says %q", bodies[2])
+	}
+}
+
+func TestAChangeIsOrdinaryIfARuleMayApproveAllOfIt(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		setting, command string
+		want             *changev1.Assessment
+	}{
+		"ordinary":       {ordinary, "echo b >> docs/a.md", &changev1.Assessment{Ordinary: true}},
+		"a deleted file": {ordinary, "rm docs/a.md", &changev1.Assessment{Reasons: []string{"a model has to approve it: it deletes docs/a.md"}}},
+		"no standards":   {"", "echo b >> docs/a.md", &changev1.Assessment{Reasons: []string{"the project has no .denden/project.json"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, test.setting, test.command)
+			got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+			if err != nil || !proto.Equal(got, test.want) {
+				t.Errorf("got %v, %v, want %v", got, err, test.want)
+			}
+		})
+	}
+}
+
+func TestAPatchThatCannotBeMadeIsNotAssessed(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	in.Patch.Diff = ""
+	if got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch})); err == nil {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestAnAssessmentSaysOneThing(t *testing.T) {
+	t.Parallel()
+	in, _ := anypb.New(&changev1.AssessChangeRequest{})
+	out, _ := anypb.New(&changev1.Assessment{Ordinary: true, Reasons: []string{"but"}})
+	if _, err := publish.AssessChange.CheckOutput(in, out); err == nil {
+		t.Error("an ordinary change with a reason against it was accepted")
+	}
+}

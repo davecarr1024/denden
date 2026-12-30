@@ -48,6 +48,9 @@ const (
 	// ReviewServiceSecondOpinionProcedure is the fully-qualified name of the ReviewService's
 	// SecondOpinion RPC.
 	ReviewServiceSecondOpinionProcedure = "/denden.review.v1.ReviewService/SecondOpinion"
+	// ReviewServiceAvailableOpinionProcedure is the fully-qualified name of the ReviewService's
+	// AvailableOpinion RPC.
+	ReviewServiceAvailableOpinionProcedure = "/denden.review.v1.ReviewService/AvailableOpinion"
 	// ReviewServiceCombineFindingsProcedure is the fully-qualified name of the ReviewService's
 	// CombineFindings RPC.
 	ReviewServiceCombineFindingsProcedure = "/denden.review.v1.ReviewService/CombineFindings"
@@ -80,6 +83,14 @@ type ReviewServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
+	// AvailableOpinion is a second opinion for a change that a rule may approve. It
+	// is given by another provider than FindDefects, like SecondOpinion. Only while
+	// that one's plan is verifiably used up may the provider of FindDefects stand in,
+	// with a fresh judgment that knows nothing of the first. The attempts say which
+	// it was. Every finding names a file of the material.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error)
 	// CombineFindings puts two lists together and leaves out nothing.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -127,6 +138,12 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("SecondOpinion")),
 			connect.WithClientOptions(opts...),
 		),
+		availableOpinion: connect.NewClient[v1.AvailableOpinionRequest, v1.Findings](
+			httpClient,
+			baseURL+ReviewServiceAvailableOpinionProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("AvailableOpinion")),
+			connect.WithClientOptions(opts...),
+		),
 		combineFindings: connect.NewClient[v1.CombineFindingsRequest, v1.Findings](
 			httpClient,
 			baseURL+ReviewServiceCombineFindingsProcedure,
@@ -143,6 +160,7 @@ type reviewServiceClient struct {
 	findDefects         *connect.Client[v1.FindDefectsRequest, v1.Findings]
 	findSimplifications *connect.Client[v1.FindSimplificationsRequest, v1.Findings]
 	secondOpinion       *connect.Client[v1.SecondOpinionRequest, v1.Findings]
+	availableOpinion    *connect.Client[v1.AvailableOpinionRequest, v1.Findings]
 	combineFindings     *connect.Client[v1.CombineFindingsRequest, v1.Findings]
 }
 
@@ -169,6 +187,11 @@ func (c *reviewServiceClient) FindSimplifications(ctx context.Context, req *conn
 // SecondOpinion calls denden.review.v1.ReviewService.SecondOpinion.
 func (c *reviewServiceClient) SecondOpinion(ctx context.Context, req *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error) {
 	return c.secondOpinion.CallUnary(ctx, req)
+}
+
+// AvailableOpinion calls denden.review.v1.ReviewService.AvailableOpinion.
+func (c *reviewServiceClient) AvailableOpinion(ctx context.Context, req *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error) {
+	return c.availableOpinion.CallUnary(ctx, req)
 }
 
 // CombineFindings calls denden.review.v1.ReviewService.CombineFindings.
@@ -203,6 +226,14 @@ type ReviewServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
+	// AvailableOpinion is a second opinion for a change that a rule may approve. It
+	// is given by another provider than FindDefects, like SecondOpinion. Only while
+	// that one's plan is verifiably used up may the provider of FindDefects stand in,
+	// with a fresh judgment that knows nothing of the first. The attempts say which
+	// it was. Every finding names a file of the material.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error)
 	// CombineFindings puts two lists together and leaves out nothing.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -246,6 +277,12 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("SecondOpinion")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServiceAvailableOpinionHandler := connect.NewUnaryHandler(
+		ReviewServiceAvailableOpinionProcedure,
+		svc.AvailableOpinion,
+		connect.WithSchema(reviewServiceMethods.ByName("AvailableOpinion")),
+		connect.WithHandlerOptions(opts...),
+	)
 	reviewServiceCombineFindingsHandler := connect.NewUnaryHandler(
 		ReviewServiceCombineFindingsProcedure,
 		svc.CombineFindings,
@@ -264,6 +301,8 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 			reviewServiceFindSimplificationsHandler.ServeHTTP(w, r)
 		case ReviewServiceSecondOpinionProcedure:
 			reviewServiceSecondOpinionHandler.ServeHTTP(w, r)
+		case ReviewServiceAvailableOpinionProcedure:
+			reviewServiceAvailableOpinionHandler.ServeHTTP(w, r)
 		case ReviewServiceCombineFindingsProcedure:
 			reviewServiceCombineFindingsHandler.ServeHTTP(w, r)
 		default:
@@ -293,6 +332,10 @@ func (UnimplementedReviewServiceHandler) FindSimplifications(context.Context, *c
 
 func (UnimplementedReviewServiceHandler) SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ReviewService.SecondOpinion is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ReviewService.AvailableOpinion is not implemented"))
 }
 
 func (UnimplementedReviewServiceHandler) CombineFindings(context.Context, *connect.Request[v1.CombineFindingsRequest]) (*connect.Response[v1.Findings], error) {

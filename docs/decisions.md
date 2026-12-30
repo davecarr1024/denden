@@ -59,7 +59,7 @@ UTC. How it works is in the document that it links to.
 | A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
-| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. Not built yet, so [the rules for landing](design.md#landing-ordinary-changes) stay. | 2026-12-29 |
+| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
 | Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |

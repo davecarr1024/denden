@@ -37,6 +37,9 @@ var (
 	// AskOwner makes the question whether a change may land.
 	AskOwner = contract.Must[*changev1.AskOwnerRequest, *changev1.Asked]("denden.change.v1.ChangeService.AskOwner").
 			Promising(aboutThatChange)
+	// AssessChange says whether a change is ordinary.
+	AssessChange = contract.Must[*changev1.AssessChangeRequest, *changev1.Assessment]("denden.change.v1.ChangeService.AssessChange").
+			Promising(ordinaryOrNot)
 	// LandChange moves main to a change that needs no person for that.
 	LandChange = contract.Must[*changev1.LandChangeRequest, *changev1.Landing]("denden.change.v1.ChangeService.LandChange").
 			Promising(landedOrNot)
@@ -123,6 +126,7 @@ func (p Publisher) Implementations() []work.Implementation {
 		work.Implement(CheckChange, "github", version, p.check),
 		work.Implement(OpenChange, "github", version, p.open),
 		work.Implement(AskOwner, "github", version, p.askOwner),
+		work.Implement(AssessChange, "github", version, p.assess),
 		work.Implement(LandChange, "github", version, p.land),
 	}
 }
@@ -433,6 +437,9 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 			fmt.Fprintf(&found, "- **%s**, %s: %s\n", rank, f.File, strings.Join(strings.Fields(f.Problem), " "))
 		}
 		task := Public(one.task)
+		if one.standsFor != "" {
+			fmt.Fprintf(&text, "\nThe next one stood in for %s, whose plan was used up. That is allowed because a rule may approve this change.\n", one.standsFor)
+		}
 		switch {
 		case one.provider == "":
 			fmt.Fprintf(&text, "\nTask %s gave no review of this head.\n", task)

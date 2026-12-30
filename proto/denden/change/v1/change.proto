@@ -16,11 +16,12 @@ service ChangeService {
   // check, and review. At the end it asks for that head to be landed. If main moves
   // meanwhile, the head can be on a newer commit than the request.
   // Version 6 keeps the round and its approval steps on the same contracts.
+  // Version 7 keeps the round on the same contracts as the next step.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 6
+      version: 7
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -59,11 +60,12 @@ service ChangeService {
   // opens the pull request, starts another round, or stops. A head that passed is
   // opened if no later round gets further, and LandChange is asked to land it.
   // Version 6 asks for the exclusive decision on the reviewed head.
+  // Version 7 lets a second opinion on an ordinary change come from whoever is available.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 6
+      version: 7
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -120,6 +122,15 @@ service ChangeService {
       ]
     };
   }
+  // AssessChange says whether a change is ordinary: whether a rule may approve
+  // everything that it does, by the project's standards where it began.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc AssessChange(AssessChangeRequest) returns (Assessment) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
   // AskOwner makes the question whether a head may land, if the project's standards
   // leave that to its owner. It asks nothing if anything else keeps the head from
   // landing.
@@ -136,11 +147,12 @@ service ChangeService {
   // opens the pull request, and LandChange reads the answer.
   // Version 2 must be a child so a root cannot re-ask an arbitrary question.
   // It keeps the reviewed head when the owner puts the question off.
+  // Version 3 goes on with that next step.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Answered(AnsweredRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -155,10 +167,11 @@ service ChangeService {
   // Version 2 requires a matching passing invariant report where configured.
   // Version 3 takes a signed approval where the standards leave it to the owner.
   // Version 4 checks the signed repository and head against the original review.
+  // Version 5 accepts a review that stood in, for an ordinary change.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc LandChange(LandChangeRequest) returns (Landing) {
     option (denden.contract.v1.contract) = {
-      version: 4
+      version: 5
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_LAND_CHANGE
@@ -269,6 +282,16 @@ message LandChangeRequest {
   string second_opinion = 4;
   // The task in which the owner approved it, if one was asked. It is looked up too.
   string approved = 5;
+}
+
+message AssessChangeRequest {
+  Patch patch = 1;
+}
+
+message Assessment {
+  bool ordinary = 1;
+  // Why it is not, or empty.
+  repeated string reasons = 2;
 }
 
 message AskOwnerRequest {
