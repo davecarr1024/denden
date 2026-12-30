@@ -33,7 +33,20 @@ self.addEventListener("push", (event) => {
   }));
 });
 
-// Focuses the tab that shows the decision of a reference, or opens one.
+// Sends a page the reference. It answers whether it can leave, and goes only once
+// it is told to, so that a late answer cannot open the notification twice.
+function offer(tab, decision) {
+  const { port1, port2 } = new MessageChannel();
+  const answer = new Promise((resolve) => { port1.onmessage = ({ data }) => resolve(data === true); });
+  tab.postMessage(decision, [port2]);
+  return { answer, go: () => port1.postMessage(true) };
+}
+
+// The answer, or nothing if none comes in time.
+const within = (answer, time) => Promise.race([answer, new Promise((resolve) => setTimeout(resolve, time))]);
+
+// matchAll lists windows in most recently focused order. It says whether the tap
+// is known to have arrived.
 async function lead(decision) {
   const way = `/push/decision?ref=${decision}`;
   const tabs = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -42,16 +55,44 @@ async function lead(decision) {
       // Only the headers, to learn where the way ends. No brief is fetched.
       const answer = await fetch(way, { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(3000) });
       const tab = answer.ok && answer.redirected && tabs.find((one) => one.url === answer.url);
-      if (tab) return await tab.focus();
+      if (tab) {
+        await tab.focus();
+        return true;
+      }
     } catch {
-      // Without an answer, or if that tab was just closed, a new one opens.
+      // The destination may be unknown, or that tab may just have closed.
+    }
+    const tab = tabs[0];
+    try {
+      const hidden = tab.visibilityState === "hidden";
+      const { answer, go } = offer(tab, decision);
+      const can = await within(answer, 1000);
+      // A hidden page may be unable to answer until focus wakes it.
+      if (can === true || (hidden && can === undefined)) {
+        await tab.focus();
+        // Only now, so that a page does not leave if a new one opens instead.
+        go();
+        // A page without the script, such as one loaded before it, never answers.
+        return can === true || (await within(answer, 5000)) !== undefined;
+      }
+      // One that was hidden and cannot leave shows its link.
+      if (hidden) go();
+    } catch {
+      // No window left to receive the tap.
     }
   }
-  return self.clients.openWindow(way);
+  await self.clients.openWindow(way);
+  return true;
 }
 
 self.addEventListener("notificationclick", (event) => {
-  event.notification.close();
-  const decision = event.notification.data?.decision;
-  if (typeof decision === "string" && reference.test(decision)) event.waitUntil(lead(decision));
+  const { notification } = event;
+  const decision = notification.data?.decision;
+  if (typeof decision !== "string" || !reference.test(decision)) {
+    notification.close();
+    return;
+  }
+  // A notification whose tap may be lost stays, to be tapped again. The page
+  // that was focused is visible then, and if it is silent a new one opens.
+  event.waitUntil(lead(decision).then((arrived) => { if (arrived) notification.close(); }));
 });

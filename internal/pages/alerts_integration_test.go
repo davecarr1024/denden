@@ -362,7 +362,8 @@ SOURCE
 		return true;
 	};
 	window.send = (data) => run("push", { data: { json: () => JSON.parse(data) } });
-	window.tap = (tag) => run("notificationclick", { notification: { data: window.shown.get(tag).data, close() {} } });
+	window.closed = 0;
+	window.tap = (tag) => run("notificationclick", { notification: { data: window.shown.get(tag).data, close() { window.closed++; } } });
 })()`
 
 // worker opens a page in which the worker has been sent these references.
@@ -429,6 +430,32 @@ func TestATapOpensItsOwnDecisionAndAnswersNothing(t *testing.T) {
 		browser.Eval[any](tab, `window.tabs[0].focus = async () => { throw new Error("closed") }`)
 		tab.Wait(tap)
 		tab.Wait(`window.opened.length === 2`)
+
+		// The first window was used last. A visible one must agree; a hidden
+		// one gets the message before focus, without having to wake to reply.
+		browser.Eval[any](tab, `window.events = []; window.tabs = [{
+			url: location.origin + "/overview", visibilityState: "visible",
+			postMessage(ref, ports) { window.events.push(ref); if (ports && window.respond) ports[0].postMessage(true); },
+			focus() { window.events.push("focus"); }
+		}, {url: location.origin + "/tasks", focus() { window.events.push("wrong"); }}]`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 3 && window.events.join() === "` + reference + `"`)
+		browser.Eval[any](tab, `window.respond = true; window.events = []`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 3 && window.events.join() === "` + reference + `,focus"`)
+		browser.Eval[any](tab, `window.respond = false; window.events = []; window.closed = 0; window.tabs[0].visibilityState = "hidden"`)
+		tab.Wait(tap)
+		// Nothing says that the page read it, so it can be tapped again.
+		tab.Wait(`window.opened.length === 3 && window.events.join() === "` + reference + `,focus" && window.closed === 0`)
+
+		// A page is not told to go if it cannot be focused.
+		browser.Eval[any](tab, `window.told = 0; window.tabs = [{
+			url: location.origin + "/overview", visibilityState: "visible",
+			postMessage(ref, ports) { ports[0].onmessage = () => window.told++; ports[0].postMessage(true); },
+			focus: async () => { throw new Error("closed") }
+		}]`)
+		tab.Wait(tap)
+		tab.Wait(`window.opened.length === 4 && window.told === 0`)
 
 		// In a tab of its own, because a wait can fail while its page is replaced.
 		tab = browser.Open(t, d.URL+way)
