@@ -641,7 +641,20 @@ back. If no look has succeeded for 3 minutes, the page says since when, and noth
 What the very first look finds is listed and not told, so that old failures send no burst of
 alerts.
 
-A case starts no work by itself yet. A server that hangs cannot report itself, so after each
+Each case that the phone would be told of gets a card: a [decision](#decisions) like any other,
+with what happened, what Denden suggests, and *Try again*, *Let Denden fix it*, and *Not a
+problem* as far as each applies. What only a person can do on the server, as for a used-up
+budget or a sign-in, gets no button that starts work. A case that is only listed gets a card
+when a person asks on the Trouble page. The card's text is made by rules, without a model, since
+what is wrong may be what keeps a model from answering. *Try again* and *Let Denden fix it*
+start a request as the box of a request does, with its cap, from what the card showed, and only
+on a person's press; a repair that Denden worded is not named as a request from the box. A case that was acted on or dismissed leaves the list, a card that is put
+off comes again after all that wait, and an open card is withdrawn if its case goes away. If a
+case has no card 5 minutes after one could be asked, the phone gets the plain alert. In its
+first 10 minutes a server asks, withdraws, and acts on no card by itself, so that an upgrade can
+still go back.
+
+A case starts no work by itself. A server that hangs cannot report itself, so after each
 look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
 is alive. Only the copy that is relied on does.
 
