@@ -149,7 +149,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out, notes io.Writer) int {
 	cfg, err := config.LoadClient(getenv)
 	if err == nil {
-		_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
+		// The output of a watch is kept as a log, which is to hold no server address,
+		// also if both streams go there.
+		if name != "watch" {
+			_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
+		}
 		client := &http.Client{Timeout: requestTimeout}
 		err = cli.CLI{
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
