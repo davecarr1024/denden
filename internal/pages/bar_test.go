@@ -203,6 +203,29 @@ func TestARefreshLeavesTheBarInOrder(t *testing.T) {
 	tab.Wait(`location.pathname === "/for-you" && document.querySelector(".here").textContent === "For you"`)
 }
 
+// The browser reports that a window became narrow only with its next frame, which
+// may be after a menu was opened in it.
+func TestAMenuStaysOpenAsTheWindowBecomesNarrow(t *testing.T) {
+	builtFrom(t)
+	s := newSite(t, time.Hour)
+	tab := browser.Open(t, s.URL+"/overview")
+	tab.Resize(1000, 640)
+	// A wide window has no button for the menu. This listener is added after the
+	// one of the page, so it hears of a change after the page has acted on it.
+	browser.Eval[bool](tab, `(matchMedia("(max-width: 49.99rem), (max-height: 30rem)").addEventListener("change", () => window.reported = true),
+		document.getElementById("menu").showPopover(), true)`)
+	tab.Wait(menuOpen + ` && history.state?.panel`)
+
+	tab.Resize(360, 640)
+	tab.Wait(`window.reported`)
+	if !browser.Eval[bool](tab, menuOpen) {
+		t.Fatal("the menu closed as the window became narrow")
+	}
+
+	tab.Resize(1000, 640)
+	tab.Wait(shut)
+}
+
 // needing serves the pages of a site with a reader of what needs the owner.
 func needing(s *site, tasks taskv1connect.TaskServiceClient, noticed func(context.Context) (trouble.Report, error)) string {
 	s.t.Helper()
