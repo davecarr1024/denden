@@ -21,7 +21,7 @@ const maxAttempts = 3
 var legal = map[taskv1.State][]taskv1.State{
 	taskv1.State_STATE_UNSPECIFIED: {Blocked},
 	Blocked:                        {Ready, Succeeded, Failed, Cancelled},
-	Ready:                          {Running, Succeeded, Cancelled},
+	Ready:                          {Running, Succeeded, Failed, Cancelled},
 	Running:                        {Ready, Succeeded, HandedOff, Failed, Cancelled},
 	HandedOff:                      {Succeeded, Failed, Cancelled},
 }

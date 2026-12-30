@@ -210,11 +210,15 @@ func (d *alertDen) enrolOther() {
 }
 
 // loadAgain runs the script of the alerts afresh, as loading does, in the page
-// that has the stand-ins, and notes what it and later taps request.
+// that has the stand-ins, and notes what it and later taps request. The page also
+// asks for itself again every few seconds, which is not noted.
 const loadAgain = `new Promise((done) => {
 	window.requests = [];
 	const real = window.fetch;
-	window.fetch = (path, options) => { window.requests.push(path); return real(path, options); };
+	window.fetch = (path, options) => {
+		if (String(path).startsWith("/push/")) window.requests.push(path);
+		return real(path, options);
+	};
 	const box = document.getElementById("alerts").cloneNode(true);
 	box.querySelector("[data-state]").textContent = "";
 	box.querySelectorAll("button").forEach((button) => { button.hidden = true; });
