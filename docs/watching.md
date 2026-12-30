@@ -419,6 +419,13 @@ Chrome on Android, and Den under its public name over `https`, with
 The list and the answers need neither alerts nor JavaScript, except a yes that needs your
 passkey: that needs JavaScript.
 
+- **Tap a decision or trouble alert.** Den brings its page forward if it is open. Otherwise
+  it uses the Den window you used last; Back returns to the page you left. If there is no
+  window, or the page cannot leave safely, or a visible one does not answer within a second,
+  a new one opens. A sleeping window wakes first. If it cannot keep your text, it stays put
+  and shows a link to open the notification separately. If the alert stays after the tap,
+  Den could not tell that the page received it: tap it again. A tap never sends what you
+  typed.
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
   *Alerts are on for this device*.
 - **Test.** While alerts are on, tap *Send test alert*, then look at the phone for *Den test

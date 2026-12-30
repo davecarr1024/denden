@@ -65,6 +65,7 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <title>{{if .Stopped}}Stopped{{else}}Working{{end}} · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
 <script src="/static/page.js" defer></script>
+<script src="/static/follow-alert.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 </head>
 <body>
