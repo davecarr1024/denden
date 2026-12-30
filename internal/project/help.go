@@ -55,7 +55,7 @@ var (
 	// askedName is a name that Denden gave a request, or a step of its proposal.
 	askedName = regexp.MustCompile(`^(ask-([0-9]+)|wish-[a-z2-7]{26})(-step-[0-9]+)?$`)
 	// chosenName is the name of a request that Denden chose and worded itself.
-	chosenName = regexp.MustCompile(`^next-[0-9]{10}-change$`)
+	chosenName = regexp.MustCompile(`^(next-[0-9]{10}-change|repair-[a-z-]+-[0-9]+)$`)
 	// modelLine is a line of a commit message that names a model.
 	modelLine = regexp.MustCompile(`(?im)^(claude-session:.*|co-authored-by:.*(\bclaude\b|\bcodex\b|\bgpt-?[0-9]|\bgemini\b).*)$`)
 	// agentFooter is the last line of a comment that an agent wrote.

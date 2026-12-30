@@ -30,7 +30,7 @@ const (
 )
 
 // madeName checks a request name's form, not its origin.
-var madeName = regexp.MustCompile(`^(ask-[0-9]+|wish-[a-z2-7]{26})(-step-[0-9]+)?$|^next-[0-9]{10}(-change)?$`)
+var madeName = regexp.MustCompile(`^(ask-[0-9]+|wish-[a-z2-7]{26})(-step-[0-9]+)?$|^next-[0-9]{10}(-change)?$|^repair-[a-z-]+-[0-9]+$`)
 
 // directness has every label of statusLabel. A request with several unfinished
 // tasks waits most directly on the one whose label comes first here.

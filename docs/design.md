@@ -691,7 +691,8 @@ case has no card 5 minutes after one could be asked, the phone gets the plain al
 first 10 minutes a server asks, withdraws, and acts on no card by itself, so that an upgrade can
 still go back.
 
-A case starts no work by itself. A server that hangs cannot report itself, so after each
+A case starts no work by itself. [One kind of fault](#repairing-a-fault-of-its-own) does, which the
+publisher finds in the same records. A server that hangs cannot report itself, so after each
 look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
 is alive. Only the copy that is relied on does.
 
@@ -1363,6 +1364,28 @@ The publisher keeps nothing about this. A choice is named after its hour, such a
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
 made for an older `main` is not started. If nothing was picked, or the choice failed, the same
 commit is not weighed again for a day.
+
+### Repairing A Fault Of Its Own
+
+One kind of fault leads to a repair without anybody asking: a writer's finished and paid patch is
+thrown away, because it touches a file that its request does not let it change. If the records of
+the last day show that twice, the publisher asks for a repair before it goes on with the plan, in
+the same place and under the same conditions as [above](#choosing-what-comes-next). It counts as
+one of the day's changes, and without the setting there is none.
+
+- **The request** is worded by a program, from fixed text, the number of lost patches and the names
+  of the files, and has a cap of 10 dollars. It asks for the cause and the smallest repair, and
+  rules out looser limits. It is developed, checked, reviewed and landed [like any
+  other](#developing-a-change).
+- **Whether it helped** is looked at while Denden may start work. A patch counts against the repair
+  only if it was lost in the same way in the last day by a worker whose commit has the repair in it.
+- **The owner hears of it only if it did not help:** the request ended without a pull request, or
+  the fault came back in spite of the repair. Then a [decision](#decisions) says what was tried,
+  and offers another try. There is no second try without that. A repair that waits for a person,
+  that somebody cancelled, or whose pull request was closed asks nothing.
+
+The publisher keeps nothing about this either. The tries are called `repair-refused-files-1` and so
+on, and the questions about one after it. Whoever chooses to leave it ends the repairs of this kind.
 
 ### Decisions
 

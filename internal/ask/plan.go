@@ -53,6 +53,11 @@ func (d Desk) planNext(ctx context.Context) error {
 	if err := d.readDaily(ctx); err != nil || *d.daily == 0 {
 		return err
 	}
+	if *d.looks++; *d.looks%repairEvery == 0 {
+		if _, err := d.repair(ctx, ""); err != nil {
+			return err
+		}
+	}
 	// Only when Den runs what is on main. So a release is never held up by what starts
 	// just before it, and a plan is read together with the program that it speaks of.
 	base, _, err := d.Hub.Branch(ctx, mainBranch)
@@ -74,6 +79,10 @@ func (d Desk) planNext(ctx context.Context) error {
 	}
 	if today >= *d.daily {
 		return nil
+	}
+	// A fault that goes on costing work comes before the plan.
+	if started, err := d.repair(ctx, base); err != nil || started {
+		return err
 	}
 	if last := slices.IndexFunc(tasks, isChoice); last >= 0 {
 		old, choice, asked := tasks[last], &planningv1.Choice{}, &planningv1.ChooseNextRequest{}
@@ -126,9 +135,9 @@ func (d Desk) readDaily(ctx context.Context) error {
 
 func isChoice(t *taskv1.Task) bool { return t.Contract == planning.ChooseNext.Name }
 
-// chosen reports whether a task is a change that Denden chose.
+// chosen reports whether a task is a change that Denden started of its own accord.
 func chosen(t *taskv1.Task) bool {
-	return t.Contract == develop.DevelopChange.Name && strings.HasPrefix(t.Id, choiceStart)
+	return t.Contract == develop.DevelopChange.Name && (strings.HasPrefix(t.Id, choiceStart) || strings.HasPrefix(t.Id, repairKey))
 }
 
 // mine reports whether a task is a choice or a change for this repository.

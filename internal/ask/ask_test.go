@@ -18,6 +18,8 @@ import (
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/ask"
+	"github.com/davecarr1024/denden/internal/config"
+	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/propose"
@@ -68,7 +70,7 @@ func (l *late) Token(ctx context.Context) (string, error) {
 
 func open(t *testing.T) office {
 	t.Helper()
-	server := servertest.Start(t, dbtest.URL(dbtest.New(t)))
+	server := servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: decision.Decide.Name})
 	return office{t: t, real: server, hub: githubtest.New(t, map[string]string{"docs/a.md": "a\n"}), logs: &servertest.Logs{},
 		tasks: &tasks{Faulty: worktest.Faulty{TaskServiceClient: server.Tasks}}}
 }
