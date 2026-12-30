@@ -69,7 +69,8 @@ is not better.
 
 ### The Order
 
-**One list, worked from the top.** Nothing is kept for after a date or a test. Parts of different
+**One list, worked from the top.** [Where each row stands](standing.md#where-each-piece-stands)
+is kept beside it. Nothing is kept for after a date or a test. Parts of different
 rows go on side by side where they touch different files, and what was begun is finished before
 something new is opened. Each row delivers something that runs on Den.
 
@@ -582,8 +583,8 @@ three stages:
   [only I may decide](v2.md#settling-a-decision), as a short brief in Den. Until that is built,
   a session lands what is not ordinary.
 
-Only I answer a proposal, never a session. The first one is to be about being told on my
-phone that a decision waits.
+Only I answer a proposal, never a session. The first one, about being
+told on my phone that a decision waits, was approved on 28 December.
 
 ### Finishing A Milestone
 

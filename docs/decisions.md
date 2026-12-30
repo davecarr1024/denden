@@ -15,6 +15,8 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| The state of the work is kept in this repository, so that the loss of a conversation loses nothing. [Where things stand](standing.md) | 2026-12-30 |
+| The sessions set the order of the work. | 2026-12-30 |
 | Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
 | Work is [one prioritized list](roadmap.md#the-order), done from the top. Nothing is planned for after a test or a date. | 2026-12-30 |
 | The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
@@ -35,6 +37,8 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Something outside the machine notices when Den is silent, for free. | 2026-12-30 |
+| At night Den has to get by without me. | 2026-12-30 |
 | Subsystems become services with clear interfaces and boundaries, so that each can be tested, copied, and changed alone, and Denden can change a feature by adding or removing an implementation. | 2026-12-30 |
 | Not all data of the running system may depend on one central store of Knowledge, because that is a risk to all of it. | 2026-12-30 |
 | An invariant is configuration of the project, and not Knowledge. That tasks read or change something does not make it Knowledge, which is more like the results of research. Tasks read and write what a project holds, and policies guard it. This replaces the wish to move all configuration into Knowledge. [How](v2.md#who-owns-what) | 2026-12-30 |
@@ -56,6 +60,8 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| Roles and security are handled with discipline, also while I am the only one on Den's private network. | 2026-12-30 |
+| I use the box for my requests, and the sessions watch over what runs. | 2026-12-30 |
 | Denden may land changes to pages and documents once another model approves them. First comes a trial in which that model only says what it thinks, and a session decides. Files that need a person by the [standards](design.md#standards-of-approval) still do, and this says nothing yet about the other parts that the standards leave to a model. | 2026-12-30 |
 | The trial of [my signature](roadmap.md#the-first-signed-change), one small change to this document, is done. What else my signature may cover waits for the rehearsal. | 2026-12-30 |
 | How freely a project may be changed is a policy of that project. Some are locked down and others permissive, like the permission modes of an agent's session. | 2026-12-30 |
@@ -114,6 +120,12 @@ Taken for now, until I say otherwise:
 - On the phone, a decision took me moments, and the brief was enough to feel sure. I also know
   this project well: a brief has to be enough for somebody who does not.
 - After a tap on empty space, or some time without a touch, the world shows everything again.
+- If two ways are equally good, the better one is that which does not assume that every project is
+  code, or that Denden has one user.
+- At night Den recovers alone, or else stops safely without loss, and tells me in the morning.
+- Being on Den's private network is not enough to act there.
+- Knowledge in small pieces, and as a service of its own, stays last in the order, unless a review
+  finds a broken rule that nobody had noticed.
 
 ## Ideas Of Mine
 
