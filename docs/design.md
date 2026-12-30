@@ -876,7 +876,7 @@ the machine can read the token there. `den.sh budget` keeps the monthly budget i
 **Den has two writers,** so that one request need not wait for another's patch. Each is a
 container of the same service, with its own home, workspaces and memory limit of 768 MiB,
 and each takes one task at a time. They share the login, and so the plan, which two use up
-faster. `den.sh writers 3` keeps another number, from 1 to 9, and mind that the limits add
+faster. `den.sh writers 3` keeps another number, from 1 to 3, and mind that the limits add
 up. A writer that is taken away, or stopped by an upgrade, first finishes its patch. Nothing
 adds writers as work waits, and there is only ever one reviewer, because one Codex login
 serves one worker. Two writers can change the same lines, as any two requests can. The one

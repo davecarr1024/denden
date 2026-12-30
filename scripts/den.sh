@@ -813,7 +813,7 @@ budget() {
 # Each writer may take memory of the machine as compose.yaml says, and draws on the
 # same plan. One that is taken away finishes its patch first.
 writers() {
-  [[ "${1:-}" =~ ^[1-9]$ ]] || fail "say how many writers, from 1 to 9: scripts/den.sh writers NUMBER"
+  [[ "${1:-}" =~ ^[1-3]$ ]] || fail "say how many writers, from 1 to 3: scripts/den.sh writers NUMBER"
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
   need_volume
   write writers "$1"
