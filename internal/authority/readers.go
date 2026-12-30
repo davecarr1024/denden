@@ -91,6 +91,7 @@ func hideIn(m protoreflect.Message) {
 		}
 		return
 	case *structpb.Value:
+		proto.Reset(free)
 		free.Kind = &structpb.Value_StringValue{StringValue: Hidden}
 		return
 	case *structpb.ListValue:

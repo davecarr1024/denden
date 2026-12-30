@@ -70,6 +70,8 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	named := pack(t, &testingv1.Note{Text: "x"})
 	named.TypeUrl = "private/" + string(named.MessageName())
 	named.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
+	odd := structpb.NewBoolValue(true)
+	odd.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
 	free := &structpb.Struct{Fields: map[string]*structpb.Value{"private": list}}
 	later := &taskv1.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "private", Cause: "private"}
 	later.ProtoReflect().SetUnknown(protowire.AppendString(protowire.AppendTag(nil, 99, protowire.BytesType), "private"))
@@ -115,6 +117,7 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	for name, value := range map[string]proto.Message{
 		"a map":          &testingv1.DraftRequest{Style: "private"},
 		"a free value":   list,
+		"an odd value":   odd,
 		"a free list":    list.GetListValue(),
 		"a free form":    free,
 		"the address":    named,
@@ -123,6 +126,9 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 	} {
 		whole = &taskv1.Task{Input: pack(t, value)}
 		got := get(comesIn(t, "eve"))
+		if strings.Contains(string(got.Input.Value), "private") {
+			t.Errorf("%s keeps a text that has no field", name)
+		}
 		inner, err := got.Input.UnmarshalNew()
 		if err != nil {
 			t.Fatal(err)
