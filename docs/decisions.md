@@ -109,6 +109,8 @@ Suggested, and not decided:
 - **A request knows what I was looking at,** such as the tasks, decisions and Knowledge on the
   screen, and what I viewed shortly before, with less weight the longer ago. It helps Denden to
   understand me. What I viewed stays private.
+- **A measurement can start work,** such as how Den is used, or how fast it changes. The
+  [sketch](ideas.md#measurements-that-start-work) says how.
 - **Documents that follow a schema,** which the check enforces, so that a program can take what
   changed into Knowledge without a model. For the [pieces of Knowledge](v2.md#pieces-from-documents).
 - **The plan for the reviews made by a program,** if policy and risk lead straight to it.

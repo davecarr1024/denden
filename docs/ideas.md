@@ -130,6 +130,22 @@ and two later concept texts, which the history of this directory keeps.
 - **Several Dendens,** each with its own owner, offering contracts to the others.
   *Not now: callers need permissions first.*
 
+## Measurements That Start Work
+
+A measurement can start a request, much as a rule for an alert calls a person. It is one more kind
+of event for the desk that starts work, and needs no desk of its own.
+
+- **A rule** names a measurement, a threshold, how long it has to hold, and the request that it
+  opens. Rules are state of the project, so they change as its
+  [other rules](v2.md#who-owns-what) do.
+- **Limits:** one open request for each rule, a pause after it ends, a cap from a budget that was
+  approved before, and the usual approvals for whatever the request wants to do.
+- **It has to help.** The request names the number that it should move, and that is measured after
+  the release. A rule whose requests do not help is reported, and not repeated.
+- **What Denden records already comes first.** A server for metrics needs a reason of its own.
+
+[Upkeep](roadmap.md#upkeep), started by the number of landed changes, would be the first to use it.
+
 ## The World Outside
 
 - **Events** from GitHub, timers, feeds, mail, calendars, builds, and monitoring,
