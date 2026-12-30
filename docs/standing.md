@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 16:10 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 16:40 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -51,7 +51,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. My five requests | The live world without a zoom, that opens what it shows; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | Zoom and tap in the world (`ask-8226840181`). A record of who helped with each change (#237) | In this order: the line above the map says *all is well* also while *Trouble* shows a case or Denden is stopped, and a failure in an ended request is only a color, then the board of the way to being bootstrapped, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
 | 2. After them | | | Say *I do not know*. Refuse a cap that cannot pay for its reviews. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
-| 3. My stop | Stop, and a Start that only I can give | | A plain stop and start from my phone, and the exercise with both plans used up |
+| 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December | | The exercise with both plans used up |
 | 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside | I give the watcher's address to the server | An alert starts a request that finds the cause |
 | 5. Updates | A secret for each kind of worker | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
@@ -62,7 +62,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | Where | What it is |
 | --- | --- |
 | #228, draft | The switch that lets a judge's yes land pages and documents. Not before the trial has ended, I was told, and Den is without open work |
-| #232, draft | Whoever has no name is refused at the entrance for people. Not before my name was seen on the page to stop Denden |
+| #232, draft | Whoever has no name is refused at the entrance for people. My name was seen on the page to stop Denden, so it goes to review |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | `claude/project-thread-dvjfaz` | The planner, for row 6. Written before #148, compiles, five of its tests failed, no review |

@@ -23,22 +23,6 @@ import (
 // two seconds, and a history only grows.
 const tableRows = 200
 
-// tab is a page that every page links to.
-type tab struct{ Name, Path, Title string }
-
-var tabs = []tab{
-	{"overview", "/overview", "Overview"},
-	{"for-you", "/for-you", "For you"},
-	{"world", "/world", "World"},
-	{"changes", "/changes", "Changes"},
-	{"tasks", "/tasks", "Tasks"},
-	{"execution", "/execution", "Execution"},
-	{"knowledge", "/knowledge", "Knowledge"},
-	{"views", "/views", "Views"},
-	{"stop", "/stop", "Stop"},
-	{"trouble", "/trouble", "Trouble"},
-}
-
 // countPatience is how long each of the two counts of what is stored may take. A
 // page that is open gives up on its next reading after five seconds. The counts
 // are taken one after the other, so both can take two, which leaves three for the

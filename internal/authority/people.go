@@ -23,13 +23,24 @@ const (
 
 type personKey struct{}
 
+// person is who came in by the entrance for people.
+type person struct {
+	name string
+	// acts says that they may do what is for people.
+	acts bool
+}
+
 // Entrance marks what comes in by the entrance for people. No worker reaches it, which is
-// for whoever opens it to see to.
-func Entrance(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := cmp.Or(clean(r.Header.Get(login)), Nameless)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), personKey{}, name)))
-	})
+// for whoever opens it to see to. If names are needed, whoever has none can only do what is
+// for everyone. They are not needed where no proxy gives them, such as in development.
+func Entrance(needsName bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			name := clean(r.Header.Get(login))
+			who := person{name: cmp.Or(name, Nameless), acts: name != "" || !needsName}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), personKey{}, who)))
+		})
+	}
 }
 
 // clean leaves of a text what the database can hold.
@@ -41,10 +52,11 @@ func clean(text string) string {
 	return strings.TrimSpace(text)
 }
 
-// Person returns who sent a request, if it came in by the entrance for people.
-func Person(ctx context.Context) (string, bool) {
-	name, ok := ctx.Value(personKey{}).(string)
-	return name, ok
+// Person returns who sent a request, and whether they may do what is for people. The name
+// is empty if the request did not come in by the entrance for people.
+func Person(ctx context.Context) (name string, acts bool) {
+	who, _ := ctx.Value(personKey{}).(person)
+	return who.name, who.acts
 }
 
 // People lets only a person send a form, and records it once it was taken. Reading a page
@@ -57,7 +69,11 @@ func People(next http.Handler, field string, record Recorder) http.Handler {
 		}
 		who, ok := Person(r.Context())
 		if !ok {
-			http.Error(w, "Only a person may do this, on Den's own page. This address is for its workers.", http.StatusForbidden)
+			refusal := "Only a person may do this, on Den's own page. This address is for its workers."
+			if who != "" {
+				refusal = "Den does not know who you are. Open it at its address in the private network, from a device where you are signed in."
+			}
+			http.Error(w, refusal, http.StatusForbidden)
 			return
 		}
 		taken := &httpserver.StatusRecorder{ResponseWriter: w, Status: http.StatusOK}

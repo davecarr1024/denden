@@ -77,17 +77,21 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
 		method, login, field string
+		named                bool
 		answer, status       int
 		want                 []string
 	}{
-		"a person":                  {http.MethodPost, "ann", "id", 303, 303, []string{"ann /form 7"}},
-		"a form about nothing":      {http.MethodPost, "ann", "", 0, 200, []string{"ann /form "}},
-		"a form that was refused":   {http.MethodPost, "ann", "id", 409, 409, nil},
-		"nobody":                    {http.MethodPost, "", "id", 303, 303, []string{authority.Nameless + " /form 7"}},
-		"what is no name":           {http.MethodPost, "\xff ", "id", 303, 303, []string{authority.Nameless + " /form 7"}},
-		"a long name":               {http.MethodPost, strings.Repeat("é", 300), "id", 303, 303, []string{strings.Repeat("é", 100) + " /form 7"}},
-		"nobody who only reads":     {http.MethodGet, "", "id", 0, 200, nil},
-		"nobody who asks if it can": {http.MethodHead, "", "id", 0, 200, nil},
+		"a person":                               {http.MethodPost, "ann", "id", false, 303, 303, []string{"ann /form 7"}},
+		"a form about nothing":                   {http.MethodPost, "ann", "", false, 0, 200, []string{"ann /form "}},
+		"a form that was refused":                {http.MethodPost, "ann", "id", false, 409, 409, nil},
+		"nobody":                                 {http.MethodPost, "", "id", false, 303, 303, []string{authority.Nameless + " /form 7"}},
+		"what is no name":                        {http.MethodPost, "\xff ", "id", false, 303, 303, []string{authority.Nameless + " /form 7"}},
+		"a long name":                            {http.MethodPost, strings.Repeat("é", 300), "id", false, 303, 303, []string{strings.Repeat("é", 100) + " /form 7"}},
+		"nobody where names are needed":          {http.MethodPost, "", "id", true, 0, 403, nil},
+		"a name where one is needed":             {http.MethodPost, "ann", "id", true, 303, 303, []string{"ann /form 7"}},
+		"who only reads, where names are needed": {http.MethodGet, "", "id", true, 0, 200, nil},
+		"nobody who only reads":                  {http.MethodGet, "", "id", false, 0, 200, nil},
+		"nobody who asks if it can":              {http.MethodHead, "", "id", false, 0, 200, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -103,7 +107,7 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 			request.Header.Set("Tailscale-User-Login", test.login)
 			response := httptest.NewRecorder()
 
-			authority.Entrance(authority.People(form, test.field, record)).ServeHTTP(response, request)
+			authority.Entrance(test.named)(authority.People(form, test.field, record)).ServeHTTP(response, request)
 
 			if response.Code != test.status || !slices.Equal(acts, test.want) {
 				t.Errorf("status %d and %q, want %d and %q", response.Code, acts, test.status, test.want)
@@ -128,7 +132,7 @@ func TestAWorkerCannotNameItselfAsAPerson(t *testing.T) {
 
 func TestTheCommandLineSaysWhoRunsIt(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(authority.Entrance(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(authority.Entrance(true)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name, _ := authority.Person(r.Context())
 		_, _ = io.WriteString(w, name)
 	})))

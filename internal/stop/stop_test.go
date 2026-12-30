@@ -47,7 +47,7 @@ func (d *den) set(stopped bool, by string) error {
 func serve(t *testing.T, d *den, keys ...[]byte) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(true)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -111,13 +111,13 @@ func TestTheOwnerStopsAndStartsFromThePage(t *testing.T) {
 
 	status, body = send(t, http.MethodPost, at+stop.Path, "to=stop", "same-origin")
 	expect(t, status, body, http.StatusOK, "Denden is stopped", `value="start"`, stop.Statement(d.now),
-		"Stopped by "+authority.Nameless+", 2026-12-30 14:00 UTC", "<code>den start</code>")
+		"Stopped by "+authority.Nameless+", <time datetime=\"2026-12-30T14:00:00Z\">2026-12-30T14:00:00Z</time>", "<code>den start</code>")
 	if stopped, err := ask(t.Context()); err != nil || !stopped {
 		t.Errorf("asked, it says %v, %v", stopped, err)
 	}
 
 	start := signed(key.Sign(stop.Statement(d.now)))
-	status, body = send(t, http.MethodPost, at+stop.Path, start, "same-origin")
+	status, body = send(t, http.MethodPost, at+stop.Path, start, "same-origin", "ann@example.com")
 	expect(t, status, body, http.StatusOK, "Denden is working", "Started by the owner, with a passkey")
 	if stopped, err := ask(t.Context()); err != nil || stopped {
 		t.Errorf("asked, it says %v, %v", stopped, err)
@@ -125,7 +125,7 @@ func TestTheOwnerStopsAndStartsFromThePage(t *testing.T) {
 
 	// The same start does not undo a later stop.
 	send(t, http.MethodPost, at+stop.Path, "to=stop", "same-origin")
-	status, body = send(t, http.MethodPost, at+stop.Path, start, "same-origin")
+	status, body = send(t, http.MethodPost, at+stop.Path, start, "same-origin", "ann@example.com")
 	expect(t, status, body, http.StatusForbidden, "Only the owner's passkey")
 	if !d.now.Stopped {
 		t.Error("an old start undid a later stop")
@@ -165,9 +165,28 @@ func TestOnlyTheOwnerStarts(t *testing.T) {
 	}
 }
 
+func TestAStartNeedsAPersonBesideThePasskey(t *testing.T) {
+	t.Parallel()
+	key, logs := passkeytest.New(t), &servertest.Logs{}
+	d := &den{now: scheduler.Stopping{Stopped: true, Number: 7}}
+	workers := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger()))
+	t.Cleanup(workers.Close)
+	start := signed(key.Sign(stop.Statement(d.now)))
+	for name, test := range map[string]struct{ at, login string }{
+		"no name at the entrance":        {serve(t, d, key.Public()), ""},
+		"a name at the workers' address": {workers.URL, "ann@example.com"},
+	} {
+		status, body := send(t, http.MethodPost, test.at+stop.Path, start, "same-origin", test.login)
+		expect(t, status, body, http.StatusForbidden, "Den does not know who you are")
+		if !d.now.Stopped {
+			t.Fatalf("%s started it", name)
+		}
+	}
+}
+
 func TestAStopIsRecordedWithTheNameOfWhoPressedIt(t *testing.T) {
 	t.Parallel()
-	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "": authority.Nameless} {
+	for name, want := range map[string]string{"ann@example.com": "ann@example.com", "ann\u202e": "ann[U&#43;202E]", "": authority.Nameless} {
 		d := &den{}
 		status, body := send(t, http.MethodPost, serve(t, d)+stop.Path, "to=stop", "same-origin", name)
 		expect(t, status, body, http.StatusOK, "Denden is stopped", "Stopped by "+want, "Den knows you as "+want)
@@ -197,7 +216,7 @@ func TestAStartThatComesTooLateSaysSo(t *testing.T) {
 	t.Parallel()
 	key, d := passkeytest.New(t), &moving{den{now: scheduler.Stopping{Stopped: true}}}
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger()))
+	server := httptest.NewServer(authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger())))
 	t.Cleanup(server.Close)
 
 	status, body := send(t, http.MethodPost, server.URL+stop.Path, signed(key.Sign(stop.Statement(d.now))), "same-origin")
@@ -235,7 +254,7 @@ func TestWhatCannotBeReadOrStoredIsNotClaimed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			status, body := send(t, test.method, serve(t, &test.den)+test.path, test.form, "same-origin")
+			status, body := send(t, test.method, serve(t, &test.den)+test.path, test.form, "same-origin", "ann@example.com")
 			expect(t, status, body, http.StatusServiceUnavailable, "cannot do this now")
 		})
 	}

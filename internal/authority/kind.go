@@ -65,16 +65,28 @@ var byLease = map[string]bool{
 	taskv1connect.TaskServiceReportUsageProcedure: true,
 }
 
-// refuse says why the worker who shows this may not make a call, or returns nil.
-func (w Workers) refuse(ctx context.Context, shown string, call string, request any) error {
-	// All are compared, and by sums of equal length, so that the time it takes tells nothing.
-	is := func(secret string) bool {
-		got, want := sha256.Sum256([]byte(shown)), sha256.Sum256([]byte(value(secret)))
-		return subtle.ConstantTimeCompare(got[:], want[:]) == 1
+// guard is Workers with the sums of what they show.
+type guard struct {
+	Workers
+	all   [sha256.Size]byte
+	kinds [][sha256.Size]byte
+}
+
+func (w Workers) guard() guard {
+	g := guard{Workers: w, all: sha256.Sum256([]byte(value(w.Secret)))}
+	for _, kind := range w.Kinds {
+		g.kinds = append(g.kinds, sha256.Sum256([]byte(value(SecretOf(kind.Name, w.Secret)))))
 	}
-	all, found := is(w.Secret), -1
-	for i, kind := range w.Kinds {
-		if is(SecretOf(kind.Name, w.Secret)) {
+	return g
+}
+
+// refuse says why the worker who shows this may not make a call, or returns nil.
+func (w guard) refuse(ctx context.Context, shown string, call string, request any) error {
+	// All are compared, and by sums of equal length, so that the time it takes tells nothing.
+	got := sha256.Sum256([]byte(shown))
+	all, found := subtle.ConstantTimeCompare(got[:], w.all[:]) == 1, -1
+	for i := range w.kinds {
+		if subtle.ConstantTimeCompare(got[:], w.kinds[i][:]) == 1 {
 			found = i
 		}
 	}
@@ -85,10 +97,10 @@ func (w Workers) refuse(ctx context.Context, shown string, call string, request 
 		return errNoWorker
 	}
 	kind := w.Kinds[found]
-	if claim, ok := request.(*taskv1.ClaimRequest); ok {
+	if claim, ok := request.(*taskv1.ClaimRequest); ok && call == taskv1connect.TaskServiceClaimProcedure {
 		return w.refuseOffers(kind, slices.Concat(claim.Offers, claim.Registrations))
 	}
-	if submit, ok := request.(*taskv1.SubmitRequest); ok && submit.Owner != nil {
+	if submit, ok := request.(*taskv1.SubmitRequest); ok && call == taskv1connect.TaskServiceSubmitProcedure && submit.Owner != nil {
 		return w.refuseAttempt(ctx, kind, submit.Owner, submit.Contract)
 	}
 	if about, ok := request.(interface{ GetLease() *taskv1.Lease }); ok && byLease[call] {
