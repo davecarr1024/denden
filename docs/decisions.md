@@ -114,6 +114,7 @@ UTC. How it works is in the document that it links to.
 | The world has no buttons for moving or zooming, except one link in words that leads back to the whole. | 2026-12-30 |
 | Zooming in the world shows more, and not only larger. It begins with the names of single steps, which are seen only from nearby. | 2026-12-30 |
 | The world is a place: one learns its geography and recognizes who lives there. Its cream-colored, quiet look is part of what Denden is. | 2026-12-30 |
+| A cell of the world represents the [whole request](world.md#what-a-cell-shows): where it came from, what happened and how it went on, what sources and knowledge were pulled in, and what the result was. Things outside Denden, such as a pull request, have shapes of their own in it, joined to its tasks, that lead to the real thing. | 2026-12-30 |
 | In the world, what waits for me and what is in trouble matter most and stand out by themselves. | 2026-12-30 |
 | In the world nothing jumps, and things push each other to make room. A new part pushes its neighbors, they push the border of their cell, and the cell pushes the cells beside it. When something ends, the others settle back. That shows how the system works together and changes. Readable titles over the cells, and a click for more, stay. | 2026-12-30 |
 | The world is moved like a game, by intuition: it arranges itself, two fingers zoom, and a tap goes to a part. With a mouse, dragging moves it and the wheel zooms. It has no buttons for that, and its layout does not need the zoom. | 2026-12-30 |

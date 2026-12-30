@@ -37,6 +37,22 @@ always shows everything that goes on at once, on a phone too, and gives up words
 
 ## What A Cell Shows
 
+**The measure: a cell represents the whole request.** Somebody who has seen nothing else can tell its story
+from the cell alone:
+
+| Part of the story | What tells it, once somebody looks closer |
+| --- | --- |
+| Where it came from | Its own words, and whether they came from the box or a comment on GitHub |
+| What happened, and how it went on | Its tasks and rounds in their order, with the tries that failed or were given up and why, and what the owner was asked and answered |
+| What was pulled in | The knowledge, files and other sources that its tasks were given |
+| What came out | What it made, such as a pull request, a check or a commit on `main`, or else in one sentence why it ended without that |
+
+Something outside Denden has a shape of its own, unlike that of a task, joined to the tasks that used or made
+it. From afar the story folds away, and the title and the state are left. All of it comes from what is
+recorded. What is not recorded is said to be unknown, and is never guessed.
+
+At any distance, a cell shows its state:
+
 | State | How it looks |
 | --- | --- |
 | Waits for the owner | A color and a sign of its own, for as long as it waits |
