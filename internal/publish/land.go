@@ -54,6 +54,10 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	if !proto.Equal(in.GetPullRequest().GetHead(), p.head(made)) {
 		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the pull request is not for this patch's head")
 	}
+	made.policy, err = p.policy(ctx, made, in.Patch)
+	if err != nil {
+		return result, err
+	}
 	landed := &changev1.Landing{Commit: made.id}
 	main, _, err := p.Hub.Branch(ctx, mainBranch)
 	if err != nil {
@@ -225,14 +229,13 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	if project.Composition(p.Hub.Repository) != nil && !first.passed {
 		reasons = append(reasons, "no passing assessment of the pinned project invariant for this commit")
 	}
-	diverse := first.provider != second.provider
-	if !diverse && second.standsFor != "" {
-		assessed, _, assessErr := p.assessed(ctx, made, in.GetPatch())
-		err = errors.Join(err, assessErr)
-		diverse = assessed.GetOrdinary()
+	providers := slices.DeleteFunc([]string{first.provider, second.provider}, func(name string) bool { return name == "" })
+	needs, judgments, by := made.policy.Reviews, len(providers), len(slices.Compact(providers))
+	if ordinary, _ := assessed(made.policy); judgments == 2 && by == 1 && second.standsFor != "" && ordinary.Ordinary {
+		by = 2 // It stands in for the other provider.
 	}
-	if first.provider == "" || second.provider == "" || !diverse {
-		reasons = append(reasons, "no reviews of this commit by two providers are recorded for the work that asks")
+	if judgments < needs.Judgments || by < needs.Providers {
+		reasons = append(reasons, fmt.Sprintf("it needs %d reviews by %d providers, and the work that asks has %d by %d", needs.Judgments, needs.Providers, judgments, by))
 	}
 	if slices.ContainsFunc(append(first.findings, second.findings...), func(f *reviewv1.Finding) bool {
 		return f.Rank <= reviewv1.Rank_RANK_BLOCKING // The most serious rank is the lowest number.
@@ -331,14 +334,15 @@ func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.Assess
 		return result, err
 	}
 	defer func() { err = errors.Join(err, made.files.Close()) }()
-	assessed, byModel, err := p.assessed(ctx, made, in.Patch)
+	policy, err := p.policy(ctx, made, in.Patch)
+	said, byModel := assessed(policy)
 	if err == nil && byModel {
-		assessed.Writers, err = p.writers(ctx, t, in.Patch)
+		said.Writers, err = p.writers(ctx, t, in.Patch)
 	}
 	if err != nil {
 		return result, err
 	}
-	return work.Return(assessed)
+	return work.Return(said)
 }
 
 // writers returns the tasks that wrote a change, if one provider wrote all of it, so that
@@ -367,17 +371,25 @@ func (p Publisher) writers(ctx context.Context, t *work.Task, patch *changev1.Pa
 	return slices.Compact(ids), err
 }
 
-func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (assessed *changev1.Assessment, byModel bool, err error) {
-	_, needs, reasons, err := p.standards(ctx, made, patch)
-	settled, highest := err == nil && len(reasons) == 0, approval.Rule
-	for _, need := range needs {
+// assessed says whether a change is ordinary, and whether it is for a model to approve.
+func assessed(policy approval.Resolved) (assessed *changev1.Assessment, byModel bool) {
+	reasons, highest := []string{}, approval.Rule
+	for _, problem := range policy.Problems {
+		reasons = append(reasons, problem.String())
+	}
+	for _, need := range policy.Needs {
 		highest = max(highest, need.Step)
 		if need.Step > approval.Rule {
-			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
+			reasons = append(reasons, asks(need))
 		}
 	}
-	byModel = settled && (highest == approval.Model || highest == approval.StrongerModel)
-	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, byModel, err
+	byModel = len(policy.Problems) == 0 && (highest == approval.Model || highest == approval.StrongerModel)
+	return &changev1.Assessment{Ordinary: len(reasons) == 0, Reasons: reasons}, byModel
+}
+
+// asks says who has to approve what, and by which rule.
+func asks(need approval.Need) string {
+	return who(need.Step) + " has to approve it: " + need.Why + " (" + need.Source + ")"
 }
 
 func ordinaryOrNot(_ *changev1.AssessChangeRequest, out *changev1.Assessment) error {
@@ -472,47 +484,28 @@ func provider(task *taskv1.Task) (name string) {
 	return name
 }
 
-// standards reads who has to approve the change, where it began, so that no change brings
-// its own. The reasons are those that no approval removes.
-func (p Publisher) standards(ctx context.Context, made commit, patch *changev1.Patch) (standards approval.Standards, needs []approval.Need, reasons []string, err error) {
+// policy reads what the project asks of the change. It takes the rules from where the change
+// began, so that no change brings its own.
+func (p Publisher) policy(ctx context.Context, made commit, patch *changev1.Patch) (approval.Resolved, error) {
 	text, found, err := made.files.File(ctx, made.source.Base, approval.File, 64<<10)
 	if err != nil {
-		return standards, nil, nil, err
+		return approval.Resolved{}, err
 	}
-	standards, valid := approval.Parse(text)
-	needs = takesAway(made.changes, patch.GetDiff())
-	switch {
-	case !found:
-		return standards, needs, []string{"the project has no " + approval.File}, nil
-	case !valid:
-		return standards, needs, []string{approval.File + " is not a valid setting"}, nil
-	case standards.Landing.By != "denden":
-		reasons = append(reasons, "the project has a person land every change")
-	}
+	change := approval.Change{Found: takesAway(made.changes, patch.GetDiff())}
 	for _, c := range made.changes {
-		need := standards.ForFile(c.Path)
-		needs = append(needs, approval.Need{Step: need.Step, Why: c.Path + ": " + need.Why})
+		change.Files = append(change.Files, c.Path)
 	}
-	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
-	if forOwner && len(standards.Owner.Keys) > 0 {
-		for _, c := range made.changes {
-			if !standards.Signable(c.Path) {
-				reasons = append(reasons, "no signed yes may cover "+c.Path)
-			}
-		}
-	}
-	return standards, needs, reasons, nil
+	return approval.Resolve(text, found, change), nil
 }
 
 // unapproved finds what nobody has approved who may.
 func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in *changev1.LandChangeRequest) (reasons []string, err error) {
-	standards, needs, reasons, err := p.standards(ctx, made, in.GetPatch())
-	if err != nil {
-		return nil, err
+	for _, problem := range made.policy.Problems {
+		reasons = append(reasons, problem.String())
 	}
 	approved := approval.Rule
 	if in.Approved != "" {
-		refusal, err := p.disapproved(ctx, t, ownerOf(standards), permits(needs), in)
+		refusal, err := p.disapproved(ctx, t, ownerOf(made.policy.Standards), permits(made.policy.Needs), in)
 		switch {
 		case err != nil:
 			return nil, err
@@ -522,9 +515,9 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 			reasons = append(reasons, refusal)
 		}
 	}
-	for _, need := range needs {
+	for _, need := range made.policy.Needs {
 		if need.Step > approved {
-			reasons = append(reasons, who(need.Step)+" has to approve it: "+need.Why)
+			reasons = append(reasons, asks(need))
 		}
 	}
 	return reasons, nil
@@ -538,7 +531,7 @@ const maxLines = 400
 // takes away a file or a test. A test may move to another file of its folder.
 func takesAway(changes []workspace.Changed, diff string) (found []approval.Need) {
 	add := func(format string, args ...any) {
-		found = append(found, approval.Need{Step: approval.Model, Why: fmt.Sprintf(format, args...)})
+		found = append(found, approval.Need{Step: approval.Model, Why: fmt.Sprintf(format, args...), Source: approval.Floor})
 	}
 	added, removed := linesIn(diff)
 	if lines := added + removed; lines > maxLines {

@@ -75,20 +75,29 @@ type Policy struct {
 	// Files lists the files, and the folders with a slash at the end, whose change can
 	// have the effect.
 	Files []string `json:"files"`
+	// Reviews is what such a change needs if a rule may approve it, or nil for all.
+	Reviews *Reviews `json:"reviews"`
 }
+
+// denden is who lands, if it is not a person.
+const denden = "denden"
 
 // Parse reports whether the text holds standards. It does not say what is wrong,
 // because whatever it is would be repeated in a task.
 func Parse(text string) (s Standards, valid bool) {
 	// A name that is there twice is refused too, because the later value would win.
 	err := json.Unmarshal([]byte(text), &s, json.RejectUnknownMembers(true))
-	return s, err == nil && (s.Landing.By == "denden" || s.Landing.By == "person") &&
+	return s, err == nil && (s.Landing.By == denden || s.Landing.By == "person") &&
 		(len(s.Owner.Keys) == 0 || isOrigin(s.Owner.Origin)) &&
 		!slices.ContainsFunc(s.Owner.Keys, func(key []byte) bool { _, err := passkey.Key(key); return err != nil }) &&
 		!slices.ContainsFunc(s.Policies, func(p Policy) bool {
-			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0
+			return names[p.Step] == 0 || p.Effect == "" || len(p.Effect) > maxEffect || len(p.Files) == 0 ||
+				p.Reviews != nil && (outside(p.Reviews.Judgments) || outside(p.Reviews.Providers))
 		})
 }
+
+// outside reports whether nobody could review so often. Landing knows two reviews.
+func outside(count int) bool { return count < 1 || count > 2 }
 
 // origin is an address as a browser names it when a passkey is used: in small letters, and
 // without the usual port.
@@ -105,19 +114,23 @@ func Passkeys(text string) (origin string, keys [][]byte) {
 
 func isOrigin(text string) bool { return origin.MatchString(text) && !strings.HasSuffix(text, ":443") }
 
-// Need is a step that something needs, and why.
+// Floor is the source of what the code asks for, whatever the standards say.
+const Floor = "the floor in the code"
+
+// Need is a step that something needs, why, and the rule's source, which is File or Floor.
 type Need struct {
-	Step Step
-	Why  string
+	Step   Step
+	Why    string
+	Source string
 }
 
 // ForFile returns what a change to a file needs: the highest step of the floor and of the
 // policies that name it. A file that no policy names could have any effect.
 func (s Standards) ForFile(name string) Need {
-	need, named := Need{Rule, ""}, false
+	need, named := Need{Rule, "", File}, false
 	for _, p := range floor {
-		if lists(p.files, name) && p.Step > need.Step {
-			need = p.Need
+		if lists(p.files, name) && p.step > need.Step {
+			need = Need{p.step, p.why, Floor}
 		}
 	}
 	for _, p := range s.Policies {
@@ -126,17 +139,14 @@ func (s Standards) ForFile(name string) Need {
 		}
 		named = true
 		if step := names[p.Step]; step > need.Step {
-			need = Need{step, p.Effect}
+			need = Need{step, p.Effect, File}
 		}
 	}
 	if !named && need.Step < Person {
-		return Need{Person, "no policy names it"}
+		return Need{Person, "no policy names it", File}
 	}
 	return need
 }
-
-// Signable reports whether a signed yes may cover a change to a file.
-func (s Standards) Signable(name string) bool { return lists(s.Owner.Files, name) }
 
 func lists(files []string, name string) bool {
 	return slices.ContainsFunc(files, func(listed string) bool {
@@ -146,23 +156,24 @@ func lists(files []string, name string) bool {
 
 // floor is what the standards cannot lower. A line too many in them opens none of it.
 var floor = []struct {
-	Need
+	step  Step
+	why   string
 	files []string
 }{
-	{Need{Owner, "it says who has to approve what"}, []string{".denden/", "internal/approval/"}},
-	{Need{Owner, "it holds what the owner has decided"}, []string{"docs/decisions.md"}},
-	{Need{Person, "it holds the rules of approval, or what enforces them"}, append(workspace.Guarded(),
+	{Owner, "it says who has to approve what", []string{".denden/", "internal/approval/"}},
+	{Owner, "it holds what the owner has decided", []string{"docs/decisions.md"}},
+	{Person, "it holds the rules of approval, or what enforces them", append(workspace.Guarded(),
 		".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/",
 		"internal/app/", "internal/cli/", "internal/contract/", "internal/decision/",
 		"internal/project/", "internal/propose/", "internal/review/",
 	)},
-	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
+	{Person, "it holds logins, secrets, or what confines a program", []string{
 		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",
 	}},
-	{Need{Person, "it holds a limit on spending"}, []string{
+	{Person, "it holds a limit on spending", []string{
 		"internal/claude/", "internal/codex/", "internal/model/", "internal/plans/", "internal/postgres/", "internal/scheduler/", "internal/task/", "internal/work/",
 	}},
-	{Need{StrongerModel, "a mistake in it could pass unseen, or last"}, []string{
+	{StrongerModel, "a mistake in it could pass unseen, or last", []string{
 		"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md",
 		"internal/knowledge/", "internal/pages/decisions.go", "internal/pages/decisions.html", "internal/pages/pages.html", "internal/pages/static/", "internal/testkit/", "internal/value/",
 	}},
