@@ -5,6 +5,7 @@ package denden.change.v1;
 import "denden/contract/v1/contract.proto";
 import "denden/decision/v1/approve.proto";
 import "denden/review/v1/review.proto";
+import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
 
@@ -193,6 +194,61 @@ service ChangeService {
       ]
     };
   }
+  // RecordHelp says who helped with the pull requests that landed with the next
+  // commits of main, at most 50 of them, from the oldest. The first time, it only
+  // notes where main is.
+  rpc RecordHelp(RecordHelpRequest) returns (RecordHelpResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+}
+
+message RecordHelpRequest {}
+
+// RecordHelpResponse is what one look recorded, and where the next one goes on.
+message RecordHelpResponse {
+  // Every commit of main up to this one is covered.
+  string since = 1;
+  // If there were too many commits for one look, the commit that they lead to,
+  // and how many pages of them are covered. Otherwise empty and zero.
+  string until = 2;
+  int32 pages = 3;
+  repeated LandedPull records = 4;
+}
+
+// LandedPull says who helped with one pull request. It holds no text of a
+// request, comment, title or commit.
+message LandedPull {
+  int32 number = 1;
+  // Its commit on main.
+  string commit = 2;
+  google.protobuf.Timestamp landed_at = 3;
+  repeated Help helps = 4;
+  // The names of the tasks that Denden made for it.
+  repeated string tasks = 5;
+}
+
+// Help is one way in which somebody helped.
+message Help {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    KIND_WORDED = 1;
+    KIND_WROTE = 2;
+    KIND_LANDED = 3;
+    KIND_ANSWERED = 4;
+  }
+  enum Actor {
+    ACTOR_UNSPECIFIED = 0;
+    ACTOR_DENDEN = 1;
+    ACTOR_AGENT = 2;
+    ACTOR_PERSON = 3;
+    // Nothing that can be read says who.
+    ACTOR_UNKNOWN = 4;
+  }
+  Kind kind = 1;
+  Actor actor = 2;
 }
 
 // ChangeRequest is what a person asks for.
