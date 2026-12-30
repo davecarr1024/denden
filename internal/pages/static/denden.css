@@ -7,10 +7,17 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0 auto; max-width: 72rem; padding: 0 1.25rem 4rem; background: var(--paper); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: 1rem 0; border-bottom: 1px solid var(--edge); }
+/* The tabs and the box of a request stay in view. It takes its room in the page,
+   so that what grows in it moves the rest down and does not lie on it. */
+header { position: sticky; top: 0; z-index: 10; background: var(--paper); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .75rem 0; border-bottom: 1px solid var(--edge); }
+/* What is jumped to stands below the header. Padding on the page's scrolling would
+   instead make it move while the box in the header is written in. */
+#list, #questions { scroll-margin-top: 10rem; }
 header p { margin: 0; color: var(--quiet); }
 header #read { margin-left: auto; font-size: .875rem; }
 header #old { color: var(--bad); font-weight: 700; }
+/* Empty, it takes no room, and is still there to be heard when it says something. */
+header #old:empty { position: absolute; }
 .name { display: inline-flex; align-items: center; gap: .55rem; font-size: 1.4rem; font-weight: 750; letter-spacing: -.04em; text-decoration: none; }
 .name svg { color: #b43922; }
 .name strong { padding-left: .7rem; border-left: 1px solid var(--edge); font-size: 1rem; letter-spacing: 0; color: var(--quiet); }
@@ -111,6 +118,27 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 @media (max-width: 40rem) {
   .stages { flex-direction: column; gap: 1.6rem; }
   .stages li + li::before { content: "↓"; top: -1.6rem; left: 1rem; }
+}
+
+/* The box of a request is one line at rest, and grows with what is written, up to
+   a few lines. */
+#request { flex-basis: 100%; min-width: 0; max-width: 42rem; }
+#request .write { margin: 0; }
+#request textarea { resize: none; field-sizing: content; min-height: 2.8rem; max-height: 7.5rem; }
+#request .why { margin: .25rem 0 0; font-size: .8rem; }
+#request:not(:focus-within):has(textarea:placeholder-shown) .why { display: none; }
+/* A browser that cannot size a box by its text gives it a few lines while it is in use. */
+@supports not (field-sizing: content) {
+  #request textarea { height: 2.8rem; }
+  #request textarea:not(:placeholder-shown) { height: 6rem; }
+}
+/* On a phone the tabs are one line, which scrolls sideways. */
+@media (max-width: 40rem) {
+  header { gap: .35rem .75rem; padding: .4rem 0; }
+  .name { font-size: 1.15rem; }
+  .name svg { width: 28px; height: 28px; }
+  header nav { order: 1; flex-basis: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  header #old, #request { order: 2; }
 }
 
 /* How the goal stands is read on a phone, above the list of changes. */
