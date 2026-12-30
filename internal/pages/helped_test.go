@@ -19,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/project"
 )
@@ -218,6 +219,30 @@ func TestEachVersionOfTheRecordIsReadOnce(t *testing.T) {
 	shows(t, read(), "2 of 2 (100%)")
 	if !slices.Equal(knowledge.read, []int32{2, 1, 3}) {
 		t.Errorf("the versions read are %v, want each once", knowledge.read)
+	}
+}
+
+func TestAReaderWhoComesFirstLeavesTheRecordAlone(t *testing.T) {
+	t.Parallel()
+	knowledge := &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, daysAgo(1), "wish-a"), alone(2, daysAgo(1), "wish-b"))}}
+	api := around(changing{tree: []*taskv1.Task{}})
+	api.Knowledge = authority.ReadKnowledge{KnowledgeServiceClient: knowledge}
+	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
+	read := func(login string) string {
+		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/changes", http.NoBody), httptest.NewRecorder()
+		request.Header.Set("Tailscale-User-Login", login)
+		handler.ServeHTTP(answer, request)
+		return answer.Body.String()
+	}
+	const refusal = "Only who may act here sees the record of who helped."
+	shows(t, read("eve"), refusal)
+	if len(knowledge.read) > 0 {
+		t.Errorf("a reader has the versions %v read", knowledge.read)
+	}
+	// Two requests and not one, so their names were not hidden when they were read.
+	shows(t, read("ann"), "2 of 2 (100%)", "requests that a person worded: 2.")
+	if body := read("eve"); !strings.Contains(body, refusal) || strings.Contains(body, "2 of 2") {
+		t.Errorf("a reader sees what was kept:\n%s", body)
 	}
 }
 

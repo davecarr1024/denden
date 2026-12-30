@@ -19,6 +19,9 @@
 denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{template "tabs" .Name}}
 <p id="read">{{with .ReadAt}}as of {{template "time" .}}{{end}}</p>
+{{if .Overdue}}<p role="status"><strong>Den has taken nothing for longer than an update should.</strong> It becomes writable again at the next deployment pass, or with <code>scripts/den.sh thaw</code> on Den's machine.</p>
+{{else if .Updating}}<p role="status"><strong>Den is updating.</strong> You can read. What you send now comes back to you, except Stop.</p>
+{{end}}
 <p id="old" role="status">Not live: this page is not being refreshed.</p>
 {{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>

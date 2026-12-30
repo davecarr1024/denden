@@ -83,6 +83,8 @@ UTC. How it works is in the document that it links to.
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
 | While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
+| In a first review Claude looks for simplifications and Codex for defects, so that Codex's weekly limit lasts. Codex takes both only while Claude's plan is used up. | 2026-12-30 |
+| Until 5 January 2027 the pace of Codex's weekly limit comes before a second provider's reading in what sessions land. A second Claude may read the ordinary parts of a batch, and Codex reads what is hard to undo: security, money, the rules for landing, contracts and upgrades. Denden's own rules for landing stay as they are. | 2026-12-30 |
 | What an approval needs depends on what users could notice, measured by service levels if possible. | 2026-12-29 |
 | The standards for approvals are settings with sensible defaults. They include policies for changes that affect production, and for spending. | 2026-12-28 |
 | Changes are approved without me if they are obvious, by a stronger model if that makes sense, and by me if needed. Every decision can take that path. | 2026-12-28 |
@@ -106,6 +108,10 @@ UTC. How it works is in the document that it links to.
 | From a cell of the world I can see what a piece of information or a result really is. I can also hold its work, let it go on, stop it, or write to it, for that cell alone. What I write is recorded, appears in the cell, and changes what comes next. Denden proposes how. | 2026-12-30 |
 | A world that lost Den never looks like one that is quiet. When nothing runs, a sentence says why. Both come before the other changes to its look. | 2026-12-30 |
 | I can lock the view of the world on one thing for as long as I like. What I inspect stays in place, and the rest gives way around it. | 2026-12-30 |
+| At rest, the world shows everything that goes on at once, also on a phone. If there is much of it, everything gets smaller and loses words before anything is cut off. | 2026-12-30 |
+| The world has to work by intuition, without care about what a finger is moving. On a phone the page of the world does not scroll, and the map gets the screen. | 2026-12-30 |
+| On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are. | 2026-12-30 |
+| The world has no buttons for moving or zooming, except one link in words that leads back to the whole. | 2026-12-30 |
 | Zooming in the world shows more, and not only larger. It begins with the names of single steps, which are seen only from nearby. | 2026-12-30 |
 | The world is a place: one learns its geography and recognizes who lives there. Its cream-colored, quiet look is part of what Denden is. | 2026-12-30 |
 | In the world, what waits for me and what is in trouble matter most and stand out by themselves. | 2026-12-30 |

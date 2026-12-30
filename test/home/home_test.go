@@ -443,7 +443,32 @@ PATH="${PATH#*:}" exec docker "$@"
 `)
 		h.refused("a private worker did not finish", "up", next)
 		h.expectVersion(first)
+		// A Stop pressed while the new version is tried holds, and the update gives up.
+		h.stub("docker", `case "$*" in *"-copy "*" migrate preflight"*)
+	curl -s --noproxy localhost -o /dev/null -H 'Sec-Fetch-Site: same-origin' -H 'Tailscale-User-Login: owner@example.com' -d to=stop "http://localhost:$DENDEN_HOME_PORT/stop" ;;
+esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+		h.refused("Den was used meanwhile", "up", next)
+		if _, state := servertest.Get(t, "http://localhost:"+h.port+"/stop/state"); state != "true" {
+			t.Errorf("a Stop during an update that failed did not hold: stopped = %q", state)
+		}
+		h.script("start-again")
+		h.expectVersion(first)
+		// A run that was cut off leaves the database held still, until thaw.
+		h.sql("ALTER DATABASE denden SET denden.frozen_at = '2000-01-01T00:00:00Z'")
+		h.sql("ALTER DATABASE denden SET default_transaction_read_only = on")
+		h.script("thaw")
+		if got := strings.TrimSpace(h.sql("SHOW default_transaction_read_only")); got != "off" {
+			t.Errorf("thaw left Den read-only: %q", got)
+		}
+		h.expectVersion(first)
 		h.stub("docker", `echo "$*" >>"$DENDEN_HOME_DIR/calls"
+case "$*" in *"-copy "*" migrate preflight"*)
+	page="$(curl -s --noproxy localhost -w ' %{http_code}' "http://localhost:$DENDEN_HOME_PORT/overview")"
+	case "$page" in *"Den is updating"*" 200") echo "200 read-only" >>"$DENDEN_HOME_DIR/during" ;;
+	*) echo "${page##* }" >>"$DENDEN_HOME_DIR/during" ;; esac ;;
+esac
 PATH="${PATH#*:}" exec docker "$@"
 `)
 		h.script("up", next)
@@ -454,9 +479,15 @@ PATH="${PATH#*:}" exec docker "$@"
 		}
 		// What the writer does was paid for, and it needs the server to finish.
 		stops := stopped(string(calls))
-		if len(stops) < 2 || !slices.Contains(stops[0], "writer") || !slices.Contains(stops[0], "reviewer") || slices.Contains(stops[0], "server") ||
-			!slices.Contains(slices.Concat(stops[1:]...), "server") {
-			t.Errorf("the private workers are not stopped first, and the rest after:\n%s", calls)
+		// The server goes on showing Den while the rest is stopped and it is tried
+		// on a copy, and goes only for the switch.
+		if len(stops) < 2 || !slices.Contains(stops[0], "writer") || !slices.Contains(stops[0], "reviewer") ||
+			slices.Contains(slices.Concat(stops...), "server") {
+			t.Errorf("the private workers are not stopped first, or the server is stopped:\n%s", calls)
+		}
+		during, err := os.ReadFile(filepath.Join(h.dir, "home", "during"))
+		if err != nil || !strings.Contains(string(during), "200 read-only") {
+			t.Errorf("Den was not read while it was tried on a copy: %q, %v", during, err)
 		}
 		h.expectVersion(next)
 		h.sql("SELECT * FROM more")
@@ -767,7 +798,7 @@ func (h *home) failAtHome(old string) {
 	next := commit(h.t, h.source)
 
 	h.stub("docker", `case "$*" in *" rm --stop "*)
-	/usr/bin/env PATH="${PATH#*:}" docker exec "$DENDEN_HOME_PROJECT-postgres-1" psql --username denden --command "INSERT INTO trees VALUES ('late')" ;;
+	/usr/bin/env PATH="${PATH#*:}" docker exec "$DENDEN_HOME_PROJECT-postgres-1" psql --username denden --command "BEGIN READ WRITE; INSERT INTO trees VALUES ('late'); COMMIT" ;;
 esac
 PATH="${PATH#*:}" exec docker "$@"
 `)

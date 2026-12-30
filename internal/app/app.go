@@ -84,9 +84,9 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxJudgment is the most that Claude's judgment of a change may cost, in millionths of
-	// a dollar. It is one answer without tools, and a patch may cost more.
-	maxJudgment        = 1_000_000
+	// maxShortAnswer caps a Claude draft or judgment, in millionths of a dollar.
+	// Both take one answer without tools; a patch may cost more.
+	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
 	requestTimeout = 10 * time.Second
@@ -234,7 +234,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name,
 		},
-		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers},
+		Routes: map[string][]string{
+			develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
+			propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+		},
 		StandIns:      []string{review.AvailableOpinion.Name},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
@@ -248,20 +251,27 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// saves, and workers ask often.
 	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
-	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(items, options))
-	server.Handle(viewv1connect.NewViewServiceHandler(views, options))
-	server.Handle(taskv1connect.NewTaskServiceHandler(tasks, options))
+	// Whoever may only read gets these without what somebody wrote, by a call or on a page.
+	shown := pages.API{Tasks: authority.ReadTasks{TaskServiceClient: tasks}, Knowledge: authority.ReadKnowledge{KnowledgeServiceClient: items}, Views: authority.ReadViews{ViewServiceClient: views}}
+	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
+	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
+	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
 	readings := plans.NewService(pool, log)
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
-	server.Handle("POST "+decision.Path, authority.People(decision.Handler(tasks, log), "id", acts.Record))
-	server.Handle("POST "+propose.WishPath, authority.People(propose.WishHandler(tasks, build.Commit(), log), "key", acts.Record))
+	// What people send while an update holds Den still comes back to them.
+	held := func(h http.Handler, subject string) http.Handler {
+		// Whoever may not act is refused before anything they sent is shown back.
+		return authority.People(unlessUpdating(tasks.Updating, h), subject, acts.Record)
+	}
+	server.Handle("POST "+decision.Path, held(decision.Handler(tasks, log), "id"))
+	server.Handle("POST "+propose.WishPath, held(propose.WishHandler(tasks, build.Commit(), log), "key"))
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
 	noticing.NoRequests = build.Commit() == build.Unknown
-	server.Handle("POST "+trouble.CardPath, authority.People(noticing.CardHandler(), "key", acts.Record))
+	server.Handle("POST "+trouble.CardPath, held(noticing.CardHandler(), "key"))
 	if cfg.Heartbeat != "" {
 		// Den runs without a signal all the same: the watcher then says that it hears none.
 		if signal, err := heartbeat.New(cfg.Heartbeat); err != nil {
@@ -273,7 +283,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
-		server.Handle(push.Path, authority.People(alerts.Handler(), "", acts.Record))
+		server.Handle(push.Path, held(alerts.Handler(), ""))
 		// A test alert changes nothing, so it is not recorded.
 		server.Handle(push.Path+"test", authority.People(alerts.Handler(), "", func(context.Context, authority.Act) {}))
 	}
@@ -281,7 +291,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
+	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
+	server.Handle("/", pages.Handler(shown, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
@@ -370,12 +381,15 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
+		drafts := model
+		drafts.Budget = min(model.Budget, maxShortAnswer)
 		// A judgment may need a stronger model than the writing, and is asked for seldom.
-		judges := model
-		judges.Model, judges.Budget = cfg.JudgeModel, min(cfg.ClaudeBudget, maxJudgment)
+		judges := drafts
+		judges.Model = cfg.JudgeModel
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
+			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -532,7 +546,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
 func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.Implementation, func(context.Context), error) {
-	var reviewer model.Model
+	var reviewer, drafter model.Model
 	var writes []work.Implementation
 	var plan string
 	// revision marks the versions of what asks a model, once the way in which
@@ -544,13 +558,15 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		claude := claudeCode(cfg)
 		claude.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		reviewer, plan = claude, cfg.ClaudeQuota
+		claude.Budget = min(claude.Budget, maxShortAnswer)
+		drafter = claude
 	case "codex":
 		asked := codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling,
 			Report: readings.of(codex.PlanName, cfg.CodexPlanCeiling), Turn: &sync.Mutex{}}
 		watch = func(ctx context.Context) {
 			asked.Watch(ctx, readingPause, func(err error) { log.WarnContext(ctx, "the plan's usage was not read", "error", err) })
 		}
-		reviewer = asked
+		reviewer, drafter = asked, asked
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
@@ -559,7 +575,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), writes)
+		propose.Implementations(drafter, plan, propose.Repositories{}), writes)
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)
 	}

@@ -70,8 +70,24 @@ neither Den's server nor GitHub holds a key to your network. To use them:
 3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
    your copy back. The console does not run in your network, so it stays within reach.
 
-Until Den's machine carries the tag `tag:den`, it counts as one of your own devices, and the
-rules let it reach the others.
+Somebody else who is to use Den needs a rule here that lets their devices reach it, beside
+their name in `scripts/den.sh people`.
+
+Then **tag Den's machine**. Without the tag it counts as one of your own devices, and the rules
+let it reach the others. With it, nothing can go from there to them.
+
+1. On the server, run `denden/scripts/den.sh people`. It must print your login, because a
+   machine with a tag no longer says whose it is.
+2. Open a way into the server that does not go through Tailscale, and keep it open. On Google
+   Cloud that is [forwarding through its login](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding).
+3. In Tailscale's admin console, under **Machines**, choose **Edit tags** for Den and add
+   `tag:den`. Turn off the expiry of its key there too, or Den leaves the network when it ends.
+4. Open Den on your phone and on another device, open **Stop**, which must still offer to stop,
+   and run `ssh USER@den` in a new window. Then close the other way in.
+
+The console cannot take the last tag off. For that, sign in again through the other way in, with
+`sudo tailscale up --force-reauth --hostname=den --ssh`. That is Tailscale's documented way, and
+nobody has had to try it on Den.
 
 ## Let Den Write Changes
 
@@ -133,7 +149,7 @@ GitHub's `presubmit` check of it has passed and Den does not run it yet, with
 If the new version does not start after the switch and nothing was added since, the
 server restores what it had, and does not try that commit again. Another failure is
 tried again after an hour. Deployments start at least 30 minutes apart, because each
-stops Den for a moment, and after one only the images of the new and the previous
+keeps Den from taking anything for some minutes, and after one only the images of the new and the previous
 version stay.
 
 This also undoes a restore of an older version by hand. To stay on that version, stop
@@ -155,6 +171,9 @@ A timer backs Den up daily, and an upgrade backs it up first. The server keeps t
 newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
 copy the newest directory from `~/.local/share/denden/home/backups`.
+
+While an upgrade or its trial runs, Den's pages can be read and what you send comes back to
+you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
