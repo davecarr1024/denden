@@ -32,13 +32,21 @@ func TestTheOwnerStartsWithAPasskeyInABrowser(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mux.Handle(stop.Path, authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", logs.Logger())))
+	mux.Handle(stop.Path, authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", nil, logs.Logger())))
 
+	// The tabs are in the menu of the bar.
+	browser.Eval[any](tab, `document.querySelector('[popovertarget="menu"]').click()`)
+	// The open menu gets its entry of the history a moment later. Following before
+	// that can take the entry for the arrival of the next page.
+	tab.Wait(`history.state?.panel`)
 	tab.Follow(`a[href="/stop"]`)
 	tab.Follow(`[value="stop"]`) // No passkey is asked for.
-	if tabs := tab.Text("nav [aria-current]"); tabs != "Stop" {
+	if tabs := browser.Eval[string](tab, `document.querySelector("nav [aria-current]").textContent`); tabs != "Stop" {
 		t.Errorf("the page marks the tab %q", tabs)
 	}
+	// The page has the bar, and no row of tabs.
+	tab.Wait(`document.querySelector("header").offsetHeight <= 48 && !document.querySelector("nav").checkVisibility() &&
+		document.querySelector(".here").innerText === "Stop"`)
 	tab.Wait(`document.querySelector("time").textContent === new Date("2026-12-30T14:00:00Z").toLocaleString()`)
 	if gap := browser.Eval[float64](tab, `(document.querySelector("details").open = true,
 		document.querySelector('[value="start"]').getBoundingClientRect().top - document.getElementById("statement").getBoundingClientRect().bottom)`); gap < 8 {

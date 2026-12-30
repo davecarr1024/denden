@@ -60,7 +60,7 @@ func Statement(now scheduler.Stopping) string {
 
 var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncMap{
 	"text": show.Visible, "tabs": func() []show.Tab { return show.Tabs },
-}).Parse(propose.BoxTemplate + show.TabsTemplate)).Parse(`<!DOCTYPE html>
+}).Parse(propose.BoxTemplate + show.TabsTemplate + show.HeaderTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -69,9 +69,10 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 <link rel="stylesheet" href="/static/denden.css">
 <script src="/static/times.js" defer></script>
 <script src="/static/passkey.js" defer></script>
+<script src="/static/bar.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+{{template "header" .Header}}
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
@@ -93,9 +94,10 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 `))
 
 // Handler serves Path and StatePath.
-// The command is what a person runs on the server's machine to start it without a passkey.
-func Handler(control Control, owner Owner, command string, log *slog.Logger) http.Handler {
-	h := handler{control: control, owner: owner, command: command, log: log}
+// The command is what a person runs on the server's machine to start it without a passkey,
+// and needs reads what needs the owner, if anything does.
+func Handler(control Control, owner Owner, command string, needs show.ReadNeeds, log *slog.Logger) http.Handler {
+	h := handler{control: control, owner: owner, command: command, needs: needs, log: log}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+Path, h.show)
 	mux.HandleFunc("POST "+Path, h.set)
@@ -117,6 +119,7 @@ type handler struct {
 	control Control
 	owner   Owner
 	command string
+	needs   show.ReadNeeds
 	log     *slog.Logger
 }
 
@@ -135,16 +138,18 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	// The template takes these values, so only a failed write is left, which
 	// means that the reader has gone and there is nobody to tell.
 	shown := struct {
-		Stopped                                     bool
-		By, At, Statement, Command, RequestKey, You string
-	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format(time.RFC3339), Command: h.command}
+		Stopped                         bool
+		By, At, Statement, Command, You string
+		Header                          show.Header
+	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format(time.RFC3339), Command: h.command,
+		Header: show.Header{Tab: "stop", Here: "Stop", Needs: h.needs.Now(r.Context())}}
 	shown.You, _ = authority.Person(r.Context())
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)
 	}
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
-		shown.RequestKey = propose.NewWishKey()
+		shown.Header.RequestKey = propose.NewWishKey()
 	}
 	_ = page.Execute(w, shown)
 }

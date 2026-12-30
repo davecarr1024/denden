@@ -39,6 +39,8 @@ type Recorder func(context.Context, Act)
 type Acts struct {
 	Pool *pgxpool.Pool
 	Log  *slog.Logger
+	// Needs reads what needs the owner, for the bar of the page, if anything does.
+	Needs show.ReadNeeds
 }
 
 // Record keeps an act. What was done stays done if that fails, so only the log says so.
@@ -64,7 +66,7 @@ func (a Acts) latest(ctx context.Context) ([]Act, error) {
 
 var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.FuncMap{
 	"text": show.Visible, "tabs": func() []show.Tab { return show.Tabs },
-}).Parse(propose.BoxTemplate + show.TabsTemplate)).Parse(`<!DOCTYPE html>
+}).Parse(propose.BoxTemplate + show.TabsTemplate + show.HeaderTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -72,9 +74,10 @@ var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.F
 <title>Who did what · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
 <script src="/static/times.js" defer></script>
+<script src="/static/bar.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a>{{template "tabs" ""}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+{{template "header" .Header}}
 <main>
 <h1>Who did what</h1>
 <p>What people did here, latest first. <a href="/stop">Stop</a> has its own record, and requests from GitHub are on GitHub.</p>
@@ -105,12 +108,12 @@ func (a Acts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(name, value)
 	}
 	shown := struct {
-		Acts       []Act
-		RequestKey string
-	}{Acts: acts}
+		Acts   []Act
+		Header show.Header
+	}{Acts: acts, Header: show.Header{Here: "Who did what", Needs: a.Needs.Now(r.Context())}}
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
-		shown.RequestKey = propose.NewWishKey()
+		shown.Header.RequestKey = propose.NewWishKey()
 	}
 	_ = actsPage.Execute(w, shown) // Only a failed write is left, and then nobody reads.
 }

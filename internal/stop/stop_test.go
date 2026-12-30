@@ -47,7 +47,7 @@ func (d *den) set(stopped bool, by string) error {
 func serve(t *testing.T, d *den, keys ...[]byte) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(true)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(true)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", nil, logs.Logger())))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -169,7 +169,7 @@ func TestAStartNeedsAPersonBesideThePasskey(t *testing.T) {
 	t.Parallel()
 	key, logs := passkeytest.New(t), &servertest.Logs{}
 	d := &den{now: scheduler.Stopping{Stopped: true, Number: 7}}
-	workers := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger()))
+	workers := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", nil, logs.Logger()))
 	t.Cleanup(workers.Close)
 	start := signed(key.Sign(stop.Statement(d.now)))
 	for name, test := range map[string]struct{ at, login string }{
@@ -196,7 +196,7 @@ func TestAStopIsRecordedWithTheNameOfWhoPressedIt(t *testing.T) {
 func TestAStopAtTheWorkersAddressIsTakenToo(t *testing.T) {
 	t.Parallel()
 	d, logs := &den{}, &servertest.Logs{}
-	server := httptest.NewServer(stop.Handler(d, stop.Owner{}, "", logs.Logger()))
+	server := httptest.NewServer(stop.Handler(d, stop.Owner{}, "", nil, logs.Logger()))
 	t.Cleanup(server.Close)
 
 	status, body := send(t, http.MethodPost, server.URL+stop.Path, "to=stop", "same-origin", "ann@example.com")
@@ -216,7 +216,7 @@ func TestAStartThatComesTooLateSaysSo(t *testing.T) {
 	t.Parallel()
 	key, d := passkeytest.New(t), &moving{den{now: scheduler.Stopping{Stopped: true}}}
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(false)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", nil, logs.Logger())))
 	t.Cleanup(server.Close)
 
 	status, body := send(t, http.MethodPost, server.URL+stop.Path, signed(key.Sign(stop.Statement(d.now))), "same-origin")
