@@ -9,7 +9,7 @@ check, and was reviewed. It works in rounds, and each step is a task:
 2. `PublishChange` makes a head of it, and `CheckChange` returns GitHub's verdict on
    exactly that head. A failed check is a value, because a failed task would stop
    everything that depends on it.
-3. `NextStep` has a head that passed [reviewed](design.md#reviews) by both providers, and opens the
+3. `NextStep` has a head that passed [reviewed](design.md#reviews) twice, and opens the
    pull request if no finding is blocking. Then it asks for it to be
    [landed](design.md#landing-ordinary-changes). Otherwise it submits the next round. So it does,
    but only after the first review, for a finding ranked *should fix* in a file of the

@@ -509,6 +509,7 @@ three stages:
    | The tab's title stays the same, my fifth request | `ask-8205468300` | none | 2 | Landing: the reviews needed more than was left of a cap of 6 dollars, so it would have waited for good. Denden should say at the start that a cap cannot pay for its own reviews |
    | What a repeated send from the box says | `ask-8205561661` | none | 2 | The same |
    | Three faults of the world | `ask-8206613019` | none | 3 | Joining: main had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
+   | The next step of a plan, *Compare weekly finishes* | `ask-8205468782-step-3` | none | - | Cancelled. Landing the step before it started this one, just as Den tried a release that needs it to be without open work, so Den refused the release. Denden should hold new work by itself while such a release waits |
    | A request without meaning, sent from the box to test it | about a minute | - | - | None. Denden guessed a meaning and made a proposal, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
