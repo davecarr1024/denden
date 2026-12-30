@@ -176,16 +176,13 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 
 ### The World As A Place
 
-Suggestions of 30 December for the [world view](v2.md#the-world-view), as input and not decided. The
-direction: a friendly scientific instrument for watching an artificial ecosystem. It is enjoyable to
-watch, useful to investigate, and possible to govern. Organic shapes stand for what is alive and
-changes, and the geometric signs inside them for exact execution. That tension is worth keeping.
+Suggestions of 30 December for the world view, as input and not decided. They go beyond its
+[direction](world.md).
 
 *Soon, once what is [decided](decisions.md#what-i-see) is built:*
 
-- **Movement always means something true:** a membrane that breathes while work runs, an impulse along
-  a line when work is handed out, a ripple when it succeeds, a small one back for another try, and a
-  cell that settles and shrinks when it is done. A picture without news is still.
+- **More that moves with a meaning:** an impulse along a line when work is handed out, a ripple when it
+  succeeds, a small one back for another try, and a cell that settles and shrinks when it is done.
 - **What work waits for is an object of its own,** fixed in place and unlike a cell: GitHub, each model's
   plan, a person. Waiting work is connected to it, so that a bottleneck can be seen.
 - **Pointing at something says what it is,** and *Why?* leads from cause to cause, each a link to its

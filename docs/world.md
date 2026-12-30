@@ -4,7 +4,8 @@
 the parts of a diagram. Their soft outlines show that the system is alive, and the precise signs inside
 show exactly what it does. It is enjoyable to watch, useful to investigate, and possible to govern.
 
-Whoever writes or reviews a change to the world reads this page first. [What it means](v2.md#the-world-view)
+Whoever asks for a change to the world, or writes one, reads this page first. The request itself says what
+of it counts, since a reviewer sees only the request and the change. [What it means](v2.md#the-world-view)
 is part of the target design, [what runs](watching.md) is on the page about watching, and
 [what was decided](decisions.md#what-i-see) wins where this page differs.
 
@@ -32,12 +33,14 @@ sees what it does or tells it something. So it stays light over many hours and n
 
 | State | How it looks |
 | --- | --- |
-| Waits for the owner | A color and a sign of its own. It never fades while it is open |
-| In trouble | Another color and sign. It never fades while it is open |
+| Waits for the owner | A color and a sign of its own, for as long as it waits |
+| In trouble | Another color and sign |
 | Being worked on | It moves gently, as if it breathed |
 | Quiet | Still, and a bit dimmer |
 
-The first two can be seen at any zoom, and a click leads to the decision or the problem. Later, a mark at
+The first two can be seen at any zoom, and a click leads to the decision or the problem. A request that
+ended fades within about a minute, also in trouble. Its open problem then stays above the map, in words
+and with a link. Later, a mark at
 the edge points to one that is out of view. That active cells breathe and quiet ones are dimmer is the
 working design. The owner judges it once it can be seen.
 
@@ -64,7 +67,7 @@ world, and one can go back by hand at any time.
 - **Lock:** keeps the view on one thing for as long as one likes, without drifting back.
 - **Steady selection:** what is being inspected stays in place, and the world arranges itself around it.
 - **Detail follows zoom:** from far away one sees cells and their titles. The names of single steps appear
-  as one comes closer.
+  only as one comes closer, except for what waits, failed, or is selected.
 
 ## Reaching In
 
@@ -91,4 +94,3 @@ What comes later is under [ideas](ideas.md#the-world-as-a-place).
 ## Still Open
 
 - How many cells fit before small ones should join into groups?
-- Are two minutes the right time before the view drifts back?

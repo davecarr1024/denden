@@ -27,7 +27,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
   Otherwise the writer refuses, and rightly. A cap below about 8 dollars cannot pay for its own
   reviews. 15 is the most.
 - **A request for a new contract** asks that its request pins the work, that it names all its effects,
-  and that it returns a ref to what it stored, because a contract is permanent once it is on `main`.
+  and, if it stores something, that it returns a ref to it. A contract is permanent once it is on `main`.
   It also names the lists in `internal/app/kinds.go`: without that, a worker gets no work.
 - **`internal/testkit` stays closed,** also for new files. A request that seems to need it says how to do
   without. Otherwise a paid answer is thrown away.
@@ -53,7 +53,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world without a zoom, that opens what it shows; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | Zoom and tap in the world (`ask-8227134742`). A record of who helped with each change (`ask-8226933711`), asked again after reviews found faults in the contract of #237 | In this order, each written ([direction](world.md)): the mouse, and a zoomed view that drifts back after two minutes; a lock for the view, and a selection that stays in place; a world that lost Den looks different from a quiet one, and a quiet one says why; what waits for me and what is in trouble stands out; names of single steps only from nearby; nothing jumps, and things push each other to make room; active cells breathe; the content of a piece of information or a result, in the inspector; a proposal for holding, stopping and writing to a cell. After them a mark at the edge of a zoomed map for what is out of view, then the board of the way to being bootstrapped, then a page in Den for [what I type on the server](roadmap.md#what-sessions-still-do) (row 26), first the address of the watcher, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
+| 2. My five requests | The live world without a zoom, that opens what it shows; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | Zoom and tap in the world (`ask-8227134742`). A record of who helped with each change (`ask-8226933711`), asked again after reviews found faults in the contract of #237 | The steps of the world's [direction](world.md#order-of-work), [written and in order](#requests-that-are-ready). After them a mark at the edge of a zoomed map for what is out of view, then the board of the way to being bootstrapped, then a page in Den for [what I type on the server](roadmap.md#what-sessions-still-do) (row 26), first the address of the watcher, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
 | 2. After them | | | Say *I do not know*. Refuse a cap that cannot pay for its reviews. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give | | A plain stop and start from my phone, and the exercise with both plans used up |
@@ -157,7 +157,7 @@ In the world view, a picture that has lost Den must never look like a healthy on
 
 - **Cut off.** Today a small word says that the facts are old. When a visible page gets no fresh reading for as long as it takes today to call its facts old, the whole map changes so that it is seen from a distance: it loses its color, every motion on it stops, and one large line over it says in words that contact with Den is lost, and since when, as a time and as how long ago. The names stay readable. What waits or is in trouble does not shine as if it were current. When a fresh reading comes, all of it goes away by itself, without a reload. A server that answers with an error, a login that has ended, and a computer that slept count as cut off too. A page that was only hidden shows it no longer than until its first new reading.
 - **A page that stopped itself.** If the script that asks for readings fails, the map must not go on looking fresh. Let the freshness run out by itself, and not depend on the code that failed.
-- **Quiet, and why.** When nothing runs, the line above the map says in one plain sentence why, and whether the owner has to do something: nothing was asked, or what the open requests wait for, the most common reason first, such as "Waiting for GitHub: two requests wait for its checks. You need to do nothing." Use only what the reading already holds, and the words that the page has for reasons. If the reason is not recorded, say that it is not known. Never say that all is well when it is not known.
+- **Quiet, and why.** When nothing runs, the line above the map says in one plain sentence why, and whether the owner has to do something: what the open requests wait for, the most common reason first, such as "Waiting for GitHub: two requests wait for its checks. You need to do nothing." Use only what the reading already holds, and the words that the page has for reasons. If no request is open, it says that nothing runs, and not that nothing was asked, because finished work leaves the map too. If the reason is not recorded, say that it is not known. Never say that all is well when it is not known.
 
 Color is never the only sign, and a screen reader is told once when contact is lost and once when it is back. The map, its motion and what a click opens stay as they are while readings are fresh. Test a server that stops answering and comes back, one that answers with an error, a script that fails, and each reason for quiet.
 
@@ -174,10 +174,10 @@ The direction of the world view is in docs/world.md. Read it first.
 
 In the world view, a request that waits for the owner and one that is in trouble must be seen at once. These two matter most on the map.
 
-- In trouble means that the page Trouble has an open case whose task belongs to the request. Use that report as it is, and make no second rule for trouble. Such a request is on the map as long as its case is open, also after it ended, and does not fade before.
+- In trouble means that the page Trouble has an open case whose task belongs to the request. Use that report as it is, and make no second rule for trouble. A request that ended fades as now, also while its case is open.
 - Each of the two has its own color for its whole outline, and beside its name a small sign and a word, so that color is never the only hint. Both can be read from a distance, across a desk, and at every size of the map and when it is zoomed. If a request has both, trouble comes first. Everything else stays calm beside them, as now.
 - The word leads there with a click or a key: to the decision under For you, or to Trouble.
-- An open case that belongs to no request on the map stands above the map with the questions, with its title and a link to Trouble.
+- An open case whose request is not on the map, such as one that has faded, stands above the map with the questions, with its title and a link to Trouble, for as long as it is open. So nothing is lost when a request fades.
 - The line above the map never says that all is well while a case is open, while Denden is stopped, or while either cannot be read. It says which of them holds, with a link.
 - Until an ended request fades, the task of it that failed is named, with its state in words, also at the smallest size.
 - In the list below the map of what holds nothing that runs, the hint that tells two equal names apart for a screen reader stands outside its link. Put it inside.
@@ -197,10 +197,10 @@ In the world view, let zoom show more, and not only larger. This is the first pi
 
 - Seen as a whole, the map names the requests and not their tasks. Named even then are a task that waits for the owner and one that failed, and what is selected. The other shapes keep their signs, so that one sees what kind they are and what state they are in.
 - Coming closer, the names of the tasks appear, once there is room to read them. They come and go gently, and with reduced motion at once. The step between the two has some slack, so that names do not flicker at the border.
-- The room that the names leave goes to the shapes and to the titles of the requests, which can be read from a distance. No name is cut that is whole now, and no line runs through a title.
+- The room that the names leave goes to the shapes and to the titles of the requests, which can be read from a distance. No name that is shown is cut if it is whole now, and no line runs through a title.
 - A screen reader and the keyboard reach every task and its name at every zoom, as now.
 
-A small map with one or two requests, where every name has room, keeps them all. Keep the choice of what is shown at which zoom in one place, since more levels follow. The motion, the look and what a click opens stay.
+That holds for a small map too, with one or two requests. Keep the choice of what is shown at which zoom in one place, since more levels follow. The motion, the look and what a click opens stay.
 
 Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
@@ -280,7 +280,7 @@ Say in the proposal:
 - Who may do it: a named person at the entrance for people, and never a worker. Each act is recorded with the name.
 - That caps, reviews, checks and approvals hold as before. A comment skips none of them and raises no cap.
 - That it counts as the owner's own steering, apart from a development agent's help, in the record of who helped.
-- That the text of a comment stays in Den, as the text of a request from the box does, and what of it a pull request may show.
+- What becomes public. The box warns today that its text can become public on GitHub. Say for a comment what stays in Den alone, what a pull request, a commit or a public answer may show, how a model that writes public text is kept from quoting it, and what the bubble tells the owner about that before they send.
 - What a lost or repeated click does.
 
 Start with the smallest step that is of use alone. Do not build a second way beside Stop, cancel and the decisions that are there. Nothing on the map may move without something recorded.

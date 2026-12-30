@@ -121,7 +121,8 @@ I made these on 30 December. Denden builds them, and the
 
 1. The [world](decisions.md#what-i-see) shows what runs now, arranges itself to fit the screen,
    and opens what it shows. Next it names everything in plain words, then it becomes the first
-   page, and then two fingers zoom and a tap goes to a part.
+   page, and then come the steps of its [direction](world.md#order-of-work), before the board of
+   the second request.
 2. A page that says how the development of Denden is doing: where it stands against its
    [goals](#what-stays-firm), what improved lately, and the pace.
    Next it becomes the board of the way to being [bootstrapped](#days-without-a-session). Its graph
@@ -311,7 +312,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 23 | Keeps what Denden depends on up to date | A regular request, once 12 opens the files that name the versions | Open. After 12 |
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
 | 25 | Empties Den before a release that changes contracts: holds new requests back, waits, and stops what starts by itself | Den takes no new work that such a release could not go on with, finishes what it has, upgrades, and goes on. A question that waits for me must not hold it up | Open. With [updates without a gap](#den-stays-reachable). On 30 December this held up two releases: once a step of a proposal had started seconds before, and once a request of mine from the box was running. Den went on with the old version. The next try comes at a fixed time, even if Den is empty sooner |
-| 26 | Tells me which command to type on the server: the address of the watcher, a start without my key, a budget, a login | A page in Den for each, with the proof that it needs, such as my passkey, and a record of who did it. A secret that is typed there is never shown again and never logged. Only the way in for an emergency stays in the terminal. A command that a session has to explain counts as its guidance in the [measure](#days-without-a-session) | Open. After the board of the way to being bootstrapped, and first the address of the watcher |
+| 26 | Tells me which command to type on the server: the address of the watcher, a budget, a login | A place in Den for each, with the proof that it needs, such as my passkey, and a record of who did it. A secret that is typed there is never shown again and never logged. Only the way in for an emergency stays in the terminal, such as a start without my key. A command that a session has to explain counts as its guidance in the [measure](#days-without-a-session) | Open. After the board of the way to being bootstrapped, and first the address of the watcher |
 
 Rows 1 to 4 turn this plan into a stream of work without a session.
 “After 1” in the table refers to row 1. Name the applicable rows in
@@ -570,6 +571,8 @@ three stages:
    | The world arranges itself without a zoom | `ask-8211690794` | #195 | 3 | Landing, because of its size and two tests that went with the zoom |
    | Decisions stand first in the world | `ask-8212808882` | #197 | 2 | Landing, because of the pages and styles |
    | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
+   | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
+   | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
