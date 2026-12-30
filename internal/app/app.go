@@ -40,6 +40,7 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/heartbeat"
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/knowledge"
@@ -152,7 +153,11 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 func runForPerson(ctx context.Context, name string, args []string, getenv func(string) string, out, notes io.Writer) int {
 	cfg, err := config.LoadClient(getenv)
 	if err == nil {
-		_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
+		// The output of a watch is kept as a log, which is to hold no server address,
+		// also if both streams go there.
+		if name != "watch" {
+			_, _ = fmt.Fprintf(notes, "using %s\n", cfg.Address())
+		}
 		client := &http.Client{Timeout: requestTimeout}
 		err = cli.CLI{
 			Tasks:     taskv1connect.NewTaskServiceClient(client, cfg.ServerURL),
@@ -235,6 +240,14 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	alerts.Troubles = noticing.ToTell
+	if cfg.Heartbeat != "" {
+		// Den runs without a signal all the same: the watcher then says that it hears none.
+		if signal, err := heartbeat.New(cfg.Heartbeat); err != nil {
+			log.WarnContext(ctx, "no heartbeat", "error", err)
+		} else {
+			noticing.Alive = signal.Send
+		}
+	}
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {

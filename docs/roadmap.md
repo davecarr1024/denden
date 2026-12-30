@@ -269,6 +269,13 @@ work.
 
 ### What Sessions Still Do
 
+**How they reach Den.** The sessions run in the cloud, outside my private network. So they cannot
+open Den's pages or its API, and `denden` does not work there. All that they see is on GitHub: pull
+requests, checks, deployments, and what Den answers to `/denden status` and `/denden task ID`. Those
+answers are public, so they must never hold my words or an error's. What a session is to watch has
+to come that way. A command on my own machine does not help it: #210 was asked for to that end, and
+is of use only there.
+
 This is what is left to build. The [order](#the-order) of the large steps is above:
 
 | | What a session does today | What takes it over | State |
@@ -279,7 +286,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 4 | Decides what becomes of a request that failed or grew too big for its problem: ask again more simply, or drop it | The planner, which is shown such endings. A hard case is settled like any decision | After 1 and 2 |
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114. Three times on 30 December a session put late findings into the next request |
 | 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. [One idea](v2.md#pieces-from-documents) for that takes no model. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
-| 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | [Trouble](design.md#noticing-trouble) is noticed and told by alert. Repair, restarts, spending, dates, and a watcher outside are open |
+| 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | [Trouble](design.md#noticing-trouble) is noticed and told by alert. Den can signal a [watcher outside](hosting.md#hear-when-den-is-silent). Repair, restarts, spending, and dates are open |
 | 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | [One alert arrived on the phone](watching.md#acceptance-on-a-phone). The full phone trial and reports are open |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
@@ -325,8 +332,8 @@ result:
 - **A wrong yes:** the model said yes, and a fault had to be repaired before landing or during the
   trial, or the session decided against the change for a reason that the model was shown. A no or
   an unsure on a good change is never wrong, only less useful.
-- **Passed:** ten in a row without a wrong yes, at least three of them with a real fault. At
-  least seven are new changes. Old ones with a known fault may fill up the rest, if the question
+- **Passed:** ten in a row without a wrong yes, at least three of them with a real fault
+  and at least three good ones. At least seven are new changes. Old ones with a known fault may fill up the rest, if the question
   was not tried on them before. Another question or another model starts a new trial.
 - **Failed:** the first wrong yes starts the count again, and the second ends the trial of that
   judge. I am told of every wrong yes, also if the judge passes.
@@ -556,6 +563,7 @@ three stages:
    | Repairs of the box, asked for from the reviews of #189 | `ask-8210577760` | #193 | 3 | Landing, because the words of a request are guarded |
    | The world arranges itself without a zoom | `ask-8211690794` | #195 | 3 | Landing, because of its size and two tests that went with the zoom |
    | Decisions stand first in the world | `ask-8212808882` | #197 | 2 | Landing, because of the pages and styles |
+   | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
@@ -882,8 +890,8 @@ even a change that [only I may decide](v2.md#settling-a-decision), but only with
 **First, two passkey checks.** A trial on another port, on the branch
 `passkey-trial`, worked: Chrome asked for a PIN, a cancelled
 request left nothing to verify, and another answer or port was refused. Signing at Den's own
-address [worked too](#the-first-signed-change). Still to show: verification on another
-computer. If they fail, this milestone changes. Synced passkeys may approve changes
+address [worked too](#the-first-signed-change). Still to show: a refusal at that
+address, and verification on another computer. If they fail, this milestone changes. Synced passkeys may approve changes
 for now.
 
 *Built:* a change of Denden's own that only I may approve

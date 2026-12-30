@@ -125,12 +125,12 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 	}
 	var got []string
 	for _, o := range <-offers {
-		got = append(got, fmt.Sprintf("%s by %s for %d", o.Contract[strings.LastIndex(o.Contract, ".")+1:], o.Implementation, o.MaxMicrodollars/1_000_000))
+		got = append(got, fmt.Sprintf("%s by %s for %d", o.Contract[strings.LastIndex(o.Contract, ".")+1:], o.Implementation, o.MaxMicrodollars))
 	}
 	slices.Sort(got)
 	if want := []string{
-		"AvailableOpinion by claude-code/haiku for 4", "FixChange by claude-code/haiku for 4", "JudgeChange by claude-code/judge for 1",
-		"SecondOpinion by claude-code/haiku for 4", "WriteChange by claude-code/haiku for 4",
+		"AvailableOpinion by claude-code/haiku for 4000000", "FixChange by claude-code/haiku for 4000000", "JudgeChange by claude-code/judge for 1000000",
+		"SecondOpinion by claude-code/haiku for 4000000", "WriteChange by claude-code/haiku for 4000000",
 	}; !slices.Equal(got, want) {
 		t.Errorf("the worker offers %q, want %q", got, want)
 	}

@@ -113,11 +113,13 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 		other  bool   // The judgment is about another patch.
 		unlike string // Whose work the judge was kept from.
 		shown  bool
+		passes bool // The judge hands it off.
 	}{
-		"kept from the writer":   {unlike: "round/write", shown: true},
-		"kept from someone else": {unlike: "round/next/prepare"},
-		"kept from nobody":       {},
-		"about another patch":    {unlike: "round/write", other: true},
+		"kept from the writer":    {unlike: "round/write", shown: true},
+		"handed off by the judge": {unlike: "round/write", passes: true},
+		"kept from someone else":  {unlike: "round/next/prepare"},
+		"kept from nobody":        {},
+		"about another patch":     {unlike: "round/write", other: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -128,7 +130,17 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 				t.Fatal(err)
 			}
 			o.hub.Finish(head.Branch, "success")
-			o.Worker("judge", judge.By(refusing{"claude-code/b"}, "plan")).Start()
+			answers := judge.By(refusing{"claude-code/b"}, "plan")
+			if test.passes {
+				answers = work.Implement(judge.JudgeChange, "claude-code/b", "1", func(ctx context.Context, t *work.Task, in *changev1.JudgeChangeRequest) (work.Result[*changev1.Judgment], error) {
+					if strings.HasSuffix(t.ID, "/again") {
+						return work.Return(&changev1.Judgment{Answer: changev1.Judgment_ANSWER_NO, Reason: "It breaks."})
+					}
+					p := work.NewPlan(ctx, t)
+					return work.HandOff(work.Step(p, "again", judge.JudgeChange, in), p.Err)
+				})
+			}
+			o.Worker("judge", answers).Start()
 			patch := proto.CloneOf(o.wrote)
 			if test.other {
 				patch.Title = "Another"

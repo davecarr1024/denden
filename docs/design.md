@@ -574,7 +574,9 @@ back. If no look has succeeded for 3 minutes, the page says since when, and noth
 What the very first look finds is listed and not told, so that old failures send no burst of
 alerts.
 
-A case starts no work by itself yet. A server that hangs cannot report itself.
+A case starts no work by itself yet. A server that hangs cannot report itself, so after each
+look that succeeded, Den can [tell a watcher outside](hosting.md#hear-when-den-is-silent) that it
+is alive. Only the copy that is relied on does.
 
 ## Testing
 
@@ -991,7 +993,8 @@ request shows it, so that it can be compared with what became of the change.
   and reviews. `DENDEN_CLAUDE_JUDGE_MODEL` names another, and one judgment may cost 1 dollar of
   the plan. Codex has one model here. So one judge serves both steps.
 - The pull request shows a judgment only if it is of the same work, about this very patch, and
-  was kept from the writers of the change.
+  was kept from the writers of the change. One that its judge handed off is not shown, because
+  whoever took over was kept from nobody.
 - If a review failed or the judge fails, the change goes on without an opinion. If the judge's
   plan is used up, the request waits as it does for a second opinion.
 
