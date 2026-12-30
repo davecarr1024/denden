@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 21:36 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 21:42 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -134,6 +134,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Repairs of `denden watch` | #288, `-no-review` | Read by a second Claude, then landed |
 | Repairs of `/denden status` | `ask-8235368382`, `-no-review` | The same |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
+| What waits for the owner outside Den, on For you | `ask-8235547246`, `-no-review` | Read by a second Claude, then landed |
 | Where a request came from | #292, `-no-review` | Read by a second Claude and by Codex, then landed |
 
 ### Pull Requests And Branches That Are Not On Main
@@ -269,30 +270,13 @@ On the page Changes, under How are we doing?, say what comes next and why, below
 
 - The source is one place in the repository: the section "What Comes First" of docs/standing.md, which holds a numbered list. Each entry begins with a short title in bold and goes on with the reason. The page keeps no list of its own.
 - It shows the titles in their order, and each opens for its reason, with links as plain text. Under it stand the revision of main and the time when that was read.
-- Read it as the page already reads docs/roadmap.md: from the synced project documents, only an edition that a reconciliation confirmed, kept in memory until there is a newer one. Share that code instead of copying it.
+- Read it as the page For you already reads docs/standing.md, and this one docs/roadmap.md: from the synced project documents, only an edition that a reconciliation confirmed, kept in memory until there is a newer one. Share that code instead of copying it.
 - A test that runs in GitHub's check reads the real docs/standing.md of the repository and fails if the section is missing, or has no entry, or if an entry has no title or no reason. The failure says what form is wanted. So the page and the documents cannot drift apart unnoticed.
 - If the section is missing or in another form, the page says so and shows nothing of it, and the rest stays.
 
 Test each of these, and an entry that goes over several lines.
 
 Lines open for detail with a tap, and work without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>What waits for the owner outside Den</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/pages/goals_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
-On the page For you, show below the open decisions what waits for the owner outside Den, and only they can do.
-
-- The source is one place in the repository: the section "What Waits For Me" of docs/standing.md, a list whose entries begin with a short title in bold. The page keeps no list of its own.
-- It shows the titles in their order, and each opens for the rest, with links as plain text. Under it stand the revision of main and the time when that was read. It is quiet: no color of a warning, and it does not count as an open decision, in the tab, in the world view or in an alert.
-- Read it as the page Changes already reads docs/standing.md and docs/roadmap.md, with the same code and the same kept copy, and with the same refusal for who only reads.
-- If the section is missing, empty or in another form, the page says so in one line, and the decisions stay as they are. A failure to read it never keeps a decision from being shown or answered.
-- A test that runs in GitHub's check reads the real docs/standing.md and fails if the section is missing or an entry has no title.
-
-Test each of these. It works without JavaScript. No model, no call outside Den, no write, no new dependency, no contract. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
