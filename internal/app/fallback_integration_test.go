@@ -4,6 +4,7 @@ package app_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/codex"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/propose"
 	reviews "github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
@@ -25,9 +27,10 @@ import (
 	"github.com/davecarr1024/denden/internal/work"
 )
 
-// The real workers use a local repository and scripted programs. Neither a
-// login nor a live plan is needed to exercise the complete handoff.
-func TestOneWriteSurvivesAClaudeQuotaRefusal(t *testing.T) {
+// scriptQuotaHandoff makes Claude refuse for quota and Codex return the given JSON answer.
+func scriptQuotaHandoff(t *testing.T, answer string) {
+	t.Helper()
+	message, _ := json.Marshal(answer) // A string always marshals.
 	standIn(t, "claude", `cat >/dev/null
 echo '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","rateLimitType":"five_hour"}}'
 echo '{"type":"result","is_error":true,"api_error_status":429,"total_cost_usd":0}'
@@ -39,8 +42,14 @@ exit 1`)
 fi
 cat >/dev/null
 echo '{"type":"turn.started"}'
-printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":"{\"title\":\"Greet\",\"explanation\":\"Welcome the visitor\",\"edits\":[{\"path\":\"docs/start.md\",\"contents\":\"Hello\\n\"}]}"}}'
+printf '%s\n' '{"type":"item.completed","item":{"type":"agent_message","text":`+string(message)+`}}'
 echo '{"type":"turn.completed","usage":{"input_tokens":121,"output_tokens":23}}'`)
+}
+
+// The real workers use a local repository and scripted programs. Neither a
+// login nor a live plan is needed to exercise the complete handoff.
+func TestOneWriteSurvivesAClaudeQuotaRefusal(t *testing.T) {
+	scriptQuotaHandoff(t, `{"title":"Greet","explanation":"Welcome the visitor","edits":[{"path":"docs/start.md","contents":"Hello\n"}]}`)
 	hub := githubtest.New(t, map[string]string{"docs/start.md": "Hi\n"})
 	o := worktest.Real(t, 30*time.Second, map[string]string{config.RouteWrites: "1"})
 	primary := develop.Writer{Editor: claude.CLI{Program: "claude", Model: "sonnet", Budget: 4000000}, Quota: "claude-plan", LocalRepositories: hub.Repositories}
@@ -92,14 +101,14 @@ func TestReviewerRegistersWritesIndependentlyOfServerPolicy(t *testing.T) {
 			worker(t, map[string]string{config.ServerURL: server.URL, config.Review: "codex", config.RouteWrites: enabled})
 			claim := eventually.Receive(t, 30*time.Second, "Codex worker to offer work", capture.claims)
 			for _, offer := range claim.Offers {
-				if offer.Contract == develop.WriteChange.Name || offer.Contract == develop.FixChange.Name {
+				if offer.Contract == develop.WriteChange.Name || offer.Contract == develop.FixChange.Name || offer.Contract == propose.DraftProposal.Name {
 					t.Fatalf("ordinary write offer %v", offer)
 				}
 			}
-			if len(claim.Registrations) != 3 {
+			if len(claim.Registrations) != 4 {
 				t.Fatalf("wrong number of registrations: %v", claim)
 			}
-			for i, contract := range []string{develop.WriteChange.Name, develop.FixChange.Name, reviews.AvailableOpinion.Name} {
+			for i, contract := range []string{propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, reviews.AvailableOpinion.Name} {
 				offer := claim.Registrations[i]
 				if offer.Contract != contract || offer.Quota != codex.PlanName || offer.MaxMicrodollars != 500000 {
 					t.Fatalf("wrong registration: %v", offer)

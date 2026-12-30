@@ -84,9 +84,9 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxJudgment is the most that Claude's judgment of a change may cost, in millionths of
-	// a dollar. It is one answer without tools, and a patch may cost more.
-	maxJudgment        = 1_000_000
+	// maxShortAnswer caps a Claude draft or judgment, in millionths of a dollar.
+	// Both take one answer without tools; a patch may cost more.
+	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
 	requestTimeout = 10 * time.Second
@@ -234,7 +234,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name,
 		},
-		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers},
+		Routes: map[string][]string{
+			develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
+			propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+		},
 		StandIns:      []string{review.AvailableOpinion.Name},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
@@ -370,12 +373,15 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
+		drafts := model
+		drafts.Budget = min(model.Budget, maxShortAnswer)
 		// A judgment may need a stronger model than the writing, and is asked for seldom.
-		judges := model
-		judges.Model, judges.Budget = cfg.JudgeModel, min(cfg.ClaudeBudget, maxJudgment)
+		judges := drafts
+		judges.Model = cfg.JudgeModel
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
+			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota), judge.By(judges, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -532,7 +538,7 @@ func comparing(cfg config.Worker, readings reporting) ([]work.Implementation, er
 // reviewing returns how a worker reviews changes, and what keeps the reading of
 // its plan fresh meanwhile.
 func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items knowledgev1connect.KnowledgeServiceClient) ([]work.Implementation, func(context.Context), error) {
-	var reviewer model.Model
+	var reviewer, drafter model.Model
 	var writes []work.Implementation
 	var plan string
 	// revision marks the versions of what asks a model, once the way in which
@@ -544,13 +550,15 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		claude := claudeCode(cfg)
 		claude.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		reviewer, plan = claude, cfg.ClaudeQuota
+		claude.Budget = min(claude.Budget, maxShortAnswer)
+		drafter = claude
 	case "codex":
 		asked := codex.CLI{Program: "codex", Model: cfg.CodexModel, Charge: cfg.CodexCharge, Ceiling: cfg.CodexPlanCeiling,
 			Report: readings.of(codex.PlanName, cfg.CodexPlanCeiling), Turn: &sync.Mutex{}}
 		watch = func(ctx context.Context) {
 			asked.Watch(ctx, readingPause, func(err error) { log.WarnContext(ctx, "the plan's usage was not read", "error", err) })
 		}
-		reviewer = asked
+		reviewer, drafter = asked, asked
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
@@ -559,7 +567,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{Knowledge: items}),
-		propose.Implementations(reviewer, plan, propose.Repositories{}), writes)
+		propose.Implementations(drafter, plan, propose.Repositories{}), writes)
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)
 	}
