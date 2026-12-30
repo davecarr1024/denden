@@ -528,6 +528,11 @@ func (h *home) expectWriter(commit string) {
 	if env := inspect("writer", settings); !strings.Contains(env, login) || !strings.Contains(env, "DENDEN_WRITE=claude") {
 		h.t.Error("the writer does not have its login and its job")
 	}
+	for service, reaches := range map[string]bool{"server": true, "worker": false, "writer": false} {
+		if got := strings.Contains(inspect(service, "{{json .NetworkSettings.Networks}}"), h.project+"_database"); got != reaches {
+			h.t.Errorf("the %s is on the database's network: %v, want %v", service, got, reaches)
+		}
+	}
 	for _, service := range []string{"server", "worker"} {
 		if strings.Contains(inspect(service, settings), login) {
 			h.t.Errorf("the %s has the writer's login", service)

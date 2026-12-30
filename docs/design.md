@@ -517,8 +517,8 @@ The server also derives from it the key that protects what [alerts](#alerts) sto
 This stops a program from doing a worker's job by accident or for convenience, not a
 determined one: whoever may use Docker on the machine can read the secret, and so can
 whoever reads Den's data directory as its owner. The publisher takes requests from GitHub
-with it as well, although root tasks do not need it. The database has no such guard: its
-password is public, but only the containers of one Compose project reach it.
+with it as well, although root tasks do not need it. The database has a network of its
+own, which only the server and the migration join, so no worker reaches it.
 
 **A model's program cannot find it out.** It gets an environment of its own without the
 secret. It runs as the same user as its worker, whose own environment Linux would let it
