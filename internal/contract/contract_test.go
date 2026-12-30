@@ -179,3 +179,22 @@ func TestAContractCanPromiseMoreThanItsType(t *testing.T) {
 		expectError(t, err, "not found")
 	}
 }
+
+func TestExclusiveQuestionKeys(t *testing.T) {
+	c := contract.Must[*testingv1.RollRequest, *testingv1.RollResponse](roll).Exclusive(func(*testingv1.RollRequest) (string, error) {
+		return "", nil
+	})
+	_, err := c.OpenKey(pack(t, &testingv1.RollRequest{}))
+	expectError(t, err, "needs a key")
+	_, err = c.OpenKey(&anypb.Any{TypeUrl: "type.googleapis.com/denden.testing.v1.RollRequest", Value: []byte{0xff}})
+	if err == nil {
+		t.Fatal("malformed input was accepted")
+	}
+	other, err := contract.Find(sum)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k, err := other.OpenKey(pack(t, &testingv1.SumRequest{})); k != "" || err != nil {
+		t.Errorf("unrestricted key %q, %v", k, err)
+	}
+}

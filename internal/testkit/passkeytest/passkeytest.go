@@ -79,9 +79,9 @@ func (k Key) Sign(statement string, changes ...func(*Use)) passkey.Signature {
 }
 
 // Yes approves what a question asks.
-func (k Key) Yes(question *decisionv1.ApproveRequest) *decisionv1.Approval {
+func (k Key) Yes(id string, question *decisionv1.ApproveRequest) *decisionv1.Approval {
 	k.t.Helper()
-	s := k.Sign(decision.Statement(question))
+	s := k.Sign(decision.Statement(id, question))
 	return &decisionv1.Approval{
 		Response:  &decisionv1.Response{Choice: decision.Yes},
 		Signature: &decisionv1.Signature{ClientData: s.ClientData, AuthenticatorData: s.AuthenticatorData, Signature: s.Signature},

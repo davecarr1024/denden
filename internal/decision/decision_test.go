@@ -43,28 +43,73 @@ func TestAResponseSaysOneThing(t *testing.T) {
 	}
 }
 
+func TestAnOpenApprovalIsForOneRepositoryAndHead(t *testing.T) {
+	t.Parallel()
+	const repository = "a-team/.github"
+	head := strings.Repeat("ab", 20)
+	for _, test := range []struct {
+		repo, commit, want string
+	}{
+		{repository, head, repository + "/" + head},
+		{"other/repo", head, "other/repo/" + head},
+		{"A-Team/.github", head, ""},
+		{"a/.", head, ""},
+		{"a/..", head, ""},
+		{"a/b/c", head, ""},
+		{"", head, ""},
+		{repository, strings.ToUpper(head), ""},
+		{repository, head[:12], ""},
+		{repository, "", ""},
+	} {
+		in, err := anypb.New(&decisionv1.ApproveRequest{Repository: test.repo, Head: test.commit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := decision.Approve.OpenKey(in)
+		if got != test.want || (err == nil) != (test.want != "") {
+			t.Errorf("approval for %q at %q gave %q, %v, want %q", test.repo, test.commit, got, err, test.want)
+		}
+	}
+}
+
 func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
 	t.Parallel()
 	key := passkeytest.New(t)
 	question := &decisionv1.ApproveRequest{
+		Repository: "owner/project", Head: strings.Repeat("a", 40),
 		Brief: &decisionv1.Brief{Title: "Go\u202eon", Summary: "All of it.", Options: []*decisionv1.Option{{Key: "yes"}, {Key: "no"}}},
 		Owner: &decisionv1.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}},
 	}
-	if got := decision.Statement(question); !strings.HasPrefix(got, "Yes to: Go\uFFFDon\nAll of it.\nThe whole question: ") {
+	const id = "change/next/approve"
+	if got := decision.Statement(id, question); !strings.HasPrefix(got, "Yes to: Go\uFFFDon\nAll of it.\nThe whole question: ") {
 		t.Errorf("the statement is %q", got)
 	}
+	question.Brief.Sections = []*decisionv1.Section{{
+		Heading: "What the reviewers found",
+		Details: []*decisionv1.Detail{{Title: "minor: docs/a.md", Text: "A link is broken."}},
+	}}
 	another := proto.CloneOf(question)
 	another.Subject = &decisionv1.Subject{Digest: []byte("other")}
-	yes := key.Yes(question)
+	otherHead := proto.CloneOf(question)
+	otherHead.Head = strings.Repeat("b", 40)
+	otherRepo := proto.CloneOf(question)
+	otherRepo.Repository = "owner/other"
+	otherFindings := proto.CloneOf(question)
+	otherFindings.Brief.Sections[0].Details[0].Text = "A date is wrong."
+	yes := key.Yes(id, question)
 	said := func(r *decisionv1.Response) *decisionv1.Approval { return &decisionv1.Approval{Response: r} }
 	for name, test := range map[string]struct {
 		approval *decisionv1.Approval
 		wrong    string
 	}{
+		"deferred task":    {key.Yes("change/next/answered/approve", question), "something else was signed"},
 		"a signed yes":     {yes, ""},
 		"an unsigned yes":  {said(yes.Response), "needs the owner's passkey"},
-		"to another":       {key.Yes(another), "something else was signed"},
-		"by someone else":  {passkeytest.New(t).Yes(question), "none of the owner's passkeys"},
+		"to another":       {key.Yes(id, another), "something else was signed"},
+		"another head":     {key.Yes(id, otherHead), "something else was signed"},
+		"another project":  {key.Yes(id, otherRepo), "something else was signed"},
+		"other findings":   {key.Yes(id, otherFindings), "something else was signed"},
+		"by someone else":  {passkeytest.New(t).Yes(id, question), "none of the owner's passkeys"},
 		"with a condition": {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "yes", Text: "if"}, Signature: yes.Signature}, "exactly what was asked"},
 		"no":               {said(&decisionv1.Response{Choice: "no", Text: "never"}), ""},
 		"a signed no":      {&decisionv1.Approval{Response: &decisionv1.Response{Choice: "no"}, Signature: yes.Signature}, "only a yes is signed"},
@@ -79,7 +124,12 @@ func TestOnlyTheOwnersYesNeedsASignature(t *testing.T) {
 		if err := errors.Join(inErr, outErr); err != nil {
 			t.Fatal(err)
 		}
-		_, err := decision.Approve.CheckOutput(in, out)
+		if name == "a signed yes" {
+			if _, err := decision.Approve.CheckOutput(in, out); err == nil {
+				t.Error("accepted a signature without a task")
+			}
+		}
+		_, err := decision.Approve.CheckTaskOutput(id, in, out)
 		if (err == nil) != (test.wrong == "") || err != nil && !strings.Contains(err.Error(), test.wrong) {
 			t.Errorf("%s gave %v, want %q", name, err, test.wrong)
 		}

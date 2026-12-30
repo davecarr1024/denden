@@ -135,3 +135,40 @@ use a subscription nor resume the live phone request.
 
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
+
+The offline regression in `internal/develop/writer_trial_test.go` uses scripted
+answers. Missing source material postpones work for an editor with the full
+repository. A valid 512 KiB answer is accepted. One byte over gets a distinct size
+refusal that preserves reported usage and reveals no answer text. The first test checks the wait reason only.
+[The request history on #134](https://github.com/davecarr1024/denden/pull/134)
+records two earlier postponements for missing package material: `ask-8178692946`,
+pinned at `f825781cc31a49ae1f91f2eecdc9f8097bcb0736`, and `ask-8179672043`, pinned
+at `b7a1e2ecc46a8c119a8ffb098f4799dfc40ae296`. The size-boundary answer is
+synthetic; the public record has no historical oversized-answer case.
+
+The [writer trial](roadmap.md#claude-and-codex-are-interchangeable) also
+exercises a possible recovery in `source_trial_integration_test.go`.
+A scripted writer requests one authorized Go file at the pinned commit.
+The trial registers `ResolveSource` v1 only on an isolated worker. The
+planner supplies one permitted path and the original repository. The need
+specifies that path, revision and a fixed reason. The reader checks at
+most 16 KiB in ten seconds and returns only the reference, or no source.
+The scheduler loses the reply to submitting the next question. A fresh
+writer rechecks the reference against the original scope, fetches and
+screens the file again with its own login, and changes the original target.
+No file contents pass through the lookup result or resumed input.
+
+This is still a scripted plan. The regular worker does not advertise
+the lookup. Before enabling it, verify the parent and first result from
+scheduler records, enforce one lookup per round, and handle omissions
+and the remaining cap in the plan. Neither published writer contract
+changes here. The cap trial shows that a second reservation over the cap
+leaves the task ready with its unaffordable amount and no new attempt.
+The planner still needs to end such a request with an explanation.
+
+For the separate output limit, `compact_trial_test.go` tries replacing
+one exact span in a file already shown. The complete response would exceed
+512 KiB. The substitution fits, must match exactly once at the pinned
+commit and must pass the workspace checks after expansion. Applying the
+diff to a fresh checkout reproduces the expected bytes. This is an offline
+trial. Writers still return complete files.

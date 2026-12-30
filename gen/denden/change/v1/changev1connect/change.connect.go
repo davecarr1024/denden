@@ -70,6 +70,7 @@ type ChangeServiceClient interface {
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
 	// check, and review. At the end it asks for that head to be landed. If main moves
 	// meanwhile, the head can be on a newer commit than the request.
+	// Version 6 keeps the round and its approval steps on the same contracts.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -86,6 +87,7 @@ type ChangeServiceClient interface {
 	// NextStep ends a round: it has a head that passed the check reviewed, and then
 	// opens the pull request, starts another round, or stops. A head that passed is
 	// opened if no later round gets further, and LandChange is asked to land it.
+	// Version 6 asks for the exclusive decision on the reviewed head.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -109,11 +111,14 @@ type ChangeServiceClient interface {
 	// AskOwner makes the question whether a head may land, if the project's standards
 	// leave that to its owner. It asks nothing if anything else keeps the head from
 	// landing.
+	// Version 2 names the repository and reviewed head in the question.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
 	// Answered goes on after the owner has answered: a change that was put off is
 	// asked about again, after everything else that waits. Otherwise the next step
 	// opens the pull request, and LandChange reads the answer.
+	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
+	// It keeps the reviewed head when the owner puts the question off.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -122,6 +127,7 @@ type ChangeServiceClient interface {
 	// the way. Otherwise it leaves the pull request to a person, and says why.
 	// Version 2 requires a matching passing invariant report where configured.
 	// Version 3 takes a signed approval where the standards leave it to the owner.
+	// Version 4 checks the signed repository and head against the original review.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -282,6 +288,7 @@ type ChangeServiceHandler interface {
 	// the check, or says why it stopped. It works in rounds: write or fix, publish,
 	// check, and review. At the end it asks for that head to be landed. If main moves
 	// meanwhile, the head can be on a newer commit than the request.
+	// Version 6 keeps the round and its approval steps on the same contracts.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -298,6 +305,7 @@ type ChangeServiceHandler interface {
 	// NextStep ends a round: it has a head that passed the check reviewed, and then
 	// opens the pull request, starts another round, or stops. A head that passed is
 	// opened if no later round gets further, and LandChange is asked to land it.
+	// Version 6 asks for the exclusive decision on the reviewed head.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -321,11 +329,14 @@ type ChangeServiceHandler interface {
 	// AskOwner makes the question whether a head may land, if the project's standards
 	// leave that to its owner. It asks nothing if anything else keeps the head from
 	// landing.
+	// Version 2 names the repository and reviewed head in the question.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AskOwner(context.Context, *connect.Request[v1.AskOwnerRequest]) (*connect.Response[v1.Asked], error)
 	// Answered goes on after the owner has answered: a change that was put off is
 	// asked about again, after everything else that waits. Otherwise the next step
 	// opens the pull request, and LandChange reads the answer.
+	// Version 2 must be a child so a root cannot re-ask an arbitrary question.
+	// It keeps the reviewed head when the owner puts the question off.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -334,6 +345,7 @@ type ChangeServiceHandler interface {
 	// the way. Otherwise it leaves the pull request to a person, and says why.
 	// Version 2 requires a matching passing invariant report where configured.
 	// Version 3 takes a signed approval where the standards leave it to the owner.
+	// Version 4 checks the signed repository and head against the original review.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }

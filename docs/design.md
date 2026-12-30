@@ -292,6 +292,12 @@ view, if there was one.
   and commands on one tree are serialized by a database lock on its root. Time
   comes from the database clock. Correctness never depends on there being only
   one scheduler process.
+- **Exclusive questions.** A contract can limit a question to one open task per
+  key. Only a worker can submit one, as a child for a person with the whole
+  input supplied. Bindings would defer the check until another task finishes.
+  PostgreSQL enforces uniqueness of the contract and key among ready human
+  tasks in all trees. An answer or cancellation releases the key in the same
+  transaction. Repeating the original submission still returns its task.
 - **Order.** A claim takes the oldest of the ready tasks that match the worker's
   offers, and passes over one that is postponed or held back by its budget.
   Among the matching offers that fit the remaining budget, the first wins.
@@ -379,15 +385,22 @@ Only the scheduler chooses. The two reviews stay separate contracts.
   in PostgreSQL. It refreshes unchanged entries at most once a second and
   ignores them after four seconds of silence. A registration reserves nothing.
 - Under the task tree lock the server checks contract, version, per-plan
-  retry times and remaining cap using database time. Among eligible plans it
-  takes one that has not failed at this task, then the one with the larger
-  share of its allowance [left](#plan-readings) below where Denden stops, then
-  the smaller reservation, and last the configured order. A window that has
-  reset since its reading counts as empty. A plan without a reading of the last
-  hour counts as having nothing left, and an attempt that was only turned away
-  by a full plan counts as no failure. The history of the attempt says how the
-  chosen plan stood against the other, without numbers, because histories are
-  posted on GitHub. Either plan can go first when alone.
+  retry times and remaining cap using database time. It counts earlier
+  attempts at this task against each plan, except those with a plan retry
+  time. Among eligible plans it prefers the lower count, then the larger
+  share of the allowance [left](#plan-readings) below where Denden stops,
+  then the smaller reservation, and last the configured order. A window
+  that has reset since its reading counts as empty. A plan without a
+  reading in the last hour counts as having nothing left.
+- The history of the attempt says how the chosen plan stood against the
+  other. It distinguishes a plan waiting to
+  retry, one unable to take this input, one with no recent offer and one
+  whose offers all exceeded the remaining cap. It reports other refusals
+  as no eligible offer. When several offers from one plan qualify, the
+  history explains the choice against its smallest reservation. It names
+  the rule that settled a tie. It leaves out amounts and details from the
+  other worker because histories are posted on GitHub. Either plan can go
+  first when alone.
   Only the polling worker can take a lease. Different tasks can run in
   parallel, and each signed-in worker still has one slot.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
@@ -536,9 +549,9 @@ keeps them safe is a rule, and stays here:
 ## Alerts
 
 The server can alert a browser that asked for it about each decision that waits, by Web
-Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. **Automated
-checks use stand-ins for the push service and the notifications, and no trial with a real
-push service or phone has been recorded.**
+Push for Chrome on Android. [For you](watching.md#phone-alerts) has the controls. Automated
+checks use stand-ins for the push service and the notifications. [One phone received the alert](watching.md#acceptance-on-a-phone).
+The full trial is still open.
 
 | Route | Does |
 | --- | --- |
@@ -859,9 +872,23 @@ each time that it ran. `Approve` puts it on [the page for
 decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
 and there is no pull request yet.
 
+- **One open question per head.** `NextStep` gives `AskOwner` the full commit ID
+  of the checked head. The contract accepts a question only if it names that
+  commit and the patch’s repository. Together they are its exclusive key, even across
+  requests or different findings. A competing submission receives an
+  `OpenQuestionConflict` detail. It cannot borrow the first answer.
+  `NextStep` still opens a checked pull request
+  and leaves landing blocked until this request has its own approval. Only a
+  child task can resume a deferred question. If another request takes
+  the key before the question reopens, the deferred request keeps its own
+  answer and opens its checked pull request for a person. A new head has a
+  different key, while the rules for carrying an approval across a rebase
+  still apply.
 - **A yes is signed.** The standards hold the address of the pages and the public keys of
   the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
-  that the page shows: the title, the summary, and a hash of the whole question. The server
+  that includes the title, summary, hash of the whole question and task ID.
+  A deferred question has a new ID, so it needs a fresh signature even if
+  the text stays the same. The server
   refuses a yes without a valid signature (`internal/passkey`). Every other answer needs none,
   because it permits nothing.
 - **It is checked again where it counts.** `LandChange` looks the answer up in the same work,
@@ -896,6 +923,13 @@ answers. If a new version of Denden no longer knows a contract that the request 
 such as `NextStep`, the upgrade's preflight refuses. Then the question has to be answered, or its
 request cancelled, first. And a version that words the question otherwise does not take a yes
 to the old words: the change then waits as a pull request.
+
+Use Den’s stop-and-upgrade procedure for the change to version 2 of `Approve`.
+An old server can still write questions without a key. Stop all old writers
+before enabling the new ones. Preflight must pass on the migrated copy,
+including for requests that could repeat an old submission. Start with a fresh
+test database if you tried the unpublished draft of `AskOwner` version 2 that
+lacked the checked commit ID.
 
 **To stop it at once,** take the App off the bypass list of the ruleset `main-owner` on
 GitHub. That needs no landing and no working Den. Closing a pull request, or making it a

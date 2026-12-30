@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package denden.change.v1;
+
+import "denden/change/v1/change.proto";
+import "denden/contract/v1/contract.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
+
+// SourceService checks one read-only input to a fresh writing question.
+service SourceService {
+  // ResolveSource returns a reference or an empty response if unsuitable.
+  // No source contents or free-form explanations travel in the result.
+  rpc ResolveSource(ResolveSourceRequest) returns (ResolveSourceResponse) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+}
+
+message ResolveSourceRequest {
+  // The planner supplies the immutable revision and one permitted path.
+  Repository repository = 1;
+  string allowed_path = 2;
+  // The writer supplies only this part.
+  SourceNeed need = 3;
+}
+
+message SourceNeed {
+  string commit = 1;
+  string path = 2;
+  // Fixed reasons keep model text out of public history.
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    REASON_DECLARATION = 1;
+    REASON_BEHAVIOR = 2;
+  }
+  Reason reason = 3;
+}
+
+message ResolveSourceResponse {
+  // Absent if missing, unsafe, out of scope or over 16 KiB.
+  SourceReference source = 1;
+}
+
+message SourceReference {
+  Repository repository = 1;
+  string path = 2;
+}

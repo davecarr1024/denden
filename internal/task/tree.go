@@ -30,11 +30,16 @@ const (
 
 var keyPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
 
-// Tree is a root task and all its descendants. Everything a command can affect
-// is in one tree, so commands on different trees never interfere.
+// Tree is a root task and all its descendants. A command changes only one
+// tree. Storage enforces limits shared across trees.
 type Tree struct {
-	tasks map[string]*taskv1.Task
+	tasks    map[string]*taskv1.Task
+	openKeys map[string]string
 }
+
+// OpenKey gives storage the key to insert for a newly submitted question.
+// A loaded task already has its key in storage, where it never changes.
+func (t *Tree) OpenKey(id string) string { return t.openKeys[id] }
 
 // NewTree returns a tree of the given tasks, which it then owns.
 func NewTree(tasks ...*taskv1.Task) *Tree {

@@ -88,6 +88,10 @@ spending and landings, reconcile effects in flight, retain commitments
 and allow cancellation and settlement. Require an authorized restart.
 Disabling notifications must leave execution unchanged.
 
+**Later, after approvals.** A button on *For you* could send a clearly
+marked test alert to this device alone. [One real alert arrived](watching.md#acceptance-on-a-phone).
+Keep the button deferred while the full phone trial is open.
+
 ### A Repeatable Development Loop
 
 This first checkpoint is open. I choose the problem and judge the
@@ -153,7 +157,9 @@ inside the existing permissions, checks, round limit and cap.
 registered writers using the room left under plan ceilings. Codex can
 [add files](developing.md) and wrote #138 and #142, tests and documentation.
 Those do not establish that it can write a program change from scratch.
-The choice history also omits reasons such as a cap excluding an offer.
+The history of a started attempt now explains ties settled by configured
+order and offers excluded by the remaining cap. If no attempt starts,
+there is still no selection record.
 
 Then extend matching to drafting, fixing, reviewing and assessing risk
 where still missing. Ask for abilities and independence at the task,
@@ -196,7 +202,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 5 | Repairs an open pull request after a late finding | A request that goes on from an open pull request | Open. #115 was written by hand for #114 |
 | 6 | Keeps this plan, the design, and the code true to each other | The files on `main` stay the source, and [the sync](knowledge-sync.md) that reads them brings their pieces into Knowledge. Each piece of the design links to the code it describes. [One idea](v2.md#pieces-from-documents) for that takes no model. A program sees which pieces a change touches, and a model compares only those. What no longer fits becomes a change of the text or of the code | The sync of whole documents is there. Breaking them into linked pieces is written and not on `main` |
 | 7 | Notices that a landing, a deployment, or Den itself is stuck, starts again what stalled, and watches spending and dates | A check that Denden runs of itself, whose finding becomes a request, or a question to me | Open |
-| 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | Alerts are built, and wait for a trial on my phone |
+| 8 | Tells me what happened and what needs me: at once if work waits for my answer, and the rest in one summary | Alerts on my phone, then [reports](#milestone-6-reports-backups-and-rules) | [One alert arrived on the phone](watching.md#acceptance-on-a-phone). The full phone trial and reports are open |
 | 9 | Holds the [retrospectives](#finishing-a-milestone), and changes the plan by what they find | A request of its own, from the records of the requests. What it finds becomes changes of this plan | Open |
 | 10 | Repairs Denden when it cannot repair itself | Going back to the last version that worked, by itself. The server does this for a failed start | Partly there |
 | 11 | Turns what I say in passing into work: a wish, a complaint, a correction of the plan | A box in Den for a text that belongs to no question. The planner sorts it into a request, a proposal, or a change of this plan, and says which. It asks back when the text is unclear | Open. It needs 1 |
@@ -791,7 +797,8 @@ proof. It grants no authority over protected work.
 
 - **Answers refused:** unsigned, altered, for another list of findings, or moved to
   another task; with only a touch; from another port or site name; or from an
-  unknown or replaced key. A second open question for a head is refused.
+  unknown or replaced key. A second open question for a head is refused across two
+  schedulers sharing PostgreSQL.
 - **Landing refused** for missing or mismatched approval, unresolved
   blocking findings, no pull request, a failed check, moved `main`, missing
   off-machine copy, a conflicting approval in the same decision round
