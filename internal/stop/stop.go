@@ -46,8 +46,8 @@ type Owner struct {
 const (
 	// byOwner is who a signed start is recorded as.
 	byOwner = "the owner, with a passkey"
-	// byNobody is who a stop is recorded as if nothing named who pressed it.
-	byNobody = "someone on the page, whom nothing named"
+	// byWorker is who a stop is recorded as that did not come in by the entrance for people.
+	byWorker = "someone at the workers' address"
 )
 
 // Statement is the text that a start signs. It names one stop, so it starts nothing after
@@ -80,6 +80,7 @@ var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTem
 <div id="send-status" role="status"></div>
 </form>
 {{end}}<p class="why">{{if .Statement}}Without the passkey, run{{else}}To start it again, run{{end}} <code>{{.Command}}</code> on Den's machine.</p>
+{{end}}{{with .You}}<p class="why">Den knows you as {{.}}.</p>
 {{end}}<p><a href="/execution">What runs now</a> · <a href="/acts">Who did what</a></p>
 </main>
 </body>
@@ -129,9 +130,10 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	// The template takes these values, so only a failed write is left, which
 	// means that the reader has gone and there is nobody to tell.
 	shown := struct {
-		Stopped                                bool
-		By, At, Statement, Command, RequestKey string
+		Stopped                                     bool
+		By, At, Statement, Command, RequestKey, You string
 	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format("2006-01-02 15:04 UTC"), Command: h.command}
+	shown.You, _ = authority.Person(r.Context())
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)
 	}
@@ -150,10 +152,10 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	var err error
-	// A stop is taken from anyone, and named if it can be.
+	// A stop is taken from anyone.
 	by, ok := authority.Person(r.Context())
 	if !ok {
-		by = byNobody
+		by = byWorker
 	}
 	to := r.PostFormValue("to")
 	switch to {

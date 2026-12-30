@@ -755,6 +755,13 @@ PATH="${PATH#*:}" exec docker "$@"
 func (h *home) goBack(old, next, backup string) {
 	h.t.Helper()
 
+	// Its server is healthy, but the port on this machine leads nowhere.
+	run(h.t, h.source, nil, "sed", "-i", `s/^\(  *- "127.0.0.1:.*\):8081"$/\1:8099"/`, "compose.yaml")
+	unreachable := commit(h.t, h.source)
+	if out := h.refused("nobody reaches Den", "up", unreachable); !strings.Contains(out, "To go back") {
+		h.t.Errorf("a Den that nobody reaches is not called a failure:\n%s", out)
+	}
+
 	// Den alone has a fixed port, so this starts on the copy only.
 	run(h.t, h.source, nil, "sed", "-i", `s/^  server:$/&\n    command: ["${DENDEN_PORT:+no-such-}serve"]/`, "compose.yaml")
 	broken := commit(h.t, h.source)

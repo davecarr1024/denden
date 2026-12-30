@@ -50,9 +50,20 @@ func startWith(t *testing.T, record authority.Recorder) string {
 	mux.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledgev1connect.UnimplementedKnowledgeServiceHandler{}, guard))
 	mux.Handle(viewv1connect.NewViewServiceHandler(viewv1connect.UnimplementedViewServiceHandler{}, guard))
 	mux.Handle(planv1connect.NewPlanServiceHandler(planv1connect.UnimplementedPlanServiceHandler{}, guard))
-	server := httptest.NewServer(authority.Entrance(mux, true))
+	server := httptest.NewServer(twoDoors(mux))
 	t.Cleanup(server.Close)
 	return server.URL
+}
+
+// twoDoors has whoever names itself come in by the entrance for people.
+func twoDoors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Tailscale-User-Login") != "" {
+			authority.Entrance(next).ServeHTTP(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // as names who makes a call, as Tailscale's proxy does.

@@ -43,7 +43,7 @@ func TestWhatAPersonDidIsRecorded(t *testing.T) {
 	mux, guard := http.NewServeMux(), authority.Require(secret, record)
 	mux.Handle(taskv1connect.NewTaskServiceHandler(taking{}, guard))
 	mux.Handle(viewv1connect.NewViewServiceHandler(taking{}, guard))
-	server := httptest.NewServer(authority.Entrance(mux, true))
+	server := httptest.NewServer(twoDoors(mux))
 	t.Cleanup(server.Close)
 	tasks := func(options ...connect.ClientOption) taskv1connect.TaskServiceClient {
 		return taskv1connect.NewTaskServiceClient(http.DefaultClient, server.URL, options...)
@@ -77,19 +77,17 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
 		method, login, field string
-		named                bool
 		answer, status       int
 		want                 []string
 	}{
-		"a person":                  {http.MethodPost, "ann", "id", true, 303, 303, []string{"ann /form 7"}},
-		"a form about nothing":      {http.MethodPost, "ann", "", true, 0, 200, []string{"ann /form "}},
-		"a form that was refused":   {http.MethodPost, "ann", "id", true, 409, 409, nil},
-		"nobody":                    {http.MethodPost, "", "id", true, 303, 403, nil},
-		"what is no name":           {http.MethodPost, "\xff ", "id", true, 303, 403, nil},
-		"a long name":               {http.MethodPost, strings.Repeat("é", 300), "id", true, 303, 303, []string{strings.Repeat("é", 100) + " /form 7"}},
-		"where nobody is named":     {http.MethodPost, "", "id", false, 303, 303, []string{authority.Nameless + " /form 7"}},
-		"nobody who only reads":     {http.MethodGet, "", "id", true, 0, 200, nil},
-		"nobody who asks if it can": {http.MethodHead, "", "id", true, 0, 200, nil},
+		"a person":                  {http.MethodPost, "ann", "id", 303, 303, []string{"ann /form 7"}},
+		"a form about nothing":      {http.MethodPost, "ann", "", 0, 200, []string{"ann /form "}},
+		"a form that was refused":   {http.MethodPost, "ann", "id", 409, 409, nil},
+		"nobody":                    {http.MethodPost, "", "id", 303, 303, []string{authority.Nameless + " /form 7"}},
+		"what is no name":           {http.MethodPost, "\xff ", "id", 303, 303, []string{authority.Nameless + " /form 7"}},
+		"a long name":               {http.MethodPost, strings.Repeat("é", 300), "id", 303, 303, []string{strings.Repeat("é", 100) + " /form 7"}},
+		"nobody who only reads":     {http.MethodGet, "", "id", 0, 200, nil},
+		"nobody who asks if it can": {http.MethodHead, "", "id", 0, 200, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -105,7 +103,7 @@ func TestOnlyAPersonSendsAForm(t *testing.T) {
 			request.Header.Set("Tailscale-User-Login", test.login)
 			response := httptest.NewRecorder()
 
-			authority.Entrance(authority.People(form, test.field, record), test.named).ServeHTTP(response, request)
+			authority.Entrance(authority.People(form, test.field, record)).ServeHTTP(response, request)
 
 			if response.Code != test.status || !slices.Equal(acts, test.want) {
 				t.Errorf("status %d and %q, want %d and %q", response.Code, acts, test.status, test.want)
@@ -133,7 +131,7 @@ func TestTheCommandLineSaysWhoRunsIt(t *testing.T) {
 	server := httptest.NewServer(authority.Entrance(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name, _ := authority.Person(r.Context())
 		_, _ = io.WriteString(w, name)
-	}), true))
+	})))
 	t.Cleanup(server.Close)
 
 	response, err := (&http.Client{Transport: authority.As("ann", http.DefaultTransport)}).Get(server.URL)

@@ -354,6 +354,11 @@ open_server() {
     home logs --tail 20 >&2 || true
     return 1
   fi
+  # The server's own check cannot see whether people reach it, which depends on Docker too.
+  if ! quietly curl -fsS --noproxy localhost --retry 5 --retry-all-errors --retry-delay 1 --max-time 5 "http://localhost:$port/readyz"; then
+    say "nobody reaches Den at http://localhost:$port"
+    return 1
+  fi
 }
 open_workers() { quietly home up --detach --no-build --wait; }
 

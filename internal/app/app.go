@@ -266,22 +266,20 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle(stop.StatePath, stopping)
 	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
 
-	// Den has a public name, and a proxy that names people. A copy without one does not.
-	forPeople := func(next http.Handler) http.Handler { return authority.Entrance(next, cfg.PublicName != "") }
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
 	doors := []httpserver.Door{{Listener: listener}}
 	if cfg.PeopleAddr == "" {
-		doors[0].Through = forPeople
+		doors[0].Through = authority.Entrance
 	} else {
 		entrance, err := listenAsOneOf(ctx, cfg.PeopleAddr)
 		if err != nil {
 			_ = listener.Close()
 			return fmt.Errorf("listen for people: %w", err)
 		}
-		doors = append(doors, httpserver.Door{Listener: entrance, Through: forPeople})
+		doors = append(doors, httpserver.Door{Listener: entrance, Through: authority.Entrance})
 	}
 
 	watching, stopWatching := context.WithCancel(ctx)
@@ -568,8 +566,8 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 // owner is who may start Denden from a page. The key is from the commit that this program
 // was built from, so nobody changes it while it runs.
 func owner() stop.Owner {
-	standards, _ := approval.Parse(denden.Project) // Of no standards, which a test excludes, no key.
-	return stop.Owner{Origin: standards.Owner.Origin, Keys: standards.Owner.Keys}
+	origin, keys := approval.Passkeys(denden.Project)
+	return stop.Owner{Origin: origin, Keys: keys}
 }
 
 // onItsMachine is how the person who runs the server starts it without a passkey.

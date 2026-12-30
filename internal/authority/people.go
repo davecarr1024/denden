@@ -13,8 +13,8 @@ import (
 const login = "Tailscale-User-Login"
 
 const (
-	// Nameless is who is recorded where nothing names people, as in a copy for development.
-	Nameless = "someone on the machine"
+	// Nameless is who is recorded if nothing named a person.
+	Nameless = "someone whom nothing named"
 	// maxText is the most bytes of a name, or of what an act is about, that are kept.
 	maxText = 200
 )
@@ -22,17 +22,11 @@ const (
 type personKey struct{}
 
 // Entrance marks what comes in by the entrance for people. No worker reaches it, which is
-// for whoever opens it to see to. If people are named, a request without a name is nobody's.
-func Entrance(next http.Handler, named bool) http.Handler {
+// for whoever opens it to see to.
+func Entrance(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := clean(r.Header.Get(login))
-		if name == "" && !named {
-			name = Nameless
-		}
-		if name != "" {
-			r = r.WithContext(context.WithValue(r.Context(), personKey{}, name))
-		}
-		next.ServeHTTP(w, r)
+		name := cmp.Or(clean(r.Header.Get(login)), Nameless)
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), personKey{}, name)))
 	})
 }
 
@@ -45,7 +39,7 @@ func clean(text string) string {
 	return strings.TrimSpace(text)
 }
 
-// Person returns who sent a request, if it was a person whom Den can name.
+// Person returns who sent a request, if it came in by the entrance for people.
 func Person(ctx context.Context) (string, bool) {
 	name, ok := ctx.Value(personKey{}).(string)
 	return name, ok
@@ -61,7 +55,7 @@ func People(next http.Handler, field string, record Recorder) http.Handler {
 		}
 		who, ok := Person(r.Context())
 		if !ok {
-			http.Error(w, "Den cannot tell who you are. Open its page from a device that is signed in to Tailscale as a person.", http.StatusForbidden)
+			http.Error(w, "Only a person may do this, on Den's own page. This address is for its workers.", http.StatusForbidden)
 			return
 		}
 		taken := &status{ResponseWriter: w, code: http.StatusOK}

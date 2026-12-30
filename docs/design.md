@@ -554,12 +554,12 @@ proxy passes on what comes from my devices. The proxy names who sent each reques
 takes away such a name if a device wrote it. So Den believes the name there and nowhere
 else. It needs no sign-in and no passkey for each request.
 
-- A request that nobody is named for can read and stop, and do nothing else. That is how
-  a device that belongs to no person comes in, or a worker at its own address.
+- A request at the workers' address can read and stop, and do nothing else as a person.
+- A request at the entrance without a name is taken for now, and recorded as such. The
+  **Stop** page shows what Den knows me as. Once my name is there, the nameless are refused.
 - Denden's command line on the machine names the user who runs it. Whoever has a shell
   there could write any name.
-- A copy without a public name, as for development, has no proxy, so it takes whoever comes
-  in there for a person without a name. A server without the setting has one address for all.
+- A server without the setting has one address for all, as for development.
 
 **What people did is kept** with the name, the time, and what it was about, and the page
 **Who did what**, at `/acts`, shows the latest. It is written once the server has taken the
@@ -585,7 +585,7 @@ The stop is stored in the database, so it holds across restarts and upgrades. It
 no model, so it works when both plans are used up.
 
 **Whoever reaches Den can stop it,** because a stop must be quick and harms little. Each
-stop is recorded with the time and the name, if the server knows one.
+stop is recorded with the time and the name.
 
 **Only the owner starts it again,** with the passkey of `.denden/project.json`. The server
 carries that file from the commit it was built from. What is signed names one stop, by its
@@ -767,7 +767,8 @@ because that plan is for Denden alone.
 
 [Den](../README.md#den), originally Home, runs apart from development copies.
 Its Compose project, image tags and data directory keep their original names, so that an
-upgrade finds the same data. Its pages show the name in `DENDEN_INSTANCE`, which Compose
+upgrade finds the same data. An upgrade counts only once the server answers at the port on
+this machine by which people come in. Its pages show the name in `DENDEN_INSTANCE`, which Compose
 sets to Den for a copy with a named database volume.
 With Linux and Docker running, Den stays up. Docker's `always` policy brings back the
 database, server and ordinary worker. The optional launcher starts the Linux

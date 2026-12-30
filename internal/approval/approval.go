@@ -94,6 +94,15 @@ func Parse(text string) (s Standards, valid bool) {
 // without the usual port.
 var origin = regexp.MustCompile(`^https://[a-z0-9-]+(\.[a-z0-9-]+)*(:[1-9][0-9]*)?$`)
 
+// Passkeys returns the address of the pages and the public keys of the owner's passkeys, or
+// nothing if the text holds no valid standards.
+func Passkeys(text string) (origin string, keys [][]byte) {
+	if s, valid := Parse(text); valid {
+		origin, keys = s.Owner.Origin, s.Owner.Keys
+	}
+	return origin, keys
+}
+
 func isOrigin(text string) bool { return origin.MatchString(text) && !strings.HasSuffix(text, ":443") }
 
 // Need is a step that something needs, and why.

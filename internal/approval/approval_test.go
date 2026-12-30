@@ -128,6 +128,13 @@ func TestThisProjectsStandards(t *testing.T) {
 	if !valid {
 		t.Fatalf("%s is not valid", approval.File)
 	}
+	if origin, keys := approval.Passkeys(string(text)); origin != s.Owner.Origin || len(keys) == 0 {
+		t.Errorf("the owner's passkeys are %q at %q", keys, origin)
+	}
+	broken := strings.Replace(string(text), `"step": "rule"`, `"step": "nobody"`, 1)
+	if origin, keys := approval.Passkeys(broken); origin != "" || keys != nil {
+		t.Errorf("standards that are not valid name the passkeys %q at %q", keys, origin)
+	}
 	// A name with a slip in it would guard nothing.
 	for _, p := range s.Policies {
 		for _, name := range p.Files {

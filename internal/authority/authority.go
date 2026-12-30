@@ -74,7 +74,7 @@ func Require(secret string, record Recorder) connect.HandlerOption {
 				}
 				return response, err
 			case forPeople && !forWorkers:
-				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person may do this, whom Den can name"))
+				return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a person may do this, by the entrance for people"))
 			case !worker:
 				return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("only a worker that knows the server's secret may do this"))
 			}
