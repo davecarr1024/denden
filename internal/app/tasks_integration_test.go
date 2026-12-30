@@ -137,7 +137,7 @@ func TestServeShowsItsTasksAndRefusesOtherNames(t *testing.T) {
 			}
 		}
 	}
-	if status, body := servertest.Get(t, server.URL); status != http.StatusOK || !strings.Contains(body, "waits for you") {
+	if status, body := servertest.Get(t, server.URL+"/overview"); status != http.StatusOK || !strings.Contains(body, "waits for you") {
 		t.Errorf("the overview = %d %s, want the question", status, body)
 	}
 }

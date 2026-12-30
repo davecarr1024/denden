@@ -21,7 +21,11 @@ browser that refuses storage, or closing the tab, loses them. The page that stop
 box too, but runs only the script of the passkey: it neither shows nor keeps what the tab holds. A server that does
 not know which commit it was built from shows no box.
 
-- **The overview** starts with counts, of which those of tasks and money are about the
+**The first page,** at `/`, is the world, described below, and the name in the header leads
+there. It stays at `/world` too, so that links and bookmarks go on working. Either address may
+name a task, as in `/world?id=…`.
+
+- **The overview,** at `/overview` and under its tab, starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
   that ended last. The knowledge items and the stored views are counted apart, each within

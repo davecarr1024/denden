@@ -186,7 +186,7 @@ func TestAQuestionPulsesUntilItIsAnswered(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 
 	checkLightMode(t, tab)
 	tab.Wait(has("ask", "asks", "waits for you"))
@@ -248,7 +248,7 @@ func TestOldFactsGiveNoLight(t *testing.T) {
 	s.submit(nil, "ask", tt.Review("draft"))
 	s.submit(nil, "job", tt.Look("rail"))
 	s.claim("ann")
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	bright := has("job", "lit", "running") + " && " + has("ask", "asks", "waits for you") + " && !document.body.classList.contains('old')"
 	tab.Wait(bright)
 	if got := browser.Eval[string](tab, lamp("job", "boxShadow")); got == "none" {
@@ -276,7 +276,7 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	tab.Wait(has("ask", "asks", "waits for you"))
 	browser.Eval[any](tab, `Object.defineProperty(document, "hidden", { get: () => window.away }); window.away = true; document.dispatchEvent(new Event("visibilitychange"))`)
 	tab.Wait(dark + ` && document.title === "(1) Denden"`)
@@ -292,7 +292,7 @@ func TestAPageThatWasHiddenAsksAgainFirst(t *testing.T) {
 func TestAPageGoesDarkWhenTheComputerSlept(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	browser.Eval[any](tab, `new MutationObserver(() => { window.wasDark ||= document.body.classList.contains("old") }).observe(document.body, { attributes: true })`)
 	// The timers of a sleeping computer stand still, and its clock does not.
 	browser.Eval[any](tab, `(() => { const now = Date.now; Date.now = () => now() + 3600e3 })()`)
@@ -303,7 +303,7 @@ func TestAPageThatArrivedLateIsDark(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.slow.Store(true)
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	arrived := time.Now()
 	tab.Wait(dark + ` && document.title === "Denden"`)
 	// Without looking at its age, it goes dark when its first refresh fails.
@@ -318,7 +318,7 @@ func TestAPageWithoutItsScriptIsDark(t *testing.T) {
 	s.scriptless.Store(true)
 	s.submit(nil, "job", tt.Look("rail"))
 	s.claim("ann")
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	tab.Wait(has("job", "lit", "running") + ` && document.getElementById("old").innerText.includes("Not live")`)
 	if got := browser.Eval[string](tab, lamp("job", "boxShadow")); got != "none" {
 		t.Errorf("the lamp glows although nothing would put it out: %s", got)
@@ -329,7 +329,7 @@ func TestAnAnswerFromBeforeThePageWasHiddenGivesNoLight(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	// The next answer that arrives is held until the test releases it.
 	browser.Eval[any](tab, `(() => {
 		const real = window.fetch;
@@ -359,7 +359,7 @@ func TestRefreshingKeepsTheKeyboardWhereItWas(t *testing.T) {
 	t.Parallel()
 	s := newSite(t, time.Hour)
 	s.submit(nil, "ask", tt.Review("draft"))
-	tab := browser.Open(t, s.URL)
+	tab := browser.Open(t, s.URL+"/overview")
 	browser.Eval[any](tab, `document.querySelector("#unfinished a").focus()`)
 	s.submit(nil, "job", tt.Look("rail"))
 	tab.Wait(has("job", "dim", "ready"))

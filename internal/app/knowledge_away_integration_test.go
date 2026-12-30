@@ -57,7 +57,7 @@ func TestWorkGoesOnWhileKnowledgeIsAway(t *testing.T) {
 			inTime(t, server.Tasks.Submit, tt.Review("draft").Request("question", nil))
 
 			for _, path := range []string{
-				httpserver.ReadyPath, "/", "/for-you", "/world", "/changes", "/tasks", "/execution", "/views", "/task?id=question",
+				httpserver.ReadyPath, "/", "/overview", "/for-you", "/world", "/changes", "/tasks", "/execution", "/views", "/task?id=question",
 			} {
 				ctx, cancel := context.WithTimeout(t.Context(), patience)
 				request, err := http.NewRequestWithContext(ctx, http.MethodGet, server.URL+path, nil)

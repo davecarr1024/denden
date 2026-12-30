@@ -58,13 +58,14 @@ type API struct {
 	Trouble func(context.Context) (trouble.Report, error)
 }
 
-// Handler serves the overview at /, what waits for a person, a table for each part of Denden, and a page
+// Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	p := pages{API: api, command: command, instance: instance, log: log, roadmap: &goalCache{}}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /{$}", p.show("page", p.overview))
+	mux.HandleFunc("GET /{$}", p.show("task", p.world))
+	mux.HandleFunc("GET /overview", p.show("page", p.overview))
 	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))

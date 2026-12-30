@@ -27,7 +27,7 @@ const tableRows = 200
 type tab struct{ Name, Path, Title string }
 
 var tabs = []tab{
-	{"overview", "/", "Overview"},
+	{"overview", "/overview", "Overview"},
 	{"for-you", "/for-you", "For you"},
 	{"world", "/world", "World"},
 	{"changes", "/changes", "Changes"},
@@ -70,7 +70,7 @@ func (s stats) Rows() []stat {
 		{"Waiting for you", strconv.Itoa(s.Asking), "/for-you"},
 		{"Running", strconv.Itoa(s.Running), "/execution"},
 		{"Waiting", strconv.Itoa(s.Waiting), "/tasks"},
-		{"Open requests", strconv.Itoa(s.Requests), "/#unfinished"},
+		{"Open requests", strconv.Itoa(s.Requests), "/overview#unfinished"},
 		{"Spent or set aside in them", show.Dollars(s.Committed), "/tasks"},
 		{"Knowledge items", number(s.Items), "/knowledge"},
 		{"Stored views", number(s.Views), "/views"},
