@@ -46,7 +46,10 @@ function replace(html) {
   // The map and its inspector stay scrolled to where the reader had them.
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
+  // What the reader opened stays open.
+  const opened = [...main.querySelectorAll("details")].map((part) => part.open);
   main.innerHTML = shown = html;
+  main.querySelectorAll("details").forEach((part, i) => opened[i] && (part.open = true));
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;

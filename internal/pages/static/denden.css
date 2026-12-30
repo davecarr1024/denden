@@ -113,5 +113,12 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
   .stages li + li::before { content: "↓"; top: -1.6rem; left: 1rem; }
 }
 
+/* How the goal stands is read on a phone, above the list of changes. */
+#goal { max-width: 45rem; overflow-wrap: anywhere; }
+#goal ul { padding-left: 1.2rem; }
+#goal li p { margin: .35rem 0; }
+#goal .answer { font-size: 1.3rem; font-weight: 700; }
+#goal .flag { color: var(--asks); }
+
 button:disabled { cursor: wait; opacity: .65; }
 #send-status:not(:empty) { margin-block: .6rem; font-weight: 650; }

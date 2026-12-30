@@ -30,6 +30,9 @@ import (
 // Repository is this project's repository on GitHub.
 const Repository = "davecarr1024/denden"
 
+// Documents is the Knowledge item that holds the project's documents.
+const Documents = documents
+
 const (
 	repository = Repository
 	prefix     = "project/" + repository + "/"

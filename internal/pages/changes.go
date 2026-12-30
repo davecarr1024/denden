@@ -57,8 +57,9 @@ type changeRow struct {
 }
 
 type changeTable struct {
-	Rows []changeRow
-	More bool
+	Goals goalReading
+	Rows  []changeRow
+	More  bool
 }
 
 // changes lists the requests for a change that are among the requests that
@@ -88,6 +89,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		}
 		content.Rows = append(content.Rows, row)
 	}
+	content.Goals = p.goals(ctx)
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }
 
