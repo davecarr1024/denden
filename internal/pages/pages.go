@@ -57,6 +57,8 @@ type API struct {
 	Plans     planv1connect.PlanServiceClient
 	// Trouble says what is wrong. Without it, nothing is noticed.
 	Trouble func(context.Context) (trouble.Report, error)
+	// Updating says whether an update holds Den still, and since when.
+	Updating func(context.Context) (bool, time.Time, error)
 }
 
 // Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
@@ -122,7 +124,13 @@ type page struct {
 	Problem string
 	// RequestKey is the key of the form of a request, or "" if none can be taken.
 	RequestKey string
+	// Updating says that nothing sent is taken now, and Overdue that this has
+	// lasted longer than an update should.
+	Updating, Overdue bool
 }
+
+// overdue is longer than an update holds Den still, which takes about 7 minutes.
+const overdue = 20 * time.Minute
 
 // show writes the page that makePage returns, or says why there is none. The kind
 // is what the page is about.
@@ -137,6 +145,12 @@ func (p pages) show(kind string, makePage func(context.Context, *http.Request) (
 			}
 		}
 		made.Instance = p.instance
+		if p.Updating != nil {
+			// A page that cannot be asked about says so itself.
+			if held, since, err := p.Updating(r.Context()); err == nil && held {
+				made.Updating, made.Overdue = true, !since.IsZero() && time.Since(since) > overdue
+			}
+		}
 		// A proposal is about the commit that the server was built from.
 		if build.Commit() != build.Unknown {
 			made.RequestKey = propose.NewWishKey()

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/task"
 )
 
@@ -34,6 +35,11 @@ func (s *Service) Stopping(ctx context.Context) (Stopping, error) {
 	return now, nil
 }
 
+// Updating reports whether an update holds the database still, and since when.
+func (s *Service) Updating(ctx context.Context) (bool, time.Time, error) {
+	return postgres.Updating(ctx, s.pool)
+}
+
 // Stopped reports whether no work is handed out.
 func (s *Service) Stopped(ctx context.Context) (bool, error) {
 	now, err := s.Stopping(ctx)
@@ -45,10 +51,14 @@ func (s *Service) Stopped(ctx context.Context) (bool, error) {
 // server starts an attempt while stopped. Every stop counts, also while stopped, so that
 // a start that was meant before it does not undo it.
 func (s *Service) Stop(ctx context.Context, by string) error {
-	done, err := s.pool.Exec(ctx, changeStop, true, by, nil)
-	if err == nil && done.RowsAffected() != 1 {
-		err = errors.New("its record is missing")
-	}
+	// Also while an update holds the database still: the update then gives up.
+	err := postgres.Always(ctx, s.pool, func(tx pgx.Tx) error {
+		done, err := tx.Exec(ctx, changeStop, true, by, nil)
+		if err == nil && done.RowsAffected() != 1 {
+			err = errors.New("its record is missing")
+		}
+		return err
+	})
 	if err != nil {
 		return fmt.Errorf("stop work: %w", err)
 	}

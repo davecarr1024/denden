@@ -133,7 +133,7 @@ GitHub's `presubmit` check of it has passed and Den does not run it yet, with
 If the new version does not start after the switch and nothing was added since, the
 server restores what it had, and does not try that commit again. Another failure is
 tried again after an hour. Deployments start at least 30 minutes apart, because each
-stops Den for a moment, and after one only the images of the new and the previous
+keeps Den from taking anything for some minutes, and after one only the images of the new and the previous
 version stay.
 
 This also undoes a restore of an older version by hand. To stay on that version, stop
@@ -155,6 +155,9 @@ A timer backs Den up daily, and an upgrade backs it up first. The server keeps t
 newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
 copy the newest directory from `~/.local/share/denden/home/backups`.
+
+While an upgrade or its trial runs, Den's pages can be read and what you send comes back to
+you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
