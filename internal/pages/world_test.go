@@ -317,7 +317,7 @@ func TestTheWorldFitsAWindowWithNoRoom(t *testing.T) {
 	// First hardly any of the height is left, and then nothing of either.
 	for _, size := range []string{`height: "96px"`, `height: "40px", width: "10px"`} {
 		browser.Eval[any](w.Tab, `Object.assign(document.querySelector(".viewport").style, { minHeight: "0", padding: "0", `+size+` })`)
-		// The map is arranged for the least room that it takes, and grows downwards.
+		// The map is arranged for the least room that it takes, and drawn smaller.
 		w.Wait(`document.querySelector(".canvas").dataset.size === "3" && ` + rested)
 		if got := browser.Eval[int](w.Tab, overlapping); got != 0 {
 			t.Errorf("with %s, %d shapes stand on others", size, got)
