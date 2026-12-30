@@ -122,7 +122,7 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 
 			claude, codexes := frank{"claude-code"}, frank{"codex"}
 			o.Worker("codex", append(review.Implementations(codexes, codex.PlanName, review.Repositories{Local: hub.Repositories}), judge.By(codexes, codex.PlanName))...).Start()
-			o.Worker("claude", review.Second(claude, "claude-plan"), judge.By(claude, "claude-plan")).Start()
+			o.Worker("claude", review.Second(claude, "claude-plan"), review.Simplifications(claude, "claude-plan").Registered(), judge.By(claude, "claude-plan")).Start()
 			end, err := worktest.Await(o, h)
 			if err != nil || end.GetLanding().GetCommit() != "" {
 				t.Fatalf("got %v, %v, want a pull request that waits", end, err)

@@ -15,6 +15,12 @@ var guardedRule = "- The guarded folders are " + strings.Join(workspace.Guarded(
   test there goes into a test file that may_change names.
 `
 
+// harnessRule tells the model of the folder where workspace.Allowed refuses every
+// file, whatever the request names.
+const harnessRule = `- Nothing under internal/testkit/ can be changed or added, not even if the request asks
+  for it. A helper that a new test needs goes into a test file beside that test.
+`
+
 // placeRule tells the model where it may write, and what happens around contract files.
 var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. A test that the base
   commit has, the roadmap, docs/v2.md, and every contract file under proto/ can only be
@@ -23,7 +29,7 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
   explicitly permits. Call a helper from each test that needs setup and register teardown
   with t.Cleanup. If that cannot test the requested behavior, explain the obstacle rather
   than move startup code into production or skip a test.
-` + guardedRule + `- Leave gen/ alone. It is made again from the contract files after you finish, so write
+` + guardedRule + harnessRule + `- Leave gen/ alone. It is made again from the contract files after you finish, so write
   the code that uses it as if that had happened.
 - internal/contract/published-contracts.txt can only be added to, and only if may_change
   names it. It holds a hash for each version of a contract, which you cannot compute. The

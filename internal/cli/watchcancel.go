@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,11 +44,11 @@ func (c CLI) watchCancel(ctx context.Context, args []string) error {
 		return ErrUsage
 	}
 	record := func(line cancelLine) error {
-		line.At, line.Root = c.Now().UTC().Format(time.RFC3339), root
+		line.At, line.Root = c.Now().UTC().Format(time.RFC3339), cmp.Or(line.Root, root)
 		return json.NewEncoder(c.Out).Encode(line)
 	}
 	refuse := func(why, state string) error {
-		err := record(cancelLine{Event: "cancel_refused", State: state, Why: why})
+		err := record(cancelLine{Event: "cancel_refused", Root: refusedID(root), State: state, Why: why})
 		return errors.Join(fmt.Errorf("nothing was cancelled: %s", why), err)
 	}
 	read := func() (*taskv1.Task, error) {
@@ -111,6 +113,22 @@ func (c CLI) watchCancel(ctx context.Context, args []string) error {
 		return errors.New("the cancellation was sent and is not confirmed: read the task before doing anything else")
 	}
 	return nil
+}
+
+// maxLoggedID is how many bytes of a refused ID are logged.
+const maxLoggedID = 100
+
+// refusedID is how the ID of a refused cancellation stands in the log. A short name
+// of a request stands as it is, to be found beside the lines of the watch. Anything
+// else is quoted in ASCII and cut, so that it cannot forge a line or fill the log.
+func refusedID(id string) string {
+	switch {
+	case len(id) > maxLoggedID:
+		return strconv.QuoteToASCII(id[:maxLoggedID]) + "..."
+	case !fromRequest(id):
+		return strconv.QuoteToASCII(id)
+	}
+	return id
 }
 
 // knownState reports whether this program knows a state of this name.

@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 20:49 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 22:01 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -23,8 +23,8 @@ on each day with work. A decision of mine counts as kept only once it is in this
   far on #134, or a text in the box in Den. `/denden status` lists what is unfinished and what ended in the last
   day, and `/denden task ID` shows one request with its costs. Both answers are public, so never
   ask for a request that I sent from the box: its name begins with `wish-`.
-- **While Codex is short,** a request can say `-no-review`. Then Denden writes and checks it without Codex,
-  and a second Claude reads the last version before a session lands it. Not for security, money, landing,
+- **While Codex is short,** a request can say `-no-review`. Then nobody in Denden reviews it (Codex may
+  still write it, if Claude can't), and one Claude that did not write it reads the last version before a session lands it. That is its one review. Not for security, money, landing,
   contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
   pull request. It lands only once the reading of exactly its last version is recorded there. This ends on
   5 January.
@@ -42,9 +42,9 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **Every change gets an independent reading of its last version** before it lands, also when
   several are combined.
 - **How that session lands:** it merges the approved heads on a branch of its own, has Codex read
-  exactly that commit (until 5 January a second Claude, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
+  exactly that commit (until 5 January one independent Claude instead, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
   built or run. If one of several fails GitHub's check, it is left out and the rest land.
-- **Den takes over `main` by itself,** at most every 30 minutes. A release that raises the version
+- **Den takes over `main` by itself,** at most every 30 minutes, until [updates leave no gap](roadmap.md#den-stays-reachable). Then every change is released by itself. A release that raises the version
   of a contract needs Den without open work, or Den refuses it and goes on with the old version.
   The same commit is tried again after an hour, a new one after half an hour.
 - **My requests go before a release,** and are never cancelled for one. What is stuck is repaired
@@ -62,7 +62,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
-| 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | A warning when a plan is on its way to run out. An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
+| 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01 | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | The first piece: when nothing runs, Denden picks its own next work. It never picks what somebody is on, what a proposal or a decision waits for, guarded files, or anything while a plan is about to run out | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
@@ -92,6 +92,9 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    its controls and the full map, titles that say what a cell is about, cut off or quiet, what waits or is in
    trouble, the content of a piece of information or a result, and then the rest of its
    [direction](world.md). If both want the same files or the last of a plan, the two above go first.
+
+After the check of what a release really does comes [a worker with a browser](roadmap.md#what-sessions-still-do)
+(row 27), which uses the running pages of a project and reports what is wrong.
 
 Then, in no fixed order: a mark at the edge of a zoomed map; a record of
 how each request ended, for the [second goal](v2.md#two-goals-from-one-record); a place in Den for
@@ -123,11 +126,16 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
+| The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. Then a second Claude writer | A session | They run |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
-| Everything in view at once | `ask-8232405098` | It has landed |
-| What is happening now | `ask-8233608231` | It has landed |
-| The notification says what is needed; repairs of `denden watch` and of `/denden status` | Sent after the release of 83c9c01, with `-no-review` | A second reading, then landed |
+| Everything in view at once | `ask-8232405098`, whose tests never end. The session with the pages takes it over | The map fills the window |
+| What is happening now | #290 was read and does not land. A request with its faults goes to Denden after the next release | It has landed |
+| The notification says what is needed | #285, `-no-review` | Read by an independent Claude and by Codex, then landed |
+| Repairs of `denden watch` | #288, `-no-review` | Read by an independent Claude, then landed |
+| Repairs of `/denden status` | #294, `-no-review` | The same |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed |
+| What waits for the owner outside Den, on For you | #301, `-no-review` | Read by an independent Claude, then landed |
+| Where a request came from | #292, `-no-review` | Read by an independent Claude and by Codex, then landed |
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -150,6 +158,10 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 
 ## What Waits For Me
 
+- **A private repository for the nightly copy of Knowledge,** and a key that the server makes, once #276 runs
+  on Den. A session gives me the steps then. Until I have done them, nothing is sent.
+- **Letting Denden start the next piece of its plan by itself,** at first one a day, once #283 runs on Den.
+  That uses the plans without a request of mine, so it needs my yes.
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
 - **A suggestion** that is not built until I say yes: the sessions leave the last fifth of Claude's plan
   to Denden.
@@ -163,7 +175,7 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 The [measure](roadmap.md#what-sessions-still-do) stands below the table there. **Both counts begin again**
 with the first change that starts after Den runs Codex with more effort, which is on `main` (#250). Until then
 Codex answered with the least effort, because Denden did not say how much to make, and
-[another effort](roadmap.md#what-sessions-still-do) is another trial. The two rows below were judged before that and
+[another effort](roadmap.md#what-sessions-still-do) is another trial. The first two rows below were judged before that and
 do not count. Both were a no to a good change, so the new start also clears what spoke against Codex. Whoever
 tells me how the trial ended says so, and why.
 
@@ -171,6 +183,11 @@ tells me how the trial ended says so, and why.
 | --- | --- | --- | --- | --- | --- |
 | Codex | #217 | [Yes](https://github.com/davecarr1024/denden/pull/217#issuecomment-8224170696), before it read the opinion | No | Not counted | Not counted (0 of 1) |
 | Codex | #225 | [Yes](https://github.com/davecarr1024/denden/pull/225#issuecomment-8225447554), before it read the opinion | No | Not counted | Not counted (0 of 2) |
+| Codex | #290 | [No](https://github.com/davecarr1024/denden/pull/290), from the diff alone. The findings of a second reader were known to it | No | 1 | None yet |
+
+The new count began on 30 December at 19:32 UTC, and the first change that counts is
+#290: Codex stands at 1 and Opus at 0. A request with `-no-review` asks no judge. So until 5 January one or two requests a day for pages
+or documents go the whole way, with both reviews, and the others do not.
 
 Opus has not judged a change yet. Both times Codex refused for something that its reviewer had ranked
 *should fix*. The question stays as it is until the trial has a result, because another question starts
@@ -231,6 +248,25 @@ No cap, limit or budget gets looser, no attempt is paid for that would not be to
 
 </details>
 
+<details><summary>Repairs of what is happening now</summary>
+
+```text
+/denden change -cap 14 -may-change internal/pages/happening_integration_test.go -may-change internal/pages/happening_test.go -may-change internal/pages/helped_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/goals_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
+Repair what the reviews of #290 found on the page Changes, in "What is happening now" and the board above it.
+
+- A tree or a history that cannot be read takes away only the line or the part that needs it. The board, the goals and the rest of the list stay, and the part says in one line what it could not read.
+- One view of the page reads each request's tree and history at most once. The list of changes and "What is happening now" share what they read, so that a line and the row it leads to never disagree. The query for what is unfinished, the one for what has ended, their order, and how a request that ended between the two is counted once stand in one place, for the page and for the overview of requests.
+- "What is happening now" has a deadline of its own, as the board and the goals have, and reads no more trees than it can show. The page refreshes every two seconds, so say in the pull request how many calls one view makes before and after.
+- Around midnight in UTC, an older reading that comes later still finds the requests and answers of its own seven days.
+- A request that succeeded and is no change is not said to have ended without one. A proposal that was answered with yes, and a landing, say what they came to, and anything else that it succeeded.
+- "Nothing runs" stands once, and not in each line below it.
+- The links of the lines are used in the tests with a real mouse on a wide screen as well as with a finger, with the hands in internal/testkit/browser, which you may use and not change.
+
+Prefer the smallest change, and take code away where the two readings become one. No contract, no migration, no new dependency. internal/testkit is closed to you, also for a new file. Test each point. Correct docs/watching.md where it says otherwise. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>What comes next, and why</summary>
 
 ```text
@@ -239,7 +275,7 @@ On the page Changes, under How are we doing?, say what comes next and why, below
 
 - The source is one place in the repository: the section "What Comes First" of docs/standing.md, which holds a numbered list. Each entry begins with a short title in bold and goes on with the reason. The page keeps no list of its own.
 - It shows the titles in their order, and each opens for its reason, with links as plain text. Under it stand the revision of main and the time when that was read.
-- Read it as the page already reads docs/roadmap.md: from the synced project documents, only an edition that a reconciliation confirmed, kept in memory until there is a newer one. Share that code instead of copying it.
+- Read it as the page For you already reads docs/standing.md, and this one docs/roadmap.md: from the synced project documents, only an edition that a reconciliation confirmed, kept in memory until there is a newer one. Share that code instead of copying it.
 - A test that runs in GitHub's check reads the real docs/standing.md of the repository and fails if the section is missing, or has no entry, or if an entry has no title or no reason. The failure says what form is wanted. So the page and the documents cannot drift apart unnoticed.
 - If the section is missing or in another form, the page says so and shows nothing of it, and the rest stays.
 
@@ -250,70 +286,24 @@ Lines open for detail with a tap, and work without JavaScript. No model, no call
 
 </details>
 
-<details><summary>The notification says what is needed</summary>
+<details><summary>Five principles, each with a number</summary>
 
 ```text
-/denden change -cap 12 -no-review -may-change internal/push/push_integration_test.go -may-change internal/push/webpush_test.go -may-change internal/pages/alerts_integration_test.go -may-change internal/pages/alerts_upgrade_integration_test.go -may-change internal/trouble/card_integration_test.go -may-change docs/design.md
-A notification on the phone should say in a few words what is needed, so that the owner knows from the lock screen whether it is worth picking up.
+/denden change -cap 12 -no-review -may-change internal/pages/helped_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/goals_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
+On the page Changes, under How are we doing?, show below what says how close Denden is to developing itself how it stands on five principles of operation. docs/design-reviews.md, "Principles Of Operation", names them.
 
-Today docs/design.md, under "Alerts", allows only a random reference in an alert, and the phone shows only "Den needs a decision". The owner changes that rule: the title of the question may go along, and nothing else of it.
+- Five lines in the order of that table, each with the principle, one measured number of the last 7 days, and what the number means. A line opens for how it is counted. A number is always counted from records. A model gives no number.
+  1. Observability: of the things that went wrong, how many Den noticed before a person or a session did.
+  2. Controllability: of the interventions, how many could be done in Den, and how many needed a terminal or a session.
+  3. Graceful degradation: for how much of the time during releases, full plans and outages the pages could be read and other work went on.
+  4. Scalability: how long work waited for a free worker, against how long it ran.
+  5. Replication: how long the last real drill of a restore took, and how much would have been lost.
+- Only the fourth can be counted today. Count it from the attempts and the history of the requests that this page reads already, with no further reading of tasks: for each attempt that drew on a plan and began in the last 7 days, the time since its task last became ready, and the time that it ran. The history also becomes ready again after a wait for a limit or for GitHub: a time that was postponed is not waiting for a worker. Show the median of each and how many attempts were counted. If not all requests of the 7 days were read, say that it is counted from a part. Below 5 attempts say "Too few to say".
+- Each of the other four says "Not measured yet" and nothing else that could look like a number. Do not count them in another way.
+- In the opened line, below how it is counted and clearly apart from it, stands a judgment by a model, marked as a judgment, with its date and who made it. The page asks no model for it. It reads the section "Judgment Of The Principles" of docs/design-reviews.md, a list whose entries begin with the principle in bold, above it one line in italics with the date. Read it with the code and the kept copy that the page already uses for docs/roadmap.md and docs/standing.md. If it is missing or in another form, say so in one line and keep the numbers. A test that runs in GitHub's check reads the real file and fails if one of the five is missing there.
+- Say above them that they are signs beside the main count, seven days and five releases without a development agent, and that none of them is a condition for it.
 
-- The notification begins with what to do: "Decide: " and the title of the decision's brief, or "Fix: " and the title if the decision is the card of a trouble case. For example "Decide: May a second model approve pages?". At most about 60 characters after the verb, cut at a word, on one line. No model is asked for it.
-- The title is text only. A title that holds a link, a path of a web address or an e-mail address is not sent, and the notification says what it says now. So does one without a title, and one that a server or a worker of the older version is part of. Control characters and marks that change the direction of writing are taken out.
-- It is read when the alert is sent, from the decision itself. It is stored nowhere else and written to no log. It goes only inside the message that is encrypted for that browser, whose size stays within what Web Push allows. What the push service can see, the topic and the address, does not change.
-- A tap still goes by the reference alone, and still answers nothing. A repeat replaces its notification, also if the title has changed. The test alert stays as it is.
-- Repair with it what the review of #258 found in internal/pages/static/alerts/worker.js: a tab that says no gets no permission to go, so that one tap never opens the page twice; if the tab that was used last says no or a visible one is silent, the others are asked, all within the time that a tap allows, before a new page opens; and a page that shows that an answer is not confirmed says no.
-
-Change the rule in docs/design.md: an alert may hold the title of the question, and no brief, task name, address or link, and say that it can be read on a locked phone. Correct docs/watching.md under "Phone Alerts" too, where a trial on a phone still expects only "Den needs a decision"; leave the row on what was seen. No new contract and no migration. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a decision and a trouble card, a long title, one with a link, one with an e-mail address, one without a title, and that nothing else of the brief is in the message. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Repairs of the watch command</summary>
-
-```text
-/denden change -cap 10 -no-review -may-change internal/cli/watch_test.go -may-change internal/cli/watchcancel_test.go -may-change internal/cli/cli_test.go -may-change internal/app/watch_test.go -may-change internal/app/watchcancel_test.go
-Repair what reviews found in `denden watch` and `denden watch-cancel`, in internal/cli/watch.go, internal/cli/watchcancel.go and their help in internal/cli/cli.go.
-
-- With more than 20 open requests, those beyond the first 20 never get a turn. Let every open request be looked at within a few looks, with no more calls for each look than today, and say how many were not looked at this time.
-- The memory of a watch grows with each request that it ever saw. Forget what is no longer open and was reported.
-- The task that explains why a request does not go on is picked by another rule than `/denden status` has in internal/ask/status.go. Take over the order that the status has there, and test it. Do not change internal/ask, where another request works now.
-- The help of `denden watch` lost a space. Compare it with its neighbors.
-- `denden watch-cancel` writes a refused ID into its log as it was typed. Quote it, and cut it at a sensible length, so that it cannot forge a line or fill the log.
-- The help of `watch-cancel` should say that the state is checked before the cancellation is sent, and is no condition of it.
-
-Prefer the smallest change. No contract, no migration, no new dependency. internal/testkit is closed to you, also for a new file. Test each of the first three and the refused ID. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Repairs of the status answer</summary>
-
-```text
-/denden change -cap 10 -no-review -may-change internal/ask/status_test.go -may-change internal/ask/status_integration_test.go
-Repair two faults that reviews found in `/denden status`, in internal/ask/status.go.
-
-- A request that ends between its two readings is shown in both lists, as unfinished and as ended. Show it once, as ended.
-- It stops looking at the first history that is older than a day. A clock that was set back, or two that differ, can bring such a history too early, and then younger ones are missed. Go on through the bounded number of histories that it reads anyway, and leave out only what is too old.
-
-The answer is public. It shows no more than today: fixed labels, counts, times and names that Denden made. No more calls than today at most. Prefer the smallest change. internal/testkit is closed to you, also for a new file. Test both. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>What waits for the owner outside Den</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/pages/goals_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go
-On the page For you, show below the open decisions what waits for the owner outside Den, and only they can do.
-
-- The source is one place in the repository: the section "What Waits For Me" of docs/standing.md, a list whose entries begin with a short title in bold. The page keeps no list of its own.
-- It shows the titles in their order, and each opens for the rest, with links as plain text. Under it stand the revision of main and the time when that was read. It is quiet: no color of a warning, and it does not count as an open decision, in the tab, in the world view or in an alert.
-- Read it as the page Changes already reads docs/standing.md and docs/roadmap.md, with the same code and the same kept copy, and with the same refusal for who only reads.
-- If the section is missing, empty or in another form, the page says so in one line, and the decisions stay as they are. A failure to read it never keeps a decision from being shown or answered.
-- A test that runs in GitHub's check reads the real docs/standing.md and fails if the section is missing or an entry has no title.
-
-Test each of these. It works without JavaScript. No model, no call outside Den, no write, no new dependency, no contract. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+It is quiet, with no color of a warning, and works without JavaScript and on a narrow phone. No contract, no migration, no write, no call of a model, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test the count with a task that waited, one that was postponed and went on, one that still runs, an attempt before the 7 days, too few, and a part. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

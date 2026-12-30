@@ -55,10 +55,15 @@ const BoxTemplate = `{{define "request-box"}}
 </form>
 {{end}}`
 
+// boxClient asks for what comes from the box.
+func boxClient(tasks taskv1connect.TaskServiceClient) work.Client {
+	return work.Client{Tasks: tasks, CapMicrodollars: wishCap, Origin: &taskv1.Origin{Kind: "box"}}
+}
+
 // Ask starts a request as the box does, for the same most, under a key in the form
 // that NewWishKey makes. Asking again with the same key and wish starts nothing new.
 func Ask(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, commit, wish string) error {
-	_, err := work.Submit(ctx, work.Client{Tasks: tasks, CapMicrodollars: wishCap}, key, Propose,
+	_, err := work.Submit(ctx, boxClient(tasks), key, Propose,
 		&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish})
 	if connect.CodeOf(err) == connect.CodeFailedPrecondition {
 		// It was started by an earlier version of this server, at its own commit.
@@ -124,7 +129,7 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 		}
 		// The page says from this that it was taken. The key has the form checked above.
 		taken := "/for-you?sent=" + key
-		_, err := work.Submit(r.Context(), work.Client{Tasks: tasks, CapMicrodollars: wishCap}, key, Propose,
+		_, err := work.Submit(r.Context(), boxClient(tasks), key, Propose,
 			&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish})
 		if err != nil {
 			// Only the code, so that nothing of the wish can get into the log.

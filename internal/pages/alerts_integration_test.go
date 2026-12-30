@@ -404,6 +404,71 @@ func TestARepeatReplacesItsAlertAndNoOther(t *testing.T) {
 	tab.Wait(`window.opened.length === 0`)
 }
 
+func TestAnAlertShowsItsTitleAndARepeatReplacesIt(t *testing.T) {
+	t.Parallel()
+	reference := strings.Repeat("C", 26)
+	tab := newAlertDen(t).worker()
+	tag := "den-decision-" + reference
+
+	for _, title := range []string{"Decide: One?", "Fix: Another"} {
+		tab.Wait(`window.send('{"decision":"` + reference + `","title":"` + title + `"}')`)
+		tab.Wait(`window.shown.size === 1 && window.shown.get("` + tag + `").title === "` + title + `"`)
+	}
+	tab.Wait(`window.tap("` + tag + `")`)
+	tab.Wait(`window.opened[0] === "/push/decision?ref=` + reference + `"`)
+}
+
+func TestATapAsksTheOtherTabsBeforeItOpensAPage(t *testing.T) {
+	t.Parallel()
+	reference := strings.Repeat("D", 26)
+	tab := newAlertDen(t).worker(reference)
+	// A tab answers what it is given to say, or nothing.
+	browser.Eval[any](tab, `window.make = (name, visibilityState, says) => ({
+		url: location.origin + "/" + name, visibilityState,
+		postMessage(ref, ports) {
+			window.events.push(name + " asked");
+			ports[0].onmessage = () => window.events.push(name + " told");
+			if (says !== undefined) ports[0].postMessage(says);
+		},
+		async focus() { window.events.push(name + " focused"); },
+	})`)
+
+	for _, c := range []struct {
+		tabs, events string
+		opened       string
+	}{
+		{`make("one", "visible", false), make("two", "visible", true)`, "one asked,two asked,two focused,two told", "0"},
+		{`make("one", "visible"), make("two", "visible", true)`, "one asked,two asked,two focused,two told", "0"},
+		{`make("one", "visible", false), make("two", "visible"), make("three", "hidden", true)`,
+			"one asked,two asked,three asked,three focused,three told", "0"},
+		{`make("one", "hidden", false), make("two", "visible", false)`, "one asked,two asked", "1"},
+	} {
+		browser.Eval[any](tab, `window.events = []; window.opened.length = 0; window.tabs = [`+c.tabs+`]`)
+		tab.Wait(`window.tap("den-decision-` + reference + `")`)
+		// A permission to go that should not be there has time to arrive.
+		tab.Wait(`new Promise((done) => setTimeout(() => done(window.events.join() === "` + c.events +
+			`" && window.opened.length === ` + c.opened + `), 200))`)
+	}
+}
+
+func TestAPageWithAnUnconfirmedAnswerSaysNo(t *testing.T) {
+	t.Parallel()
+	d := enrolled(t, "ask", "other")
+	reference := d.reference("other")
+	tab := browser.Open(t, d.URL+"/decision?id=ask")
+	tab.Wait(`navigator.serviceWorker.register("/static/alerts/worker.js").then(r => !!r.active)`)
+	browser.Eval[any](tab, `window.fetch = async () => { throw new Error("lost") };
+		document.querySelector('form[action="/decide"] [value="yes"]').click()`)
+	tab.Wait(`document.querySelector("#send-status").textContent.startsWith("Could not confirm")`)
+	browser.Eval[any](tab, `navigator.serviceWorker.getRegistration("/static/alerts/").then((r) => {
+		const {port1, port2} = new MessageChannel();
+		port1.onmessage = ({data}) => { window.reply = data; };
+		navigator.serviceWorker.dispatchEvent(new MessageEvent("message", {source: r.active, data: "`+reference+`", ports: [port2]}));
+		return true;
+	})`)
+	tab.Wait(`window.reply === false`)
+}
+
 func TestATapOpensItsOwnDecisionAndAnswersNothing(t *testing.T) {
 	t.Parallel()
 	d := enrolled(t, "ask", "other")

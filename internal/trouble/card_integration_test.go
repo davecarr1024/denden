@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -305,7 +306,18 @@ func TestAServerThatHasJustStartedWritesNoTask(t *testing.T) {
 
 func tap(t *testing.T, s *trouble.Service, site, key string) int {
 	t.Helper()
-	r := httptest.NewRequest(http.MethodPost, trouble.CardPath, strings.NewReader(url.Values{"key": {key}}.Encode()))
+	form := url.Values{"key": {key}}
+	for _, c := range report(t, s).Cases {
+		if c.Key == key {
+			form.Set("found", strconv.FormatInt(c.FoundAt.UnixNano(), 10))
+		}
+	}
+	return send(t, s, site, form)
+}
+
+func send(t *testing.T, s *trouble.Service, site string, form url.Values) int {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodPost, trouble.CardPath, strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("Sec-Fetch-Site", site)
 	got := httptest.NewRecorder()
@@ -326,6 +338,10 @@ func TestACaseThatIsOnlyListedGetsACardWhenAsked(t *testing.T) {
 		t.Error(code)
 	}
 	if code := tap(t, d.s, "same-origin", "gone"); code != http.StatusNotFound {
+		t.Error(code)
+	}
+	// A page from an earlier time that this happened opens nothing now.
+	if code := send(t, d.s, "same-origin", url.Values{"key": {key}, "found": {"1"}}); code != http.StatusNotFound {
 		t.Error(code)
 	}
 	d.tasks.submit = errors.New("broken")

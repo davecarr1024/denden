@@ -63,6 +63,11 @@ other's way, the one that stands higher comes first.
 | It is easy to watch and to look into | I find out in Den why something waits, failed or was chosen, without a session | [Den's pages](watching.md) show the history of each task. How often I still had to ask is not counted. Until it is, sessions are to note it like an intervention |
 | It tunes itself | A change that Denden proposed is measured, and kept or undone | Nothing yet. [Records of each choice](v2.md#learning-which-offer-to-take) come first, then [improvement](#v5-improvement) |
 
+**Staying data driven is the principle that matters most to me.** A choice of tuning, such as how many
+writers there are, begins with what was measured, names the number that it should move, and is looked at
+again afterwards. It is kept only if the number moved. [Measurements can start such work](ideas.md#measurements-that-start-work)
+themselves. What was not recorded cannot be collected later, so recording comes first.
+
 A sign is never a reason to skip a check. A change that saves tokens and lets more faults through
 is not better.
 
@@ -79,7 +84,7 @@ something new is opened. Each row delivers something that runs on Den.
 | 2. My five requests | [These](#my-five-requests), built by Denden in the [repeatable loop](#a-repeatable-development-loop). As they need it, [the writer finds what it is missing](#claude-and-codex-are-interchangeable), first for changes, then for repairs, reviews and proposals. Record [what each attempt used](v2.md#learning-which-offer-to-take), how full each plan was over time, how long Den was away at a release, and how long ready work waited. Then Denden can [say that it does not know](#saying-that-it-does-not-know). | Count the five in order, also those that fail. Take one request from the box to the running Den without a session wording anything. Trace a real refusal through replacement, checks and settlement. |
 | 3. My stop | I can stop Denden from my phone, as below. | With a worker running and another task queued, and once with both plans used up. |
 | 4. States that are wrong | Detect them by [rules](ideas.md#measurements-that-start-work), and tell me: work that is stuck, a program that hangs, a release that does not do what it should. Start a hung program again a limited number of times. Have something outside the machine, at no new cost, notice when Den is silent. | Stop a worker, hang one, and break a release on purpose. Each is noticed and told. |
-| 5. Updates without a gap | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
+| 5. Updates without a gap | First Den holds new work back by itself while a release that changes contracts waits, and still accepts it. Then [release only what changed](#den-stays-reachable), then upgrade the server without a stop. From then on each change that lands is released by itself, and none waits for a batch. Each kind of worker gets a secret of its own. Keep a [backup away from the machine](v2.md#backup-away-from-the-machine). | Replace one worker while another works. Send answers all through an upgrade. Restore the backup. |
 | 6. Planning | Denden chooses a small request from this list, checks that it is not done or under way, and follows it to its end. [Retrospectives](#finishing-a-milestone) write rules for alerts. An alert leads to its cause and a repair. [Upkeep](#upkeep) runs, and [measurements](ideas.md#measurements-that-start-work) start work. | Crash after submitting a child. Resume once. Repair or explain a failed request without a session rewriting it. Detect a finished request and one already under way without starting either again. |
 | 7. One owner for each kind of state | A test that each table has one owner. Then [Knowledge](bootstrap-knowledge.md) in linked pieces, with reviews of invariants, design and goal, and with invariants and settings kept apart as [state of the project](v2.md#who-owns-what). Then Knowledge as a [service of its own](v2.md#where-this-leads). | Switch Knowledge off: other work goes on, reviews too, and what needs Knowledge waits instead of failing. Restore on a fresh installation. Let a task [ask for a new invariant](v2.md#when-a-task-wants-more-than-it-may), and see it reviewed and in force, or refused. |
 
@@ -326,6 +331,7 @@ This is what is left to build. The [order](#the-order) of the large steps is abo
 | 24 | Keeps what Den knows safe if its machine is lost | A task of Denden's own that puts Knowledge into a [private repository](v2.md#backup-away-from-the-machine), at intervals or after enough has changed, and a restore that is tried | Open. The cloud keeps daily copies of the disk |
 | 25 | Empties Den before a release that changes contracts: holds new requests back, waits, and stops what starts by itself | Den takes no new work that such a release could not go on with, finishes what it has, upgrades, and goes on. A question that waits for me must not hold it up | Open. With [updates without a gap](#den-stays-reachable). On 30 December this held up two releases: once a step of a proposal had started seconds before, and once a request of mine from the box was running. Den went on with the old version. The next try comes at a fixed time, even if Den is empty sooner |
 | 26 | Tells me which command to type on the server: the address of the watcher, a budget, a login | A place in Den for each, with the proof that it needs, such as my passkey, and a record of who did it. A secret that is typed there is never shown again and never logged. Only the way in for an emergency stays in the terminal, such as a start without my key. A command that a session has to explain counts as its guidance in the [measure](#days-without-a-session) | Open. After the board of the way to being bootstrapped, and first the address of the watcher |
+| 27 | Opens the running Den in a browser after a release that can be seen, uses it with mouse and finger, and says what is wrong or awkward | A kind of task that any project with a page can use: a worker opens the running program in a browser, tries what the change promised, and returns findings and pictures, which go on as findings of a review do. It runs apart from everything with a login or a secret, one at a time, within a limit of memory that leaves Den room | Open. After 21, which asks for it. The tests of Den's own pages already [use a real browser](developing.md) |
 
 Rows 1 to 4 turn this plan into a stream of work without a session.
 “After 1” in the table refers to row 1. Name the applicable rows in
@@ -1109,12 +1115,19 @@ Separate ideas, none planned. One is promoted when its evidence appears.
 
 | Direction | Evidence |
 | --- | --- |
-| Kubernetes and more machines | Work waits because one machine is full or off. |
+| Kubernetes and more machines | Work waits because one machine is full or off, seen in what was [recorded over time](#what-stays-firm). |
 | Self-hosted models | One passes a contract's conformance test and the known cases. |
 | Choosing implementations automatically | Results show where a cheaper one is good enough. |
 | Approximate reuse of views | The same work is repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
 | [Projects that are not code](ideas.md#projects-that-are-not-code) | Denden is bootstrapped, another software project runs on it, and private data and roles are ready. |
+
+**Growing to where Kubernetes is needed is a direction of mine,** low on the list and with no date. In this order,
+each step only if the one before it is measured to be too small: find out what limits the machine, take a
+bigger one, put workers on a second one, and then a cluster that starts and ends workers by the load. Technical
+questions and cost are planned first. Today it only means that a design counts as worse if it blocks this:
+state that is kept only on the disk of one machine, workers that have to sit beside the scheduler, or code
+that assumes one copy of the server.
 | Several people | Someone else needs to decide something. |
 | [Practice incidents](ideas.md#replay-and-practice) | Three failures of Denden have a known cause and recorded evidence. |
 | [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |

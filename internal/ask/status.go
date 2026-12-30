@@ -44,8 +44,9 @@ var directness = []string{
 }
 
 // A reply on GitHub is public. Apart from identifiers of the permitted forms,
-// show only fixed labels, counts and times.
-func statusText(list *taskv1.ListResponse) string {
+// show only fixed labels, counts and times. The requests in ended are listed
+// there, and so not as unfinished.
+func statusText(list *taskv1.ListResponse, ended map[string]bool) string {
 	now := list.ReadAt.AsTime()
 	counts := make(map[string]int)
 	// waits has the label of each request, by its name.
@@ -61,7 +62,7 @@ func statusText(list *taskv1.ListResponse) string {
 			retry = at
 		}
 		root, _, child := strings.Cut(t.Id, "/")
-		if !child {
+		if !child && !ended[t.Id] {
 			requests = append(requests, t)
 		}
 		if old, ok := waits[root]; !ok || slices.Index(directness, label) < slices.Index(directness, old) {
@@ -92,7 +93,7 @@ func statusText(list *taskv1.ListResponse) string {
 		fmt.Fprintf(&out, "%s, submitted %s ago: %s\n", shownName(r.Id), age, waits[r.Id])
 	}
 	more := len(requests) - len(shown)
-	if partial && !strings.Contains(list.Tasks[statusLimit].Id, "/") {
+	if partial && !strings.Contains(list.Tasks[statusLimit].Id, "/") && !ended[list.Tasks[statusLimit].Id] {
 		more++
 	}
 	if more > 0 {
@@ -114,7 +115,8 @@ func shownName(id string) string {
 }
 
 // status reads what /denden status answers. The ended requests are read after the
-// unfinished ones, so that one that ends in between is not in neither.
+// unfinished ones, so that one that ends in between is not in neither. One that
+// is then in both is listed as ended.
 func (d Desk) status(ctx context.Context) (string, error) {
 	unfinished, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{
 		Progress: taskv1.Progress_PROGRESS_UNFINISHED, LastChangedFirst: true, Limit: statusLimit + 1,
@@ -122,11 +124,11 @@ func (d Desk) status(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	ended, err := d.endedText(ctx)
+	text, ended, err := d.endedText(ctx)
 	if err != nil {
 		return "", err
 	}
-	return statusText(unfinished.Msg) + ended + d.plansText(ctx), nil
+	return statusText(unfinished.Msg, ended) + text + d.plansText(ctx), nil
 }
 
 // plansText says how much of each model plan is used. The answer is public, so it
@@ -178,14 +180,15 @@ func (d Desk) plansText(ctx context.Context) string {
 	return out.String()
 }
 
-// endedText lists the requests that ended lately. The answer is public, so like
-// statusText it shows no text of a task.
-func (d Desk) endedText(ctx context.Context) (string, error) {
+// endedText lists the requests that ended lately, and says which they are, also
+// those that it only counts. The answer is public, so like statusText it shows no
+// text of a task.
+func (d Desk) endedText(ctx context.Context) (string, map[string]bool, error) {
 	list, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{
 		Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: endedRead + 1,
 	}))
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	now := list.Msg.ReadAt.AsTime()
 	since := now.Add(-endedSince)
@@ -194,12 +197,13 @@ func (d Desk) endedText(ctx context.Context) (string, error) {
 		at   time.Time
 	}
 	var ended []ending
+	ids := make(map[string]bool)
 	partial := false
 	for i, root := range list.Msg.Tasks {
 		// A task does not say when it ended, but its history does.
 		history, err := d.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
 		if err != nil {
-			return "", err
+			return "", nil, err
 		}
 		var changed, at time.Time
 		for _, step := range history.Msg.Transitions {
@@ -208,16 +212,16 @@ func (d Desk) endedText(ctx context.Context) (string, error) {
 				at = changed
 			}
 		}
-		// The requests that follow changed last no later than this one.
-		if changed.Before(since) {
-			break
-		}
+		// The last one only shows whether the others reach back far enough.
 		if i == endedRead {
-			partial = true
+			partial = !changed.Before(since)
 			break
 		}
+		// An older one may come before a younger one, if a clock was set back or
+		// two differ.
 		if !at.Before(since) {
 			ended = append(ended, ending{root, at})
+			ids[root.Id] = true
 		}
 	}
 	slices.SortStableFunc(ended, func(a, b ending) int { return b.at.Compare(a.at) })
@@ -243,7 +247,7 @@ func (d Desk) endedText(ctx context.Context) (string, error) {
 	if more := len(ended) - len(shown); more > 0 {
 		fmt.Fprintf(&out, "Ended requests not shown: %s%d\n", least, more)
 	}
-	return out.String(), nil
+	return out.String(), ids, nil
 }
 
 // reasonName is the fixed name of a reason of failure.
