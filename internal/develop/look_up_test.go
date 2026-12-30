@@ -6,9 +6,11 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
@@ -61,11 +63,11 @@ func TestAWriterAsksOnceForTheFilesThatItIsMissing(t *testing.T) {
 func TestAWriterWaitsWhereWhatItAsksForCannotBeShown(t *testing.T) {
 	t.Parallel()
 	hub := githubtest.New(t, map[string]string{
-		"docs/old.md": "old\n", "README.md": "guide\n", "docs/huge.md": strings.Repeat("a", 511<<10), "gen/made.go": "package gen\n",
+		"docs/old.md": "old\n", "README.md": "guide\n", "docs/lines.md": strings.Repeat("\n", 300<<10), "docs/huge.md": strings.Repeat("a", 511<<10), "gen/made.go": "package gen\n",
 	})
 	for name, need := range map[string]string{
 		"nothing": `[]`, "a file that is not there": `["docs/none.md"]`, "a file that it has": `["docs/old.md"]`,
-		"generated code": `["gen/made.go"]`, "too much": `["docs/huge.md"]`,
+		"generated code": `["gen/made.go"]`, "too much": `["docs/huge.md"]`, "too much as written": `["docs/lines.md"]`,
 		"too many": `["a","b","c","d","e","f","g","h","i"]`, "a guide": `["README.md"]`,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -107,10 +109,11 @@ func TestAnAttemptThatStartsOverDoesNotAskTwice(t *testing.T) {
 	a := &asker{need: `["docs/other.js"]`}
 	w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
 	o := worktest.Simulated(t, 5*time.Second)
+	var stopped atomic.Bool
 	stops := work.Implement(develop.WriteChange, "stops", "v1",
 		func(ctx context.Context, task *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
 			var none work.Result[*changev1.Patch]
-			if len(in.LookAt) > 0 {
+			if len(in.LookAt) > 0 || stopped.Swap(true) {
 				return none, &work.Postponement{Delay: time.Second, WaitingFor: "the writer"}
 			}
 			p := work.NewPlan(ctx, task)
@@ -126,11 +129,23 @@ func TestAnAttemptThatStartsOverDoesNotAskTwice(t *testing.T) {
 	o.Until(h.ID, "tried once", func(task *taskv1.Task) bool { return len(task.Attempts) > 0 && task.Attempts[0].EndedAt != nil })
 	first.Stop()
 	first.Wait()
-	o.Worker("writer", w.Implementations()...).Start()
+	// The next attempt cannot look for what was submitted, and tries again.
+	writer := o.Worker("writer", w.Implementations()...)
+	faulty := &worktest.Faulty{TaskServiceClient: o.Tasks}
+	faulty.Next("Get", worktest.Refused(connect.CodeInternal))
+	writer.Tasks = faulty
+	writer.Start()
 
 	patch, err := worktest.Await(o, h)
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Neither the attempt that could not look nor the one that handed off spent
+	// anything.
+	for _, attempt := range o.Task(h.ID).Attempts[1:] {
+		if attempt.Usage == nil || attempt.Usage.Microdollars != 0 {
+			t.Errorf("attempt %d used %v", attempt.Number, attempt.Usage)
+		}
 	}
 	if !strings.Contains(patch.Diff, "+new script\n") || len(a.questions) != 1 {
 		t.Errorf("after %d questions, patch = %s", len(a.questions), patch.Diff)

@@ -87,14 +87,9 @@ func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.Writ
 	// not fit what was submitted.
 	if len(in.LookAt) == 0 {
 		again, found, err := work.Submitted[*changev1.Patch](ctx, t, "again")
-		if err != nil {
-			return work.Result[*changev1.Patch]{}, err
-		}
-		if found {
-			if err := t.ReportUsage(ctx, &taskv1.Usage{}); err != nil {
-				return work.Result[*changev1.Patch]{}, err
-			}
-			return work.HandOff(again, nil)
+		if err != nil || found {
+			// No model is asked, so what was reserved for this attempt is free.
+			return work.HandOff(again, errors.Join(err, t.ReportUsage(ctx, &taskv1.Usage{})))
 		}
 	}
 	facts := asked(in.Request)
@@ -589,7 +584,8 @@ func fits(ctx context.Context, files *workspace.Workspace, head string, tree, ne
 		}
 		left -= entrySize(name, content)
 	}
-	return true
+	// The last one may take more as the question writes it than it is long.
+	return left >= 0
 }
 
 // printable replaces what cannot be stored or shown, such as a NUL, with a space.

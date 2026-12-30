@@ -98,6 +98,9 @@ func childKey(owner, id string) (string, error) {
 // Submitted returns the child of a running task with this key, if an earlier
 // attempt submitted it.
 func Submitted[Out proto.Message](ctx context.Context, t *Task, key string) (Handle[Out], bool, error) {
+	if t.lease.Attempt < 2 { // There was no earlier one.
+		return Handle[Out]{}, false, nil
+	}
 	id := t.ID + "/" + key
 	_, err := t.worker.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
 	if connect.CodeOf(err) == connect.CodeNotFound {
