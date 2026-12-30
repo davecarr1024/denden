@@ -227,17 +227,19 @@ machine observed it, and `event`:
 - **`request`** is a request seen for the first time, or one whose `state`, `wait` or `task`
   differs from its last line. `root` is its root task and `state` that task's state. `task`
   is the task that the line is about, where one is known. An unchanged request has no new line.
-- **`wait`** is the first of these that a task of the request shows. A line without it has
-  a running `task`, has ended, or has no known reason.
+- **`wait`** is that of the task on which the request waits most directly, in the order in
+  which `/denden status` ranks them. A line without it has a running `task`, has ended, or
+  has no known reason. The waits, the most direct first:
   - `owner`: a person has to decide or answer.
-  - `other_server`: only a server with another version of a contract can go on.
-  - `plan_timer`: a plan wait until a time. Another plan may take the task earlier.
-  - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
+  - `plan_timer`: a plan wait, until a time or for another plan. Another plan may take the
+    task earlier.
   - `timer`: a postponement until a time.
   - `queued`: ready, and not yet taken.
+  - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
+  - `other_server`: only a server with another version of a contract can go on.
 
-  A running task is listed after `owner`: while one runs and no person is asked, the line has
-  its `task` and no `wait`.
+  A running task comes before all of these: while one holds its lease, the line has its
+  `task` and no `wait`. One whose lease has expired comes after `queued`.
 - **A failure** is `"state":"failed"`, with the task that caused it, or else the root. No
   wait is a failure.
 - **`disconnected`** and **`recovered`**: the server could not be read, and then could again.
@@ -245,6 +247,10 @@ machine observed it, and `event`:
   `partial`, the looks leave something out, as its `reasons` say. `open_list_full`: more
   than 100 root tasks of any kind are unfinished, and only those that changed last are
   listed. `requests_unread`: more than 20 requests had to be read, or one could not be.
+  `not_looked_at` says how many of those that had to be read were not at this look, and a new
+  `partial` line follows when that number changes. A look reads first those not tried for
+  longest, so each has its turn within a few looks. It does not count what
+  `open_list_full` leaves out.
 - **`gap`**: the 50 root tasks that ended last are all others than at the look before, so
   some may have ended unseen.
 
@@ -275,7 +281,8 @@ denden watch-cancel ask-12 running repeated-failure >> ~/den-watch.log
 It reads the root again and refuses, with a `cancel_refused` line that says `why`, a child
 (`not_a_root`), a root whose name is of no form that the watch [shows](#watching-from-a-session)
 (`not_a_request`), a root that is `missing`, `unread` or `ended`, an `unknown_state`, and a
-`changed_state`. Otherwise it writes these lines, and asks Den once to cancel that root and
+`changed_state`. In a `cancel_refused` line, a `root` that is not a short name of such a
+form is quoted in ASCII, and cut after 100 bytes, which `...` marks. Otherwise it writes these lines, and asks Den once to cancel that root and
 everything below it, as `denden cancel` does:
 
 - **`cancel_intent`**, before it asks. If this line cannot be written, it does not ask. `call`
