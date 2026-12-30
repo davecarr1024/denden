@@ -83,6 +83,26 @@ and type the code. Nothing is pasted anywhere else. The login stays on the serve
 volume that only the worker that reviews gets. To stop it, run
 `denden/scripts/den.sh logout codex`.
 
+## Hear When Den Is Silent
+
+Den cannot say that it is down, so something outside it must. After each look for
+[trouble](design.md#noticing-trouble), once a minute, Den can fetch a secret address.
+[Healthchecks.io](https://healthchecks.io) gives such addresses on its free plan, and
+tells you when one is no longer fetched. The request carries nothing about Den's work.
+
+1. Sign up, and open the check that is there, or add one.
+2. Set its period to 5 minutes and its grace to 10 minutes, so that it speaks after about
+   15 minutes of silence. A release stops Den for less than that.
+3. In a terminal on the server, run this, and paste the check's ping address. It is not
+   shown, and it stays on the server:
+
+```sh
+denden/scripts/den.sh heartbeat
+```
+
+The check turns green within a minute. It sends email unless you add another way. To stop
+the signal, run the command again and paste nothing.
+
 ## Deployments
 
 Every five minutes the server looks at `main`. It deploys the newest commit there if

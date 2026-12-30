@@ -329,6 +329,16 @@ func TestDenKeepsEverything(t *testing.T) {
 		// Not what it has instead, because the workers' secret is among it.
 		t.Error("the server does not know its public name")
 	}
+	// The address is asked for, kept on the machine, and given to the server alone.
+	if out, err := h.try("bash", "-c", `echo https://127.0.0.1:1/ping | scripts/den.sh heartbeat`); err != nil {
+		t.Fatalf("set the heartbeat: %v\n%s", err, out)
+	}
+	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_HEARTBEAT_URL=https://127.0.0.1:1/ping"`) {
+		t.Error("the server does not have the heartbeat address")
+	}
+	if out, err := h.try("bash", "-c", `echo http://watcher.example | scripts/den.sh heartbeat`); err == nil || !strings.Contains(out, "not an https address") {
+		t.Errorf("an address that is not of https: %v\n%s", err, out)
+	}
 	h.ask("asked")
 	// Restart the server while the database and worker keep running.
 	// The stored question must still be there when the server is ready.

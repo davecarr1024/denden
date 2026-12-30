@@ -32,6 +32,9 @@ const (
 	// https. Only a copy that has one sends alerts, so that the copy on which an
 	// upgrade is tried, with the same data and secret, sends none.
 	PublicName = "DENDEN_PUBLIC_NAME"
+	// Heartbeat holds the address, which is a secret, that hears after each look for
+	// trouble that this copy is alive. Only the copy that is relied on has one.
+	Heartbeat = "DENDEN_HEARTBEAT_URL"
 	// HumanContracts names the contracts that a person fulfils, separated by
 	// commas.
 	HumanContracts = "DENDEN_HUMAN_CONTRACTS"
@@ -132,12 +135,14 @@ const (
 
 // Config holds the settings of a Denden server.
 type Config struct {
-	RouteWrites    bool
-	Instance       string
-	DatabaseURL    string
-	ListenAddr     string
-	ServerNames    []string
-	PublicName     string
+	RouteWrites bool
+	Instance    string
+	DatabaseURL string
+	ListenAddr  string
+	ServerNames []string
+	PublicName  string
+	// Heartbeat is secret.
+	Heartbeat      string
 	Command        string
 	HumanContracts []string
 	Lease          time.Duration
@@ -351,6 +356,7 @@ func Load(getenv func(string) string) (Config, error) {
 		Instance:      getenv(Instance),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
+		Heartbeat: getenv(Heartbeat),
 	}, nil
 }
 

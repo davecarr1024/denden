@@ -37,7 +37,9 @@ type Service struct {
 	tasks   taskv1connect.TaskServiceClient
 	stopped func(context.Context) (bool, error)
 	log     *slog.Logger
-	mu      sync.Mutex
+	// Alive is told after each look that succeeded, if it is set.
+	Alive func(context.Context) error
+	mu    sync.Mutex
 	// ended remembers when a request ended, which never changes.
 	ended map[string]time.Time
 }
@@ -52,8 +54,12 @@ func (s *Service) Watch(ctx context.Context, every time.Duration) {
 	ticker := time.NewTicker(every)
 	defer ticker.Stop()
 	for {
-		if err := s.Look(ctx); err != nil && ctx.Err() == nil {
-			s.log.WarnContext(ctx, "trouble: a look failed", "error", err)
+		err := s.Look(ctx)
+		if err == nil && s.Alive != nil {
+			err = s.Alive(ctx)
+		}
+		if err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "trouble: a look or its heartbeat failed", "error", err)
 		}
 		select {
 		case <-ctx.Done():

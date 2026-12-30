@@ -11,6 +11,7 @@
 #   scripts/den.sh login publisher  let Den publish changes with a GitHub App's key
 #   scripts/den.sh logout NAME      stop one of these, and forget the login
 #   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
+#   scripts/den.sh heartbeat        tell a watcher outside that Den is alive
 #
 # Den shares nothing with development copies, and runs only what is committed.
 #
@@ -44,6 +45,7 @@ go_back=""
 #   back         the backup to go back to, until Den has started with its new volume
 #   after        what the new volume held when Den changed to it, in short
 #   public-name  if Den is behind a proxy, the host name that browsers use there
+#   heartbeat    the secret address that hears that Den is alive, if one is set
 #   logins/      the login of each private worker, which starts it with Den
 #   worker-secret  what Den's workers show its server. It is made here, and may be
 #                removed: the next up makes another and starts Den again with it
@@ -98,6 +100,8 @@ read_current() {
 read_current || exit 1
 public_name=""
 [ ! -e "$dir/public-name" ] || public_name="$(cat "$dir/public-name")"
+heartbeat_url=""
+[ ! -e "$dir/heartbeat" ] || heartbeat_url="$(cat "$dir/heartbeat")"
 monthly_budget=""
 [ ! -e "$dir/monthly-budget" ] || monthly_budget="$(cat "$dir/monthly-budget")"
 worker_secret=""
@@ -130,10 +134,11 @@ publisher_login() {
 
 # home ARGS... and copy ARGS... run Compose on Den, and on the copy in which a new
 # volume is made ready. Den starts again with the machine, even if it was stopped.
-# The copy has no public name, so it sends no alerts.
+# The copy has no public name, so it sends no alerts, and no heartbeat.
 home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
+    DENDEN_HEARTBEAT_URL="$heartbeat_url" \
     DENDEN_WORKER_SECRET="$worker_secret" \
     DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
     DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
@@ -144,7 +149,7 @@ home() {
 }
 copy() {
   DENDEN_HOME_VOLUME="$copy_volume" DENDEN_IMAGE="denden:home-$copy_commit" DENDEN_COMMAND=denden \
-    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
+    DENDEN_PORT="" DENDEN_RESTART=no DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME='' DENDEN_HEARTBEAT_URL='' DENDEN_MONTHLY_BUDGET="$monthly_budget" \
     DENDEN_WORKER_SECRET="$worker_secret" compose "$project-copy" "$copy_commit" "$@"
 }
 
@@ -699,7 +704,21 @@ budget() {
   start
 }
 
+# The address is a secret, so it is asked for and never an argument. An empty one
+# ends the heartbeat.
+heartbeat() {
+  local given=""
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  need_volume
+  read -r -s -p "Paste the ping address, or nothing to stop. It is not shown: " given || true
+  echo >&2
+  [ -z "$given" ] || [[ "$given" =~ ^https://[A-Za-z0-9._~/:-]+$ ]] || fail "this is not an https address"
+  write heartbeat "$given"
+  heartbeat_url="$given"
+  start
+}
+
 case "${1:-}" in
-  up | backup | check | restore | login | logout | budget) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,13s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget | heartbeat) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,14s/^# *//p' "$0"; exit 2 ;;
 esac
