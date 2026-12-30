@@ -530,6 +530,11 @@ The following rules let workers and servers come and go.
 `Submit`, `Get`, `List`, `History`, `Cancel`, `Answer`, `Claim`, `Renew`,
 `Finish`, and `ReportUsage`.
 
+`Get`, and a `List` that names a root, asks for roots or asks for what waits for a person,
+fetch from PostgreSQL only the records that the server does not hold by ID and row version,
+of which it keeps up to 64 MB. The start time of PostgreSQL is part of what finds a record,
+so none outlives a restore, which puts the data into a PostgreSQL that started anew.
+
 ### The Workers' Secrets
 
 The server has one secret, `DENDEN_WORKER_SECRET`, and does not start without it. **Each kind
