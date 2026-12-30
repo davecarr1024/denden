@@ -25,6 +25,7 @@ func TestASignalCarriesNothingAndNoErrorHoldsItsAddress(t *testing.T) {
 		if r.ContentLength > 0 {
 			t.Error("the signal carries something")
 		}
+		w.Header().Set("Location", "/elsewhere")
 		w.WriteHeader(status)
 	}))
 	defer watcher.Close()
@@ -35,6 +36,15 @@ func TestASignalCarriesNothingAndNoErrorHoldsItsAddress(t *testing.T) {
 	s.Client = watcher.Client()
 	if err := s.Send(t.Context()); err != nil || len(seen) != 1 || seen[0] != "GET /secret" {
 		t.Fatal(err, seen)
+	}
+	status = http.StatusNoContent
+	if err := s.Send(t.Context()); err != nil {
+		t.Error(err)
+	}
+	// A redirect is not followed: it would say the address to another host.
+	status, seen = http.StatusFound, nil
+	if err := s.Send(t.Context()); err == nil || !strings.Contains(err.Error(), "302") || len(seen) != 1 {
+		t.Error(err, seen)
 	}
 	status = http.StatusNotFound
 	if err := s.Send(t.Context()); err == nil || !strings.Contains(err.Error(), "404") || strings.Contains(err.Error(), "secret") {

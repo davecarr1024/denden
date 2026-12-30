@@ -101,7 +101,8 @@ denden/scripts/den.sh heartbeat
 ```
 
 The check turns green within a minute. It sends email unless you add another way. To stop
-the signal, run the command again and paste nothing.
+the signal, run the command again and paste nothing. A backup does not hold the address, so
+after a move to another machine, set it anew there and stop it on the old one.
 
 ## Deployments
 

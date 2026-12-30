@@ -710,9 +710,10 @@ heartbeat() {
   local given=""
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
   need_volume
-  read -r -s -p "Paste the ping address, or nothing to stop. It is not shown: " given || true
+  read -r -s -p "Paste the ping address, or nothing to stop. It is not shown: " given ||
+    fail "nothing was read, so the heartbeat stays as it was"
   echo >&2
-  [ -z "$given" ] || [[ "$given" =~ ^https://[A-Za-z0-9._~/:-]+$ ]] || fail "this is not an https address"
+  [ -z "$given" ] || [[ "$given" =~ ^https://[^/?#[:space:]]+[^[:space:]]*$ ]] || fail "this is not an https address"
   write heartbeat "$given"
   heartbeat_url="$given"
   start

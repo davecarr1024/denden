@@ -31,19 +31,25 @@ func New(address string) (*Sender, error) {
 	return &Sender{Client: &http.Client{Timeout: patience}, address: address}, nil
 }
 
+// stay follows no redirect. Following one would name the address to whoever it
+// leads to.
+func stay(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
 // Send sends one signal.
 func (s *Sender) Send(ctx context.Context) error {
 	// New has parsed the address, so only the sending can fail.
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, s.address, nil)
 	var response *http.Response
 	if err == nil {
-		response, err = s.Client.Do(request)
+		client := *s.Client
+		client.CheckRedirect = stay
+		response, err = client.Do(request)
 	}
 	if err != nil {
 		return errors.New("the heartbeat could not be sent") // What Do says holds the address.
 	}
 	_ = response.Body.Close()
-	if response.StatusCode != http.StatusOK {
+	if response.StatusCode < 200 || response.StatusCode > 299 {
 		return fmt.Errorf("the watcher answered the heartbeat with %d", response.StatusCode)
 	}
 	return nil
