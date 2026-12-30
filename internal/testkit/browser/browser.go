@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/chromedp/cdproto/emulation"
+	"github.com/chromedp/cdproto/input"
 	"github.com/chromedp/cdproto/page"
 	"github.com/chromedp/cdproto/webauthn"
 	"github.com/chromedp/chromedp"
@@ -159,6 +160,24 @@ func (b *Tab) Follow(selector string) {
 func (b *Tab) Press(key string) {
 	b.t.Helper()
 	run(b, chromedp.KeyEvent(key))
+}
+
+// Drag presses the mouse at one point of the window, moves it to another and lets go
+// there. Unlike events that a script sends, it does what the browser itself does with a
+// mouse, such as selecting text.
+func (b *Tab) Drag(fromX, fromY, toX, toY float64) {
+	b.t.Helper()
+	for _, step := range []input.DispatchMouseEventParams{
+		{Type: input.DispatchMouseEventTypeMouseMoved, X: fromX, Y: fromY},
+		{Type: input.DispatchMouseEventTypeMousePressed, X: fromX, Y: fromY, Button: input.MouseButtonLeft, Buttons: 1, ClickCount: 1},
+		{Type: input.DispatchMouseEventTypeMouseMoved, X: (fromX + toX) / 2, Y: (fromY + toY) / 2, Button: input.MouseButtonLeft, Buttons: 1},
+		{Type: input.DispatchMouseEventTypeMouseMoved, X: toX, Y: toY, Button: input.MouseButtonLeft, Buttons: 1},
+		{Type: input.DispatchMouseEventTypeMouseReleased, X: toX, Y: toY, Button: input.MouseButtonLeft, ClickCount: 1},
+	} {
+		if _, err := chromedp.Call(b.ctx, input.DispatchMouseEvent, step); err != nil {
+			b.t.Fatalf("drag the mouse: %v", err)
+		}
+	}
 }
 
 // AddPasskeys gives the browser a place that makes passkeys, and uses them without asking.
