@@ -3,7 +3,7 @@
 <div class="map-title"><h1>Task world</h1>
 <p class="feed"><span class="loading">○ Loading</span><span class="fresh">● Live</span><span class="stale">○ Stale</span></p>
 <p class="totals">{{template "counts" .}}{{if .Asking}} · <a href="#questions">see questions ↓</a>{{end}}</p></div>
-{{if .Incomplete}}<p class="incomplete">This reading may be incomplete: only the ten requests that ended last are read, and they do not reach back 60 seconds.</p>{{end}}
+{{if .Incomplete}}<p class="incomplete">This reading may be incomplete: {{if .Unread}}a history could not be read.{{else}}only the ten requests that ended last are read, and they do not reach back 60 seconds.{{end}}</p>{{end}}
 {{if .Live}}
 <div class="map-layout">
 <section class="map" aria-label="Requests and their tasks">

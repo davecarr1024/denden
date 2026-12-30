@@ -7,7 +7,21 @@
 const interval = 2000;
 const patience = 5000;
 const main = document.querySelector("main");
-let shown = main.innerHTML;
+// Two things differ between readings although no fact has changed: the age of
+// what fades, and the mark on what the address names, which a script may have
+// set since the page was loaded. Pages are compared without them, so that
+// neither draws anything anew.
+function comparable(content) {
+  const marks = "[data-age], [data-selected]";
+  if (!content.querySelector(marks)) return content.innerHTML; // Only the map has them.
+  const copy = content.cloneNode(true);
+  for (const node of copy.querySelectorAll(marks)) {
+    node.removeAttribute("data-age");
+    node.removeAttribute("data-selected");
+  }
+  return copy.innerHTML;
+}
+let shown = comparable(main);
 // When the facts on the page were asked for. performance.timeOrigin would be wrong
 // after the computer slept.
 let current = Date.now() - performance.now();
@@ -36,8 +50,9 @@ function localize() {
   }
 }
 
-// Shows new content, and keeps the keyboard on the link where it was.
-function replace(html) {
+// Shows new content, and keeps the keyboard on the link where it was. The second
+// argument is the content as it is compared with later readings.
+function replace(html, compared) {
   const href = main.contains(document.activeElement) && document.activeElement.getAttribute("href");
   const same = () => [...main.querySelectorAll("a")].filter((a) => a.getAttribute("href") === href);
   const index = same().indexOf(document.activeElement);
@@ -45,7 +60,8 @@ function replace(html) {
   const panes = () => [...main.querySelectorAll(".viewport, aside")];
   const scrolled = panes().map((pane) => [pane.scrollLeft, pane.scrollTop]);
   document.dispatchEvent(new Event("pagereplace"));
-  main.innerHTML = shown = html;
+  main.innerHTML = html;
+  shown = compared;
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;
@@ -163,8 +179,16 @@ main.addEventListener("submit", async (event) => {
   check.hidden = false;
 });
 
+// Gives what is on the page the ages that the same things have in a new reading.
+function renew(content) {
+  const read = content.querySelectorAll("[data-age]");
+  main.querySelectorAll("[data-age]").forEach((node, i) => node.dataset.age = read[i].dataset.age);
+  document.dispatchEvent(new Event("aged"));
+}
+
 function display(next, asked, confirmed = false, stale = false) {
-  const html = next.querySelector("main").innerHTML;
+  const content = next.querySelector("main");
+  const html = comparable(content);
   const read = next.getElementById("read").innerHTML;
   forgetDecided(next); // Also when the draft keeps the old page in view.
   // The form of a wish is outside main. A page without it, such as one that said
@@ -175,8 +199,10 @@ function display(next, asked, confirmed = false, stale = false) {
     old(true);
   } else {
     if (html !== shown) {
-      replace(html);
+      replace(content.innerHTML, html);
       restore();
+    } else {
+      renew(content);
     }
     document.title = next.title;
     document.getElementById("read").innerHTML = read;
