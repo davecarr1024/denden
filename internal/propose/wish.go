@@ -58,12 +58,12 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// As for a decision: a browser says where a form was, and no page can alter that.
 		if r.Header.Get("Sec-Fetch-Site") != "same-origin" {
-			http.Error(w, "Send a wish from Denden's own page, over https or on its machine.", http.StatusForbidden)
+			http.Error(w, "Send a request from Denden's own page, over https or on its machine.", http.StatusForbidden)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 		if err := r.ParseForm(); err != nil {
-			http.Error(w, "Denden could not read this. Go back, and try a shorter wish.", http.StatusBadRequest)
+			http.Error(w, "Denden could not read this. Go back, and try a shorter request.", http.StatusBadRequest)
 			return
 		}
 		key := r.PostFormValue("key")
@@ -72,38 +72,40 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 		var refused string
 		switch {
 		case commit == build.Unknown:
-			refused = "Denden takes no wish here, because this server does not know which commit it was built from."
+			refused = "Denden takes no request here, because this server does not know which commit it was built from."
 		case !wishKey.MatchString(key):
-			refused = "This is not a form of Denden's. Load For you again, and send your wish from there."
+			refused = "This is not a form of Denden's. Load a page of Den again, and send your request from there."
 		case wish == "":
-			refused = "The wish is empty. Go back, and write it."
+			refused = "The request is empty. Go back, and write it."
 		case len(wish) > maxWish:
-			refused = fmt.Sprintf("A wish has at most %d bytes. Go back, and shorten it.", maxWish)
+			refused = fmt.Sprintf("A request has at most %d bytes. Go back, and shorten it.", maxWish)
 		}
 		if refused != "" {
 			http.Error(w, refused, http.StatusBadRequest)
 			return
 		}
+		// The page says from this that it was taken. The key has the form checked above.
+		taken := "/for-you?sent=" + key
 		_, err := work.Submit(r.Context(), work.Client{Tasks: tasks, CapMicrodollars: wishCap}, key, Propose,
 			&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish})
 		if err != nil {
 			// Only the code, so that nothing of the wish can get into the log.
 			code := connect.CodeOf(err)
-			log.WarnContext(r.Context(), "a wish was not taken", "key", key, "code", code.String())
+			log.WarnContext(r.Context(), "a request was not taken", "key", key, "code", code.String())
 			if code == connect.CodeFailedPrecondition {
 				same, readErr := wished(r.Context(), tasks, key, wish)
 				if same {
-					http.Redirect(w, r, "/for-you", http.StatusSeeOther)
+					http.Redirect(w, r, taken, http.StatusSeeOther)
 					return
 				}
 				if readErr == nil || connect.CodeOf(readErr) == connect.CodeNotFound {
-					http.Error(w, "This form was sent before. Look under Being prepared for you on For you. For a new wish, load that page again.", http.StatusConflict)
+					http.Error(w, "This form was sent before. Look under Being prepared for you on For you. For a new request, load a page of Den again.", http.StatusConflict)
 					return
 				}
 			}
-			http.Error(w, "Denden could not confirm that it took your wish. Reload this page to send it again: one form starts one proposal.", http.StatusServiceUnavailable)
+			http.Error(w, "Denden could not confirm that it took your request. Reload this page to send it again: one form starts one proposal.", http.StatusServiceUnavailable)
 			return
 		}
-		http.Redirect(w, r, "/for-you", http.StatusSeeOther)
+		http.Redirect(w, r, taken, http.StatusSeeOther)
 	})
 }

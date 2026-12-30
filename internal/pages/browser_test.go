@@ -56,6 +56,8 @@ type site struct {
 	scriptless atomic.Bool // Whether scripts cannot be had.
 
 	person atomic.Value // A contract that a person fulfils too, besides Review.
+
+	requested atomic.Int32 // How often the form of a request was sent.
 }
 
 func newSite(t *testing.T, lease time.Duration) *site {
@@ -95,6 +97,7 @@ func newSite(t *testing.T, lease time.Duration) *site {
 			return
 		}
 		if r.Method == http.MethodPost && r.URL.Path == propose.WishPath {
+			s.requested.Add(1)
 			wishes.ServeHTTP(w, r)
 			return
 		}

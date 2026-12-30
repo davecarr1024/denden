@@ -3,6 +3,18 @@
 The server also serves web pages, in light colors, which are a client of the public API.
 Whatever glows or moves on them stands for something recorded.
 
+**A request** can be written at the top of every page, and Denden makes a
+[proposal](design.md#proposals) from it. The box stays in view with the tabs while the page
+scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
+use, it says that what is written can become public on GitHub, and that sending it lets its
+proposal count up to 2 dollars. Once it is taken, For you says so and links to where it is
+prepared. Sending needs no script. With scripts on, a half-written request is kept in the tab's
+session storage, so that it is still there after a reload, on another page, and on coming
+back. It is forgotten once the page says that it was taken. Until then, a text that was sent and
+is not edited keeps the key of its form, so that sending it again starts no second proposal. A
+browser that refuses storage, or closing the tab, loses it. A server that does not know which
+commit it was built from shows no box.
+
 - **The overview** starts with counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
@@ -22,9 +34,6 @@ Whatever glows or moves on them stands for something recorded.
   once the answer is confirmed, or once the tab sees that the decision no longer waits.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
-  Below the list, a wish can be written and sent, which Denden makes a
-  [proposal](design.md#proposals) from; it needs no script, and what is written can become
-  public on GitHub.
 - **The world** draws what is live among the requests of the overview as a map, with as
   many list calls. A task is shown while a running attempt at it holds its lease, while it is
   a question that waits for a person, and for less than 60 seconds after it finished, by the
