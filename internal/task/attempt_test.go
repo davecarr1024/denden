@@ -821,5 +821,125 @@ func TestATaskWithoutACapIsNotGivenUp(t *testing.T) {
 	s := tt.New(t)
 	s.Submit("job", tt.Study("rail"))
 	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 1)
+	s.Advance(time.Hour)
 	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+}
+
+// tooDear submits a task with a cap of 100 and has an offer of 150 refused.
+func tooDear(t *testing.T) *tt.Scheduler {
+	t.Helper()
+	s := tt.New(t)
+	s.Submit("job", tt.Study("rail").Cap(100))
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job", 150)
+	return s
+}
+
+func kept(s *tt.Scheduler, id string) {
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: id})
+}
+
+func givenUp(s *tt.Scheduler, id, why string) {
+	s.Do(task.GiveUp{Task: id})
+	s.ExpectFailure(id, taskv1.Reason_REASON_BUDGET_EXHAUSTED, "", why)
+}
+
+func TestATaskThatTheRestOfTheCapCannotPayForEndsAfterAWhile(t *testing.T) {
+	t.Parallel()
+	s := tooDear(t)
+	s.Advance(15*time.Minute - time.Second)
+	kept(s, "job")
+	s.Advance(time.Second)
+	givenUp(s, "job", "100 microdollars were left of the cap, and the lowest price of an attempt was 150")
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+}
+
+func TestACheaperOfferInTimeTakesTheTask(t *testing.T) {
+	t.Parallel()
+	s := tooDear(t)
+	s.Advance(14 * time.Minute)
+	s.ClaimCosting("job", 100)
+	s.Advance(time.Second)
+	kept(s, "job")
+}
+
+func TestMoneyThatMayComeBackKeepsATaskWaiting(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	job := startJob(s)
+	job.Submit("a", tt.Study("a"))
+	job.Submit("b", tt.Study("b"))
+	a := s.ClaimCosting("job/a", 60)
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job/b", 90)
+	a.Return(tt.Note("done"))
+	s.Advance(time.Hour)
+	kept(s, "job/b") // The attempt has ended, but not said what it cost.
+	a.Spent(20)
+	s.Advance(14 * time.Minute)
+	kept(s, "job/b")
+	s.Advance(time.Minute)
+	// The owner runs again, and reserved nothing.
+	s.Claim("job")
+	givenUp(s, "job/b", "80 microdollars were left")
+}
+
+func TestTheWaitBeginsWhenADependencyHasSucceeded(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	job := startJob(s)
+	job.Submit("facts", tt.Study("facts"))
+	job.Submit("report", tt.Study("report"))
+	facts := s.Claim("job/facts")
+	facts.Submit("look", tt.Look("rail"))
+	facts.HandOff("look")
+	s.Refused(task.Conflict, "held by its budget").ClaimCosting("job/report", 150)
+	s.Advance(10 * time.Minute)
+	complete(s, "job/facts/look", "fact")
+	// No contract that may spend takes the value of another, so the binding is
+	// added behind the rules' back.
+	s.Rewrite("job/report", func(stored *taskv1.Task) {
+		stored.Bindings = []*taskv1.Binding{{Field: "sources", From: "facts"}}
+	})
+	s.Advance(14 * time.Minute)
+	kept(s, "job/report")
+	s.Advance(time.Minute)
+	givenUp(s, "job/report", "100 microdollars were left")
+}
+
+func TestATaskThatTheMonthOrAPlanHoldsIsNotGivenUp(t *testing.T) {
+	t.Parallel()
+	t.Run("the month", func(t *testing.T) {
+		t.Parallel()
+		s := tooDear(t)
+		s.MonthlyBudget(10)
+		s.Refused(task.Conflict, "monthly budget").ClaimCosting("job", 50)
+		s.Advance(time.Hour)
+		kept(s, "job")
+	})
+	// A plan that can never do the task holds it only as long as an ordinary pause.
+	for name, incompatible := range map[string]bool{"a plan": false, "a plan that cannot do it": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := tt.New(t)
+			s.Submit("job", tt.Study("rail").Cap(100))
+			first := s.ClaimOnQuota("job", 10, "claude-plan")
+			first.Spent(10)
+			s.Do(task.Finish{
+				Request: &taskv1.FinishRequest{Lease: first.Lease, Result: &taskv1.FinishRequest_Postpone{Postpone: &taskv1.Postponement{
+					Delay: durationpb.New(time.Hour), WaitingFor: "a limit", QuotaLimited: true, Incompatible: incompatible,
+				}}},
+				Routed: func(string, string) bool { return true },
+			})
+			// Another plan may try during the wait, and finds the cap too small.
+			s.Refused(task.Conflict, "held by its budget").Do(task.Claim{Task: "job", Worker: "ann", Routed: true, Offer: &taskv1.Offer{
+				Contract: writing + "Study", ContractVersion: 1, Implementation: "test", ImplementationVersion: "1",
+				MaxMicrodollars: 150, Quota: "codex-plan",
+			}})
+			s.Advance(30 * time.Minute)
+			kept(s, "job")
+			s.Advance(44 * time.Minute)
+			kept(s, "job")
+			s.Advance(time.Minute)
+			givenUp(s, "job", "90 microdollars were left")
+		})
+	}
 }
