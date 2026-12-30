@@ -114,25 +114,29 @@ name a task, as in `/world?id=…`.
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
   The map arranges itself for the room that it has, and fits it without any zoom.
-  **Looking closer** is by touch, and has no buttons. Two fingers zoom around the point between
-  them, as does a wheel with Ctrl or a trackpad's pinch, from the whole map to a size at which
-  one task fills much of it. While the whole map shows, one finger scrolls as on any page; a
-  closer map it moves, as a mouse that drags does, never past its edge. A tap on a request, or
-  its name, goes to it, so that it fills the map and names all its tasks, also those of a
-  crowded map; a request that fills the map already is brought to its middle and not made
-  larger. A tap on a task or a
-  line does what it always does, and a tap on empty space or Escape goes back to the whole map.
-  By keyboard, Enter on the name of a request goes to it. The map glides there, or with less
-  motion is there at once. The browser's own magnification works everywhere outside the map,
-  and by its menu or keys also on it.
+  **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
+  and the wheel over the map zooms towards the pointer, from the whole map to a size at which
+  one task fills much of it. At the whole map, turning the wheel to zoom out scrolls the page.
+  While the whole map shows, one finger scrolls as on any page; a closer map it moves, as a
+  mouse that drags the background does, as far as what is drawn reaches, and the pointer shows
+  that it can. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
+  that it fills the map and names all its tasks, also those of a crowded map; a request that
+  fills the map already is brought to its middle and not made larger. A zoom or a drag goes to
+  no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
+  space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
+  whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
+  with less motion is there at once. The browser's own magnification works everywhere outside
+  the map, and by its menu or keys also on it.
   While the map is closer, its motion goes on, and what is drawn keeps its place and size.
-  A task that arrives takes a free place in its request, and a new request stands below the
-  others, so that a request that grows may reach over its neighbour until the map is whole
-  again. The map goes back to the whole when the request that is looked at ends or leaves,
-  when the window's width changes, when the room grows past what the closer map covers, as
-  it can when the inspector is closed, and after 30 seconds without a touch, a key or a pointer,
-  unless the inspector is open. Where the inspector lies over the map, it is open until it is
-  closed. Where it stands below, it is open once something is selected in the closer map.
+  A task that arrives takes a free place in its request, and a new request takes free room,
+  also what an ended one has left, or else stands below the others. A request that grows may
+  reach over its neighbour until the map is whole again, and past any side of the map, which
+  can be dragged that far. The map goes back to the whole when the request that was gone to
+  ends or leaves, when the window's width changes, when the room grows past what the closer
+  map covers, as it can when the inspector is closed, and after 2 minutes without a touch, a
+  key, a move of the pointer over the page or a turn of the wheel, unless something is selected
+  in the inspector. That is what the reader selected, until it leaves the map or the inspector
+  that lies over the map is closed; what the map selects by itself does not count.
   Each request is a round cluster, in which a task stands
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
