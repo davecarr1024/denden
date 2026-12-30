@@ -53,6 +53,10 @@ type Standards struct {
 		// By is "denden" if it may land what is approved, or "person" if every change
 		// waits for one.
 		By string `json:"by"`
+		// Judged lists, as in a policy, everything that a change may touch for a model's
+		// yes to land it, if it needs a model or a stronger model. Without them, what a
+		// model says is an opinion.
+		Judged []string `json:"judged"`
 	} `json:"landing"`
 	// Owner is how the owner's signature is recognized. Without it, what is left to the
 	// owner waits like what is left to a person.
@@ -137,6 +141,9 @@ func (s Standards) ForFile(name string) Need {
 
 // Signable reports whether a signed yes may cover a change to a file.
 func (s Standards) Signable(name string) bool { return lists(s.Owner.Files, name) }
+
+// Judgeable reports whether a model's yes may land a change to a file.
+func (s Standards) Judgeable(name string) bool { return lists(s.Landing.Judged, name) }
 
 func lists(files []string, name string) bool {
 	return slices.ContainsFunc(files, func(listed string) bool {

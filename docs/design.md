@@ -963,8 +963,8 @@ all of this holds for exactly the opened head:
 
 - **Who may approve it has.** `.denden/project.json` says who lands, `denden` or `person`,
   and holds the [standards of approval](#standards-of-approval). Everything that the change
-  does has to need no more than the lowest step, or the [owner](#the-owners-approval) has
-  approved it.
+  does has to need no more than the lowest step, or [a model](#a-models-judgment-on-landing) or
+  the [owner](#the-owners-approval) has approved it.
 - **Two providers reviewed it,** or [one stood in](#a-second-opinion-while-a-plan-is-used-up)
   for the other, and neither found anything blocking. `LandChange` looks
   up both tasks at the server and does not believe its input. Only the task that asked for
@@ -1015,13 +1015,24 @@ the change is based on, so no change brings its own, and Denden's writer cannot 
 a rule all the same: they describe what is built and may change with it.
 
 **The rule and the owner are built.** What needs a step in between waits as an open pull
-request, and the reasons name the step and the effect. A model's step is on trial.
+request, and the reasons name the step and the effect.
 
-#### A Model's Opinion On Landing
+#### A Model's Judgment On Landing
 
 If a change needs a model or a stronger model, and nothing else is in its way, a model says
-whether it may land: yes, no, or unsure, with a reason. **Nothing lands by that.** The pull
-request shows it, so that it can be compared with what became of the change.
+whether it may land: yes, no, or unsure, with a reason. The pull request shows it.
+
+**A yes lands the change only if the standards list every file of it** under `judged`: here the
+README, the documents, and the pages. For everything else it is an opinion. Files that need a
+person or the owner still do, among them the page for decisions. `LandChange` looks for itself:
+
+- The whole work holds one judgment of this patch, so nobody can ask until a model says yes.
+- One attempt made it, by another provider than wrote the patch. A reused answer, or one that
+  another task gave, does not count.
+- The judge was told what holds now: the same reasons from the standards, and everything that
+  both reviewers found.
+
+To make it an opinion again, empty that list.
 
 - `AssessChange` names the tasks that wrote the change, if a model may approve it and one
   provider wrote all of it. Nobody is asked about what two providers wrote, because then
@@ -1043,11 +1054,9 @@ request shows it, so that it can be compared with what became of the change.
 - If a review failed or the judge fails, the change goes on without an opinion. If the judge's
   plan is used up, the request waits as it does for a second opinion.
 
-**Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
-claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
-The pull request does not check which findings and reasons the judge was shown.
-A repair that changes nothing loses the judgment of the head it started from. And a head that
-could not be brought up to a `main` that moved is judged all the same.
+**Known gaps, which cost work and land nothing wrong:** a repair that changes nothing loses the
+judgment of the head it started from, and the change waits for a person. A head that could not
+be brought up to a `main` that moved is judged all the same.
 
 #### The Owner's Approval
 

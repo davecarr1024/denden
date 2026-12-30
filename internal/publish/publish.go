@@ -17,7 +17,6 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/github"
-	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
@@ -343,7 +342,7 @@ func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChan
 		}
 		var judged string
 		if err == nil {
-			judged, err = p.judged(ctx, t, in)
+			judged, err = p.judged(ctx, t, made, in)
 		}
 		if err == nil {
 			text := description(in.Patch, verdict.URL) + reviews(in, first, second) + judged
@@ -421,25 +420,6 @@ func title(patch *changev1.Patch) string {
 func description(patch *changev1.Patch, run string) string {
 	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\n",
 		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
-}
-
-// judged says what a model answered to whether this change may land, if one was asked. The
-// input could name any task, so what counts is what that one was asked.
-func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenChangeRequest) (string, error) {
-	look := lookup{ctx: ctx, tasks: p.Tasks}
-	one := look.succeeded(in.Judgment, judge.JudgeChange.Name, nil)
-	asked, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
-	if one == nil || one.HandedOffTo != "" || one.Input.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, in.Patch) || !succeeded(one, said) {
-		return "", look.err
-	}
-	// Tasks name only others of their own work there, so this is a judgment of this work too.
-	writers, err := p.writers(ctx, t, in.Patch)
-	if len(writers) == 0 || !slices.Equal(one.Unlike, writers) {
-		return "", err
-	}
-	answer := strings.ToLower(strings.TrimPrefix(said.Answer.String(), "ANSWER_"))
-	return fmt.Sprintf("\n## May it land?\n\n%s, in task %s, says **%s**: %s\n\nThis is an opinion on trial. Nothing lands by it.\n",
-		Public(provider(one)), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
 }
 
 // reviews says who reviewed a head, and what they found.

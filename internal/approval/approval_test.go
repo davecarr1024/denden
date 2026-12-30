@@ -3,6 +3,7 @@ package approval_test
 import (
 	"encoding/base64"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -147,10 +148,14 @@ func TestThisProjectsStandards(t *testing.T) {
 	if len(s.Owner.Files) != 0 || s.Signable("docs/decisions.md") {
 		t.Errorf("a signed yes may cover %q", s.Owner.Files)
 	}
+	// The owner let a model's yes land pages and documents, and nothing else.
+	if !slices.Equal(s.Landing.Judged, []string{"README.md", "docs/", "internal/pages/"}) || !s.Judgeable("docs/design.md") || s.Judgeable("proto/a.proto") {
+		t.Errorf("a model's yes may cover %q", s.Landing.Judged)
+	}
 	for name, want := range map[string]approval.Step{
 		"docs/watching.md": approval.Rule, "internal/pages/pages.go": approval.Rule, "internal/develop/develop.go": approval.Rule,
 		"internal/view/service.go": approval.Model, "internal/knowledge/service.go": approval.StrongerModel,
-		"docs/roadmap.md": approval.StrongerModel, "docs/decisions.md": approval.Owner, "internal/app/app.go": approval.Person, "internal/new/a.go": approval.Person,
+		"docs/roadmap.md": approval.StrongerModel, "internal/pages/decisions.go": approval.Person, "docs/decisions.md": approval.Owner, "internal/app/app.go": approval.Person, "internal/new/a.go": approval.Person,
 	} {
 		if got := s.ForFile(name); got.Step != want {
 			t.Errorf("a change to %s needs a %s, want a %s", name, got.Step, want)

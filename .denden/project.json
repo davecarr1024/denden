@@ -1,5 +1,5 @@
 {
-  "landing": {"by": "denden"},
+  "landing": {"by": "denden", "judged": ["README.md", "docs/", "internal/pages/"]},
   "owner": {
     "origin": "https://den.tail72b9d5.ts.net",
     "keys": ["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3qCcAOBkDhhI+suRfEo6pSxozqyc9TlQQn9FvUTyRpfvvYmXajvkyFCbFHd66OYh2c8mEikni6q6Ozo0yMB9qA=="],
@@ -43,13 +43,16 @@
       "files": [
         "gen/",
         "internal/knowledge/",
-        "internal/pages/decisions.go",
-        "internal/pages/decisions.html",
         "internal/pages/pages.html",
         "internal/pages/static/",
         "internal/value/",
         "proto/"
       ]
+    },
+    {
+      "effect": "it shapes what the owner sees before a yes",
+      "step": "person",
+      "files": ["internal/pages/decisions.go", "internal/pages/decisions.html"]
     }
   ]
 }

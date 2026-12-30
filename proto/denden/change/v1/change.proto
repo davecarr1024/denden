@@ -137,8 +137,8 @@ service ChangeService {
       effects: [EFFECT_READ_NETWORK]
     };
   }
-  // JudgeChange has a model say whether a change may land. It is an opinion: nothing
-  // lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+  // JudgeChange has a model say whether a change may land. It is an opinion, unless the
+  // project's standards let a model's yes land every file of the change.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc JudgeChange(JudgeChangeRequest) returns (Judgment) {
     option (denden.contract.v1.contract) = {
@@ -183,10 +183,11 @@ service ChangeService {
   // Version 3 takes a signed approval where the standards leave it to the owner.
   // Version 4 checks the signed repository and head against the original review.
   // Version 5 accepts a review that stood in, for an ordinary change.
+  // Version 6 takes a model's yes where the standards leave it to a model and let it count.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc LandChange(LandChangeRequest) returns (Landing) {
     option (denden.contract.v1.contract) = {
-      version: 5
+      version: 6
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_LAND_CHANGE

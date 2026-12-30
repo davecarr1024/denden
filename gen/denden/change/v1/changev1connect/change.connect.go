@@ -126,8 +126,8 @@ type ChangeServiceClient interface {
 	// Version 2 also says whether a model may approve it, and who wrote it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error)
-	// JudgeChange has a model say whether a change may land. It is an opinion: nothing
-	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+	// JudgeChange has a model say whether a change may land. It is an opinion, unless the
+	// project's standards let a model's yes land every file of the change.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
 	// AskOwner makes the question whether a head may land, if the project's standards
@@ -152,6 +152,7 @@ type ChangeServiceClient interface {
 	// Version 3 takes a signed approval where the standards leave it to the owner.
 	// Version 4 checks the signed repository and head against the original review.
 	// Version 5 accepts a review that stood in, for an ordinary change.
+	// Version 6 takes a model's yes where the standards leave it to a model and let it count.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -386,8 +387,8 @@ type ChangeServiceHandler interface {
 	// Version 2 also says whether a model may approve it, and who wrote it.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error)
-	// JudgeChange has a model say whether a change may land. It is an opinion: nothing
-	// lands by it. Whoever asks leaves the task to a provider that wrote none of it.
+	// JudgeChange has a model say whether a change may land. It is an opinion, unless the
+	// project's standards let a model's yes land every file of the change.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	JudgeChange(context.Context, *connect.Request[v1.JudgeChangeRequest]) (*connect.Response[v1.Judgment], error)
 	// AskOwner makes the question whether a head may land, if the project's standards
@@ -412,6 +413,7 @@ type ChangeServiceHandler interface {
 	// Version 3 takes a signed approval where the standards leave it to the owner.
 	// Version 4 checks the signed repository and head against the original review.
 	// Version 5 accepts a review that stood in, for an ordinary change.
+	// Version 6 takes a model's yes where the standards leave it to a model and let it count.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }

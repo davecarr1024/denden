@@ -1,7 +1,9 @@
 package publish_test
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +13,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/judge"
@@ -114,7 +117,9 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 		unlike string // Whose work the judge was kept from.
 		shown  bool
 		passes bool // The judge hands it off.
+		counts bool // The standards let a yes land it.
 	}{
+		"where a yes counts":      {unlike: "round/write", shown: true, counts: true},
 		"kept from the writer":    {unlike: "round/write", shown: true},
 		"handed off by the judge": {unlike: "round/write", passes: true},
 		"kept from someone else":  {unlike: "round/next/prepare"},
@@ -123,7 +128,11 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			o, _ := opened(t, byModel, "echo b >> docs/a.md")
+			setting, means := byModel, "Nothing lands by it."
+			if test.counts {
+				setting, means = judgedDocs, "Only a yes lets it land, and only if nothing else is in the way."
+			}
+			o, _ := opened(t, setting, "echo b >> docs/a.md")
 			o.wrote = o.patch("echo c >> docs/a.md")
 			head, err := o.publish("new", o.wrote)
 			if err != nil {
@@ -163,8 +172,109 @@ func TestAPullRequestSaysWhatAModelThinksOfLandingIt(t *testing.T) {
 			_, bodies := o.hub.Pulls()
 			body := bodies[len(bodies)]
 			if strings.Contains(body, "claude-code, in task round/next/judge, says **no**: It ") != test.shown ||
-				strings.Contains(body, "May it land?") != test.shown || strings.Contains(body, " @breaks") {
+				strings.Contains(body, "May it land?") != test.shown || strings.Contains(body, means) != test.shown || strings.Contains(body, " @breaks") {
 				t.Errorf("the pull request says %q", body)
+			}
+		})
+	}
+}
+
+const judgedDocs = `{"landing": {"by": "denden", "judged": ["docs/"]}, "approval": [{"effect": "it lasts", "step": "model", "files": ["docs/", "internal/"]}]}`
+
+// sure is a judge that gives one answer.
+type sure struct {
+	reviewer
+	answer string
+}
+
+func (s sure) Ask(context.Context, string, string) (model.Answer, error) {
+	return model.Answer{Output: []byte(`{"reason": "so", "answer": "` + s.answer + `"}`), Usage: &taskv1.Usage{}}, nil
+}
+
+func TestAModelsYesLandsOnlyWhatTheStandardsListForIt(t *testing.T) {
+	t.Parallel()
+	const (
+		edit   = "echo b >> docs/a.md"
+		needed = "a model has to approve it: docs/a.md: it lasts"
+		none   = "no single judgment of this patch by a model of another provider than its writer's is recorded; " + needed
+	)
+	// The writer of these tests is of the provider "round".
+	for name, test := range map[string]struct {
+		setting, command, answer string
+		asked                    int
+		ask                      func(*changev1.JudgeChangeRequest)
+		alter                    func(*taskv1.Task)
+		want                     string
+		lost                     bool // The first look at the record fails.
+	}{
+		"a yes":                       {want: ""},
+		"a yes, looked up again":      {lost: true},
+		"a no":                        {answer: "no", want: "a model says no to it, in task round/next/judge0; " + needed},
+		"it is not sure":              {answer: "unsure", want: "a model says unsure to it, in task round/next/judge0; " + needed},
+		"nobody was asked":            {asked: -1, want: none},
+		"two were asked":              {asked: 1, want: none},
+		"a setting without the list":  {setting: byModel, want: needed},
+		"a file that is not listed":   {command: edit + "; echo x > internal/b", want: needed + "; a model has to approve it: internal/b: it lasts"},
+		"a file for a person":         {command: edit + "; mkdir cmd; echo x > cmd/x", want: "a person has to approve it: cmd/x: it holds the rules of approval, or what enforces them; " + needed},
+		"it was not told the reasons": {ask: func(in *changev1.JudgeChangeRequest) { in.Reasons = nil }, want: "the model that judged it was told something else than what holds now; " + needed},
+		"it was not told a finding":   {ask: func(in *changev1.JudgeChangeRequest) { in.Findings = in.Findings[1:] }, want: "the model that judged it was told something else than what holds now; " + needed},
+		"it judged another patch":     {ask: func(in *changev1.JudgeChangeRequest) { in.Patch.Title = "Another" }, want: none},
+		"the writer judged it": {alter: func(one *taskv1.Task) {
+			for _, attempt := range one.Attempts {
+				attempt.Implementation = "round/other"
+			}
+		}, want: none},
+		"it was handed off":       {alter: func(one *taskv1.Task) { one.HandedOffTo = "round/next/judge0/again" }, want: none},
+		"a reused answer":         {alter: func(one *taskv1.Task) { one.Attempts = nil }, want: none},
+		"it was kept from nobody": {alter: func(one *taskv1.Task) { one.Unlike = nil }, want: none},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, cmp.Or(test.setting, judgedDocs), cmp.Or(test.command, edit))
+			o.Worker("judge", judge.By(sure{"claude-code/b", cmp.Or(test.answer, "yes")}, "plan")).Start()
+			in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
+			var got *changev1.Landing
+			o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
+				assessed, err := work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+				if err != nil {
+					t.Error(err)
+				}
+				asked := &changev1.JudgeChangeRequest{Patch: proto.CloneOf(in.Patch), Reasons: assessed.Reasons}
+				for _, by := range []string{"round/next/review", "round/next/second"} {
+					found := &reviewv1.Findings{}
+					if err := o.Task(by).Outcome.GetValue().UnmarshalTo(found); err != nil {
+						t.Error(err)
+					}
+					asked.Findings = append(asked.Findings, found.Findings...)
+				}
+				if test.ask != nil {
+					test.ask(asked)
+				}
+				for i := range test.asked + 1 {
+					if _, err := work.Outcome(p, work.Step(p, fmt.Sprint("judge", i), judge.JudgeChange, asked, work.Unlike("round/write"))); err != nil {
+						t.Error(err)
+					}
+				}
+				if test.alter != nil {
+					o.Tasks.Alter(func(response any) {
+						if listed, ok := response.(*taskv1.ListResponse); ok {
+							for _, one := range listed.Tasks {
+								if one.Contract == judge.JudgeChange.Name {
+									test.alter(one)
+								}
+							}
+						}
+					})
+				}
+				if test.lost {
+					o.Tasks.Next("List", worktest.Refused(connect.CodeInvalidArgument))
+				}
+				if got, err = landing(p, "land", in); err != nil {
+					t.Error(err)
+				}
+			})
+			if strings.Join(got.GetReasons(), "; ") != test.want || (got.GetCommit() != "") != (test.want == "") {
+				t.Errorf("got %v, want %q", got, test.want)
 			}
 		})
 	}

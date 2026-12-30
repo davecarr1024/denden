@@ -61,20 +61,21 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 		again   bool           // It leaves the task to a second one, which Claude does.
 		written string
 		judge   string
+		lists   string // What a model's yes lands.
 	}{
 		"its plan was used up": {
 			"Make enrollment clear in " + file + ".",
-			develop.Writer{Answerer: phoneAnswer{&answerer{answer: whole}}, Quota: codex.PlanName}, false, "write", "claude-code/frank",
+			develop.Writer{Answerer: phoneAnswer{&answerer{answer: whole}}, Quota: codex.PlanName}, false, "write", "claude-code/frank", `"internal/pages/"`,
 		},
 		"it asked for more files": {
 			"Make enrollment clear.",
 			develop.Writer{Answerer: phoneAnswer{&answerer{answer: `{"title":"Look","explanation":"More.","edits":null,"need":["` + file + `"]}`}}, Quota: codex.PlanName},
-			true, "write/again", "codex/frank",
+			true, "write/again", "codex/frank", "",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			hub := githubtest.New(t, map[string]string{
-				".denden/project.json": `{"landing":{"by":"denden"},"approval":[{"effect":"it shows","step":"model","files":["internal/pages/"]}]}`,
+				".denden/project.json": `{"landing":{"by":"denden","judged":[` + test.lists + `]},"approval":[{"effect":"it shows","step":"model","files":["internal/pages/"]}]}`,
 				file:                   "Notifications\n",
 			})
 			hub.LetIn()
@@ -124,8 +125,8 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 			o.Worker("codex", append(review.Implementations(codexes, codex.PlanName, review.Repositories{Local: hub.Repositories}), judge.By(codexes, codex.PlanName))...).Start()
 			o.Worker("claude", review.Second(claude, "claude-plan"), judge.By(claude, "claude-plan")).Start()
 			end, err := worktest.Await(o, h)
-			if err != nil || end.GetLanding().GetCommit() != "" {
-				t.Fatalf("got %v, %v, want a pull request that waits", end, err)
+			if err != nil || (end.GetLanding().GetCommit() != "") != (test.lists != "") {
+				t.Fatalf("got %v, %v, want it to land: %t", end, err, test.lists != "")
 			}
 			judged := o.Task("phone/next/judge")
 			if len(judged.Unlike) != 1 || judged.Unlike[0] != "phone/"+test.written || len(judged.Attempts) != 1 || judged.Attempts[0].Implementation != test.judge {
