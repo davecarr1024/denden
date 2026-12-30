@@ -254,7 +254,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		if behind.GetPullRequest() != nil {
 			return work.Return(behind)
 		}
-		if reviewed, err = reviewHead(ctx, t, in.Checked.Head); err != nil {
+		if reviewed, err = reviewHead(ctx, t, in); err != nil {
 			return none, err
 		}
 	}
@@ -456,18 +456,31 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
-// reviewHead has a head reviewed, and asks another provider for a second opinion.
+// reviewHead has a head reviewed, and asks for a second opinion by another provider, or by
+// whoever is available if the change is ordinary.
 // If one of them fails, such as for the size of the change, what the other found
 // still counts. No failure of a review is a reason to lose the change.
-func reviewHead(ctx context.Context, t *work.Task, head *changev1.Head) (*changev1.Reviewed, error) {
-	p := work.NewPlan(ctx, t)
+func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (*changev1.Reviewed, error) {
+	p, head := work.NewPlan(ctx, t), in.GetChecked().GetHead()
 	change := &reviewv1.Change{
 		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
 	}
 	material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
+	// Only for a change that a rule may approve can the second opinion come from whoever is
+	// available. For any other it waits.
+	assessed, err := work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+	if err != nil && !failed(err) {
+		return nil, err
+	}
+	var second work.Handle[*reviewv1.Findings]
+	if assessed.GetOrdinary() {
+		second = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{}, work.Bind("material", material))
+	} else {
+		second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
+	}
 	asked := []work.Handle[*reviewv1.Findings]{
 		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change}),
-		work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material)),
+		second,
 	}
 	reviewed := &changev1.Reviewed{Review: asked[0].ID, SecondOpinion: asked[1].ID}
 	var skipped []string

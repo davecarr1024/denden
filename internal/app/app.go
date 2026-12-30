@@ -202,9 +202,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		// A comparison and its judge are left out: rules do them for nothing.
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
-			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name,
+			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
 		},
-		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers},
+		Routes:        map[string][]string{develop.WriteChange.Name: writers, develop.FixChange.Name: writers, review.AvailableOpinion.Name: writers},
+		StandIns:      []string{review.AvailableOpinion.Name},
 		MonthlyBudget: cfg.MonthlyBudget,
 		Lease:         cfg.Lease,
 		Human:         func(name string) bool { return slices.Contains(cfg.HumanContracts, name) },
@@ -285,7 +286,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
-		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota))...)
+		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -458,7 +459,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger, items kn
 		}
 		reviewer = asked
 		plan = codex.PlanName
-		writes = registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"})
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
