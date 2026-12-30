@@ -52,7 +52,7 @@ func TestStatusCountsChildrenAndOmitsFinishedWork(t *testing.T) {
 	o.start()
 	o.hub.Comment(7, "/denden status")
 	got := o.said(1)
-	expect(t, got, "Unfinished tasks: 2\n", "ready: 1\nrunning: 1")
+	expect(t, got, "Unfinished tasks: 2\n", "ready: 1\nrunning: 1", "newest first:\nother, submitted ", " ago: running")
 	if strings.Contains(got, "Private wish") || strings.Contains(got, "private-root") {
 		t.Errorf("private details in %q", got)
 	}

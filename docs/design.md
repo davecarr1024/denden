@@ -354,6 +354,9 @@ view, if there was one.
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on
   attempts, so a task can wait like this for as long as it takes.
+- **Outages of Knowledge.** If a drift check cannot reach Knowledge to store its
+  evidence, or the answer comes too late, the task waits 30 seconds and asks
+  again. This too counts towards no limit. Any other error breaks the attempt.
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
@@ -1016,10 +1019,19 @@ Say here, in as many lines as it takes, what to change.
   to build what the lines below it wish for.
 - `/denden status` counts unfinished tasks across Den, children included, at the
   database's time. It takes up to 200, starting with the requests that changed last,
-  and says when the count is partial. The public reply gives fixed labels, counts and times.
+  and says when the count is partial. The public reply gives fixed labels, counts, times and names that Denden made.
   It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
   time includes the earliest plan retry. A plan wait may still permit another
   implementation to take the task.
+  After the counts it lists at most 20 unfinished requests, the tasks without a parent,
+  newest first: the name, how long ago it was submitted, and what it waits for, by the
+  same labels. The label is that of the task of the request that it waits on most directly:
+  running, then waiting for a person, then a plan wait, quota or postponement, which
+  includes a wait for GitHub, then ready, an expired lease, budget, an unavailable contract
+  or another state, then blocked, and last handed off. A name is shown only in a form that
+  Denden makes: `ask-NUMBER`, `wish-` and its 26 characters, or either with `-step-NUMBER`.
+  Every other request is `other`. The answer says how many requests it does not show. When
+  it is partial, that number is a minimum, and a label may miss tasks that were not read.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
