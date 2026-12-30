@@ -1,20 +1,25 @@
 package scripts_test
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
-// A stand-in for Docker with two containers of Den and one that goes between two calls.
+// A stand-in for Docker with a container of Den, one of the collecting, one without a
+// control group, and one that goes between two calls. It is asked for no other project.
 const measuredDocker = `#!/usr/bin/env bash
 case "$*" in
-  ps*) [ ! -e "$DENDEN_HOME_DIR/away" ] && printf '%s\n' aaa bbb gone ;;
+  ps*project=den) [ ! -e "$DENDEN_HOME_DIR/away" ] && printf '%s\n' aaa gone ;;
+  ps*project=den-measure) printf '%s\n' bbb none ;;
   *aaa) echo den writer 1 ;;
-  *bbb) echo den server 2 ;;
+  *bbb) echo den-measure prometheus 1 ;;
+  *none) echo den-measure without-a-group 1 ;;
   *gone) exit 1 ;;
-  compose*) echo "$DENDEN_READINGS" >>"$DENDEN_HOME_DIR/started" ;;
+  compose*) echo "$DENDEN_READINGS $DENDEN_MEASURED" >>"$DENDEN_HOME_DIR/started" ;;
 esac
 `
 
@@ -45,7 +50,7 @@ func TestWhatEachContainerUsesIsNoted(t *testing.T) {
 	up := func() {
 		t.Helper()
 		command := exec.Command("bash", "../../scripts/measure.sh", "up")
-		command.Env = append(os.Environ(), "DENDEN_HOME_DIR="+dir, "DENDEN_CONTROL_GROUPS="+filepath.Join(dir, "groups"),
+		command.Env = append(os.Environ(), "DENDEN_HOME_DIR="+dir, "DENDEN_HOME_PROJECT=den", "DENDEN_CONTROL_GROUPS="+filepath.Join(dir, "groups"),
 			"PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"))
 		if out, err := command.CombinedOutput(); err != nil {
 			t.Fatalf("%v\n%s", err, out)
@@ -60,11 +65,11 @@ func TestWhatEachContainerUsesIsNoted(t *testing.T) {
 	const noted = `container_cpu_usage_seconds_total{project="den",container="writer",copy="1"} 2.500
 container_memory_max_usage_bytes{project="den",container="writer",copy="1"} 300
 container_memory_swap{project="den",container="writer",copy="1"} 5
-container_memory_usage_bytes{project="den",container="server",copy="2"} 7
 container_memory_usage_bytes{project="den",container="writer",copy="1"} 100
+container_memory_usage_bytes{project="den-measure",container="prometheus",copy="1"} 7
 container_oom_events_total{project="den",container="writer",copy="1"} 2
-container_spec_memory_limit_bytes{project="den",container="server",copy="2"} 0
 container_spec_memory_limit_bytes{project="den",container="writer",copy="1"} 1572864000
+container_spec_memory_limit_bytes{project="den-measure",container="prometheus",copy="1"} 0
 `
 	up()
 	expect("readings/containers.prom", noted)
@@ -73,6 +78,26 @@ container_spec_memory_limit_bytes{project="den",container="writer",copy="1"} 157
 	write("away", "")
 	up()
 	expect("readings/containers.prom", noted)
-	readings := filepath.Join(dir, "readings") + "\n"
-	expect("started", readings+readings)
+	// Neither does a machine that keeps its control groups elsewhere.
+	if err := errors.Join(os.Remove(filepath.Join(dir, "away")), os.RemoveAll(filepath.Join(dir, "groups"))); err != nil {
+		t.Fatal(err)
+	}
+	up()
+	expect("readings/containers.prom", noted)
+	readings := filepath.Join(dir, "readings") + " den\n"
+	expect("started", readings+readings+readings)
+}
+
+// Den's entrance for people is a port of the machine, and believes who its caller says it is.
+func TestNothingThatCollectsHasTheNetworkOfTheMachine(t *testing.T) {
+	t.Parallel()
+	services, err := os.ReadFile("../../scripts/measure/compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, way := range []string{"network_mode", "extra_hosts", "docker.sock", "privileged", "pid:"} {
+		if strings.Contains(string(services), way) {
+			t.Errorf("scripts/measure/compose.yaml has %q", way)
+		}
+	}
 }

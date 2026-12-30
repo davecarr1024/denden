@@ -3,6 +3,7 @@
 package app_test
 
 import (
+	"net/http"
 	"strings"
 	"testing"
 
@@ -11,10 +12,11 @@ import (
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/measure"
-	reviews "github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
@@ -41,8 +43,12 @@ func TestAServerTellsACollectorHowItDoes(t *testing.T) {
 	server.WaitReady()
 	const at = 1_800_000_000
 	inTime(t, server.Plans.ReportReading, &planv1.ReportReadingRequest{Reading: &planv1.Reading{
-		Plan: "a-plan", ReadAt: &timestamppb.Timestamp{Seconds: 1_700_000_000}, StopPercent: 80,
-		Windows: []*planv1.Window{{Name: "weekly", UsedPercent: 72, ResetsAt: &timestamppb.Timestamp{Seconds: at}}, {Name: "other", UsedPercent: 1}},
+		Plan: "claude-plan", ReadAt: &timestamppb.Timestamp{Seconds: 1_700_000_000}, StopPercent: 80,
+		Windows: []*planv1.Window{{Name: "weekly", UsedPercent: 72, ResetsAt: &timestamppb.Timestamp{Seconds: at}}, {Name: "made up", UsedPercent: 1},
+			{Name: "made up as well", UsedPercent: 3}, {Name: "weekly", UsedPercent: 5}},
+	}})
+	inTime(t, server.Plans.ReportReading, &planv1.ReportReadingRequest{Reading: &planv1.Reading{
+		Plan: "made-up-plan", ReadAt: &timestamppb.Timestamp{Seconds: 1_700_000_000}, StopPercent: 80, Windows: []*planv1.Window{{Name: "weekly"}},
 	}})
 	for _, job := range []string{"private-words", "second", "third"} {
 		inTime(t, server.Tasks.Submit, tt.Look(job).Request(job, nil))
@@ -56,10 +62,12 @@ func TestAServerTellsACollectorHowItDoes(t *testing.T) {
 	}
 	inTime(t, server.Tasks.Claim, offer(look.Name))
 	inTime(t, server.Tasks.Claim, offer(develop.WriteChange.Name))
-	inTime(t, server.Tasks.Claim, offer(develop.WriteChange.Name, reviews.FindDefects.Name))
+	// A contract that the server doesn't know, as from a newer worker.
+	inTime(t, server.Tasks.Claim, &taskv1.ClaimRequest{Worker: "a-worker", Registrations: offer("made.up").Offers})
 	registered := &taskv1.ClaimRequest{Worker: "a-worker", Registrations: offer(develop.WriteChange.Name).Offers}
-	registered.Registrations[0].Quota = "claude-plan"
-	inTime(t, server.Tasks.Claim, registered)
+	registered.Registrations[0].Implementation, registered.Registrations[0].Quota = "claude-code/made-up", "claude-plan"
+	writer := taskv1connect.NewTaskServiceClient(http.DefaultClient, server.URL, authority.Show(authority.SecretOf("writer", servertest.Secret)))
+	inTime(t, writer.Claim, registered)
 	if _, err := server.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "nowhere"})); err == nil {
 		t.Error("a task that is not there was found")
 	}
@@ -69,15 +77,14 @@ func TestAServerTellsACollectorHowItDoes(t *testing.T) {
 	body := measured(t, server,
 		`den_tasks{contract="`+look.Name+`",doing="running"} 1`,
 		`den_tasks{contract="`+look.Name+`",doing="waiting"} 2`,
-		`den_plan_used_ratio{plan="a-plan",window="weekly"} 0.72`,
-		`den_plan_used_ratio{plan="a-plan",window="other"} 0.01`,
-		`den_plan_resets_timestamp_seconds{plan="a-plan",window="weekly"} 1.8e+09`,
-		`den_plan_read_timestamp_seconds{plan="a-plan"} 1.7e+09`,
-		`den_plan_stop_ratio{plan="a-plan"} 0.8`,
-		`den_worker_claims_total{got="true",kind="other"} 1`,
-		`den_worker_claims_total{got="false",kind="writer"} 2`,
-		`den_implementation_seen_timestamp_seconds{contract="`+develop.WriteChange.Name+`",implementation="eyes",plan="claude-plan"} `,
-		`den_worker_claims_total{got="false",kind="reviewer"} 1`,
+		`den_plan_used_ratio{plan="claude-plan",window="weekly"} 0.72`,
+		`den_plan_used_ratio{plan="claude-plan",window="other"} 0.03`,
+		`den_plan_resets_timestamp_seconds{plan="claude-plan",window="weekly"} 1.8e+09`,
+		`den_plan_read_timestamp_seconds{plan="claude-plan"} 1.7e+09`,
+		`den_plan_stop_ratio{plan="claude-plan"} 0.8`,
+		`den_worker_claims_total{got="true",kind="any"} 1`,
+		`den_worker_claims_total{got="false",kind="writer"} 1`,
+		`den_offer_seen_timestamp_seconds{contract="`+develop.WriteChange.Name+`",plan="claude-plan"} `,
 		`den_http_request_duration_seconds_count{code="200",route="GET /overview"} 1`,
 		`den_call_duration_seconds_count{call="/denden.task.v1.TaskService/Submit",code="ok"} 3`,
 		`den_call_duration_seconds_count{call="/denden.task.v1.TaskService/Get",code="not_found"} 1`,
@@ -87,7 +94,7 @@ func TestAServerTellsACollectorHowItDoes(t *testing.T) {
 		`den_build_info{commit="unknown"} 1`,
 		`go_goroutines `, `process_resident_memory_bytes `,
 	)
-	for _, private := range []string{"private-words", "a-worker"} {
+	for _, private := range []string{"private-words", "a-worker", "made"} {
 		if strings.Contains(body, private) {
 			t.Errorf("%q is in the measurements", private)
 		}

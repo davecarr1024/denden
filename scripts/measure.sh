@@ -12,18 +12,22 @@ files="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/measure"
 DENDEN_CONFIG_SUM="$(sha256sum <"$files/prometheus.yml" | cut -d ' ' -f 1)"
 # As host.sh does.
 DENDEN_READINGS="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}/readings"
-export DENDEN_CONFIG_SUM DENDEN_READINGS
+DENDEN_MEASURED="${DENDEN_HOME_PROJECT:-denden-home-7373}"
+export DENDEN_CONFIG_SUM DENDEN_READINGS DENDEN_MEASURED
+own=den-measure
 groups="${DENDEN_CONTROL_GROUPS:-/sys/fs/cgroup}"
 
 # note SERIES VALUE adds a line, if the control group has the value.
 note() { [ -z "$2" ] || printf '%s %s\n' "$1" "$2"; }
 
-# containers prints what each container of Den uses, from its control group. The names are
+# containers prints what each container of Den and of the collecting uses, from its control group. The names are
 # those that a cluster has for the same. What counts up or keeps a peak misses nothing
 # between two runs.
 containers() {
   local id project service copy group labels
-  docker ps --quiet --no-trunc --filter label=com.docker.compose.project | while IFS= read -r id; do
+  for project in "$DENDEN_MEASURED" "$own"; do
+    docker ps --quiet --no-trunc --filter "label=com.docker.compose.project=$project" || return 1
+  done | while IFS= read -r id; do
     read -r project service copy < <(docker inspect --format \
       '{{index .Config.Labels "com.docker.compose.project"}} {{index .Config.Labels "com.docker.compose.service"}} {{index .Config.Labels "com.docker.compose.container-number"}}' "$id") || continue # It has just gone.
     for group in "$groups/system.slice/docker-$id.scope" "$groups/docker/$id"; do
@@ -41,19 +45,19 @@ containers() {
 }
 
 # write_containers replaces the file that is read beside the machine's own readings, at once
-# and as a whole.
+# and as a whole. Without any reading it stays, and its age shows that.
 write_containers() {
   local new="$DENDEN_READINGS/containers.new"
-  # Another user reads it, and Den's own directory is closed to that one.
-  mkdir -p "$DENDEN_READINGS" && chmod 755 "$DENDEN_READINGS" &&
-    containers | LC_ALL=C sort >"$new" && chmod 644 "$new" && mv "$new" "$DENDEN_READINGS/containers.prom"
+  containers | LC_ALL=C sort >"$new" && [ -s "$new" ] && chmod 644 "$new" && mv "$new" "$DENDEN_READINGS/containers.prom"
 }
 
-measure() { docker compose --project-name den-measure --file "$files/compose.yaml" "$@"; }
+measure() { docker compose --project-name "$own" --file "$files/compose.yaml" "$@"; }
 case "$1" in
   up)
-    write_containers || echo "measure: the containers' use could not be read" >&2
+    # Another user reads it, and Den's own directory is closed to that one.
+    mkdir -p "$DENDEN_READINGS" && chmod 755 "$DENDEN_READINGS"
     measure up --detach --quiet-pull --remove-orphans
+    write_containers || echo "measure: no control group of a container could be read" >&2
     ;;
   down) measure down ;;
   *) usage ;;

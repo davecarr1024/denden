@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -18,18 +19,26 @@ import (
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/scheduler"
 )
 
 // Path is where the measurements are read.
 const Path = "/metrics"
 
-// readLimit is how long a reading may ask the database. It is less than the time that a
-// collector waits, so that the rest is still told.
-const readLimit = 5 * time.Second
+// readLimit is how long each source may take. All of them together stay below the 10 seconds
+// that a collector waits, so one that hangs leaves the others.
+const readLimit = 2 * time.Second
+
+// windows are the names of a plan's windows that are told. A provider makes up others, and
+// they are told as one.
+var windows = []string{"5-hour", "weekly", "limit reached"}
 
 // Sources are what a reading asks.
 type Sources struct {
+	// Plans are the names of plans that are told. Others are left out, as are contracts that
+	// this server doesn't know, so that no worker can make up a series.
+	Plans    []string
 	Counts   func(context.Context) ([]scheduler.Count, error)
 	Seen     func(context.Context) ([]scheduler.Seen, error)
 	Readings func(context.Context) ([]*planv1.Reading, error)
@@ -43,15 +52,15 @@ type Measures struct {
 	requests *prometheus.HistogramVec
 	calls    *prometheus.HistogramVec
 	claims   *prometheus.CounterVec
-	kind     func(*taskv1.ClaimRequest) string
+	kind     func(http.Header) string
 }
 
 // A page or a call is quick, or it is slow enough to be noticed.
 var durations = []float64{.005, .01, .025, .05, .1, .25, .5, 1, 2, 4, 8, 30}
 
 // New returns the measures of a server that was built from a commit. Kind names the kind of
-// worker that sent a claim, of which there are few.
-func New(commit string, kind func(*taskv1.ClaimRequest) string, sources Sources, log *slog.Logger) *Measures {
+// worker that sent a call, of which there are few.
+func New(commit string, kind func(http.Header) string, sources Sources, log *slog.Logger) *Measures {
 	m := &Measures{
 		all: prometheus.NewRegistry(), kind: kind,
 		requests: prometheus.NewHistogramVec(prometheus.HistogramOpts{
@@ -92,9 +101,9 @@ func (m *Measures) Calls() connect.HandlerOption {
 				code = connect.CodeOf(err).String()
 			}
 			m.calls.WithLabelValues(request.Spec().Procedure, code).Observe(time.Since(began).Seconds())
-			if claim, ok := request.Any().(*taskv1.ClaimRequest); ok && err == nil {
+			if _, ok := request.Any().(*taskv1.ClaimRequest); ok && err == nil {
 				got := response.Any().(*taskv1.ClaimResponse).Task != nil
-				m.claims.WithLabelValues(m.kind(claim), strconv.FormatBool(got)).Inc()
+				m.claims.WithLabelValues(m.kind(request.Header()), strconv.FormatBool(got)).Inc()
 			}
 			return response, err
 		}
@@ -114,8 +123,8 @@ func describe(name, help string, labels ...string) *prometheus.Desc {
 var (
 	read      = describe("read_success", "Whether a source could be read, 1 or 0.", "source")
 	tasks     = describe("tasks", "Unfinished tasks by what they do.", "contract", "doing")
-	seen      = describe("implementation_seen_timestamp_seconds", "When a worker last offered an implementation.", "contract", "plan", "implementation")
-	used      = describe("plan_used_ratio", "How full a window of a plan is.", "plan", "window")
+	seen      = describe("offer_seen_timestamp_seconds", "When a worker last offered to fulfil a contract.", "contract", "plan")
+	used      = describe("plan_used_ratio", "How full a window of a plan is. Of windows with one name, the fullest.", "plan", "window")
 	resets    = describe("plan_resets_timestamp_seconds", "When a window of a plan starts anew.", "plan", "window")
 	stops     = describe("plan_stop_ratio", "How full a plan may get before Denden stops asking.", "plan")
 	readAt    = describe("plan_read_timestamp_seconds", "When a plan was last read.", "plan")
@@ -135,43 +144,46 @@ func (s stored) Describe(to chan<- *prometheus.Desc) {
 
 // Collect is part of prometheus.Collector. A source that fails leaves the others.
 func (s stored) Collect(to chan<- prometheus.Metric) {
-	ctx, cancel := context.WithTimeout(context.Background(), readLimit)
-	defer cancel()
 	gauge := func(d *prometheus.Desc, value float64, labels ...string) {
 		to <- prometheus.MustNewConstMetric(d, prometheus.GaugeValue, value, labels...)
 	}
 	told := func(source string, err error) {
 		if err != nil {
-			s.log.WarnContext(ctx, "measures: a source could not be read", "source", source, "error", err)
+			s.log.Warn("measures: a source could not be read", "source", source, "error", err)
 			gauge(read, 0, source)
 			return
 		}
 		gauge(read, 1, source)
 	}
 
-	counts, err := s.Counts(ctx)
+	counts, err := within(s.Counts)
 	told("tasks", err)
 	for _, c := range counts {
 		gauge(tasks, float64(c.Tasks), c.Contract, c.Doing)
 	}
-	offers, err := s.Seen(ctx)
+	offers, err := within(s.Seen)
 	told("offers", err)
 	for _, o := range offers {
-		gauge(seen, seconds(o.At), o.Contract, o.Plan, o.Implementation)
+		if _, err := contract.Find(o.Contract); err == nil && (o.Plan == "" || slices.Contains(s.Plans, o.Plan)) {
+			gauge(seen, seconds(o.At), o.Contract, o.Plan)
+		}
 	}
-	readings, err := s.Readings(ctx)
+	readings, err := within(s.Readings)
 	told("plans", err)
 	for _, r := range readings {
+		if !slices.Contains(s.Plans, r.Plan) {
+			continue
+		}
 		gauge(stops, float64(r.StopPercent)/100, r.Plan)
 		gauge(readAt, seconds(r.ReadAt.AsTime()), r.Plan)
-		for _, w := range r.Windows {
-			gauge(used, float64(w.UsedPercent)/100, r.Plan, w.Name)
+		for name, w := range fullest(r.Windows) {
+			gauge(used, float64(w.UsedPercent)/100, r.Plan, name)
 			if w.ResetsAt != nil {
-				gauge(resets, seconds(w.ResetsAt.AsTime()), r.Plan, w.Name)
+				gauge(resets, seconds(w.ResetsAt.AsTime()), r.Plan, name)
 			}
 		}
 	}
-	bytes, err := s.Size(ctx)
+	bytes, err := within(s.Size)
 	told("database", err)
 	if err == nil {
 		gauge(size, float64(bytes))
@@ -182,6 +194,29 @@ func (s stored) Collect(to chan<- prometheus.Metric) {
 		gauge(most, float64(now.MaxConns()), name)
 		to <- prometheus.MustNewConstMetric(waited, prometheus.CounterValue, now.EmptyAcquireWaitTime().Seconds(), name)
 	}
+}
+
+// within reads a source, which has its own time for it.
+func within[T any](source func(context.Context) (T, error)) (T, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), readLimit)
+	defer cancel()
+	return source(ctx)
+}
+
+// fullest returns one window for each name. A collector refuses a whole reading in which one
+// series stands twice.
+func fullest(of []*planv1.Window) map[string]*planv1.Window {
+	named := map[string]*planv1.Window{}
+	for _, w := range of {
+		name := w.Name
+		if !slices.Contains(windows, name) {
+			name = "other"
+		}
+		if named[name] == nil || named[name].UsedPercent < w.UsedPercent {
+			named[name] = w
+		}
+	}
+	return named
 }
 
 func seconds(at time.Time) float64 { return float64(at.UnixMilli()) / 1000 }

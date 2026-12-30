@@ -824,9 +824,17 @@ beside the same secret goes on as before, but may send again what was accepted a
 backup, and may bring back a subscription that was removed since. Elsewhere, with another
 secret, every browser enrols again.
 
+<a name="measurements"></a>
 ## Measurements
 
-The server tells how it does at `/metrics`, and Prometheus beside Den keeps that.
+Each server tells how it does at `/metrics`, in the form that Prometheus reads: what the unfinished
+tasks do, how often each kind of worker asked for work, how full the plans are, and how long
+pages and calls took. It counts calls in memory and reads the rest from the database for each
+reading. Each source has two seconds of its own, so one that hangs leaves the others.
+
+Prometheus runs beside Den, in a Compose project of its own, and asks every 30 seconds. An upgrade of
+Den doesn't stop it. It reaches the server in a network that leads to the port for workers and not
+to the entrance for people. It keeps 400 days or 2 GB.
 [Measuring Den](measuring.md) says what is measured, why so, and the rules for a new measurement.
 
 ## Plan Readings

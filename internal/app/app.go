@@ -249,7 +249,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
 	readings := plans.NewService(pool, log)
-	measures := measure.New(build.Commit(), kindOf, measure.Sources{
+	workers := authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}
+	measures := measure.New(build.Commit(), workers.KindOf(), measure.Sources{
+		Plans:  knownPlans(),
 		Counts: tasks.Counts, Seen: tasks.SeenOffers, Readings: readings.Latest,
 		Size:  func(ctx context.Context) (int64, error) { return postgres.Size(ctx, pool) },
 		Pools: map[string]*pgxpool.Pool{"general": pool, "knowledge": ofKnowledge},
@@ -258,7 +260,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("GET "+measure.Path, measures.Handler())
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), measures.Calls(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), measures.Calls(), authority.Require(workers, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	// Whoever may only read gets these without what somebody wrote, by a call or on a page.
 	shown := pages.API{Tasks: authority.ReadTasks{TaskServiceClient: tasks}, Knowledge: authority.ReadKnowledge{KnowledgeServiceClient: items}, Views: authority.ReadViews{ViewServiceClient: views}}

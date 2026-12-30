@@ -20,6 +20,10 @@ func TestUnfinishedTasksAreCountedByWhatTheyDo(t *testing.T) {
 	s.finish(s.claim("done", offer(look)), note("seen"))
 	s.submit("running", tt.Look("running"))
 	s.claim("running", offer(look))
+	s.submit("handed-off", tt.Study("handed-off"))
+	parent := s.claim("handed-off", offer(study))
+	s.submitChild(parent, "report", tt.Look("report"))
+	s.finish(parent, handOff("report"))
 	s.submit("question", tt.Review("draft"))
 	s.submit("waiting", tt.Look("waiting"))
 	// One plan has room again, the plans of the other do not.
@@ -32,7 +36,7 @@ func TestUnfinishedTasksAreCountedByWhatTheyDo(t *testing.T) {
 	}
 
 	got, err := s.Counts(t.Context())
-	want := []scheduler.Count{{look, "postponed", 2}, {look, "running", 1}, {look, "waiting", 2}, {review, "asking", 1}}
+	want := []scheduler.Count{{look, "postponed", 2}, {look, "running", 1}, {look, "waiting", 3}, {review, "asking", 1}, {study, "handed_off", 1}}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("counts are %v, %v, want %v", got, err, want)
 	}

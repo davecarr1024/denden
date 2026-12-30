@@ -13,11 +13,16 @@ choices about size and speed are to [start from what was measured](ideas.md).
   days or 2 GB, whichever comes first. [`scripts/measure.sh`](../scripts/measure.sh) starts it
   apart from Den. So a release does not stop it, and the time in which Den was away shows as a gap.
 - **Only this machine reaches Prometheus.** `/metrics` itself is for whoever may read Den's pages.
+- **What collects can't act as a person.** Den's entrance for people is a port of the machine that believes
+  the name a request comes with. So neither program has the machine's network. Prometheus shares one
+  with the server that leads to the port for workers, where it has no worker's secret, and has no way
+  to the internet. The program that reads the machine gets none of its files.
 
 | Question | Measurement |
 | --- | --- |
-| How much work waits, for what | `den_tasks`, by contract and by what the task does: `waiting` for a worker, `postponed`, `running`, `blocked` by other tasks, `asking` a person |
-| Was a worker there, and free | `den_worker_claims_total`, by kind of worker. One that asked and got nothing was free. One that did not ask was busy or away |
+| How much work waits, for what | `den_tasks`, by contract and by what the task does: `waiting` for a worker, `postponed`, `running`, `blocked` by other tasks, `handed_off` to a child, `asking` a person |
+| Was a worker there, and free | `den_worker_claims_total`, by the kind of worker whose secret was shown. One that asked and got nothing was free. One that did not ask was busy or away |
+| When did a worker last offer each kind of work | `den_offer_seen_timestamp_seconds`, by contract and plan |
 | How full is each plan | `den_plan_used_ratio`, with `den_plan_stop_ratio`, `den_plan_resets_timestamp_seconds` and `den_plan_read_timestamp_seconds` |
 | How quick are pages and calls, and how many fail | `den_http_request_duration_seconds` by route, `den_call_duration_seconds` by call, both with their code |
 | Is the database the limit | `den_database_size_bytes`, `den_database_connections_in_use`, `den_database_connection_wait_seconds_total` |
@@ -31,6 +36,8 @@ choices about size and speed are to [start from what was measured](ideas.md).
 - It names what it counts, in seconds, bytes or a ratio, as Prometheus advises.
 - **No label holds a name, an address, the ID of a task, or anything that somebody wrote.** Whoever
   reads Den's pages may read it, and each value of a label is a series that is kept for a year.
+- **A label has few values, and the server knows them all.** What a worker reports under a name of its own
+  is left out, or counted as `other`.
 - What the [history of tasks](design.md#tasks-states) already says is not measured again. How long a
   task waited, ran and what it used can be worked out from there for all the past.
 

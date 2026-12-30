@@ -1,11 +1,8 @@
 package app
 
 import (
-	"slices"
-
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
-	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/codex"
@@ -66,16 +63,13 @@ var kinds = []authority.Kind{
 	}},
 }
 
-// kindOf returns the first kind of worker that may do all that a claim offers. It is for
-// counting, and nothing is permitted by it.
-func kindOf(claim *taskv1.ClaimRequest) string {
-	offers := slices.Concat(claim.Offers, claim.Registrations)
+// knownPlans are what the kinds draw on.
+func knownPlans() []string {
+	var plans []string
 	for _, kind := range kinds {
-		if !slices.ContainsFunc(offers, func(o *taskv1.Offer) bool {
-			return !slices.Contains(kind.Models, o.GetContract()) && !slices.Contains(kind.Programs, o.GetContract())
-		}) {
-			return kind.Name
+		if kind.Plan != "" {
+			plans = append(plans, kind.Plan)
 		}
 	}
-	return "other"
+	return plans
 }

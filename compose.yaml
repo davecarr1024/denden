@@ -92,6 +92,7 @@ services:
       # Docker publishes the port in the network whose name comes first.
       callers:
         aliases: [entrance]
+      measures:
     ports:
       - "127.0.0.1:${DENDEN_PORT:-}:8081"
     depends_on:
@@ -260,6 +261,10 @@ services:
 networks:
   # Only the server joins it, so only what this machine lets in comes that way.
   callers:
+  # Whatever collects the measurements joins this one (scripts/measure). It reaches the
+  # server's port for workers, without a worker's secret, and not the entrance for people.
+  measures:
+    internal: true
   # Without a way out, or to it from a worker.
   database:
     internal: true
