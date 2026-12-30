@@ -237,7 +237,7 @@ When a task reaches a final state, its unfinished descendants are cancelled.
 | Blocked | last dependency succeeds | Ready, or Succeeded if a reusable view matches |
 | Blocked | a dependency fails or is cancelled | Failed, naming the cause |
 | Ready | claimed, and any cost reservation fits | Running |
-| Ready | its contract always costs, a claim is refused for its price, and nothing is left of a cap for good (see Money) | Failed |
+| Ready | its contract always costs, a claim is refused for its price, and the cap can no longer pay for it (see Money) | Failed |
 | Ready, human | valid answer | Succeeded |
 | Running | valid value | Succeeded |
 | Running | valid handoff | HandedOff, and children it does not need are cancelled |
@@ -323,11 +323,18 @@ view, if there was one.
   reports that it spent more than it reserved, that is counted, because it is
   true. Each attempt reports its total usage once, when it will spend no more.
   Until the attempt ends, its whole reservation still counts.
-  A task that the rest of its cap cannot pay for waits, and says so. Once nothing at all
-  is left, and every attempt that reserved money has ended and reported its cost, it
-  fails as *budget exhausted*, because no paid attempt could ever fit. A task whose
-  contract can be done for nothing, such as a comparison by rules, keeps waiting
-  instead. The server is told which contracts always cost.
+  A task that the rest of its cap cannot pay for waits, and says so. Once every attempt
+  that reserved money has ended and reported its cost, nothing can come back. If nothing
+  at all is left then, the task fails as *budget exhausted*, because no paid attempt could
+  ever fit. If something is left, but less than the lowest price that was refused, it
+  fails so only 15 minutes after a price was first refused, or after its pause ended if
+  that is later, so that a cheaper worker that was busy has its chance. The failure says
+  what was left and what the lowest price was. The server's clock counts, and a lower
+  price does not begin the wait anew. A task held by the month's budget keeps waiting
+  while something is left of its cap. The server looks only when a worker is refused
+  for the price, so a task that no worker asks about waits on. A task whose contract can
+  be done for nothing, such as a comparison by rules, keeps waiting instead. The server
+  is told which contracts always cost.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
   of those, where the provider says them, what was read from a cache, what was written to
   one, and the reasoning. A part that was not reported is stored as absent, not as zero.

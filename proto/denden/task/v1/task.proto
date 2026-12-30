@@ -46,6 +46,10 @@ message Task {
   // is left of the cap. Zero if there is none, if there is enough left again, or
   // if the task is not ready.
   int64 unaffordable_microdollars = 18;
+  // When a price was first refused for unaffordable_microdollars, by the
+  // server's clock. It is set and cleared with that price, and a lower price
+  // does not set it anew. A server from before this field leaves it unset.
+  google.protobuf.Timestamp unaffordable_since = 21;
   // The lowest price of an attempt that was refused because it was more than
   // what is left of the budget that all tasks share for the calendar month.
   // Zero if there is none, if there is enough left again, or if the task is not

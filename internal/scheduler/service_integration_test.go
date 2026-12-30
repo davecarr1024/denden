@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
@@ -801,6 +802,36 @@ func TestARefusedPriceIsStoredAlthoughNothingElseChanged(t *testing.T) {
 		}
 	}
 	right.expectHistory("job", "job blocked", "job ready")
+}
+
+func TestServersGiveUpOnceATaskHasWaitedForACheaperWorker(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	left.claim("", costing(study, 300))
+	first := right.get("job").UnaffordableSince
+	if first == nil {
+		t.Fatal("the task does not say since when it waits")
+	}
+	left.claim("", costing(study, 200))
+	if since := right.get("job").UnaffordableSince; !proto.Equal(since, first) {
+		t.Errorf("a lower price moved the time from %v to %v", first.AsTime(), since.AsTime())
+	}
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) {
+		job.UnaffordableSince = timestamppb.New(first.AsTime().Add(-15 * time.Minute))
+	})
+
+	race(left, right, func(s server, _ int) (*taskv1.Lease, error) {
+		response, err := s.tryClaim("ann", costing(study, 200))
+		return response.GetLease(), err
+	})
+
+	right.expectState("job", tt.Failed)
+	right.expectHistory("job", "job blocked", "job ready", "job failed")
+	failure := right.get("job").Outcome.GetFailure()
+	if want := "only $0.000100 was left of the cap, and the lowest price of an attempt was $0.000200"; failure.GetReason() != taskv1.Reason_REASON_BUDGET_EXHAUSTED || failure.GetExplanation() != want {
+		t.Errorf("it failed with {%v}, want %q", failure, want)
+	}
 }
 
 func TestPreflightNamesUnfinishedTasksThatThisProgramCannotFinish(t *testing.T) {
