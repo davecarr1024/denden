@@ -48,7 +48,7 @@ func FromBox(key string) bool { return wishKey.MatchString(key) }
 // The box takes 1333 characters as a browser counts them. Each is at most 3 bytes,
 // and one of two halves at most 2 for each half, so that what fits is within maxWish.
 const BoxTemplate = `{{define "request-box"}}
-<form id="request" method="post" action="/wish">
+<form id="request" method="post" action="/wish" popover aria-label="Request">
 <input type="hidden" name="key" value="{{.}}">
 <div class="write"><textarea name="wish" rows="1" maxlength="1333" required aria-label="Your request" placeholder="Your request"></textarea><button>Send request</button></div>
 <p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars. The box takes 1333 characters: check the end of what you paste.</p>

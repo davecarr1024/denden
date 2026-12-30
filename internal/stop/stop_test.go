@@ -48,7 +48,7 @@ func (d *den) set(stopped bool, by string) error {
 func serve(t *testing.T, d *den, keys ...[]byte) string {
 	t.Helper()
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(authority.Only([]string{"ann@example.com", "owner@example.com", "ann\u202e"}))(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(authority.Only([]string{"ann@example.com", "owner@example.com", "ann\u202e"}))(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: keys}, "den start", nil, logs.Logger())))
 	t.Cleanup(server.Close)
 	return server.URL
 }
@@ -203,7 +203,7 @@ func TestTheWorkersAddressOnlySaysWhetherItIsStopped(t *testing.T) {
 	key, logs := passkeytest.New(t), &servertest.Logs{}
 	for _, stopped := range []bool{false, true} {
 		d := &den{now: scheduler.Stopping{Stopped: stopped, Number: 7}}
-		server := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger()))
+		server := httptest.NewServer(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", nil, logs.Logger()))
 		t.Cleanup(server.Close)
 		for _, form := range []string{"to=stop", signed(key.Sign(stop.Statement(d.now)))} {
 			status, body := send(t, http.MethodPost, server.URL+stop.Path, form, "same-origin", "ann@example.com")
@@ -224,7 +224,7 @@ func TestAStartThatComesTooLateSaysSo(t *testing.T) {
 	t.Parallel()
 	key, d := passkeytest.New(t), &moving{den{now: scheduler.Stopping{Stopped: true}}}
 	logs := &servertest.Logs{}
-	server := httptest.NewServer(authority.Entrance(authority.Anyone)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", logs.Logger())))
+	server := httptest.NewServer(authority.Entrance(authority.Anyone)(stop.Handler(d, stop.Owner{Origin: passkeytest.Origin, Keys: [][]byte{key.Public()}}, "", nil, logs.Logger())))
 	t.Cleanup(server.Close)
 
 	status, body := send(t, http.MethodPost, server.URL+stop.Path, signed(key.Sign(stop.Statement(d.now))), "same-origin")

@@ -74,7 +74,9 @@ const (
 // covering is JavaScript for whether no edge of the map has come into the window.
 const covering = `(() => {
 	const map = box(".canvas"), frame = box(".viewport"), pad = 9.6;
-	return map.left <= frame.left + pad + 1 && map.right >= frame.left + pad + document.querySelector(".canvas").offsetWidth - 1;
+	// A map that is wider than the window only has to fill the window.
+	const wide = Math.min(document.querySelector(".canvas").offsetWidth, document.querySelector(".viewport").clientWidth - 2 * pad);
+	return map.left <= frame.left + pad + 1 && map.right >= frame.left + pad + wide - 1;
 })()`
 
 // staysCloser puts the clock of the test forward, and expects the map to be as

@@ -738,7 +738,7 @@ function draw(live) {
       [...points.values()].find(point => point.given.has(id) || point.stored.has(id));
     url.searchParams.set("id", near.task);
     url.hash = near.task === id ? "" : fragment(id);
-    history.replaceState(null, "", url);
+    history.replaceState(history.state, "", url); // The entry may be that of an open panel.
   }
   const anchor = id => points.has(id) ? points.get(id).node.querySelector("a") : links.get(id).element;
   function choose(id) {
@@ -1141,7 +1141,8 @@ function rest() {
   else back();
 }
 document.addEventListener("keydown", event => {
-  if (event.key === "Escape" && scene) back();
+  // An open panel of the header takes Escape for itself.
+  if (event.key === "Escape" && scene && !document.querySelector("header :popover-open")) back();
 });
 
 // A link that acts as a button also answers the space bar.
