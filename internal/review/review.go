@@ -297,7 +297,7 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 	return []work.Implementation{
 		work.Implement(ReviewChange, "plan", version, submitReview),
 		work.Implement(Prepare, "git", version, repositories.prepare),
-		work.Implement(ReadInvariant, "knowledge", version, repositories.readInvariant),
+		work.Implement(ReadInvariant, "project", version, readInvariant),
 		projectReviewer(m, plan),
 		work.Implement(ProjectFindings, "invariant", version, projectFindings),
 		work.Implement(FindDefects, m.Name(), version,

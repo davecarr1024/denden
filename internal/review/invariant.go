@@ -8,10 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -34,12 +32,7 @@ var (
 		})
 )
 
-// invariantDelay is how long ReadInvariant waits for Knowledge before it reads
-// again. It outlasts a restart of a few seconds and delays a review only a
-// little, while a long outage costs no more than two reads a minute.
-const invariantDelay = 30 * time.Second
-
-// The trusted deployment, never the proposed patch, chooses the knowledge version.
+// The trusted deployment, never the proposed patch, chooses the rule and its version.
 // Bind both inputs separately so a reused PrepareReview cannot skip the rule.
 func submitDefects(ctx context.Context, t *work.Task, change *reviewv1.Change, material work.Handle[*reviewv1.Material]) (work.Handle[*reviewv1.Findings], error) {
 	ref := project.Composition(change.GetRepository())
@@ -58,26 +51,20 @@ func submitDefects(ctx context.Context, t *work.Task, change *reviewv1.Change, m
 	return work.Submit(ctx, t, "findings", ProjectFindings, &reviewv1.ProjectFindingsRequest{}, work.Bind("report", report))
 }
 
-func (r Repositories) readInvariant(ctx context.Context, _ *work.Task, in *reviewv1.ReadInvariantRequest) (work.Result[*reviewv1.ProjectInvariant], error) {
+// upgradeDelay is how long ReadInvariant waits for a newer program before it looks again.
+const upgradeDelay = 30 * time.Second
+
+// readInvariant reads the rule from this program. During an upgrade a newer program may have
+// asked for a version that this one does not know, and then the review waits for one that does.
+func readInvariant(_ context.Context, _ *work.Task, in *reviewv1.ReadInvariantRequest) (work.Result[*reviewv1.ProjectInvariant], error) {
 	none := work.Result[*reviewv1.ProjectInvariant]{}
-	if r.Knowledge == nil || in.Ref.GetVersion() < 1 {
-		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an invariant needs a knowledge store and a pinned version"}
+	if rule := project.Invariant(in.Ref); rule != nil {
+		return work.Return(rule)
 	}
-	got, err := r.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{
-		Item: in.Ref.Item, Version: in.Ref.Version,
-	}))
-	if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
-		return none, &work.Postponement{Delay: invariantDelay, WaitingFor: "Knowledge to answer with the pinned project invariant"}
+	if project.Newer(in.Ref) {
+		return none, &work.Postponement{Delay: upgradeDelay, WaitingFor: "a program that knows this version of the project's invariant"}
 	}
-	if err != nil {
-		return none, errors.New("cannot read the pinned project invariant")
-	}
-	v := got.Msg.Version
-	rule := &reviewv1.ProjectInvariant{}
-	if !proto.Equal(v.GetRef(), in.Ref) || v.GetValue().UnmarshalTo(rule) != nil {
-		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "knowledge did not return the requested project invariant"}
-	}
-	return work.Return(rule)
+	return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "this is not the invariant that the project is reviewed against"}
 }
 
 const invariantForm = `,
