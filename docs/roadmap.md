@@ -90,7 +90,7 @@ What they build stays in it.
 **[Upgrades without a stop](#den-stays-reachable) of the server come after the proof run.**
 A short stop is acceptable until then. A safe way back is required
 throughout, and an answer of mine is never lost. If the measurements show that a
-release lost or held up an answer of mine, these upgrades move up.
+release lost or held up an answer of mine, I am asked whether to move them up.
 
 **Phone alerts** are built, and one alert arrived. Their [trial](watching.md#acceptance-on-a-phone)
 is still open and runs beside these steps, with real decisions.
@@ -909,7 +909,7 @@ beside the ordinary path, which stays as the comparison and the way back.
 | Writers often fail or cost much because of what they were given | Replay [#77](retrospective-first-landings.md#what-went-well) at its pinned bases and heads: one writer with a diagnosis against a fresh writer, then with the bounded lookup. Stop if a saving drops required evidence. |
 | Review questions about one change are sent whole each time, and the provider reports little from its cache | Put the [shared material](v2.md#what-two-tasks-can-share) first in each question, and compare the reported cached tokens and the findings on known cases. Reviews stay in separate sessions. Stop if a review gets weaker. |
 | The records show choices of a writer that turned out wrong | Replay them with [another rule](v2.md#learning-which-offer-to-take), then try it on new work beside the old one. Stop unless it gains at the same quality. |
-| The bootstrap is done | Make Knowledge a [service of its own](v2.md#where-this-leads). Change it, stop it and bring it back while other work goes on. Go back if the whole is no steadier. |
+| The bootstrap is done. I decided on this one, so that a part can change and fail while the rest runs on | Make Knowledge a [service of its own](v2.md#where-this-leads). Change it, stop it and bring it back while other work goes on. Go back if the whole is no steadier. |
 | Another part has to change, fail or scale alone | The same, for that part. |
 
 Batches and a search among them are [ideas](ideas.md#scheduling) until something is measured.

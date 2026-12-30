@@ -59,7 +59,7 @@ and two later concept texts, which the history of this directory keeps.
 - **A chart of time** and the price of speed: what the same work costs slow or fast.
 - **One offer for several tasks,** such as one call that analyzes a source for three siblings.
   Only for siblings under one owner that change nothing outside, each with its own lease,
-  result and right to be cancelled, and never for [reviews](v2.md#what-two-tasks-can-share).
+  result and right to be cancelled, with shares of the cost agreed before it starts, and never for [reviews](v2.md#what-two-tasks-can-share).
   *Not now: first measure that siblings share a large input that no cache already saves.*
 - **Searching among such offers,** with a limit on how long and at what cost. *Not now: first,
   two batches written by hand have to compete for the same work.*
