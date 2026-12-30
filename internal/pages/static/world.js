@@ -207,6 +207,11 @@ function room(viewport) {
     height: Math.max(least, viewport.clientHeight - 96)};
 }
 
+// A finished shape fades as it nears the end of its minute.
+function fade(node) {
+  node.style.setProperty("--fade", 1 - .7 * node.dataset.age / 60);
+}
+
 // Places new requests. Those that have ended come after those that have not.
 function place(fresh) {
   let last = 0;
@@ -282,8 +287,7 @@ function arrange(canvas) {
       point.node.style.left = point.x + "px";
       point.node.style.top = point.y + "px";
       point.node.querySelector(".shape b").textContent = symbols[point.look];
-      // A finished shape fades as it nears the end of its minute.
-      if (point.age !== undefined) point.node.style.setProperty("--fade", 1 - .7 * point.age / 60);
+      if (point.age !== undefined) fade(point.node);
       point.node.classList.add("placed");
       points.set(point.task, point);
     }
@@ -705,6 +709,8 @@ document.addEventListener("pagereplace", () => {
 });
 document.addEventListener("pagechange", () => draw(!document.body.classList.contains("old")));
 document.addEventListener("stale", still);
+// A reading in which only ages changed leaves the map as it is laid out.
+document.addEventListener("aged", () => document.querySelectorAll(".point[data-age]").forEach(fade));
 reduced.addEventListener("change", still);
 document.addEventListener("click", event => {
   const control = event.target.closest?.("[data-zoom], [data-panel]");
