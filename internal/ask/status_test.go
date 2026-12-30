@@ -309,9 +309,7 @@ func TestStatusSaysHowMuchOfEachPlanIsUsed(t *testing.T) {
 		"Claude, 5-hour: 7% used, Denden stops at 100%, reset time not known, read 3m ago.\n" +
 		"Claude, weekly: 41% used, Denden stops at 100%, resets 2026-01-02T15:00:00Z, read 3m ago.\n" +
 		"Codex, 5-hour: use not known, Denden stops at 80%, reset since it was read, read 61m ago, too old to choose by.\n" +
-		"Codex, weekly: 12% used, Denden stops at 80%, resets 2026-01-02T13:00:00Z, read 61m ago, too old to choose by.\n" +
-		"Other plans not shown: 1\n" +
-		"Other windows not shown: 1\n"
+		"Codex, weekly: 12% used, Denden stops at 80%, resets 2026-01-02T13:00:00Z, read 61m ago, too old to choose by.\n"
 	if got := (Desk{Plans: server}).plansText(t.Context()); got != want {
 		t.Errorf("plans = %q, want %q", got, want)
 	}
@@ -321,7 +319,7 @@ func TestStatusDoesNotKnowAPlanWithoutAWindowToShow(t *testing.T) {
 	t.Parallel()
 	server := &planned{}
 	server.listed.Readings = []*planv1.Reading{{Plan: "codex-plan", Windows: []*planv1.Window{{Name: "private window"}}}}
-	const want = "Use of the model plans:\nClaude: not known.\nCodex: not known.\nOther windows not shown: 1\n"
+	const want = "Use of the model plans:\nClaude: not known.\nCodex: not known.\n"
 	if got := (Desk{Plans: server}).plansText(t.Context()); got != want {
 		t.Errorf("plans = %q, want %q", got, want)
 	}

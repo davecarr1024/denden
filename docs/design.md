@@ -1230,8 +1230,8 @@ Say here, in as many lines as it takes, what to change.
   Claude and Codex plans it gives a line for each 5-hour or weekly window: the percentage used,
   the percentage at which Denden stops, when it resets, in UTC, and how many minutes ago it was
   read. A reading that is too old to choose by says so. The use of a window that has reset
-  since is not known, and neither is a plan without a window to show. Other plans and windows
-  are only counted. If the readings cannot be had within 5 seconds, one line says so. These
+  since is not known, and neither is a plan without a window to show. Nothing is
+  said of other plans and windows. If the readings cannot be had within 5 seconds, one line says so. These
   values are public with the rest of the answer, and the percentage used counts everything that
   uses the plan, also outside Denden.
   No model is asked and no task is started.

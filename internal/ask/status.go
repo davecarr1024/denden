@@ -130,7 +130,8 @@ func (d Desk) status(ctx context.Context) (string, error) {
 }
 
 // plansText says how much of each model plan is used. The answer is public, so it
-// shows only fixed words, percentages and times, and no name that a reading has.
+// shows only fixed words, percentages and times, and is silent about any other plan
+// or window.
 func (d Desk) plansText(ctx context.Context) string {
 	ctx, cancel := context.WithTimeout(ctx, plansWait)
 	defer cancel()
@@ -145,15 +146,12 @@ func (d Desk) plansText(ctx context.Context) string {
 	}
 	var out strings.Builder
 	out.WriteString("Use of the model plans:\n")
-	otherWindows := 0
 	for _, plan := range []struct{ name, provider string }{{"claude-plan", "Claude"}, {"codex-plan", "Codex"}} {
 		r := readings[plan.name]
-		delete(readings, plan.name)
 		known := false
 		for _, w := range r.GetWindows() {
 			// The name is one of these two, so it can be shown.
 			if w.Name != "5-hour" && w.Name != "weekly" {
-				otherWindows++
 				continue
 			}
 			known = true
@@ -176,13 +174,6 @@ func (d Desk) plansText(ctx context.Context) string {
 		if !known {
 			fmt.Fprintf(&out, "%s: not known.\n", plan.provider)
 		}
-	}
-	// Only the readings of other plans are left.
-	if len(readings) > 0 {
-		fmt.Fprintf(&out, "Other plans not shown: %d\n", len(readings))
-	}
-	if otherWindows > 0 {
-		fmt.Fprintf(&out, "Other windows not shown: %d\n", otherWindows)
 	}
 	return out.String()
 }
