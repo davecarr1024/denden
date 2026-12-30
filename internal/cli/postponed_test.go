@@ -96,13 +96,13 @@ func TestRepeatedPostponementsAreShownTogether(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := `TASK ATTEMPT IMPLEMENTATION COMMIT MODELS
-c/check 1-2 checker v1 - -
-c/check 3-5 checker v2 - -
-c/once 1 checker v1 - -
-c/once 2-3 checker v1 - -
-c/wait 1-2 checker v1 - -
-c/wait 3 checker v1 abc -
+	want := `TASK ATTEMPT IMPLEMENTATION COMMIT MODELS TOKENS
+c/check 1-2 checker v1 - - -
+c/check 3-5 checker v2 - - -
+c/once 1 checker v1 - - -
+c/once 2-3 checker v1 - - -
+c/wait 1-2 checker v1 - - -
+c/wait 3 checker v1 abc - -
 
 History:
 `

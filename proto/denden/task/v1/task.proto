@@ -156,10 +156,21 @@ enum AttemptState {
   ATTEMPT_STATE_CANCELLED = 7;
 }
 
+// Usage is what an attempt used, as far as its provider said. A token is counted
+// once: the parts below are parts of the two totals, never additions to them. A
+// part that is absent is not known, which is not the same as zero.
 message Usage {
   int64 microdollars = 1;
+  // All input, also what was read from a cache or written to one.
   int64 input_tokens = 2;
+  // All output, also the reasoning.
   int64 output_tokens = 3;
+  // The part of the input that was read from a cache.
+  optional int64 cached_input_tokens = 4;
+  // The part of the input that was written to a cache.
+  optional int64 cache_write_input_tokens = 5;
+  // The part of the output that was reasoning.
+  optional int64 reasoning_tokens = 6;
 }
 
 // Transition is a recorded change of a task's state.

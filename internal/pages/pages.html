@@ -76,8 +76,8 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 <section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>
 {{if .Value}}<section id="value"><h2>Result</h2><pre>{{text .Value}}</pre></section>{{end}}
 <section id="attempts"><h2>Attempts</h2>
-{{if .Shown.Attempts}}<table><thead><tr><th>#</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Outcome</th><th>Started</th><th>Ended</th><th>Took</th></tr></thead><tbody>
-{{range .Shown.Attempts}}<tr data-attempt="{{.Number}}"><td>{{.Number}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .)}}</td><td>{{text (models .)}}</td><td>{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td><td>{{took .}}</td></tr>
+{{if .Shown.Attempts}}<table><thead><tr><th>#</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Tokens</th><th>Outcome</th><th>Started</th><th>Ended</th><th>Took</th></tr></thead><tbody>
+{{range .Shown.Attempts}}<tr data-attempt="{{.Number}}"><td>{{.Number}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .)}}</td><td>{{text (models .)}}</td><td>{{tokens .}}</td><td>{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td><td>{{took .}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">None.</p>{{end}}
 {{with .Cost}}<p class="money">Cost: {{.}}</p>{{end}}</section>
 <section id="timeline"><h2>What happened</h2><ol class="timeline">

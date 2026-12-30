@@ -58,6 +58,9 @@ Whatever glows or moves on them stands for something recorded.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it, and
   one with a brief also links to its own page.
+  Each attempt shows the tokens that its models read and wrote, as here and in `denden task`,
+  with the parts that the provider named: cached, written to a cache, and reasoning. A part
+  that is not named is not known.
   Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.
