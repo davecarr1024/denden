@@ -561,15 +561,20 @@ func (h *home) secret() string {
 	return strings.TrimSpace(string(secret))
 }
 
-// expectSecret expects that Den's server and workers share a secret, and that only
-// those who know it do a worker's job.
+// expectSecret expects that each of Den's workers has a secret of its kind, that only the
+// server has the one they are made from, and that only a worker does a worker's job.
 func (h *home) expectSecret() {
 	h.t.Helper()
 	secret := h.secret()
-	for _, service := range []string{"server", "worker", "writer"} {
+	for service, secret := range map[string]string{
+		"server": secret, "worker": authority.SecretOf("worker", secret), "writer": authority.SecretOf("writer", secret),
+	} {
 		env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-"+service+"-1")
 		if !strings.Contains(env, `"DENDEN_WORKER_SECRET=`+secret+`"`) {
-			h.t.Errorf("the %s does not have Den's secret", service)
+			h.t.Errorf("the %s does not have the secret of its kind", service)
+		}
+		if service != "server" && strings.Contains(env, h.secret()) {
+			h.t.Errorf("the %s has the server's secret", service)
 		}
 	}
 	claim := func(options ...connect.ClientOption) error {

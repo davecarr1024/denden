@@ -20,6 +20,7 @@ import (
 
 	driftv1 "github.com/davecarr1024/denden/gen/denden/drift/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/pages"
@@ -42,7 +43,8 @@ func watch(t *testing.T, url string) watched {
 		window.pulses = [];
 		new MutationObserver((changes) => {
 			for (const node of changes.flatMap((change) => [...change.addedNodes])) {
-				if (node.classList?.contains("pulse")) window.pulses.push(node.parentNode.getAttribute("aria-label"));
+				// A line is told by its address, which names its kind and both ends.
+				if (node.classList?.contains("pulse")) window.pulses.push(decodeURI(node.parentNode.getAttribute("href").slice(1)));
 			}
 		}).observe(document.querySelector("main"), { childList: true, subtree: true });
 	})()`)
@@ -147,14 +149,14 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	// It branches: work, a question, and what needs both.
 	s.submit(plan, "facts", tt.Draft("facts"))
 	w.Wait(totals("1 running · 1 waiting"))
-	w.expectPulses("plan submitted plan/facts")
+	w.expectPulses("child:plan/facts")
 	s.person.Store(look)
 	s.submit(plan, "ask", tt.Look("which"))
 	w.Wait(shape("plan/ask", "asks", "waits for you"))
-	w.expectPulses("plan submitted plan/ask")
+	w.expectPulses("child:plan/ask")
 	s.submit(plan, "report", tt.Draft("report").Fill("sources", "facts").Fill("sources", "ask"))
 	w.Wait(totals("1 running · 2 waiting · 1 for you"))
-	w.expectPulses("plan submitted plan/report")
+	w.expectPulses("child:plan/report")
 	w.Wait(`document.querySelectorAll(".wires a.child").length === 3 && document.querySelectorAll(".wires a.input").length === 2`)
 
 	// It waits for a worker's value, and nothing moves along a line. A reading
@@ -172,7 +174,7 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	s.submit(plan, "copy", tt.Draft("facts"))
 	w.Wait(shape("plan/copy", "succeeded", "succeeded") + ` && !!document.querySelector(".hex")`)
 	view := browser.Eval[string](w.Tab, `document.querySelector('[data-task="plan/copy"]').dataset.reused`)
-	w.expectPulses("plan submitted plan/copy", "view "+view+" was reused by plan/copy")
+	w.expectPulses("child:plan/copy", "reuse:plan/copy")
 	w.click(".hex")
 	w.inspects("Stored view "+view, "instead of doing the work", "plan/copy")
 	w.Wait(`document.querySelector("#inspect h3 a")?.getAttribute("href") === "/view?id=` + view + `"`)
@@ -180,11 +182,11 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	// The parent hands off, and waits without a worker.
 	s.finish(&taskv1.FinishRequest{Lease: plan, Result: &taskv1.FinishRequest_HandOffTo{HandOffTo: "report"}})
 	w.Wait(totals("0 running · 1 waiting") + " && " + shape("plan", "passed", "handed off"))
-	w.expectPulses("plan handed off to plan/report")
+	w.expectPulses("handoff:plan/report")
 
 	// The question holds up what needs its answer, and what was handed to that.
 	// Its shape leads to For you, so the inspector reaches it from its line.
-	w.click(`.wires a.input[aria-label^="plan/ask"]`)
+	w.click(`.wires a.input[href^="#input:plan/ask:"]`)
 	w.click(`#inspect [role="button"][href="#plan/ask"]`)
 	w.inspects("Holds up", "plan/report", "Look · v1", "Read the question")
 	w.Wait(`!!document.querySelector('#inspect a[href="#plan/report"]') && !!document.querySelector('#inspect a[href="#plan"]')`)
@@ -199,7 +201,7 @@ func TestTheWorldShowsExactlyWhatIsRecorded(t *testing.T) {
 	_, err = s.tasks.Answer(t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: "plan/ask", By: "dave", ContractVersion: 1, Value: answer}))
 	s.must(err)
 	w.Wait(shape("plan/ask", "succeeded", "succeeded"))
-	w.expectPulses("plan/ask supplies an input to plan/report", "plan/facts supplies an input to plan/report")
+	w.expectPulses("input:plan/ask:plan/report", "input:plan/facts:plan/report")
 	w.inspects("plan/ask", "succeeded") // It stays selected.
 
 	// What only comes to be shown is not news.
@@ -221,13 +223,51 @@ func TestTheWorldFinishesAndKeepsItsPlaces(t *testing.T) {
 	}
 	w := watch(t, s.URL+"/world?id=first")
 	w.Wait(shape("first", "lit", "running") + " && " + shape("second", "lit", "running"))
-	before := browser.Eval[map[string]string](w.Tab, places)
 
 	s.returns(lease, "done")
 	w.Wait(shape("first", "succeeded", "succeeded"))
 	w.expectPulses()
-	w.stayed(before)
+	// What goes on stands above what has ended.
+	w.Wait(rested + ` && document.querySelector('[data-task="second"] .shape').getBoundingClientRect().bottom <
+		document.querySelector('[data-task="first"] .shape').getBoundingClientRect().top`)
 	w.inspects("#1 · ann · succeeded")
+}
+
+func TestTheWorldPutsWhatRunsFirstAndNamesItInWords(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	const reconcile = "denden.review.v1.ProjectService.ReconcileDocuments"
+	s.submit(nil, "big", tt.Draft("big"))
+	big := s.take("ann")
+	for i := range 12 {
+		s.submit(big, fmt.Sprintf("part-%d", i), tt.Draft(fmt.Sprint(i)))
+	}
+	for range 12 {
+		s.returns(s.take("bob"), "done")
+	}
+	s.returns(big, "done")
+	s.submit(nil, "sync", tt.Any(reconcile, &reviewv1.ReconcileDocumentsRequest{Commit: strings.Repeat("a", 40)}))
+	s.takeUnder("cat", reconcile)
+
+	w := watch(t, s.URL+"/world")
+	for _, size := range [][2]int64{{390, 844}, {1440, 900}} {
+		w.Resize(size[0], size[1])
+		w.Wait(`document.querySelectorAll(".point.placed").length === 14 && ` + rested)
+		// The running request is above the ended one, and its name can be read.
+		w.Wait(`(() => {
+			const box = (of) => of.getBoundingClientRect();
+			const name = document.querySelector('.region[data-root="sync"] h2 a');
+			const running = box(document.querySelector('[data-task="sync"] .shape'));
+			const ended = [...document.querySelectorAll('.region[data-root="big"] .shape')];
+			return name.innerText === "Reading the documents into Knowledge" &&
+				box(name).width > 100 && box(name).height > 20 && box(name).left >= 0 && box(name).right <= innerWidth &&
+				ended.length === 13 && ended.every((n) => box(n).top > running.bottom && box(n).top > box(name).bottom);
+		})()`)
+		// No identifier is seen on the map.
+		w.Wait(`[...document.querySelectorAll(".canvas h2 a, .canvas .point strong, .canvas .point .sign")]
+			.every((n) => !/big|sync|part-/.test(n.firstChild.textContent)) &&
+			[...document.querySelectorAll(".canvas .sr")].every((n) => n.getBoundingClientRect().width <= 1)`)
+	}
 }
 
 func TestTheWorldCanBeInspected(t *testing.T) {
@@ -354,7 +394,7 @@ func TestTheWorldHoldsUpNothingThatHasEnded(t *testing.T) {
 	w.Wait(shape("plan/report", "failed", "failed"))
 	w.inspects("Holds up", "No other recorded task waits for this answer.")
 	w.Wait(`!document.querySelector(".point.held")`)
-	w.click(`.wires a.input[aria-label^="plan/facts"]`)
+	w.click(`.wires a.input[href^="#input:plan/facts:"]`)
 	w.inspects("takes sources from the value of plan/facts", "not complete yet")
 }
 
@@ -386,9 +426,9 @@ func TestTheWorldShowsKnowledgeStoredAndGiven(t *testing.T) {
 	// What is stored appears.
 	s.gives(remembering, &driftv1.Remembered{Refs: []*knowledgev1.Ref{facts, claims, claims}})
 	w.Wait(`!!document.querySelector('` + fact + `.placed') && !!document.querySelector('` + claim + `.placed')`)
-	w.expectPulses("plan/remember stored facts/dave/denden v2", "plan/remember stored claims/dave v1",
-		"plan/remember supplies an input to plan/report",
-		"facts/dave/denden v2 was given to plan/report", "claims/dave v1 was given to plan/report")
+	w.expectPulses("stored:plan/remember:known:plan:facts/dave/denden@2", "stored:plan/remember:known:plan:claims/dave@1",
+		"input:plan/remember:plan/report",
+		"given:known:plan:facts/dave/denden@2:plan/report", "given:known:plan:claims/dave@1:plan/report")
 
 	// The task that was waiting for it comes to run, which is not news.
 	s.takeUnder("cat", report)
@@ -459,7 +499,7 @@ func TestTheWorldStopsWhenItsFactsAreOld(t *testing.T) {
 		window.from ??= x + "," + y;
 		return pulse.parentNode.classList.contains("waiting") && getComputedStyle(pulse.parentNode).opacity === "1" && window.from !== x + "," + y;
 	})()`)
-	w.expectPulses("plan submitted plan/one")
+	w.expectPulses("child:plan/one")
 
 	s.broken.Store(true)
 	w.Wait(dark + ` && document.querySelector(".feed").innerText.includes("Stale") && !document.querySelector(".pulse")`)

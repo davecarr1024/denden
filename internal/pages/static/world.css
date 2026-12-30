@@ -7,8 +7,11 @@
 .stale, .old .fresh { display: none; }
 .old .stale { display: inline; color: var(--bad); }
 /* Until the script has judged how old the reading is, it says neither. */
-.world.read .loading, .world:not(.read) :is(.feed, .nothing) :is(.fresh, .stale) { display: none; }
-.nothing .fresh { color: inherit; }
+.world.read .loading, .world:not(.read) :is(.feed, .nothing, .glance) :is(.fresh, .stale) { display: none; }
+:is(.nothing, .glance) .fresh { color: inherit; }
+.glance { margin: 0 0 .75rem; font-weight: 600; }
+/* Read aloud, and not seen. */
+.world .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .incomplete { font-weight: 700; }
 /* What waits for a person stands before all else, and is short enough for a phone. */
 #waits { margin-top: .75rem; }
@@ -40,6 +43,8 @@ body:has(.world) { max-width: none; }
 .outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
 .region h2 { position: absolute; z-index: 1; width: max-content; transform: translateX(-50%);display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
 .region h2 a { overflow: hidden; text-overflow: ellipsis; }
+.region.long h2 { flex-direction: column; align-items: center; gap: 0; }
+.region.long h2 a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; white-space: normal; text-align: center; }
 .region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
 /* The name and the counts give way to it.
    In a request too narrow for it, it runs past the edge and is not cut off. */
@@ -119,6 +124,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .point .select > * { pointer-events: auto; }
 .point strong, .point .sign { display: block; margin: 3px auto 0; width: fit-content; max-width: 100%; background: #f8f9eedd; line-height: 1.15; font-size: .8rem; }
 .point strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.point:not(.known) strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .point .sign { font-size: .7rem; margin-top: 0; }
 .lit .select .sign { color: var(--lit); }
 .asks .select .sign { color: var(--asks); }
@@ -179,7 +185,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 :is([data-size="2"], [data-size="3"]) .hex { font-size: 9px; }
 /* In a crowded map, the word for a state, and the name of what neither runs nor
    waits for a person, are not seen, but are still read aloud. */
-[data-size="3"] .point .select .sign, .point.nameless .select strong { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+[data-size="3"] .point .select .sign, .point.nameless .select :is(strong, .sign) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* On a narrow screen the inspector and the legend stand below the map. */
 @media (max-width: 49.99rem) {

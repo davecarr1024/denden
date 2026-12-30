@@ -84,7 +84,13 @@ function read(node) {
   const words = node.querySelector(".sign")?.textContent; // A hidden task has none.
   // Knowledge stands on the map like a task. Its name is not its identifier.
   const name = item ? item + " v" + version : task;
-  return {task, name, item, order: Number(order), parent, handoff, complete, reused, submitted, look, inputs, given,
+  // What the map calls a task. A line shows that, and says it to a screen
+  // reader with the identifier only where two have the name.
+  const title = node.querySelector("strong")?.textContent;
+  const twin = node.querySelector(".sr")?.textContent;
+  const plain = item ? name : title;
+  const said = !item && twin ? title + " (" + twin + ")" : plain;
+  return {task, name, title, plain, said, item, order: Number(order), parent, handoff, complete, reused, submitted, look, inputs, given,
     stored, undrawn, words, age, node};
 }
 
@@ -100,7 +106,9 @@ function footprint(point, level) {
   const ring = asks ? 6 : 0;
   let width = named ? Math.max(size.width, shape + 2 * ring) : shape + 4;
   if (point.reused) width = Math.max(width, size.shape * 1.5 + hexWidth(size));
-  const height = (named ? size.height + shape - size.shape : shape + 4) + 2 * ring;
+  // A name that does not fit on one line takes a second.
+  const second = named && !point.item && point.title.length * 7 > size.width ? 14 : 0;
+  const height = (named ? size.height + shape - size.shape + second : shape + 4) + 2 * ring;
   return {named, shape, ring, width, height, item: !!point.item};
 }
 
@@ -108,7 +116,12 @@ function footprint(point, level) {
 // near its owner and reaches the least from the middle, so that a family stays
 // together and the request stays small. One that had a place keeps it while it is free. No shape
 // stands further to a side than half the width of the map.
-function cluster(own, level, half, old) {
+function cluster(own, level, half, old, long, notes) {
+  // A long name of a request takes two lines, its counts a third, and each note
+  // of what is not drawn one more. A small cluster is made wide enough to read
+  // them.
+  const above = long ? 46 + 14 * notes : band;
+  const least = long ? Math.min(84, half) : 0;
   const spots = new Map();
   const free = (x, y, box) => [...spots.values()].every(other =>
     Math.abs(x - other.x) >= (box.width + other.width) / 2 + gap ||
@@ -149,13 +162,13 @@ function cluster(own, level, half, old) {
   const all = [...spots.values()];
   // The outline holds every corner, also where it wavers inwards, and has room
   // for the name above the highest task.
-  const radius = Math.max(0, ...all.map(spot => Math.max(
+  const radius = Math.max(least, ...all.map(spot => Math.max(
     Math.hypot(Math.abs(spot.x) + spot.width / 2, Math.abs(spot.y) + spot.height / 2) / .96,
-    spot.height / 2 - spot.y + band)));
+    spot.height / 2 - spot.y + above)));
   if (radius <= half) return {spots, round: true, rx: radius, ry: radius};
   // One too wide for the map to be round takes its whole width.
   return {spots, round: false, rx: half + gap,
-    ry: Math.max(...all.map(spot => Math.abs(spot.y) + spot.height / 2)) + band};
+    ry: Math.max(...all.map(spot => Math.abs(spot.y) + spot.height / 2)) + above};
 }
 
 // Where the requests stand, none over another, each as near as it can to where
@@ -221,14 +234,21 @@ function spread(clusters, centres, axis, reach, length) {
 function arrange(regions, width, height) {
   // Which shapes are named matters only where not all of them are. The order of
   // the requests does not: one that ends is read after those that have not.
-  const key = level => JSON.stringify([width, height, regions.map(({root, own}) => [root, own.map(point =>
-    [point.task, point.look === "asks", level === last && footprint(point, level)])]).sort(([a], [b]) => a < b ? -1 : 1)]);
+  const key = level => JSON.stringify([width, height, regions.map(({root, ended, long, notes, own}) => [root, ended, long,
+    notes, own.map(point => [point.task, point.look === "asks", point.title?.length,
+      level === last && footprint(point, level)])]).sort(([a], [b]) => a < b ? -1 : 1)]);
+  // What goes on has the top of the map, and alone decides how large it is drawn.
+  // What has ended stands below it, at the smallest size, which it keeps when
+  // nothing goes on.
+  const going = regions.filter(region => !region.ended);
+  const first = going.length ? going : regions;
+  const later = regions.filter(region => !first.includes(region));
   if (arranged && key(arranged.level) === arranged.key) return arranged;
   const same = arranged?.width === width && arranged.height === height;
   const wanted = new Map([...arranged?.centres ?? []].map(([root, {x, y}]) =>
     [root, {x: x * width / arranged.width, y: y * height / arranged.height}]));
-  for (let level = 0; ; level++) {
-    const area = regions.flatMap(({own}) => own).reduce((sum, point) => {
+  for (let level = going.length ? 0 : last; ; level++) {
+    const area = first.flatMap(({own}) => own).reduce((sum, point) => {
       const box = footprint(point, level);
       return sum + box.width * box.height;
     }, 0);
@@ -239,8 +259,9 @@ function arrange(regions, width, height) {
     const near = (now, then) => Math.abs(now - then) <= then / 4;
     const kept = arranged?.level === level && near(width, arranged.basis.width) && near(height, arranged.basis.height);
     const basis = kept ? arranged.basis : {width, height};
-    const clusters = regions.map(({root, own}) =>
-      ({root, ...cluster(own, level, width / 2 - gap, kept ? arranged.clusters.get(root) ?? new Map() : new Map())}));
+    const make = ({root, own, long, notes}, at) =>
+      ({root, ...cluster(own, at, width / 2 - gap, kept ? arranged.clusters.get(root) ?? new Map() : new Map(), long, notes)});
+    const clusters = first.map(region => make(region, level));
     if (level < last && clusters.some(made => !made.round)) continue;
     // What fits without scrolling comes before the places of a map that had grown.
     let centres = same && kept ? pack(clusters, width, height, wanted, true) : undefined;
@@ -251,7 +272,7 @@ function arrange(regions, width, height) {
       centres = pack(clusters, width, height, wanted, false) ?? pack(clusters, width, height, corner, false);
       if (centres) {
         spread(clusters, centres, "x", "rx", width);
-        spread(clusters, centres, "y", "ry", height);
+        if (!later.length) spread(clusters, centres, "y", "ry", height);
       } else if (level === last) {
         // A map that has grown keeps its places where it can.
         centres = same && kept ? pack(clusters, width, arranged.tall, wanted, true) : undefined;
@@ -263,6 +284,16 @@ function arrange(regions, width, height) {
       } else {
         continue;
       }
+    }
+    if (later.length) {
+      const top = Math.min(...clusters.map(made => centres.get(made.root).y - made.ry));
+      for (const centre of centres.values()) centre.y -= top;
+      const below = Math.max(...clusters.map(made => centres.get(made.root).y + made.ry)) + gap;
+      const ended = later.map(region => make(region, last));
+      for (const [root, {x, y}] of pack(ended, width, Infinity, new Map(), false)) {
+        centres.set(root, {x, y: y + below});
+      }
+      clusters.push(...ended);
     }
     const tall = Math.ceil(Math.max(height, ...clusters.map(made => centres.get(made.root).y + made.ry)));
     arranged = {key: key(level), width, height, basis, tall, level, centres,
@@ -385,8 +416,10 @@ function place() {
     if (ended) path.classList.add("ended");
     path.dataset.of = root;
     outlines.append(path);
-    // One ended task says its name already, where it is named.
-    region.classList.toggle("alone", ended && own.length === 1 && !own[0].node.classList.contains("nameless"));
+    // One ended task may say the name already, where it is named.
+    const called = region.querySelector("h2 a").firstChild.textContent;
+    region.classList.toggle("alone", ended && own.length === 1 && own[0].title === called &&
+      !own[0].node.classList.contains("nameless"));
     region.classList.add("placed");
     // The name stands at the top of the request, and within the map.
     const name = region.querySelector("h2");
@@ -399,6 +432,7 @@ function place() {
     if (link.hex) {
       const {to, from, hex} = link;
       Object.assign(from, {x: Math.round(to.x + to.radius * 1.5), y: Math.round(to.y - to.radius * .7)});
+      hex.style.setProperty("--hex", hexWidth({shape: 2 * to.radius}) + "px");
       put(before, hex, "reuse:" + to.task, from.x, from.y);
     }
     route(link);
@@ -490,6 +524,8 @@ function draw(live) {
   const links = new Map();
   const regions = [...canvas.querySelectorAll(".region")].map(region => ({region, root: region.dataset.root,
     ended: !!region.dataset.ended,
+    long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10),
+    notes: region.querySelectorAll("h2 :is(.left-out, .more)").length,
     own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order)}));
   const points = new Map();
   for (const {region, root, own} of regions) {
@@ -671,7 +707,7 @@ function draw(live) {
   const wires = canvas.querySelector(".wires");
   const news = []; // The lines that changed since the last reading.
   function wire(id, from, to, kind, changed, more) {
-    const label = from.name + " " + relations[kind] + " " + to.name;
+    const label = from.said + " " + relations[kind] + " " + to.said;
     const group = svg("a", {href: fragment(id), "aria-label": label});
     group.classList.add(kind);
     group.dataset.of = to.root;
@@ -686,7 +722,8 @@ function draw(live) {
     const head = kind === "reuse" ? undefined : svg("path", {class: "head", d: "M-9 -5l10 5-10 5 3-5z"});
     if (head) group.append(head);
     const title = svg("title", {});
-    title.textContent = label;
+    // What the pointer shows is on the map, and so has no identifier.
+    title.textContent = from.plain + " " + relations[kind] + " " + to.plain;
     group.append(title);
     const link = {from, to, kind, element: group, paths: [hit, path], head, label, description: relations[kind], ...more};
     links.set(id, link);
@@ -726,7 +763,8 @@ function draw(live) {
       hex.href = fragment(id);
       hex.setAttribute("aria-label", "Stored view " + point.reused + ", reused by " + point.task);
       point.region.append(pressable(hex, id));
-      wire(id, {name: "view " + point.reused}, point, "reuse", before ? !before.reused : known,
+      const view = "view " + point.reused;
+      wire(id, {plain: view, said: view}, point, "reuse", before ? !before.reused : known,
         {view: point.reused, hex});
     }
     // Selecting a question leads to its decision.

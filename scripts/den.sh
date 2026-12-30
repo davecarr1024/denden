@@ -48,8 +48,9 @@ go_back=""
 #   public-name  if Den is behind a proxy, the host name that browsers use there
 #   heartbeat    the secret address that hears that Den is alive, if one is set
 #   logins/      the login of each private worker, which starts it with Den
-#   worker-secret  what Den's workers show its server. It is made here, and may be
-#                removed: the next up makes another and starts Den again with it
+#   worker-secret  the server's, from which each kind of worker gets one of its own to
+#                show. It is made here, and may be removed: the next up makes another and
+#                starts Den again with it
 #   monthly-budget  the dollars that Den may spend in a month, if any
 #   unfinished   a volume that was never Den's, and can be removed
 #   versions/    the Compose file of each commit
@@ -112,6 +113,16 @@ if ! [[ "$worker_secret" =~ ^[0-9a-f]{64}$ ]]; then
   worker_secret="$(od -An -v -N32 -tx1 /dev/urandom | tr -d ' \n')"
   [ "${#worker_secret}" = 64 ] && write worker-secret "$worker_secret" || fail "cannot make a secret for the workers"
 fi
+# secret_of KIND prints what a kind of worker shows the server, which makes it in the same
+# way (internal/authority). Compose gives it to that worker alone.
+secret_of() {
+  local sum
+  sum="$(printf '%s %s' "$1" "$worker_secret" | sha256sum)" && [[ "${sum%% *}" =~ ^[0-9a-f]{64}$ ]] && echo "${sum%% *}"
+}
+# Now, because without one of them Compose would give that worker the server's.
+programs_secret="$(secret_of worker)" && writer_secret="$(secret_of writer)" &&
+  reviewer_secret="$(secret_of reviewer)" && publisher_secret="$(secret_of publisher)" ||
+  fail "cannot make the secrets of the workers"
 rm -rf "$dir"/partial.* # Backups that were cut short.
 # The workers that get a login: whose login, and the service in compose.yaml. The stage
 # of the Dockerfile that has the program is named like the login.
@@ -140,7 +151,9 @@ home() {
   DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
     DENDEN_HEARTBEAT_URL="$heartbeat_url" \
-    DENDEN_WORKER_SECRET="$worker_secret" \
+    DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
+    DENDEN_WRITER_SECRET="$writer_secret" DENDEN_REVIEWER_SECRET="$reviewer_secret" \
+    DENDEN_PUBLISHER_SECRET="$publisher_secret" \
     DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
     DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
     DENDEN_PUBLISHER_IMAGE="denden:home-$home_commit-publisher" \

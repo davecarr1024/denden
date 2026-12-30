@@ -45,7 +45,7 @@ func start(t *testing.T) string { t.Helper(); return startWith(t, nothing) }
 // startWith has people come in with their name, and records what they do.
 func startWith(t *testing.T, record authority.Recorder) string {
 	t.Helper()
-	guard, mux := authority.Require(secret, record), http.NewServeMux()
+	guard, mux := authority.Require(authority.Workers{Secret: secret}, record), http.NewServeMux()
 	mux.Handle(taskv1connect.NewTaskServiceHandler(taskv1connect.UnimplementedTaskServiceHandler{}, guard))
 	mux.Handle(knowledgev1connect.NewKnowledgeServiceHandler(knowledgev1connect.UnimplementedKnowledgeServiceHandler{}, guard))
 	mux.Handle(viewv1connect.NewViewServiceHandler(viewv1connect.UnimplementedViewServiceHandler{}, guard))

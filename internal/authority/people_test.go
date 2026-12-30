@@ -40,7 +40,7 @@ func TestWhatAPersonDidIsRecorded(t *testing.T) {
 	t.Parallel()
 	var acts []string
 	record := func(_ context.Context, a authority.Act) { acts = append(acts, a.Who+" "+a.What+" "+a.Subject) }
-	mux, guard := http.NewServeMux(), authority.Require(secret, record)
+	mux, guard := http.NewServeMux(), authority.Require(authority.Workers{Secret: secret}, record)
 	mux.Handle(taskv1connect.NewTaskServiceHandler(taking{}, guard))
 	mux.Handle(viewv1connect.NewViewServiceHandler(taking{}, guard))
 	server := httptest.NewServer(twoDoors(mux))

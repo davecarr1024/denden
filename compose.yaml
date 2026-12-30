@@ -12,7 +12,9 @@ x-database-url: &database-url
   DENDEN_DATABASE_URL: postgres://denden:development-only@postgres:5432/denden?sslmode=disable
 
 # What the server's workers show it. Only they may claim and finish tasks, for example.
-# This one is for development only. scripts/den.sh gives Den one of its own.
+# This one is for development only, and lets each do the work of all. scripts/den.sh gives
+# Den one of its own, which only the server gets, and each kind of worker another, made
+# from it, with which it can do only the work of its kind.
 x-worker-secret: &worker-secret ${DENDEN_WORKER_SECRET:-development-only}
 
 x-restart: &restart ${DENDEN_RESTART:-no}
@@ -112,7 +114,7 @@ services:
     command: ["work"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_PROGRAMS_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       # rules, rules-per-project, or none to leave comparing to other workers.
       DENDEN_COMPARE: ${DENDEN_COMPARE:-rules}
     depends_on:
@@ -132,7 +134,7 @@ services:
     command: ["publisher"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_PUBLISHER_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       DENDEN_GITHUB_REPOSITORY: ${DENDEN_GITHUB_REPOSITORY:-davecarr1024/denden}
       DENDEN_GITHUB_APP_ID: ${DENDEN_GITHUB_APP_ID:-}
       DENDEN_GITHUB_INSTALLATION_ID: ${DENDEN_GITHUB_INSTALLATION_ID:-}
@@ -189,7 +191,7 @@ services:
     user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_WRITER_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       DENDEN_RUN_AS: node
       HOME: /home/node
       DENDEN_WRITE: claude
@@ -231,7 +233,7 @@ services:
     user: root
     environment:
       DENDEN_SERVER_URL: http://server:8080
-      DENDEN_WORKER_SECRET: *worker-secret
+      DENDEN_WORKER_SECRET: ${DENDEN_REVIEWER_SECRET:-${DENDEN_WORKER_SECRET:-development-only}}
       DENDEN_RUN_AS: node
       HOME: /home/node
       DENDEN_REVIEW: codex
