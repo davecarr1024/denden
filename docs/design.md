@@ -1375,7 +1375,8 @@ one of the day's changes, and without the setting there is none.
 
 - **The request** is worded by a program, from fixed text, the number of lost patches and the names
   of the files, and has a cap of 10 dollars. It asks for the cause and the smallest repair, and
-  rules out looser limits. It is developed, checked, reviewed and landed [like any
+  rules out looser limits. It may change none of the rules on files, nor the tests that hold a patch
+  to the files of its request, so a repair that lets a request touch more fails the check. It is developed, checked, reviewed and landed [like any
   other](#developing-a-change).
 - **Whether it helped** is looked at while Denden may start work. A patch counts against the repair
   only if it was lost in the same way in the last day by a worker whose commit has the repair in it.

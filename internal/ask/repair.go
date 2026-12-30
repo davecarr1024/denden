@@ -42,11 +42,10 @@ const (
 // wrote gets from here into a request, which is public.
 var refusedFile = regexp.MustCompile(`^refused: "([A-Za-z0-9_./-]+)" (?:may only be changed if the request names it|is part of the test harness)$`)
 
-// repairTests are the existing tests that a repair may change.
-var repairTests = []string{
-	"internal/develop/answer_test.go", "internal/develop/develop_test.go",
-	"internal/develop/look_rule_test.go", "internal/develop/test_setup_prompt_test.go",
-}
+// repairTests are the existing tests that a repair may change: those of what a writer is
+// told. The tests that hold a patch to the files of its request are never among them, so a
+// repair that lets more through fails the check.
+var repairTests = []string{"internal/develop/look_rule_test.go", "internal/develop/test_setup_prompt_test.go"}
 
 // thrown is one patch that was thrown away.
 type thrown struct {
@@ -125,7 +124,7 @@ Denden noticed this fault in its own records. In the last day, finished and paid
 
 Find out from the code why a writer still touches such files, for example because it is not told of a rule, or not clearly. The rules are in internal/workspace/policy.go, and what a writer is told is in internal/develop/prompts.go. Repair the cause with the smallest change.
 
-- What a patch may change stays exactly as strict as it is, and so do every cap, limit, check and approval. Retry nothing.
+- What a patch may change stays exactly as strict as it is, and so do every cap, limit, check and approval. Retry nothing. A request may never touch more files than it was allowed, and no guarded file becomes less guarded.
 - Test it as the tests beside internal/develop/prompts.go do.
 - If the code shows no cause that such a change can repair, change nothing and say what you found.
 `, times(len(lost)), strings.Join(slices.Compact(paths), ", "))

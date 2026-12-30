@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"testing"
 	"time"
 
@@ -183,6 +184,45 @@ func TestDendenRepairsAFaultThatComesBackAndAsksOnlyIfThatDidNotHelp(t *testing.
 	brief = o.answers("repair-refused-files-2-card-1", &decisionv1.Response{Choice: "no"})
 	expect(t, brief.Title+brief.Sections[0].Text, "could not repair", "ended without a change")
 	o.never("repair-refused-files-3")
+}
+
+func TestARepairCannotLoosenWhatARequestMayTouch(t *testing.T) {
+	t.Parallel()
+	o := repairs(t)
+	for i := range 2 {
+		o.loses(fmt.Sprint("lost-", i), o.hub.Base, refusal(t, "internal/testkit/a.go"), 5)
+	}
+	o.plans(o.hub.Base)
+	in := &changev1.DevelopChangeRequest{}
+	if err := o.has(firstRepair).Input.UnmarshalTo(in); err != nil {
+		t.Fatal(err)
+	}
+	allow := workspace.Allowed(in.Request.MayChange)
+	for _, path := range in.Request.MayChange {
+		if _, err := os.Stat("../../" + path); err != nil {
+			t.Error(err)
+		}
+		if err := allow(workspace.Changed{Path: path}); err != nil {
+			t.Error(err)
+		}
+	}
+	// The rules, what holds a landing to its request, and the tests of both.
+	for _, path := range []string{
+		"internal/workspace/policy.go", "internal/workspace/policy_test.go",
+		"internal/publish/land.go", "internal/publish/land_test.go", ".denden/project.json",
+		"internal/ask/repair.go", "internal/ask/repair_integration_test.go",
+		"internal/develop/develop_test.go", "internal/develop/answer_test.go", "internal/develop/permitted_test.go",
+	} {
+		if _, err := os.Stat("../../" + path); err != nil {
+			t.Error(err) // It has moved, and this list has to follow it.
+		}
+		if allow(workspace.Changed{Path: path}) == nil {
+			t.Errorf("a repair may change %s", path)
+		}
+	}
+	if allow(workspace.Changed{Path: "internal/workspace/more.go", Added: true}) == nil {
+		t.Error("a repair may add to the rules")
+	}
 }
 
 func TestOnlyPaidPatchesThatTouchedARefusedFileCountAsLost(t *testing.T) {
