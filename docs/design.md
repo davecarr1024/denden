@@ -354,6 +354,9 @@ view, if there was one.
   per call. Reaching one is not a failure of the task: the task waits and
   records when to try again. Such an attempt does not count towards the limit on
   attempts, so a task can wait like this for as long as it takes.
+- **Outages of Knowledge.** If a drift check cannot reach Knowledge to store its
+  evidence, or the answer comes too late, the task waits 30 seconds and asks
+  again. This too counts towards no limit. Any other error breaks the attempt.
 - **Human decisions.** They have no lease or timeout. An answer names the task,
   whose question and pinned evidence never change, and is accepted once. "No" is a value, not
   a failure.
