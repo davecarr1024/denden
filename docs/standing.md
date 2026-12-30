@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 30 December 2026, 17:12 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 30 December 2026, 17:35 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -53,14 +53,38 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | A record of who helped with each change (#243), back for repairs | The steps of the world's [direction](world.md#order-of-work), [written and in order](#requests-that-are-ready). After them a mark at the edge of a zoomed map for what is out of view, then the board of the way to being bootstrapped, then a page in Den for [what I type on the server](roadmap.md#what-sessions-still-do) (row 26), first the address of the watcher, then the box that sends what was on the screen, and after that the approved proposal `ask-8208629955` from its first step |
-| 2. After them | | | Say *I do not know*. Refuse a cap that cannot pay for its reviews. Send a conflict with `main` to the fixer |
+| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day | The mouse in the world (`ask-8228985171`). `/denden status` also says how much of the plans is used (`ask-8229030413`). A record of who helped with each change (#243), back for repairs | [In this order](#what-comes-first): the record of who helped is released, then the board of the way to being bootstrapped; beside it steps 1 to 4 of the world's [direction](world.md#order-of-work) |
+| 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Three rules, the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December |  | An alert starts a request that finds the cause |
 | 5. Updates | A secret for each kind of worker | A release that needs an empty Den waits by itself. The patch is in the description of #222 | Hold new requests as text meanwhile. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps | | See [the sketch of the planner](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
+
+### What Comes First
+
+The goal is that Denden is bootstrapped, and I want to be held to it. Each new idea is asked whether it
+brings that closer. What helps me understand or decide does. What is only nice to look at waits, among the
+[ideas](ideas.md). So for now, three things
+go on beside each other, and the rest waits:
+
+1. **I can see the progress.** First #243, the record of who helped. Then the page *How are we doing?*
+   answers, one small part after the other: how close Denden is to being bootstrapped, and what is in the
+   way; what is happening now; and what comes next and why, read from this very list. What the plans have
+   left is in Den already.
+2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
+   that counts, and six touched guarded files. So first more of what reviews say should be fixed is
+   repaired before a judge reads it. The first try, `ask-8228815386`, showed what comes before it: a round
+   that the cap cannot pay for has to end instead of waiting for good (`ask-8228985514`). Then the [trial](#the-trial-of-a-models-judgment)
+   ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
+3. **The world, as far as it helps me see and decide:** its controls, cut off or quiet, what waits or is in
+   trouble, and the content of a piece of information or a result.
+
+Then, in no fixed order: the rest of the world's direction; a mark at the edge of a zoomed map; a record of
+how each request ended, for the [second goal](v2.md#two-goals-from-one-record); a place in Den for
+[what I type on the server](roadmap.md#what-sessions-still-do) (row 26); the box that sends what was on the
+screen, and after it the approved proposal `ask-8208629955` from its first step.
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -107,24 +131,81 @@ a new trial.
 
 ## Requests That Are Ready
 
-Written and not sent. Each is sent as a comment when the one that changes the same page has landed,
-in this order.
+Written and not sent. Each is sent as a comment when the one that changes the same page has landed.
+The board comes once #243 runs on Den. The world pauses after *The inspector shows contents*.
 
-<details><summary>The world follows a mouse</summary>
+<details><summary>More of what reviews find is repaired</summary>
 
 ```text
-/denden change -cap 15 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
-The direction of the world view is in docs/world.md. Read it first.
+/denden change -cap 12 -may-change internal/develop/develop_test.go -may-change internal/develop/owner_test.go -may-change internal/develop/behind_test.go -may-change internal/develop/guarded_test.go -may-change internal/develop/judge_integration_test.go -may-change internal/develop/fallback_integration_test.go -may-change internal/develop/owner_open_question_integration_test.go -may-change docs/design.md -may-change docs/developing.md
+Let more of what the reviews say should be fixed be repaired before a change is judged or opened, so that fewer changes wait for a person.
 
-The map of the world view can be moved by touch. Let it follow a mouse as well, as in a game, with the same position and scale.
+Today, in internal/develop/develop.go, worthARound starts a round for findings ranked "should fix" only after the first review. What the review of that repair finds stays unrepaired if nothing blocks. Then the model that judges the change reads those findings and says no, and a session repairs them by hand. On 30 December it said no to two good changes for that reason.
 
-- The wheel over the map zooms towards the pointer, without a key. At the whole map, turning it to zoom out scrolls the page as now, so that nobody is caught there.
-- Dragging the background with the main button moves a zoomed map, as it does already. Now the pointer shows that it can be dragged. A drag that ends on a shape opens nothing.
-- A click on a cluster goes to it. A click on a task still opens the inspector, and one that waits for the owner still opens For you. A click on empty space goes back to the whole map, and so does Escape.
-- A zoomed view stays while the owner uses it. It glides back to the whole map after 2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel, instead of after 30 seconds, for touch and mouse alike. Not while something is selected in the inspector. On a wide screen the inspector stands open from the start, and that alone does not hold the map back. If one request was gone to, the view follows it as the map arranges itself. While the map is zoomed, one plain link in words, such as "Show everything", is in a corner of the map. If the request that was gone to ends and fades, the map goes back to the whole. A free zoom or drag goes to no request, so none is guessed for it, and the end of one does not move the view.
-- Repair with it, because the view is now used longer: while the map is zoomed, whatever a growing request adds can be reached by dragging on every side, also when the request was gone to without being enlarged; and the room that ended requests leave is used again, so that the map does not grow without end.
+- Allow one more such round: also after the second review, if something ranked "should fix" is left in a file of the change, and a round is left. The end stays certain, and a blocking finding is treated as now.
+- Without a contract change, the count can be taken from the rounds: the first review as today, or else only if finished rounds and updates together are at most 2 and no owner's approval is in the input. It may skip some second reviews, and never allows a round after a third.
+- A head that passed is never lost by it. If the further round fails, cannot be paid or repairs nothing, the head before it goes on to the judge and to its pull request, as after the first. A paid task that the cap cannot pay for ends by itself, as docs/design.md says under Money.
+- What is reviewed, judged and required for landing stays the same. No contract changes, and no limit gets looser.
 
-Every motion stays, also while zoomed: the pulses, the growing and fading, and shapes that glide. The look stays, and nothing else on the page changes. No new dependency, no call to the server, no write. Prefer little code. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make the mouse in the tests with events that browser.Eval dispatches in the page. Test the 2 minutes with a clock of the test. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, and a cap that is used up. Correct docs/developing.md, and docs/design.md if it says otherwise. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>How close Denden is to being bootstrapped</summary>
+
+```text
+/denden change -cap 15 -may-change internal/pages/goals_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/app/tasks_integration_test.go
+Show at the top of the page Changes, under How are we doing?, how close Denden is to being bootstrapped, that is, to developing itself with its owner and without a development agent. This is the first of three parts; what happens now, and what comes next, are asked for later. Keep it simple. It reads the record of who helped, the Knowledge item project/davecarr1024/denden/help with the type HelpRecords, described in docs/watching.md under "Who Helped". It is the source, and no other is made.
+
+- One sentence first, readable at a glance: of the changes that landed in the last 7 days, how many needed no development agent, as a number of how many, with the share.
+- Then the stretch: how many days it is since a change last landed that needed a development agent, and the longest such stretch that the record holds, beside the mark of seven days with five releases. Denden does not count releases there yet, and the page says so in a few words.
+- A graph by day, for as long as the record reaches, at most 28 days: for each day the changes that landed, split into those without a development agent and the others, and the share. It is drawn on the server as plain SVG or HTML in the look of the page. It is readable on a phone, says its numbers in words too, and color is not its only sign.
+- What held back the others, counted over those 7 days, the most frequent first, in plain words: an agent worded the request, an agent wrote a commit, or Denden did not land it itself. A change can count in several. Each leads to the list of its pull requests by number, with a link to GitHub.
+- The measure is strict. A change counts as without an agent only if the record shows that Denden wrote every commit and landed it, and that a person or Denden worded the request. Unknown counts as help by an agent, and the page says how many count so only because something is unknown. That a person answered a proposal, or that this is unknown, does not count against it.
+- What a person did is shown beside it as a second number, and does not count against Denden: requests that a person worded.
+- It says since when there is a record, how far on main it reaches, and when it was last brought up to date. Days before it are not drawn as zero. Without a record, or if it cannot be read, it says so, and the rest of the page stays.
+
+Below it stays what is there. Shorten there only what the board now says better, such as "Not measured yet". Read each version of the record once and keep it in memory, since versions never change, and bound how many are read for one page. No model, no call outside Den, no write, no new dependency, no JavaScript that is needed to read it. internal/testkit is closed to you, also for a new file.
+
+Prefer the smallest change. Test the strict counting for each kind of help and for unknown, several changes on a day, a day without any, a record of several versions, one that cannot be read, and none. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>What is happening now</summary>
+
+```text
+/denden change -cap 12 -may-change internal/pages/goals_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/app/tasks_integration_test.go
+On the page Changes, under How are we doing?, say what is happening now, below how close Denden is to being bootstrapped.
+
+- One line for each open request, in the words that the world view has for names and states: what it is about, and whether it is being worked on, waits for the owner, waits for something else and for what, or is held up. What waits for the owner comes first, then what runs. At most seven lines, and then how many more there are.
+- Then what ended in the last 24 hours, one line each: landed, left for a person to land, or ended without a result, with the reason in plain words. If the reading does not reach back that far, it says so.
+- A line opens for its detail: which step runs and since when, what it used of its cap, and links to its page, its place in the world, and its pull request.
+- Use the reading and the words that the world and the list of changes have already. Make no second rule for a state. If something cannot be read, that part says so, and the rest stays. If nothing runs, it says so in one sentence.
+
+Test each state, more than seven requests, a name that is given twice, a reading that fails, and nothing at all.
+
+Lines open for detail with a tap, and work without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
+<details><summary>What comes next, and why</summary>
+
+```text
+/denden change -cap 12 -may-change internal/pages/goals_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/app/tasks_integration_test.go -may-change internal/project/project_test.go
+On the page Changes, under How are we doing?, say what comes next and why, below what is happening now.
+
+- The source is one place in the repository: the section "What Comes First" of docs/standing.md, which holds a numbered list. Each entry begins with a short title in bold, ending with a period, and goes on with the reason. The page keeps no list of its own.
+- It shows the titles in their order, and each opens for its reason, with links as plain text. Under it stand the revision of main and the time when that was read.
+- Read it as the page already reads docs/roadmap.md: from the synced project documents, only an edition that a reconciliation confirmed, kept in memory until there is a newer one. Share that code instead of copying it.
+- A test that runs in GitHub's check reads the real docs/standing.md of the repository and fails if the section is missing, if it has fewer than two or more than nine entries, or if an entry has no title or no reason. The failure says what form is wanted. So the page and the documents cannot drift apart unnoticed.
+- If the section is missing or in another form, the page says so and shows nothing of it, and the rest stays.
+
+Test each of these, and an entry that goes over several lines.
+
+Lines open for detail with a tap, and work without JavaScript. No model, no call outside Den, no write, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change, and use what other pages have. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
@@ -187,6 +268,24 @@ The motion, the titles and what a click opens stay as they are otherwise. A mark
 
 </details>
 
+<details><summary>The inspector shows contents</summary>
+
+```text
+/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/world_zoom_test.go
+The direction of the world view is in docs/world.md. Read it first.
+
+In the world view, let the owner see what a piece of information or a result really is. A click on an item of Knowledge, on a line between tasks, or on a task that has a result shows its content in the inspector, in place.
+
+- Read only, and no model is asked. Show content that the server holds already, at the exact version that the work used, and say what it is and where it came from in plain words before the content.
+- Text is shown as text. A change shows its title, what it says, and its files, each opened on a click. A value of another type is shown as its fields with their names. A long content opens in steps and never loads whole at once.
+- What the pages keep back today, such as what is marked as private, stays kept back here, and the inspector says that something is not shown.
+- If the content is gone or cannot be read, it says so.
+
+The map, its motion and what a click opens stay as they are otherwise. Prefer the smallest change, and use what other pages have for showing values. internal/testkit is closed to you, also for a new file. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
+```
+
+</details>
+
 <details><summary>Names of single steps only from nearby</summary>
 
 ```text
@@ -244,24 +343,6 @@ In the world view, one sees from a distance which cells are being worked on.
 The page is open all day, so let the browser do it with a style alone, without a script that computes each frame, and stop it while the page is hidden. The other motions, the look, the titles and what a click opens stay. Test what breathes, what does not, and that it stops with old facts and with reduced motion.
 
 Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>The inspector shows contents</summary>
-
-```text
-/denden change -cap 12 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/world_zoom_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, let the owner see what a piece of information or a result really is. A click on an item of Knowledge, on a line between tasks, or on a task that has a result shows its content in the inspector, in place.
-
-- Read only, and no model is asked. Show content that the server holds already, at the exact version that the work used, and say what it is and where it came from in plain words before the content.
-- Text is shown as text. A change shows its title, what it says, and its files, each opened on a click. A value of another type is shown as its fields with their names. A long content opens in steps and never loads whole at once.
-- What the pages keep back today, such as what is marked as private, stays kept back here, and the inspector says that something is not shown.
-- If the content is gone or cannot be read, it says so.
-
-The map, its motion and what a click opens stay as they are otherwise. Prefer the smallest change, and use what other pages have for showing values. internal/testkit is closed to you, also for a new file. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>

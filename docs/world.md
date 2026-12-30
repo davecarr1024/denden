@@ -84,11 +84,12 @@ this order, and [where things stand](standing.md) says how far each is:
 1. Controls: pinch and tap, then the mouse and drifting back, then the lock and the steady selection
 2. An honest display: cut off looks different from quiet, and quiet explains itself
 3. What waits and what is in trouble stands out
-4. Names of single steps only from nearby, the first piece of a zoom that shows more
-5. Nothing jumps, and things push; then active cells breathe
-6. The content of a piece of information or a result
+4. The content of a piece of information or a result
+5. Names of single steps only from nearby, the first piece of a zoom that shows more
+6. Nothing jumps, and things push; then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
 
+After the first four this pauses, until more changes [land without a session](standing.md#what-comes-first).
 What comes later is under [ideas](ideas.md#the-world-as-a-place).
 
 ## Still Open

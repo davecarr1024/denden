@@ -574,6 +574,7 @@ three stages:
    | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
    | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
    | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
+   | More of what reviews find is repaired | `ask-8228815386` | none | 1 | Asked again in two parts, the first as `ask-8228985514`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,

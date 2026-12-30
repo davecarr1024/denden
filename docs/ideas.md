@@ -82,6 +82,9 @@ and two later concept texts, which the history of this directory keeps.
   embeddings; self-hosted and shared, with batching and scaling to zero.
 - **Scaling** workers and models separately, and Kubernetes or another way to use
   several machines.
+- **A deployment described in files:** first Terraform for the machine and what is around it, and
+  Kubernetes once there is more than one machine. Then administration is indirect: a change of a file is
+  proposed, reviewed, and applied like any other, and one can go back.
 
 ## Knowledge
 
