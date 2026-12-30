@@ -139,7 +139,7 @@ Taken for now, until I say otherwise:
   this project well: a brief has to be enough for somebody who does not.
 - In the world, cells that are being worked on breathe, and quiet ones stand still and are a bit dimmer.
 - In the world, a faint tint and the posture of a cell show its kind of work, such as writing or reviewing.
-  This is the working design, and I judge it once I can see it.
+  Both are the working design, and I judge them once I can see them.
 - If two ways are equally good, the better one is that which does not assume that every project is
   code, or that Denden has one user.
 - At night Den recovers alone, or else stops safely without loss, and tells me in the morning.
