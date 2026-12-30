@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/davecarr1024/denden/internal/build"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/show"
 )
 
@@ -60,22 +62,25 @@ func (a Acts) latest(ctx context.Context) ([]Act, error) {
 	return acts, nil
 }
 
-var actsPage = template.Must(template.New("acts").Funcs(template.FuncMap{"text": show.Visible}).Parse(`<!DOCTYPE html>
+var actsPage = template.Must(template.Must(template.New("acts").Funcs(template.FuncMap{
+	"text": show.Visible, "tabs": func() []show.Tab { return show.Tabs },
+}).Parse(propose.BoxTemplate + show.TabsTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Who did what · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
+<script src="/static/times.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a></header>
+<header><a class="name" href="/">denden</a>{{template "tabs" ""}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Who did what</h1>
 <p>What people did here, latest first. <a href="/stop">Stop</a> has its own record, and requests from GitHub are on GitHub.</p>
-{{if .}}<table>
+{{if .Acts}}<table>
 <tr><th>When</th><th>Who</th><th>What</th><th>About</th></tr>
-{{range .}}<tr><td>{{.At.UTC.Format "2006-01-02 15:04 UTC"}}</td><td>{{text .Who}}</td><td>{{text .What}}</td><td>{{text .Subject}}</td></tr>
+{{range .Acts}}<tr><td>{{$at := .At.UTC.Format "2006-01-02T15:04:05Z07:00"}}<time datetime="{{$at}}">{{$at}}</time></td><td>{{text .Who}}</td><td>{{text .What}}</td><td>{{text .Subject}}</td></tr>
 {{end}}</table>{{else}}<p>Nothing yet.</p>{{end}}
 </main>
 </body>
@@ -92,12 +97,20 @@ func (a Acts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	for name, value := range map[string]string{
 		"Content-Type":            "text/html; charset=utf-8",
-		"Content-Security-Policy": "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+		"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
 		"X-Content-Type-Options":  "nosniff",
 		"Referrer-Policy":         "no-referrer",
 		"Cache-Control":           "no-store",
 	} {
 		w.Header().Set(name, value)
 	}
-	_ = actsPage.Execute(w, acts) // Only a failed write is left, and then nobody reads.
+	shown := struct {
+		Acts       []Act
+		RequestKey string
+	}{Acts: acts}
+	// As on the other pages: a proposal is about the commit that the server was built from.
+	if build.Commit() != build.Unknown {
+		shown.RequestKey = propose.NewWishKey()
+	}
+	_ = actsPage.Execute(w, shown) // Only a failed write is left, and then nobody reads.
 }

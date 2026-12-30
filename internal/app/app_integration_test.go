@@ -173,7 +173,7 @@ func TestOnlyTheEntranceForPeopleTakesWhatPeopleDecide(t *testing.T) {
 		want        int
 	}{
 		{server.URL, "ann", http.StatusForbidden},
-		{server.Entrance, "", http.StatusBadRequest},
+		{server.Entrance, "", http.StatusForbidden},
 		{server.Entrance, "ann", http.StatusBadRequest},
 	} {
 		request, err := http.NewRequestWithContext(t.Context(), http.MethodPost, test.door+propose.WishPath, http.NoBody)

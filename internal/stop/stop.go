@@ -3,6 +3,7 @@
 package stop
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -20,6 +21,7 @@ import (
 	"github.com/davecarr1024/denden/internal/passkey"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/scheduler"
+	"github.com/davecarr1024/denden/internal/show"
 )
 
 const (
@@ -56,21 +58,24 @@ func Statement(now scheduler.Stopping) string {
 	return fmt.Sprintf("Start Denden again\nThis ends stop %d, of %s", now.Number, now.At.UTC().Format(time.RFC3339Nano))
 }
 
-var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTemplate)).Parse(`<!DOCTYPE html>
+var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncMap{
+	"text": show.Visible, "tabs": func() []show.Tab { return show.Tabs },
+}).Parse(propose.BoxTemplate + show.TabsTemplate)).Parse(`<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{if .Stopped}}Stopped{{else}}Working{{end}} · Denden</title>
 <link rel="stylesheet" href="/static/denden.css">
+<script src="/static/times.js" defer></script>
 <script src="/static/passkey.js" defer></script>
 </head>
 <body>
-<header><a class="name" href="/">denden</a>{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
+<header><a class="name" href="/">denden</a>{{template "tabs" "stop"}}{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>
 <main>
 <h1>Denden is {{if .Stopped}}stopped{{else}}working{{end}}</h1>
 <p>{{if .Stopped}}No new work starts. What was running goes on to its end, and a landing already past its last check still finishes. You can still answer and cancel.{{else}}Stopping starts no new work. What runs goes on to its end, and a landing already past its last check still finishes.{{end}}</p>
-{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{.By}}, {{.At}}.</p>
+{{if .By}}<p class="why">{{if .Stopped}}Stopped{{else}}Started{{end}} by {{text .By}}, <time datetime="{{.At}}">{{.At}}</time>.</p>
 {{end}}{{if not .Stopped}}<form method="post" action="/stop"><button name="to" value="stop">Stop</button></form>
 {{else}}{{if .Statement}}<form method="post" action="/stop">
 <input type="hidden" name="client_data"><input type="hidden" name="authenticator_data"><input type="hidden" name="signature">
@@ -80,7 +85,7 @@ var page = template.Must(template.Must(template.New("stop").Parse(propose.BoxTem
 <div id="send-status" role="status"></div>
 </form>
 {{end}}<p class="why">{{if .Statement}}Without the passkey, run{{else}}To start it again, run{{end}} <code>{{.Command}}</code> on Den's machine.</p>
-{{end}}{{with .You}}<p class="why">Den knows you as {{.}}.</p>
+{{end}}{{with .You}}<p class="why">Den knows you as {{text .}}.</p>
 {{end}}<p><a href="/execution">What runs now</a> · <a href="/acts">Who did what</a></p>
 </main>
 </body>
@@ -132,7 +137,7 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	shown := struct {
 		Stopped                                     bool
 		By, At, Statement, Command, RequestKey, You string
-	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format("2006-01-02 15:04 UTC"), Command: h.command}
+	}{Stopped: now.Stopped, By: now.By, At: now.At.UTC().Format(time.RFC3339), Command: h.command}
 	shown.You, _ = authority.Person(r.Context())
 	if len(h.owner.Keys) > 0 {
 		shown.Statement = Statement(now)
@@ -153,10 +158,8 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	var err error
 	// A stop is taken from anyone.
-	by, ok := authority.Person(r.Context())
-	if !ok {
-		by = byWorker
-	}
+	by, _ := authority.Person(r.Context())
+	by = cmp.Or(by, byWorker)
 	to := r.PostFormValue("to")
 	switch to {
 	case "stop":
@@ -169,6 +172,9 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
+	case errors.Is(err, errNameless):
+		http.Error(w, "Den does not know who you are, and a start needs that and the owner's passkey. Open Den at its address in the private network, from a device where you are signed in.", http.StatusForbidden)
+		return
 	case errors.Is(err, errUnsigned):
 		h.log.WarnContext(r.Context(), "stop: a start was refused", "error", err)
 		http.Error(w, "Only the owner's passkey starts Denden again. Load the page again, and use it there.", http.StatusForbidden)
@@ -188,8 +194,14 @@ func (h handler) set(w http.ResponseWriter, r *http.Request) {
 // errUnsigned means that a start did not come with the owner's signature for this stop.
 var errUnsigned = errors.New("no signature of the owner for this stop")
 
-// start starts Denden if the owner signed that for the stop that holds now.
+// errNameless means that a start came from nobody who may do what is for people.
+var errNameless = errors.New("a start needs a person")
+
+// start starts Denden if a person sends it, and the owner signed that for the stop that holds now.
 func (h handler) start(r *http.Request) error {
+	if _, acts := authority.Person(r.Context()); !acts {
+		return errNameless
+	}
 	now, err := h.control.Stopping(r.Context())
 	if err != nil {
 		return err

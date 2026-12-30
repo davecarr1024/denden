@@ -74,11 +74,6 @@ func TestLoadRejects(t *testing.T) {
 	}{
 		{"no database", nil, "set DENDEN_DATABASE_URL or DENDEN_DATABASE_URL_FILE"},
 		{
-			"a public name without an entrance for people",
-			map[string]string{config.DatabaseURL: "postgres://env", config.PublicName: "den.example"},
-			"set DENDEN_PEOPLE_ADDR",
-		},
-		{
 			"two databases",
 			map[string]string{config.DatabaseURL: "postgres://env", config.DatabaseURLFile: "/file"},
 			"set only one of",

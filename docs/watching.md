@@ -17,8 +17,9 @@ does not empty the box. With scripts on, a half-written request is kept in the t
 session storage, so that it is still there after a reload, on another page, and on coming
 back. A request that was sent and not confirmed is kept with its key, so that sending the same
 text again starts no second proposal. Both are forgotten once a page says that it was taken. A
-browser that refuses storage, or closing the tab, loses them. The page that stops Denden has the
-box too, but runs only the script of the passkey: it neither shows nor keeps what the tab holds. A server that does
+browser that refuses storage, or closing the tab, loses them. The page that stops Denden and
+**Who did what** have the box too, but not the script that keeps a text: they neither show nor
+keep what the tab holds. A server that does
 not know which commit it was built from shows no box.
 
 **The first page,** at `/`, is the world, described below, and the name in the header leads
@@ -112,8 +113,27 @@ name a task, as in `/world?id=…`.
   itself when the address names nothing else, and a line or the inspector can lead to one. The
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
-  The map arranges itself for the room that it has, without a zoom; the browser's own
-  magnification works as on any page. Each request is a round cluster, in which a task stands
+  The map arranges itself for the room that it has, and fits it without any zoom.
+  **Looking closer** is by touch, and has no buttons. Two fingers zoom around the point between
+  them, as does a wheel with Ctrl or a trackpad's pinch, from the whole map to a size at which
+  one task fills much of it. While the whole map shows, one finger scrolls as on any page; a
+  closer map it moves, as a mouse that drags does, never past its edge. A tap on a request, or
+  its name, goes to it, so that it fills the map and names all its tasks, also those of a
+  crowded map; a request that fills the map already is brought to its middle and not made
+  larger. A tap on a task or a
+  line does what it always does, and a tap on empty space or Escape goes back to the whole map.
+  By keyboard, Enter on the name of a request goes to it. The map glides there, or with less
+  motion is there at once. The browser's own magnification works everywhere outside the map,
+  and by its menu or keys also on it.
+  While the map is closer, its motion goes on, and what is drawn keeps its place and size.
+  A task that arrives takes a free place in its request, and a new request stands below the
+  others, so that a request that grows may reach over its neighbour until the map is whole
+  again. The map goes back to the whole when the request that is looked at ends or leaves,
+  when the window's width changes, when the room grows past what the closer map covers, as
+  it can when the inspector is closed, and after 30 seconds without a touch, a key or a pointer,
+  unless the inspector is open. Where the inspector lies over the map, it is open until it is
+  closed. Where it stands below, it is open once something is selected in the closer map.
+  Each request is a round cluster, in which a task stands
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
   crowded map only tasks that run or wait for a person are named, and the words for the states

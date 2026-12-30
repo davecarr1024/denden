@@ -174,6 +174,45 @@ Beyond the [world view](v2.md#the-world-view) and [V4](roadmap.md#v4-attention):
 - **Telemetry** with bounded retention, redacted details, and task IDs in traces.
   Summaries and evidence links are knowledge.
 
+### The World As A Place
+
+Suggestions of 30 December for the world view, as input and not decided. They go beyond its
+[direction](world.md).
+
+*Soon, once what is [decided](decisions.md#what-i-see) is built:*
+
+- **More that moves with a meaning:** an impulse along a line when work is handed out, a ripple when it
+  succeeds, a small one back for another try, and a cell that settles and shrinks when it is done.
+- **What work waits for is an object of its own,** fixed in place and unlike a cell: GitHub, each model's
+  plan, a person. Waiting work is connected to it, so that a bottleneck can be seen.
+- **Pointing at something says what it is,** and *Why?* leads from cause to cause, each a link to its
+  evidence: it waits for a review, the review for a plan, and the plan until a time. The inspector
+  answers in plain words what this is, why it exists, what it waits for, what depends on it, what comes
+  next, and what I can do.
+- **Selecting something dims the rest** and lights up what it depends on, or what would start to move if
+  it were resolved.
+- **Easier reading:** no line runs through a name, less important names go first when space is short, and
+  sleeping, blocked, and waiting for something outside look different, never by color alone.
+
+*The next large step:* **zoom shows more, and not only larger.** It begins with the
+[names of single steps](world.md#order-of-work). Then from projects and their health, to
+requests as cells, to the tasks inside, to attempts with their inputs, outputs, and costs, to single
+pieces of knowledge and evidence. Zoomed out, each closes into one sign.
+
+*Later:*
+
+- **Replay:** the night in a minute, with pause, steps, and a jump to what mattered, and a look at a
+  failure as it was then. It may lead to [practice and what-if](#replay-and-practice). The world itself
+  stays live, and no history.
+- **Modes of the map** on the same places: activity, health, cost, time, attention, knowledge, resources,
+  and permissions.
+- **Planned work as outlines,** dotted if it depends on a condition, and paler for alternatives.
+- **Places that last:** related work grows near one another, projects get quarters that one comes to know,
+  and a place can be pinned.
+
+*Left out until it is missed:* many shortcuts for mouse and keys, a full bar of resources, and a feed of
+events.
+
 ## Safety
 
 - **Recovery drills:** how long restoring takes, what a snapshot holds, and what

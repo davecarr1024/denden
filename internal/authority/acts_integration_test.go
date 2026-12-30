@@ -8,11 +8,29 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	_ "unsafe" // To stand in for the linker.
 
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
+
+//go:linkname commit github.com/davecarr1024/denden/internal/build.commit
+var commit string
+
+// It does not run beside others, because the commit is the program's.
+func TestTheActsHaveTheTabsAndTheBoxOfEveryPage(t *testing.T) {
+	before := commit
+	t.Cleanup(func() { commit = before })
+	commit = "0123456789abcdef0123456789abcdef01234567"
+	response := httptest.NewRecorder()
+	authority.Acts{Pool: dbtest.New(t)}.ServeHTTP(response, httptest.NewRequestWithContext(t.Context(), http.MethodGet, authority.ActsPath, http.NoBody))
+	for _, want := range []string{`<a href="/for-you">For you</a>`, `action="/wish"`, `name="key" value="wish-`} {
+		if !strings.Contains(response.Body.String(), want) {
+			t.Errorf("the page lacks %s:\n%s", want, response.Body)
+		}
+	}
+}
 
 func TestThePageShowsWhoDidWhat(t *testing.T) {
 	t.Parallel()
