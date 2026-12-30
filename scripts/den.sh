@@ -569,8 +569,24 @@ keeps_data() {
   git diff --quiet "$home_commit" "$1" -- internal/postgres/migrations || return 1
   before="$(database_of "$home_commit")" && after="$(database_of "$1")" && [ -n "$before" ] && [ "$before" = "$after" ]
 }
-# database_of COMMIT prints what the Compose file says of the database server.
-database_of() { git show "$1:compose.yaml" | sed -n '/^  postgres:/,/^  [a-z][a-z-]*:$/p' | sed '$d'; }
+# database_of COMMIT prints what the Compose file says of the database server, with
+# the values, networks and volumes around the services.
+database_of() {
+  local file
+  file="$(git show "$1:compose.yaml")" || return 1
+  sed -n '/^  postgres:/,/^  [a-z][a-z-]*:$/p' <<<"$file" | sed '$d'
+  sed '/^services:/,/^networks:/{/^networks:/!d}' <<<"$file"
+}
+
+# goes_on COMMIT tells whether that version can do what Den has unfinished.
+goes_on() {
+  local before="$home_commit" refused=0
+  home_commit="$1"
+  quietly home run --rm --no-deps migrate preflight || refused=1
+  home_commit="$before"
+  [ "$refused" = 0 ] || say "this version cannot go on with the tasks"
+  return "$refused"
+}
 
 # swap COMMIT changes Den to a version that keeps its data as it is. Den goes on while
 # the version is tried on a copy, and is never held still: the server is replaced on the
@@ -591,17 +607,15 @@ swap() {
   say "trying ${1:0:12} on a copy, while Den goes on"
   prepare "$1" "$stored" && discard_copy || exit 1
   mark drill
+  # What was asked meanwhile is in Den, and not in the copy. Asked first while Den is
+  # up, a refusal mostly costs nothing.
+  goes_on "$1" || exit 1
   say "letting private workers finish"
   finish_private || { say "a private worker did not finish"; exit 1; }
-  # What was asked meanwhile is in Den, and not in the copy.
-  home_commit="$1"
-  if ! quietly home run --rm --no-deps migrate preflight; then
-    home_commit="$previous"
-    say "this version cannot go on with the tasks"
-    exit 1
-  fi
   mark wait
   say "switching Den over"
+  # Nothing may add work between the last look and the new server.
+  quietly home stop worker && quietly home stop server && goes_on "$1" || exit 1
   # What there was to go back to is older than what Den held just now.
   rm -f "$dir/back" "$dir/after"
   # Den counts as changed only once the new server answers, so that a run that is cut

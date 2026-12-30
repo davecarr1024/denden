@@ -177,5 +177,8 @@ An upgrade that changes no stored data leaves Den working while it is tried. Dur
 Den's pages can be read and what you send comes back to
 you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
 
+The backup of an upgrade that changes no stored data is from before its trial. Going back to
+it loses what Den accepted since, also while the upgrade waited for private workers.
+
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.

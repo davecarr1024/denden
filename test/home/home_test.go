@@ -533,6 +533,21 @@ PATH="${PATH#*:}" exec docker "$@"
 	h.refused("goes back to", "up", broken)
 	h.expectVersion(old)
 
+	// Work that the version cannot do, and that comes after the trial and the first
+	// look, is still seen before it takes over.
+	late := change("late")
+	h.stub("docker", `case "$*" in *"--project-name $DENDEN_HOME_PROJECT "*" stop server")
+	PATH="${PATH#*:}" docker exec "$DENDEN_HOME_PROJECT-postgres-1" psql --username denden --command "
+		INSERT INTO trees VALUES ('late-work');
+		INSERT INTO tasks (id, root, state, contract, contract_version, human, stalled, record)
+		VALUES ('late-work', 'late-work', 1, 'gone.Contract', 3, false, false, '')" ;;
+esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
+	h.refused("late-work needs version 3 of gone.Contract", "up", late)
+	h.expectVersion(old)
+	h.sql("DELETE FROM tasks WHERE id = 'late-work'; DELETE FROM trees WHERE root = 'late-work'")
+
 	next := change("two")
 	if err := os.Remove(filepath.Join(h.dir, "home", "during")); err != nil {
 		h.t.Fatal(err)
