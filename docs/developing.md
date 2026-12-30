@@ -181,3 +181,26 @@ mkdir -p /tmp/pictures && DENDEN_TEST_PICTURES=/tmp/pictures make test
 
 All that they show is made up. Never take such a picture of the real Den, because
 [whoever looks at them](design-reviews.md#looking-at-pages) finds them in a public place.
+
+## Using A Page In A Test
+
+A click, a wheel or a finger in a test has to go through the browser. An event that a script sends in the page
+starts only the code of the page, and nothing that the browser does by itself, such as selecting text,
+scrolling, or opening a link. So a test with such events passed while a drag on the map selected its text.
+
+[`hand.go`](../internal/testkit/browser/hand.go) has the hands: `Point`, `Click` and `Wheel` for the mouse, and `Tap`,
+`Swipe` and `Pinch` for fingers, after `Phone` has given the tab a screen that is touched. `Middle` says where
+something is, and `Arrives` waits for the page that a click leads to.
+[`hand_test.go`](../internal/pages/hand_test.go) uses them, and has what a reader would notice:
+
+| Check | What a reader would notice |
+| --- | --- |
+| `selectsNothing` | Text turned blue |
+| `keepsPage` | The page scrolled or grew, although only the map was meant |
+| `seesWhatRuns` | A running task is out of sight, or its name is too small or covered |
+| `fits` | The page has to be moved sideways |
+
+A new test opens the page with `inHand` as `onADesk` and `onAPhone`, uses it, and checks. New checks and tests
+go beside these or into a new file there, which every request may do. `internal/testkit` is closed to Denden, so
+a request that needs a new kind of hand names that as what is missing. A test waits for what it expects with `Wait`, and
+never for a time. Run it a few times with `-race -count=10`, because one that fails now and then holds up everybody.
