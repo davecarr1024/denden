@@ -280,6 +280,20 @@ func TestATapSendsOneTestAlertToItsOwnDevice(t *testing.T) {
 	tab.Wait(`!` + testHidden)
 }
 
+func TestAnAlertOfTroubleLeadsByItsReference(t *testing.T) {
+	t.Parallel()
+	d := enrolled(t, "ask")
+	reference := d.reference("ask")
+	tab := d.worker(reference)
+	trouble := strings.Repeat("B", 26)
+	tag := "den-trouble-" + trouble
+
+	tab.Wait(`window.send('{"trouble":"` + trouble + `"}')`)
+	tab.Wait(`window.shown.get("` + tag + `").title === "Something is wrong in Den"`)
+	tab.Wait(`window.tap("` + tag + `")`)
+	tab.Wait(`window.opened[0] === "/push/decision?ref=` + trouble + `"`)
+}
+
 func TestATestAlertLooksLikeNoDecisionAndLeadsNowhere(t *testing.T) {
 	t.Parallel()
 	d := enrolled(t, "ask")

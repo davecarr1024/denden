@@ -553,6 +553,27 @@ no model, so it works when both plans are used up.
 Start is only as protected as [an answer on the pages](#decisions): whoever reaches
 Den can start it again. An authorized restart waits for the owner's key.
 
+## Noticing Trouble
+
+Every minute each server looks at the tasks for states that are wrong. Its **Trouble**
+page lists them, and a phone with [alerts](#alerts) on is told of each once. The rules are
+plain programs, so they use no model and work when both plans are used up. They read the
+2000 tasks that changed last, and all that are ready.
+
+| A case | When | One for each |
+| --- | --- | --- |
+| A request ended without a result | In the last day a request failed, or the fix of a failed check changed nothing. A cancelled request is not one | Cause |
+| The same trouble twice | In the last day, twice for one cause, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
+| Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count, and waits for GitHub's check do not. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+
+A cause is the explanation with its numbers, names in quotes, and words with digits or
+slashes left out. A case stays while it is found. Once it has been gone for 30 minutes it
+is forgotten, and can be told anew. Waiting is counted from the first look that saw it,
+so postponing a task again and again does not look like progress, and a gap of less than
+3 minutes does not end it.
+
+A case starts no work by itself yet. A server that hangs cannot report itself.
+
 ## Testing
 
 Tests are part of the product, not a check on it.
@@ -599,7 +620,7 @@ The full trial is still open.
 | `POST /push/subscribe` | Takes what `PushSubscription.toJSON()` returns, with the `publicKey` that the browser subscribed with added to it, and stores it; 204. Answers 409 if that is not the present key, and 507 if there is no room |
 | `POST /push/unsubscribe` | Takes the same, of which only the endpoint counts, and removes it; 204 |
 | `POST /push/test` | Takes the same as unsubscribing, and tries once to send a [test alert](#alerts) to the stored subscription with that endpoint; 204 once the push service accepts it. Answers 410 if that device can no longer be alerted, and 502 if the push service did not accept |
-| `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means |
+| `GET /push/decision?ref=…` | Changes nothing, and redirects to the page of the decision that an alert means, or to [Trouble](#noticing-trouble) |
 
 **Only a server with a public name has these routes and sends alerts.** `scripts/den.sh`
 gives Den the name of its proxy in `DENDEN_PUBLIC_NAME`. The copy on which it tries an
@@ -613,6 +634,10 @@ browser opened itself. Nothing lists the subscriptions, of which there are at mo
 Making a key can remove subscriptions, so it takes a `POST`, and a page asks for the key only
 once a person turns alerts on. Like [answering](#decisions), enrolling is open to whoever
 reaches the server, so an alert gives no authority.
+
+An alert of [trouble](#noticing-trouble) holds only `{"trouble": "<reference>"}`. It is
+stored and sent like the alert of a decision, the phone shows *Something is wrong in Den*,
+and a tap leads to the Trouble page.
 
 The alert of a decision holds only `{"decision": "<reference>"}`, encrypted for that browser (RFC 8291)
 and sent with a token that shows which server sent it (VAPID, RFC 8292). The reference is

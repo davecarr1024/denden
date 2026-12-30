@@ -975,3 +975,34 @@ func TestAServerKeepsLookingUntilItStops(t *testing.T) {
 	watch(d.server(dbtest.Breaking(t, d.pool, "SELECT EXISTS"), d.tasks, secret), "the failure in the log",
 		func() bool { return strings.Contains(d.logs.String(), "a round failed") })
 }
+
+func TestACaseOfTroubleIsAlertedOnceAndLeadsToThePage(t *testing.T) {
+	d := newDen(t)
+	s := d.alerts()
+	p := d.enrol(s, "pixel")
+	s.Troubles = func(context.Context) ([]string, error) { return []string{"trouble:stuck|month@1"}, nil }
+	d.round(s)
+	d.later()
+	d.round(s)
+	messages := d.push.received()
+	if len(messages) != 1 {
+		t.Fatalf("%d messages", len(messages))
+	}
+	var said map[string]string
+	d.must(json.Unmarshal(d.plain(p, messages[0]), &said))
+	if len(said) != 1 || said["trouble"] == "" {
+		t.Fatalf("said %v", said)
+	}
+	got := d.call(s, http.MethodGet, "/push/decision?ref="+said["trouble"], "", "Sec-Fetch-Site", "none")
+	d.expect(got, http.StatusSeeOther)
+	if to := got.Header().Get("Location"); to != "/trouble" {
+		t.Errorf("leads to %q", to)
+	}
+	// Decisions are told even when the cases cannot be read.
+	s.Troubles = func(context.Context) ([]string, error) { return nil, errors.New("broken") }
+	d.ask("ask-1")
+	d.round(s)
+	if n := len(d.push.received()); n != 2 {
+		t.Errorf("%d messages", n)
+	}
+}

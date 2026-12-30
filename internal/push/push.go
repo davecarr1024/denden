@@ -28,6 +28,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/davecarr1024/denden/internal/trouble"
+
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 )
 
@@ -65,6 +67,9 @@ var keyPurpose = []byte("signing key")
 // Service keeps the subscriptions and sends the alerts. PostgreSQL holds all
 // that it knows, so that any number of them can run.
 type Service struct {
+	// Troubles names what is wrong and is to be told about. Without it, only
+	// decisions are.
+	Troubles func(context.Context) ([]string, error)
 	// Transport carries the messages to the push service. Nil is the usual one.
 	Transport http.RoundTripper
 
@@ -381,6 +386,8 @@ func (s *Service) find(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	case err != nil:
 		s.unavailable(w, r, err)
+	case strings.HasPrefix(task, trouble.Prefix):
+		http.Redirect(w, r, trouble.Path, http.StatusSeeOther)
 	default:
 		http.Redirect(w, r, "/decision?id="+url.QueryEscape(task), http.StatusSeeOther)
 	}
