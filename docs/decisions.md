@@ -15,7 +15,7 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
-| Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs, and nothing on the way is built to be thrown away. | 2026-12-30 |
+| Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
 | Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
 | Whatever the sessions have had to do to build Denden is what Denden must be able to do. That includes checking invariants, keeping the design and invariants in Knowledge, reviews of the design and of the fit to the goal, retrospectives, and improving the plan step by step. | 2026-12-29 |
 | The proof is a week and at least five releases in which no session does anything for Denden. | 2026-12-29 |
@@ -68,10 +68,10 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
-| The [world](watching.md) is live, and not a history. It shows what runs and what ended in about the last minute, which fades. With nothing running it is empty, but for decisions that wait for me. | 2026-12-30 |
-| It arranges itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. It needs no zoom. | 2026-12-30 |
-| What it shows can be opened to look deeper. A decision stands out, and opens its page under *For you*. | 2026-12-30 |
-| The world becomes the first page of Den. | 2026-12-30 |
+| The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. When that is gone too, it is empty, but for decisions that wait for me. [What it does today](watching.md) | 2026-12-30 |
+| The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
+| In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
+| The world is to become the first page of Den. | 2026-12-30 |
 | Decisions, alerts, and reports for me are pages in Den: summarized, drawn, and linked to what is around them. | 2026-12-28 |
 | A decision offers likely answers, putting it off, more context, and a text of my own. Putting it off moves it to the end of my list. | 2026-12-28 |
 | Details open on demand instead of filling the page. | 2026-12-28 |
