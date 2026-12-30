@@ -20,13 +20,16 @@ const (
 	unmoved = 10 * time.Minute
 	// longest bounds the text of a cause.
 	longest = 160
+	// check is what a task waits for while GitHub checks a commit, which is work
+	// that goes on.
+	check = "GitHub's check"
 )
 
 // Case is one thing that is wrong. Its key names it, so that it is told only once.
 type Case struct {
 	Key, Title, Task string
-	// Hold is how long the state must last before it counts.
-	Hold time.Duration
+	// Waits says that it counts only once its task has waited for long.
+	Waits bool
 }
 
 var varying = regexp.MustCompile(`"[^"]*"|'[^']*'|\S*[0-9/]\S*`)
@@ -43,55 +46,48 @@ func cause(explanation string) string {
 	return said
 }
 
-// Find returns what is wrong with some tasks now, one case for each key. While
-// Denden is stopped, nothing is expected to move.
-func Find(tasks []*taskv1.Task, now time.Time, stopped bool) []Case {
-	trees := map[string][]*taskv1.Task{}
+// Find returns what is wrong with some tasks now. Ended holds when the requests of
+// EndedWithout ended. Several tasks can wait for the same thing, and each is a case
+// with that key. While Denden is stopped, nothing is expected to move.
+func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopped bool) []Case {
+	var cases []Case
+	troubled := map[string]int{} // How often each cause came up.
+	latest := map[string]string{}
+	// The implementations that run now, and those that have run each contract.
+	busy, served := map[string]bool{}, map[string][]string{}
 	for _, t := range tasks {
-		trees[task.Root(t.Id)] = append(trees[task.Root(t.Id)], t)
-	}
-	found := map[string]Case{}
-	add := func(c Case) {
-		if _, ok := found[c.Key]; !ok {
-			found[c.Key] = c
-		}
-	}
-	troubled := map[string][]string{} // The tasks of each cause, once for each time.
-	for root, all := range trees {
-		var ended time.Time
-		for _, t := range all {
-			for _, a := range t.Attempts {
-				at := a.GetEndedAt().AsTime()
-				if a.EndedAt != nil && at.After(ended) {
-					ended = at
-				}
-				if a.EndedAt != nil && now.Sub(at) < recent && brokeOrHandedBack(a) {
-					why := cause(a.Explanation)
-					troubled[why] = append(troubled[why], t.Id)
-				}
+		for _, a := range t.Attempts {
+			served[t.Contract] = append(served[t.Contract], a.Implementation)
+			if a.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE {
+				busy[a.Implementation] = true
 			}
-		}
-		for _, t := range all {
-			if why, ok := endedWithout(t, t.Id == root); ok && now.Sub(ended) < recent {
-				add(Case{Key: "ended|" + why, Title: "A request ended without a result: " + why, Task: root})
-			}
-			if !stopped && t.State == taskv1.State_STATE_READY && !t.Human {
-				if c, ok := stuck(all, t, now); ok {
-					add(c)
-				}
+			if a.EndedAt != nil && now.Sub(a.EndedAt.AsTime()) < recent && brokeOrHandedBack(a) {
+				why := cause(a.Explanation)
+				troubled[why]++
+				latest[why] = max(latest[why], t.Id)
 			}
 		}
 	}
-	for why, ids := range troubled {
-		if len(ids) > 1 {
-			add(Case{Key: "twice|" + why, Title: "The same trouble twice in a day: " + why, Task: slices.Max(ids)})
+	for _, t := range tasks {
+		if why, ok := endedWithout(t); ok {
+			if at, ok := ended[t.Id]; ok && now.Sub(at) < recent {
+				cases = append(cases, Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id})
+			}
+		}
+		if !stopped && t.State == taskv1.State_STATE_READY && !t.Human && t.WaitingFor != check {
+			// Work that waits its turn behind a busy worker is not stuck.
+			behind := slices.ContainsFunc(served[t.Contract], func(name string) bool { return busy[name] })
+			if c := stuck(t, now); !behind || !strings.HasPrefix(c.Key, untaken) {
+				cases = append(cases, c)
+			}
 		}
 	}
-	cases := make([]Case, 0, len(found))
-	for _, c := range found {
-		cases = append(cases, c)
+	for why, times := range troubled {
+		if times > 1 {
+			cases = append(cases, Case{Key: "twice|" + why, Title: "The same trouble twice in a day: " + why, Task: latest[why]})
+		}
 	}
-	slices.SortFunc(cases, func(a, b Case) int { return cmp.Compare(a.Key, b.Key) })
+	slices.SortFunc(cases, func(a, b Case) int { return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.Task, b.Task)) })
 	return cases
 }
 
@@ -107,11 +103,14 @@ func brokeOrHandedBack(a *taskv1.Attempt) bool {
 	return false
 }
 
-// endedWithout says why a task shows that its request gave nothing, if it does. A
-// failure counts at the root only, which has the outcome of the request. One that
-// a person cancelled is what they wanted.
-func endedWithout(t *taskv1.Task, root bool) (string, bool) {
-	if root && t.State == taskv1.State_STATE_FAILED {
+// endedWithout says why a task shows that a request gave nothing, if it does. Only
+// the root of a request has its outcome: a step below can fail while the request
+// goes on. One that a person cancelled is what they wanted.
+func endedWithout(t *taskv1.Task) (string, bool) {
+	if t.Id != task.Root(t.Id) {
+		return "", false
+	}
+	if t.State == taskv1.State_STATE_FAILED {
 		return cause(t.GetOutcome().GetFailure().GetExplanation()), true
 	}
 	developed := &changev1.Developed{}
@@ -121,16 +120,28 @@ func endedWithout(t *taskv1.Task, root bool) (string, bool) {
 	return "the fix of a failed check changed nothing", developed.GetStopped() == changev1.Developed_STOPPED_NOTHING_CHANGED
 }
 
-// stuck says what a ready task waits for, if that is worth telling once it has
-// lasted. One case stands for everything that waits for the same thing.
-func stuck(tree []*taskv1.Task, t *taskv1.Task, now time.Time) (Case, bool) {
-	c := Case{Task: t.Id, Hold: unmoved}
-	switch price := t.UnaffordableMicrodollars; {
-	case strings.Contains(t.WaitingFor, "GitHub"):
-		return c, false
+// EndedWithout returns the requests that ended and gave nothing.
+func EndedWithout(tasks []*taskv1.Task) []string {
+	var roots []string
+	for _, t := range tasks {
+		if _, ok := endedWithout(t); ok {
+			roots = append(roots, t.Id)
+		}
+	}
+	return roots
+}
+
+// untaken starts the key of a task that could run, and that no worker takes.
+const untaken = "stuck|untaken|"
+
+// stuck says what a ready task waits for. One key stands for everything that waits
+// for the same thing.
+func stuck(t *taskv1.Task, now time.Time) Case {
+	c := Case{Task: t.Id, Waits: true}
+	switch {
 	case t.MonthlyHeldMicrodollars > 0:
 		c.Key, c.Title = "stuck|month", "Work is held by the monthly budget"
-	case price > 0 && price > task.NewTree(tree...).Left():
+	case t.UnaffordableMicrodollars > 0:
 		c.Key = "stuck|cap|" + task.Root(t.Id)
 		c.Title = fmt.Sprintf("Request %s is held by its cap", task.Root(t.Id))
 	case task.PlanWindow(t):
@@ -140,7 +151,7 @@ func stuck(tree []*taskv1.Task, t *taskv1.Task, now time.Time) (Case, bool) {
 		why := cause(t.WaitingFor)
 		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why
 	default:
-		c.Key, c.Title = "stuck|untaken|"+t.Contract, "No worker takes "+t.Contract
+		c.Key, c.Title = untaken+t.Contract, "No worker takes "+t.Contract
 	}
-	return c, true
+	return c
 }

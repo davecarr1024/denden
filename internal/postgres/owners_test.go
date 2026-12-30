@@ -34,6 +34,8 @@ var owners = map[string]string{
 	"push_decisions":     "push",
 	"push_deliveries":    "push",
 	"troubles":           "trouble",
+	"trouble_waits":      "trouble",
+	"trouble_looks":      "trouble",
 }
 
 var (

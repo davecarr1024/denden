@@ -990,13 +990,26 @@ func TestACaseOfTroubleIsAlertedOnceAndLeadsToThePage(t *testing.T) {
 	}
 	var said map[string]string
 	d.must(json.Unmarshal(d.plain(p, messages[0]), &said))
-	if len(said) != 1 || said["trouble"] == "" {
+	if said["trouble"] == "" || said["decision"] != said["trouble"] {
 		t.Fatalf("said %v", said)
 	}
 	got := d.call(s, http.MethodGet, "/push/decision?ref="+said["trouble"], "", "Sec-Fetch-Site", "none")
 	d.expect(got, http.StatusSeeOther)
 	if to := got.Header().Get("Location"); to != "/trouble" {
 		t.Errorf("leads to %q", to)
+	}
+	// A case that is gone before its alert is sent is not told.
+	looks := 0
+	s.Troubles = func(context.Context) ([]string, error) {
+		if looks++; looks > 1 {
+			return nil, nil
+		}
+		return []string{"trouble:stuck|month@2"}, nil
+	}
+	d.later()
+	d.round(s)
+	if n := len(d.push.received()); n != 1 {
+		t.Errorf("%d messages", n)
 	}
 	// Decisions are told even when the cases cannot be read.
 	s.Troubles = func(context.Context) ([]string, error) { return nil, errors.New("broken") }

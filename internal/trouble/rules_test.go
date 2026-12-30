@@ -43,30 +43,43 @@ func keys(cases []trouble.Case) []string {
 	return keys
 }
 
+// find looks at the tasks, as if their requests ended an hour ago.
+func find(tasks []*taskv1.Task, stopped bool) []trouble.Case {
+	ended := map[string]time.Time{}
+	for _, root := range trouble.EndedWithout(tasks) {
+		ended[root] = now.Add(-time.Hour)
+	}
+	return trouble.Find(tasks, ended, now, stopped)
+}
+
 func expect(t *testing.T, tasks []*taskv1.Task, want ...string) {
 	t.Helper()
-	if got := keys(trouble.Find(tasks, now, false)); !slices.Equal(got, want) {
+	if got := keys(find(tasks, false)); !slices.Equal(got, want) {
 		t.Errorf("found %q, want %q", got, want)
 	}
 }
 
-func TestARequestThatEndsWithoutAResultIsOneCaseForEachCause(t *testing.T) {
-	expect(t, []*taskv1.Task{failed("ask-1", "no file 'a.go' after 12 tries", time.Hour)},
-		"ended|no file … after … tries")
-	// The same cause in another request is the same case, and the same trouble twice.
-	expect(t, []*taskv1.Task{failed("ask-1", "no file 'a.go'", time.Hour), failed("ask-2", "no file 'b.go'", time.Hour)},
-		"ended|no file …", "twice|no file …")
-	expect(t, []*taskv1.Task{stopped(t, "ask-1", changev1.Developed_STOPPED_NOTHING_CHANGED)},
-		"ended|the fix of a failed check changed nothing")
-	// The round limit, an old failure, a cancelled request, and a step that
-	// failed below a root that goes on are not such an end.
+func TestEachRequestThatEndsWithoutAResultIsACase(t *testing.T) {
+	expect(t, []*taskv1.Task{failed("ask-1", "no file 'a.go' after 12 tries", time.Hour)}, "ended|ask-1")
+	// A second one for the same cause is told too, and is the same trouble twice.
+	two := []*taskv1.Task{failed("ask-1", "no file 'a.go'", time.Hour), failed("ask-2", "no file 'b.go'", time.Hour)}
+	expect(t, two, "ended|ask-1", "ended|ask-2", "twice|no file …")
+	if got := find(two, false)[0].Title; got != "Request ask-1 ended without a result: no file …" {
+		t.Error(got)
+	}
+	expect(t, []*taskv1.Task{stopped(t, "ask-1", changev1.Developed_STOPPED_NOTHING_CHANGED)}, "ended|ask-1")
+	// The round limit, a cancelled request, and a step below a root that goes on
+	// are not such an end.
 	cancelled := failed("ask-3", "stop", 48*time.Hour)
 	cancelled.State = taskv1.State_STATE_CANCELLED
-	step := failed("ask-4/fix", "broke", time.Hour)
-	expect(t, []*taskv1.Task{stopped(t, "ask-1", changev1.Developed_STOPPED_ROUND_LIMIT),
-		failed("ask-2", "long ago", 25*time.Hour), cancelled, step})
+	expect(t, []*taskv1.Task{stopped(t, "ask-1", changev1.Developed_STOPPED_ROUND_LIMIT), cancelled,
+		stopped(t, "ask-4/repair", changev1.Developed_STOPPED_NOTHING_CHANGED), failed("ask-5/fix", "broke", time.Hour)})
+	// One that ended long ago is no news.
+	old := []*taskv1.Task{failed("ask-2", "long ago", 25*time.Hour)}
+	if got := trouble.Find(old, map[string]time.Time{"ask-2": now.Add(-25 * time.Hour)}, now, false); len(got) != 0 {
+		t.Error(keys(got))
+	}
 }
-
 func TestTheSameTroubleTwiceInADayIsACase(t *testing.T) {
 	broke := func(state taskv1.AttemptState, why string, when time.Duration) *taskv1.Attempt {
 		return &taskv1.Attempt{State: state, Explanation: why, EndedAt: ago(when)}
@@ -91,34 +104,50 @@ func TestTheSameTroubleTwiceInADayIsACase(t *testing.T) {
 	expect(t, []*taskv1.Task{two}, "twice|"+strings.Repeat("é", 160))
 }
 
-func TestAReadyTaskIsACaseForWhatItWaitsFor(t *testing.T) {
+func TestAReadyTaskWaitsForSomething(t *testing.T) {
 	ready := func(id string) *taskv1.Task {
 		return &taskv1.Task{Id: id, Contract: "denden.Write", State: taskv1.State_STATE_READY}
 	}
 	month := ready("ask-1")
 	month.MonthlyHeldMicrodollars = 1
-	capped := ready("ask-2")
-	capped.UnaffordableMicrodollars, capped.CapMicrodollars = 5, 4
+	capped := ready("ask-2/review")
+	capped.UnaffordableMicrodollars = 5
 	plan := ready("ask-3")
 	plan.NotBefore = ago(-time.Hour)
 	plan.Attempts = []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, Quota: "claude",
 		PlanRetryAt: ago(-time.Hour), EndedAt: ago(time.Minute)}}
 	later := ready("ask-4")
 	later.NotBefore, later.WaitingFor = ago(-time.Minute), "release 7"
-	// A second task that no worker takes is the same case.
-	all := []*taskv1.Task{month, capped, plan, later, ready("ask-5"), ready("ask-6")}
-	expect(t, all, "stuck|cap|ask-2", "stuck|month", "stuck|plan|claude", "stuck|untaken|denden.Write", "stuck|wait|release …")
-	for _, c := range trouble.Find(all, now, false) {
-		if c.Hold != 10*time.Minute || c.Title == "" || c.Task == "" {
+	all := []*taskv1.Task{month, capped, plan, later, ready("ask-6"), ready("ask-5")}
+	expect(t, all, "stuck|cap|ask-2", "stuck|month", "stuck|plan|claude",
+		"stuck|untaken|denden.Write", "stuck|untaken|denden.Write", "stuck|wait|release …")
+	for _, c := range find(all, false) {
+		if !c.Waits || c.Title == "" || c.Task == "" {
 			t.Errorf("case %+v", c)
 		}
 	}
-	// Tasks for a person, and waits for GitHub's check, are not stuck.
-	person, check := ready("ask-7"), ready("ask-8")
+	// Tasks for a person, and waits for GitHub's running check, are not stuck. Other
+	// waits for GitHub are.
+	person, check, branch := ready("ask-7"), ready("ask-8"), ready("ask-9")
 	person.Human, check.WaitingFor = true, "GitHub's check"
-	expect(t, []*taskv1.Task{person, check})
+	branch.NotBefore, branch.WaitingFor = ago(-time.Minute), "GitHub to show the pushed branch"
+	expect(t, []*taskv1.Task{person, check, branch}, "stuck|wait|GitHub to show the pushed branch")
 	// While Denden is stopped, nothing is expected to move.
-	if got := trouble.Find(all, now, true); len(got) != 0 {
+	if got := find(all, true); len(got) != 0 {
 		t.Errorf("stopped: %q", keys(got))
 	}
+}
+
+func TestWorkBehindABusyWorkerIsNotUntaken(t *testing.T) {
+	attempt := func(state taskv1.AttemptState) []*taskv1.Attempt {
+		return []*taskv1.Attempt{{Implementation: "claude", State: state}}
+	}
+	// The one that writes is at work on a fix, so a write waits its turn.
+	written := &taskv1.Task{Id: "ask-1", Contract: "denden.Write", State: taskv1.State_STATE_SUCCEEDED,
+		Attempts: attempt(taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED)}
+	fixing := &taskv1.Task{Id: "ask-2", Contract: "denden.Fix", State: taskv1.State_STATE_RUNNING,
+		Attempts: attempt(taskv1.AttemptState_ATTEMPT_STATE_ACTIVE)}
+	waiting := &taskv1.Task{Id: "ask-3", Contract: "denden.Write", State: taskv1.State_STATE_READY}
+	other := &taskv1.Task{Id: "ask-4", Contract: "denden.Land", State: taskv1.State_STATE_READY}
+	expect(t, []*taskv1.Task{written, fixing, waiting, other}, "stuck|untaken|denden.Land")
 }

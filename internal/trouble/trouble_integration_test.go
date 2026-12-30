@@ -5,9 +5,8 @@ package trouble_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -25,28 +24,40 @@ import (
 // lister stands in for the scheduler.
 type lister struct {
 	taskv1connect.TaskServiceClient
-	tasks []*taskv1.Task
-	at    time.Time
-	err   error
+	tasks         []*taskv1.Task
+	history       []*taskv1.Transition
+	at            time.Time
+	err, historys error
+	asked         int
 }
 
 func (l *lister) List(context.Context, *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
 	return connect.NewResponse(&taskv1.ListResponse{Tasks: l.tasks, ReadAt: timestamppb.New(l.at)}), l.err
 }
 
-func running(context.Context) (bool, error) { return false, nil }
-
-func page(t *testing.T, s *trouble.Service) (int, string) {
-	t.Helper()
-	got := httptest.NewRecorder()
-	s.ServeHTTP(got, httptest.NewRequest(http.MethodGet, trouble.Path, nil))
-	return got.Code, got.Body.String()
+func (l *lister) History(context.Context, *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	l.asked++
+	return connect.NewResponse(&taskv1.HistoryResponse{Transitions: l.history}), l.historys
 }
 
-func TestACaseIsShownAndNamedOnceWhileItLasts(t *testing.T) {
+func running(context.Context) (bool, error) { return false, nil }
+
+func report(t *testing.T, s *trouble.Service) trouble.Report {
+	t.Helper()
+	got, err := s.Report(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func TestACaseIsNamedOnceWhileItLasts(t *testing.T) {
 	pool := dbtest.New(t)
 	tasks := &lister{}
 	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	if got := report(t, s); !got.Stale || !got.Looked.IsZero() || len(got.Cases) != 0 {
+		t.Fatal(got)
+	}
 	look := func(ago time.Duration, ready ...string) []string {
 		t.Helper()
 		tasks.at, tasks.tasks = time.Now().Add(-ago), nil
@@ -62,39 +73,68 @@ func TestACaseIsShownAndNamedOnceWhileItLasts(t *testing.T) {
 		}
 		return names
 	}
-	// Waiting becomes a case only after ten minutes.
-	if names := look(12*time.Minute, "ask-1"); len(names) != 0 {
-		t.Fatal(names)
+	// The ten minutes are of one task: others that come and go do not add up.
+	for i := range 8 {
+		if names := look(time.Duration(40-2*i)*time.Minute, fmt.Sprint("ask-", i)); len(names) != 0 {
+			t.Fatal(names)
+		}
 	}
-	for ago := 10 * time.Minute; ago > 0; ago -= 2 * time.Minute {
-		look(ago, "ask-1")
+	for ago := 24 * time.Minute; ago > 14*time.Minute; ago -= 2 * time.Minute {
+		look(ago, "ask-a")
 	}
-	first := look(0, "ask-1")
+	first := look(14*time.Minute, "ask-a")
 	if len(first) != 1 || !strings.HasPrefix(first[0], "trouble:stuck|untaken|denden.Write@") {
 		t.Fatal(first)
 	}
-	if code, body := page(t, s); code != http.StatusOK || !strings.Contains(body, "No worker takes denden.Write") {
-		t.Fatal(code, body)
+	// After a gap, a task must wait anew.
+	if names := look(8*time.Minute, "ask-a"); len(names) != 0 {
+		t.Fatal(names)
 	}
-	// It keeps its name, whichever task waits now.
-	if names := look(0, "ask-2"); len(names) != 1 || names[0] != first[0] {
-		t.Fatal(names, first)
+	// The case keeps its name when it is found again soon.
+	for ago := 6 * time.Minute; ago >= 0; ago -= 2 * time.Minute {
+		look(ago, "ask-a")
 	}
-	// Once it has been gone for long, it is forgotten, and can be told anew.
+	look(-2*time.Minute, "ask-a")
+	again := look(-4*time.Minute, "ask-a")
+	if len(again) != 1 || again[0] != first[0] {
+		t.Fatal(again, first)
+	}
+	// A look that ran earlier and ends later moves nothing back.
+	if names := look(0, "ask-a"); len(names) != 1 {
+		t.Fatal(names)
+	}
+	// Once it has been gone for long, it is forgotten.
 	look(-time.Hour)
 	var kept int
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM troubles").Scan(&kept); err != nil || kept != 0 {
 		t.Fatal(kept, err)
 	}
-	if _, body := page(t, s); !strings.Contains(body, "Nothing that Denden notices") {
-		t.Fatal(body)
+	if got := report(t, s); got.Stale || len(got.Cases) != 0 {
+		t.Fatal(got)
 	}
-	// After a gap, it must last again.
-	if names := look(15*time.Minute, "ask-1"); len(names) != 0 {
-		t.Fatal(names)
+}
+
+func TestACaseThatComesBackLateIsNamedAnew(t *testing.T) {
+	pool := dbtest.New(t)
+	tasks := &lister{tasks: []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}}
+	now := time.Now()
+	tasks.history = []*taskv1.Transition{{Task: "ask-1", At: timestamppb.New(now.Add(-time.Hour))}}
+	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	var names []string
+	for _, at := range []time.Time{now.Add(-time.Hour), now} {
+		tasks.at = at
+		if err := s.Look(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		told, err := s.ToTell(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, told...)
 	}
-	if names := look(0, "ask-1"); len(names) != 0 {
-		t.Fatal(names)
+	// A failure without an attempt is seen, and its history is read once.
+	if len(names) != 2 || names[0] == names[1] || tasks.asked != 1 {
+		t.Fatal(names, tasks.asked)
 	}
 }
 
@@ -102,23 +142,29 @@ func TestFailuresAreReported(t *testing.T) {
 	pool := dbtest.New(t)
 	log := slog.New(slog.DiscardHandler)
 	broken := errors.New("broken")
-	ready := &taskv1.Task{Id: "ask-1", State: taskv1.State_STATE_READY}
+	ready := []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_READY}}
+	breaking := func(text string, tasks *lister) *trouble.Service {
+		tasks.at = time.Now()
+		return trouble.New(dbtest.Breaking(t, pool, text), tasks, running, log)
+	}
 	for name, s := range map[string]*trouble.Service{
-		"stop":   trouble.New(pool, &lister{}, func(context.Context) (bool, error) { return false, broken }, log),
-		"list":   trouble.New(pool, &lister{err: broken}, running, log),
-		"keep":   trouble.New(dbtest.Breaking(t, pool, "INSERT INTO troubles"), &lister{tasks: []*taskv1.Task{ready}, at: time.Now()}, running, log),
-		"forget": trouble.New(dbtest.Breaking(t, pool, "DELETE FROM troubles"), &lister{at: time.Now()}, running, log),
+		"stop":    trouble.New(pool, &lister{}, func(context.Context) (bool, error) { return false, broken }, log),
+		"list":    trouble.New(pool, &lister{err: broken}, running, log),
+		"history": trouble.New(pool, &lister{tasks: []*taskv1.Task{{Id: "ask-1", State: taskv1.State_STATE_FAILED}}, historys: broken}, running, log),
+		"wait":    breaking("INSERT INTO trouble_waits", &lister{tasks: ready}),
+		"keep": breaking("INSERT INTO troubles", &lister{tasks: []*taskv1.Task{{Id: "ask-2", State: taskv1.State_STATE_FAILED}},
+			history: []*taskv1.Transition{{Task: "ask-2", At: timestamppb.Now()}}}),
+		"forget": breaking("DELETE FROM troubles", &lister{}),
+		"time":   breaking("INSERT INTO trouble_looks", &lister{}),
 	} {
 		if err := s.Look(t.Context()); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	unread := trouble.New(dbtest.Breaking(t, pool, "FROM troubles"), &lister{}, running, log)
-	if _, err := unread.ToTell(t.Context()); err == nil {
-		t.Error("no error")
-	}
-	if code, _ := page(t, unread); code != http.StatusServiceUnavailable {
-		t.Error(code)
+	for _, text := range []string{"FROM trouble_looks", "FROM troubles"} {
+		if _, err := breaking(text, &lister{}).Report(t.Context()); err == nil {
+			t.Errorf("%s: no error", text)
+		}
 	}
 }
 

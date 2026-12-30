@@ -228,6 +228,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("POST "+decision.Path, decision.Handler(tasks, log))
 	server.Handle("POST "+propose.WishPath, propose.WishHandler(tasks, build.Commit(), log))
 	alerts := push.New(pool, tasks, secret, log)
+	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
+	alerts.Troubles = noticing.ToTell
 	// The copy on which an upgrade is tried has Den's subscriptions and secret, but
 	// no public name. It must not alert anyone.
 	if cfg.PublicName != "" {
@@ -235,12 +237,9 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	// Apart from the pages, which Denden may change by itself.
 	stopping := stop.Handler(tasks, log)
-	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
-	alerts.Troubles = noticing.ToTell
-	server.Handle("GET "+trouble.Path, noticing)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
-	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings}, cfg.Command, cfg.Instance, log))
+	server.Handle("/", pages.Handler(pages.API{Tasks: tasks, Knowledge: items, Views: views, Plans: readings, Trouble: noticing.Report}, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
 	if err != nil {

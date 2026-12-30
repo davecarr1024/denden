@@ -387,7 +387,7 @@ func (s *Service) find(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		s.unavailable(w, r, err)
 	case strings.HasPrefix(task, trouble.Prefix):
-		http.Redirect(w, r, trouble.Path, http.StatusSeeOther)
+		http.Redirect(w, r, "/trouble", http.StatusSeeOther)
 	default:
 		http.Redirect(w, r, "/decision?id="+url.QueryEscape(task), http.StatusSeeOther)
 	}

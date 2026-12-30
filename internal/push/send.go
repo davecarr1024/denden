@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -163,9 +164,13 @@ func (s *Service) schedule(ctx context.Context, decisions []string) error {
 // deliver sends one claimed alert, if it is still wanted, and notes what came of it.
 func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claimed) error {
 	// What an alert says it is about.
-	about := "decision"
-	if strings.HasPrefix(next.task, trouble.Prefix) {
-		about = "trouble"
+	troubled := strings.HasPrefix(next.task, trouble.Prefix)
+	if troubled {
+		// A case can be gone while the alerts before this one were sent.
+		names, err := s.Troubles(ctx)
+		if err != nil || !slices.Contains(names, next.task) {
+			return err
+		}
 	} else {
 		found, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: next.task}))
 		if err != nil || !answerable(found.Msg.Task) {
@@ -190,7 +195,13 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 		return err
 	}
 
-	message, _ := json.Marshal(map[string]string{about: reference}) // Text can be encoded.
+	// A worker from before troubles takes one for a decision, and its tap still
+	// leads there.
+	says := map[string]string{"decision": reference}
+	if troubled {
+		says["trouble"] = reference
+	}
+	message, _ := json.Marshal(says) // Text can be encoded.
 	// A repeat replaces a message that still waits at the push service, which
 	// learns nothing else from it.
 	topic := derive([]byte(reference), next.subscription, "denden web push topic v1", 24)

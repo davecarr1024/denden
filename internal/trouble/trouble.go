@@ -4,10 +4,10 @@ package trouble
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"html/template"
 	"log/slog"
-	"net/http"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,17 +19,15 @@ import (
 )
 
 const (
-	// Path is the page that lists the cases.
-	Path = "/trouble"
 	// Prefix starts the name of a case that is to be told.
 	Prefix = "trouble:"
 	// looked bounds the tasks that one look reads, the latest changed first.
 	looked = 2000
-	// gap is how long a case may be missing and still have lasted. A task that is
-	// taken and soon waits again has not moved.
-	gap = "3 minutes"
+	// gap is how long a task may be missing from the looks and still have waited.
+	// One that is taken and soon waits again has not moved.
+	gap = 3 * time.Minute
 	// forgotten is how long a case must be gone before it can be told again.
-	forgotten = "30 minutes"
+	forgotten = 30 * time.Minute
 )
 
 // Service finds and keeps the cases.
@@ -38,11 +36,14 @@ type Service struct {
 	tasks   taskv1connect.TaskServiceClient
 	stopped func(context.Context) (bool, error)
 	log     *slog.Logger
+	mu      sync.Mutex
+	// ended remembers when a request ended, which never changes.
+	ended map[string]time.Time
 }
 
 // New returns a service that looks at the tasks.
 func New(pool *pgxpool.Pool, tasks taskv1connect.TaskServiceClient, stopped func(context.Context) (bool, error), log *slog.Logger) *Service {
-	return &Service{pool: pool, tasks: tasks, stopped: stopped, log: log}
+	return &Service{pool: pool, tasks: tasks, stopped: stopped, log: log, ended: map[string]time.Time{}}
 }
 
 // Watch looks again and again until ctx ends. A failure stops nothing else.
@@ -86,92 +87,119 @@ func (s *Service) Look(ctx context.Context) error {
 			}
 		}
 	}
+	ended, err := s.endings(ctx, EndedWithout(tasks))
+	if err != nil {
+		return err
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		for _, c := range Find(tasks, now, stopped) {
-			if _, err := tx.Exec(ctx, `
-				INSERT INTO troubles (key, title, task, hold, found_at, since, seen_at)
-				VALUES ($1, $2, $3, make_interval(secs => $4), $5, $5, $5)
-				ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task, seen_at = excluded.seen_at,
-					since = CASE WHEN excluded.seen_at - troubles.seen_at > $6::interval THEN excluded.seen_at ELSE troubles.since END`,
-				c.Key, c.Title, c.Task, c.Hold.Seconds(), now, gap); err != nil {
-				return fmt.Errorf("keep a case: %w", err)
-			}
-		}
-		if _, err := tx.Exec(ctx, "DELETE FROM troubles WHERE seen_at < $1::timestamptz - $2::interval", now, forgotten); err != nil {
-			return fmt.Errorf("forget old cases: %w", err)
-		}
-		return nil
+		return keep(ctx, tx, Find(tasks, ended, now, stopped), now)
 	})
 }
 
-// open selects the cases that have lasted and are still found.
-const open = `SELECT key, title, task, found_at FROM troubles
-	WHERE seen_at - since >= hold AND seen_at > now() - $1::interval
-	ORDER BY found_at DESC, key`
+// endings returns when each of these requests ended.
+func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.Time, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	found := map[string]time.Time{}
+	for _, root := range roots {
+		at, known := s.ended[root]
+		if !known {
+			history, err := s.tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+			if err != nil {
+				return nil, fmt.Errorf("read the history of %s: %w", root, err)
+			}
+			for _, step := range history.Msg.Transitions {
+				if step.Task == root {
+					at = step.At.AsTime() // The last one is its end.
+				}
+			}
+			s.ended[root] = at
+		}
+		found[root] = at
+	}
+	return found, nil
+}
 
-type row struct {
+// keep records what a look at a time found.
+func keep(ctx context.Context, tx pgx.Tx, cases []Case, now time.Time) error {
+	for _, c := range cases {
+		if c.Waits {
+			var since time.Time
+			if err := tx.QueryRow(ctx, `
+				INSERT INTO trouble_waits AS w (task, since, seen_at) VALUES ($1, $2, $2)
+				ON CONFLICT (task) DO UPDATE SET seen_at = greatest(w.seen_at, excluded.seen_at),
+					since = CASE WHEN excluded.seen_at - w.seen_at > make_interval(secs => $3) THEN excluded.since ELSE w.since END
+				RETURNING since`, c.Task, now, gap.Seconds()).Scan(&since); err != nil {
+				return fmt.Errorf("keep a wait: %w", err)
+			}
+			if now.Sub(since) < unmoved {
+				continue
+			}
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO troubles AS t (key, title, task, found_at, seen_at) VALUES ($1, $2, $3, $4, $4)
+			ON CONFLICT (key) DO UPDATE SET title = excluded.title, task = excluded.task,
+				seen_at = greatest(t.seen_at, excluded.seen_at),
+				found_at = CASE WHEN excluded.seen_at - t.seen_at > make_interval(secs => $5) THEN excluded.found_at ELSE t.found_at END`,
+			c.Key, c.Title, c.Task, now, forgotten.Seconds()); err != nil {
+			return fmt.Errorf("keep a case: %w", err)
+		}
+	}
+	for _, old := range []struct {
+		table string
+		after time.Duration
+	}{{"DELETE FROM troubles", forgotten}, {"DELETE FROM trouble_waits", gap}} {
+		if _, err := tx.Exec(ctx, old.table+" WHERE seen_at < $1", now.Add(-old.after)); err != nil {
+			return fmt.Errorf("forget what is old: %w", err)
+		}
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO trouble_looks AS l (at) VALUES ($1)
+		ON CONFLICT (only_one) DO UPDATE SET at = greatest(l.at, excluded.at)`, now); err != nil {
+		return fmt.Errorf("keep the time of a look: %w", err)
+	}
+	return nil
+}
+
+// Open is a case that the latest look found.
+type Open struct {
 	Key, Title, Task string
 	FoundAt          time.Time
 }
 
-func (s *Service) rows(ctx context.Context) ([]row, error) {
-	// Query reports its own failure through the rows it returns.
-	found, _ := s.pool.Query(ctx, open, gap)
-	rows, err := pgx.CollectRows(found, pgx.RowToStructByPos[row])
-	if err != nil {
-		return nil, fmt.Errorf("read the cases: %w", err)
+// Report is what is wrong, as far as the last look that succeeded saw.
+type Report struct {
+	// Looked is when that was, or zero if there was none.
+	Looked time.Time
+	// Stale says that it was too long ago to tell what is wrong now.
+	Stale bool
+	Cases []Open
+}
+
+// Report returns it.
+func (s *Service) Report(ctx context.Context) (Report, error) {
+	var report Report
+	err := s.pool.QueryRow(ctx, "SELECT at FROM trouble_looks").Scan(&report.Looked)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Report{}, fmt.Errorf("read the last look: %w", err)
 	}
-	return rows, nil
+	report.Stale = time.Since(report.Looked) > gap
+	// Query reports its own failure through the rows it returns.
+	found, _ := s.pool.Query(ctx, `SELECT key, title, task, found_at FROM troubles
+		WHERE seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
+	if report.Cases, err = pgx.CollectRows(found, pgx.RowToStructByPos[Open]); err != nil {
+		return Report{}, fmt.Errorf("read the cases: %w", err)
+	}
+	return report, nil
 }
 
 // ToTell names the cases that are to be told about. A name stands for one time that
 // a case happened, so whoever tells each name once tells each case once.
 func (s *Service) ToTell(ctx context.Context) ([]string, error) {
-	rows, err := s.rows(ctx)
+	report, err := s.Report(ctx)
 	var names []string
-	for _, r := range rows {
-		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, r.Key, r.FoundAt.Unix()))
+	for _, c := range report.Cases {
+		names = append(names, fmt.Sprintf("%s%s@%d", Prefix, c.Key, c.FoundAt.Unix()))
 	}
 	return names, err
-}
-
-var page = template.Must(template.New("trouble").Parse(`<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="refresh" content="60">
-<title>Trouble · Denden</title>
-<link rel="stylesheet" href="/static/denden.css">
-</head>
-<body>
-<header><a class="name" href="/">denden</a></header>
-<main>
-<h1>What is wrong</h1>
-{{range .}}<p>{{.Title}}<br><a href="/task?id={{.Task}}">{{.Task}}</a></p>
-{{else}}<p class="none">Nothing that Denden notices.</p>{{end}}
-</main>
-</body>
-</html>
-`))
-
-// ServeHTTP shows the cases.
-func (s *Service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.rows(r.Context())
-	if err != nil {
-		s.log.WarnContext(r.Context(), "trouble: the page failed", "error", err)
-		http.Error(w, "Denden cannot do this now.", http.StatusServiceUnavailable)
-		return
-	}
-	for name, value := range map[string]string{
-		"Content-Security-Policy": "default-src 'none'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'",
-		"Content-Type":            "text/html; charset=utf-8",
-		"X-Content-Type-Options":  "nosniff",
-		"Referrer-Policy":         "no-referrer",
-		"Cache-Control":           "no-store",
-	} {
-		w.Header().Set(name, value)
-	}
-	// The template takes these values, so only a failed write is left.
-	_ = page.Execute(w, rows)
 }
