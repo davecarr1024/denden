@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -32,6 +33,8 @@ const (
 	givenUp = "unrepaired-"
 	// maxWhat is the most letters that say what went wrong.
 	maxWhat = 160
+	// testFailed begins what went wrong with a test.
+	testFailed = "GitHub's check failed on "
 )
 
 var (
@@ -41,51 +44,83 @@ var (
 )
 
 // findings says what went wrong in several of these requests, which come with the latest
-// first. Repaired holds the commit of the last repair of each finding that is on main. A
-// request that began without it says nothing about the repair.
-func (d Desk) findings(ctx context.Context, requests []*taskv1.Task, repaired map[string]string) ([]*planningv1.Finding, error) {
+// first, and which tests failed by chance, and says which findings are certain for that.
+// Repaired holds the commit of the last repair of each finding that is on main, and fixed
+// the same with older repairs, for what failed by chance. A request that began without a
+// repair says nothing about it. The tasks of the requests have been looked at.
+func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task, chances []chance, repaired, fixed map[string]string) ([]*planningv1.Finding, map[string]bool, error) {
 	found := map[string]*planningv1.Finding{}
-	for _, request := range requests {
-		asked := &changev1.DevelopChangeRequest{}
-		_ = request.Input.UnmarshalTo(asked) // mine has read it already.
-		base := asked.Request.Repository.GetCommit()
-		listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: request.Id}))
-		if err != nil {
-			return nil, err
+	add := func(f *planningv1.Finding, request *taskv1.Task) {
+		if name := shownName(request.Id); !slices.Contains(f.Requests, name) {
+			f.Requests = append(f.Requests, name)
 		}
-		for _, t := range listed.Msg.Tasks {
-			for what, said := range wrong(t) {
+	}
+	for _, request := range requests {
+		base := beganAt(request)
+		for _, task := range d.looked[request.Id].wrong {
+			for what, said := range task {
 				id := findingID(what)
-				if fix := repaired[id]; fix != "" {
-					common, err := d.Hub.MergeBase(ctx, fix, base)
-					if err != nil {
-						return nil, err
-					}
-					if common != fix {
-						continue
-					}
+				before, err := d.without(ctx, repaired[id], base)
+				if err != nil {
+					return nil, nil, err
+				}
+				if before {
+					continue
 				}
 				f := found[id]
 				if f == nil {
 					f = &planningv1.Finding{Id: id, What: what, Latest: said}
 					found[id] = f
 				}
-				if name := shownName(request.Id); !slices.Contains(f.Requests, name) {
-					f.Requests = append(f.Requests, name)
-				}
+				add(f, request)
 			}
 		}
 	}
-	var all []*planningv1.Finding
-	for _, f := range found {
+	all := map[string]*planningv1.Finding{}
+	for id, f := range found {
 		if len(f.Requests) >= often {
-			all = append(all, f)
+			all[id] = f
 		}
 	}
-	slices.SortFunc(all, func(a, b *planningv1.Finding) int {
-		return cmp.Or(cmp.Compare(len(b.Requests), len(a.Requests)), cmp.Compare(a.Id, b.Id))
-	})
-	return all, nil
+	certain := map[string]bool{}
+	for _, c := range chances {
+		id := findingID(c.what)
+		holds, err := d.holds(ctx, main, c, fixed[id])
+		if err != nil {
+			return nil, nil, err
+		}
+		if !holds {
+			continue
+		}
+		f := all[id]
+		if f == nil {
+			f = &planningv1.Finding{Id: id, What: c.what}
+			all[id] = f
+		}
+		if !certain[id] {
+			certain[id], f.Latest = true, byChance+c.said
+		}
+		add(f, c.request)
+	}
+	rank := func(f *planningv1.Finding) int {
+		if certain[f.Id] {
+			return 0
+		}
+		return 1
+	}
+	return slices.SortedFunc(maps.Values(all), func(a, b *planningv1.Finding) int {
+		return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(len(b.Requests), len(a.Requests)), cmp.Compare(a.Id, b.Id))
+	}), certain, nil
+}
+
+// without reports whether a request that began at this commit did not have a repair. There
+// is none to have if the repair is empty.
+func (d Desk) without(ctx context.Context, repair, began string) (bool, error) {
+	if repair == "" {
+		return false, nil
+	}
+	common, err := d.Hub.MergeBase(ctx, repair, began)
+	return common != repair, err
 }
 
 // giveUp leaves in a record the findings that a choice may repair. One that enough
@@ -154,14 +189,8 @@ func wrong(t *taskv1.Task) map[string]string {
 	all := map[string]string{}
 	checked := &changev1.Checked{}
 	if returned(t, checked) && checked.Result == changev1.Checked_RESULT_FAILED {
-		tests := map[string]string{}
-		for _, at := range failedTest.FindAllStringSubmatchIndex(checked.Log, -1) {
-			tests[checked.Log[at[2]:at[3]]] = short(checked.Log[at[0]:])
-		}
-		if len(tests) <= manyTests {
-			for name, said := range tests {
-				all["GitHub's check failed on "+name] = said
-			}
+		for name, from := range failedTests(checked.Log) {
+			all[testFailed+name] = short(checked.Log[from:])
 		}
 	}
 	f := t.Outcome.GetFailure()
@@ -180,6 +209,19 @@ func wrong(t *taskv1.Task) map[string]string {
 		failed(f.Explanation)
 	}
 	return all
+}
+
+// failedTests returns where a check's log last says of each test that it failed. It says
+// nothing about any of them if there are too many.
+func failedTests(log string) map[string]int {
+	tests := map[string]int{}
+	for _, at := range failedTest.FindAllStringSubmatchIndex(log, -1) {
+		tests[log[at[2]:at[3]]] = at[0]
+	}
+	if len(tests) > manyTests {
+		return nil
+	}
+	return tests
 }
 
 // cause is what an explanation says, without what differs from one time to the next.
