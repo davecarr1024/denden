@@ -159,11 +159,11 @@ func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 		`<strong class="share">75%</strong> written by Denden`,
 		// Neither the landing of 6 nor that of 9 is known.
 		`<strong class="share">75%</strong> landed by Denden`,
-		`aria-label="2026-12-27, Landed: 1 without a session, 0 not known, 0 with a session"`,
-		`aria-label="2026-12-26, Worded: 0 without a session, 0 not known, 0 with a session"><rect class="slot" width="100%" height="60"/></svg>`,
-		`aria-label="2026-12-25, Worded: 4 without a session, 1 not known, 2 with a session"`,
-		`aria-label="2026-12-25, Written: 5 without a session, 1 not known, 1 with a session"`,
-		`aria-label="2026-12-25, Landed: 5 without a session, 2 not known, 0 with a session"`,
+		`aria-label="2026-12-27, Landed: 1 without a session, 0 not known, 0 otherwise"`,
+		`aria-label="2026-12-26, Worded: 0 without a session, 0 not known, 0 otherwise"><rect class="slot" width="100%" height="60"/></svg>`,
+		`aria-label="2026-12-25, Worded: 4 without a session, 1 not known, 2 otherwise"`,
+		`aria-label="2026-12-25, Written: 5 without a session, 1 not known, 1 otherwise"`,
+		`aria-label="2026-12-25, Landed: 5 without a session, 2 not known, 0 otherwise"`,
 		// Of 60 pixels for the 7 changes of the fullest day.
 		`<rect class="alone" x="12%" y="25" width="76%" height="35"/><rect class="unknown" fill="url(#hatch)" x="12%" y="17" width="76%" height="8"/><rect class="other" x="12%" y="0" width="76%" height="17"/>`,
 		"from 2026-12-14 to 2026-12-27 at the right",
@@ -177,6 +177,35 @@ func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 	inOrder(t, body, `<section id="plans">`, `data-row="Worded"`, `data-row="Written"`, `data-row="Landed"`,
 		`<p class="answer">`, `<div id="counted">`, `<div id="principles">`, `<section id="now">`, `<section id="next">`,
 		`<section id="improved">`, `<section id="weekly">`, `<h1 id="list">`)
+}
+
+func TestASingleChangeAmongManyCanBeSeen(t *testing.T) {
+	t.Parallel()
+	// Of 92 changes of a day, Denden's are the first ones, and a session did the rest.
+	for name, test := range map[string]struct {
+		dendens int
+		label   string
+		parts   string
+	}{
+		"one is Denden's": {1, "1 without a session, 0 not known, 91 otherwise",
+			`<rect class="alone" x="12%" y="59" width="76%" height="1"/><rect class="other" x="12%" y="0" width="76%" height="59"/></svg>`},
+		"one is not": {91, "91 without a session, 0 not known, 1 otherwise",
+			`<rect class="alone" x="12%" y="1" width="76%" height="59"/><rect class="other" x="12%" y="0" width="76%" height="1"/></svg>`},
+	} {
+		var changes []*reviewv1.LandedChange
+		for i := range 92 {
+			number := int32(i + 1)
+			if i < test.dendens {
+				changes = append(changes, alone(number, noon, "wish-a"))
+			} else {
+				changes = append(changes, landedChange(number, noon, wording(byAgent, "ask-a"), writing(byAgent), landing(byAgent)))
+			}
+		}
+		body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, changes...)}})()
+		if !strings.Contains(body, `Written: `+test.label+`"`) || strings.Count(body, test.parts) != 3 {
+			t.Errorf("%s: want %q and in each row %s:\n%s", name, test.label, test.parts, body)
+		}
+	}
 }
 
 func TestEachStepOfAChangeIsJudgedByItself(t *testing.T) {

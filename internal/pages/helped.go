@@ -513,8 +513,14 @@ func (b *helpBoard) draw(days map[string]*[heldKinds][stepStates]int, last time.
 						continue
 					}
 					below += n
-					// Rounded up, so that a single change can be seen.
 					y := helpHeight - (helpHeight*below+b.Most-1)/b.Most
+					above := 0 // The parts still to come on top of this one.
+					for _, more := range day[kind][step+1:] {
+						above += min(more, 1)
+					}
+					// So that a single change can be seen among many, a part has
+					// a pixel at least, and leaves one for each part above it.
+					y = max(min(y, top-1), above)
 					column.Parts = append(column.Parts, helpPart{Class: stepClasses[step], Y: y, Height: top - y})
 					top = y
 				}

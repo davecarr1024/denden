@@ -18,6 +18,25 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 )
 
+// keyInItsPlace is JavaScript for whether the key of the picture stands between the
+// last row and the strict count, and lies on no text. The bar at the top of the window
+// is left out, which lies over whatever is scrolled below it.
+const keyInItsPlace = `(() => {
+	const key = document.querySelector(".bars-key").getBoundingClientRect();
+	const row = [...document.querySelectorAll("#helped .row")].at(-1).getBoundingClientRect();
+	const count = document.querySelector("#helped > .answer").getBoundingClientRect();
+	const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+	for (let node; (node = texts.nextNode());) {
+		const at = node.parentElement;
+		if (!node.data.trim() || at.closest(".bars-key, header, script") || !at.checkVisibility()) continue;
+		const range = document.createRange();
+		range.selectNodeContents(node);
+		if ([...range.getClientRects()].some((r) => r.left < key.right && r.right > key.left &&
+			r.top < key.bottom && r.bottom > key.top)) return false;
+	}
+	return key.height > 0 && key.top >= row.bottom && key.bottom <= count.top;
+})()`
+
 // growingLedger is a record of who helped to which a version can be added.
 type growingLedger struct {
 	knowledgev1connect.KnowledgeServiceClient
@@ -78,6 +97,7 @@ func TestBootstrapIsReadOnAPhoneAndADesktop(t *testing.T) {
 			[...document.querySelectorAll(".row .alone")].every((r) => r.getBoundingClientRect().width >= 12) &&
 			document.documentElement.scrollWidth <= innerWidth &&
 			[...document.querySelectorAll("main *")].every((n) => !n.checkVisibility() || n.getBoundingClientRect().right <= innerWidth)`)
+		tab.Wait(keyInItsPlace)
 		if screen == "finger" {
 			// The rows and the strict count fit into one screen, below the bar.
 			tab.Wait(`document.querySelector("#helped > .answer + p").getBoundingClientRect().bottom -
@@ -103,5 +123,16 @@ func TestBootstrapIsReadOnAPhoneAndADesktop(t *testing.T) {
 			document.querySelector('` + how + `').open && document.querySelector('` + held + `').open &&
 			document.querySelector('` + reason + `').open &&
 			!document.querySelector('#counted details[data-fold="reach"]').open`)
+
+		// The key keeps its place when the page is scrolled by hand, from its top.
+		browser.Eval[bool](tab, `(scrollTo(0, 0), true)`)
+		tab.Wait(`scrollY === 0`)
+		if screen == "finger" {
+			tab.Swipe(browser.Point{X: 195, Y: 600}, browser.Point{X: 195, Y: 300})
+		} else {
+			tab.Wheel(browser.Point{X: 720, Y: 450}, 300)
+		}
+		tab.Wait(`scrollY > 0`)
+		tab.Wait(keyInItsPlace)
 	}
 }
