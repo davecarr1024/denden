@@ -69,8 +69,9 @@ const (
 var guarded = strings.Join(workspace.Guarded(), ", ")
 
 var pickInstructions = fmt.Sprintf(`Pick the next piece of work for the project below. It is started without asking anybody, so
-pick only what the owner has decided already, or the repair of a finding. A program made the
-findings from what went wrong in several requests. Somebody else words the request.
+pick only what the owner has decided already, or the repair of a finding. A finding is
+something that went wrong, became much dearer or slower, or kept Denden from finishing by
+itself, in several requests. A program made them. Somebody else words the request.
 
 - reason: why this comes before anything else, or why there is nothing to do now.
 - work: whether there is a piece to do now. If not, the rest is empty.
@@ -86,11 +87,14 @@ How to pick:
 - Follow the order that the plan gives. docs/standing.md is newer than docs/roadmap.md, and
   says what comes first. A request that it lists as ready is a good pick, once what it waits
   for is there.
-- The repair of a finding comes before the plan if what goes wrong still wastes work, and a
+- The repair of a finding comes before the plan if what it says still wastes work, and a
   change to this repository can end it. It does not if earlier work, an open pull request or
   a request under way repairs it already, if those requests were what broke the test, or if
-  the cause lies outside. A repair adds no feature, and never skips a test or makes it check
-  less.
+  the cause lies outside. A repair looks for the cause first. It adds no feature, raises no
+  limit, never skips a test or makes it check less, and leaves out no check or review to be
+  cheaper, faster or freer.
+- A finding is no fault, and is not picked, if larger requests explain a rise, or a person
+  has to decide on purpose.
 - Take the smallest piece that is useful by itself and is used at once. If a part of the
   plan is large, take its first piece.
 - These are not free: what docs/standing.md has under "Not For Denden To Pick", calls under
@@ -124,8 +128,9 @@ cannot build, run, or look anything up, and cannot ask back.
 - If docs/standing.md has a ready request for this aim, take its text word for word and
   the files that its command line names, without that line. Give it a title of your own.
 - For the repair of a finding, ask that the writer looks for the cause first and repairs that,
-  and that no test is skipped or checks less. Put what the finding says into the text only as
-  far as it helps, and name in may_change the test that fails.
+  that no test is skipped or checks less, that no limit is raised, and that no check or review
+  is left out to be cheaper, faster or freer. Put what the finding says into the text only as
+  far as it helps, and name in may_change the test that fails, if one does.
 - docs/standing.md lists what is open. If the piece is there, ask that the change also takes it out,
   wherever it stands as ready, next, or put off, and leaves the rest of that page as it is. If
   it stays, the same piece is picked again.

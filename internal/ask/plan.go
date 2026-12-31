@@ -199,9 +199,15 @@ func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals i
 	return found, proposals, nil
 }
 
+<<<<<<< main
 // record says what became of earlier changes, what is open and under way, and what goes
 // wrong again and again, or by chance. Main is the commit that main is at.
 func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task) (*planningv1.Record, error) {
+=======
+// record says what became of earlier changes, what is open and under way, and what was
+// found in them.
+func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv1.Record, error) {
+>>>>>>> change
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
 	if err := errors.Join(err, pullsErr); err != nil {

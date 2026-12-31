@@ -1,4 +1,3 @@
-// Package findings says what goes wrong again and again in Denden's own record.
 package findings
 
 import (
