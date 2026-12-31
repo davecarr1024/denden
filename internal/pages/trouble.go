@@ -6,6 +6,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/trouble"
 )
 
@@ -16,19 +17,27 @@ type troubles struct {
 	Since *timestamppb.Timestamp
 	// Unread says that the report could not be read.
 	Unread bool
+	// Reader says that whoever asked may only read, and so is offered no card.
+	Reader bool
+}
+
+// troubleCase is an open case as a page shows it.
+type troubleCase struct {
+	trouble.Open
+	Reader bool
 }
 
 // Needing returns the open cases that need the owner.
-func (t troubles) Needing() []trouble.Open { return t.open(true) }
+func (t troubles) Needing() []troubleCase { return t.open(true) }
 
 // Others returns the open cases that are Denden's to handle.
-func (t troubles) Others() []trouble.Open { return t.open(false) }
+func (t troubles) Others() []troubleCase { return t.open(false) }
 
-func (t troubles) open(needsOwner bool) []trouble.Open {
-	var cases []trouble.Open
+func (t troubles) open(needsOwner bool) []troubleCase {
+	var cases []troubleCase
 	for _, c := range t.Cases {
 		if c.NeedsOwner == needsOwner {
-			cases = append(cases, c)
+			cases = append(cases, troubleCase{Open: c, Reader: t.Reader})
 		}
 	}
 	return cases
@@ -42,7 +51,7 @@ func (p pages) noticed(ctx context.Context) (troubles, error) {
 		if err != nil {
 			return troubles{}, err
 		}
-		content.Report = report
+		content.Report, content.Reader = report, authority.Reader(ctx)
 		if !report.Looked.IsZero() {
 			content.Since = timestamppb.New(report.Looked)
 		}

@@ -877,7 +877,7 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 
 **For you has what is wrong and needs you,** between what waits for an answer and what is to
 be done outside Den: each open case that needs the owner, with what you can do and the same
-button or link as on the page Trouble. One line says how many other cases Denden handles
+**Give me a card** button or link to its card as on the page Trouble. One line says how many other cases Denden handles
 itself, and links to that page. If Denden did not look lately, or what it found cannot be
 read, For you says that this is not known.
 
@@ -889,6 +889,12 @@ everything. First, under **Needs you**, are the cases that
 listed there, and only what needs you is counted in the bar. Below, **Over since, from the last
 day** is closed until you open it, and holds what has been made up for since, with a link to each
 task and no button. If Denden could not look lately, it says since when, and never that nothing is
-wrong. Who only reads sees neither the titles nor what to do. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
+wrong. Who only reads sees neither the titles nor what to do, and gets no button for a card.
+
+A case that needs you and has no card has the button **Give me a card**. A case that is
+Denden's to handle asks nothing of you, so its button is folded away under **Decide this
+yourself**: Denden prepares a question with choices, and you answer it under **For you**. What
+you opened stays open while the page reads itself again. A case that has a card links to it, with
+no fold. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
 for each case [that you can act on](design.md#noticing-trouble). It is the alert of the case's
-card under **For you**, where you answer it. Press **Give me a card** on a case that has none.
+card under **For you**, where you answer it. Press **Give me a card** on such a case that has none.
