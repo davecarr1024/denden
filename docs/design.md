@@ -679,7 +679,7 @@ default.
 | Role | How it is known | What it may do |
 | --- | --- | --- |
 | Owner | A person, with the passkey | All of the below, and alone: start again, approve what is left to the owner |
-| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop |
+| Person | The name that Tailscale's proxy gives, on an entrance that no worker reaches, if it is on the list of who may act | Ask, answer, cancel, stop, hold a request and let it go on |
 | Dev agent | An account of its own on GitHub | Ask and review under a cap, cancel what it asked for. Never answer or start |
 | Worker | A secret for its kind | Claim and finish only the tasks of its kind |
 | Reader | Reaches the pages, with another name or none | Read, but not what somebody wrote |
@@ -710,6 +710,8 @@ else. It needs no sign-in and no passkey for each request.
   An error keeps its kind and loses its words. Numbers and choices always show, also in a new
   field, so whoever adds one that is private has to hide it there.
 - A request at the workers' address can read, and do nothing as a person.
+- Only a person on the list may [hold a request](#holding-a-request), let it go on or stop it
+  from the map. Readers get no buttons, and the server refuses what they or a worker send.
 - Denden's command line on the machine names the user who runs it, and needs no place on the
   list. Whoever has a shell there could write any name.
 - Without the setting, one address serves all, as for development. A server with a public
@@ -718,7 +720,8 @@ else. It needs no sign-in and no passkey for each request.
 **What people did is kept** with the name, the time, and what it was about, and the page
 **Who did what**, at `/acts`, shows the latest. A test alert changes nothing and is left out.
 An act is written down once the server has taken it, so a form that is sent twice can show
-twice. If writing fails, the act holds and the log says so. If the server is killed in
+twice. Holding, going on and stopping a request are written only if they changed something,
+though two cancellations that arrive at the same moment can both be written. If writing fails, the act holds and the log says so. If the server is killed in
 between, the act holds without a name. The names stay out of the records of tasks, which can
 become public.
 
@@ -755,8 +758,9 @@ with `scripts/den.sh start-again` on its machine, and the record says so.
 ## Holding A Request
 
 A request is a root task with everything below it. The server can hold one unfinished request,
-so that no new step of it starts, and let it go on. These are functions of the scheduler for
-pages to call. No page or button calls them yet. While a request is held:
+so that no new step of it starts, and let it go on. Whoever [may act](#who-may-do-what) does
+both on [the map](watching.md), also while Den is [stopped](#stopping-den); going on does not
+start Den. While a request is held:
 
 - No server hands out a task of it, also not one made after the hold, one chosen by a fallback
   or a plan, or a new try after a failure. A claim reads this in its own transaction, so a hold
@@ -906,7 +910,8 @@ nothing. What keeps the pages safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
   of a request for a [proposal](#proposals), the one that asks for a card about a trouble,
-  [Stop and Start](#stopping-den), and the buttons for [alerts](#alerts) do. The server takes
+  [Stop and Start](#stopping-den), the buttons that [hold a request](#holding-a-request), let
+  it go on or cancel it, and the buttons for [alerts](#alerts) do. The server takes
   each form only if a browser says it came from the same origin, and from
   [a person](#who-may-do-what). Every page lets its forms be sent only to Den itself.
 - The server refuses requests for pages and for the API that name another host than

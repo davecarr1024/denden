@@ -93,6 +93,16 @@ name a task, as in `/world?id=…`.
   promises nothing about who can read other replies. Other decisions and signed approvals do not
   show it. When the task that asks an open question cannot be read, the page still shows the
   question and its form, with these careful words, whoever asked.
+- **Acting on one request.** The inspector of a task of an unfinished request has, for whoever
+  [may act](design.md#who-may-do-what), *Hold*, or *Go on* if it is held, and *Stop this
+  request*. They are about that request alone, unlike *Stop* in the corner, which stops all of
+  Den. *Stop this request* does nothing until a second button is tapped, which says that it ends
+  the request for good, that the work of a running step is lost, and that what already happened
+  outside Den is not undone. New readings keep that button, and selecting something else or
+  closing the inspector drops it. It cancels as `denden cancel` does, and the task records that
+  a person stopped it from the page. If Den does not confirm a send, the inspector says that the act may
+  not have been taken and that trying again is safe, and then shows what is recorded. Each act
+  is listed on *Who did what*. None changes a cap, review, check or approval, or lands anything.
 - **A [held request](design.md#holding-a-request)** says *Held* in words on its cluster of the
   world, also where there is no room for its name, and *Held, one step still finishing* while a
   step of it runs. It stays on the map as long as it is held and unfinished. The inspector of its

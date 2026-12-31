@@ -123,6 +123,12 @@
     {{with .Hold}}<p class="held-by">Held by {{text .By}} since {{template "time" .Since}}.</p>{{end}}
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
     <p>{{template "why" .Unnamed}}</p>
+    {{with .Steer}}<form class="steer" method="post" action="/request">
+      <input type="hidden" name="id" value="{{.ID}}"><input type="hidden" name="seen" value="{{.Seen}}">
+      <h4>This request</h4>
+      <p>{{if .Held}}<button name="act" value="go-on">Go on</button>{{else}}<button name="act" value="hold">Hold</button>{{end}} <button type="button" value="ask" data-stop>Stop this request</button></p>
+      <p><button name="act" value="cancel" hidden>End this request for good. The work of a running step is lost, and what already happened outside Den is not undone.</button></p>
+    </form>{{end}}
     {{with .Asked}}<p class="asked">The request asked: {{text .}}</p>{{end}}
     <p>{{text .Contract}} · v{{.ContractVersion}}</p>
     <p>{{with .Cost}}Cost: {{.}}{{else}}May not spend money.{{end}}</p>
