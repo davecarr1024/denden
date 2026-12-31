@@ -52,6 +52,7 @@ UTC. How it works is in the document that it links to.
 | Denden's signals about itself are input that it can interpret and act on, and not only alerts for me. That is how it watches and heals itself. Only the warning about the plans is under way, and the rest is [a direction](ideas.md#measurements-that-start-work). | 2026-12-30 |
 | Den is never restarted by the clock. A restart needs a reason. | 2026-12-30 |
 | Several instances of Den and rolling updates matter for its availability. | 2026-12-30 |
+| How many changes a day Denden picks by itself is left to who develops it. It becomes three, each for at most 16 dollars of plan use. | 2026-12-31 |
 | Once an update leaves no gap, releases are no longer collected into batches: each change that lands is released by itself, as continuous delivery. | 2026-12-30 |
 | Knowledge drives the system. Tasks express what it wants, with the conditions, and the scheduler picks the best way to do them. [How](v2.md#from-knowledge-to-work) | 2026-12-29 |
 | Writing, reviewing, judging risk, and other work of models can move between models, as far as the scheduler can tell. [How](v2.md#any-model-can-do-any-work) | 2026-12-29 |
@@ -116,6 +117,8 @@ UTC. How it works is in the document that it links to.
 | On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
 | The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
+| *For you* shows only what needs me now, and an entry goes as soon as I have answered it. | 2026-12-31 |
+| Den shows how the work itself is going: how fast the plans are used, how fast development moves, and what holds it up, such as too few writers. It starts small. Later it becomes the view from which a system that scales by itself is run. | 2026-12-31 |
 | Staying data driven is the most important principle: a tuning choice starts from what was measured, names the number that it should move, and is kept only if it did. | 2026-12-30 |
 | A design is judged by observability, controllability, graceful degradation, scalability and replication. Observability may be built ahead of need. | 2026-12-30 |
 | Denden should grow to where it needs Kubernetes, also to start and end workers by the load. It is a direction without a date, and is planned for technical questions and cost first. | 2026-12-30 |
