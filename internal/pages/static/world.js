@@ -630,9 +630,10 @@ const fullName = link => link.dataset.name ??= link.firstChild.textContent;
 // What the name of a request must not lie over: its shapes and the names of its
 // tasks, on the map. It comes from the layout, so that what is still moving
 // counts where it goes.
-function covered({region, own}) {
+function covered({region, own, things = []}) {
   const boxes = [];
   const add = (left, top, width, height) => boxes.push({left, top, right: left + width, bottom: top + height});
+  for (const {box} of things) if (box) boxes.push(box);
   for (const point of own) {
     const asks = point.look === "asks";
     // A question has a ring, and keeps its size on a smaller map.
@@ -723,6 +724,7 @@ function label() {
   const now = [scene, arranged, view.scale, closer(), view.near ?? view.root];
   if (labelled?.every((was, i) => was === now[i])) return;
   labelled = now;
+  surround();
   // All names are reset before any is measured, and so the page is laid out
   // once for each step, not once for each name.
   const names = scene.regions.map(one => {
@@ -789,6 +791,58 @@ function label() {
     name.classList.toggle("unnamed", out);
     if (!out) taken.push(box);
   });
+}
+
+// Puts the things of the request that is looked at closely by their tasks, on no
+// shape or name, and has its outline hold them. They have no place in the
+// arrangement, so that no task moves for them and the whole map has no room for
+// them. A line joins each to the tasks that recorded it.
+function surround() {
+  const {canvas, regions} = scene;
+  canvas.querySelectorAll(".tie").forEach(old => old.remove());
+  for (const {things} of regions) for (const thing of things) delete thing.box;
+  const taken = regions.flatMap(covered);
+  const points = new Map(regions.flatMap(({own}) => own).map(point => [point.task, point]));
+  for (const {region, root, things} of regions) {
+    const centre = arranged.centres.get(root);
+    let {round, rx, ry} = arranged.radii.get(root);
+    for (const thing of region.classList.contains("near") ? things : []) {
+      const {node} = thing;
+      const by = points.get(thing.beside);
+      const [width, height] = [node.offsetWidth, node.offsetHeight];
+      const [left, right] = [arranged.left + width / 2, arranged.wide - width / 2];
+      // The nearest free place on a ring around its task, below it first.
+      let x, y, box;
+      for (let radius = by.radius + 40; !box; radius += 10) {
+        for (let step = 0; step < 24 && !box; step++) {
+          const angle = Math.PI / 2 + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * Math.PI / 12;
+          x = Math.round(Math.max(left, Math.min(right, by.x + radius * Math.cos(angle))));
+          y = Math.round(by.y + radius * Math.sin(angle));
+          const tried = {left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2};
+          if (tried.top >= arranged.top && !taken.some(other => tried.left < other.right && other.left < tried.right &&
+            tried.top < other.bottom && other.top < tried.bottom)) box = tried;
+        }
+      }
+      taken.push(box);
+      thing.box = box;
+      node.style.left = x + "px";
+      node.style.top = y + "px";
+      const [across, down] = [Math.abs(x - centre.x) + width / 2, Math.abs(y - centre.y) + height / 2];
+      if (round) rx = ry = Math.max(rx, Math.hypot(across, down) / .96);
+      else [rx, ry] = [Math.max(rx, across), Math.max(ry, down)];
+      for (const [kind, tasks] of [["made", [thing.made]], ["given", thing.used]]) {
+        for (const task of tasks) {
+          const end = points.get(task);
+          if (!end) continue; // None made it, or one that the map does not show.
+          const path = svg("path", {class: "tie " + kind, d: `M${end.x} ${end.y} L${x} ${y - height / 2 + 15}`});
+          path.dataset.of = root;
+          canvas.querySelector(".wires").prepend(path);
+        }
+      }
+    }
+    canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`)
+      .setAttribute("d", outline(centre, {round, rx, ry}, root));
+  }
 }
 
 // Shows the map as closely as it is looked at. Of the request that is looked at,
@@ -974,7 +1028,7 @@ function resize() {
 }
 // In another room, what is selected may have come under the inspector.
 function revealChosen() {
-  const chosen = scene.canvas.querySelector(".point.chosen, .hex.chosen");
+  const chosen = scene.canvas.querySelector(".point.chosen, .hex.chosen, .region.near .thing.chosen");
   if (chosen) reveal(chosen);
 }
 const watching = new ResizeObserver(resize);
@@ -1083,7 +1137,11 @@ function draw(live) {
     ended: !!region.dataset.ended,
     long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10),
     notes: region.querySelectorAll("h2 :is(.left-out, .more)").length,
-    own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order)}));
+    own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order),
+    things: [...region.querySelectorAll(".thing")].map(node => ({node, task: node.dataset.thing,
+      beside: node.dataset.beside, made: node.dataset.made,
+      used: [...node.querySelectorAll("[data-used]")].map(({dataset}) => dataset.used)}))}));
+  const things = new Map(regions.flatMap(region => region.things).map(thing => [thing.task, thing]));
   const points = new Map();
   for (const {region, root, own} of regions) {
     for (const point of own) {
@@ -1104,15 +1162,18 @@ function draw(live) {
   function remember(id) {
     const edge = links.get(id);
     const url = new URL(location);
-    const near = [edge?.to, edge?.from, points.get(id)].find(point => point && !point.item) ??
+    const near = [edge?.to, edge?.from, points.get(id), points.get(things.get(id)?.beside)]
+      .find(point => point && !point.item) ??
       [...points.values()].find(point => point.given.has(id) || point.stored.has(id));
     url.searchParams.set("id", near.task);
     url.hash = near.task === id ? "" : fragment(id);
     history.replaceState(history.state, "", url); // The entry may be that of an open panel.
   }
-  const anchor = id => points.has(id) ? points.get(id).node.querySelector("a") : links.get(id).element;
+  const anchor = id => points.get(id)?.node.querySelector("a") ?? things.get(id)?.node.querySelector("a") ??
+    links.get(id).element;
+  const drawn = id => points.has(id) || links.has(id) || things.has(id);
   function choose(id) {
-    if (!points.has(id) && !links.has(id)) return;
+    if (!drawn(id)) return;
     selected = id;
     asked = true;
     expired = false;
@@ -1143,7 +1204,7 @@ function draw(live) {
     url.hash = "";
     history.replaceState(history.state, "", url);
     render();
-    if (within && (points.has(was) || links.has(was))) anchor(was).focus({preventScroll: true});
+    if (within && drawn(was)) anchor(was).focus({preventScroll: true});
     // The whole map that made room goes back where it was.
     if (!magnified()) back();
     document.dispatchEvent(new Event("panel"));
@@ -1248,6 +1309,11 @@ function draw(live) {
       point.node.classList.toggle("held", held.has(point.task));
       if (current) into.append(point.node.querySelector("template").content.cloneNode(true));
     }
+    for (const {task, node} of things.values()) {
+      node.querySelector("a").setAttribute("aria-pressed", task === selected);
+      node.classList.toggle("chosen", task === selected);
+      if (task === selected) into.append(node.querySelector("template").content.cloneNode(true));
+    }
     for (const [id, link] of links) {
       link.element.setAttribute("aria-pressed", id === selected);
       link.element.classList.toggle("chosen",
@@ -1260,6 +1326,7 @@ function draw(live) {
       into.textContent = "Open a task for its attempts and history, or knowledge for its contents.";
       return;
     }
+    if (things.has(selected)) return; // All that it says is written above.
     const edge = links.get(selected);
     if (edge) {
       // A reused view has a page of its own.
@@ -1374,6 +1441,7 @@ function draw(live) {
     // Selecting a question leads to its decision.
     if (point.look !== "asks") pressable(point.node.querySelector("a"), point.task);
   }
+  for (const {task, node} of things.values()) pressable(node.querySelector("a"), task);
   previous = facts;
   // The request that was gone to has ended, or is gone.
   const seen = regions.find(region => region.root === view.root);
@@ -1393,10 +1461,10 @@ function draw(live) {
   }
 
   const hash = unfragment(location.hash);
-  const named = links.has(hash) || !!points.get(hash)?.item;
+  const named = links.has(hash) || things.has(hash) || !!points.get(hash)?.item;
   // Nothing takes the place of a selection that left the map, or of a task that
   // the address names and the map does not show.
-  expired ||= selected !== undefined && !points.has(selected) && !links.has(selected);
+  expired ||= selected !== undefined && !drawn(selected);
   selected = expired ? undefined
     : named ? hash
     : points.has(pinned) ? pinned
