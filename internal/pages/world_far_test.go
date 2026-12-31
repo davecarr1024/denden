@@ -95,6 +95,26 @@ func TestTheWorldShowsMuchWorkAllAtOnce(t *testing.T) {
 	w.Wait(`document.querySelectorAll(".point.placed").length === 375 && !!document.querySelector(".canvas.far") && ` + rested)
 	w.showsAll("desk")
 
+	// One click on a shape goes to its request and opens the inspector for it,
+	// which names no worker.
+	before := browser.Eval[map[string]string](w.Tab, places)
+	opened := func(window string) {
+		t.Helper()
+		w.Wait(lookedAt + ` && ` + scale + ` >= 1 && !!document.querySelector(".region.near")`)
+		w.inspects("request-7")
+		w.Wait(seenBeside("request-7"))
+		if browser.Eval[bool](w.Tab, `/\bann\b/.test(document.getElementById("inspect").innerText)`) {
+			t.Errorf("in the window of %s, the inspector names the worker", window)
+		}
+		w.Press("\u001b")
+		w.Wait(`!!document.querySelector("body > aside.closed")`)
+	}
+	w.Click(w.Middle(`[data-task="request-7"] .shape`))
+	opened("1440 by 900")
+	w.Click(w.Middle("[data-everything]"))
+	w.Wait(allShown)
+	w.stayed(before)
+
 	at := w.Middle(".viewport")
 	in := func() {
 		w.Wheel(at, -100)
@@ -121,9 +141,9 @@ func TestTheWorldShowsMuchWorkAllAtOnce(t *testing.T) {
 	w.Pinch(at, 260, 40)
 	w.Wait(allShown)
 
-	// A tap on a shape goes to its request, where everything has its name.
+	// One tap does the same.
 	w.Tap(w.Middle(`[data-task="request-7"] .shape`))
-	w.Wait(lookedAt + ` && ` + scale + ` >= 1 && !!document.querySelector(".region.near")`)
+	opened("360 by 640")
 	w.Tap(w.Middle("[data-everything]"))
 	w.Wait(allShown)
 

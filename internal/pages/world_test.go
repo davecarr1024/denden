@@ -230,7 +230,11 @@ func TestTheWorldFinishesAndKeepsItsPlaces(t *testing.T) {
 	// What goes on stands above what has ended.
 	w.Wait(rested + ` && document.querySelector('[data-task="second"] .shape').getBoundingClientRect().bottom <
 		document.querySelector('[data-task="first"] .shape').getBoundingClientRect().top`)
-	w.inspects("#1 · ann · succeeded")
+	// The worker's ID is not said, and the implementation is.
+	w.inspects("#1 · succeeded", "pen v2")
+	if got := browser.Eval[string](w.Tab, `document.getElementById("inspect").innerText`); strings.Contains(got, "ann") {
+		t.Errorf("the inspector names the worker: %q", got)
+	}
 }
 
 func TestTheWorldPutsWhatRunsFirstAndNamesItInWords(t *testing.T) {
@@ -259,8 +263,9 @@ func TestTheWorldPutsWhatRunsFirstAndNamesItInWords(t *testing.T) {
 			const name = document.querySelector('.region[data-root="sync"] h2 a');
 			const running = box(document.querySelector('[data-task="sync"] .shape'));
 			const ended = [...document.querySelectorAll('.region[data-root="big"] .shape')];
-			return name.innerText === "Reading the documents into Knowledge" &&
-				box(name).width > 100 && box(name).height > 20 && box(name).left >= 0 && box(name).right <= innerWidth &&
+			// In lines within the outline, or cut and then said in full.
+			return (name.getAttribute("title") ?? name.innerText.replace(/\s+/g, " ")) === "Reading the documents into Knowledge" &&
+				box(name).width > 50 && box(name).height > 14 && box(name).left >= 0 && box(name).right <= innerWidth &&
 				ended.length === 13 && ended.every((n) => box(n).top > running.bottom && box(n).top > box(name).bottom);
 		})()`)
 		// No identifier is seen on the map.
