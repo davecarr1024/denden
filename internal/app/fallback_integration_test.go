@@ -101,14 +101,14 @@ func TestReviewerRegistersWritesIndependentlyOfServerPolicy(t *testing.T) {
 			worker(t, map[string]string{config.ServerURL: server.URL, config.Review: "codex", config.RouteWrites: enabled})
 			claim := eventually.Receive(t, 30*time.Second, "Codex worker to offer work", capture.claims)
 			for _, offer := range claim.Offers {
-				if offer.Contract == develop.WriteChange.Name || offer.Contract == develop.FixChange.Name || offer.Contract == propose.DraftProposal.Name {
+				if offer.Contract == develop.WriteChange.Name || offer.Contract == develop.FixChange.Name || offer.Contract == propose.DraftProposal.Name || offer.Contract == propose.ChooseParts.Name {
 					t.Fatalf("ordinary write offer %v", offer)
 				}
 			}
-			if len(claim.Registrations) != 5 {
+			if len(claim.Registrations) != 6 {
 				t.Fatalf("wrong number of registrations: %v", claim)
 			}
-			for i, contract := range []string{propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, planning.PickNext.Name, planning.WordChange.Name} {
+			for i, contract := range []string{propose.ChooseParts.Name, propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, planning.PickNext.Name, planning.WordChange.Name} {
 				offer := claim.Registrations[i]
 				if offer.Contract != contract || offer.Quota != codex.PlanName || offer.MaxMicrodollars != 500000 {
 					t.Fatalf("wrong registration: %v", offer)

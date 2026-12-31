@@ -34,9 +34,10 @@ import (
 
 const limit = 30 * time.Second
 
-// writer is a model that gives the same proposal each time.
+// writer is a model that gives the same proposal each time, and chooses these parts.
 type writer struct {
 	output    string
+	parts     string
 	err       error
 	questions chan string
 }
@@ -49,7 +50,11 @@ func (w writer) Ask(_ context.Context, question, schema string) (model.Answer, e
 		return model.Answer{}, errors.New("the schema is no JSON")
 	}
 	w.questions <- question
-	return model.Answer{Output: []byte(w.output), Usage: &taskv1.Usage{Microdollars: 1}}, w.err
+	output := w.output
+	if strings.HasPrefix(question, "Somebody will propose") {
+		output = w.parts
+	}
+	return model.Answer{Output: []byte(output), Usage: &taskv1.Usage{Microdollars: 1}}, w.err
 }
 
 const good = `{"reply": "Here it is.", "title": "Hear about decisions", "gain": "You hear at once.", "reason": "You wait less.",
@@ -68,12 +73,19 @@ type system struct {
 // start runs a server, and a worker that proposes with a model of this answer.
 func start(t *testing.T, output string, err error) system {
 	t.Helper()
+	return startOn(t, "The plan.\n", writer{output: output, err: err})
+}
+
+// startOn is start for a project with this roadmap.
+func startOn(t *testing.T, roadmap string, w writer) system {
+	t.Helper()
 	s := system{
-		t: t, hub: githubtest.New(t, map[string]string{"docs/roadmap.md": "The plan.\n", "code.go": "package code\n"}), asked: make(chan string, 20),
+		t: t, hub: githubtest.New(t, map[string]string{"docs/roadmap.md": roadmap, "code.go": "package code\n"}), asked: make(chan string, 20),
 		server: servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: decision.Decide.Name}),
 	}
+	w.questions = s.asked
 	worker := work.NewWorker("worker", s.server.Tasks, s.server.Logs.Logger(), propose.Implementations(
-		writer{output: output, err: err, questions: s.asked}, "made-up-plan", propose.Repositories{Local: s.hub.Repositories})...)
+		w, "made-up-plan", propose.Repositories{Local: s.hub.Repositories})...)
 	worker.Poll = 5 * time.Millisecond
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan struct{})
