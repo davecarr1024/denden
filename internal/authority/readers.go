@@ -231,8 +231,10 @@ func ReadTrouble(report func(context.Context) (trouble.Report, error)) func(cont
 			if err != nil {
 				return trouble.Report{}, wordless(err)
 			}
-			for i := range found.Cases {
-				found.Cases[i].Key, found.Cases[i].Title = "", Hidden
+			for _, cases := range [][]trouble.Open{found.Cases, found.Over} {
+				for i := range cases {
+					cases[i].Key, cases[i].Title = "", Hidden
+				}
 			}
 		}
 		return found, err

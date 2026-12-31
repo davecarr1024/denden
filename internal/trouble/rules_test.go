@@ -60,14 +60,14 @@ func expect(t *testing.T, tasks []*taskv1.Task, want ...string) {
 }
 
 func TestEachRequestThatEndsWithoutAResultIsACase(t *testing.T) {
-	expect(t, []*taskv1.Task{failed("ask-1", "no file 'a.go' after 12 tries", time.Hour)}, "ended|ask-1")
-	// A second one for the same cause is told too, and is the same trouble twice.
-	two := []*taskv1.Task{failed("ask-1", "no file 'a.go'", time.Hour), failed("ask-2", "no file 'b.go'", time.Hour)}
-	expect(t, two, "ended|ask-1", "ended|ask-2", "twice|no file …")
-	if got := find(two, false)[0].Title; got != "Request ask-1 ended without a result: no file …" {
+	expect(t, []*taskv1.Task{failed("wish-1", "no file 'a.go' after 12 tries", time.Hour)}, "ended|wish-1")
+	// A second one for the same cause is told too, and its attempts add no case.
+	two := []*taskv1.Task{failed("wish-1", "no file 'a.go'", time.Hour), failed("wish-2", "no file 'b.go'", time.Hour)}
+	expect(t, two, "ended|wish-1", "ended|wish-2")
+	if got := find(two, false)[0].Title; got != "Request wish-1 ended without a result: no file …. Den can't tell whether somebody asked again" {
 		t.Error(got)
 	}
-	expect(t, []*taskv1.Task{stopped(t, "ask-1", changev1.Developed_STOPPED_NOTHING_CHANGED)}, "ended|ask-1")
+	expect(t, []*taskv1.Task{stopped(t, "wish-1", changev1.Developed_STOPPED_NOTHING_CHANGED)}, "ended|wish-1")
 	// The round limit, a cancelled request, and a step below a root that goes on
 	// are not such an end.
 	cancelled := failed("ask-3", "stop", 48*time.Hour)
@@ -95,13 +95,13 @@ func TestTheSameTroubleTwiceInADayIsACase(t *testing.T) {
 		broke(taskv1.AttemptState_ATTEMPT_STATE_FAILED, "old", time.Minute),
 		{State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE},
 	}}
-	expect(t, []*taskv1.Task{one}, "twice|no reason given")
+	expect(t, []*taskv1.Task{one}, "cause|ask-1|no reason given")
 	long := strings.Repeat("é", 200)
 	two := &taskv1.Task{Id: "ask-2", State: taskv1.State_STATE_RUNNING, Attempts: []*taskv1.Attempt{
 		broke(taskv1.AttemptState_ATTEMPT_STATE_FAILED, long, time.Hour),
 		broke(taskv1.AttemptState_ATTEMPT_STATE_FAILED, long, time.Minute),
 	}}
-	expect(t, []*taskv1.Task{two}, "twice|"+strings.Repeat("é", 160))
+	expect(t, []*taskv1.Task{two}, "cause|ask-2|"+strings.Repeat("é", 160))
 }
 
 func TestAReadyTaskWaitsForSomething(t *testing.T) {

@@ -52,9 +52,30 @@ func owners(id string) bool {
 
 var varying = regexp.MustCompile(`"[^"]*"|'[^']*'|\S*[0-9/]\S*`)
 
-// cause is what an explanation says, without what differs from one time to the next.
+// writerSays begins what a model said of its own patch, which differs each time.
+const writerSays = "the writer says:"
+
+// cause is why something failed. A request and its failed step have the same one,
+// so it leaves out what names the step, and what the writer said.
 func cause(explanation string) string {
-	said := strings.Join(strings.Fields(varying.ReplaceAllString(explanation, "…")), " ")
+	if before, _, found := strings.Cut(explanation, writerSays); found {
+		explanation = before + writerSays
+	}
+	why := words(explanation)
+	for strings.HasPrefix(why, "…") {
+		why = strings.TrimSpace(strings.TrimPrefix(why, "…"))
+	}
+	return bounded(why)
+}
+
+// steady is what a text says, without what differs from one time to the next.
+func steady(text string) string { return bounded(words(text)) }
+
+func words(text string) string {
+	return strings.Join(strings.Fields(varying.ReplaceAllString(text, "…")), " ")
+}
+
+func bounded(said string) string {
 	if said == "" {
 		return "no reason given"
 	}
@@ -68,9 +89,7 @@ func cause(explanation string) string {
 // EndedWithout ended. Several tasks can wait for the same thing, and each is a case
 // with that key. While Denden is stopped, nothing is expected to move.
 func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopped bool) []Case {
-	var cases []Case
-	troubled := map[string]int{} // How often each cause came up.
-	latest := map[string]string{}
+	cases := byCause(tasks, ended, now)
 	// The implementations that run now, and those that have run each contract.
 	busy, served := map[string]bool{}, map[string][]string{}
 	for _, t := range tasks {
@@ -79,30 +98,15 @@ func Find(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time, stopp
 			if a.State == taskv1.AttemptState_ATTEMPT_STATE_ACTIVE {
 				busy[a.Implementation] = true
 			}
-			if a.EndedAt != nil && now.Sub(a.EndedAt.AsTime()) < recent && brokeOrHandedBack(a) {
-				why := cause(a.Explanation)
-				troubled[why]++
-				latest[why] = max(latest[why], t.Id)
-			}
 		}
 	}
 	for _, t := range tasks {
-		if why, ok := endedWithout(t); ok {
-			if at, ok := ended[t.Id]; ok && now.Sub(at) < recent {
-				cases = append(cases, Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id, Phone: owners(t.Id)})
-			}
-		}
 		if !stopped && t.State == taskv1.State_STATE_READY && !t.Human && !checking(t, now) {
 			// Work that waits its turn behind a busy worker is not stuck.
 			behind := slices.ContainsFunc(served[kind(t)], func(name string) bool { return busy[name] })
 			if c := stuck(t, now); !behind || !strings.HasPrefix(c.Key, untaken) {
 				cases = append(cases, c)
 			}
-		}
-	}
-	for why, times := range troubled {
-		if times > 1 {
-			cases = append(cases, Case{Key: "twice|" + why, Title: "The same trouble twice in a day: " + why, Task: latest[why]})
 		}
 	}
 	slices.SortFunc(cases, func(a, b Case) int { return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.Task, b.Task)) })
@@ -175,13 +179,13 @@ func stuck(t *taskv1.Task, now time.Time) Case {
 	// A refused sign-in can be a routed task's plan wait too, and only the owner
 	// repairs it, so it is looked at first.
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(now) && strings.Contains(t.WaitingFor, signIn):
-		why := cause(t.WaitingFor)
+		why := steady(t.WaitingFor)
 		c.Key, c.Title, c.Phone = "stuck|wait|"+why, "Work is postponed because of "+why, true
 	case task.PlanWindow(t):
 		plan := t.Attempts[len(t.Attempts)-1].Quota
 		c.Key, c.Title = "stuck|plan|"+plan, "Work waits for the plan "+plan
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(now):
-		why := cause(t.WaitingFor)
+		why := steady(t.WaitingFor)
 		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why // Limits and other services pass.
 	default:
 		c.Key, c.Title, c.Phone = untaken+t.Contract, "No worker takes "+t.Contract, true

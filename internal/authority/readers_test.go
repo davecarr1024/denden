@@ -168,12 +168,15 @@ func TestAReaderGetsTheFormOfATaskWithoutItsTexts(t *testing.T) {
 func TestAReaderSeesThatSomethingIsWrongAndNotItsWords(t *testing.T) {
 	t.Parallel()
 	report := authority.ReadTrouble(func(context.Context) (trouble.Report, error) {
-		return trouble.Report{Cases: []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1"}}}, nil
+		return trouble.Report{
+			Cases: []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1"}},
+			Over:  []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1"}},
+		}, nil
 	})
 	for login, want := range map[string]trouble.Open{
 		"ann": {Key: "ended|private", Title: "private", Task: "ask-1"}, "eve": {Title: "…", Task: "ask-1"},
 	} {
-		if got, err := report(comesIn(t, login)); err != nil || got.Cases[0] != want {
+		if got, err := report(comesIn(t, login)); err != nil || got.Cases[0] != want || got.Over[0] != want {
 			t.Errorf("%s sees %+v, %v", login, got, err)
 		}
 	}

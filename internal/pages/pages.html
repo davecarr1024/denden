@@ -85,4 +85,5 @@
 {{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so this may be out of date.</p>{{end}}
 {{range .Cases}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}</p>
 {{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
-{{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}{{end}}
+{{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}
+{{if .Over}}<details id="over"><summary>Over since, from the last day</summary>{{range .Over}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}</p>{{end}}</details>{{end}}{{end}}

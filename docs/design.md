@@ -718,8 +718,8 @@ readings.
 
 | A case | When | One for each |
 | --- | --- | --- |
-| A request ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended | Request |
-| The same trouble twice | In the last day, twice for one cause, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
+| A request from Den ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended. It was started in the box or by a card, and its failed attempts add no other case | Request |
+| Something went wrong | In the last day any other request was lost in this way, or at least twice, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
 | Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
@@ -731,7 +731,31 @@ those tasks had it, the case says that it is new since the last release. One fai
 little. This does not say whether a release does what was asked for.
 
 A cause is the explanation with its numbers, names in quotes, and words with digits or
-slashes left out. The ten minutes are counted for each task from the first look that saw it
+slashes left out, as are any such words that it begins with and what a writer says of its own
+patch. The case of a cause counts, over all requests, each one's failed attempts and at least
+1, and its title says in words what went wrong, how often, and to which request last. It is
+named after that request and the cause, so it comes back when the same happens again, also
+after it was dismissed or acted on.
+
+A case of these two rules is over once one of these signs shows it, by the tasks that were
+read. Later means after the failure ended, and a time, input, or outcome that is missing is
+no sign:
+
+- A lost review: a later review of the same repository and head succeeded.
+- A lost reading of documents, record of help, or choice: a newer one of its kind succeeded,
+  which also ends what its own attempts did.
+- Any lost request: a later change or proposal has a line that is exactly `Again: <the lost
+  request>`. If that one is lost too, it is a case itself.
+- Failed attempts: after the last of them, the same implementation finished at least as many
+  different tasks of the same contract and version as had failed. This holds for each
+  contract and implementation that had the cause.
+
+A cause is over only when every lost request and all failed attempts in it are. A lost request
+with no sign says that Den can't tell whether somebody asked again. What is over is listed
+apart for the rest of the day, is not counted or told, and gets no card. An unreadable history
+hides no case.
+
+The ten minutes are counted for each task from the first look that saw it
 ready, so postponing it again and again does not look like progress, and a gap of less than
 3 minutes does not end them. A case that was gone for 30 minutes is told anew when it comes
 back, except one of a plan, which is remembered for a week and so told once in its window. If no look has succeeded for 3 minutes, the page says since when, and nothing is told.
