@@ -202,6 +202,15 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
   header .instance { display: block; }
 }
 
+/* Whether Denden works, in the corner of every page, above what scrolls. The room
+   below the last line of a page lets it be scrolled clear. */
+#den { position: fixed; z-index: 11; right: var(--den-right, .5rem); bottom: .5rem; }
+.den-control { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-width: 44px; min-height: 44px; padding: 0 .8rem; border: 2px solid var(--edge); border-radius: 1.4rem; background: var(--wall); color: var(--text); font: inherit; font-weight: 650; text-decoration: none; box-shadow: 0 2px 8px #29252633; cursor: pointer; }
+#den [hidden] { display: none; }
+#den[data-state="stopped"] .den-control { border: 3px solid var(--text); background: var(--bad); color: #fff; font-weight: 800; }
+#den-stop { position: fixed; inset: auto var(--den-right, .5rem) 3.75rem auto; width: min(20rem, calc(100% - 1rem)); max-height: calc(100dvh - 4.5rem); overflow: auto; margin: 0; padding: .25rem 1rem; border: 1px solid var(--edge); border-radius: .8rem; background: var(--wall); color: var(--text); box-shadow: 0 .5rem 1.5rem #29252640; }
+#den-stop form { display: flex; flex-wrap: wrap; gap: .6rem; }
+
 /* How the goal stands is read on a phone, above the list of changes. */
 #goal, #outside { max-width: 45rem; overflow-wrap: anywhere; }
 #goal ul, #outside ul { padding-left: 1.2rem; }
