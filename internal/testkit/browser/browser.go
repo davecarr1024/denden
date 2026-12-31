@@ -133,6 +133,21 @@ func (b *Tab) describe(expression string) string {
 func (b *Tab) Resize(width, height int64) {
 	b.t.Helper()
 	run(b, chromedp.EmulateViewport(width, height))
+	b.laidOut()
+}
+
+// laidOut waits until the page has laid itself out for a new window. The browser tells
+// it only with its next frame, so until then a shape is still where it was before, and
+// a click there hits nothing.
+func (b *Tab) laidOut() {
+	b.t.Helper()
+	Eval[bool](b, `(() => {
+		window.browserFrames = 0;
+		const frame = () => { if (++browserFrames < 3) requestAnimationFrame(frame); };
+		requestAnimationFrame(frame);
+		return true;
+	})()`)
+	b.Wait(`window.browserFrames === 3`)
 }
 
 // Picture returns what the window shows now, as a WebP file, which is small.
