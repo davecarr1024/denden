@@ -35,12 +35,14 @@ is opened as it is, on its old base, and a person decides. The same happens if t
 comes to nothing, so what passed is not lost. So several changes can be under way at once,
 and usually all of them land.
 
-A head that fails the check in any round is brought up if `main` has moved and an update
-remains. Even a repair can fail because `main` published a contract while its check ran.
-The new head is checked in the same round before a fixer is asked. This uses one of the
-two updates. If neither remains, `main` has not moved, or the patch does not fit, the
-usual repair and stopping rules apply. A failed head has nothing to fall
-back on, so if the new one ends without a value, so does the change.
+A head that fails the check with a round left goes to the fixer at once, because the repair
+is brought up anyway. The failed head itself is brought up, without a repair, only if the
+fixer changed nothing, because then the fault may not be the change's, or if no round is
+left, because that costs no paid work and is the last chance. A repair can also fail because
+`main` published a contract while its check ran. The new head is checked in the same round,
+and uses one of the two updates. If neither remains, `main` has not moved, or the patch does
+not fit, the usual stopping rules apply. A failed head has nothing to fall back on, so if the
+new one ends without a value, so does the change.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same

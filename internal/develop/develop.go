@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	version = "v12"
+	version = "v13"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -241,9 +241,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	p := work.NewPlan(ctx, t)
 	// behind is how the head did after it was brought up to main, if it was.
 	var behind *changev1.Developed
-	// Main can move during any check. Recheck on the new base before paying
-	// for a repair. bringUp counts each update and stops at maxUpdates.
-	if !passed {
+	// A repair is brought up to main anyway, by onNewest, so a failed head is
+	// repaired first. It is brought up as it is only if the fixer changed nothing,
+	// as then the fault may not be the change's, or if no round is left.
+	if !passed && (unchanged || end.Rounds >= rounds(in.Develop)) {
 		// A failed head has nothing to fall back on, so nothing waits for the new one.
 		next, err := bringUp(p, "update", in, reviewed, end)
 		if err != nil || next.ID != "" {
