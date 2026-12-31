@@ -29,6 +29,7 @@ type editor struct {
 	script, title, explanation string
 	err                        error
 	question                   string
+	denied                     []string
 }
 
 func (*editor) Name() string           { return "fake-model" }
@@ -37,8 +38,8 @@ func (*editor) Ask(context.Context, string, string) (model.Answer, error) {
 	return model.Answer{}, errors.New("it was asked and not told to edit")
 }
 
-func (e *editor) Edit(ctx context.Context, question, _ string, run func(context.Context, func(string) *exec.Cmd) error) (model.Answer, error) {
-	e.question = question
+func (e *editor) Edit(ctx context.Context, question, _ string, run func(context.Context, func(string) *exec.Cmd) error, denied ...string) (model.Answer, error) {
+	e.question, e.denied = question, denied
 	err := run(ctx, func(dir string) *exec.Cmd {
 		command := exec.CommandContext(ctx, "sh", "-c", e.script)
 		command.Dir, command.WaitDelay = dir, time.Second

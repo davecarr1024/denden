@@ -13,6 +13,9 @@ import (
 // taken is how long a release has to reach every worker.
 const taken = 30 * time.Minute
 
+// back begins the key of a version that was tried and not kept.
+const back = "release|back|"
+
 // Release is what Den runs now.
 type Release struct {
 	// Commit is what the server was built from.

@@ -3,6 +3,7 @@ package approval_test
 import (
 	"encoding/base64"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -145,9 +146,26 @@ func TestThisProjectsStandards(t *testing.T) {
 			}
 		}
 	}
-	// The trial of a signature is over. Whoever lets one cover files again changes this too.
-	if len(s.Owner.Files) != 0 || s.Signable("docs/decisions.md") {
-		t.Errorf("a signed yes may cover %q", s.Owner.Files)
+	// The owner opened these three areas to a signed yes. Whoever adds another changes this too.
+	// What else is listed may go with such a change, and must need less than a person by itself.
+	areas := []string{"internal/ask/", "internal/plans/", "internal/push/"}
+	for _, name := range s.Owner.Files {
+		if info, err := os.Stat("../../" + name); err != nil || info.IsDir() != strings.HasSuffix(name, "/") {
+			t.Errorf("%q is no file, or no folder with a slash at its end: %v", name, err)
+		}
+		if need := s.ForFile(name); need.Step >= approval.Person && !slices.Contains(areas, name) {
+			t.Errorf("a signed yes may cover %q, which needs a %s", name, need.Step)
+		}
+	}
+	for _, name := range areas {
+		if !s.Signable(name + "a.go") {
+			t.Errorf("no signed yes may cover %q", name)
+		}
+	}
+	for _, name := range []string{approval.File, "docs/decisions.md", "internal/approval/approval.go", "internal/pages/static/passkey.js", "internal/publish/land.go", "internal/task/apply.go"} {
+		if s.Signable(name) {
+			t.Errorf("a signed yes may cover %q", name)
+		}
 	}
 	for name, want := range map[string]approval.Step{
 		"docs/watching.md": approval.Rule, "internal/pages/pages.go": approval.Rule, "internal/develop/develop.go": approval.Rule,

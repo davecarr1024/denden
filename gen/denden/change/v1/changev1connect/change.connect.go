@@ -81,6 +81,7 @@ type ChangeServiceClient interface {
 	// meanwhile, the head can be on a newer commit than the request.
 	// Version 6 keeps the round and its approval steps on the same contracts.
 	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
+	// Version 9 has a failed head that the fixer left as it is checked once more.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -93,6 +94,7 @@ type ChangeServiceClient interface {
 	// FixChange goes on from a patch whose head failed the check, or in which a
 	// review found something. It returns the whole change against the same base, and
 	// the same patch again if it found nothing to do.
+	// Version 3 takes a verdict that can name an earlier run of the head that failed.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -103,6 +105,7 @@ type ChangeServiceClient interface {
 	// Version 7 lets a second opinion on an ordinary change come from whoever is available.
 	// Version 8 asks a model whether a change may land that a model may approve.
 	// Version 9 has a change explained before its owner is asked.
+	// Version 10 has a failed head that the fixer left as it is checked once more.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -118,11 +121,13 @@ type ChangeServiceClient interface {
 	PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error)
 	// CheckChange says what GitHub's check found about exactly one head. A check
 	// that fails is a value, not a failure.
+	// Version 2 can run a failed check once more, and says which earlier run failed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// Version 3 names a review that stood in.
 	// Version 4 says what a model answered to whether the change may land.
+	// Version 5 says if the check of the head failed before it passed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
@@ -153,6 +158,7 @@ type ChangeServiceClient interface {
 	// It keeps the reviewed head when the owner puts the question off.
 	// Version 3 goes on with that next step, and so does 4.
 	// Version 5 has the change repaired if the owner asks for that.
+	// Version 6 goes on with the next step that can have a failed head checked once more.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -363,6 +369,7 @@ type ChangeServiceHandler interface {
 	// meanwhile, the head can be on a newer commit than the request.
 	// Version 6 keeps the round and its approval steps on the same contracts.
 	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
+	// Version 9 has a failed head that the fixer left as it is checked once more.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -375,6 +382,7 @@ type ChangeServiceHandler interface {
 	// FixChange goes on from a patch whose head failed the check, or in which a
 	// review found something. It returns the whole change against the same base, and
 	// the same patch again if it found nothing to do.
+	// Version 3 takes a verdict that can name an earlier run of the head that failed.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -385,6 +393,7 @@ type ChangeServiceHandler interface {
 	// Version 7 lets a second opinion on an ordinary change come from whoever is available.
 	// Version 8 asks a model whether a change may land that a model may approve.
 	// Version 9 has a change explained before its owner is asked.
+	// Version 10 has a failed head that the fixer left as it is checked once more.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -400,11 +409,13 @@ type ChangeServiceHandler interface {
 	PublishChange(context.Context, *connect.Request[v1.PublishChangeRequest]) (*connect.Response[v1.Head], error)
 	// CheckChange says what GitHub's check found about exactly one head. A check
 	// that fails is a value, not a failure.
+	// Version 2 can run a failed check once more, and says which earlier run failed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	CheckChange(context.Context, *connect.Request[v1.CheckChangeRequest]) (*connect.Response[v1.Checked], error)
 	// OpenChange opens the pull request for a head that passed the check.
 	// Version 3 names a review that stood in.
 	// Version 4 says what a model answered to whether the change may land.
+	// Version 5 says if the check of the head failed before it passed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
@@ -435,6 +446,7 @@ type ChangeServiceHandler interface {
 	// It keeps the reviewed head when the owner puts the question off.
 	// Version 3 goes on with that next step, and so does 4.
 	// Version 5 has the change repaired if the owner asks for that.
+	// Version 6 goes on with the next step that can have a failed head checked once more.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)

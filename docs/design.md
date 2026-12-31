@@ -1030,8 +1030,11 @@ follows `main`, [deploying](hosting.md#deployments) its newest commit once that 
 A version that changes no migration and nothing of the database server, on a Den that answers, is tried on a copy
 while Den goes on as it was. The private workers then finish, the old server and worker stop, the version is asked once
 more whether it can do the unfinished work, and the new server takes over
-on the same data, so Den is away only while the server is replaced. If the new one does not
-start, the one before takes over again, which it can with the same data.
+on the same data, so Den is away only while the server is replaced. The main pages are loaded on the copy and again from the new server. If the new one does not
+start or a page that loaded before does not load, the one before takes over again, which it can
+with the same data, Den tells its owner what failed, and that version is not tried again. Until
+the pages have been looked at, the new server already takes what people send: if it raised a
+contract's version and then fails, nothing looks for work that the version before cannot do.
 
 Any other upgrade first holds Den still: the workers stop, and the database is made
 read-only, so that it refuses every write while the server goes on showing what it holds.
@@ -1215,10 +1218,15 @@ Its publishing contracts are listed below.
   task is postponed and holds no worker. A run that could not judge the change is
   started again on another check branch, three times at most. A failed check is a
   value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
+  [`NextStep`](developing.md) can name that failed run and ask for one more, which starts on
+  the next check branch within the same three. If none is left, the verdict stands. Asking
+  again starts no further run. A head that passed after a failure says which run failed.
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit. The pull request says who reviewed
-  the head and what they found, as the server has it on record, or that nobody did.
+  the head and what they found, as the server has it on record, or that nobody did. If a
+  run of the check failed on the change before it passed, it says so and links to that run,
+  as GitHub lists it.
 - `AskOwner` makes the question that [the owner](#the-owners-approval) has to answer before a
   change may land, if there is one.
 - `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
@@ -1253,7 +1261,8 @@ all of this holds for exactly the opened head:
   change.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
-  open, and is no draft.
+  open, and is no draft. So a head that passed only when it was checked again waits for a
+  person.
 - **`main` is still at its base,** because the check and the reviews are about that. Then
   `main` moves to that very commit, never by force. GitHub refuses if `main` moved at the
   last moment, or if a rule keeps the App out.
@@ -1377,7 +1386,9 @@ and there is no pull request yet.
   and also says which changes that need a person come to the owner.
   If a change touches any other file, the question is not put, a yes given earlier no longer
   lands it, and the pull request waits for a person. Without a list a signed yes lands
-  nothing.
+  nothing. Denden's own list opens three protected areas, `internal/ask/`, `internal/plans/`
+  and `internal/push/`. The other names on it are documents and pages that such a change also
+  touches, and none of them needs a person by itself.
 - **It covers the whole change,** also what a person or a model could have approved. The page
   lists all of it.
 - **A yes has no conditions.** Words can only go with another answer. With *No* they are the
@@ -1552,7 +1563,7 @@ be forgotten.
 
 If the project allows it, the publisher also starts work of its own accord, so that Denden goes
 on with the plan while nobody asks for anything. `.denden/project.json` says how much:
-`"planning": {"daily": 1}` lets it start one change in 24 hours, and without that it starts none.
+`"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
 
 It looks for work only when no change goes on and Den runs exactly what is on `main`. So a
 release is not held up by something that starts just before it. A proposal that waits does not
@@ -1581,7 +1592,7 @@ built from:
 The contract of the whole choice promises the same as those of the two answers, but for the
 quote, because a choice does not have the document. So the publisher looks up the quote at that
 commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
-10 dollars. A choice has a cap of 3 dollars, so with one change a day all of it counts at most 16
+10 dollars. A choice has a cap of 3 dollars, so with three changes a day all of it counts at most 42
 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
@@ -1648,7 +1659,18 @@ directory. It then has tools to read, search, and write there, in its restricted
 mode, and none that runs a program or reaches the network. [Writing](developing.md)
 uses this. The container tests have the real program, in the version that the image pins,
 obey a scripted model that tries to read, search, and write outside its directory, also
-through a link, and to run a command. Each is refused. What the program prints is limited, and what it says went wrong is cut short and
+through a link, and to run a command. Each is refused.
+
+An editor is also told which files it may not change: those of the head that
+[writing](developing.md) would refuse for this request, and the test harness. The
+program then refuses to edit or write them while the model still works, which can
+choose another way. A path with a character that means something in such a rule
+is left out, and so are the last rules if all do not fit into one argument. A new
+file in a guarded folder is not in the list. So this only warns early, and the
+check of the patch decides, as before. The container tests try it with the real
+program too.
+
+What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
 
 **Codex** runs under the operator's ChatGPT plan and only answers questions. Its
