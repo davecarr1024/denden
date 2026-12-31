@@ -240,7 +240,10 @@ name a task, as in `/world?id=…`.
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
   The map arranges itself for the room that it has, and all of it is in the window without
-  any zoom by the reader.
+  any zoom by the reader. On a map that is drawn smaller, a request's name keeps its size on the
+  screen: the shapes of a request stand lower to make room for it, and the requests are made
+  larger for their names if the map is then drawn no smaller. A name without room is cut after a
+  whole word. Looked at closely, the request has its shapes and outline as at full size.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it.
