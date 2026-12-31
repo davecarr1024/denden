@@ -1563,7 +1563,7 @@ be forgotten.
 
 If the project allows it, the publisher also starts work of its own accord, so that Denden goes
 on with the plan while nobody asks for anything. `.denden/project.json` says how much:
-`"planning": {"daily": 1}` lets it start one change in 24 hours, and without that it starts none.
+`"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
 
 It looks for work only when no change goes on and Den runs exactly what is on `main`. So a
 release is not held up by something that starts just before it. A proposal that waits does not
@@ -1592,7 +1592,7 @@ built from:
 The contract of the whole choice promises the same as those of the two answers, but for the
 quote, because a choice does not have the document. So the publisher looks up the quote at that
 commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
-10 dollars. A choice has a cap of 3 dollars, so with one change a day all of it counts at most 16
+10 dollars. A choice has a cap of 3 dollars, so with three changes a day all of it counts at most 42
 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
