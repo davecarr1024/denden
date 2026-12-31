@@ -334,9 +334,14 @@ name a task, as in `/world?id=…`.
     list is a table.
 - **Who works on what.** *Execution* begins with a line for each step that runs: the worker,
   the step, the request, and for how long. A tap opens that attempt, with links to its task and
-  to World. It counts the other workers seen in the same reading, some of which may have been
-  replaced, and says how the attempts of the last 24 hours ended, or of less if the reading
-  does not reach back a day. If older requests were left out of the reading, these numbers are
+  to World. Steps of one request that the same words describe are one line, which says how many
+  they are and for how long the longest runs. Opened, it lists each with its worker, its time and
+  the same details and links. From the name of its task it also says how deep a step is below
+  the request, and in which repair round. It counts the other workers seen in the same reading
+  whose latest attempt was made by the version of Denden that made the latest attempts, by the
+  commit that an attempt records. Some of them may have been replaced. If no commit is recorded,
+  it gives no number. It also says how the attempts of the last 24 hours ended, or of less if the
+  reading does not reach back a day. If older requests were left out of the reading, these numbers are
   given as "at least", and it does not say that nobody was at work, or that the other workers
   did nothing. A handed-off attempt counts as a result, and a broken one as tried again
   unless its task ended with it. A worker whose latest three attempts all failed is named, if
