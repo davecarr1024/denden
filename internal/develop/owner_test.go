@@ -357,6 +357,8 @@ func TestARepairThatCouldNotBeAskedForIsAskedForAgain(t *testing.T) {
 		o.Worker("w", s.implementations()...).Start()
 		asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
 		if err := o.Answer("change/next/approve", decision.Approve.Version, func(*taskv1.Task) proto.Message {
+			// The step that asked submits this one after the question. The refusal is for a later one.
+			o.Until("change/next/answered", "submitted", func(*taskv1.Task) bool { return true })
 			o.Tasks.Next("Submit", worktest.Refused(connect.CodeInvalidArgument))
 			return &decisionv1.Approval{Response: &decisionv1.Response{Text: "Shorter."}}
 		}); err != nil {
