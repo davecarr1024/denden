@@ -27,9 +27,10 @@ const (
 	maxPart = 1000
 	// minWords is the fewest bytes that can say what is decided.
 	minWords = 20
-	// maxFailures is how often work may fail that the same words decide on, and how many
-	// repairs of one finding may not help.
+	// maxFailures is how often work may fail that the same words decide on.
 	maxFailures = 2
+	// MaxRepairs is how many repairs of one finding may not help.
+	MaxRepairs = 2
 )
 
 // The documents that decide what is built, and those that say how.
@@ -132,16 +133,20 @@ func repairable(record *planningv1.Record, piece *planningv1.Piece) error {
 	if !slices.ContainsFunc(record.GetFindings(), func(f *planningv1.Finding) bool { return f.Id == piece.Finding }) {
 		return fmt.Errorf("there is no finding %q", piece.Finding)
 	}
-	tried := 0
-	for _, w := range record.GetRecent() {
-		if w.Finding == piece.Finding {
-			tried++
-		}
-	}
-	if tried >= maxFailures {
+	if tried := Repairs(record, piece.Finding); tried >= MaxRepairs {
 		return fmt.Errorf("%d repairs of this finding did not help", tried)
 	}
 	return nil
+}
+
+// Repairs counts the changes that were to repair a finding.
+func Repairs(record *planningv1.Record, finding string) (count int) {
+	for _, w := range record.GetRecent() {
+		if w.Finding == finding {
+			count++
+		}
+	}
+	return count
 }
 
 // line makes one line of a text, so that a quote may be wrapped elsewhere.

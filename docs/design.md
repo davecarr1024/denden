@@ -1582,7 +1582,9 @@ built from:
    which work failed twice among those changes. Instead of a piece of the plan it can pick the
    repair of a finding, which it has to name. That comes before the plan if it still wastes
    work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
-   same finding is not taken again.
+   same finding is not taken again. If it is still there, the publisher asks once for a
+   [proposal](#proposals) on it with a cap of 5 dollars, so that the owner hears of it and decides.
+   It waits with that while another proposal goes on.
 4. **Word.** A model words the request, with the documents that say how things are built. A title
    that an earlier request had is refused. The request also asks to take a piece of the plan out of
    [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a

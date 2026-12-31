@@ -19,6 +19,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
@@ -78,6 +79,68 @@ func (p *planner) ended() {
 	})
 }
 
+func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	p.repairs(map[string]string{"a": failing("TestRing")})
+	round := func(n int) {
+		for i := range 3 {
+			p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d%d", n, i), "a")
+		}
+		p.ended()
+	}
+	round(1)
+	p.plans(p.hub.Base)
+	for n := range 2 {
+		p.changes(n + 1)
+		p.ended()
+		round(n + 2)
+		if n == 1 {
+			// Somebody else's proposal waits, so this one does too.
+			_, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "wait", propose.Propose, &proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: githubtest.Name, Commit: p.hub.Base}})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		p.later(time.Hour)
+	}
+	p.chosen(3)
+	if found := p.choices()[2].Record.Findings; len(found) != 0 {
+		t.Errorf("still offers %v", found)
+	}
+	proposals := func() (all []*taskv1.Task) {
+		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "unrepaired-"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return listed.Msg.Tasks
+	}
+	if got := proposals(); len(got) != 0 {
+		t.Errorf("asked for %v while another waits", got)
+	}
+	if _, err := p.real.Tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: "wait", Reason: "enough"})); err != nil {
+		t.Fatal(err)
+	}
+
+	key := "unrepaired-" + p.choices()[1].Record.Findings[0].Id
+	p.tasks.lost.Store("Get "+key, true)
+	p.tasks.lost.Store("Submit "+key, true)
+	// Each of the two next choices is one of a later day, and only the first asks.
+	for n := range 2 {
+		p.later(25 * time.Hour)
+		p.chosen(4 + n)
+		got := proposals()
+		asked := &proposalv1.ProposeRequest{}
+		if len(got) != 1 || got[0].Input.UnmarshalTo(asked) != nil || got[0].Origin.GetKind() != "denden" || got[0].CapMicrodollars != 5e6 ||
+			!strings.Contains(asked.String(), "GitHub's check failed on TestRing, in ask-") {
+			t.Fatalf("asked for %v", got)
+		}
+		if found := p.choices()[3+n].Record.Findings; len(found) != 0 {
+			t.Errorf("still offers %v", found)
+		}
+	}
+}
+
 func failing(tests ...string) string {
 	log := "Set up\n"
 	for _, name := range tests {
@@ -107,7 +170,7 @@ func TestWhatGoesWrongAgainAndAgainIsFoundAndRepaired(t *testing.T) {
 	}
 	p.ended()
 	// The tasks of a request cannot be read at first.
-	p.tasks.unread.Store("ask-3")
+	p.tasks.lost.Store("List ask-3", true)
 	// Nor can GitHub say at first whether a request began with the repair.
 	p.through = &http.Client{Transport: &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/compare/" + p.hub.Base}}}
 	p.plans(p.hub.Base)

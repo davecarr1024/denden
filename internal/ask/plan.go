@@ -17,6 +17,7 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/work"
@@ -27,6 +28,8 @@ const (
 	// What a choice and a change may each count, in dollars. The owner agreed to 16 for a
 	// day with one change, and all choices of the day are in that.
 	choiceCap, changeCap = 3, 10
+	// proposalCap is the same for a proposal on what its repairs did not end.
+	proposalCap = 5
 	// maxOpen is how many changes that Denden chose may wait for a person before it
 	// starts nothing more.
 	maxOpen = 3
@@ -73,7 +76,7 @@ func (d Desk) planNext(ctx context.Context) error {
 		return err
 	}
 	// A proposal is not among these, because it may wait for the owner for days.
-	unfinished, err := d.roots(ctx, &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED})
+	unfinished, proposals, err := d.unfinished(ctx)
 	made, now, madeErr := d.made(ctx)
 	if err := errors.Join(err, madeErr); err != nil || len(unfinished) > beside || slices.ContainsFunc(unfinished, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
 		return err
@@ -122,6 +125,9 @@ func (d Desk) planNext(ctx context.Context) error {
 		d.planned.full = key
 		d.Log.InfoContext(ctx, "starts nothing by itself, because its changes wait for a person", "waiting", waiting)
 		return nil
+	}
+	if err := d.giveUp(ctx, base, record, proposals > 0); err != nil {
+		return err
 	}
 	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: choiceCap * 1e6, Origin: byDenden}, key, planning.ChooseNext,
 		&planningv1.ChooseNextRequest{Repository: &changev1.Repository{Name: d.Hub.Repository, Commit: base}, Record: record})
@@ -173,24 +179,32 @@ func (d Desk) mine(t *taskv1.Task) bool {
 		isChoice(t) && t.Input.UnmarshalTo(choice) == nil && choice.Repository.GetName() == d.Hub.Repository
 }
 
-// roots lists the choices and the changes for this repository that were asked for.
-func (d Desk) roots(ctx context.Context, which *taskv1.ListRequest) ([]*taskv1.Task, error) {
-	which.Roots = true
-	listed, err := d.Tasks.List(ctx, connect.NewRequest(which))
+// unfinished lists the choices and the changes for this repository that go on, and counts
+// the proposals, of which each may wait for the owner.
+func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals int, err error) {
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED}))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) }), nil
+	for _, t := range listed.Msg.Tasks {
+		if t.Contract == propose.Propose.Name {
+			proposals++
+		} else if d.mine(t) {
+			found = append(found, t)
+		}
+	}
+	return found, proposals, nil
 }
 
 // record says what became of earlier changes, what is open and under way, and what goes
 // wrong again and again.
 func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv1.Record, error) {
-	tasks, err := d.roots(ctx, &taskv1.ListRequest{LastChangedFirst: true, Limit: recent})
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
 	if err := errors.Join(err, pullsErr); err != nil {
 		return nil, err
 	}
+	tasks := slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) })
 	slices.SortStableFunc(tasks, func(a, b *taskv1.Task) int { return b.SubmittedAt.AsTime().Compare(a.SubmittedAt.AsTime()) })
 	record := &planningv1.Record{}
 	for _, pull := range pulls {

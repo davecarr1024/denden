@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -14,6 +15,7 @@ import (
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/planning"
 )
 
 const (
@@ -25,6 +27,8 @@ const (
 	// manyTests is how many tests one broken change can fail at once. More say nothing
 	// about any of them.
 	manyTests = 5
+	// givenUp begins the name of a proposal on a finding.
+	givenUp = "unrepaired-"
 	// maxWhat is the most letters that say what went wrong.
 	maxWhat = 160
 )
@@ -81,6 +85,38 @@ func (d Desk) findings(ctx context.Context, requests []*taskv1.Task, repaired ma
 		return cmp.Or(cmp.Compare(len(b.Requests), len(a.Requests)), cmp.Compare(a.Id, b.Id))
 	})
 	return all[:min(len(all), maxFindings)], nil
+}
+
+// giveUp takes the findings out of a record that enough repairs did not end, and has a
+// proposal made for one of them, once, so that the owner hears of it and decides. Asked
+// says that another proposal goes on or waits for an answer, and then it asks for none.
+func (d Desk) giveUp(ctx context.Context, base string, record *planningv1.Record, asked bool) error {
+	var left []*planningv1.Finding
+	for _, f := range record.Findings {
+		key := givenUp + f.Id
+		// The repairs may be too long ago for the record.
+		known, err := d.find(ctx, key)
+		if err != nil {
+			return err
+		}
+		if known == nil && planning.Repairs(record, f.Id) < planning.MaxRepairs {
+			left = append(left, f)
+			continue
+		}
+		if known != nil || asked {
+			continue
+		}
+		asked = true
+		if _, err := d.run(ctx, byDenden, []string{"propose", "-key", key, "-cap", strconv.Itoa(proposalCap), d.Hub.Repository + "@" + base, fmt.Sprintf(
+			`End something that goes wrong again and again. Denden found it in its own record, and %d repairs of its own did not end it. Find out why they did not, and propose what would, or say that it is better left. No test may be skipped or check less, and no limit loosened.
+
+What goes wrong: %s, in %s. The last time it said:
+%s`, planning.MaxRepairs, f.What, strings.Join(f.Requests, ", "), f.Latest)}); err != nil {
+			return err
+		}
+	}
+	record.Findings = left
+	return nil
 }
 
 // findingID names what went wrong. It is short, because a model has to repeat it.

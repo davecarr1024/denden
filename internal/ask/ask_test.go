@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -44,14 +45,14 @@ type office struct {
 type tasks struct {
 	worktest.Faulty
 	unlisted atomic.Bool
-	// unread is a request whose tasks cannot be listed the first time.
-	unread atomic.Value
+	// lost holds the requests that cannot be listed, read or submitted the first time.
+	lost sync.Map
 	// ahead is how far the database's clock seems to be ahead.
 	ahead atomic.Int64
 }
 
 func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	if f.unlisted.Load() || q.Msg.Root != "" && f.unread.CompareAndSwap(q.Msg.Root, "") {
+	if f.unlisted.Load() || f.loses("List", q.Msg.Root) {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no list"))
 	}
 	listed, err := f.TaskServiceClient.List(ctx, q)
@@ -59,6 +60,25 @@ func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]
 		listed.Msg.ReadAt = timestamppb.New(listed.Msg.ReadAt.AsTime().Add(time.Duration(f.ahead.Load())))
 	}
 	return listed, err
+}
+
+func (f *tasks) loses(method, id string) bool {
+	_, lost := f.lost.LoadAndDelete(method + " " + id)
+	return lost
+}
+
+func (f *tasks) Get(ctx context.Context, q *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	if f.loses("Get", q.Msg.Id) {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("not now"))
+	}
+	return f.Faulty.Get(ctx, q)
+}
+
+func (f *tasks) Submit(ctx context.Context, q *connect.Request[taskv1.SubmitRequest]) (*connect.Response[taskv1.SubmitResponse], error) {
+	if f.loses("Submit", q.Msg.Key) {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("not now"))
+	}
+	return f.Faulty.Submit(ctx, q)
 }
 
 // late is an App that gets no token at first.
