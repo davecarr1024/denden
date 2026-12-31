@@ -6,6 +6,9 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -143,6 +146,8 @@ func TestAReaderIsNotToldWhatTheLogNames(t *testing.T) {
 	read := func(login, path string) string {
 		// Made anew each time, because what is kept from a reader is taken out in place.
 		task := developed(t, "job", "Stop", stoppedAt("--- FAIL: TestSecret (0.00s)\n", checkRunAddress))
+		// It ended just now, so the map still shows it.
+		task.Attempts = []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, EndedAt: timestamppb.New(noon.Add(-time.Second))}}
 		tasks := changing{tree: []*taskv1.Task{task}}
 		api := around(tasks)
 		api.Tasks = authority.ReadTasks{TaskServiceClient: tasks}
@@ -161,9 +166,25 @@ func TestAReaderIsNotToldWhatTheLogNames(t *testing.T) {
 	if got := read("ann", "/changes"); !strings.Contains(got, "1 failed test in the log") {
 		t.Errorf("who may act is not told how many failed:\n%s", got)
 	}
-	for _, path := range []string{"/task?id=job", "/changes"} {
-		got := read("eve", path)
-		for _, kept := range []string{"TestSecret", "failed check names", "in the log", checkRunAddress} {
+	// The story that the inspector of the map shows of the request.
+	inspected := func(login string) string {
+		_, story, _ := strings.Cut(read(login, "/world?id=job"), `<div class="story">`)
+		story, _, _ = strings.Cut(story, "<h3>")
+		if !strings.Contains(story, `<p class="result">`) {
+			t.Fatalf("the inspector does not tell %s how it went: %q", login, story)
+		}
+		return story
+	}
+	got := inspected("ann")
+	for _, want := range []string{namedAre("TestSecret"), `<a href="` + checkRunAddress + `">The run of the check at GitHub</a>`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the inspector does not say %q:\n%s", want, got)
+		}
+	}
+	for path, got := range map[string]string{
+		"/task?id=job": read("eve", "/task?id=job"), "/changes": read("eve", "/changes"), "the inspector": inspected("eve"),
+	} {
+		for _, kept := range []string{"TestSecret", "failed check", "in the log", checkRunAddress} {
 			if strings.Contains(got, kept) {
 				t.Errorf("%s tells a reader %q:\n%s", path, kept, got)
 			}
