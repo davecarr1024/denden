@@ -1,0 +1,158 @@
+package pages_test
+
+import (
+	"html"
+	"strings"
+	"testing"
+	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/anypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/develop"
+)
+
+func packedEnding(t *testing.T, m proto.Message) *anypb.Any {
+	t.Helper()
+	value, err := anypb.New(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return value
+}
+
+func returned(t *testing.T, m proto.Message) *taskv1.Task {
+	t.Helper()
+	return &taskv1.Task{Id: "job", State: taskv1.State_STATE_SUCCEEDED,
+		Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packedEnding(t, m)}}}
+}
+
+func failedFor(id string, reason taskv1.Reason, cause string) *taskv1.Task {
+	return &taskv1.Task{Id: id, State: taskv1.State_STATE_FAILED, Outcome: &taskv1.Outcome{
+		Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{Reason: reason, Cause: cause}}}}
+}
+
+func TestEachEndingOfARequestIsSaidInOneSentence(t *testing.T) {
+	t.Parallel()
+	const (
+		commit  = "0123456789abcdef"
+		unknown = "It succeeded. What came of it is not known."
+	)
+	pull := &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: 7}}
+	stopped := func(why changev1.Developed_Stopped) *changev1.Developed {
+		return &changev1.Developed{Rounds: 3, End: &changev1.Developed_Stopped_{Stopped: why}}
+	}
+	yes, no := &decisionv1.Response{Choice: decision.Yes}, &decisionv1.Response{Choice: decision.No}
+	running := &taskv1.Task{Id: "job", Contract: develop.WriteChange.Name, State: taskv1.State_STATE_RUNNING,
+		Attempts: []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, Deadline: timestamppb.New(noon.Add(time.Minute))}}}
+	for name, test := range map[string]struct {
+		tasks []*taskv1.Task
+		want  string
+	}{
+		"landed": {[]*taskv1.Task{returned(t, &changev1.Developed{End: pull, Landing: &changev1.Landing{Commit: commit}})},
+			"It landed as commit 0123456."},
+		"landed by itself":     {[]*taskv1.Task{returned(t, &changev1.Landing{Commit: commit})}, "It landed as commit 0123456."},
+		"a pull request":       {[]*taskv1.Task{returned(t, &changev1.Developed{End: pull})}, "A pull request is open."},
+		"a pull request alone": {[]*taskv1.Task{returned(t, &changev1.PullRequest{Number: 7})}, "A pull request is open."},
+		"one reason": {[]*taskv1.Task{returned(t, &changev1.Developed{End: pull,
+			Landing: &changev1.Landing{Reasons: []string{"a person\nlands."}}})},
+			"A pull request is open, and it did not land: a person lands."},
+		"more reasons": {[]*taskv1.Task{returned(t, &changev1.Developed{End: pull,
+			Landing: &changev1.Landing{Reasons: []string{"a person lands", "b", "c"}}})},
+			"A pull request is open, and it did not land: a person lands (and 2 more reasons)."},
+		"not landed": {[]*taskv1.Task{returned(t, &changev1.Landing{Reasons: []string{"a person lands", "b"}})},
+			"It did not land: a person lands (and 1 more reason)."},
+		"the last round": {[]*taskv1.Task{returned(t, stopped(changev1.Developed_STOPPED_ROUND_LIMIT))},
+			"It stopped after 3 rounds: the last round still failed the check."},
+		"nothing changed": {[]*taskv1.Task{returned(t, stopped(changev1.Developed_STOPPED_NOTHING_CHANGED))},
+			"It stopped after 3 rounds: the fix of a failed check changed nothing."},
+		"approved":       {[]*taskv1.Task{returned(t, &proposalv1.Decided{Approved: true})}, "It was answered with yes."},
+		"not approved":   {[]*taskv1.Task{returned(t, &proposalv1.Decided{})}, "It was answered with no."},
+		"a yes":          {[]*taskv1.Task{returned(t, yes)}, "It was answered with yes."},
+		"a no":           {[]*taskv1.Task{returned(t, &decisionv1.Approval{Response: no})}, "It was answered with no."},
+		"other words":    {[]*taskv1.Task{returned(t, &decisionv1.Response{Text: "later"})}, "It was answered."},
+		"no end":         {[]*taskv1.Task{returned(t, &changev1.Developed{})}, unknown},
+		"no landing":     {[]*taskv1.Task{returned(t, &changev1.Landing{})}, unknown},
+		"another result": {[]*taskv1.Task{returned(t, &changev1.Patch{})}, unknown},
+		"cancelled":      {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_CANCELLED}}, "It was cancelled."},
+		"failed": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_ATTEMPTS_EXHAUSTED, "")},
+			"It failed: attempts exhausted."},
+		"failed for another": {[]*taskv1.Task{
+			failedFor("job", taskv1.Reason_REASON_DEPENDENCY_FAILED, "job/a"),
+			failedFor("job/a", taskv1.Reason_REASON_BUDGET_EXHAUSTED, ""),
+		}, "It failed: budget exhausted."},
+		"failed for one that is gone": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_DEPENDENCY_FAILED, "job/a")},
+			"It failed: dependency failed."},
+		"failed without a reason": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_UNSPECIFIED, "")},
+			"It failed. The reason is not known."},
+		"running":       {[]*taskv1.Task{running}, "Running now: Writing the change."},
+		"waiting":       {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_READY}}, "Nothing runs now."},
+		"waits for you": {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_READY, Human: true}}, "Nothing runs now: it waits for you."},
+	} {
+		answer, _ := open(changing{tree: test.tasks}, "/task?id=job")
+		_, said, _ := strings.Cut(answer.Body.String(), `<h2>How it went</h2><p class="result">`)
+		said, _, _ = strings.Cut(said, "</p>")
+		if got := html.UnescapeString(said); got != test.want {
+			t.Errorf("%s: the page says %q, want %q", name, got, test.want)
+		}
+	}
+}
+
+func TestAnAnsweredQuestionIsCalledByItsAnswer(t *testing.T) {
+	t.Parallel()
+	brief := &decisionv1.DecideRequest{Brief: &decisionv1.Brief{Options: []*decisionv1.Option{{Key: "yes", Label: "yes"}}}}
+	tasks := []*taskv1.Task{{Id: "job", State: taskv1.State_STATE_READY}}
+	var history []*taskv1.Transition
+	for id, worker := range map[string]string{"job/you": decision.Decider, "job/ann": "ann", "job/nobody": "", "job/view": ""} {
+		asked := &taskv1.Task{Id: id, Contract: decision.Decide.Name, Human: true, State: taskv1.State_STATE_SUCCEEDED,
+			CompleteInput: packedEnding(t, brief),
+			Outcome:       &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packedEnding(t, &decisionv1.Response{Choice: "yes"})}}}
+		if worker != "" {
+			asked.Attempts = []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, Worker: worker}}
+		}
+		if id == "job/view" {
+			asked.ReusedView = 3
+		}
+		tasks = append(tasks, asked)
+		history = append(history, &taskv1.Transition{Task: id, To: taskv1.State_STATE_READY, At: timestamppb.New(noon)})
+	}
+	answer, _ := open(changing{tree: tasks, history: history}, "/task?id=job")
+	body := answer.Body.String()
+	for _, want := range []string{">You said: yes</a>", ">ann said: yes</a>", ">Answered: yes</a>", ">A reused view said: yes</a>"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the page does not say %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestTheMapLeavesOutAWaitThatOnlyATransitionRecords(t *testing.T) {
+	t.Parallel()
+	before := timestamppb.New(noon.Add(-31 * time.Minute))
+	tasks := []*taskv1.Task{
+		{Id: "job", Contract: develop.WriteChange.Name, State: taskv1.State_STATE_READY, SubmittedAt: before,
+			Attempts: []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, StartedAt: before, EndedAt: before}}},
+		{Id: "job/part", State: taskv1.State_STATE_SUCCEEDED, SubmittedAt: before},
+		// Asked after the root began to wait, so it is not what was waited for.
+		{Id: "job/ask", Contract: decision.Decide.Name, State: taskv1.State_STATE_READY, Human: true,
+			SubmittedAt: timestamppb.New(noon.Add(-30 * time.Minute))},
+	}
+	answer, _ := open(changing{unfinished: tasks[:1], tree: tasks}, "/world")
+	body := answer.Body.String()
+	for _, want := range []string{
+		`<p class="result">Nothing runs now: it waits for you.</p>`, `data-go="job">Writing the change</a>`,
+		`data-go="job/ask">Waiting for your decision</a></li>`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the map does not say %q:\n%s", want, body)
+		}
+	}
+	if strings.Contains(body, "something outside</li>") {
+		t.Errorf("the map guesses what was waited for:\n%s", body)
+	}
+}

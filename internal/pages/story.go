@@ -34,13 +34,16 @@ type wentStep struct {
 }
 
 type went struct {
-	Steps []wentStep
+	// Result says what came of the request, or what runs now.
+	Result string
+	Steps  []wentStep
 
 	// LeftOut counts the steps that only plan or hand on.
 	LeftOut int
 }
 
-// howItWent makes the lines of a request from its story.
+// howItWent makes the lines of a request from its story. The map gives no
+// transitions, and its lines leave out what only they record.
 func howItWent(r request, transitions []*taskv1.Transition) *went {
 	nodes := map[string]*node{}
 	var tasks []*taskv1.Task
@@ -55,7 +58,7 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 			within[p.Task] = append(within[p.Task], p)
 		}
 	}
-	made := &went{}
+	made := &went{Result: r.result()}
 	seen := map[string]bool{}
 	for _, p := range parts {
 		n := nodes[p.Task]
@@ -96,6 +99,12 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 			if handedOn {
 				continue // What it waits for then is what took over.
 			}
+			// Only transitions say whether a task that has ended was what was
+			// waited for, so without them this may be said of the wrong thing.
+			if transitions == nil && part.Wait == story.ForOutside &&
+				slices.ContainsFunc(n.Children, func(c *node) bool { return task.Final(c.State) }) {
+				continue
+			}
 			end := part.Ended
 			if end == nil && !task.Final(n.State) { // It still goes on.
 				end, open[part.Wait] = timestamppb.New(r.ReadAt), true
@@ -112,7 +121,7 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 		case handedOn && !worked:
 			made.LeftOut++
 			continue
-		case n.Human && (p.Ready != nil || p.Began != nil):
+		case n.Human && (p.Ready != nil || p.Began != nil || n.State == taskv1.State_STATE_READY):
 		case line.Tries > 0 || looked || failed:
 		default:
 			continue // It has done nothing.
@@ -135,10 +144,12 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 		if p.How == "failed" || p.How == "cancelled" {
 			line.Ended = p.How
 			if p.Reason != taskv1.Reason_REASON_UNSPECIFIED && p.Reason != taskv1.Reason_REASON_CANCELLED {
-				line.Ended += ": " + strings.ToLower(strings.ReplaceAll(strings.TrimPrefix(p.Reason.String(), "REASON_"), "_", " "))
+				line.Ended += ": " + reasonWords(p.Reason)
 			}
 		}
-		if n.Human {
+		if n.Answered {
+			line.By = "" // Its name says who answered, and what.
+		} else if n.Human {
 			line.Said = answered(n.Task)
 		}
 		made.Steps = append(made.Steps, line)

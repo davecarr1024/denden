@@ -1348,6 +1348,10 @@ function draw(live) {
       point.node.classList.toggle("held", held.has(point.task));
       if (current) into.append(point.node.querySelector("template").content.cloneNode(true));
     }
+    // A line of the story whose task is on the map selects it there.
+    for (const a of into.querySelectorAll("a[data-go]")) {
+      if (points.has(a.dataset.go)) a.replaceWith(pointer(a.dataset.go, a.textContent));
+    }
     for (const {task, node} of things.values()) {
       node.querySelector("a").setAttribute("aria-pressed", task === selected);
       node.classList.toggle("chosen", task === selected);

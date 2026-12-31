@@ -140,6 +140,8 @@ name a task, as in `/world?id=…`.
   a task that does not merely wait for the values of others.
   The inspector says for a task how the text of its request begins, the first 80 characters,
   if that request asked for a proposal or for a change.
+  For the first task of a request, it first tells of the whole request: the sentence and the
+  lines of [How It Went](#how-it-went).
   *Nothing running* is said only by a fresh and complete reading with no request that goes
   on or ended within 60 seconds. Until the script has judged the reading the page says that
   it is loading, and old facts say that they are old. Only the ten requests that ended last
@@ -297,8 +299,15 @@ What keeps the pages safe is [in the design](design.md#watching).
 ## How It Went
 
 The page of a request, which is a task that no other task asked for, says right below its
-state how it went. There is one line for each step that did something, oldest first, and
-each leads to its task:
+state how it went. It begins with one sentence on the result: that it landed, and as which
+commit; that a pull request is open, with the first reason that kept it from landing and how
+many more there are; after how many rounds it stopped, and why; that it was answered, with
+yes or no if that was the answer; that it was cancelled; or that it failed, and why. While
+it goes on, the sentence names what runs now, or says that nothing does. Where the records
+do not say what came of it, the sentence says that this is not known.
+
+Below it there is one line for each step that did something, oldest first, and each leads to
+its task:
 
 - what it did, in the words of the world view, and the models that answered, or else GitHub
   or Knowledge if that did it, or the person who answered;
@@ -313,6 +322,15 @@ What still goes on is said in whole minutes. Steps that only plan or hand on are
 and one line says how many. What is not recorded is left out too, and a reader who sees no
 texts sees none here. **What happened,** with every change of state, is folded below. The
 page of any other task has no such section.
+
+**A question that was answered** is called by its answer, such as *You said: yes*, here and
+on the map, in place of the name and of who and what in its line. *You* is an answer given on
+Den's pages. One given in another way names who was recorded, such as *ann said: yes*.
+
+**The map's inspector** of the first task shows the same sentence and lines, above what it
+says of that task. A line whose task is on the map selects it there and brings it into sight,
+and any other leads to the page of its task. The map reads no history, so its lines leave out
+each wait and time that only the history records, such as how long a question waited.
 
 ## Watching From A Session
 
