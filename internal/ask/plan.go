@@ -57,6 +57,28 @@ type planState struct {
 	full string
 	// refused is the last choice that does not quote the plan.
 	refused string
+	// tasks are those of finished requests, as tasksOf keeps them.
+	tasks map[string][]*taskv1.Task
+}
+
+// tasksOf lists the tasks of a finished request, which no longer change, or remembers
+// them. It keeps of each only what tells what it cost and how long it took.
+func (d Desk) tasksOf(ctx context.Context, request string) ([]*taskv1.Task, error) {
+	if tasks, ok := d.planned.tasks[request]; ok {
+		return tasks, nil
+	}
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: request}))
+	var tasks []*taskv1.Task
+	if err == nil {
+		for _, t := range listed.Msg.Tasks {
+			tasks = append(tasks, &taskv1.Task{Contract: t.Contract, State: t.State, Attempts: t.Attempts})
+		}
+		if d.planned.tasks == nil {
+			d.planned.tasks = map[string][]*taskv1.Task{}
+		}
+		d.planned.tasks[request] = tasks
+	}
+	return tasks, err
 }
 
 // planNext starts what was chosen last, or has the next piece of work chosen, if a writer
@@ -199,8 +221,8 @@ func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals i
 	return found, proposals, nil
 }
 
-// record says what became of earlier changes, what is open and under way, and what goes
-// wrong again and again, or by chance. Main is the commit that main is at.
+// record says what became of earlier changes, what is open and under way, and what was
+// found in them, or failed by chance. Main is the commit that main is at.
 func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task) (*planningv1.Record, error) {
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
