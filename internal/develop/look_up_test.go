@@ -104,9 +104,11 @@ func TestAWriterWaitsWhereOneMoreFileWouldBeTooMany(t *testing.T) {
 
 // The version of the earlier task is checked before it is taken for the second
 // write. The second write waits all along, so any question would be the first's.
-func TestAnEarlierTaskIsReadOnlyIfItsContractHasTheSameVersion(t *testing.T) {
+func TestAnEarlierTaskIsTakenOnlyIfThisProgramTakesItsVersion(t *testing.T) {
 	t.Parallel()
-	for name, shift := range map[string]int32{"older": -1, "the same": 0, "newer": 1} {
+	current := develop.WriteChange.Version
+	// What the first version looked like is not recorded, so no program takes it.
+	for name, version := range map[string]int32{"unknown": 1, "older": 2, "the same": current, "newer": current + 1} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n"})
@@ -142,7 +144,7 @@ func TestAnEarlierTaskIsReadOnlyIfItsContractHasTheSameVersion(t *testing.T) {
 			other := &worktest.Faulty{TaskServiceClient: o.Tasks}
 			other.Alter(func(response any) {
 				if got, ok := response.(*taskv1.GetResponse); ok {
-					got.Task.ContractVersion += shift
+					got.Task.ContractVersion = version
 				}
 			})
 			writer.Tasks = other
@@ -151,7 +153,7 @@ func TestAnEarlierTaskIsReadOnlyIfItsContractHasTheSameVersion(t *testing.T) {
 			task := o.Until(h.ID, "handed off, refused or over", func(task *taskv1.Task) bool {
 				return task.HandedOffTo != "" || task.Outcome != nil || strings.Contains(task.WaitingFor, "differ")
 			})
-			if shift == 0 {
+			if develop.WriteChange.Takes(version) {
 				if task.HandedOffTo != h.ID+"/again" {
 					t.Errorf("task = %v", task)
 				}
@@ -163,8 +165,8 @@ func TestAnEarlierTaskIsReadOnlyIfItsContractHasTheSameVersion(t *testing.T) {
 				why := task.WaitingFor
 				for _, part := range []string{
 					"the versions of " + develop.WriteChange.Name + " differ",
-					"has version " + strconv.Itoa(int(develop.WriteChange.Version+shift)) + ",",
-					"reads it as version " + strconv.Itoa(int(develop.WriteChange.Version)),
+					"has version " + strconv.Itoa(int(version)) + ",",
+					"reads it as version " + strconv.Itoa(int(current)),
 				} {
 					if !strings.Contains(why, part) {
 						t.Errorf("it waits for %q, want %q in it", why, part)
