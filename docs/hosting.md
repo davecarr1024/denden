@@ -208,6 +208,8 @@ Before an upgrade, `den.sh` looks at the room on the disk. If there is too littl
 up most of what earlier builds kept, and if that is not enough, Den stays as it is and the
 deployment on GitHub says why.
 
+If the server is lost, see [recovery](recovery.md).
+
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
 
