@@ -3,7 +3,7 @@ package pages
 // The page Knowledge begins with what Denden learned lately. It is worked out
 // from the stored versions of the project documents, by comparing each version
 // that was checked against main with the one checked before it. Nothing is
-// recorded, and no model is asked.
+// recorded, and no model is asked. recurring.go has what stands below it.
 
 import (
 	"context"
@@ -83,6 +83,9 @@ type learnedCache struct {
 	lines map[int32][]learnedLine
 	// left are the versions that no line is worked out from.
 	left map[int32]bool
+	// held is what was read of versions that are not done with, so that none is
+	// read again while it waits. Only who holds busy uses it.
+	held map[int32]*edition
 }
 
 // learnedLine is what one version changed in one document.
@@ -127,9 +130,13 @@ type learnedBoard struct {
 
 // edition is what is read of a version of the documents to compare it.
 type edition struct {
-	version     int32
-	day, commit string
-	texts       map[string]string // Only of the documents that can give a line.
+	version               int32
+	revision, day, commit string
+	// checked says that it was checked against main.
+	checked bool
+	// texts are only of the documents that can give a line, or nil if the
+	// version is in a form that this program does not know.
+	texts map[string]string
 }
 
 // learned compares the versions of the project documents, the latest first. A
@@ -230,12 +237,15 @@ func (p pages) compare(ctx context.Context, latest int32, revision string) (unch
 			cache.mu.Lock()
 			cache.left[version] = true
 			cache.mu.Unlock()
+			delete(cache.held, version)
 			continue
 		}
 		if newer != nil {
 			cache.keep(newer.version, learnedFrom(older, newer))
 			newer, pairs = nil, pairs+1
 			if compared {
+				// Its lines are kept, so it is done with.
+				delete(cache.held, version)
 				continue
 			}
 			// The first version is kept for nothing to be compared, at no cost.
@@ -252,7 +262,10 @@ func (p pages) compare(ctx context.Context, latest int32, revision string) (unch
 	return unchecked, missing, nil
 }
 
+// keep keeps the lines of a version, which is then done with. Only who holds
+// busy calls it.
 func (c *learnedCache) keep(version int32, lines []learnedLine) {
+	delete(c.held, version)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lines[version] = lines
@@ -311,38 +324,58 @@ func (c *openChecks) Get(ctx context.Context, r *connect.Request[taskv1.GetReque
 	return got, err
 }
 
-// edition reads a version. It returns nil without an error if the version was
-// not checked against main, or is in a form that this program does not know,
-// and errPending if its check may still confirm it.
+// edition returns a version, which it reads unless it is held. It returns nil
+// without an error if the version was not checked against main, or is in a form
+// that this program does not know, and errPending if its check may still
+// confirm it. Only who holds busy calls it.
 func (p pages) edition(ctx context.Context, version int32) (*edition, error) {
-	got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
-	if err != nil {
-		return nil, err
+	read, held := p.learning.held[version]
+	if !held {
+		got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
+		if err != nil {
+			return nil, err
+		}
+		read = editionOf(version, got.Msg.GetVersion())
+		p.learning.held[version] = read
 	}
-	read := got.Msg.GetVersion()
-	revision := read.GetSource().GetRevision()
-	checks := &openChecks{TaskServiceClient: p.Tasks}
-	checked, err := project.Reconciled(ctx, checks, revision, version)
-	if err != nil {
-		return nil, err
+	if !read.checked {
+		checks := &openChecks{TaskServiceClient: p.Tasks}
+		checked, err := project.Reconciled(ctx, checks, read.revision, version)
+		if err != nil {
+			return nil, err
+		}
+		if !checked && checks.open {
+			return nil, errPending
+		}
+		if !checked {
+			return nil, nil
+		}
+		read.checked = true
 	}
-	if !checked && checks.open {
-		return nil, errPending
-	}
-	documents := &structpb.Struct{}
-	if !checked || !unpacks(read.GetValue(), documents) {
+	if read.texts == nil {
 		return nil, nil
 	}
-	made := &edition{version: version, day: read.GetRecordedAt().AsTime().UTC().Format(time.DateOnly), texts: map[string]string{}}
+	return read, nil
+}
+
+// editionOf is what is held of a version that was read.
+func editionOf(version int32, read *knowledgev1.Version) *edition {
+	revision := read.GetSource().GetRevision()
+	made := &edition{version: version, revision: revision, day: read.GetRecordedAt().AsTime().UTC().Format(time.DateOnly)}
 	if commitName.MatchString(revision) {
 		made.commit = "https://github.com/" + project.Repository + "/commit/" + revision
 	}
+	documents := &structpb.Struct{}
+	if !unpacks(read.GetValue(), documents) {
+		return made
+	}
+	made.texts = map[string]string{}
 	for path, value := range documents.Fields {
 		if learnedKind(path) != "" {
 			made.texts[path] = strings.ReplaceAll(value.GetStringValue(), "\r\n", "\n")
 		}
 	}
-	return made, nil
+	return made
 }
 
 // unpacks reports whether a value is of the form of what it is read into.

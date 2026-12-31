@@ -842,11 +842,31 @@ A single sentence too long to show is cut at a word.
 
 A page compares only a few pairs of versions that are new to the server, so older lines arrive
 over some readings, and the page says so until then. A version whose check against `main` has
-not ended is asked for again by a later page, and the version after it is compared only then. A
-version that cannot be read, or that Denden has no record of checking, is left out, and the page
-says so. One that cannot be read is tried again by each page. Lessons from single repairs are
-not among these lines, and [Bootstrap shows them](#lessons-from-repairs). A reader sees none of
-this. The table of all items is below, folded under *The stored record*.
+not ended has its check asked for again by a later page, and the version after it is compared
+only then. A version that cannot be read, or that Denden has no record of checking, is left out,
+and the page says so. One that cannot be read is tried again by each page. What was read of a
+version that waits to be compared is kept in memory, so it is not read again meanwhile. A reader
+sees none of these lines.
+
+**Lessons** from single repairs are not among these lines. Below them the page says how many are
+kept, or that none is yet, and links to the [list on Bootstrap](#lessons-from-repairs). It is
+not recorded which work used a version of the documents.
+
+**What keeps going wrong** follows. Each choice of next work is told what failed the same way in
+several requests. The page shows what the latest choice that was told of any was told, and when
+that choice was made. A later choice that was told of none does not take it off the page.
+
+- Each line says what went wrong, in how many requests, and whether that choice took it up. A
+  choice that has not ended, or ended without picking anything, is said so.
+- Links lead to the choice and, if there is one, to the change that it led to.
+- The page does not say that a repair helped, because no record says so. A choice is not told of
+  everything: one that waits for a repair to be landed, or that repairs gave up on, is left out,
+  as are those beyond the first five.
+- Only the latest 100 choices and their changes are looked through. If none of them has such a
+  record, the page says so. A reader sees none of this section.
+
+The table of all items is below, folded under *The stored record*. All of this waits a second in
+all for what it reads besides that table's items.
 
 ## Lessons From Repairs
 
