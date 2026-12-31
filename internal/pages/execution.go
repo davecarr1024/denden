@@ -6,9 +6,6 @@ package pages
 import (
 	"cmp"
 	"fmt"
-	"maps"
-	"slices"
-	"strings"
 	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -20,16 +17,11 @@ import (
 // latestFailures is after how many failed attempts in a row a worker is named.
 const latestFailures = 3
 
-// heldAttempt is an attempt that runs, with the title of its request.
+// heldAttempt is a line of what runs now: an attempt, with the title of its
+// request. Key keeps it open between readings.
 type heldAttempt struct {
 	run
-	Title, For string
-}
-
-// busyWorker is a line of what runs now. Key keeps it open between readings.
-type busyWorker struct {
-	Key, Name string
-	Held      []heldAttempt
+	Key, Title, For string
 }
 
 // failingWorker is one whose latest attempts all failed, and why the last did.
@@ -37,7 +29,7 @@ type failingWorker struct{ Name, Why string }
 
 // executionSummary is what the page says before its tables.
 type executionSummary struct {
-	Busy []*busyWorker
+	Busy []heldAttempt
 	// Idle counts the other workers that made an attempt.
 	Idle int
 	// Reader says that the names of workers are kept back, so that attempts
@@ -50,8 +42,8 @@ type executionSummary struct {
 }
 
 // summarize says who works on what, and what ended lately. The runs are those of
-// the table, the latest first.
-func summarize(table taskTable, runs []run, readAt time.Time, reader bool) executionSummary {
+// the table, the latest first, and the workers are who made them.
+func summarize(table taskTable, runs []run, workers []*worker, readAt time.Time, reader bool) executionSummary {
 	s := executionSummary{Reader: reader}
 	titles := map[string]string{}
 	for _, r := range table.Requests {
@@ -60,37 +52,14 @@ func summarize(table taskTable, runs []run, readAt time.Time, reader bool) execu
 	from := readAt.Add(-nowSince)
 	if table.More && len(table.Requests) > 0 {
 		// An older request was left out. It last changed before the oldest one
-		// that was read did, so from then on no attempt is missing.
+		// that was read did. That one may have changed after every time that is
+		// read here, in another way, so even from then on an attempt may be
+		// missing. The page says that its numbers are at least these.
 		if reach := latestSeen(table.Requests[len(table.Requests)-1]); reach.After(from) {
 			from, s.Since = reach, timestamppb.New(reach)
 		}
 	}
-	busy := map[string]*busyWorker{}
-	made, broke := map[string]int{}, map[string]int{}
-	why := map[string]string{}
 	for _, r := range runs {
-		failed := r.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED || r.State == taskv1.AttemptState_ATTEMPT_STATE_EXPIRED
-		if made[r.Worker] == 0 {
-			why[r.Worker] = cmp.Or(beginning(r.Explanation), "no reason was recorded")
-		}
-		if made[r.Worker]++; failed && made[r.Worker] <= latestFailures {
-			broke[r.Worker]++
-		}
-		if r.Look == "lit" {
-			key := "now " + r.Worker
-			if reader {
-				key = fmt.Sprintf("now %s %d", r.Task.Id, r.Number)
-			}
-			w := busy[key]
-			if w == nil {
-				w = &busyWorker{Key: key, Name: r.Worker}
-				busy[key] = w
-				s.Busy = append(s.Busy, w)
-			}
-			w.Held = append(w.Held, heldAttempt{
-				run: r, Title: titles[task.Root(r.Task.Id)], For: soFar(readAt.Sub(r.StartedAt.AsTime())),
-			})
-		}
 		if r.EndedAt == nil || r.EndedAt.AsTime().Before(from) {
 			continue
 		}
@@ -100,23 +69,52 @@ func summarize(table taskTable, runs []run, readAt time.Time, reader bool) execu
 			s.Gave++
 		case r.State == taskv1.AttemptState_ATTEMPT_STATE_CANCELLED:
 			s.Cancelled++
-		case failed && task.Final(r.Task.State) && r.Number == r.Task.Attempts[len(r.Task.Attempts)-1].Number:
+		case didFail(r) && task.Final(r.Task.State) && r.Number == r.Task.Attempts[len(r.Task.Attempts)-1].Number:
 			s.Failed++
 		default: // It was put off, or its task goes on or was tried again.
 			s.Again++
 		}
 	}
-	slices.SortStableFunc(s.Busy, func(a, b *busyWorker) int { return strings.Compare(a.Name, b.Name) })
-	if reader {
-		return s
-	}
-	s.Idle = len(made) - len(s.Busy)
-	for _, name := range slices.Sorted(maps.Keys(broke)) {
-		if broke[name] == latestFailures {
-			s.Failing = append(s.Failing, failingWorker{Name: name, Why: why[name]})
+	for _, w := range workers {
+		for _, r := range w.Now {
+			s.Busy = append(s.Busy, heldAttempt{
+				run: r, Key: fmt.Sprintf("now %s %d", r.Task.Id, r.Number),
+				Title: titles[task.Root(r.Task.Id)], For: soFar(readAt.Sub(r.StartedAt.AsTime())),
+			})
+		}
+		// To a reader all workers have one name, so none is told from another.
+		if reader {
+			continue
+		}
+		if len(w.Now) == 0 {
+			s.Idle++
+		}
+		if failedLately(w.Made, from) {
+			s.Failing = append(s.Failing, failingWorker{Name: w.Name, Why: cmp.Or(beginning(w.Made[0].Explanation), "no reason was recorded")})
 		}
 	}
 	return s
+}
+
+// didFail says whether an attempt broke, or its worker went silent.
+func didFail(r run) bool {
+	return r.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED || r.State == taskv1.AttemptState_ATTEMPT_STATE_EXPIRED
+}
+
+// failedLately says whether the latest attempts of a worker all failed, and the
+// last of them to end did so from this time on. The latest comes first.
+func failedLately(made []run, from time.Time) bool {
+	if len(made) < latestFailures {
+		return false
+	}
+	lately := false
+	for _, r := range made[:latestFailures] {
+		if !didFail(r) {
+			return false
+		}
+		lately = lately || r.EndedAt != nil && !r.EndedAt.AsTime().Before(from)
+	}
+	return lately
 }
 
 // latestSeen is the latest time at which the reading shows that something
