@@ -1286,17 +1286,20 @@ function surround(titles) {
 }
 
 // Shows the map as closely as it is looked at. Of the request that is looked at,
-// every task is named, once the map is no longer drawn smaller than it is.
-function apply() {
+// every task is named, once the map is no longer drawn smaller than it is. While
+// the map is zoomed, only its scale and place change: what is arranged on it
+// stays so and is drawn with it, and nothing is measured for names.
+function apply(zoomed) {
   const {canvas, viewport, regions} = scene;
   const far = view.scale < 1;
   canvas.style.transform = closer() || far ? transformed(view) : "";
-  canvas.style.setProperty("--scale", view.scale);
-  canvas.classList.toggle("far", far);
   viewport.classList.toggle("closer", closer());
   viewport.classList.toggle("shrunk", whole.scale < 1);
   // A page of an older server has no such link.
   document.querySelector(".everything")?.toggleAttribute("hidden", !closer());
+  if (zoomed) return;
+  canvas.style.setProperty("--scale", view.scale);
+  canvas.classList.toggle("far", far);
   const named = view.near ?? view.root;
   for (const {region, root} of regions) region.classList.toggle("near", closer() && !far && root === named);
   label();
@@ -1328,16 +1331,16 @@ function glide(from) {
 }
 
 // Looks closer, as next says.
-function closeIn(next) {
+function closeIn(next, zoomed) {
   const first = !closer();
   view = {...next, ended: scene.regions.find(region => region.root === next.root)?.ended, window: innerWidth};
   if (first) wake();
-  apply();
+  apply(zoomed);
 }
 
 // Looks at the map this closely, at this position, and at the request that was
 // gone to, if any. The map cannot be moved past what is drawn.
-function look(scale, x, y, root) {
+function look(scale, x, y, root, zoomed) {
   scale = Math.min(most(), scale);
   // Nearly whole on the way out is whole. A slow pinch on the way in is not.
   if (scale < whole.scale || (scale < whole.scale * 1.01 && scale < view.scale)) return back();
@@ -1358,7 +1361,7 @@ function look(scale, x, y, root) {
   x = within(x, viewport.scrollLeft, seen.width, left, right);
   y = within(y, viewport.scrollTop, seen.height, top, bottom);
   // Only a request that was gone to is followed. Names need no more than to be near.
-  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen)});
+  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen)}, zoomed);
 }
 
 // Back to the whole map, which then follows the live work again.
@@ -1373,13 +1376,38 @@ function back() {
   glide(from);
 }
 
+let zooming; // The wait for a zoom to rest, while the map is zoomed.
+const pause = 200; // So long without a movement, and a zoom rests.
+
+// A reading that comes while the map is zoomed waits for the rest, and only the
+// newest is kept. It is taken from live.js before it changes anything.
+const takeReading = display;
+let waiting;
+display = (...reading) => {
+  if (zooming === undefined) takeReading(...reading);
+  else waiting = reading;
+};
+
+// The zoom rests: what is on the map is arranged once for how close it now is.
+function endZoom() {
+  if (zooming === undefined) return;
+  clearTimeout(zooming);
+  zooming = undefined;
+  apply();
+  const reading = waiting;
+  waiting = undefined;
+  if (reading) takeReading(...reading);
+}
+
 // Closer or farther around a point of the window, which may itself have moved.
 function zoom(factor, atX, atY, byX = 0, byY = 0) {
   settle();
   const box = scene.canvas.getBoundingClientRect();
   const scale = Math.min(most(), view.scale * factor);
   const part = 1 - scale / view.scale;
-  look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY);
+  clearTimeout(zooming);
+  zooming = setTimeout(endZoom, pause);
+  look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY, undefined, true);
 }
 
 // Goes to a request, so that it fills the map. What was tapped there, if
@@ -2035,7 +2063,8 @@ document.addEventListener("pointermove", event => {
 });
 for (const type of ["pointerup", "pointercancel"]) {
   document.addEventListener(type, event => {
-    fingers.delete(event.pointerId);
+    // Lifting one of two fingers ends their zoom.
+    if (fingers.delete(event.pointerId) && fingers.size === 1) endZoom();
     const from = scene?.canvas.style.translate;
     if (!from) return;
     scene.canvas.style.translate = "";
