@@ -81,7 +81,7 @@ func TestExecutionTellsWhoWorksFromWhoWentSilent(t *testing.T) {
 		}
 	}
 	active, expired := taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, taskv1.AttemptState_ATTEMPT_STATE_EXPIRED
-	const sign = `<td class="%s"><i class="lamp" aria-hidden="true"></i><span class="sign">%s</span>`
+	const sign = `<td class="%s told" data-label="State"><i class="lamp" aria-hidden="true"></i><span class="sign">%s</span>`
 	running := taskv1.State_STATE_RUNNING
 	answer, _ := open(long{tasks: []*taskv1.Task{
 		{Id: "held", State: running, Attempts: []*taskv1.Attempt{attempt("bob", expired, -9, -8), attempt("ann", active, -1, 1)}},
@@ -93,10 +93,10 @@ func TestExecutionTellsWhoWorksFromWhoWentSilent(t *testing.T) {
 		}},
 	}}, "/execution")
 	body := strings.Join(strings.Fields(answer.Body.String()), " ")
-	workers, runs, _ := strings.Cut(body, `<table id="runs">`)
+	workers, runs, _ := strings.Cut(body, `<table id="runs"`)
 	for _, want := range []string{
-		`<td>ann</td><td><a href="/task?id=held">held</a></td><td>1</td>`,
-		`<td>bob</td><td><span class="none">nothing</span></td><td>2</td><td><time datetime="2026-12-27T11:55:00Z">`,
+		`<td class="lead" data-label="Worker">ann</td><td data-label="Works on"><a href="/task?id=held">held</a></td><td data-label="Attempts">1</td>`,
+		`<td class="lead" data-label="Worker">bob</td><td data-label="Works on"><span class="none">nothing</span></td><td data-label="Attempts">2</td><td data-label="Latest started"><time datetime="2026-12-27T11:55:00Z">`,
 	} {
 		if !strings.Contains(workers, want) {
 			t.Errorf("the workers do not show %s:\n%s", want, workers)
