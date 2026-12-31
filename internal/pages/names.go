@@ -19,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/show"
+	alignment "github.com/davecarr1024/denden/internal/upkeep"
 )
 
 // mapWords are the words of the map where doingWords has none, or words that
@@ -50,6 +51,9 @@ var mapWords = map[string]string{
 	planning.ChooseNext.Name:            "Choosing what comes next",
 	planning.PickNext.Name:              "Picking the next piece",
 	planning.WordChange.Name:            "Wording the request",
+	alignment.ReviewAlignment.Name:      "Asking whether the design still holds",
+	alignment.GatherLandings.Name:       "Gathering what landed",
+	alignment.JudgeAlignment.Name:       "Judging the nine questions",
 	propose.Propose.Name:                "Planning the proposal",
 	propose.GatherProject.Name:          "Reading the project",
 	propose.ChooseParts.Name:            "Choosing what to read",
