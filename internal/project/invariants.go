@@ -110,7 +110,10 @@ func Definition() *reviewv1.ProjectInvariant {
 const onTrial = "[on trial: "
 
 // OnTrial reports whether a finding is about a rule on trial, by the mark that begins it.
-func OnTrial(problem string) bool { return strings.HasPrefix(problem, onTrial) }
+// A model may put a space or Markdown before the mark.
+func OnTrial(problem string) bool {
+	return strings.HasPrefix(strings.TrimLeft(problem, " \t\r\n*_`#>-"), onTrial)
+}
 
 // Trial is a rule that reviews try out before it is in force.
 type Trial struct {

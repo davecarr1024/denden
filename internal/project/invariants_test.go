@@ -66,6 +66,21 @@ func TestARuleOnTrialKeepsItsWords(t *testing.T) {
 	}
 }
 
+func TestAMarkIsKnownBehindSpaceAndMarkdown(t *testing.T) {
+	t.Parallel()
+	for problem, want := range map[string]bool{
+		"[on trial: a@1] It ends.":     true,
+		"\n **[on trial: a@1]** It.":   true,
+		"- `[on trial: a@1]` It ends.": true,
+		"It ends, see [on trial: a@1]": false,
+		"":                             false,
+	} {
+		if got := OnTrial(problem); got != want {
+			t.Errorf("OnTrial(%q) = %t", problem, got)
+		}
+	}
+}
+
 func TestAProgramDoesNotStartWithoutItsInvariant(t *testing.T) {
 	t.Parallel()
 	whole := denden.Invariants
