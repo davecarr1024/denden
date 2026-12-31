@@ -16,8 +16,16 @@ that is an `e2-medium` in a region near you:
 1. In the [console](https://console.cloud.google.com/compute/instances), create the
    instance with the Ubuntu 24.04 LTS image and a 30 GB balanced disk. Leave HTTP and
    HTTPS traffic off.
-2. Under the disk's data protection, choose a daily snapshot schedule. This is the
-   copy of Den that survives the loss of the machine.
+2. Under the disk's data protection, choose a daily snapshot schedule. These are the
+   copies of Den that survive the loss of the machine. To lose at most about an hour, add
+   an hourly schedule, which the console cannot do beside the daily one. In Cloud Shell,
+   with the disk's name, zone and region:
+
+   ```sh
+   gcloud compute resource-policies create snapshot-schedule den-hourly \
+     --region=REGION --hourly-schedule=1 --start-time=00:00 --max-retention-days=2
+   gcloud compute disks add-resource-policies DISK --zone=ZONE --resource-policies=den-hourly
+   ```
 3. Set a [budget alert](https://console.cloud.google.com/billing/budgets) for the
    project.
 
