@@ -18,7 +18,7 @@ service ProposalService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Propose(ProposeRequest) returns (Decided) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -57,7 +57,7 @@ service ProposalService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DraftProposal(DraftProposalRequest) returns (Proposal) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [EFFECT_SPEND_MONEY]
     };
   }
@@ -72,7 +72,7 @@ service ProposalService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc FollowUp(FollowUpRequest) returns (Decided) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -85,6 +85,21 @@ message ProposeRequest {
   denden.change.v1.Repository repository = 1;
   // What the proposal is to be about. It may be empty.
   string wish = 2;
+  // The page of Den that the request was written on, if it was written on one.
+  Page page = 3;
+}
+
+// Page says where in Den a request was written. It is context, and gives no right.
+message Page {
+  // The address of the page, with nothing in it but the page and what it names.
+  string address = 1;
+  // What Den calls the page.
+  string title = 2;
+  // The task, decision or item that the page is about, or "".
+  string subject = 3;
+  // The short name that the page gives a task or decision, or "" if it could not
+  // be read.
+  string name = 4;
 }
 
 message GatherProjectRequest {
@@ -135,6 +150,8 @@ message DraftProposalRequest {
   repeated Turn earlier = 2;
   // As in ProposeRequest.
   string wish = 3;
+  // As in ProposeRequest.
+  Page page = 4;
 }
 
 message Turn {

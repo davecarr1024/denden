@@ -28,7 +28,9 @@ type ProposeRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Repository *v1.Repository         `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
 	// What the proposal is to be about. It may be empty.
-	Wish          string `protobuf:"bytes,2,opt,name=wish,proto3" json:"wish,omitempty"`
+	Wish string `protobuf:"bytes,2,opt,name=wish,proto3" json:"wish,omitempty"`
+	// The page of Den that the request was written on, if it was written on one.
+	Page          *Page `protobuf:"bytes,3,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -77,6 +79,87 @@ func (x *ProposeRequest) GetWish() string {
 	return ""
 }
 
+func (x *ProposeRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
+// Page says where in Den a request was written. It is context, and gives no right.
+type Page struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The address of the page, with nothing in it but the page and what it names.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// What Den calls the page.
+	Title string `protobuf:"bytes,2,opt,name=title,proto3" json:"title,omitempty"`
+	// The task, decision or item that the page is about, or "".
+	Subject string `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	// The short name that the page gives a task or decision, or "" if it could not
+	// be read.
+	Name          string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Page) Reset() {
+	*x = Page{}
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Page) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Page) ProtoMessage() {}
+
+func (x *Page) ProtoReflect() protoreflect.Message {
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Page.ProtoReflect.Descriptor instead.
+func (*Page) Descriptor() ([]byte, []int) {
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *Page) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *Page) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *Page) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *Page) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 type GatherProjectRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Repository *v1.Repository         `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
@@ -88,7 +171,7 @@ type GatherProjectRequest struct {
 
 func (x *GatherProjectRequest) Reset() {
 	*x = GatherProjectRequest{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[1]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -100,7 +183,7 @@ func (x *GatherProjectRequest) String() string {
 func (*GatherProjectRequest) ProtoMessage() {}
 
 func (x *GatherProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[1]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -113,7 +196,7 @@ func (x *GatherProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatherProjectRequest.ProtoReflect.Descriptor instead.
 func (*GatherProjectRequest) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{1}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *GatherProjectRequest) GetRepository() *v1.Repository {
@@ -142,7 +225,7 @@ type Project struct {
 
 func (x *Project) Reset() {
 	*x = Project{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[2]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -154,7 +237,7 @@ func (x *Project) String() string {
 func (*Project) ProtoMessage() {}
 
 func (x *Project) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[2]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -167,7 +250,7 @@ func (x *Project) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Project.ProtoReflect.Descriptor instead.
 func (*Project) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{2}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Project) GetRepository() *v1.Repository {
@@ -201,7 +284,7 @@ type Document struct {
 
 func (x *Document) Reset() {
 	*x = Document{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[3]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -213,7 +296,7 @@ func (x *Document) String() string {
 func (*Document) ProtoMessage() {}
 
 func (x *Document) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[3]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -226,7 +309,7 @@ func (x *Document) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Document.ProtoReflect.Descriptor instead.
 func (*Document) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{3}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Document) GetPath() string {
@@ -256,7 +339,7 @@ type ChoosePartsRequest struct {
 
 func (x *ChoosePartsRequest) Reset() {
 	*x = ChoosePartsRequest{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[4]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -268,7 +351,7 @@ func (x *ChoosePartsRequest) String() string {
 func (*ChoosePartsRequest) ProtoMessage() {}
 
 func (x *ChoosePartsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[4]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -281,7 +364,7 @@ func (x *ChoosePartsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChoosePartsRequest.ProtoReflect.Descriptor instead.
 func (*ChoosePartsRequest) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{4}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ChoosePartsRequest) GetProject() *Project {
@@ -314,7 +397,7 @@ type Parts struct {
 
 func (x *Parts) Reset() {
 	*x = Parts{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[5]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -326,7 +409,7 @@ func (x *Parts) String() string {
 func (*Parts) ProtoMessage() {}
 
 func (x *Parts) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[5]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -339,7 +422,7 @@ func (x *Parts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Parts.ProtoReflect.Descriptor instead.
 func (*Parts) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{5}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Parts) GetParts() []*Part {
@@ -361,7 +444,7 @@ type Part struct {
 
 func (x *Part) Reset() {
 	*x = Part{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[6]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -373,7 +456,7 @@ func (x *Part) String() string {
 func (*Part) ProtoMessage() {}
 
 func (x *Part) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[6]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -386,7 +469,7 @@ func (x *Part) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Part.ProtoReflect.Descriptor instead.
 func (*Part) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{6}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Part) GetPath() string {
@@ -413,7 +496,7 @@ type CutProjectRequest struct {
 
 func (x *CutProjectRequest) Reset() {
 	*x = CutProjectRequest{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[7]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -425,7 +508,7 @@ func (x *CutProjectRequest) String() string {
 func (*CutProjectRequest) ProtoMessage() {}
 
 func (x *CutProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[7]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -438,7 +521,7 @@ func (x *CutProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CutProjectRequest.ProtoReflect.Descriptor instead.
 func (*CutProjectRequest) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{7}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CutProjectRequest) GetProject() *Project {
@@ -461,14 +544,16 @@ type DraftProposalRequest struct {
 	// What was proposed before, and what the person said to it.
 	Earlier []*Turn `protobuf:"bytes,2,rep,name=earlier,proto3" json:"earlier,omitempty"`
 	// As in ProposeRequest.
-	Wish          string `protobuf:"bytes,3,opt,name=wish,proto3" json:"wish,omitempty"`
+	Wish string `protobuf:"bytes,3,opt,name=wish,proto3" json:"wish,omitempty"`
+	// As in ProposeRequest.
+	Page          *Page `protobuf:"bytes,4,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DraftProposalRequest) Reset() {
 	*x = DraftProposalRequest{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[8]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -480,7 +565,7 @@ func (x *DraftProposalRequest) String() string {
 func (*DraftProposalRequest) ProtoMessage() {}
 
 func (x *DraftProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[8]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -493,7 +578,7 @@ func (x *DraftProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftProposalRequest.ProtoReflect.Descriptor instead.
 func (*DraftProposalRequest) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{8}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DraftProposalRequest) GetProject() *Project {
@@ -517,6 +602,13 @@ func (x *DraftProposalRequest) GetWish() string {
 	return ""
 }
 
+func (x *DraftProposalRequest) GetPage() *Page {
+	if x != nil {
+		return x.Page
+	}
+	return nil
+}
+
 type Turn struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Proposal      *Proposal              `protobuf:"bytes,1,opt,name=proposal,proto3" json:"proposal,omitempty"`
@@ -527,7 +619,7 @@ type Turn struct {
 
 func (x *Turn) Reset() {
 	*x = Turn{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[9]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -539,7 +631,7 @@ func (x *Turn) String() string {
 func (*Turn) ProtoMessage() {}
 
 func (x *Turn) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[9]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -552,7 +644,7 @@ func (x *Turn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Turn.ProtoReflect.Descriptor instead.
 func (*Turn) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{9}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Turn) GetProposal() *Proposal {
@@ -601,7 +693,7 @@ type Proposal struct {
 
 func (x *Proposal) Reset() {
 	*x = Proposal{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[10]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -613,7 +705,7 @@ func (x *Proposal) String() string {
 func (*Proposal) ProtoMessage() {}
 
 func (x *Proposal) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[10]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -626,7 +718,7 @@ func (x *Proposal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Proposal.ProtoReflect.Descriptor instead.
 func (*Proposal) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{10}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *Proposal) GetTitle() string {
@@ -726,7 +818,7 @@ type Step struct {
 
 func (x *Step) Reset() {
 	*x = Step{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[11]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -738,7 +830,7 @@ func (x *Step) String() string {
 func (*Step) ProtoMessage() {}
 
 func (x *Step) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[11]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -751,7 +843,7 @@ func (x *Step) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Step.ProtoReflect.Descriptor instead.
 func (*Step) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{11}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Step) GetTitle() string {
@@ -787,7 +879,7 @@ type BriefProposalRequest struct {
 
 func (x *BriefProposalRequest) Reset() {
 	*x = BriefProposalRequest{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[12]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -799,7 +891,7 @@ func (x *BriefProposalRequest) String() string {
 func (*BriefProposalRequest) ProtoMessage() {}
 
 func (x *BriefProposalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[12]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -812,7 +904,7 @@ func (x *BriefProposalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BriefProposalRequest.ProtoReflect.Descriptor instead.
 func (*BriefProposalRequest) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{12}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *BriefProposalRequest) GetRepository() *v1.Repository {
@@ -851,7 +943,7 @@ type FollowUpRequest struct {
 
 func (x *FollowUpRequest) Reset() {
 	*x = FollowUpRequest{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[13]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -863,7 +955,7 @@ func (x *FollowUpRequest) String() string {
 func (*FollowUpRequest) ProtoMessage() {}
 
 func (x *FollowUpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[13]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -876,7 +968,7 @@ func (x *FollowUpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FollowUpRequest.ProtoReflect.Descriptor instead.
 func (*FollowUpRequest) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{13}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *FollowUpRequest) GetRequest() *ProposeRequest {
@@ -927,7 +1019,7 @@ type Decided struct {
 
 func (x *Decided) Reset() {
 	*x = Decided{}
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[14]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -939,7 +1031,7 @@ func (x *Decided) String() string {
 func (*Decided) ProtoMessage() {}
 
 func (x *Decided) ProtoReflect() protoreflect.Message {
-	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[14]
+	mi := &file_denden_proposal_v1_proposal_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -952,7 +1044,7 @@ func (x *Decided) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Decided.ProtoReflect.Descriptor instead.
 func (*Decided) Descriptor() ([]byte, []int) {
-	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{14}
+	return file_denden_proposal_v1_proposal_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Decided) GetApproved() bool {
@@ -980,12 +1072,18 @@ var File_denden_proposal_v1_proposal_proto protoreflect.FileDescriptor
 
 const file_denden_proposal_v1_proposal_proto_rawDesc = "" +
 	"\n" +
-	"!denden/proposal/v1/proposal.proto\x12\x12denden.proposal.v1\x1a\x1ddenden/change/v1/change.proto\x1a!denden/contract/v1/contract.proto\x1a!denden/decision/v1/decision.proto\"b\n" +
+	"!denden/proposal/v1/proposal.proto\x12\x12denden.proposal.v1\x1a\x1ddenden/change/v1/change.proto\x1a!denden/contract/v1/contract.proto\x1a!denden/decision/v1/decision.proto\"\x90\x01\n" +
 	"\x0eProposeRequest\x12<\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x1c.denden.change.v1.RepositoryR\n" +
 	"repository\x12\x12\n" +
-	"\x04wish\x18\x02 \x01(\tR\x04wish\"r\n" +
+	"\x04wish\x18\x02 \x01(\tR\x04wish\x12,\n" +
+	"\x04page\x18\x03 \x01(\v2\x18.denden.proposal.v1.PageR\x04page\"d\n" +
+	"\x04Page\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x14\n" +
+	"\x05title\x18\x02 \x01(\tR\x05title\x12\x18\n" +
+	"\asubject\x18\x03 \x01(\tR\asubject\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\"r\n" +
 	"\x14GatherProjectRequest\x12<\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x1c.denden.change.v1.RepositoryR\n" +
@@ -1011,11 +1109,12 @@ const file_denden_proposal_v1_proposal_proto_rawDesc = "" +
 	"\aheading\x18\x02 \x01(\tR\aheading\"{\n" +
 	"\x11CutProjectRequest\x125\n" +
 	"\aproject\x18\x01 \x01(\v2\x1b.denden.proposal.v1.ProjectR\aproject\x12/\n" +
-	"\x05parts\x18\x02 \x01(\v2\x19.denden.proposal.v1.PartsR\x05parts\"\x95\x01\n" +
+	"\x05parts\x18\x02 \x01(\v2\x19.denden.proposal.v1.PartsR\x05parts\"\xc3\x01\n" +
 	"\x14DraftProposalRequest\x125\n" +
 	"\aproject\x18\x01 \x01(\v2\x1b.denden.proposal.v1.ProjectR\aproject\x122\n" +
 	"\aearlier\x18\x02 \x03(\v2\x18.denden.proposal.v1.TurnR\aearlier\x12\x12\n" +
-	"\x04wish\x18\x03 \x01(\tR\x04wish\"T\n" +
+	"\x04wish\x18\x03 \x01(\tR\x04wish\x12,\n" +
+	"\x04page\x18\x04 \x01(\v2\x18.denden.proposal.v1.PageR\x04page\"T\n" +
 	"\x04Turn\x128\n" +
 	"\bproposal\x18\x01 \x01(\v2\x1c.denden.proposal.v1.ProposalR\bproposal\x12\x12\n" +
 	"\x04said\x18\x02 \x01(\tR\x04said\"\xfa\x02\n" +
@@ -1056,15 +1155,15 @@ const file_denden_proposal_v1_proposal_proto_rawDesc = "" +
 	"\bproposal\x18\x03 \x01(\v2\x1c.denden.proposal.v1.ProposalR\bproposal2\xa1\x05\n" +
 	"\x0fProposalService\x12V\n" +
 	"\aPropose\x12\".denden.proposal.v1.ProposeRequest\x1a\x1b.denden.proposal.v1.Decided\"\n" +
-	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12c\n" +
+	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x02\x12c\n" +
 	"\rGatherProject\x12(.denden.proposal.v1.GatherProjectRequest\x1a\x1b.denden.proposal.v1.Project\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12[\n" +
 	"\vChooseParts\x12&.denden.proposal.v1.ChoosePartsRequest\x1a\x19.denden.proposal.v1.Parts\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12X\n" +
 	"\n" +
 	"CutProject\x12%.denden.proposal.v1.CutProjectRequest\x1a\x1b.denden.proposal.v1.Project\"\x06\xa2\xbb\x18\x02\b\x01\x12b\n" +
-	"\rDraftProposal\x12(.denden.proposal.v1.DraftProposalRequest\x1a\x1c.denden.proposal.v1.Proposal\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x02\x12\\\n" +
+	"\rDraftProposal\x12(.denden.proposal.v1.DraftProposalRequest\x1a\x1c.denden.proposal.v1.Proposal\"\t\xa2\xbb\x18\x05\b\x03\x1a\x01\x02\x12\\\n" +
 	"\rBriefProposal\x12(.denden.proposal.v1.BriefProposalRequest\x1a\x19.denden.decision.v1.Brief\"\x06\xa2\xbb\x18\x02\b\x02\x12X\n" +
 	"\bFollowUp\x12#.denden.proposal.v1.FollowUpRequest\x1a\x1b.denden.proposal.v1.Decided\"\n" +
-	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02BBZ@github.com/davecarr1024/denden/gen/denden/proposal/v1;proposalv1b\x06proto3"
+	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x02BBZ@github.com/davecarr1024/denden/gen/denden/proposal/v1;proposalv1b\x06proto3"
 
 var (
 	file_denden_proposal_v1_proposal_proto_rawDescOnce sync.Once
@@ -1078,71 +1177,74 @@ func file_denden_proposal_v1_proposal_proto_rawDescGZIP() []byte {
 	return file_denden_proposal_v1_proposal_proto_rawDescData
 }
 
-var file_denden_proposal_v1_proposal_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_denden_proposal_v1_proposal_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_denden_proposal_v1_proposal_proto_goTypes = []any{
 	(*ProposeRequest)(nil),       // 0: denden.proposal.v1.ProposeRequest
-	(*GatherProjectRequest)(nil), // 1: denden.proposal.v1.GatherProjectRequest
-	(*Project)(nil),              // 2: denden.proposal.v1.Project
-	(*Document)(nil),             // 3: denden.proposal.v1.Document
-	(*ChoosePartsRequest)(nil),   // 4: denden.proposal.v1.ChoosePartsRequest
-	(*Parts)(nil),                // 5: denden.proposal.v1.Parts
-	(*Part)(nil),                 // 6: denden.proposal.v1.Part
-	(*CutProjectRequest)(nil),    // 7: denden.proposal.v1.CutProjectRequest
-	(*DraftProposalRequest)(nil), // 8: denden.proposal.v1.DraftProposalRequest
-	(*Turn)(nil),                 // 9: denden.proposal.v1.Turn
-	(*Proposal)(nil),             // 10: denden.proposal.v1.Proposal
-	(*Step)(nil),                 // 11: denden.proposal.v1.Step
-	(*BriefProposalRequest)(nil), // 12: denden.proposal.v1.BriefProposalRequest
-	(*FollowUpRequest)(nil),      // 13: denden.proposal.v1.FollowUpRequest
-	(*Decided)(nil),              // 14: denden.proposal.v1.Decided
-	(*v1.Repository)(nil),        // 15: denden.change.v1.Repository
-	(v11.Level)(0),               // 16: denden.decision.v1.Level
-	(*v11.Stage)(nil),            // 17: denden.decision.v1.Stage
-	(*v11.Response)(nil),         // 18: denden.decision.v1.Response
-	(*v11.Brief)(nil),            // 19: denden.decision.v1.Brief
+	(*Page)(nil),                 // 1: denden.proposal.v1.Page
+	(*GatherProjectRequest)(nil), // 2: denden.proposal.v1.GatherProjectRequest
+	(*Project)(nil),              // 3: denden.proposal.v1.Project
+	(*Document)(nil),             // 4: denden.proposal.v1.Document
+	(*ChoosePartsRequest)(nil),   // 5: denden.proposal.v1.ChoosePartsRequest
+	(*Parts)(nil),                // 6: denden.proposal.v1.Parts
+	(*Part)(nil),                 // 7: denden.proposal.v1.Part
+	(*CutProjectRequest)(nil),    // 8: denden.proposal.v1.CutProjectRequest
+	(*DraftProposalRequest)(nil), // 9: denden.proposal.v1.DraftProposalRequest
+	(*Turn)(nil),                 // 10: denden.proposal.v1.Turn
+	(*Proposal)(nil),             // 11: denden.proposal.v1.Proposal
+	(*Step)(nil),                 // 12: denden.proposal.v1.Step
+	(*BriefProposalRequest)(nil), // 13: denden.proposal.v1.BriefProposalRequest
+	(*FollowUpRequest)(nil),      // 14: denden.proposal.v1.FollowUpRequest
+	(*Decided)(nil),              // 15: denden.proposal.v1.Decided
+	(*v1.Repository)(nil),        // 16: denden.change.v1.Repository
+	(v11.Level)(0),               // 17: denden.decision.v1.Level
+	(*v11.Stage)(nil),            // 18: denden.decision.v1.Stage
+	(*v11.Response)(nil),         // 19: denden.decision.v1.Response
+	(*v11.Brief)(nil),            // 20: denden.decision.v1.Brief
 }
 var file_denden_proposal_v1_proposal_proto_depIdxs = []int32{
-	15, // 0: denden.proposal.v1.ProposeRequest.repository:type_name -> denden.change.v1.Repository
-	15, // 1: denden.proposal.v1.GatherProjectRequest.repository:type_name -> denden.change.v1.Repository
-	15, // 2: denden.proposal.v1.Project.repository:type_name -> denden.change.v1.Repository
-	3,  // 3: denden.proposal.v1.Project.documents:type_name -> denden.proposal.v1.Document
-	2,  // 4: denden.proposal.v1.ChoosePartsRequest.project:type_name -> denden.proposal.v1.Project
-	9,  // 5: denden.proposal.v1.ChoosePartsRequest.earlier:type_name -> denden.proposal.v1.Turn
-	6,  // 6: denden.proposal.v1.Parts.parts:type_name -> denden.proposal.v1.Part
-	2,  // 7: denden.proposal.v1.CutProjectRequest.project:type_name -> denden.proposal.v1.Project
-	5,  // 8: denden.proposal.v1.CutProjectRequest.parts:type_name -> denden.proposal.v1.Parts
-	2,  // 9: denden.proposal.v1.DraftProposalRequest.project:type_name -> denden.proposal.v1.Project
-	9,  // 10: denden.proposal.v1.DraftProposalRequest.earlier:type_name -> denden.proposal.v1.Turn
-	10, // 11: denden.proposal.v1.Turn.proposal:type_name -> denden.proposal.v1.Proposal
-	16, // 12: denden.proposal.v1.Proposal.risk:type_name -> denden.decision.v1.Level
-	17, // 13: denden.proposal.v1.Proposal.stages:type_name -> denden.decision.v1.Stage
-	11, // 14: denden.proposal.v1.Proposal.steps:type_name -> denden.proposal.v1.Step
-	15, // 15: denden.proposal.v1.BriefProposalRequest.repository:type_name -> denden.change.v1.Repository
-	10, // 16: denden.proposal.v1.BriefProposalRequest.proposal:type_name -> denden.proposal.v1.Proposal
-	0,  // 17: denden.proposal.v1.FollowUpRequest.request:type_name -> denden.proposal.v1.ProposeRequest
-	9,  // 18: denden.proposal.v1.FollowUpRequest.earlier:type_name -> denden.proposal.v1.Turn
-	10, // 19: denden.proposal.v1.FollowUpRequest.proposal:type_name -> denden.proposal.v1.Proposal
-	18, // 20: denden.proposal.v1.FollowUpRequest.response:type_name -> denden.decision.v1.Response
-	10, // 21: denden.proposal.v1.Decided.proposal:type_name -> denden.proposal.v1.Proposal
-	0,  // 22: denden.proposal.v1.ProposalService.Propose:input_type -> denden.proposal.v1.ProposeRequest
-	1,  // 23: denden.proposal.v1.ProposalService.GatherProject:input_type -> denden.proposal.v1.GatherProjectRequest
-	4,  // 24: denden.proposal.v1.ProposalService.ChooseParts:input_type -> denden.proposal.v1.ChoosePartsRequest
-	7,  // 25: denden.proposal.v1.ProposalService.CutProject:input_type -> denden.proposal.v1.CutProjectRequest
-	8,  // 26: denden.proposal.v1.ProposalService.DraftProposal:input_type -> denden.proposal.v1.DraftProposalRequest
-	12, // 27: denden.proposal.v1.ProposalService.BriefProposal:input_type -> denden.proposal.v1.BriefProposalRequest
-	13, // 28: denden.proposal.v1.ProposalService.FollowUp:input_type -> denden.proposal.v1.FollowUpRequest
-	14, // 29: denden.proposal.v1.ProposalService.Propose:output_type -> denden.proposal.v1.Decided
-	2,  // 30: denden.proposal.v1.ProposalService.GatherProject:output_type -> denden.proposal.v1.Project
-	5,  // 31: denden.proposal.v1.ProposalService.ChooseParts:output_type -> denden.proposal.v1.Parts
-	2,  // 32: denden.proposal.v1.ProposalService.CutProject:output_type -> denden.proposal.v1.Project
-	10, // 33: denden.proposal.v1.ProposalService.DraftProposal:output_type -> denden.proposal.v1.Proposal
-	19, // 34: denden.proposal.v1.ProposalService.BriefProposal:output_type -> denden.decision.v1.Brief
-	14, // 35: denden.proposal.v1.ProposalService.FollowUp:output_type -> denden.proposal.v1.Decided
-	29, // [29:36] is the sub-list for method output_type
-	22, // [22:29] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	16, // 0: denden.proposal.v1.ProposeRequest.repository:type_name -> denden.change.v1.Repository
+	1,  // 1: denden.proposal.v1.ProposeRequest.page:type_name -> denden.proposal.v1.Page
+	16, // 2: denden.proposal.v1.GatherProjectRequest.repository:type_name -> denden.change.v1.Repository
+	16, // 3: denden.proposal.v1.Project.repository:type_name -> denden.change.v1.Repository
+	4,  // 4: denden.proposal.v1.Project.documents:type_name -> denden.proposal.v1.Document
+	3,  // 5: denden.proposal.v1.ChoosePartsRequest.project:type_name -> denden.proposal.v1.Project
+	10, // 6: denden.proposal.v1.ChoosePartsRequest.earlier:type_name -> denden.proposal.v1.Turn
+	7,  // 7: denden.proposal.v1.Parts.parts:type_name -> denden.proposal.v1.Part
+	3,  // 8: denden.proposal.v1.CutProjectRequest.project:type_name -> denden.proposal.v1.Project
+	6,  // 9: denden.proposal.v1.CutProjectRequest.parts:type_name -> denden.proposal.v1.Parts
+	3,  // 10: denden.proposal.v1.DraftProposalRequest.project:type_name -> denden.proposal.v1.Project
+	10, // 11: denden.proposal.v1.DraftProposalRequest.earlier:type_name -> denden.proposal.v1.Turn
+	1,  // 12: denden.proposal.v1.DraftProposalRequest.page:type_name -> denden.proposal.v1.Page
+	11, // 13: denden.proposal.v1.Turn.proposal:type_name -> denden.proposal.v1.Proposal
+	17, // 14: denden.proposal.v1.Proposal.risk:type_name -> denden.decision.v1.Level
+	18, // 15: denden.proposal.v1.Proposal.stages:type_name -> denden.decision.v1.Stage
+	12, // 16: denden.proposal.v1.Proposal.steps:type_name -> denden.proposal.v1.Step
+	16, // 17: denden.proposal.v1.BriefProposalRequest.repository:type_name -> denden.change.v1.Repository
+	11, // 18: denden.proposal.v1.BriefProposalRequest.proposal:type_name -> denden.proposal.v1.Proposal
+	0,  // 19: denden.proposal.v1.FollowUpRequest.request:type_name -> denden.proposal.v1.ProposeRequest
+	10, // 20: denden.proposal.v1.FollowUpRequest.earlier:type_name -> denden.proposal.v1.Turn
+	11, // 21: denden.proposal.v1.FollowUpRequest.proposal:type_name -> denden.proposal.v1.Proposal
+	19, // 22: denden.proposal.v1.FollowUpRequest.response:type_name -> denden.decision.v1.Response
+	11, // 23: denden.proposal.v1.Decided.proposal:type_name -> denden.proposal.v1.Proposal
+	0,  // 24: denden.proposal.v1.ProposalService.Propose:input_type -> denden.proposal.v1.ProposeRequest
+	2,  // 25: denden.proposal.v1.ProposalService.GatherProject:input_type -> denden.proposal.v1.GatherProjectRequest
+	5,  // 26: denden.proposal.v1.ProposalService.ChooseParts:input_type -> denden.proposal.v1.ChoosePartsRequest
+	8,  // 27: denden.proposal.v1.ProposalService.CutProject:input_type -> denden.proposal.v1.CutProjectRequest
+	9,  // 28: denden.proposal.v1.ProposalService.DraftProposal:input_type -> denden.proposal.v1.DraftProposalRequest
+	13, // 29: denden.proposal.v1.ProposalService.BriefProposal:input_type -> denden.proposal.v1.BriefProposalRequest
+	14, // 30: denden.proposal.v1.ProposalService.FollowUp:input_type -> denden.proposal.v1.FollowUpRequest
+	15, // 31: denden.proposal.v1.ProposalService.Propose:output_type -> denden.proposal.v1.Decided
+	3,  // 32: denden.proposal.v1.ProposalService.GatherProject:output_type -> denden.proposal.v1.Project
+	6,  // 33: denden.proposal.v1.ProposalService.ChooseParts:output_type -> denden.proposal.v1.Parts
+	3,  // 34: denden.proposal.v1.ProposalService.CutProject:output_type -> denden.proposal.v1.Project
+	11, // 35: denden.proposal.v1.ProposalService.DraftProposal:output_type -> denden.proposal.v1.Proposal
+	20, // 36: denden.proposal.v1.ProposalService.BriefProposal:output_type -> denden.decision.v1.Brief
+	15, // 37: denden.proposal.v1.ProposalService.FollowUp:output_type -> denden.proposal.v1.Decided
+	31, // [31:38] is the sub-list for method output_type
+	24, // [24:31] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_denden_proposal_v1_proposal_proto_init() }
@@ -1156,7 +1258,7 @@ func file_denden_proposal_v1_proposal_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_denden_proposal_v1_proposal_proto_rawDesc), len(file_denden_proposal_v1_proposal_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   15,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -127,6 +127,7 @@ func (a Acts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
 		shown.Header.RequestKey = propose.NewWishKey()
+		shown.Header.From = propose.PageAt(ActsPath)
 	}
 	_ = actsPage.Execute(w, shown) // Only a failed write is left, and then nobody reads.
 }
