@@ -1287,6 +1287,17 @@ Its publishing contracts are listed below.
 - `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
   of one that the owner approved.
 
+An outage of GitHub makes each of these tasks wait, and uses up no attempt. GitHub is away
+if a request gets no whole answer, or the answer is 408, 429, a 5xx, or a 403 that speaks
+of a rate limit. Git says only in words why it failed, so after any other error that would
+break an attempt, the publisher asks where `main` is, and waits if that too gets no answer.
+The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes. How
+long they have lasted is read from the task's attempts. Any other postponement, such as a
+look at a check that still runs, starts that time again. After 24 hours, or if the task
+cannot be read, the error breaks the attempt, so a lasting fault still ends the work. A
+`LandChange` that GitHub refuses to move `main` with any 403 still returns that as its
+reason.
+
 It refuses a patch whose added lines or words, as they came or as they would be
 published, look like a key or token. It pushes
 and opens nothing until a ruleset restricts updates of `main`, but it cannot see
