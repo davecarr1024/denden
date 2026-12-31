@@ -32,13 +32,13 @@ func title(cases []trouble.Case, key string) string {
 }
 
 func TestATroubleThatAReleaseBroughtIsCalledNew(t *testing.T) {
-	const key, isNew = "twice|no file", "New since the last release"
+	const key, isNew = "cause|ask-2|no file", "New since the last release"
 	one, two := broken("ask-1", "new", "no file", time.Hour), broken("ask-2", "new", "no file", time.Minute)
 	if got := title(released("new", one, two), key); !strings.HasPrefix(got, isNew) {
 		t.Errorf("got %q", got)
 	}
 	// Once says too little.
-	if got := title(released("new", one), key); got != "" {
+	if got := title(released("new", one), "cause|ask-1|no file"); got == "" || strings.HasPrefix(got, isNew) {
 		t.Errorf("got %q", got)
 	}
 	// It was there before, or nobody knows what the server runs.

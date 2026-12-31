@@ -32,6 +32,7 @@ func (r Release) Released(cases []Case, tasks []*taskv1.Task, now time.Time) []C
 		return cases
 	}
 	before := map[string]bool{}
+	came := map[string]int{}               // How often each cause came up in the last day.
 	latest := map[string]*taskv1.Attempt{} // Of each implementation.
 	task := map[string]string{}
 	for _, t := range tasks {
@@ -39,14 +40,19 @@ func (r Release) Released(cases []Case, tasks []*taskv1.Task, now time.Time) []C
 			if a.Build != r.Commit && brokeOrHandedBack(a) {
 				before[cause(a.Explanation)] = true
 			}
+			if a.EndedAt != nil && now.Sub(a.EndedAt.AsTime()) < recent && brokeOrHandedBack(a) {
+				came[cause(a.Explanation)]++
+			}
 			if a.StartedAt.AsTime().After(latest[a.Implementation].GetStartedAt().AsTime()) {
 				latest[a.Implementation], task[a.Implementation] = a, t.Id
 			}
 		}
 	}
 	for i, c := range cases {
-		if why, twice := strings.CutPrefix(c.Key, "twice|"); twice && !before[why] {
-			cases[i].Title = "New since the last release, and twice already: " + why
+		if rest, ok := strings.CutPrefix(c.Key, causePrefix); ok {
+			if _, why, _ := strings.Cut(rest, "|"); came[why] > 1 && !before[why] {
+				cases[i].Title = "New since the last release: " + c.Title
+			}
 		}
 	}
 	for name, a := range latest {
