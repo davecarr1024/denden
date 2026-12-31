@@ -14,6 +14,6 @@
 {{end}}{{end}}{{with .Unasked}}<p>Nothing was asked for {{.}} of these 24 hours.</p>
 {{if $lost.Ask}}<p class="advice">Ask for something. <a href="#next">What comes next is below</a></p>
 {{end}}{{end}}{{with .Took}}<p>{{.}}</p>
-{{end}}{{if .Partial}}<p>Not all of the last 24 hours is read yet.</p>
+{{end}}{{with .Partial}}<p>{{.}}</p>
 {{end}}</div>{{end}}</section>
 {{end}}{{end}}

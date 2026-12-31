@@ -17,8 +17,11 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
 
@@ -214,12 +217,13 @@ func TestBootstrapReadsTenEndedRequestsAtATime(t *testing.T) {
 	}
 	read := bootstrapOf(t, around(shifting{holding: h, later: &later}))
 	section := read()
-	expectSection(t, section, partial)
+	// The one before the day is left too, and is not counted.
+	expectSection(t, section, "<p>1 request of the last 24 hours is not read yet.</p>")
 	saysNot(t, section, "Nothing was asked", "No cause cost", `class="advice"`)
 	read()
 	section = read()
 	expectSection(t, section, "Nothing was asked for 23 h 0 min of these 24 hours.")
-	saysNot(t, section, partial)
+	saysNot(t, section, partial, notReadYet)
 	// A day later, what was kept is dropped.
 	later = 48 * time.Hour
 	expectSection(t, read(), "Nothing was asked for 24 h 0 min of these 24 hours.")
@@ -315,7 +319,7 @@ func TestBootstrapSaysNoTimeOfAChangeFromAPartOfTheReading(t *testing.T) {
 	broken := h
 	broken.broken = "history"
 	section := sectionWith(t, broken, changes)
-	expectSection(t, section, partial)
+	expectSection(t, section, "<p>3 requests of the last 24 hours are not read yet.</p>")
 	saysNot(t, section, "from its request", "from their requests")
 
 	for name, knowledge := range map[string]*ledger{
@@ -340,15 +344,168 @@ func TestWhatCannotBeReadIsNotCountedAsNothingLost(t *testing.T) {
 	undated := holding{}
 	undated.over("job", 2*time.Hour, time.Hour)
 	undated.history = nil
-	for name, api := range map[string]pages.API{
-		"an ended history": around(ended),
-		"an open history":  around(open),
-		"an end":           around(undated),
-		"what ended":       around(shifting{holding: writerDay(), broken: true}),
+	const one = "1 request of the last 24 hours is not read yet."
+	for name, test := range map[string]struct {
+		api  pages.API
+		want string
+	}{
+		"an ended history": {around(ended), one},
+		"an open history":  {around(open), one},
+		"an end":           {around(undated), one},
+		"what ended":       {around(shifting{holding: writerDay(), broken: true}), partial},
 	} {
-		section := bootstrapOf(t, api)()
-		if !strings.Contains(section, partial) || strings.Contains(section, "No cause cost") || strings.Contains(section, `class="advice"`) {
+		section := bootstrapOf(t, test.api)()
+		if !strings.Contains(section, test.want) || strings.Contains(section, "No cause cost") || strings.Contains(section, `class="advice"`) {
 			t.Errorf("%s:\n%s", name, section)
 		}
 	}
+}
+
+const notReadYet = "not read yet"
+
+// limiting is a scheduler that lists no more than it is asked for, and reads so
+// long after noon. It counts the lists for the time lost.
+type limiting struct {
+	taskv1connect.TaskServiceClient
+	h     *holding
+	later *time.Duration
+	lists *int
+}
+
+func limitingOf(h *holding) limiting {
+	return limiting{h: h, later: new(time.Duration), lists: new(int)}
+}
+
+func (c limiting) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	if r.Msg.Progress == taskv1.Progress_PROGRESS_ENDED && r.Msg.Limit == 1000 {
+		*c.lists++
+	}
+	response, err := c.h.List(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	response.Msg.ReadAt = timestamppb.New(noon.Add(*c.later))
+	if limit := int(r.Msg.Limit); limit > 0 && len(response.Msg.Tasks) > limit {
+		response.Msg.Tasks = response.Msg.Tasks[:limit]
+	}
+	return response, nil
+}
+
+func (c limiting) History(ctx context.Context, r *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	return c.h.History(ctx, r)
+}
+
+// upkept adds a request of upkeep that ended so long before noon.
+func (h *holding) upkept(id string, ago time.Duration) {
+	h.over(id, ago, ago)
+	h.tasks[len(h.tasks)-1].Contract = project.RecordHelp.Name
+}
+
+func TestADayWithMuchUpkeepBecomesWhole(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	// The latest changed come first.
+	for i := range 250 {
+		ago := time.Duration(i) * 5 * time.Minute
+		h.upkept(fmt.Sprintf("upkeep-%d", i), ago)
+		if i%20 == 0 && i < 240 {
+			h.over(fmt.Sprintf("job-%d", i), ago+time.Minute, ago)
+		}
+	}
+	// Submitted before the day, and tried in it.
+	h.over("long", 30*time.Hour, 22*time.Hour, &taskv1.Attempt{
+		Number: 1, State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED,
+		StartedAt: timestamppb.New(noon.Add(-23 * time.Hour)), EndedAt: timestamppb.New(noon.Add(-22 * time.Hour)),
+	})
+	h.over("before", 40*time.Hour, 30*time.Hour)
+	read := bootstrapOf(t, around(limitingOf(&h)))
+	// Twelve jobs and the long one are of the day, and ten are read at a time.
+	section := read()
+	expectSection(t, section, "<p>3 requests of the last 24 hours are not read yet.</p>")
+	section = read()
+	expectSection(t, section, "of these 24 hours.</p>")
+	saysNot(t, section, partial, notReadYet, "not all are read")
+}
+
+func TestADayOfWhichOnlyWhatIsBeforeItIsLeftNamesNoNumber(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	for i := range 10 {
+		h.over(fmt.Sprintf("job-%d", i), 2*time.Hour, time.Hour)
+	}
+	h.over("before", 40*time.Hour, 30*time.Hour)
+	read := bootstrapOf(t, around(h))
+	expectSection(t, read(), "<p>"+partial+".</p>")
+	saysNot(t, read(), partial, notReadYet)
+}
+
+func TestAFullListSaysWhetherItReachesBackADay(t *testing.T) {
+	t.Parallel()
+	const more = "<p>More than 1000 requests ended in the last 24 hours, and not all are read.</p>"
+	h := holding{}
+	for i := range 1001 {
+		h.upkept(fmt.Sprintf("upkeep-%d", i), time.Duration(i)*time.Minute)
+	}
+	section := bootstrapOf(t, around(limitingOf(&h)))()
+	expectSection(t, section, more)
+	saysNot(t, section, partial, notReadYet, "Nothing was asked")
+
+	// The thousandth changed before the day.
+	h = holding{}
+	for i := range 999 {
+		h.upkept(fmt.Sprintf("upkeep-%d", i), time.Duration(i)*time.Minute)
+	}
+	h.over("before", 40*time.Hour, 30*time.Hour)
+	section = bootstrapOf(t, around(limitingOf(&h)))()
+	expectSection(t, section, "No cause cost ten minutes in the last 24 hours.")
+	saysNot(t, section, partial, notReadYet, "not all are read")
+}
+
+func TestAWholeDayIsKeptForItsMinute(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	h.since("ask", 3*time.Hour, true)
+	h.over("long", 30*time.Hour, 0)
+	scheduler := limitingOf(&h)
+	read := bootstrapOf(t, around(scheduler))
+	expectSection(t, read(), "1 question waits for you")
+
+	h.since("too", 2*time.Hour, true)
+	*scheduler.later = 59 * time.Second
+	expectSection(t, read(), "1 question waits for you")
+	if *scheduler.lists != 1 {
+		t.Errorf("listed %d times in a minute, want once", *scheduler.lists)
+	}
+
+	*scheduler.later = time.Minute
+	expectSection(t, read(), "2 questions wait for you")
+	if *scheduler.lists != 2 {
+		t.Errorf("listed %d times in two minutes, want twice", *scheduler.lists)
+	}
+}
+
+func TestNothingOfADayIsKeptFromAReader(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	h.since("ask", 3*time.Hour, true)
+	h.over("long", 30*time.Hour, 0)
+	scheduler := limitingOf(&h)
+	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(around(scheduler), "denden", "", (&servertest.Logs{}).Logger()))
+	read := func(login string) string {
+		t.Helper()
+		answer := httptest.NewRecorder()
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/bootstrap", http.NoBody)
+		request.Header.Set("Tailscale-User-Login", login)
+		handler.ServeHTTP(answer, request)
+		_, after, _ := strings.Cut(answer.Body.String(), `<section id="pace"`)
+		section, _, _ := strings.Cut(after, "</section>")
+		return section
+	}
+	// What a reader got is read anew for who may act, and the other way round.
+	expectSection(t, read("eve"), "1 question waits for you")
+	h.since("too", 2*time.Hour, true)
+	expectSection(t, read("ann"), "2 questions wait for you")
+	h.since("third", time.Hour, true)
+	expectSection(t, read("eve"), "3 questions wait for you")
+	expectSection(t, read("ann"), "2 questions wait for you")
 }

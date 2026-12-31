@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
@@ -28,18 +29,42 @@ const (
 	// lostReads is how many ended requests one view of the page reads at most,
 	// and lostListed how many it lists.
 	lostReads  = 10
-	lostListed = 200
+	lostListed = 1000
 	// fewestTimed is the fewest changes of which a middle is said.
 	fewestTimed = 3
+	// notAllRead is said of a day that is not whole if no number says more.
+	notAllRead = "Not all of the last 24 hours is read yet."
 )
 
-// lostCache keeps the ended requests that were read. Their stories do not
-// change.
+// lostCache keeps the ended requests that were read, whose stories do not
+// change, and the section of the latest day that was whole.
 type lostCache struct {
-	// Held only while kept is used, so views that come together may read the
-	// same request.
+	// Held only while the fields are used, so views that come together may read
+	// the same request.
 	mu   sync.Mutex
 	kept map[string]lostKept
+	// whole was read in the minute at. recorded says that it was made with the
+	// whole record of who helped.
+	whole    *lostPart
+	at       time.Time
+	recorded bool
+}
+
+// section returns what was kept of the minute, or nil.
+func (c *lostCache) section(at time.Time, recorded bool) *lostPart {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.at.Equal(at) || c.recorded != recorded {
+		return nil
+	}
+	return c.whole
+}
+
+// keepSection keeps a section, which nothing changes afterwards.
+func (c *lostCache) keepSection(at time.Time, recorded bool, whole *lostPart) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.at, c.recorded, c.whole = at, recorded, whole
 }
 
 // lostKept is what is kept of an ended request. latest is its latest transition.
@@ -72,8 +97,8 @@ func (c *lostCache) drop(from time.Time) {
 type lostPart struct {
 	// Lines are the causes, the one that cost the most first.
 	Lines []string
-	// Partial says that not all of the day is read.
-	Partial bool
+	// Partial says how much of the day is not read, or is "" if all of it is.
+	Partial string
 	// Advice stands beside the first line, with the numbers that it rests on.
 	Advice    pace.Advice
 	Unused    int32
@@ -91,20 +116,28 @@ type lostPart struct {
 func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	ctx, cancel := context.WithTimeout(ctx, paceWait)
 	defer cancel()
-	unread := &lostPart{Partial: true}
+	unread := &lostPart{Partial: notAllRead}
 	open, err := o.unfinished(ctx)
 	if err != nil {
 		return unread
 	}
+	// What was kept in this minute says the same, as its times are whole minutes.
+	// A reader gets nothing that was kept.
+	reader := authority.Reader(ctx)
+	if !reader {
+		if whole := o.p.ends.section(open.ReadAt.AsTime().Truncate(time.Minute), recorded); whole != nil {
+			return whole
+		}
+	}
 	// Asked after the open ones, so that it has every request that ended meanwhile.
-	ended, err := o.ended(ctx)
+	ended, err := o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: lostListed})
 	if err != nil {
 		o.p.log.ErrorContext(ctx, "the ended requests could not be read", "code", connect.CodeOf(err))
 		return unread
 	}
 	// In whole minutes, so that the page does not change at each reading.
 	now := ended.ReadAt.AsTime().Truncate(time.Minute)
-	requests, done, complete := o.endedDay(ctx, ended.Tasks, now.Add(-pace.Day))
+	requests, done, missing, short, complete := o.endedDay(ctx, ended.Tasks, now.Add(-pace.Day))
 	over := requests // The open ones are added to requests below.
 	var questions, unfinished int
 	for _, root := range open.Tasks {
@@ -116,6 +149,7 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 		changes, err := o.history(ctx, root.Id)
 		if !ok || err != nil {
 			complete = false
+			missing++
 			continue
 		}
 		one := pace.Request{ID: root.Id}
@@ -129,7 +163,10 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 		one.Story = story.Tell(one.Tasks, changes)
 		requests = append(requests, one)
 	}
-	made := &lostPart{Partial: !complete}
+	made := &lostPart{}
+	if !complete {
+		made.Partial = unreadOf(missing, short)
+	}
 	if complete && recorded {
 		made.Took = o.changeTime(ended.Tasks, over, now.Add(-pace.Day))
 	}
@@ -163,7 +200,32 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	if questions != 1 {
 		made.Questions = fmt.Sprintf("%d questions wait for you", questions)
 	}
+	if !reader {
+		o.p.ends.keepSection(now, recorded, made)
+	}
 	return made
+}
+
+// unreadOf says how much of a day is not read. short says that the list is full
+// and does not reach back over the day, and missing counts the requests of the
+// day that are known not to be read.
+func unreadOf(missing int, short bool) string {
+	switch {
+	case short:
+		return fmt.Sprintf("More than %d requests ended in the last 24 hours, and not all are read.", lostListed)
+	case missing == 1:
+		return "1 request of the last 24 hours is not read yet."
+	case missing > 1:
+		return fmt.Sprintf("%d requests of the last 24 hours are not read yet.", missing)
+	}
+	return notAllRead
+}
+
+// changedSince reports whether the times on a request's own task show that it
+// changed since from. One that did may show none.
+func changedSince(root *taskv1.Task, from time.Time) bool {
+	return !root.SubmittedAt.AsTime().Before(from) ||
+		slices.ContainsFunc(root.Attempts, func(a *taskv1.Attempt) bool { return !a.EndedAt.AsTime().Before(from) })
 }
 
 // lostLine says what a cause cost, added up over the requests that lost time to
@@ -231,21 +293,35 @@ func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from
 }
 
 // endedDay returns the ended requests that changed since from, as far as they
-// are kept or can be read now, which of the listed ones have ended, and whether
-// these are all of them.
-func (o *onceReader) endedDay(ctx context.Context, listed []*taskv1.Task, from time.Time) ([]pace.Request, map[string]bool, bool) {
-	done := map[string]bool{}
-	for _, root := range listed {
+// are kept or can be read now, which of the listed ones have ended, how many of
+// the day are known not to be read, whether the list is full and does not reach
+// back to from, and whether these are all of the day.
+func (o *onceReader) endedDay(ctx context.Context, listed []*taskv1.Task, from time.Time) (requests []pace.Request, done map[string]bool, missing int, short, complete bool) {
+	done = map[string]bool{}
+	// Requests are listed by their latest change, so all up to the last one that
+	// shows a change in the day are of the day, also those of upkeep.
+	last := -1
+	for i, root := range listed {
 		if task.Final(root.State) {
 			done[root.Id] = true
 		}
+		if changedSince(root, from) {
+			last = i
+		}
 	}
 	o.p.ends.drop(from)
-	var requests []pace.Request
 	// Past a full list there may be more of the day.
 	complete, reached := true, len(listed) < lostListed
 	reads := 0
-	for _, root := range listed {
+	if !reached {
+		// The history of its last request says whether it reaches back.
+		reads++
+		if kept, ok := o.readEnded(ctx, listed[len(listed)-1]); ok {
+			reached = kept.latest.Before(from)
+			short = !reached
+		}
+	}
+	for i, root := range listed {
 		if !done[root.Id] || upkeep(root) {
 			continue
 		}
@@ -253,11 +329,15 @@ func (o *onceReader) endedDay(ctx context.Context, listed []*taskv1.Task, from t
 		if !ok {
 			if reads == lostReads {
 				complete = false
+				if i <= last {
+					missing++
+				}
 				continue
 			}
 			reads++
 			if kept, ok = o.readEnded(ctx, root); !ok {
 				complete = false
+				missing++
 				continue
 			}
 		}
@@ -273,7 +353,7 @@ func (o *onceReader) endedDay(ctx context.Context, listed []*taskv1.Task, from t
 		}
 		requests = append(requests, kept.request)
 	}
-	return requests, done, complete && reached
+	return requests, done, missing, short, complete && reached
 }
 
 // readEnded reads an ended request, and keeps of its tasks only what counting
