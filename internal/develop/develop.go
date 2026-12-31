@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -148,18 +149,69 @@ func withRounds(ctx context.Context, t *work.Task, in *changev1.DevelopChangeReq
 	return in, nil
 }
 
+// Lessons is where the rounds find what earlier repairs teach. Without it
+// writers are given none.
+type Lessons struct {
+	Items knowledgev1connect.KnowledgeServiceClient
+	// LocalRepositories is for tests only, as in workspace.Source.
+	LocalRepositories string
+}
+
+// forWriter returns the lessons for the step of a round that is about to be
+// submitted under key. An attempt that starts over takes those that the step was
+// submitted with, so that it submits the same again.
+func (l Lessons) forWriter(ctx context.Context, t *work.Task, key string, request *changev1.ChangeRequest, diff string) ([]*changev1.GivenLesson, error) {
+	if l.Items == nil {
+		return nil, nil
+	}
+	child, err := t.Get(ctx, t.ID+"/"+key)
+	switch {
+	case err == nil:
+		write, fix := &changev1.WriteChangeRequest{}, &changev1.FixChangeRequest{}
+		if key == "write" {
+			err = child.Input.UnmarshalTo(write)
+			return write.Lessons, err
+		}
+		err = child.Input.UnmarshalTo(fix)
+		return fix.Lessons, err
+	case connect.CodeOf(err) != connect.CodeNotFound:
+		return nil, err
+	}
+	// A lesson concerns a file that the request names, or that the patch changes.
+	named := slices.Concat(request.GetMayChange(), workspace.Paths([]byte(diff)))
+	for _, word := range fileWord.FindAllString(request.GetText(), -1) {
+		named = append(named, strings.TrimSuffix(word, "."))
+	}
+	repository := request.GetRepository()
+	return publish.GatherLessons(ctx, l.Items, repository.GetName(), named, func(ctx context.Context) (paths []string, err error) {
+		files, err := workspace.Open(ctx, workspace.Source{
+			Repository: repository.GetName(), Base: repository.GetCommit(), Head: repository.GetCommit(),
+			LocalRepositories: l.LocalRepositories,
+		})
+		if err != nil {
+			return nil, err
+		}
+		defer func() { err = errors.Join(err, files.Close()) }()
+		return files.Files(ctx, repository.GetCommit())
+	}), nil
+}
+
 // Implementations returns the programs that drive the rounds. They cost nothing
-// and touch nothing outside Denden.
-func Implementations() []work.Implementation {
+// and change nothing outside Denden.
+func Implementations(lessons ...Lessons) []work.Implementation {
+	var from Lessons
+	for _, one := range lessons {
+		from = one
+	}
 	return []work.Implementation{
-		work.Implement(DevelopChange, "plan", version, developChange),
+		work.Implement(DevelopChange, "plan", version, from.developChange),
 		work.Implement(NextStep, "plan", version, nextStep),
 		work.Implement(Answered, "plan", version, answered),
 	}
 }
 
 // developChange plans one round and hands off to its last step.
-func developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
+func (l Lessons) developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
 	p := work.NewPlan(ctx, t)
 	if err := valid(in); err != nil {
 		p.Err = &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: err.Error()}
@@ -170,13 +222,21 @@ func developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChange
 		if in, err = withRounds(ctx, t, in); err != nil {
 			return work.Result[*changev1.Developed]{}, err
 		}
-		patch = work.Step(p, "write", WriteChange, &changev1.WriteChangeRequest{Request: in.Request})
+		lessons, err := l.forWriter(ctx, t, "write", in.Request, "")
+		if err != nil {
+			return work.Result[*changev1.Developed]{}, err
+		}
+		patch = work.Step(p, "write", WriteChange, &changev1.WriteChangeRequest{Request: in.Request, Lessons: lessons})
 	} else {
+		lessons, err := l.forWriter(ctx, t, "fix", in.LastPatch.GetRequest(), in.LastPatch.GetDiff())
+		if err != nil {
+			return work.Result[*changev1.Developed]{}, err
+		}
 		patch = work.Step(p, "fix", FixChange, &changev1.FixChangeRequest{
 			Patch: in.LastPatch, Checked: in.LastChecked, Findings: atLeast(reviewv1.Rank_RANK_SHOULD_FIX, in.LastReviewed),
+			Lessons: lessons,
 		})
 		// A check of a repair that main has left behind would be wasted.
-		var err error
 		if in, patch, err = onNewest(p, in, patch); err != nil {
 			return work.Result[*changev1.Developed]{}, err
 		}
