@@ -22,7 +22,7 @@ func checked(t *testing.T) (*githubtest.GitHub, func() *publish.Verdict) {
 	}
 	return hub, func() *publish.Verdict {
 		t.Helper()
-		verdict, err := publish.Check(t.Context(), client, hub.Base, time.Now())
+		verdict, err := publish.Check(t.Context(), client, hub.Base, "", time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestAFailingGitHubFailsTheLook(t *testing.T) {
 				githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
 			client := hub.Client()
 			client.HTTP = &http.Client{Transport: failing{http.MethodGet, path, http.DefaultTransport}}
-			if verdict, err := publish.Check(t.Context(), client, hub.Base, time.Now()); err == nil {
+			if verdict, err := publish.Check(t.Context(), client, hub.Base, "", time.Now()); err == nil {
 				t.Fatalf("got %+v", verdict)
 			}
 		})
@@ -156,7 +156,7 @@ func TestARunThatNeverStartsDoesNotKeepTheCheckWaiting(t *testing.T) {
 	}
 	now := time.Now()
 	look := func() error {
-		verdict, err := publish.Check(t.Context(), client, hub.Base, now)
+		verdict, err := publish.Check(t.Context(), client, hub.Base, "", now)
 		if verdict != nil {
 			t.Fatalf("got %+v", verdict)
 		}
@@ -175,7 +175,91 @@ func TestARunThatNeverStartsDoesNotKeepTheCheckWaiting(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	client.HTTP = &http.Client{Transport: failing{http.MethodGet, "/activity", http.DefaultTransport}}
-	if _, err := publish.Check(t.Context(), client, hub.Base, now); err == nil {
+	if _, err := publish.Check(t.Context(), client, hub.Base, "", now); err == nil {
 		t.Fatal("GitHub failed, and the look did not")
+	}
+}
+
+func TestAFailedRunIsRunOnceMore(t *testing.T) {
+	first := githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x", Log: "by chance"}
+	for name, conclusion := range map[string]string{"it passes": "success", "it fails again": "failure"} {
+		t.Run(name, func(t *testing.T) {
+			hub, look := checked(t)
+			branch := "presubmit/denden-" + hub.Base
+			hub.Finish(branch, "failure", first)
+			failed := look().URL
+			client := hub.Client()
+			again := func() *publish.Verdict {
+				t.Helper()
+				verdict, err := publish.Check(t.Context(), client, hub.Base, failed, time.Now())
+				if err != nil {
+					t.Fatal(err)
+				}
+				return verdict
+			}
+			for range 2 {
+				if verdict := again(); verdict != nil {
+					t.Fatalf("got %+v before the new run ended", verdict)
+				}
+			}
+			if runs := hub.Runs(); len(runs) != 2 || runs[1] != branch+"-2" {
+				t.Fatalf("got runs %v", runs)
+			}
+			hub.Finish(branch+"-2", conclusion, first)
+			verdict := again()
+			if verdict == nil || verdict.URL == failed || verdict.Passed != (conclusion == "success") {
+				t.Fatalf("got %+v", verdict)
+			}
+			want := ""
+			if verdict.Passed {
+				want = failed
+			}
+			if verdict.FailedBefore != want || len(hub.Runs()) != 2 {
+				t.Fatalf("got %+v and runs %v", verdict, hub.Runs())
+			}
+		})
+	}
+}
+
+func TestAHeadWithNoRunLeftKeepsItsVerdict(t *testing.T) {
+	hub, look := checked(t)
+	branch := "presubmit/denden-" + hub.Base
+	for _, ref := range []string{branch, branch + "-2"} {
+		hub.Finish(ref, "cancelled")
+		look()
+	}
+	hub.Finish(branch+"-3", "failure", githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
+	failed := look().URL
+	verdict, err := publish.Check(t.Context(), hub.Client(), hub.Base, failed, time.Now())
+	if err != nil || verdict == nil || verdict.Passed || verdict.URL != failed || len(hub.Runs()) != 3 {
+		t.Fatalf("got %+v, %v, and runs %v", verdict, err, hub.Runs())
+	}
+}
+
+// A run that could not judge the change does not count as a failure of it.
+func TestAPassNamesOnlyARunThatJudged(t *testing.T) {
+	hub, look := checked(t)
+	branch := "presubmit/denden-" + hub.Base
+	hub.Finish(branch, "failure", githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run actions/checkout@v7"})
+	look()
+	hub.Finish(branch+"-2", "success")
+	if verdict := look(); verdict == nil || !verdict.Passed || verdict.FailedBefore != "" {
+		t.Fatalf("got %+v", verdict)
+	}
+}
+
+func TestAPassIsNotGivenWithoutKnowingWhatFailed(t *testing.T) {
+	hub, look := checked(t)
+	branch := "presubmit/denden-" + hub.Base
+	hub.Finish(branch, "failure", githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
+	failed := look().URL
+	client := hub.Client()
+	if _, err := publish.Check(t.Context(), client, hub.Base, failed, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	hub.Finish(branch+"-2", "success")
+	client.HTTP = &http.Client{Transport: failing{http.MethodGet, "/jobs", http.DefaultTransport}}
+	if verdict, err := publish.Check(t.Context(), client, hub.Base, failed, time.Now()); err == nil {
+		t.Fatalf("got %+v", verdict)
 	}
 }
