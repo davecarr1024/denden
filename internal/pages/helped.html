@@ -10,7 +10,7 @@
 {{end}}<p>What a person did, which does not count against Denden, for the changes of these 7 days: requests that a person worded: {{.Requests}}.{{with .Answered}} Proposals that a person answered: {{.}}.{{end}}</p>
 {{if .Days}}<h3>By day, in UTC</h3>
 <p class="why">Filled: Denden wrote and landed by itself, for a request in a person's words. Outlined: the others.</p>
-<ol class="days">{{range .Days}}<li>{{.Day}}: {{if .Total}}{{.Without}} of {{.Total}} without an agent ({{.Share}}%), {{.Others}} other{{else}}no landing recorded{{end}}<svg width="100%" height="14" aria-hidden="true" focusable="false">{{if .Filled}}<rect class="without" x="0" y="1" width="{{.Filled}}%" height="12"/>{{end}}{{if .Rest}}<rect class="other" x="{{.Filled}}%" y="1" width="{{.Rest}}%" height="12"/>{{end}}</svg></li>
+<ol class="days">{{range .Days}}<li>{{.Day}}: {{if .Total}}Denden wrote and landed by itself, for a request in a person's words: {{.Without}} of {{.Total}} ({{.Share}}%). The others: {{.Others}}{{else}}no landing recorded{{end}}<svg width="100%" height="14" aria-hidden="true" focusable="false">{{if .Filled}}<rect class="without" x="0" y="1" width="{{.Filled}}%" height="12"/>{{end}}{{if .Rest}}<rect class="other" x="{{.Filled}}%" y="1" width="{{.Rest}}%" height="12"/>{{end}}</svg></li>
 {{end}}</ol>
 {{end}}{{else}}<p class="answer">The record that was read holds no landed change.</p>
 {{end}}<p class="why">{{with .Since}}The record that was read begins with a change that landed on {{.}}. {{end}}It reaches main at {{text .Through}}{{with .Updated}}, and was last brought up to date {{template "time" .}}{{end}}. Later landings are not known from this record.</p>

@@ -37,11 +37,16 @@ func (n noting) History(ctx context.Context, r *connect.Request[taskv1.HistoryRe
 }
 
 // unanswering is a scheduler that gives no tree and no history until the caller
-// gives up.
-type unanswering struct{ filtering }
+// gives up. It notes until when each tree was waited for.
+type unanswering struct {
+	filtering
+	waits *[]time.Time
+}
 
 func (u unanswering) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
 	if r.Msg.Root != "" {
+		until, _ := ctx.Deadline()
+		*u.waits = append(*u.waits, until)
 		<-ctx.Done()
 		return nil, connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
 	}
@@ -60,16 +65,18 @@ func TestTheRowsShareOneWaitForTheScheduler(t *testing.T) {
 		id := fmt.Sprintf("open-%d", i)
 		f.tasks = append(f.tasks, asking(t, id, id, taskv1.State_STATE_READY))
 	}
-	// An open page gives up on its next reading after this long, which a wait for
-	// each row would pass.
-	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
-	defer cancel()
 	answer := httptest.NewRecorder()
 	// Each tree that cannot be read is logged.
 	log := slog.New(slog.DiscardHandler)
-	pages.Handler(around(unanswering{f}), "denden", "", log).ServeHTTP(answer, httptest.NewRequestWithContext(ctx, http.MethodGet, "/changes", nil))
-	if ctx.Err() != nil || answer.Code != http.StatusOK {
-		t.Fatalf("status = %d, the reader gave up: %v", answer.Code, ctx.Err())
+	var waits []time.Time
+	pages.Handler(around(unanswering{f, &waits}), "denden", "", log).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+	if answer.Code != http.StatusOK {
+		t.Fatalf("status = %d:\n%s", answer.Code, answer.Body)
+	}
+	// Every row waits until the same moment, however busy the machine is. A wait
+	// for each row would end at another one for each.
+	if len(waits) == 0 || slices.ContainsFunc(waits, func(until time.Time) bool { return until.IsZero() || !until.Equal(waits[0]) }) {
+		t.Errorf("the rows do not share one wait: %v", waits)
 	}
 	if rows := strings.Count(answer.Body.String(), `<tr data-task="`); rows != 8 {
 		t.Errorf("%d rows, want 8:\n%s", rows, answer.Body)
