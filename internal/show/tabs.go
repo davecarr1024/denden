@@ -2,7 +2,7 @@ package show
 
 import "context"
 
-// Needs is what needs the owner, as the bar of a narrow window shows it.
+// Needs is what needs the owner, as the header of every page shows it.
 type Needs struct {
 	// Questions counts what waits for a person, and Cases the open cases of Trouble.
 	Questions, Cases int
@@ -26,9 +26,11 @@ func (read ReadNeeds) Now(ctx context.Context) *Needs {
 
 // Header is what the top of a page shows.
 type Header struct {
-	// Tab is the name of the tab to mark, or "", and Here what a narrow window
-	// calls the page.
+	// Tab is the name of the tab to mark, or one that no tab has, and Here what a
+	// narrow window calls the page.
 	Tab, Here string
+	// Reader says that whoever reads the page may only read it.
+	Reader bool
 	// Live says that the page is kept current, with the time of its reading, which
 	// ReadAt has if it is known.
 	Live             bool
@@ -41,22 +43,24 @@ type Header struct {
 // HeaderTemplate defines "header", the top of every page, given a Header. It needs
 // what TabsTemplate needs, the template "request-box", and the function "text".
 //
-// A wide window shows the name, the tabs, and the box. A narrow or low one shows a
-// bar, in which the tabs and the box are panels of the browser. The style sheet
+// A wide window shows the name, the signs for what needs the owner, the tabs, and
+// the box. A narrow or low one shows a bar, in which the tabs and the box are
+// panels of the browser. The style sheet
 // tells which, and static/bar.js does what that cannot.
 //
 // After the header of every page but the one that stops Denden comes the control in
 // the corner, which says whether Denden works. As written here it is a link to that
-// page. A page that is kept current may ask, so it also gets the button and the
-// panel that static/bar.js puts to use. Its links end in "#den", so that
-// a[href="/stop"] finds only what led to that page before: a test that follows it
-// waits until all that it finds can be seen, which a link in a closed panel cannot.
+// page. A page that is kept current may ask, so static/bar.js says there how Denden
+// is, and whoever may act also gets the button and the panel that it puts to use.
+// Its links end in "#den", so that a[href="/stop"] does not find them: a test that
+// follows such a link waits until all that it finds can be seen, which a link in a
+// closed panel cannot.
 const HeaderTemplate = `{{define "header"}}<header>
 <a class="name" href="/" aria-label="Denden world{{with .Instance}} · {{text .}}{{end}}">
 {{template "logo"}}
 denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 <span class="here">{{.Here}}</span>
-<span id="needs">{{with .Needs}}{{if .QuestionsUnknown}}<a class="tool" href="/for-you"><span aria-hidden="true">◆?</span><span class="word">Questions for you: not known</span></a>{{else if .Questions}}<a class="tool waits" href="/for-you"><span aria-hidden="true">◆</span>{{.Questions}}<span class="word"> waiting for you</span></a>{{end}}{{if .CasesUnknown}}<a class="tool" href="/trouble"><span aria-hidden="true">!?</span><span class="word">Trouble: not known</span></a>{{else if .Cases}}<a class="tool wrong" href="/trouble"><span aria-hidden="true">!</span>{{.Cases}}{{if .CasesStale}}<span aria-hidden="true">?</span>{{end}}<span class="word"> open in Trouble{{if .CasesStale}}, which may be out of date{{end}}</span></a>{{end}}{{end}}</span>
+<span id="needs">{{with .Needs}}{{if .QuestionsUnknown}}<a class="tool" href="/for-you"><span aria-hidden="true">◆?</span><span class="word">Questions for you: not known</span></a>{{else if .Questions}}<a class="tool waits" href="/for-you"><span aria-hidden="true">◆</span>{{.Questions}}<span class="word"> waiting for you</span></a>{{end}}{{if .CasesUnknown}}<a class="tool" href="/for-you#wrong"><span aria-hidden="true">!?</span><span class="word">Trouble: not known</span></a>{{else if .Cases}}<a class="tool wrong" href="/for-you#wrong"><span aria-hidden="true">!</span>{{.Cases}}{{if .CasesStale}}<span aria-hidden="true">?</span>{{end}}<span class="word"> need you{{if .CasesStale}}, which may be out of date{{end}}</span></a>{{end}}{{end}}</span>
 <div id="menu" popover>{{template "tabs" .Tab}}
 {{if .Live}}<p id="read">{{with .ReadAt}}as of <time datetime="{{.}}">{{.}}</time>{{end}}</p>{{end}}
 {{with .Instance}}<p class="instance">{{text .}}</p>{{end}}</div>
@@ -64,9 +68,9 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 <button class="tool" type="button" popovertarget="menu"><span aria-hidden="true">☰</span><span class="word">Menu</span></button>
 <button class="tool" type="button" popovertarget="request"><span aria-hidden="true">✎</span><span class="word">Request</span><span class="some"><span aria-hidden="true">●</span><span class="word">, with text not sent</span></span></button>
 {{with .RequestKey}}{{template "request-box" .}}{{end}}</header>{{if ne .Tab "stop"}}
-<div id="den" data-state="unknown">
+<div id="den" data-state="unknown"{{if .Live}} data-live{{end}}>
 <a class="den-control" href="/stop#den"><span aria-hidden="true">?</span><span class="word">Denden: </span><span class="den-word">Not known</span></a>
-{{if .Live}}<button class="den-control" type="button" popovertarget="den-stop" hidden><span aria-hidden="true">▶</span><span class="word">Denden: </span><span class="den-word">Working</span></button>
+{{if and .Live (not .Reader)}}<button class="den-control" type="button" popovertarget="den-stop" hidden><span aria-hidden="true">▶</span><span class="word">Denden: </span><span class="den-word">Working</span></button>
 <div id="den-stop" popover role="dialog" aria-labelledby="den-ask">
 <p id="den-ask"><strong>Stop Denden?</strong></p>
 <p>No new work starts. What runs goes on to its end, and a landing already past its last check still finishes. Only the owner can start it again, with their passkey.</p>
@@ -80,17 +84,11 @@ type Tab struct{ Name, Path, Title string }
 
 // Tabs are in the order in which pages show them.
 var Tabs = []Tab{
-	{"overview", "/overview", "Overview"},
-	{"for-you", "/for-you", "For you"},
 	{"world", "/world", "World"},
+	{"for-you", "/for-you", "For you"},
 	{"bootstrap", "/bootstrap", "Bootstrap"},
-	{"changes", "/changes", "Changes"},
-	{"tasks", "/tasks", "Tasks"},
-	{"execution", "/execution", "Execution"},
 	{"knowledge", "/knowledge", "Knowledge"},
-	{"views", "/views", "Views"},
-	{"stop", "/stop", "Stop"},
-	{"trouble", "/trouble", "Trouble"},
+	{"execution", "/execution", "Execution"},
 }
 
 // TabsTemplate defines "tabs", the links to them, for a template that has their list as
