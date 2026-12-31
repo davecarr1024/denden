@@ -39,6 +39,9 @@ var unsents = map[string]unsent{
 			"copy, with the old one kept in its history, run on the server: scripts/den.sh knowledge-backup start-over", true},
 	knowledge.NotSent: {"The last copy of Den's knowledge did not reach GitHub",
 		"Den tries again each night. To see why it fails, run on the server: scripts/den.sh knowledge-backup", false},
+	knowledge.NotRestored: {"Den's knowledge could not be restored from its copy on GitHub",
+		"The copy arrived, but a try to restore it into an empty database failed. Den's own data is untouched. Den tries again " +
+			"each night. To see why it fails, run on the server: scripts/den.sh knowledge-backup", false},
 	tooOld: {"For more than two days, no copy of Den's knowledge has reached GitHub",
 		"If this machine is lost, what Den learned since then is lost too. To see why, run on the server: scripts/den.sh knowledge-backup", true},
 	unknown: {"Den cannot tell whether a copy of its knowledge reached GitHub",

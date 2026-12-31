@@ -236,6 +236,9 @@ says on its Trouble page once that no copy arrives; answer that it is not a prob
 The key opens only that repository. Its private half never leaves the server. Whoever has it could
 also change what the repository holds, so delete the key there if the server is ever given up.
 
+About once a month Den also gets the copy back and restores it into an empty database, which it then
+throws away. That changes nothing in Den itself.
+
 If it goes wrong, Den's [Trouble page](design.md#noticing-trouble) says so. To see why, run the
 command again without a name. If Knowledge has lost something that the last copy holds, such as after
 a restore of an older backup, nothing is sent until you run it with `start-over`.

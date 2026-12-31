@@ -1015,6 +1015,11 @@ case "$*" in
 *) PATH="${PATH#*:}" exec curl "$@" ;;
 esac
 `)
+	broken := filepath.Join(bin, "broken")
+	write(filepath.Join(bin, "docker"), `#!/bin/sh
+[ ! -e "`+broken+`" ] || case "$*" in *"$DENDEN_HOME_PROJECT-copy "*knowledge-restore*) echo 'made to fail' >&2; exit 1 ;; esac
+PATH="${PATH#*:}" exec docker "$@"
+`)
 	// Nothing that waits for GitHub may keep Den's lock from a stop or a release.
 	hook := "#!/bin/sh\necho pushed >>'" + filepath.Join(bin, "pushes") + "'\nflock --nonblock '" + filepath.Join(h.dir, "home", "lock") + "' true || { echo 'the lock is held' >&2; exit 1; }\n"
 	for _, dir := range []string{remote, other} {
@@ -1076,6 +1081,9 @@ esac
 	if !strings.Contains(out, "\nssh-ed25519 ") || !strings.Contains(out, "github.com/"+name+"/settings/keys/new") || strings.Contains(out, "PRIVATE") {
 		h.t.Errorf("the setup does not show the public key alone, and where it goes:\n%s", out)
 	}
+	if !strings.Contains(out, "it can be restored") {
+		h.t.Errorf("no restore was tried from a new repository:\n%s", out)
+	}
 	if info, err := os.Stat(filepath.Join(h.dir, "home", "knowledge", "places", name, "key")); err != nil || info.Mode().Perm() != 0o600 {
 		h.t.Errorf("others can use the key: %v, %v", info, err)
 	}
@@ -1087,8 +1095,32 @@ esac
 	if got := git("show", file); got != "first" {
 		h.t.Errorf("the repository holds %q", got)
 	}
-	h.script("knowledge-backup") // Nothing is new.
+	if out := h.script("knowledge-backup"); strings.Contains(out, "restore") { // Nothing is new.
+		h.t.Errorf("a restore is tried more than once a month:\n%s", out)
+	}
 	commits("1")
+	// A month later it fails, until a night on which it does not.
+	monthAgo := time.Now().Add(-31 * 24 * time.Hour)
+	if err := os.Chtimes(filepath.Join(h.dir, "home", "knowledge", "places", name, "tried"), monthAgo, monthAgo); err != nil {
+		h.t.Fatal(err)
+	}
+	write(broken, "")
+	untouched := held()
+	h.refused("could not be restored from the repository", "knowledge-backup")
+	noted("unrestored")
+	if err := os.Remove(broken); err != nil {
+		h.t.Fatal(err)
+	}
+	if out := h.script("knowledge-backup"); !strings.Contains(out, "it can be restored") {
+		h.t.Errorf("a restore that failed is not tried again:\n%s", out)
+	}
+	noted("")
+	if left := h.docker("ps", "--all", "--quiet", "--filter", "label=com.docker.compose.project="+h.project+"-copy"); left != "" {
+		h.t.Errorf("the try left containers: %s", left)
+	}
+	if held() != untouched {
+		h.t.Error("the try changed what Den's own Knowledge holds")
+	}
 	put(2, "second")
 	h.script("knowledge-backup")
 	commits("2")
