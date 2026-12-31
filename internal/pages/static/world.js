@@ -34,7 +34,6 @@ const sizes = [
 ];
 const last = sizes.length - 1;
 const gap = 4; // Between two shapes, and between two requests.
-const band = 18; // The room for the name of a request, above its tasks.
 
 let arranged; // How the map was last arranged.
 let stood = new Map(); // Where each shape was last put, to move it from there.
@@ -104,7 +103,8 @@ function read(node) {
   const name = item ? item + " v" + version : task;
   // What the map calls a task. A line shows that, and says it to a screen
   // reader with the identifier only where two have the name.
-  const title = node.querySelector("strong")?.textContent;
+  const strong = node.querySelector("strong")?.firstChild;
+  const title = strong ? full(strong) : undefined;
   const twin = node.querySelector(".sr")?.textContent;
   const plain = item ? name : title;
   const said = !item && twin ? title + " (" + twin + ")" : plain;
@@ -114,11 +114,92 @@ function read(node) {
 
 const hexWidth = size => Math.max(18, Math.round(size.shape * .6));
 
+const lettered = 12.8; // The size of the letters of the name of a request.
+const small = 10.9; // That of its counts and notes.
+const readable = 9; // Smaller letters are not drawn on a map that is drawn smaller.
+const ink = document.createElement("canvas").getContext("2d");
+const measure = (text, size) => {
+  ink.font = `700 ${size}px system-ui, sans-serif`;
+  return ink.measureText(text).width;
+};
+
+// A text in at most as many lines of this width. What does not fit is cut after
+// a whole word, and best where a phrase ends. It returns nothing if not even the
+// first word fits.
+function wrap(text, width, most, size) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines = parts => {
+    let count = 1, line = "", wide = 0;
+    for (const word of parts) {
+      const next = line ? line + " " + word : word;
+      if (measure(next, size) <= width) {
+        line = next;
+      } else {
+        if (!line || measure(word, size) > width) return undefined;
+        count++;
+        line = word;
+      }
+      wide = Math.max(wide, measure(line, size));
+    }
+    return count <= most ? {count, wide} : undefined;
+  };
+  const all = lines(words);
+  if (all) return {...all, text, whole: true};
+  for (let kept = words.length - 1; kept > 0; kept--) {
+    if (!lines([...words.slice(0, kept - 1), words[kept - 1] + "…"])) continue;
+    let end = kept;
+    while (end > kept / 2 && !/[.,;:!?)–—]$/.test(words[end - 1])) end--;
+    if (end <= kept / 2) end = kept;
+    const cut = words.slice(0, end).join(" ").replace(/[ .,;:!?–—]+$/, "") + "…";
+    return {...lines(cut.split(" ")), text: cut, whole: false};
+  }
+}
+
+// The words of a text node as the server sent them, also after they were cut.
+const written = new WeakMap();
+function full(node) {
+  const was = written.get(node);
+  if (was && was.shown === node.data) return was.full;
+  written.set(node, {full: node.data, shown: node.data});
+  return node.data;
+}
+function rewrite(node, text) {
+  written.set(node, {full: full(node), shown: text});
+  node.data = text;
+}
+
+// What stands beside or below the name of a request: its counts and its notes.
+function beside(region, long) {
+  const counts = region.querySelector(".counts").textContent.trim();
+  const notes = [...region.querySelectorAll("h2 :is(.left-out, .more)")].map(note => note.textContent);
+  const all = [counts, ...notes].filter(Boolean);
+  return {wide: Math.max(0, ...all.map(text => measure(text, small))), tall: long ? 13 * all.length : 0};
+}
+
+// The blocks in which the name of a request can stand, from narrow to wide. It
+// does not depend on the room of the map.
+function headings(region, long) {
+  const text = full(region.querySelector("h2 a").firstChild);
+  const side = beside(region, long);
+  const block = (wide, fit) => {
+    const own = fit.count > 1 ? wide : fit.wide;
+    return {wide, whole: fit.whole, w: (long ? Math.max(own, side.wide) : own + 6 + side.wide) + 8,
+      h: fit.count * lettered * 1.2 + side.tall + 2};
+  };
+  const all = [116, 140, 170, 210].flatMap(wide => {
+    const fit = wrap(text, wide, long ? 3 : 1, lettered);
+    return fit ? [block(wide, fit)] : [];
+  });
+  const whole = all.filter(head => head.whole);
+  if (whole.length) return whole;
+  return all.length ? [all.at(-1)] : [block(116, {count: 1, wide: 108, whole: false})];
+}
+
 // The room that a shape takes. One that showed reuse has its mark beside it.
 function footprint(point, level) {
   const size = sizes[level];
   const asks = point.look === "asks";
-  const named = level < last || point.look === "lit" || asks;
+  const named = level < last || point.look === "lit" || point.look === "failed" || asks;
   // A question is larger than any other shape, and has room for its ring.
   const shape = asks ? Math.round(size.shape * 1.35) : size.shape;
   const ring = asks ? 6 : 0;
@@ -134,12 +215,7 @@ function footprint(point, level) {
 // near its owner and reaches the least from the middle, so that a family stays
 // together and the request stays small. One that had a place keeps it while it is free. No shape
 // stands further to a side than half the width of the map.
-function cluster(own, level, half, old, long, notes, fixed) {
-  // A long name of a request takes two lines, its counts a third, and each note
-  // of what is not drawn one more. A small cluster is made wide enough to read
-  // them.
-  const above = long ? 46 + 14 * notes : band;
-  const least = long ? Math.min(84, half) : 0;
+function cluster(own, level, half, old, heads, fixed, held) {
   const spots = new Map();
   // It is asked at very many places, and so makes no list of the spots each time.
   const free = (x, y, box) => {
@@ -187,15 +263,26 @@ function cluster(own, level, half, old, long, notes, fixed) {
     spots.set(point.task, {...box, x: best.x, y: best.y});
   }
   const all = [...spots.values()];
-  // The outline holds every corner, also where it wavers inwards, and has room
-  // for the name above the highest task.
-  const radius = Math.max(least, ...all.map(spot => Math.max(
-    Math.hypot(Math.abs(spot.x) + spot.width / 2, Math.abs(spot.y) + spot.height / 2) / .96,
-    spot.height / 2 - spot.y + above)));
-  if (radius <= half) return {spots, round: true, rx: radius, ry: radius};
+  // The outline holds every corner, also where it wavers inwards, and the whole
+  // block of the name above the highest task. The tasks stand as far below the
+  // middle as makes it smallest.
+  const up = Math.max(...all.map(spot => spot.height / 2 - spot.y));
+  const reach = drop => Math.max(...all.map(spot =>
+    Math.hypot(Math.abs(spot.x) + spot.width / 2, Math.abs(spot.y + drop) + spot.height / 2) / .96));
+  let best;
+  for (const head of heads) {
+    for (let drop = held ?? 0; drop <= (held ?? (up + head.h) / 2); drop += 4) {
+      const radius = Math.max(reach(drop), Math.hypot(head.w / 2, up - drop + head.h + 3) / .95);
+      if (!best || radius < best.radius) best = {radius, drop, head};
+    }
+  }
+  if (best.radius <= half) {
+    return {spots, round: true, rx: best.radius, ry: best.radius, drop: best.drop, head: best.head};
+  }
   // One too wide for the map to be round takes its whole width.
-  return {spots, round: false, rx: half + gap,
-    ry: Math.max(...all.map(spot => Math.abs(spot.y) + spot.height / 2)) + above};
+  const head = heads.filter(one => one.w <= 2 * half - 16).at(-1) ?? heads[0];
+  return {spots, round: false, rx: half + gap, drop: 0, head,
+    ry: Math.max(...all.map(spot => Math.abs(spot.y) + spot.height / 2)) + head.h + 8};
 }
 
 // Where the requests stand, none over another, each as near as it can to where
@@ -276,10 +363,12 @@ function keepPlaces(regions, key) {
   const radii = new Map();
   const standing = [];
   const arrived = [];
-  for (const {root, own, long, notes} of regions) {
+  for (const {root, own, heads} of regions) {
+    // What had no room on the whole map waits for it.
+    if (arranged.omitted.has(root)) continue;
     const was = arranged.radii.get(root);
     const at = was?.level ?? level;
-    const made = {root, level: at, ...cluster(own, at, width / 2 - gap, was?.spots ?? new Map(), long, notes, true)};
+    const made = {root, level: at, ...cluster(own, at, width / 2 - gap, was?.spots ?? new Map(), heads, true, was?.drop)};
     radii.set(root, made);
     const centre = arranged.centres.get(root);
     if (!centre) {
@@ -308,8 +397,8 @@ function keepPlaces(regions, key) {
 function arrange(regions, width, height) {
   // Which shapes are named matters only where not all of them are. The order of
   // the requests does not: one that ends is read after those that have not.
-  const key = level => JSON.stringify([closer(), width, height, regions.map(({root, ended, long, notes, own}) => [root, ended, long,
-    notes, own.map(point => [point.task, point.look === "asks", point.title?.length,
+  const key = level => JSON.stringify([closer(), width, height, regions.map(({root, ended, heads, own}) => [root, ended,
+    heads.map(head => [Math.round(head.w), head.h]), own.map(point => [point.task, point.look === "asks", point.title?.length,
       level === last && footprint(point, level)])]).sort(([a], [b]) => a < b ? -1 : 1)]);
   // What goes on has the top of the map, and alone decides how large it is drawn.
   // What has ended stands below it, at the smallest size, which it keeps when
@@ -334,8 +423,8 @@ function arrange(regions, width, height) {
     const near = (now, then) => Math.abs(now - then) <= then / 4;
     const kept = arranged?.level === level && near(width, arranged.basis.width) && near(height, arranged.basis.height);
     const basis = kept ? arranged.basis : {width, height};
-    const make = ({root, own, long, notes}, at, half) =>
-      ({root, level: at, ...cluster(own, at, half, kept ? arranged.clusters.get(root) ?? new Map() : new Map(), long, notes)});
+    const make = ({root, own, heads}, at, half) =>
+      ({root, level: at, ...cluster(own, at, half, kept ? arranged.clusters.get(root) ?? new Map() : new Map(), heads)});
     // Everything in a room of this size. Only an endless one grows downwards,
     // and any other gives nothing if what goes on has no room in it.
     const layOut = (across, down, made, step, endless) => {
@@ -369,11 +458,17 @@ function arrange(regions, width, height) {
         const top = Math.min(...clusters.map(one => centres.get(one.root).y - one.ry));
         for (const centre of centres.values()) centre.y -= top;
         const below = Math.max(...clusters.map(one => centres.get(one.root).y + one.ry)) + gap;
-        const ended = later.map(region => made(region, last));
-        for (const [root, {x, y}] of pack(ended, across, Infinity, new Map(), false, [], step)) {
-          centres.set(root, {x, y: y + below});
+        // What has ended takes the room that is left, and never makes the map
+        // smaller. What has none there is only counted.
+        const standing = [];
+        for (const one of later.map(region => made(region, last))) {
+          const found = pack([one], across, Math.max(0, down - below), new Map(), false, standing, step);
+          if (!found) continue;
+          const {x, y} = found.get(one.root);
+          standing.push([one, {x, y}]);
+          centres.set(one.root, {x, y: y + below});
+          clusters.push(one);
         }
-        clusters.push(...ended);
       }
       const tall = Math.ceil(Math.max(down, ...clusters.map(one => centres.get(one.root).y + one.ry)));
       return {clusters, centres, across, down, tall};
@@ -408,6 +503,7 @@ function arrange(regions, width, height) {
     const fit = grown === 1 ? 1 : Math.min(width / across, height / tall);
     arranged = {key: key(level), width, height, basis, across, down, grown, fit, left: 0, wide: across, top: 0, tall,
       level, centres, clusters: new Map(clusters.map(made => [made.root, made.spots])),
+      omitted: new Set(regions.map(region => region.root).filter(root => !centres.has(root))),
       radii: new Map(clusters.map(made => [made.root, made]))};
     return arranged;
   }
@@ -519,11 +615,12 @@ function place() {
   for (const {region, root, ended, own} of regions) {
     const centre = plan.centres.get(root);
     const made = plan.radii.get(root);
-    const {rx, ry} = made;
+    region.classList.toggle("beyond", !made);
+    if (!made) continue;
     for (const point of own) {
       const spot = plan.clusters.get(root).get(point.task);
       Object.assign(point, {radius: spot.shape / 2, x: Math.round(centre.x + spot.x),
-        y: Math.round(centre.y + spot.y - spot.height / 2 + spot.ring + spot.shape / 2)});
+        y: Math.round(centre.y + made.drop + spot.y - spot.height / 2 + spot.ring + spot.shape / 2)});
       // On a smaller map a question keeps its size, and so must not reach past a side.
       if (plan.fit < 1 && point.look === "asks") {
         const half = Math.ceil(22 / plan.fit);
@@ -532,18 +629,38 @@ function place() {
       point.node.style.setProperty("--shape", spot.shape + "px");
       point.node.classList.toggle("nameless", !spot.named);
       put(before, point.node, point.task, point.x, point.y);
+      // The label of a question is cut as the name of a request is.
+      if (point.look === "asks") {
+        const node = point.node.querySelector("strong").firstChild;
+        rewrite(node, wrap(full(node), size.width - 4, 2, plan.level ? 11 : 15)?.text ?? full(node));
+      }
+    }
+    // On a smaller map a question is drawn larger, but not over another one.
+    const asks = own.filter(point => point.look === "asks");
+    for (const point of asks) {
+      const near = Math.min(...asks.filter(other => other !== point).map(other => Math.hypot(other.x - point.x, other.y - point.y)));
+      point.grow = Math.max(1, Math.min(99, near / (2 * point.radius + 12)));
+      point.node.style.setProperty("--grow", point.grow);
     }
     const path = svg("path", {d: outline(centre, made, root)});
     if (ended) path.classList.add("ended");
     path.dataset.of = root;
     outlines.append(path);
     // One ended task may say the name already, where it is named.
-    const called = region.querySelector("h2 a").firstChild.textContent;
+    const called = full(region.querySelector("h2 a").firstChild);
     region.classList.toggle("alone", ended && own.length === 1 && own[0].title === called &&
       !own[0].node.classList.contains("nameless"));
     region.classList.add("placed");
   }
+  let unshown = viewport.parentElement.querySelector(".unshown");
+  if (!unshown) viewport.after(unshown = element("p", "", "unshown"));
+  const omitted = plan.omitted.size;
+  unshown.textContent = omitted ? `${omitted} ended ${omitted === 1 ? "request" : "requests"} not drawn` : "";
   for (const link of links.values()) {
+    const gone = [link.from, link.to].some(point => plan.omitted.has(point.root));
+    link.paths[0].parentNode.style.display = gone ? "none" : "";
+    if (link.hex) link.hex.style.display = gone ? "none" : "";
+    if (gone) continue;
     if (link.hex) {
       const {to, from, hex} = link;
       Object.assign(from, {x: Math.round(to.x + to.radius * 1.5), y: Math.round(to.y - to.radius * .7)});
@@ -556,33 +673,97 @@ function place() {
   apply();
 }
 
-// Puts the name of each request at its top, and within the map. On a map that is
-// drawn smaller, one is left out if it has no room for a few letters.
+// Puts the name of each request within its outline, as high as it fits there and
+// above its tasks. Its counts give way to it. Only where there is no room above
+// the tasks does it lie over them, and one without room for a few letters is
+// left out.
 function label() {
-  // All names are written before any is measured, and so the page is laid out
-  // once for each step, not once for each name.
-  const names = scene.regions.map(({region, root}) => {
+  const far = view.scale < 1;
+  const size = far ? Math.max(lettered, 10 / view.scale) : lettered;
+  for (const {region, root, long, own} of scene.regions) {
+    const made = arranged.radii.get(root);
+    if (!made) continue;
     const name = region.querySelector("h2");
-    const {rx, ry} = arranged.radii.get(root);
-    name.classList.remove("unnamed");
-    name.style.maxWidth = 2 * rx - 8 + "px";
-    return {name, rx, ry, centre: arranged.centres.get(root)};
-  });
-  const halves = names.map(({name}) => name.offsetWidth / 2);
-  names.forEach(({name, ry, centre}, i) => {
-    name.style.left = Math.max(halves[i], Math.min(arranged.across - halves[i], centre.x)) + "px";
-    name.style.top = centre.y - ry + 3 + "px";
-  });
-  if (view.scale >= 1) return;
-  const boxes = names.map(({name}) => name.getBoundingClientRect());
-  const taken = [];
-  names.forEach(({name, rx}, i) => {
-    const box = boxes[i];
-    const out = (2 * rx - 8) * view.scale < 30 || taken.some(other =>
-      box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
+    const link = name.querySelector("a");
+    const {rx, ry, round, head} = made;
+    const centre = arranged.centres.get(root);
+    const floor = Math.min(...own.map(point => point.y - point.radius - (point.look === "asks" ? 6 : 0))) - centre.y + ry;
+    const side = beside(region, long);
+    // The width within the outline of a block between these depths.
+    const chord = (top, bottom) => {
+      if (!round) return top >= 6 ? 2 * rx - 24 : 0;
+      const off = Math.max(Math.abs(top - ry), Math.abs(bottom - ry)) / (.95 * ry);
+      return off < 1 ? 1.9 * rx * Math.sqrt(1 - off * off) - 8 : 0;
+    };
+    const text = full(link.firstChild);
+    const find = (bare, limit) => {
+      let best;
+      for (const least of [head.wide, 0]) {
+        for (let top = 3; top < limit; top += 3) {
+          for (let count = 1; count <= (long ? 3 : 1); count++) {
+            const bottom = top + count * size * 1.2 + (bare ? 0 : side.tall);
+            const room = chord(top, bottom);
+            if (bottom > limit || room < least || (!bare && room < side.wide)) continue;
+            const wide = size > lettered || !long ? room : Math.min(room, head.wide);
+            const fit = wrap(text, wide - (long || bare ? 0 : side.wide + 6), count, size);
+            if (!fit) continue;
+            if (!best || fit.whole || fit.text.length > best.text.length) best = {...fit, top, room, width: wide, bare};
+            if (fit.whole) return best;
+          }
+        }
+      }
+      return best;
+    };
+    let found = !far || small * view.scale >= readable ? find(false, floor) : undefined;
+    if (!found?.whole) {
+      const bare = find(true, floor);
+      if (bare && (!found || bare.text.length > found.text.length)) found = bare;
+    }
+    found ??= find(true, 2 * ry);
+    // Not even one word fits: the style cuts it, across the middle.
+    const middle = ry - size * .6;
+    found ??= {text, whole: false, bare: true, count: 1, top: middle, room: chord(middle, middle + size * 1.2)};
+    const out = found.room <= 0 || (far && (2 * rx - 8) * view.scale < 30);
     name.classList.toggle("unnamed", out);
-    if (!out) taken.push(box);
-  });
+    if (out) continue;
+    rewrite(link.firstChild, found.text);
+    if (found.whole) link.removeAttribute("aria-label");
+    else link.setAttribute("aria-label", text);
+    link.style.width = found.count > 1 ? found.width + "px" : "";
+    link.style.whiteSpace = found.count > 1 ? "normal" : "nowrap";
+    name.classList.toggle("bare", found.bare);
+    name.style.maxWidth = found.room + "px";
+    name.style.left = centre.x + "px";
+    name.style.top = centre.y - ry + found.top + "px";
+  }
+  wordTasks(far);
+}
+
+// On a map that is drawn smaller, a task keeps its name while its letters can
+// still be read and it lies over nothing else. What waits for a person comes
+// first, then what runs and what failed.
+function wordTasks(far) {
+  const points = scene.regions.filter(({root}) => arranged.radii.has(root)).flatMap(({own}) => own);
+  for (const point of points) {
+    point.node.classList.remove("unworded");
+    const name = point.node.querySelector("strong");
+    const extra = far && point.look === "asks" ? Math.min(point.grow, 1 / view.scale) - 1 : 0;
+    name.style.translate = extra ? `0 ${extra * (point.radius + 6)}px` : "";
+  }
+  if (!far) return;
+  const meet = (a, b) => a.left < b.right - .5 && b.left < a.right - .5 && a.top < b.bottom - .5 && b.top < a.bottom - .5;
+  const taken = [...scene.canvas.querySelectorAll(".region h2:not(.unnamed)")].map(of => ({of, box: of.getBoundingClientRect()}))
+    .concat(points.map(({node}) => ({of: node, box: node.querySelector(".shape").getBoundingClientRect()})));
+  const rank = point => ["asks", "lit", "failed"].indexOf(point.look) + 1 || 4;
+  for (const point of [...points].sort((a, b) => rank(a) - rank(b))) {
+    if (point.node.classList.contains("nameless")) continue;
+    const name = point.node.querySelector("strong");
+    const box = name.getBoundingClientRect();
+    const out = parseFloat(getComputedStyle(name).fontSize) * view.scale < readable ||
+      taken.some(other => other.of !== point.node && meet(box, other.box));
+    point.node.classList.toggle("unworded", out);
+    if (!out) taken.push({of: point.node, box});
+  }
 }
 
 // Shows the map as closely as it is looked at. Of the request that is looked at,
@@ -610,7 +791,7 @@ function nearest(scale, x, y, seen) {
   const atY = (viewport.scrollTop + seen.height / 2 - y) / scale;
   const away = ({root}) => {
     const centre = arranged.centres.get(root);
-    return Math.hypot(centre.x - atX, centre.y - atY);
+    return centre ? Math.hypot(centre.x - atX, centre.y - atY) : Infinity;
   };
   return regions.reduce((best, region) => away(region) < away(best) ? region : best).root;
 }
@@ -682,7 +863,7 @@ function zoom(factor, atX, atY, byX = 0, byY = 0) {
 
 // Goes to a request, so that it fills the map.
 function visit(root) {
-  if (!arranged) return;
+  if (!arranged?.radii.has(root)) return;
   settle();
   const {canvas, viewport} = scene;
   const from = getComputedStyle(canvas).transform;
@@ -804,9 +985,9 @@ function draw(live) {
   const links = new Map();
   const regions = [...canvas.querySelectorAll(".region")].map(region => ({region, root: region.dataset.root,
     ended: !!region.dataset.ended,
-    long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10),
-    notes: region.querySelectorAll("h2 :is(.left-out, .more)").length,
+    long: region.classList.toggle("long", full(region.querySelector("h2 a").firstChild).length > 10),
     own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order)}));
+  for (const made of regions) made.heads = headings(made.region, made.long);
   const points = new Map();
   for (const {region, root, own} of regions) {
     for (const point of own) {

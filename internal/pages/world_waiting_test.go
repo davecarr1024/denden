@@ -121,7 +121,7 @@ func TestATurnedPhoneArrangesACrowdedRequestAnew(t *testing.T) {
 	}
 	// So narrow that the cluster cannot be round, also in the larger room.
 	w.Resize(200, 800)
-	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").getBoundingClientRect().width < 390 && ` + rested)
+	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
 	narrow := browser.Eval[map[string][2]int](w.Tab, standing)
 	w.Resize(780, 390)
 	const wide = `document.querySelector(".canvas").clientWidth > 600 && ` + rested
