@@ -1749,6 +1749,10 @@ publisher did not find the quote, the same commit is not weighed again for a day
 moved, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
 
+The package `internal/planning/findings` also finds for which contracts tasks have become much
+dearer or slower, by comparing the latest requests that ended with those before them. The choice
+does not use it yet.
+
 <a name="decisions"></a>
 ### Decisions
 
