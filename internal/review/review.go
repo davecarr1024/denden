@@ -18,6 +18,7 @@ import (
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/program"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -244,6 +245,9 @@ func inspect(ctx context.Context, t *work.Task, m model.Model, k kind, material 
 			Rank: ranks[f.Rank], File: f.File, Problem: f.Problem, Source: k.source,
 		})
 	}
+	if rule != nil {
+		onTrial(found)
+	}
 	// Caught here, so that the failure says which model it was.
 	if err := grounded(material, found); err != nil {
 		return nil, judgment{}, fmt.Errorf("%s: %w", m.Name(), err)
@@ -254,7 +258,7 @@ func inspect(ctx context.Context, t *work.Task, m model.Model, k kind, material 
 // question writes out everything that the model is shown.
 func question(k kind, m *reviewv1.Material, rule *reviewv1.ProjectInvariant) string {
 	if rule != nil {
-		k.task += invariantQuestion(rule)
+		k.task += invariantQuestion(rule) + trialQuestion(project.Trials(m.GetChange().GetRepository()))
 	}
 	var b strings.Builder
 	b.WriteString("You review a change to a project. " + k.task + "\n\n" +

@@ -96,6 +96,10 @@ that the program is started with. One application concept has got in: the list o
 names publishing and landing a change (`Effect` in `proto/denden/contract/v1/contract.proto`). The scheduler does
 not act on those two. A second application would show which general effects should take their place.
 
+*Since then:* the third question and the one about applications are kept by a test,
+`TestTheCoreKnowsNoApplication`. It says of every package whether it is core or application, and lists the
+six places where the core still uses an application.
+
 ## 30 December 2026
 
 *Reviewed: `769c4d4` to `8c563e8`, about 70 landings. Codex read a part of #201 (`ask-8229121413`) and

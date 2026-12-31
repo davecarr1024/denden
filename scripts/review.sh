@@ -56,6 +56,12 @@ failures, broken layer boundaries or design rules, leaked secrets or private
 data, tests that would pass even if the code were wrong, flaky tests, and gaps
 between the documents and the code. Also say where the code could be simpler.
 
+Then judge the change against each rule of .denden/invariants.json as that file is at
+the base, not as the change leaves it. For each rule give its name, pass, fail or
+unknown, and a line of the changed code that shows it. A rule that the change has no
+bearing on passes. A fail or unknown of a rule under "invariants" is a blocking
+finding. One under "trial" is noted, holds nothing up, and does not count for READY.
+
 For each finding give a severity (blocking, should fix, or minor), the file and
 line, a concrete failing scenario, and a specific fix. Do not report style that
 the linter covers, and do not pad the list. End with one line: READY or NOT

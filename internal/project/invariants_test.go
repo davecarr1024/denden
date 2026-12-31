@@ -43,12 +43,35 @@ func TestAVersionOfTheInvariantKeepsItsWords(t *testing.T) {
 	}
 }
 
+func TestARuleOnTrialKeepsItsWords(t *testing.T) {
+	t.Parallel()
+	// As above: new words get a new version and a new line here.
+	words := map[string]Trial{
+		"[on trial: setbacks-wait@1]": {
+			Statement: "A cause that can pass by itself, such as an outage, a used-up plan, a restart or a main branch that moved, makes work wait or go another way. It never ends the work, uses up its tries, or is stored as a lasting answer.",
+			Test:      "For each call that can fail and each limit that the change adds or alters, ask what happens if it fails for ten minutes and then works. Look for an outage returned as an ordinary error, a missing answer read as none, and a record that is never corrected. A wait has to say what it waits for. A fault that does not pass must still end the work.",
+		},
+		"[on trial: known-is-said@1]": {
+			Statement: "What Denden says about its work follows from what is recorded. What is missing, partial or out of date is said to be so, and is never shown as zero, finished, failed or fine.",
+			Test:      "For each statement that the change adds or alters on a page, in an alert, in a comment or in a stored record, name the record that it comes from. Ask what it says if the read fails, if only a part of a list was read, and if the record changes later. Look for two places that work out the same fact separately and can disagree.",
+		},
+	}
+	for _, got := range Trials("DaveCarr1024/Denden") {
+		if want := words[got.Mark]; got.Statement != want.Statement || got.Test != want.Test {
+			t.Errorf("%s says %q and %q, want the words of that version", got.Mark, got.Statement, got.Test)
+		}
+	}
+	if Trials("elsewhere/denden") != nil {
+		t.Error("another project tries out this one's rules")
+	}
+}
+
 func TestAProgramDoesNotStartWithoutItsInvariant(t *testing.T) {
 	t.Parallel()
 	whole := denden.Invariants
 	const reviews = `"reviews": {"wanted": 2, "needed": 1}`
 	_, one, _ := strings.Cut(strings.Join(strings.Fields(whole), " "), `"invariants": [ `)
-	one = strings.TrimSuffix(one, " ] }")
+	one, _, _ = strings.Cut(one, " ]")
 	for name, text := range map[string]string{
 		"nothing":           "",
 		"no rule":           `{` + reviews + `, "invariants": []}`,
@@ -62,6 +85,8 @@ func TestAProgramDoesNotStartWithoutItsInvariant(t *testing.T) {
 		"an unknown member": strings.Replace(whole, `"version"`, `"off": true, "version"`, 1),
 		"no statement":      strings.Replace(whole, rule.Statement, " ", 1),
 		"no test":           strings.Replace(whole, rule.Test, "", 1),
+		"a nameless trial":  strings.Replace(whole, configured.Trial[0].Name, "", 1),
+		"a trial in force":  strings.Replace(whole, configured.Trial[0].Name, atomicWorkers, 1),
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

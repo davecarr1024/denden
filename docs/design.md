@@ -1144,7 +1144,8 @@ says so in that test, and Den has to be stopped for it.
 scripts do for them:
 
 - `make review` shows Codex every commit since `main` and the whole difference, including
-  staged work. It keeps the report on this machine, and posts it only when told to.
+  staged work, and asks for a verdict on each [invariant](#rules-on-trial). It keeps the
+  report on this machine, and posts it only when told to.
 - `make submit` refuses a commit that is not the head of an open pull request to `main`.
   It pushes the commit to a temporary `presubmit/` branch, unless GitHub has already
   passed exactly that commit on the branch where Denden published it. It waits for every run of
@@ -1198,7 +1199,18 @@ the project, in `.denden/invariants.json`. A program carries that file from the 
 built from, and does not start if the file does not hold what reviews use. So a proposed
 change never chooses the rule that judges it, and no review runs without its rule. A change of
 the file needs the owner. Each version keeps its words, because records name the version, so
-new words are a new version. Today there is one rule, about workers.
+new words are a new version. Today one rule is in force, about workers.
+
+<a name="rules-on-trial"></a>
+**Rules on trial.** The same file lists rules that reviews only try out, under `trial`. The
+question that asks about the rule in force asks about these too, in the same call. A break is
+a finding that begins with `[on trial: NAME@VERSION]`. The program makes each such finding
+minor, whatever the model said, and leaves it out of what a model that judges the change is
+shown. So it is shown on the pull request, and neither starts a repair nor stops a landing. Something that is a defect by itself is still reported as one.
+A rule leaves the trial, for `invariants` or for nothing, once about ten changes show
+whether it finds real faults and leaves good changes alone. The owner decides that. A
+second rule in force needs more than a move in the file, because a review's record holds
+the verdict on one.
 
 For a nonempty change to `davecarr1024/denden`, `ReadInvariant` returns the version that the
 review asked for. During an upgrade a program may be asked for a later version than it knows.
