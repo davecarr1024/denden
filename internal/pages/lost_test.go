@@ -276,12 +276,12 @@ func TestBootstrapSaysHowLongAChangeTakes(t *testing.T) {
 	changes = append(changes, landedFrom(4, "wish-proposal", time.Hour), landedFrom(5, "wish-undated", time.Hour),
 		landedFrom(6, "wish-before", 25*time.Hour))
 	expectSection(t, sectionWith(t, h, changes), "of these 24 hours.</p>",
-		"<p>A change took 1 h 5 min from its request to main, the middle of 3. 50 min of it until its request ended, 15 min until it was on main.</p>")
+		"<p>A change took 1 h 5 min from its request to main, the middle of 3. The middle until a request ended is 50 min, and from then until main 15 min. Middles need not add up.</p>")
 
 	h, changes = threeChanges()
 	h.changed("wish-d", 100*time.Minute, 30*time.Minute)
 	expectSection(t, sectionWith(t, h, append(changes, landedFrom(4, "wish-d", 5*time.Minute))),
-		"<p>A change took 1 h 17 min from its request to main, the middle of 4. 55 min of it until its request ended, 20 min until it was on main.</p>")
+		"<p>A change took 1 h 17 min from its request to main, the middle of 4. The middle until a request ended is 55 min, and from then until main 20 min. Middles need not add up.</p>")
 }
 
 func TestBootstrapCountsAChangeWhoseRequestEndedBeforeTheDay(t *testing.T) {
@@ -295,20 +295,20 @@ func TestBootstrapCountsAChangeWhoseRequestEndedBeforeTheDay(t *testing.T) {
 	h.changed("wish-old", 50*time.Hour, 40*time.Hour)
 	changes = append(changes, landedFrom(4, "wish-old", time.Hour))
 	expectSection(t, sectionWith(t, h, changes),
-		"A change took 1 h 17 min from its request to main, the middle of 4. 55 min of it until its request ended, 22 min until it was on main.")
+		"A change took 1 h 17 min from its request to main, the middle of 4. The middle until a request ended is 55 min, and from then until main 22 min. Middles need not add up.")
 
 	// The day is read no further back than one such request, and the table does
 	// not measure the next one. Its history is read for its end.
 	h.changed("wish-older", 60*time.Hour, 45*time.Hour)
 	changes = append(changes, landedFrom(5, "wish-older", 2*time.Hour))
 	section := sectionWith(t, h, changes)
-	expectSection(t, section, "A change took 1 h 30 min from its request to main, the middle of 5. 1 h 0 min of it until its request ended, 30 min until it was on main.")
+	expectSection(t, section, "A change took 1 h 30 min from its request to main, the middle of 5. The middle until a request ended is 1 h 0 min, and from then until main 30 min. Middles need not add up.")
 	saysNot(t, section, partial, "not every end")
 
 	const undivided = "How that divides is not said, as not every end of a request is read.</p>"
 	section = sectionWith(t, forgetful{holding: h, forgot: "wish-older"}, changes)
 	expectSection(t, section, "<p>A change took 1 h 30 min from its request to main, the middle of 5. "+undivided)
-	saysNot(t, section, partial, "until it was on main")
+	saysNot(t, section, partial, "until a request ended")
 
 	// Ten such histories are read in one view, and no more.
 	for i := range 9 {
@@ -317,13 +317,13 @@ func TestBootstrapCountsAChangeWhoseRequestEndedBeforeTheDay(t *testing.T) {
 		changes = append(changes, landedFrom(int32(6+i), id, 2*time.Hour))
 	}
 	section = sectionWith(t, h, changes)
-	expectSection(t, section, "the middle of 14.", "until it was on main.")
+	expectSection(t, section, "the middle of 14.", "Middles need not add up.")
 	saysNot(t, section, partial, "not every end")
 
 	h.changed("wish-oldest", 60*time.Hour, 45*time.Hour)
 	section = sectionWith(t, h, append(changes, landedFrom(15, "wish-oldest", 2*time.Hour)))
 	expectSection(t, section, "the middle of 15. "+undivided)
-	saysNot(t, section, partial, "until it was on main")
+	saysNot(t, section, partial, "until a request ended")
 }
 
 // forgetful is a scheduler that cannot read the history of one request.
