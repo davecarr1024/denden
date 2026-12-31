@@ -97,6 +97,8 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    its controls and the full map, titles that say what a cell is about, cut off or quiet, what waits or is in
    trouble, the content of a piece of information or a result, and then the rest of its
    [direction](world.md). If both want the same files or the last of a plan, the two above go first.
+   Since 31 December the pages come in this order: the tab *Bootstrap*, the control that stops Denden, the
+   [five tabs](decisions.md#what-i-see), *Knowledge*, *Execution*.
 
 After the check of what a release really does comes [a worker with a browser](roadmap.md#what-sessions-still-do)
 (row 27), which uses the running pages of a project and reports what is wrong.
