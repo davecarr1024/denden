@@ -748,6 +748,27 @@ failed requests are in the list of changes only.
     means that a count is missing, and *not known* that nothing was counted. A count of zero
     is taken as missing.
 
+## What Denden Learned Lately
+
+*Knowledge* begins with what the stored versions of the project documents show as new, each
+compared with the one checked against `main` before it. Nothing is recorded for this, and no
+model is asked.
+
+- A change of `AGENTS.md` or `.denden/project.json` is a **changed rule**.
+- A change of `docs/design-reviews.md` or of a `docs/retrospective` document is a **finding
+  from a review**.
+- A section that is new in the design or in this document is **what Denden does**: what the
+  documents describe, and not proof that it works. A section that keeps its name is not new.
+
+Each version gives one line for each such document, the newest first, by the day in UTC on
+which the version was recorded. The ten latest are shown, and the others are folded. A line
+opens in place, with the other headings, the start of the new text, and links to the stored
+version and its commit. A page compares only a few pairs of versions that are new to the
+server, so older lines arrive over some readings, and the page says so until then. A version
+that cannot be read, or that Denden has no record of checking, is left out. Lessons from single
+repairs are not kept yet, and it is not recorded which work used a version. A reader sees none
+of this. The table of all items is below, folded under *The stored record*.
+
 ## Phone Alerts
 
 [For you](#watching-denden) can have this device alerted when a decision is ready. It takes
