@@ -12,9 +12,12 @@ check, and was reviewed. It works in rounds, and each step is a task:
 3. `NextStep` has a head that passed [reviewed](design.md#reviews) twice, and opens the
    pull request if no finding is blocking. Then it asks for it to be
    [landed](design.md#landing-ordinary-changes). Otherwise it submits the next round. So it does,
-   but only after the first review, for a finding ranked *should fix* in a file of the
-   change, because asking for it later costs a change of its own. The fixer is shown the
-   patch, the cleaned log of the check, and the findings that are more than minor.
+   if a round is left, for a finding ranked *should fix* in a file of the change, because
+   asking for it later costs a change of its own. That is after the first review, and after
+   the second if only one finished round or update led to it and the owner has not answered,
+   so some second reviews get no such round, and no later one does. If that round fails or
+   repairs nothing, the head before it goes on. The fixer is shown the patch, the cleaned log
+   of the check, and the findings that are more than minor.
 
 **Everything a round knows is in its input,** the finished rounds included, so an
 attempt that starts over decides the same. No worker is held while a check runs

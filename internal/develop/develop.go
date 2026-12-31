@@ -30,7 +30,7 @@ import (
 )
 
 const (
-	version = "v15"
+	version = "v16"
 
 	defaultRounds = 5
 	// formerRounds is what a request that names none had by default when
@@ -317,10 +317,16 @@ func unmerged(p *work.Plan, next *changev1.NextStepRequest) (work.Handle[*change
 }
 
 // worthARound reports whether what should be fixed is to be repaired although
-// nothing blocks. It is only after the first review, and only in a file of the
-// change: a review rarely finds nothing at all.
+// nothing blocks. It is only after the first review and the second, and only in
+// a file of the change: a review rarely finds nothing at all.
+//
+// The input does not count the reviews. But after each one the change went on by
+// a finished round or an update, so with only one of those there was only one
+// review before this one. An answer of the owner sets the updates back, so none
+// is counted after it.
 func worthARound(in *changev1.NextStepRequest, reviewed *changev1.Reviewed) bool {
-	if in.Develop.GetLastReviewed() != nil {
+	develop := in.Develop
+	if develop.GetLastReviewed() != nil && (develop.GetApproved() != "" || develop.GetFinishedRounds()+develop.GetUpdates() > 1) {
 		return false
 	}
 	paths := workspace.Paths([]byte(in.Patch.GetDiff()))
@@ -465,9 +471,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			end.RepairFailed, end.Rounds = behind.RepairFailed, max(end.Rounds, behind.Rounds)
 		}
 		judgment := ""
-		if good && behind == nil && len(reviewed.GetSkipped()) == 0 && len(assessed.GetWriters()) > 0 {
+		if good && behind == nil && len(reviewed.GetSkipped()) == 0 {
 			var err error
-			if judgment, err = judged(p, in.Patch, assessed, reviewed); err != nil {
+			// A repair that changed nothing leaves a head that is not reviewed again, so
+			// it is assessed here. With a question to the owner it stays as it was.
+			if unchanged && in.Develop.GetApproved() == "" && !in.WithoutQuestion && !in.Develop.GetWithoutReview() {
+				assessed, err = work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+			}
+			if len(assessed.GetWriters()) > 0 {
+				judgment, err = judged(p, in.Patch, assessed, reviewed)
+			}
+			if err != nil && !failed(err) {
 				return none, err
 			}
 		}
