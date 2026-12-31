@@ -76,9 +76,10 @@ func TestExecutionBeginsWithWhoWorksOnWhatAndWhatEndedLately(t *testing.T) {
 	answer, _ := open(long{tasks: busyDay(t)}, "/execution")
 	body := flat(answer.Body.String())
 	for _, want := range []string{
-		`<summary>ann: Planning the change for “Bell”, under 1m so far; Planning the change for “Ring”, 5m0s so far</summary>`,
+		`<summary>ann: Planning the change for “Bell”, under 1m so far</summary>`,
+		`<summary>ann: Planning the change for “Ring”, 5m0s so far</summary>`,
 		`<a href="/task?id=ring">The task</a>`, `<a href="/world?id=ring">Its place on World</a>`,
-		`4 other workers were seen, and did nothing when this was read.`,
+		`4 other workers were seen in this reading, and did nothing then. Some may have been replaced.`,
 		`In the last 24 hours: 11 attempts ended. 2 gave a result, 6 were put off or tried again, and 2 failed. 1 was cancelled.`,
 		`The latest three attempts of cid all failed. The last: no &lt;disk&gt;`,
 		`<h2>Every worker</h2>`, `<h2>Every attempt</h2>`,
@@ -103,7 +104,7 @@ func TestExecutionSaysThatNobodyIsAtWork(t *testing.T) {
 		"one rests": {
 			[]*taskv1.Task{attempted(t, "rest", "Rest", taskv1.State_STATE_SUCCEEDED,
 				ran(1, "ann", taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, time.Hour, time.Minute))},
-			[]string{"1 worker was seen, and did nothing", "1 attempt ended. 1 gave a result, 0 were put off or tried again, and 0 failed.</p>"},
+			[]string{"1 worker was seen in this reading, and did nothing then. It may have been replaced.", "1 attempt ended. 1 gave a result, 0 were put off or tried again, and 0 failed.</p>"},
 		},
 	} {
 		answer, _ := open(long{tasks: test.tasks}, "/execution")
@@ -113,6 +114,28 @@ func TestExecutionSaysThatNobodyIsAtWork(t *testing.T) {
 				t.Errorf("%s: the page does not show %s:\n%s", name, want, body)
 			}
 		}
+	}
+}
+
+func TestExecutionNamesAFailingWorkerOnlyWhileThatIsRecent(t *testing.T) {
+	t.Parallel()
+	const broke = taskv1.AttemptState_ATTEMPT_STATE_FAILED
+	const h = time.Hour
+	failed := func(id, worker string, ended ...time.Duration) *taskv1.Task {
+		var attempts []*taskv1.Attempt
+		for i, at := range ended {
+			attempts = append(attempts, ran(int32(i+1), worker, broke, at+time.Minute, at))
+		}
+		return attempted(t, id, id, taskv1.State_STATE_FAILED, attempts...)
+	}
+	answer, _ := open(long{tasks: []*taskv1.Task{
+		failed("gone", "old", 27*h, 26*h, 25*h),
+		failed("here", "new", 30*h, 26*h, h),
+	}}, "/execution")
+	body := flat(answer.Body.String())
+	if !strings.Contains(body, "The latest three attempts of new all failed. The last: no reason was recorded") ||
+		strings.Count(body, "all failed") != 1 {
+		t.Errorf("want only the worker that failed lately to be named:\n%s", body)
 	}
 }
 
@@ -126,8 +149,11 @@ func TestExecutionSaysThatItDoesNotReachBackADay(t *testing.T) {
 	}
 	answer, _ := open(long{tasks: append(tasks, tree("old", 201)...)}, "/execution")
 	body := flat(answer.Body.String())
-	want := `Since <time datetime="2026-12-27T10:00:00Z">2026-12-27T10:00:00Z</time>, which is as far as this reading reaches and not a whole day: 2 attempts ended.`
+	want := `Since <time datetime="2026-12-27T10:00:00Z">2026-12-27T10:00:00Z</time>, which is as far as this reading reaches and not a whole day: at least 2 attempts ended. At least 2 gave a result, at least 0 were put off or tried again, and at least 0 failed.`
 	if !strings.Contains(body, want) || strings.Contains(body, "In the last 24 hours") {
+		t.Errorf("the page does not show %s:\n%s", want, body)
+	}
+	if want := "At least 1 worker was seen in this reading"; !strings.Contains(body, want) {
 		t.Errorf("the page does not show %s:\n%s", want, body)
 	}
 }
