@@ -218,7 +218,12 @@ name a task, as in `/world?id=…`.
   comes back when it is let go. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
   that it fills the map and names all its tasks, also those of a crowded map; a request that
   fills the map already is brought to its middle and not made larger, unless the map is drawn
-  smaller than it is. A zoom or a drag goes to
+  smaller than it is. A name that was left out stands whole beside its shape, below it, at a
+  side or above, in at most two lines. Where there is no such room, the steps of that request
+  move apart, as far as the window is wide and onto nothing of another request, until the map
+  looks closely at it no more. Only then is a name cut after a whole word, or a single long
+  word broken, and a mouse that rests on a cut name and a screen reader get all of it. A zoom
+  or a drag goes to
   no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
   space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
   whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
