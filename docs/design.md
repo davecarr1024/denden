@@ -861,8 +861,9 @@ RFC 8292). The reference is random. **An alert may hold the title of the questio
 task name, address or link. It can be read on a locked phone.**
 
 The title is *Decide:*, or *Fix:* for the [card of a trouble case](#noticing-trouble), and
-the title of the brief. It is made without a model, when the alert is sent, and is stored
-nowhere else and logged nowhere. It is one line, without control characters and marks that
+the title of the brief. A question that needs the owner's signed yes (`decision.Approve`)
+begins with *Review:* instead of *Decide:*. It is made without a model, when the alert is sent,
+and is stored nowhere else and logged nowhere. It is one line, without control characters and marks that
 change the direction of writing, and at most 60 characters after the verb, cut at a word if
 there is one, then *…*. No title is sent if there is none, or if it seems to hold a link, a
 path of a web address, or an e-mail address. A file name such as `design.md` looks like a host
