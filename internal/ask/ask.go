@@ -1,6 +1,7 @@
 // Package ask lets the owner of the repository use Denden from GitHub: a comment
 // on a pull request is a command, and Denden answers there. If a project allows it, the
-// desk also starts the next piece of its plan when no change goes on.
+// desk also starts the next piece of its plan when no change goes on, and once a day, if
+// enough landed, has it asked whether that still fits the design.
 package ask
 
 import (
@@ -20,10 +21,13 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/cli"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
+	"github.com/davecarr1024/denden/internal/upkeep"
+	"github.com/davecarr1024/denden/internal/work"
 )
 
 const (
@@ -37,6 +41,11 @@ const (
 	mainBranch = "main"
 	// maxSaid bounds an answer. GitHub refuses a comment of more than 65536 characters.
 	maxSaid = 48 << 10 // bytes
+	// What the name of a review of alignment begins with, and what it may count, in dollars.
+	upkeepStart, upkeepCap = "upkeep-", 3
+	// fewestLanded is how many commits it takes for another review, and mostReviewed how
+	// many one covers, so that it stays within what its task reads.
+	fewestLanded, mostReviewed = 20, 100
 )
 
 const usage = `A comment that asks for something starts with one of these lines:
@@ -90,6 +99,12 @@ type Desk struct {
 	Daily int
 	// planned is made by Run.
 	planned *planState
+	// counted is the last hour in which too little had landed for a review. Run makes it.
+	counted *string
+	// parents holds the first parent of each commit that the first review went back over, or
+	// nothing where it has none. It never changes, so a try after an error does not ask GitHub
+	// again. Run makes it.
+	parents map[string]string
 	// Local is for tests only, as in workspace.Source.
 	Local string
 }
@@ -101,6 +116,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
 	d.landed, d.looked, d.planned = map[string]bool{}, map[string]looked{}, &planState{}
+	d.counted, d.parents = new(string), map[string]string{}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
@@ -193,7 +209,85 @@ func (d Desk) look(ctx context.Context) error {
 		}
 	}
 	// After the steps of a proposal, which are as good as begun.
-	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx))...)
+	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx), d.reviewAlignment(ctx))...)
+}
+
+// reviewAlignment has the questions of alignment asked about what landed since the last
+// time, at most once a day and only if enough did. It neither waits for changes that go on
+// nor holds them up, and nothing is done with the answer yet.
+//
+// A review is named after its hour, as a choice is, so that two desks start one.
+func (d Desk) reviewAlignment(ctx context.Context) error {
+	// As for planning: only where Denden may start work of its own accord.
+	if d.Daily == 0 || !commit.MatchString(d.Commit) {
+		return nil
+	}
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent, IdPrefix: upkeepStart}))
+	if err != nil {
+		return err
+	}
+	var last *taskv1.Task
+	since := "" // The head of the last review, however it ended.
+	for _, t := range listed.Msg.Tasks {
+		asked := &upkeepv1.ReviewAlignmentRequest{}
+		if t.Origin.GetKind() == byDenden.Kind && t.Contract == upkeep.ReviewAlignment.Name && t.Id > last.GetId() &&
+			t.Input.UnmarshalTo(asked) == nil && asked.Repository == d.Hub.Repository {
+			last, since = t, asked.Head
+		}
+	}
+	now := listed.Msg.ReadAt.AsTime()
+	hour := now.UTC().Format("2006010215")
+	if last != nil && now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour || *d.counted == hour {
+		return nil
+	}
+	head, _, err := d.Hub.Branch(ctx, mainBranch)
+	if err != nil {
+		return err
+	}
+	base, enough, err := d.reviewBase(ctx, since, head)
+	if err != nil {
+		return err
+	}
+	if !enough {
+		*d.counted = hour
+		return nil
+	}
+	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: upkeepCap * 1e6, Origin: byDenden}, upkeepStart+hour, upkeep.ReviewAlignment,
+		&upkeepv1.ReviewAlignmentRequest{Repository: d.Hub.Repository, Base: base, Head: head})
+	return err
+}
+
+// reviewBase returns where a review that ends at head begins, and whether enough landed for
+// one. since is the head of the last review, or empty if there was none. What it returns
+// is not to be used after an error.
+func (d Desk) reviewBase(ctx context.Context, since, head string) (string, bool, error) {
+	if since != "" {
+		commits, err := d.Hub.Range(ctx, since, head)
+		if older := len(commits) - mostReviewed; older > 0 {
+			return commits[older-1].SHA, true, err
+		}
+		return since, len(commits) >= fewestLanded, err
+	}
+	// There is no range yet, so go back from the head, one parent after the other.
+	base, back := head, 0
+	for ; back < mostReviewed; back++ {
+		parent, known := d.parents[base]
+		if !known {
+			found, err := d.Hub.GetCommit(ctx, base)
+			if err != nil {
+				return "", false, err
+			}
+			if len(found.Parents) > 0 {
+				parent = found.Parents[0].SHA
+			}
+			d.parents[base] = parent
+		}
+		if parent == "" {
+			break
+		}
+		base = parent
+	}
+	return base, back >= fewestLanded, nil
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
