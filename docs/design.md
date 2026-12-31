@@ -1538,7 +1538,7 @@ on with the plan while nobody asks for anything. `.denden/project.json` says how
 It looks for work only when no change goes on and Den runs exactly what is on `main`. So a
 release is not held up by something that starts just before it. A proposal that waits does not
 count, but a change that waits for the owner's answer does. Then it asks for a choice, at most
-once in an hour, and in a day at most three times more than it may start changes. A day is the
+once in an hour, and in a day at most once more than it may start changes. A day is the
 last 24 hours by the database's clock. The setting is that of the commit that the publisher was
 built from:
 
@@ -1559,7 +1559,8 @@ built from:
 The contract of the whole choice promises the same as those of the two answers, but for the
 quote, because a choice does not have the document. So the publisher looks up the quote at that
 commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
-12 dollars. An approval of anything is not part of it. Either provider can pick and word, and
+12 dollars. A choice has a cap of 2 dollars, so with one change a day all of it counts at most 16
+dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
 of the model, and nothing else checks it.
