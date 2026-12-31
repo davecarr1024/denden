@@ -759,8 +759,8 @@ fixes its own failures.
    five landings. Much of it was waste, now cut: the simulated scheduler tried every task
    at every claim, the server compressed even the smallest answers, and the tests of Den
    upgraded one copy at a time while the machine mostly waited for Docker. On 31 December its longest
-   parts got machines of their own (#407, #418), which took it from about ten minutes to between seven and
-   eight. The test of a whole Den now takes nearly all of that, and the others end after five.
+   parts got machines of their own (#407, #418), which took it from about ten minutes to between six and
+   a little over eight. The test of a whole Den now takes nearly all of that, and the others end after five.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Built.
 
