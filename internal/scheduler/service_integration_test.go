@@ -910,21 +910,27 @@ func TestPreflightNamesUnfinishedTasksThatThisProgramCannotFinish(t *testing.T) 
 	}
 }
 
+// takesOlder makes a contract look as if it had an older version, whose tasks are still
+// taken because it has since gained one optional thing.
+func takesOlder(t *testing.T, name string) {
+	t.Helper()
+	parts, err := contract.Shape(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := contract.Find(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < len(parts) && !d.Takes(0); i++ {
+		contract.AddShape(name, 0, slices.Delete(slices.Clone(parts), i, i+1))
+	}
+}
+
 func TestAWorkerGetsATaskOfAVersionThatIsStillTaken(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
-	parts, err := contract.Shape(study)
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := contract.Find(study)
-	if err != nil {
-		t.Fatal(err)
-	}
-	// As if the contract had since gained one optional thing.
-	for i := 0; i < len(parts) && !d.Takes(0); i++ {
-		contract.AddShape(study, 0, slices.Delete(slices.Clone(parts), i, i+1))
-	}
+	takesOlder(t, study)
 	left.submit("old", tt.Study("rail"))
 	rewrite(t, left.pool, "old", func(t *taskv1.Task) { t.ContractVersion = 0 })
 	if err := scheduler.Preflight(t.Context(), left.pool); err != nil {
