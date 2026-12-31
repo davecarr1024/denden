@@ -364,7 +364,7 @@ func TestForYouShowsHowARequestBeginsAndHowItEnded(t *testing.T) {
 
 	wish(failed, "A ring that sings.")
 	claimed, err := s.tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
-		Worker: "ann", Offers: []*taskv1.Offer{{Contract: propose.Propose.Name, ContractVersion: 1, Implementation: "plan", ImplementationVersion: "v1"}},
+		Worker: "ann", Offers: []*taskv1.Offer{{Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, Implementation: "plan", ImplementationVersion: "v1"}},
 	}))
 	s.must(err)
 	_, err = s.tasks.Finish(t.Context(), connect.NewRequest(&taskv1.FinishRequest{Lease: claimed.Msg.Lease, Result: &taskv1.FinishRequest_Failure{

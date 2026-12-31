@@ -379,7 +379,10 @@ type Proposal struct {
 	// An answer to what the person said last, if anything.
 	Reply string `protobuf:"bytes,10,opt,name=reply,proto3" json:"reply,omitempty"`
 	// The most that each step may count, in dollars. A model does not choose it.
-	StepCap       int32 `protobuf:"varint,11,opt,name=step_cap,json=stepCap,proto3" json:"step_cap,omitempty"`
+	StepCap int32 `protobuf:"varint,11,opt,name=step_cap,json=stepCap,proto3" json:"step_cap,omitempty"`
+	// What is missing to tell what a request means. If it is set, no other field is:
+	// this asks, and proposes nothing, so it is never approved.
+	Question      string `protobuf:"bytes,12,opt,name=question,proto3" json:"question,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -491,6 +494,13 @@ func (x *Proposal) GetStepCap() int32 {
 	return 0
 }
 
+func (x *Proposal) GetQuestion() string {
+	if x != nil {
+		return x.Question
+	}
+	return ""
+}
+
 // Step is one change, as it is asked for.
 type Step struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -554,9 +564,11 @@ func (x *Step) GetMayChange() []string {
 }
 
 type BriefProposalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Repository    *v1.Repository         `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
-	Proposal      *Proposal              `protobuf:"bytes,2,opt,name=proposal,proto3" json:"proposal,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Repository *v1.Repository         `protobuf:"bytes,1,opt,name=repository,proto3" json:"repository,omitempty"`
+	Proposal   *Proposal              `protobuf:"bytes,2,opt,name=proposal,proto3" json:"proposal,omitempty"`
+	// As in ProposeRequest. It is shown with a question about what it means.
+	Wish          string `protobuf:"bytes,3,opt,name=wish,proto3" json:"wish,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -603,6 +615,13 @@ func (x *BriefProposalRequest) GetProposal() *Proposal {
 		return x.Proposal
 	}
 	return nil
+}
+
+func (x *BriefProposalRequest) GetWish() string {
+	if x != nil {
+		return x.Wish
+	}
+	return ""
 }
 
 type FollowUpRequest struct {
@@ -775,7 +794,7 @@ const file_denden_proposal_v1_proposal_proto_rawDesc = "" +
 	"\x04wish\x18\x03 \x01(\tR\x04wish\"T\n" +
 	"\x04Turn\x128\n" +
 	"\bproposal\x18\x01 \x01(\v2\x1c.denden.proposal.v1.ProposalR\bproposal\x12\x12\n" +
-	"\x04said\x18\x02 \x01(\tR\x04said\"\xde\x02\n" +
+	"\x04said\x18\x02 \x01(\tR\x04said\"\xfa\x02\n" +
 	"\bProposal\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04gain\x18\x02 \x01(\tR\x04gain\x12\x16\n" +
@@ -788,17 +807,19 @@ const file_denden_proposal_v1_proposal_proto_rawDesc = "" +
 	"\asources\x18\t \x03(\tR\asources\x12\x14\n" +
 	"\x05reply\x18\n" +
 	" \x01(\tR\x05reply\x12\x19\n" +
-	"\bstep_cap\x18\v \x01(\x05R\astepCap\"O\n" +
+	"\bstep_cap\x18\v \x01(\x05R\astepCap\x12\x1a\n" +
+	"\bquestion\x18\f \x01(\tR\bquestion\"O\n" +
 	"\x04Step\x12\x14\n" +
 	"\x05title\x18\x01 \x01(\tR\x05title\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x1d\n" +
 	"\n" +
-	"may_change\x18\x03 \x03(\tR\tmayChange\"\x8e\x01\n" +
+	"may_change\x18\x03 \x03(\tR\tmayChange\"\xa2\x01\n" +
 	"\x14BriefProposalRequest\x12<\n" +
 	"\n" +
 	"repository\x18\x01 \x01(\v2\x1c.denden.change.v1.RepositoryR\n" +
 	"repository\x128\n" +
-	"\bproposal\x18\x02 \x01(\v2\x1c.denden.proposal.v1.ProposalR\bproposal\"\x8d\x02\n" +
+	"\bproposal\x18\x02 \x01(\v2\x1c.denden.proposal.v1.ProposalR\bproposal\x12\x12\n" +
+	"\x04wish\x18\x03 \x01(\tR\x04wish\"\x8d\x02\n" +
 	"\x0fFollowUpRequest\x12<\n" +
 	"\arequest\x18\x01 \x01(\v2\".denden.proposal.v1.ProposeRequestR\arequest\x122\n" +
 	"\aearlier\x18\x02 \x03(\v2\x18.denden.proposal.v1.TurnR\aearlier\x12\x14\n" +
@@ -811,12 +832,12 @@ const file_denden_proposal_v1_proposal_proto_rawDesc = "" +
 	"\bproposal\x18\x03 \x01(\v2\x1c.denden.proposal.v1.ProposalR\bproposal2\xea\x03\n" +
 	"\x0fProposalService\x12V\n" +
 	"\aPropose\x12\".denden.proposal.v1.ProposeRequest\x1a\x1b.denden.proposal.v1.Decided\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02\x12c\n" +
+	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02\x12c\n" +
 	"\rGatherProject\x12(.denden.proposal.v1.GatherProjectRequest\x1a\x1b.denden.proposal.v1.Project\"\v\xa2\xbb\x18\a\b\x01\x10\x01\x1a\x01\x01\x12b\n" +
-	"\rDraftProposal\x12(.denden.proposal.v1.DraftProposalRequest\x1a\x1c.denden.proposal.v1.Proposal\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12\\\n" +
-	"\rBriefProposal\x12(.denden.proposal.v1.BriefProposalRequest\x1a\x19.denden.decision.v1.Brief\"\x06\xa2\xbb\x18\x02\b\x01\x12X\n" +
+	"\rDraftProposal\x12(.denden.proposal.v1.DraftProposalRequest\x1a\x1c.denden.proposal.v1.Proposal\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x02\x12\\\n" +
+	"\rBriefProposal\x12(.denden.proposal.v1.BriefProposalRequest\x1a\x19.denden.decision.v1.Brief\"\x06\xa2\xbb\x18\x02\b\x02\x12X\n" +
 	"\bFollowUp\x12#.denden.proposal.v1.FollowUpRequest\x1a\x1b.denden.proposal.v1.Decided\"\n" +
-	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x02BBZ@github.com/davecarr1024/denden/gen/denden/proposal/v1;proposalv1b\x06proto3"
+	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x02BBZ@github.com/davecarr1024/denden/gen/denden/proposal/v1;proposalv1b\x06proto3"
 
 var (
 	file_denden_proposal_v1_proposal_proto_rawDescOnce sync.Once

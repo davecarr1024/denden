@@ -316,7 +316,10 @@ func cameTo(t *taskv1.Task) string {
 		}
 		return "left for a person to land"
 	case value.UnmarshalTo(decided) == nil:
-		if !decided.Approved {
+		switch {
+		case decided.Proposal.GetQuestion() != "":
+			return "ended well without a change: Denden did not understand the request"
+		case !decided.Approved:
 			return "ended well without a change: the proposal was not approved"
 		}
 		steps := len(decided.Proposal.GetSteps())

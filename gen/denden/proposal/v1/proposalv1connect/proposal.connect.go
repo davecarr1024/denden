@@ -62,7 +62,7 @@ type ProposalServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	GatherProject(context.Context, *connect.Request[v1.GatherProjectRequest]) (*connect.Response[v1.Project], error)
 	// DraftProposal writes a proposal for a project, or another one after what the
-	// person said to the last.
+	// person said to the last. It may ask what a request means instead.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DraftProposal(context.Context, *connect.Request[v1.DraftProposalRequest]) (*connect.Response[v1.Proposal], error)
 	// BriefProposal prepares a proposal for the person who decides on it.
@@ -165,7 +165,7 @@ type ProposalServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	GatherProject(context.Context, *connect.Request[v1.GatherProjectRequest]) (*connect.Response[v1.Project], error)
 	// DraftProposal writes a proposal for a project, or another one after what the
-	// person said to the last.
+	// person said to the last. It may ask what a request means instead.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DraftProposal(context.Context, *connect.Request[v1.DraftProposalRequest]) (*connect.Response[v1.Proposal], error)
 	// BriefProposal prepares a proposal for the person who decides on it.

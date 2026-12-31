@@ -147,7 +147,7 @@ func TestWhatWasDecidedShowsHowItGoes(t *testing.T) {
 		s.submit(nil, key, tt.Any(propose.Propose.Name, &proposalv1.ProposeRequest{}))
 	}
 	claimed, err := s.tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
-		Worker: "ann", Offers: []*taskv1.Offer{{Contract: propose.Propose.Name, ContractVersion: 1, Implementation: "plan", ImplementationVersion: "v1"}},
+		Worker: "ann", Offers: []*taskv1.Offer{{Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, Implementation: "plan", ImplementationVersion: "v1"}},
 	}))
 	s.must(err)
 	value, err := anypb.New(&proposalv1.Decided{Approved: true, Note: "Softly.", Proposal: &proposalv1.Proposal{
@@ -163,4 +163,20 @@ func TestWhatWasDecidedShowsHowItGoes(t *testing.T) {
 
 	s.expect("/for-you", http.StatusOK, "Hear about decisions", "Approved.", "Softly.", "rings-step-1", "ready", "<li>Stop</li>",
 		"Being prepared for you", "/task?id=waits", "asks for Review. It is answered at a terminal.")
+}
+
+func TestADroppedQuestionIsNotAnEmptyProposal(t *testing.T) {
+	t.Parallel()
+	s := asked(t)
+	s.submit(nil, "unclear", tt.Any(propose.Propose.Name, &proposalv1.ProposeRequest{Wish: "Blue."}))
+	claimed, err := s.tasks.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
+		Worker: "ann", Offers: []*taskv1.Offer{{Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, Implementation: "plan", ImplementationVersion: "v1"}},
+	}))
+	s.must(err)
+	value, err := anypb.New(&proposalv1.Decided{Proposal: &proposalv1.Proposal{Question: "What should be blue?"}})
+	s.must(err)
+	_, err = s.tasks.Finish(t.Context(), connect.NewRequest(&taskv1.FinishRequest{Lease: claimed.Msg.Lease, Result: &taskv1.FinishRequest_Value{Value: value}}))
+	s.must(err)
+
+	s.expect("/for-you", http.StatusOK, ">A request that Denden did not understand</a>", "Denden asked: What should be blue?", "Not approved.")
 }
