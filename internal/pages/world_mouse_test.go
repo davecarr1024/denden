@@ -57,7 +57,8 @@ func desk(t *testing.T) (s *site, w watched) {
 	w.Resize(1200, 800)
 	browser.Eval[any](w.Tab, touching)
 	browser.Eval[any](w.Tab, mousing)
-	w.Wait(`document.querySelectorAll(".point.placed").length === 3 && document.querySelector(".canvas").clientWidth > 700 && ` + rested)
+	// The map takes the new width after the window has it, and then shows all of itself again.
+	w.Wait(`document.querySelectorAll(".point.placed").length === 3 && document.querySelector(".canvas").clientWidth > 1000 && ` + rested)
 	return s, w
 }
 
