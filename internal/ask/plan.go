@@ -22,8 +22,9 @@ import (
 )
 
 const (
-	// What a choice and a change may each count, in dollars.
-	choiceCap, changeCap = 2, 12
+	// What a choice and a change may each count, in dollars. The owner agreed to 16 for a
+	// day with one change, and all choices of the day are in that.
+	choiceCap, changeCap = 3, 10
 	// maxOpen is how many changes that Denden chose may wait for a person before it
 	// starts nothing more.
 	maxOpen = 3

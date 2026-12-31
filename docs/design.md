@@ -1571,7 +1571,7 @@ built from:
 The contract of the whole choice promises the same as those of the two answers, but for the
 quote, because a choice does not have the document. So the publisher looks up the quote at that
 commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
-12 dollars. A choice has a cap of 2 dollars, so with one change a day all of it counts at most 16
+10 dollars. A choice has a cap of 3 dollars, so with one change a day all of it counts at most 16
 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked

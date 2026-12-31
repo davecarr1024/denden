@@ -201,7 +201,7 @@ func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if asked.Request.Text != "Ring\n\nDo it.\n\nDenden chose this from docs/roadmap.md, which says:\nIt rings when asked." ||
-		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 12e6 || task.Origin.GetKind() != "denden" {
+		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 10e6 || task.Origin.GetKind() != "denden" {
 		t.Errorf("asked for %v", task)
 	}
 
