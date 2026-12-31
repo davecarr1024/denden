@@ -22,6 +22,7 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
@@ -30,6 +31,7 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/upkeep"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -185,6 +187,17 @@ func (p *planner) submitAt(base, origin, key, text string) {
 	}
 	_, err := work.Submit(p.t.Context(), client, key, develop.DevelopChange,
 		&changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text, Repository: &changev1.Repository{Name: githubtest.Name, Commit: base}}})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// judgedToday asks for a review of what landed, so that for a day the desk starts none
+// and logs nothing about one.
+func (p *planner) judgedToday() {
+	p.t.Helper()
+	_, err := work.Submit(p.t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "upkeep-today", upkeep.ReviewAlignment,
+		&upkeepv1.ReviewAlignmentRequest{Repository: githubtest.Name, Base: p.hub.Base, Head: p.hub.Base})
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -529,6 +542,8 @@ func TestAChangeIsNotStartedWhileThePlanCannotBeRead(t *testing.T) {
 			t.Parallel()
 			p := plan(t, 3)
 			spoil(p)
+			// Else a failed review could be what the log tells of.
+			p.judgedToday()
 			p.chooses(nil, "Ring")
 			p.plans(p.hub.Base)
 			p.logged("could not serve every request")
