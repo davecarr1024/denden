@@ -10,10 +10,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pages"
@@ -192,6 +194,112 @@ func TestBootstrapReadsTenEndedRequestsAtATime(t *testing.T) {
 	// A day later, what was kept is dropped.
 	later = 48 * time.Hour
 	expectSection(t, read(), "nothing was asked: 24 h 0 min")
+}
+
+// changed adds a request for a change, asked and ended so long before noon.
+func (h *holding) changed(id string, asked, ended time.Duration) {
+	h.over(id, asked, ended)
+	h.tasks[len(h.tasks)-1].Contract = develop.DevelopChange.Name
+}
+
+// landedFrom is a change that the record says landed for a request, so long before
+// noon.
+func landedFrom(number int32, request string, ago time.Duration) *reviewv1.LandedChange {
+	change := landedChange(number, noon.Add(-ago), wording(byPerson, request))
+	change.Commit = "abc"
+	return change
+}
+
+// threeChanges has three changes: one that landed after its request ended, one that
+// waited less, and one that its request landed.
+func threeChanges() (holding, []*reviewv1.LandedChange) {
+	h := holding{}
+	h.changed("wish-a", 2*time.Hour, time.Hour)
+	h.changed("wish-b", 65*time.Minute, 15*time.Minute)
+	h.changed("wish-c", 40*time.Minute, 10*time.Minute)
+	return h, []*reviewv1.LandedChange{
+		landedFrom(1, "wish-a", 30*time.Minute), landedFrom(2, "wish-b", 0), landedFrom(3, "wish-c", 20*time.Minute),
+	}
+}
+
+// sectionWith is the section of a Bootstrap whose record has the changes.
+func sectionWith(t *testing.T, h holding, changes []*reviewv1.LandedChange) string {
+	t.Helper()
+	api := around(h)
+	api.Knowledge = &ledger{versions: []*anypb.Any{helpVersion(t, changes...)}}
+	return bootstrapOf(t, api)()
+}
+
+func TestBootstrapSaysHowLongAChangeTakes(t *testing.T) {
+	t.Parallel()
+	h, changes := threeChanges()
+	// None of these counts: no request for a change, not in the record, no time
+	// of submission, and landed more than a day ago.
+	h.over("wish-proposal", 10*time.Hour, 9*time.Hour)
+	h.changed("wish-unrecorded", 10*time.Hour, 9*time.Hour)
+	h.changed("wish-undated", 10*time.Hour, 9*time.Hour)
+	h.tasks[len(h.tasks)-1].SubmittedAt = nil
+	h.changed("wish-before", 40*time.Hour, 30*time.Hour)
+	changes = append(changes, landedFrom(4, "wish-proposal", time.Hour), landedFrom(5, "wish-undated", time.Hour),
+		landedFrom(6, "wish-before", 25*time.Hour))
+	expectSection(t, sectionWith(t, h, changes), "<h2>Time lost in the last 24 hours</h2>",
+		"<p>A change took 1 h 5 min from its request to main, the middle of 3. 50 min of it until its request ended, 15 min until it was on main.</p>")
+
+	h, changes = threeChanges()
+	h.changed("wish-d", 100*time.Minute, 30*time.Minute)
+	expectSection(t, sectionWith(t, h, append(changes, landedFrom(4, "wish-d", 5*time.Minute))),
+		"<p>A change took 1 h 17 min from its request to main, the middle of 4. 55 min of it until its request ended, 20 min until it was on main.</p>")
+}
+
+func TestBootstrapCountsAChangeWhoseRequestEndedBeforeTheDay(t *testing.T) {
+	t.Parallel()
+	h, changes := threeChanges()
+	// The table of changes measures ten ended requests. These fill it, with the
+	// three above and the next one.
+	for i := range 6 {
+		h.changed(fmt.Sprintf("wish-other-%d", i), 3*time.Hour, 2*time.Hour)
+	}
+	h.changed("wish-old", 50*time.Hour, 40*time.Hour)
+	changes = append(changes, landedFrom(4, "wish-old", time.Hour))
+	expectSection(t, sectionWith(t, h, changes),
+		"A change took 1 h 17 min from its request to main, the middle of 4. 55 min of it until its request ended, 22 min until it was on main.")
+
+	// The view reads no further back than one such request, and the table does
+	// not measure the next one, so its end is not known.
+	h.changed("wish-older", 60*time.Hour, 45*time.Hour)
+	section := sectionWith(t, h, append(changes, landedFrom(5, "wish-older", 2*time.Hour)))
+	expectSection(t, section, "<p>A change took 1 h 30 min from its request to main, the middle of 5. How that divides is not said, as not every end of a request is read.</p>")
+	saysNot(t, section, partial, "until it was on main")
+}
+
+func TestBootstrapSaysNoMiddleOfFewChanges(t *testing.T) {
+	t.Parallel()
+	h, changes := threeChanges()
+	section := sectionWith(t, h, changes[:2])
+	expectSection(t, section, "<p>Changes that landed from their requests in the last 24 hours: 2, too few to say how long one takes.</p>")
+	saysNot(t, section, "A change took")
+}
+
+func TestBootstrapSaysNoTimeOfAChangeFromAPartOfTheReading(t *testing.T) {
+	t.Parallel()
+	h, changes := threeChanges()
+	broken := h
+	broken.broken = "history"
+	section := sectionWith(t, broken, changes)
+	expectSection(t, section, partial)
+	saysNot(t, section, "from its request", "from their requests")
+
+	for name, knowledge := range map[string]*ledger{
+		"a part of the record": {versions: []*anypb.Any{helpVersion(t), helpVersion(t, changes...)}, deadlineAt: 1},
+		"no record":            {listFails: true},
+	} {
+		api := around(h)
+		api.Knowledge = knowledge
+		section := bootstrapOf(t, api)()
+		if strings.Contains(section, "from its request") || strings.Contains(section, "from their requests") {
+			t.Errorf("%s:\n%s", name, section)
+		}
+	}
 }
 
 func TestWhatCannotBeReadIsNotCountedAsNothingLost(t *testing.T) {

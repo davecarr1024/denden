@@ -192,8 +192,13 @@ func readyBefore(history []*taskv1.Transition, id string, at time.Time) *taskv1.
 
 // median says the middle of some durations, of which there is at least one.
 func median(all []time.Duration) string {
-	slices.Sort(all)
-	middle := (all[(len(all)-1)/2] + all[len(all)/2]) / 2
 	start := time.Unix(0, 0)
-	return span(timestamppb.New(start), timestamppb.New(start.Add(middle)))
+	return span(timestamppb.New(start), timestamppb.New(start.Add(middleOf(all))))
+}
+
+// middleOf is the median of some durations, of which there is at least one. It
+// sorts them.
+func middleOf(all []time.Duration) time.Duration {
+	slices.Sort(all)
+	return (all[(len(all)-1)/2] + all[len(all)/2]) / 2
 }
