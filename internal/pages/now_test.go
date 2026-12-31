@@ -195,6 +195,7 @@ func TestTheChangesSayWhatEndedLately(t *testing.T) {
 	decided := func(approved bool) *anypb.Any {
 		return packed(t, &proposalv1.Decided{Approved: approved, Proposal: &proposalv1.Proposal{Steps: []*proposalv1.Step{{}, {}}}})
 	}
+	unclear := packed(t, &proposalv1.Decided{Proposal: &proposalv1.Proposal{Question: "Which bell?"}})
 	other := packed(t, &structpb.Struct{})
 	failed := asking(t, "failed", "Failed", taskv1.State_STATE_FAILED)
 	failed.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{Explanation: "the check never passed"}}}
@@ -212,6 +213,7 @@ func TestTheChangesSayWhatEndedLately(t *testing.T) {
 		"no landing":       {ended("a", publish.LandChange.Name, packed(t, &changev1.Landing{})), "left for a person to land"},
 		"yes":              {ended("a", propose.Propose.Name, decided(true)), "the proposal was answered with yes, with 2 steps"},
 		"no":               {ended("a", propose.Propose.Name, decided(false)), "ended well without a change: the proposal was not approved"},
+		"not understood":   {ended("a", propose.Propose.Name, unclear), "ended well without a change: Denden did not understand the request"},
 		"review":           {ended("a", reviewing.ReviewChange.Name, other), "ended well without a change: the review gave its findings"},
 		"unreadable":       {ended("a", develop.DevelopChange.Name, other), "ended well, and what it came to cannot be read"},
 		"another":          {ended("a", "another", other), "ended well without a change</li>"},

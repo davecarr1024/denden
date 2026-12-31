@@ -18,7 +18,7 @@ service ProposalService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Propose(ProposeRequest) returns (Decided) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -36,18 +36,18 @@ service ProposalService {
     };
   }
   // DraftProposal writes a proposal for a project, or another one after what the
-  // person said to the last.
+  // person said to the last. It may ask what a request means instead.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DraftProposal(DraftProposalRequest) returns (Proposal) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_SPEND_MONEY]
     };
   }
   // BriefProposal prepares a proposal for the person who decides on it.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc BriefProposal(BriefProposalRequest) returns (denden.decision.v1.Brief) {
-    option (denden.contract.v1.contract) = {version: 1};
+    option (denden.contract.v1.contract) = {version: 2};
   }
   // FollowUp does what the person's response asks for: it ends with a yes or no,
   // asks again later, or has the proposal written anew and asks about that.
@@ -55,7 +55,7 @@ service ProposalService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc FollowUp(FollowUpRequest) returns (Decided) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -123,6 +123,9 @@ message Proposal {
   string reply = 10;
   // The most that each step may count, in dollars. A model does not choose it.
   int32 step_cap = 11;
+  // What is missing to tell what a request means. If it is set, no other field is:
+  // this asks, and proposes nothing, so it is never approved.
+  string question = 12;
 }
 
 // Step is one change, as it is asked for.
@@ -136,6 +139,8 @@ message Step {
 message BriefProposalRequest {
   denden.change.v1.Repository repository = 1;
   Proposal proposal = 2;
+  // As in ProposeRequest. It is shown with a question about what it means.
+  string wish = 3;
 }
 
 message FollowUpRequest {

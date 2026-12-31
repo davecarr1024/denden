@@ -17,6 +17,14 @@ func brief(_ context.Context, _ *work.Task, in *proposalv1.BriefProposalRequest)
 	if err := Complete(p); err != nil {
 		return work.Result[*decisionv1.Brief]{}, invalid(err)
 	}
+	if p.Question != "" {
+		// Words are the answer, which every brief takes.
+		return work.Return(&decisionv1.Brief{
+			Title: "Denden does not understand this request", Summary: p.Question,
+			Sections: []*decisionv1.Section{{Heading: "Your request", Text: in.Wish}},
+			Options:  []*decisionv1.Option{{Key: no, Label: "Drop the request"}},
+		})
+	}
 	count := fmt.Sprintf("%d changes", len(p.Steps))
 	if len(p.Steps) == 1 {
 		count = "1 change"

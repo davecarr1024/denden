@@ -332,7 +332,10 @@ func cameOf(t *taskv1.Task) string {
 		}
 		return "left for a person to land"
 	case *proposalv1.Decided:
-		if !m.Approved {
+		switch {
+		case m.Proposal.GetQuestion() != "":
+			return "ended well without a change: Denden did not understand the request"
+		case !m.Approved:
 			return "ended well without a change: the proposal was not approved"
 		}
 		steps := len(m.Proposal.GetSteps())

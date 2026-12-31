@@ -12,6 +12,7 @@ import (
 )
 
 type answer struct {
+	Question string `json:"question"`
 	Reply    string `json:"reply"`
 	Title    string `json:"title"`
 	Gain     string `json:"gain"`
@@ -39,6 +40,10 @@ func (a answer) proposal() *proposalv1.Proposal {
 	p := &proposalv1.Proposal{
 		Title: a.Title, Gain: a.Gain, Reason: a.Reason, Drawback: a.Drawback,
 		Risk: levels[a.Risk], ByHand: a.ByHand, Sources: a.Sources, Reply: a.Reply,
+		Question: strings.TrimSpace(a.Question),
+	}
+	if p.Question != "" {
+		p.Risk = decisionv1.Level_LEVEL_UNSPECIFIED // The schema wants one all the same.
 	}
 	for _, stage := range a.Stages {
 		p.Stages = append(p.Stages, &decisionv1.Stage{Label: stage.Label, New: stage.New})
@@ -54,6 +59,7 @@ func (a answer) proposal() *proposalv1.Proposal {
 const answerSchema = `{
   "type": "object",
   "properties": {
+    "question": {"type": "string"},
     "reply": {"type": "string"},
     "title": {"type": "string"},
     "gain": {"type": "string"},
@@ -85,7 +91,7 @@ const answerSchema = `{
       }
     }
   },
-  "required": ["reply", "title", "gain", "reason", "drawback", "risk", "by_hand", "stages", "sources", "steps"],
+  "required": ["question", "reply", "title", "gain", "reason", "drawback", "risk", "by_hand", "stages", "sources", "steps"],
   "additionalProperties": false
 }`
 
@@ -127,6 +133,13 @@ proposal. It cannot build, run, or look anything up, and cannot ask back.
   tests show it, and which document describes it. Name a file only if you are sure of it.
 %s
 Each part but a step's text has at most %d bytes.
+
+question: usually empty. Only if the owner has asked below for something and you cannot
+tell what is meant, ask one short question instead of proposing: one or two plain sentences
+that say what is missing. Ask only if two readings would lead to different work, or none
+makes sense, and never for a detail that you can settle and name in the proposal. With a
+question, leave every other part empty, also reply: "" or []. Only risk has no empty value:
+then say low, which nobody reads.
 `, maxStages, maxSources, maxSteps, MaxText, StepRules, maxPart)
 
 // question writes out everything that the model is shown.
