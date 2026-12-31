@@ -116,7 +116,16 @@ first fold in #input and in #timeline. */}}{{define "execution"}}
 {{end}}{{if .Partial}}<p class="none">Older versions are not compared yet. Each new reading of this page compares a few more.</p>
 {{end}}{{if .LeftOut}}<p class="none">A version that Denden cannot read, or has no record of checking against main, is left out.</p>
 {{end}}<p class="why">“What Denden does” is what the documents describe, and not proof that it works.</p>
-{{end}}{{end}}<p class="why">Lessons from single repairs are not kept yet, and it is not recorded which work used a version.</p>
+{{end}}{{end}}<p class="why">{{if .LessonsUnread}}How many lessons are kept cannot be read now.{{else if .Lessons}}{{.Lessons}} lesson{{if eq .Lessons 1}} is{{else}}s are{{end}} kept from repaired check failures, as hints for whoever later writes a change to the same file.{{else}}No lesson is kept yet. The first comes with the next repaired check.{{end}} It is not recorded which work used a version.</p>
+<p><a href="/bootstrap#lessons">The list of lessons, on Bootstrap</a></p>
+<section id="recurring">
+<h2>What keeps going wrong</h2>
+{{with .Recurring}}{{with .Problem}}<p class="none">{{.}}</p>
+{{else}}<p class="why">This is what the choice of next work made {{template "time" .At}} was told.</p>
+<p><a href="{{link .Choice}}">The choice</a>{{with .Change}} · <a href="{{link .}}">The change that it led to</a>{{end}}</p>
+<ul>{{range .Findings}}<li>{{text .What}} <span class="why">In {{.Requests}} request{{if ne .Requests 1}}s{{end}}. {{.Took}}</span></li>
+{{end}}</ul>
+{{end}}{{end}}</section>
 <details data-fold="stored record"><summary><h2>The stored record</h2></summary>
 {{if .Items}}<p>{{.Total}} item{{if ne .Total 1}}s{{end}}.{{if .Largest}} The largest are the project's documents, which what Denden learned is worked out from, and the record of who helped, which Bootstrap counts from.{{end}}</p>
 <table class="stacked"><thead><tr><th>Item</th><th>Version</th><th>Type</th><th>Source</th><th>Recorded</th></tr></thead><tbody>
