@@ -153,7 +153,7 @@ I made these on 30 December. Denden builds them, and the
 3. The box for a request is at the top of every page, and is called that.
 4. A request carries what I was looking at. That gives it context, and no rights. I approved the
    proposal, and its first step failed: it wanted to use what the box does not send yet, and a file
-   that it did not name. So the box comes first, as a request of its own.
+   that it did not name. So the box came first, and it is built.
 5. The title of a page stays the same when I leave its browser tab.
 
 ### Saying That It Does Not Know
