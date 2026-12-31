@@ -190,6 +190,8 @@ func TestAFailureByChanceIsNotTakenToBeOverWhileItsTestCannotBeRead(t *testing.T
 	p.chooses(nil)
 	p.submitAt(p.hub.Base, "github", "ask-1", "flaky")
 	p.ended()
+	// Else a failed review could be what the log tells of.
+	p.judgedToday()
 	p.local = t.TempDir()
 	stop := p.plans(p.hub.Base)
 	p.logged("could not serve every request")
