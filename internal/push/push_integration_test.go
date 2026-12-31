@@ -398,6 +398,11 @@ func TestAnAlertSaysWhatIsNeededAndNothingElseOfTheBrief(t *testing.T) {
 		_, err := d.tasks.Submit(t.Context(), connect.NewRequest(work.Request(key, nil)))
 		d.must(err)
 	}
+	// A question for a signed yes is a change to review.
+	passkeytest.Ask(t, d.tasks, "a", &decisionv1.ApproveRequest{Brief: &decisionv1.Brief{
+		Title: "May this change land?", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}}}})
+	// The key is the task's name, a/approve, as the address of its page holds it.
+	cases["a%2Fapprove"] = struct{ title, says string }{"May this change land?", "Review: May this change land?"}
 	d.round(alerts)
 
 	messages := d.push.received()
