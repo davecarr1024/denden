@@ -98,7 +98,7 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 	}
 	err = p.Hub.Advance(ctx, mainBranch, made.id)
 	var refused *github.StatusError
-	if errors.As(err, &refused) && (refused.Status == http.StatusForbidden || refused.Status == http.StatusUnprocessableEntity) {
+	if errors.As(err, &refused) && !github.Away(err) && (refused.Status == http.StatusForbidden || refused.Status == http.StatusUnprocessableEntity) {
 		return work.Return(&changev1.Landing{Reasons: []string{refused.Error()}})
 	}
 	if err != nil {

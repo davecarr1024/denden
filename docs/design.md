@@ -757,11 +757,12 @@ or is held by its cap, work held by the month's budget, work that no worker take
 longer works, a plan that will not last until its weekly reset, a disk that gets full, a version
 that was tried and not kept, and a copy of Knowledge that is too old or that only a person can get
 going again. Every other case is Denden's to handle, and what is over needs nobody. What was asked
-on GitHub is answered there. The case's key alone decides this, never a model, and a kind of case
-that is not known needs the owner. A case that needs them comes with one sentence on what they can
-do, which its card says too. A phone with [alerts](#alerts) on is told once of such a case. The
-rules are plain programs, so they use no model and work when both plans are used up. They read the
-2000 tasks that changed last, all that are ready, and the plans' readings.
+on GitHub is answered there. The case's key alone decides this, never a model, and a kind of case,
+or a problem with that copy, that is not known needs the owner. A case that needs them comes
+with one sentence on what they can do, which its card says too. A phone with [alerts](#alerts)
+on is told once of such a case. The rules are plain programs, so they use no model and work when
+both plans are used up. They read the 2000 tasks that changed last, all that are ready, and the
+plans' readings.
 
 | A case | When | One for each |
 | --- | --- | --- |
@@ -1322,9 +1323,9 @@ break an attempt, the publisher asks where `main` is, and waits if that too gets
 The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes. How
 long they have lasted is read from the task's attempts. Any other postponement, such as a
 look at a check that still runs, starts that time again. After 24 hours, or if the task
-cannot be read, the error breaks the attempt, so a lasting fault still ends the work. A
-`LandChange` that GitHub refuses to move `main` with any 403 still returns that as its
-reason.
+cannot be read, the error breaks the attempt, so a lasting fault still ends the work. If
+GitHub refuses to move `main` with a 403 or a 422, `LandChange` returns that as its
+reason. A 403 that speaks of a rate limit is no refusal, and the landing waits.
 
 It refuses a patch whose added lines or words, as they came or as they would be
 published, look like a key or token. It pushes

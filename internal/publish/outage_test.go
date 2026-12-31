@@ -178,6 +178,44 @@ func TestALongerOutageMakesEveryStepWait(t *testing.T) {
 	}
 }
 
+func TestARateLimitWhenMainIsMovedMakesALandingWait(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		message string
+		waits   bool
+	}{
+		"a rate limit": {"API rate limit exceeded", true},
+		"forbidden":    {"Resource not accessible", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o, in := opened(t, ordinary, "echo b >> docs/a.md")
+			way := o.troubled(o.Tasks, o.hub.Repositories)
+			commit, main, moves, waits := in.PullRequest.Head.Repository.Commit, o.hub.Base, 0, 0
+			if test.waits {
+				main, moves, waits = commit, 1, 1
+			}
+			way.fail(1, http.MethodPatch, "/git/refs/heads/main", http.StatusForbidden, test.message)
+			got, err := o.land(in, func() {})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if test.waits && (got.Commit != commit || len(got.Reasons) != 0) {
+				t.Errorf("got %v", got)
+			}
+			if !test.waits && (got.Commit != "" || len(got.Reasons) != 1 || !strings.Contains(got.Reasons[0], test.message)) {
+				t.Errorf("got %v", got)
+			}
+			if at := o.hub.Branches()["main"]; at != main || way.moves() != moves {
+				t.Errorf("main is at %s after %d moves", at, way.moves())
+			}
+			if count := waited(o.Task("round/next/land")); count != waits {
+				t.Errorf("waited %d times, not %d", count, waits)
+			}
+		})
+	}
+}
+
 func TestWhatGitHubSaysDecidesWhetherATaskWaits(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {

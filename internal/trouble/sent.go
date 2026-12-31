@@ -73,5 +73,9 @@ func Unsent(last *knowledge.Sent, now time.Time) []Case {
 }
 
 func unsentCase(problem string) Case {
-	return Case{Key: sending + problem, Title: unsents[problem].title, Phone: needsOwner(sending + problem)}
+	title := "Something is wrong with the copy of Den's knowledge that this version does not know"
+	if known, listed := unsents[problem]; listed {
+		title = known.title
+	}
+	return Case{Key: sending + problem, Title: title, Phone: needsOwner(sending + problem)}
 }
