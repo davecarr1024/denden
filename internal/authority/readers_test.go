@@ -169,12 +169,13 @@ func TestAReaderSeesThatSomethingIsWrongAndNotItsWords(t *testing.T) {
 	t.Parallel()
 	report := authority.ReadTrouble(func(context.Context) (trouble.Report, error) {
 		return trouble.Report{
-			Cases: []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1"}},
-			Over:  []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1"}},
+			Cases: []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1", NeedsOwner: true, Do: "private"}},
+			Over:  []trouble.Open{{Key: "ended|private", Title: "private", Task: "ask-1", NeedsOwner: true, Do: "private"}},
 		}, nil
 	})
 	for login, want := range map[string]trouble.Open{
-		"ann": {Key: "ended|private", Title: "private", Task: "ask-1"}, "eve": {Title: "…", Task: "ask-1"},
+		"ann": {Key: "ended|private", Title: "private", Task: "ask-1", NeedsOwner: true, Do: "private"},
+		"eve": {Title: "…", Task: "ask-1", NeedsOwner: true},
 	} {
 		if got, err := report(comesIn(t, login)); err != nil || got.Cases[0] != want || got.Over[0] != want {
 			t.Errorf("%s sees %+v, %v", login, got, err)

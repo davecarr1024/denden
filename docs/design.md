@@ -727,14 +727,17 @@ with `scripts/den.sh start-again` on its machine, and the record says so.
 ## Noticing Trouble
 
 Every minute each server looks at the tasks for states that are wrong. Its
-[Trouble page](watching.md#trouble) lists them. A phone with [alerts](#alerts) on is told once
-of a case only if its owner can act on it or is losing something: a request from Den's box
-that ended with nothing or is held by its cap, work held by the month's budget, work that no
-worker takes, a sign-in that no longer works, a
-plan that will not last until its weekly reset, a disk that gets full, and a copy of Knowledge that is too old or that only a
-person can get going again. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
-are used up. They read the 2000 tasks that changed last, all that are ready, and the plans'
-readings.
+[Trouble page](watching.md#trouble) lists them. A case needs its owner only if they can act on it
+or are losing something: a request started in Den, in its box or by a card, that ended with nothing
+or is held by its cap, work held by the month's budget, work that no worker takes, a sign-in that no
+longer works, a plan that will not last until its weekly reset, a disk that gets full, a version
+that was tried and not kept, and a copy of Knowledge that is too old or that only a person can get
+going again. Every other case is Denden's to handle, and what is over needs nobody. What was asked
+on GitHub is answered there. The case's key alone decides this, never a model, and a kind of case
+that is not known needs the owner. A case that needs them comes with one sentence on what they can
+do, which its card says too. A phone with [alerts](#alerts) on is told once of such a case. The
+rules are plain programs, so they use no model and work when both plans are used up. They read the
+2000 tasks that changed last, all that are ready, and the plans' readings.
 
 | A case | When | One for each |
 | --- | --- | --- |
@@ -782,7 +785,7 @@ ready, so postponing it again and again does not look like progress, and a gap o
 3 minutes does not end them. A case that was gone for 30 minutes is told anew when it comes
 back, except one of a plan, which is remembered for a week and so told once in its window. If no look has succeeded for 3 minutes, the page says since when, and nothing is told.
 What the very first look finds is listed and not told, so that old failures send no burst of
-alerts.
+alerts. Such a case still needs the owner if its kind does.
 
 Each case that the phone would be told of gets a card: a [decision](#decisions) like any other,
 with what happened, what Denden suggests, and *Try again*, *Let Denden fix it*, and *Not a

@@ -29,7 +29,11 @@ func Needs(tasks taskv1connect.TaskServiceClient, noticed func(context.Context) 
 		if noticed != nil {
 			noticing.Go(func() {
 				report, err := noticed(limited)
-				needs.Cases = len(report.Cases)
+				for _, c := range report.Cases {
+					if c.NeedsOwner {
+						needs.Cases++
+					}
+				}
 				// As on the Trouble page, no case says nothing if nobody looked
 				// lately, and those that are listed may be out of date.
 				needs.CasesUnknown = err != nil || report.Stale && needs.Cases == 0

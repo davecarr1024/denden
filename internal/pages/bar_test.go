@@ -293,7 +293,8 @@ func TestTheBarSaysWhatNeedsTheOwner(t *testing.T) {
 		}
 		return report.Load().(trouble.Report), nil
 	}
-	report.Store(trouble.Report{Cases: []trouble.Open{{}, {}}})
+	// Of each kind there are cases, and only those that need the owner are counted.
+	report.Store(trouble.Report{Cases: []trouble.Open{{NeedsOwner: true}, {}, {NeedsOwner: true}}})
 	url := needing(s, s.tasks, noticed)
 	tab := browser.Open(t, url+"/overview")
 	tab.Resize(360, 640)
@@ -321,8 +322,14 @@ func TestTheBarSaysWhatNeedsTheOwner(t *testing.T) {
 	expect(url, []string{"waiting for you"}, []string{"open in Trouble", "Trouble: not known"})
 	report.Store(trouble.Report{Stale: true})
 	expect(url, []string{"Trouble: not known"}, nil)
+	report.Store(trouble.Report{Stale: true, Cases: []trouble.Open{{NeedsOwner: true}, {}}})
+	expect(url, []string{`>!</span>1<span aria-hidden="true">?</span>`, "open in Trouble, which may be out of date"},
+		[]string{"Trouble: not known"})
+	// Cases that are Denden's to handle say nothing of what needs the owner.
 	report.Store(trouble.Report{Stale: true, Cases: []trouble.Open{{}}})
-	expect(url, []string{"open in Trouble, which may be out of date"}, []string{"Trouble: not known"})
+	expect(url, []string{"Trouble: not known"}, []string{"open in Trouble"})
+	report.Store(trouble.Report{Cases: []trouble.Open{{}}})
+	expect(url, []string{"waiting for you"}, []string{"open in Trouble", "Trouble: not known"})
 	broken.Store(true)
 	expect(needing(s, waitingFails{s.tasks}, noticed), []string{"Questions for you: not known", "Trouble: not known"}, nil)
 	// Nobody who notices is not the same as nothing noticed.

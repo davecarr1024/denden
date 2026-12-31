@@ -160,6 +160,10 @@ func TestWhatIsOldOrWasThereFromTheStartIsShownAndNotTold(t *testing.T) {
 			t.Fatal(names)
 		}
 	}
+	// Quiet is only about telling: the case needs the owner all the same.
+	if got := report(t, s); len(got.Cases) != 1 || !got.Cases[0].Quiet || !got.Cases[0].NeedsOwner || got.Cases[0].Do == "" {
+		t.Fatal(got)
+	}
 	// The other request and the same trouble twice are news, and wish-1 stays quiet.
 	if names := look(now, "wish-1", "wish-2"); len(names) != 1 || !strings.HasPrefix(names[0], "trouble:ended|wish-2@") {
 		t.Fatal(names)
