@@ -69,10 +69,9 @@ func (d Desk) planNext(ctx context.Context) error {
 	if d.Daily == 0 || !commit.MatchString(d.Commit) {
 		return nil
 	}
-	// Only when Den runs what is on main. So a release is never held up by what starts
-	// just before it, and a plan is read together with the program that it speaks of.
+	// Den may be some changes behind main, so all that follows starts from main itself.
 	base, _, err := d.Hub.Branch(ctx, mainBranch)
-	if err != nil || base != d.Commit {
+	if err != nil {
 		return err
 	}
 	// A proposal is not among these, because it may wait for the owner for days.
@@ -103,12 +102,15 @@ func (d Desk) planNext(ctx context.Context) error {
 		return nil
 	}
 	asked, choice := &planningv1.ChooseNextRequest{}, &planningv1.Choice{}
-	// An older main may have decided otherwise by now, so its choice is not started.
-	if last != nil && !changes[last.Id+changeEnd] && last.Input.UnmarshalTo(asked) == nil && asked.Repository.GetCommit() == base {
-		if returned(last, choice) && choice.Change != nil && d.planned.refused != last.Id {
+	if last != nil && !changes[last.Id+changeEnd] && last.Input.UnmarshalTo(asked) == nil {
+		same := asked.Repository.GetCommit() == base
+		fresh := now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour
+		// Main can move between a choice and its change, so a choice for an older main is
+		// started for a day. startChange looks up what it quotes in the newest one.
+		if (same || fresh) && returned(last, choice) && choice.Change != nil && d.planned.refused != last.Id {
 			return d.startChange(ctx, last.Id, base, asked.Record, choice)
 		}
-		if now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour {
+		if same && fresh {
 			return nil // The same plan is not weighed again and again.
 		}
 	}
