@@ -55,6 +55,13 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 				return err
 			}
 		}
+		// Neither is for a held request: none of its tasks starts, or fails for its price.
+		switch command.(type) {
+		case task.Claim, task.GiveUp:
+			if err := refuseIfHeld(ctx, tx, root); err != nil {
+				return err
+			}
+		}
 		if claim, ok := command.(task.Claim); ok && claim.Routed {
 			var err error
 			if slices.Contains(s.standIns, claim.Offer.Contract) {
@@ -74,6 +81,14 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 		if _, ok := command.(task.GiveUp); ok {
 			if started, err = lastStart(ctx, tx); err != nil {
 				return err
+			}
+			// The wait for a cheaper worker also begins anew when the request goes on.
+			lifted, err := lastLift(ctx, tx, root)
+			if err != nil {
+				return err
+			}
+			if lifted.After(started) {
+				started = lifted
 			}
 		}
 

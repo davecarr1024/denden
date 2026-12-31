@@ -356,6 +356,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), shown.Needs, log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
+	server.Handle(stop.HeldPath, stopping)
 	server.Handle("/", pages.Handler(shown, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
@@ -512,6 +513,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	offers := publish.Publisher{
 		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
+		Held: stop.AskHeld(client, cfg.ServerURL),
 	}.Implementations()
 	offers = append(offers, publish.Keeper(items, tasks, log))
 	if project.Composition(hub.Repository) != nil {

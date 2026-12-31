@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +29,8 @@ const (
 	Path = "/stop"
 	// StatePath answers a program that asks whether Denden is stopped.
 	StatePath = "/stop/state"
+	// HeldPath answers a program that asks whether one request is held.
+	HeldPath = "/stop/held"
 )
 
 // Control holds whether Denden is stopped. The scheduler does.
@@ -40,6 +43,11 @@ type Control interface {
 // updatable is a Control that knows of updates.
 type updatable interface {
 	Updating(ctx context.Context) (bool, time.Time, error)
+}
+
+// holder is a Control that can also hold a single request.
+type holder interface {
+	Held(ctx context.Context, root string) (bool, error)
 }
 
 // Owner is how a start is recognized as the owner's: by a passkey, used on a page of the
@@ -99,7 +107,7 @@ var page = template.Must(template.Must(template.New("stop").Funcs(template.FuncM
 </html>
 `))
 
-// Handler serves Path and StatePath.
+// Handler serves Path and StatePath, and HeldPath if the control can hold a request.
 // The command is what a person runs on the server's machine to start it without a passkey,
 // and needs reads what needs the owner, if anything does.
 func Handler(control Control, owner Owner, command string, needs show.ReadNeeds, log *slog.Logger) http.Handler {
@@ -108,6 +116,9 @@ func Handler(control Control, owner Owner, command string, needs show.ReadNeeds,
 	mux.HandleFunc("GET "+Path, h.show)
 	mux.HandleFunc("POST "+Path, h.set)
 	mux.HandleFunc("GET "+StatePath, h.state)
+	if holds, can := control.(holder); can {
+		mux.HandleFunc("GET "+HeldPath, h.held(holds))
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		for name, value := range map[string]string{
 			"Content-Security-Policy": "default-src 'none'; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
@@ -248,25 +259,56 @@ func (h handler) state(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.WriteString(w, strconv.FormatBool(now.Stopped))
 }
 
+func (h handler) held(control holder) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		held, err := control.Held(r.Context(), r.URL.Query().Get("request"))
+		if err != nil {
+			h.unavailable(w, r, err)
+			return
+		}
+		_, _ = io.WriteString(w, strconv.FormatBool(held))
+	}
+}
+
 // Ask returns a way to ask a server whether it is stopped. An answer that says
 // neither is an error, so that nobody goes on because of it. No error names the
 // server, whose address can hold a password.
 func Ask(client *http.Client, server string) func(context.Context) (bool, error) {
-	failed := errors.New("ask whether Denden is stopped: the server could not be asked")
 	return func(ctx context.Context) (bool, error) {
-		request, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(server, "/")+StatePath, nil)
-		if err != nil {
-			return false, failed
-		}
-		response, err := client.Do(request)
-		if err != nil {
-			return false, failed
-		}
-		defer func() { _ = response.Body.Close() }()
-		body, err := io.ReadAll(io.LimitReader(response.Body, 16))
-		if err != nil || response.StatusCode != http.StatusOK || (string(body) != "true" && string(body) != "false") {
-			return false, fmt.Errorf("ask whether Denden is stopped: the server answered %d", response.StatusCode)
-		}
-		return string(body) == "true", nil
+		stopped, _, err := yesOrNo(ctx, client, server, StatePath, "ask whether Denden is stopped")
+		return stopped, err
 	}
+}
+
+// AskHeld returns a way to ask a server whether the request with a root task is held,
+// in the manner of Ask. A server from before holds does not have the question. The
+// request then counts as held, so that whoever asks waits for a server that knows.
+func AskHeld(client *http.Client, server string) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, root string) (bool, error) {
+		held, status, err := yesOrNo(ctx, client, server, HeldPath+"?request="+url.QueryEscape(root), "ask whether a request is held")
+		if status == http.StatusNotFound {
+			return true, nil
+		}
+		return held, err
+	}
+}
+
+// yesOrNo asks a server a question that it answers with true or false. It also returns
+// the status of the answer, or 0 if there was none.
+func yesOrNo(ctx context.Context, client *http.Client, server, path, what string) (bool, int, error) {
+	failed := errors.New(what + ": the server could not be asked")
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(server, "/")+path, nil)
+	if err != nil {
+		return false, 0, failed
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return false, 0, failed
+	}
+	defer func() { _ = response.Body.Close() }()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 16))
+	if err != nil || response.StatusCode != http.StatusOK || (string(body) != "true" && string(body) != "false") {
+		return false, response.StatusCode, fmt.Errorf("%s: the server answered %d", what, response.StatusCode)
+	}
+	return string(body) == "true", response.StatusCode, nil
 }
