@@ -839,6 +839,7 @@ it.
 **Two numbers** count requests for a change, each once, as a share with its count: those that
 needed a repair round after a failed check, and those that ended without a pull request.
 Cancelled and running requests are left out.
+A round that only repairs a conflict with `main` does not count as one after a failed check.
 
 - **Before** is the last 30 such requests that ended before the first lesson was kept.
 - **After** is those that started after it. Under 30 of them, the page says *Too few to say*,

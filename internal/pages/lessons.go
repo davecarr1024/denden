@@ -368,7 +368,9 @@ func (o *onceReader) givenTo(ctx context.Context, root *taskv1.Task) (lessonRequ
 			fix := &changev1.FixChangeRequest{}
 			ok = input.UnmarshalTo(fix) == nil && ok
 			given = fix.Lessons
-			made.repaired = made.repaired || fix.Checked.GetResult() == changev1.Checked_RESULT_FAILED
+			// A conflict with main is no mistake of the change.
+			failed := fix.Checked.GetResult() == changev1.Checked_RESULT_FAILED && !develop.HoldsConflict(fix.Patch, fix.Checked)
+			made.repaired = made.repaired || failed
 		case publish.PublishChange.Name:
 			if published == nil || !t.SubmittedAt.AsTime().Before(published.SubmittedAt.AsTime()) {
 				published = t

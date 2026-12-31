@@ -233,7 +233,7 @@ func (l Lessons) developChange(ctx context.Context, t *work.Task, in *changev1.D
 			Lessons: lessons,
 		})
 		// A repair that left conflict markers is neither checked nor brought up to main.
-		if holdsConflict(in.LastPatch, in.LastChecked) {
+		if HoldsConflict(in.LastPatch, in.LastChecked) {
 			repair, err := work.Outcome(p, patch)
 			if err != nil {
 				return work.Result[*changev1.Developed]{}, err
@@ -296,10 +296,10 @@ func conflictLog(files []string) string {
 		strings.Join(files, ", "))
 }
 
-// holdsConflict reports whether a verdict is the one that unmerged makes, about a
+// HoldsConflict reports whether a verdict is the one that unmerged makes, about a
 // patch that holds conflict markers. Only the two together tell, because a change may
 // add such lines on purpose.
-func holdsConflict(patch *changev1.Patch, checked *changev1.Checked) bool {
+func HoldsConflict(patch *changev1.Patch, checked *changev1.Checked) bool {
 	files := conflicted(patch.GetDiff())
 	return len(files) > 0 && checked.GetResult() == changev1.Checked_RESULT_FAILED && checked.GetLog() == conflictLog(files)
 }
@@ -376,7 +376,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	// as then the fault may not be the change's, or if no round is left.
 	// A head that holds conflict markers stays as it is: a newer main or another check
 	// would not repair it.
-	holds := holdsConflict(in.Patch, in.Checked)
+	holds := HoldsConflict(in.Patch, in.Checked)
 	if !passed && !holds && (unchanged || end.Rounds >= rounds(in.Develop)) {
 		// A failed head has nothing to fall back on, so nothing waits for the new one.
 		next, err := bringUp(p, "update", in, reviewed, end)

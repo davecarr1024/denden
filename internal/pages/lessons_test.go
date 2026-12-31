@@ -154,8 +154,10 @@ type pastChange struct {
 	state        taskv1.State
 	asked, ended time.Duration
 	repair, pull bool
-	given        *knowledgev1.Ref
-	diff         string
+	// conflict adds a round that repairs a conflict with main.
+	conflict bool
+	given    *knowledgev1.Ref
+	diff     string
 }
 
 func (b *changeBook) add(t *testing.T, c pastChange) {
@@ -188,6 +190,17 @@ func (b *changeBook) add(t *testing.T, c pastChange) {
 		b.tasks = append(b.tasks, &taskv1.Task{
 			Id: c.id + "/fix", Contract: develop.FixChange.Name, State: c.state, Attempts: []*taskv1.Attempt{{}},
 			Input: packed(t, &changev1.FixChangeRequest{Checked: &changev1.Checked{Result: changev1.Checked_RESULT_FAILED}, Lessons: lessons}),
+		})
+	}
+	if c.conflict {
+		marked := &changev1.Patch{Diff: "diff --git a/x.go b/x.go\n--- a/x.go\n+++ b/x.go\n@@ -0,0 +1,3 @@\n+<<<<<<< main\n+=======\n+>>>>>>> change\n"}
+		verdict := &changev1.Checked{
+			Result: changev1.Checked_RESULT_FAILED,
+			Log:    "Main changed the same lines as this change, in x.go. Keep both changes, and remove every conflict marker.",
+		}
+		b.tasks = append(b.tasks, &taskv1.Task{
+			Id: c.id + "/conflict", Contract: develop.FixChange.Name, State: c.state, Attempts: []*taskv1.Attempt{{}},
+			Input: packed(t, &changev1.FixChangeRequest{Patch: marked, Checked: verdict, Lessons: lessons}),
 		})
 	}
 	if c.diff != "" {
@@ -287,6 +300,21 @@ func TestBootstrapListsTheLessonsAndCountsTheRequestsAroundTheFirst(t *testing.T
 	shows(t, entryOf(t, section, lesson), "<b>internal/x/x.go</b>", "Tests: TestFirst, TestSecond", "commit 0123456789ab of",
 		"task taught</a>", "Learned 2 times", "Still given", ">Words of open-one</a>", ">Words of dropped</a>", ">Words of a-00</a>", ">Words of a-01</a>")
 	lacks(t, entryOf(t, section, lesson), "Words of a-02")
+}
+
+func TestBootstrapDoesNotCountAConflictWithMainAsAFailedCheck(t *testing.T) {
+	t.Parallel()
+	lesson := keptLesson{file: "internal/x/x.go", recorded: []time.Duration{time.Hour}}
+	succeeded := taskv1.State_STATE_SUCCEEDED
+	book := changeBook{}
+	book.add(t, pastChange{id: "conflicted", state: succeeded, pull: true, conflict: true, asked: 9 * time.Hour, ended: 8 * time.Hour, given: lesson.ref()})
+	// Only the repair of the conflict was given the lesson.
+	book.tasks[1].Input = packed(t, &changev1.WriteChangeRequest{})
+	book.add(t, pastChange{id: "both", state: succeeded, pull: true, repair: true, conflict: true, asked: 7 * time.Hour, ended: 6 * time.Hour})
+
+	section := lessonsOn(t, lessonPages(lessonAPI(book, lessonShelf{lessons: []keptLesson{lesson}})), "")
+	shows(t, section, "of the last 2 requests for a change that ended: 1 of 2 needed a repair round after a failed check")
+	shows(t, entryOf(t, section, lesson), ">Words of conflicted</a>")
 }
 
 // movedWorld has a lesson that was not learned for long, and files that a
