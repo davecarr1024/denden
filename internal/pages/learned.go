@@ -7,6 +7,8 @@ package pages
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -14,12 +16,16 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/structpb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/project"
 )
@@ -32,8 +38,12 @@ const (
 	learnPairs = 4
 	// learnShown is how many lines are shown at once. The others are folded.
 	learnShown = 10
-	// learnRunes is how much of the new text a line shows at most.
+	// learnRunes is how much of the new text an opened line shows at most.
 	learnRunes = 600
+	// headlineRunes is how long a line is at most, and valueRunes a value of a
+	// setting that is shown.
+	headlineRunes = 160
+	valueRunes    = 60
 )
 
 // The kinds of lines.
@@ -43,13 +53,16 @@ const (
 	learnedDoing   = "What Denden does"
 )
 
+// learnedSettings is the document whose changes are told setting by setting.
+const learnedSettings = ".denden/project.json"
+
 // anchorLine is the line that gives the section below it a name that stays.
 var anchorLine = regexp.MustCompile(`^<a name="([^"]*)"></a>$`)
 
 // learnedKind says what a change of a document is, or "" if it gives no line.
 func learnedKind(path string) string {
 	switch {
-	case path == "AGENTS.md" || path == ".denden/project.json":
+	case path == "AGENTS.md" || path == learnedSettings:
 		return learnedRule
 	case path == "docs/design-reviews.md" || strings.HasPrefix(path, "docs/retrospective"):
 		return learnedFinding
@@ -76,12 +89,18 @@ type learnedCache struct {
 type learnedLine struct {
 	// Key names it, so that it stays open when the page is read again.
 	Key, Kind, Heading string
-	// Others are the further headings, and Text is the start of what is new.
+	// Said is what is new, or what was taken out if Gone says so.
+	Said string
+	Gone bool
+	// Others are the further headings, Further counts them or the further
+	// settings, and Text is the start of what is new or gone.
 	Others, Text []string
+	Further      int
 	Day          string
-	// Ref is the stored version, and Commit its address on GitHub, or "".
-	Ref    *knowledgev1.Ref
-	Commit string
+	// Ref is the stored version, and Commit its address on GitHub, or "". Rest
+	// is the version that holds what Text leaves out, or nil.
+	Ref, Rest *knowledgev1.Ref
+	Commit    string
 }
 
 type learnedDay struct {
@@ -127,43 +146,45 @@ func (p pages) learned(ctx context.Context) learnedBoard {
 		return learnedBoard{Problem: "The project documents have not been synced yet."}
 	}
 	latest := items[0].Ref.Version
-	unchecked := false
+	unchecked, missing := false, false
 	// A reading whose time runs out while another compares shows what is kept.
 	select {
 	case p.learning.busy <- struct{}{}:
-		unchecked, err = p.compare(ctx, latest, items[0].GetSource().GetRevision())
+		unchecked, missing, err = p.compare(ctx, latest, items[0].GetSource().GetRevision())
 		<-p.learning.busy
 		if err != nil {
 			return unreadable
 		}
 	case <-ctx.Done():
 	}
-	if !unchecked {
-		return p.learning.board(latest)
+	upTo := latest
+	if unchecked {
+		upTo--
 	}
-	board := p.learning.board(latest - 1)
-	board.LeftOut = true
+	board := p.learning.board(upTo)
+	board.LeftOut = board.LeftOut || unchecked || missing
 	return board
 }
 
 // compare compares a few pairs of versions that are not compared yet, the latest
-// first. It reports whether the latest is not checked against main. Want of time
+// first. It reports whether the latest is not checked against main, and whether
+// a version could not be read, which the next page asks for again. Want of time
 // is no failure, because the next page reads on.
-func (p pages) compare(ctx context.Context, latest int32, revision string) (unchecked bool, failure error) {
+func (p pages) compare(ctx context.Context, latest int32, revision string) (unchecked, missing bool, failure error) {
 	cache := p.learning
 	late := func(err error) bool {
 		return ctx.Err() != nil || connect.CodeOf(err) == connect.CodeDeadlineExceeded
 	}
-	version, pairs := latest, 0
+	version, pairs, failed := latest, 0, 0
 	// The latest version may not be checked yet. That is asked before it is read,
 	// and asked again by the next page.
 	if _, compared := cache.lines[latest]; !compared {
 		checked, err := project.Reconciled(ctx, p.Tasks, revision, latest)
 		switch {
 		case err != nil && late(err):
-			return false, nil
+			return false, false, nil
 		case err != nil:
-			return false, err
+			return false, false, err
 		case !checked:
 			unchecked = true
 			version--
@@ -186,10 +207,20 @@ func (p pages) compare(ctx context.Context, latest int32, revision string) (unch
 		}
 		older, err := p.edition(ctx, version)
 		if err != nil {
-			if !late(err) {
-				return false, err
+			if late(err) {
+				break
 			}
-			break
+			// What is newer is compared once this one can be read and its check
+			// has ended.
+			newer = nil
+			if errors.Is(err, errPending) {
+				continue
+			}
+			missing = true
+			if failed++; failed == learnPairs {
+				break
+			}
+			continue
 		}
 		if older == nil {
 			cache.mu.Lock()
@@ -214,7 +245,7 @@ func (p pages) compare(ctx context.Context, latest int32, revision string) (unch
 		// The first version has nothing to be compared with.
 		cache.keep(newer.version, nil)
 	}
-	return unchecked, nil
+	return unchecked, missing, nil
 }
 
 func (c *learnedCache) keep(version int32, lines []learnedLine) {
@@ -223,12 +254,18 @@ func (c *learnedCache) keep(version int32, lines []learnedLine) {
 	c.lines[version] = lines
 }
 
-// board is what is kept of the versions up to the latest.
+// board is what is kept of the versions up to the latest. Lines that would read
+// the same are one, with the later day.
 func (c *learnedCache) board(latest int32) learnedBoard {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	type reading struct {
+		said, kind, heading string
+		further             int
+	}
 	var board learnedBoard
 	var lines []learnedLine
+	read := map[reading]bool{}
 	for version := latest; version > 0; version-- {
 		kept, compared := c.lines[version]
 		switch {
@@ -237,7 +274,13 @@ func (c *learnedCache) board(latest int32) learnedBoard {
 		case !compared:
 			board.Partial = true
 		default:
-			lines = append(lines, kept...)
+			for _, line := range kept {
+				as := reading{line.Said, line.Kind, line.Heading, line.Further}
+				if !read[as] {
+					read[as] = true
+					lines = append(lines, line)
+				}
+			}
 		}
 	}
 	board.Latest = byDay(lines[:min(len(lines), learnShown)])
@@ -247,8 +290,26 @@ func (c *learnedCache) board(latest int32) learnedBoard {
 	return board
 }
 
+// errPending says that the check of a version has not ended.
+var errPending = errors.New("the check of this version has not ended")
+
+// openChecks notes whether a task that is asked for has no outcome yet.
+type openChecks struct {
+	taskv1connect.TaskServiceClient
+	open bool
+}
+
+func (c *openChecks) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	got, err := c.TaskServiceClient.Get(ctx, r)
+	if err == nil && got.Msg.GetTask().GetOutcome() == nil {
+		c.open = true
+	}
+	return got, err
+}
+
 // edition reads a version. It returns nil without an error if the version was
-// not checked against main, or is in a form that this program does not know.
+// not checked against main, or is in a form that this program does not know,
+// and errPending if its check may still confirm it.
 func (p pages) edition(ctx context.Context, version int32) (*edition, error) {
 	got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
 	if err != nil {
@@ -256,9 +317,13 @@ func (p pages) edition(ctx context.Context, version int32) (*edition, error) {
 	}
 	read := got.Msg.GetVersion()
 	revision := read.GetSource().GetRevision()
-	checked, err := project.Reconciled(ctx, p.Tasks, revision, version)
+	checks := &openChecks{TaskServiceClient: p.Tasks}
+	checked, err := project.Reconciled(ctx, checks, revision, version)
 	if err != nil {
 		return nil, err
+	}
+	if !checked && checks.open {
+		return nil, errPending
 	}
 	documents := &structpb.Struct{}
 	if !checked || !unpacks(read.GetValue(), documents) {
@@ -303,6 +368,18 @@ func learnedFrom(older, newer *edition) []learnedLine {
 		}
 	}
 	slices.Sort(paths)
+	// The names that stay of what Denden did, in whichever document it stood.
+	named := map[string]bool{}
+	for path, text := range older.texts {
+		if learnedKind(path) != learnedDoing {
+			continue
+		}
+		for _, section := range sectionsOf(path, text) {
+			if section.anchor != "" {
+				named[section.anchor] = true
+			}
+		}
+	}
 	var lines []learnedLine
 	for _, path := range paths {
 		kind := learnedKind(path)
@@ -311,32 +388,349 @@ func learnedFrom(older, newer *edition) []learnedLine {
 			continue
 		}
 		changed := changedSections(before, after, kind == learnedDoing)
-		// A finding that is gone or moved is none, but such a rule is a change.
-		if kind == learnedFinding && len(changed) == 0 {
-			continue
-		}
-		var headings []string
-		for _, section := range changed {
-			if section.title != "" {
-				headings = append(headings, plain(section.title))
-			}
-		}
 		// What Denden does is only read from sections that are new.
-		if kind == learnedDoing && len(headings) == 0 {
+		if kind == learnedDoing {
+			changed = slices.DeleteFunc(changed, func(section documentSection) bool {
+				return section.title == "" || named[section.anchor]
+			})
+		}
+		// A finding that is gone or moved is none, but such a rule is a change.
+		if kind != learnedRule && len(changed) == 0 {
 			continue
 		}
 		line := learnedLine{
 			Key:  fmt.Sprintf("learned %d %s", newer.version, path),
 			Kind: kind, Heading: path, Day: newer.day, Commit: newer.commit,
-			Ref:  &knowledgev1.Ref{Item: project.Documents, Version: newer.version},
-			Text: newText(path, before, changed),
+			Ref: &knowledgev1.Ref{Item: project.Documents, Version: newer.version},
 		}
-		if len(headings) > 0 {
-			line.Heading, line.Others = headings[0], headings[1:]
+		if !line.tellSettings(path, older.texts[path], newer.texts[path]) {
+			line.tell(path, before, after, changed)
+			if line.Gone && line.Rest != nil {
+				line.Rest = &knowledgev1.Ref{Item: project.Documents, Version: older.version}
+			}
 		}
 		lines = append(lines, line)
 	}
 	return lines
+}
+
+// passage is what a paragraph, item, row or block of code says that the other
+// version does not, sentence by sentence, and the heading that it is below.
+type passage struct {
+	title     string
+	sentences []string
+}
+
+// tell says what is new in the changed sections of a document, or else what was
+// taken out of it.
+func (line *learnedLine) tell(path string, before, after, changed []documentSection) {
+	var headings []string
+	for _, section := range changed {
+		if section.title != "" {
+			headings = append(headings, plain(section.title))
+		}
+	}
+	said := passagesOf(path, changed, before)
+	if len(said) == 0 && line.Kind != learnedDoing {
+		said = passagesOf(path, before, after)
+		line.Gone = len(said) > 0
+	}
+	switch {
+	case len(said) == 0:
+		line.Said = "Only the order or layout changed"
+	case line.Gone:
+		line.Said = "Taken out: " + cutWords(said[0].sentences[0], headlineRunes)
+	default:
+		line.Said = cutWords(said[0].sentences[0], headlineRunes)
+	}
+	// The heading of what is told comes first. What stands before the first
+	// heading is in the document as a whole.
+	if len(said) > 0 && said[0].title != "" {
+		title := plain(said[0].title)
+		if at := slices.Index(headings, title); at >= 0 {
+			headings = slices.Delete(headings, at, at+1)
+		}
+		headings = slices.Insert(headings, 0, title)
+	}
+	if len(headings) > 0 && (len(said) == 0 || said[0].title != "") {
+		line.Heading, headings = headings[0], headings[1:]
+	}
+	line.Others, line.Further = headings, len(headings)
+	text, cut := shownText(said)
+	line.Text = text
+	if cut {
+		line.Rest = line.Ref
+	}
+}
+
+// passagesOf returns what the sections say that the other version does not. If
+// that is no text, it is their headings that the other version does not have.
+func passagesOf(path string, sections, other []documentSection) []passage {
+	known, titles := map[string]bool{}, map[string]bool{}
+	for _, section := range other {
+		titles[section.title] = true
+		for _, text := range textsOf(path, section) {
+			for _, sentence := range sentencesOf(path, text) {
+				known[sentence] = true
+			}
+		}
+	}
+	var said []passage
+	for _, section := range sections {
+		for _, text := range textsOf(path, section) {
+			fresh := slices.DeleteFunc(sentencesOf(path, text), func(sentence string) bool { return known[sentence] })
+			if len(fresh) > 0 {
+				said = append(said, passage{section.title, fresh})
+			}
+		}
+	}
+	if len(said) > 0 {
+		return said
+	}
+	for _, section := range sections {
+		if section.title != "" && !titles[section.title] {
+			said = append(said, passage{section.title, []string{strings.ReplaceAll(plain(section.title), "`", "")}})
+		}
+	}
+	return said
+}
+
+// sentenceEnd is where a sentence may end.
+var sentenceEnd = regexp.MustCompile(`[.!?]["'”’)\]]*\s+`)
+
+// sentencesOf cuts a text of Markdown into its sentences. A line of another
+// document is one as it is. No sentence ends before a small letter, as in
+// "e.g. this".
+func sentencesOf(path, text string) []string {
+	if !strings.HasSuffix(path, ".md") {
+		return []string{text}
+	}
+	text = strings.Join(strings.Fields(strings.ReplaceAll(text, "`", "")), " ")
+	var sentences []string
+	start := 0
+	for _, end := range sentenceEnd.FindAllStringIndex(text, -1) {
+		if next, _ := utf8.DecodeRuneInString(text[end[1]:]); unicode.IsLower(next) {
+			continue
+		}
+		sentences = append(sentences, strings.TrimSpace(text[start:end[1]]))
+		start = end[1]
+	}
+	if rest := text[start:]; rest != "" {
+		sentences = append(sentences, rest)
+	}
+	return sentences
+}
+
+// cutWords cuts a text that is longer than the limit, at a word if it has one.
+func cutWords(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	start := string(runes[:limit])
+	if at := strings.LastIndex(start, " "); at > 0 && runes[limit] != ' ' {
+		start = start[:at]
+	}
+	return strings.TrimSpace(start) + "…"
+}
+
+// shownText is the start of the passages, up to the end of a sentence, and
+// whether something is left out. Only a first sentence that is too long on its
+// own is cut, at a word.
+func shownText(said []passage) (text []string, cut bool) {
+	room := learnRunes
+	for _, one := range said {
+		var fits []string
+		for _, sentence := range one.sentences {
+			size := utf8.RuneCountInString(sentence)
+			if size > room {
+				if room == learnRunes {
+					fits = append(fits, cutWords(sentence, room))
+				}
+				cut = true
+				break
+			}
+			room -= size
+			fits = append(fits, sentence)
+		}
+		if len(fits) > 0 {
+			text = append(text, strings.Join(fits, " "))
+		}
+		if cut {
+			break
+		}
+	}
+	return text, cut
+}
+
+// tellSettings says which settings changed. It reports false for another
+// document, and for one that is no object of JSON in either version.
+func (line *learnedLine) tellSettings(path, before, after string) bool {
+	if path != learnedSettings {
+		return false
+	}
+	old, readOld := settingsOf(before)
+	current, readCurrent := settingsOf(after)
+	if !readOld || !readCurrent {
+		return false
+	}
+	changes := settingChanges("", old, current)
+	if len(changes) == 0 {
+		line.Said = "Only the order or layout changed"
+		return true
+	}
+	var said []passage
+	hidden := false
+	for _, change := range changes {
+		said = append(said, passage{sentences: []string{change.said}})
+		hidden = hidden || change.hidden
+	}
+	line.Said, line.Further = cutWords(changes[0].said, headlineRunes), len(changes)-1
+	text, cut := shownText(said)
+	line.Text = text
+	if cut || hidden {
+		line.Rest = line.Ref
+	}
+	return true
+}
+
+// settingsOf reads the settings of a version. One without the file has none.
+func settingsOf(text string) (map[string]any, bool) {
+	read := map[string]any{}
+	if text == "" {
+		return read, true
+	}
+	decoder := json.NewDecoder(strings.NewReader(text))
+	decoder.UseNumber()
+	return read, json.Valid([]byte(text)) && decoder.Decode(&read) == nil
+}
+
+// noSetting stands for a setting that a version does not have.
+type noSetting struct{}
+
+// learnedSetting is what is said of one setting, and whether a value of it is
+// too long to be said.
+type learnedSetting struct {
+	said   string
+	hidden bool
+}
+
+func settingOf(group map[string]any, key string) any {
+	if value, ok := group[key]; ok {
+		return value
+	}
+	return noSetting{}
+}
+
+// settingChanges tells what differs between two values of a setting. A group is
+// told setting by setting, and a list by what was added and taken out.
+func settingChanges(name string, before, after any) []learnedSetting {
+	_, added := before.(noSetting)
+	_, gone := after.(noSetting)
+	old, wasGroup := before.(map[string]any)
+	current, isGroup := after.(map[string]any)
+	if (wasGroup && (isGroup || gone) || isGroup && added) && len(old)+len(current) > 0 {
+		keys := slices.AppendSeq(slices.Collect(maps.Keys(old)), maps.Keys(current))
+		slices.Sort(keys)
+		var changes []learnedSetting
+		for _, key := range slices.Compact(keys) {
+			below := key
+			if name != "" {
+				below = name + ", " + key
+			}
+			changes = append(changes, settingChanges(below, settingOf(old, key), settingOf(current, key))...)
+		}
+		return changes
+	}
+	oldList, wasList := before.([]any)
+	list, isList := after.([]any)
+	if (wasList && (isList || gone) || isList && added) && len(oldList)+len(list) > 0 {
+		return listChanges(name, oldList, list)
+	}
+	if !added && !gone && written(before) == written(after) {
+		return nil
+	}
+	from, hiddenFrom := settingValue(before)
+	to, hiddenTo := settingValue(after)
+	switch {
+	case added:
+		return []learnedSetting{{name + ": new, " + to, hiddenTo}}
+	case gone:
+		return []learnedSetting{{name + ": gone, was " + from, hiddenFrom}}
+	}
+	return []learnedSetting{{name + ": from " + from + " to " + to, hiddenFrom || hiddenTo}}
+}
+
+// listChanges tells what was added to a list and taken out of it. Where as many
+// groups were added as taken out, they are taken for changed ones, and told
+// setting by setting, with their place in the list.
+func listChanges(name string, before, after []any) []learnedSetting {
+	added, taken := without(after, before), without(before, after)
+	notGroup := func(value any) bool {
+		_, group := value.(map[string]any)
+		return !group
+	}
+	if len(added) == len(taken) && !slices.ContainsFunc(added, notGroup) && !slices.ContainsFunc(taken, notGroup) {
+		var changes []learnedSetting
+		for i, value := range added {
+			place := 1 + slices.IndexFunc(after, func(other any) bool { return written(other) == written(value) })
+			changes = append(changes, settingChanges(fmt.Sprintf("%s, %d", name, place), taken[i], value)...)
+		}
+		return changes
+	}
+	var parts []string
+	hidden := false
+	for _, side := range []struct {
+		verb   string
+		values []any
+	}{{"added ", added}, {"taken out ", taken}} {
+		var said []string
+		for _, value := range side.values {
+			one, long := settingValue(value)
+			said = append(said, one)
+			hidden = hidden || long
+		}
+		if len(said) > 0 {
+			parts = append(parts, side.verb+strings.Join(said, ", "))
+		}
+	}
+	return []learnedSetting{{name + ": " + strings.Join(parts, "; "), hidden}}
+}
+
+// without returns the values that the other list does not have, as often as it
+// does not have them.
+func without(values, other []any) []any {
+	had := map[string]int{}
+	for _, value := range other {
+		had[written(value)]++
+	}
+	var rest []any
+	for _, value := range values {
+		if as := written(value); had[as] > 0 {
+			had[as]--
+		} else {
+			rest = append(rest, value)
+		}
+	}
+	return rest
+}
+
+// written is a value as JSON, which was read as it.
+func written(value any) string {
+	encoded, _ := json.Marshal(value)
+	return string(encoded)
+}
+
+// settingValue is a value as it is shown, or words for one that is too long.
+func settingValue(value any) (string, bool) {
+	said, isText := value.(string)
+	if !isText || said == "" {
+		said = written(value)
+	}
+	if utf8.RuneCountInString(said) > valueRunes {
+		return "a value too long to show", true
+	}
+	return said, false
 }
 
 // documentSection is a heading of a document with the lines below it, up to the
@@ -435,31 +829,4 @@ func textsOf(path string, section documentSection) []string {
 		texts = append(texts, entry.Text)
 	}
 	return texts
-}
-
-// newText is the start of what the changed sections say and the document did
-// not say before.
-func newText(path string, before, changed []documentSection) []string {
-	old := map[string]bool{}
-	for _, section := range before {
-		for _, text := range textsOf(path, section) {
-			old[text] = true
-		}
-	}
-	var said []string
-	room := learnRunes
-	for _, section := range changed {
-		for _, text := range textsOf(path, section) {
-			if old[text] || room <= 0 {
-				continue
-			}
-			runes := []rune(text)
-			if len(runes) > room {
-				text = string(runes[:room]) + "…"
-			}
-			room -= len(runes)
-			said = append(said, text)
-		}
-	}
-	return said
 }
