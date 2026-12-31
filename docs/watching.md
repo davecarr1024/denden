@@ -662,10 +662,13 @@ reading is too old to choose by. A window that has reached the percent where Den
   without a development session, **hatched** where the record does not know, and **outlined**
   where a session did it, or a person did a step that the row asks of Denden. *Worded* means
   that a person or Denden worded the request, and no session did; *Written*, that Denden wrote
-  every commit; *Landed*, that Denden landed it. Each is judged by itself. Each row is headed by
-  its share of the last 7 days and the number of changes behind it. Who reviewed a change is not
-  in the record. A screen reader is told each bar's day, row and three numbers. The server draws
-  it, and it needs no script.
+  every commit; *Landed*, that Denden landed it. Each is judged by itself. A recorded landing by
+  an actor not known is outlined under *Landed*, because Denden lands only with a task of its own,
+  which the record would have found. A change for which the record names no request, with at least
+  one commit and every one by a development agent, is outlined under *Worded*, because a session
+  made it of its own accord. Each row is headed by its share of the last 7 days and the number of
+  changes behind it. Who reviewed a change is not in the record. A screen reader is told each
+  bar's day, row and three numbers. The server draws it, and it needs no script.
 
 - **The measure** is strict. A landed change needed no development agent only if the record
   shows that Denden wrote every commit and landed it, and that a person worded the request.
