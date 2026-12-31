@@ -1648,7 +1648,18 @@ directory. It then has tools to read, search, and write there, in its restricted
 mode, and none that runs a program or reaches the network. [Writing](developing.md)
 uses this. The container tests have the real program, in the version that the image pins,
 obey a scripted model that tries to read, search, and write outside its directory, also
-through a link, and to run a command. Each is refused. What the program prints is limited, and what it says went wrong is cut short and
+through a link, and to run a command. Each is refused.
+
+An editor is also told which files it may not change: those of the head that
+[writing](developing.md) would refuse for this request, and the test harness. The
+program then refuses to edit or write them while the model still works, which can
+choose another way. A path with a character that means something in such a rule
+is left out, and so are the last rules if all do not fit into one argument. A new
+file in a guarded folder is not in the list. So this only warns early, and the
+check of the patch decides, as before. That version of the program was tried with
+this against a made-up model, and the container tests do not try it.
+
+What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
 
 **Codex** runs under the operator's ChatGPT plan and only answers questions. Its
