@@ -140,6 +140,9 @@ func TestServeShowsItsTasksAndRefusesOtherNames(t *testing.T) {
 	if status, body := servertest.Get(t, server.URL+"/overview"); status != http.StatusOK || !strings.Contains(body, "waits for you") {
 		t.Errorf("the overview = %d %s, want the question", status, body)
 	}
+	if _, body := servertest.Get(t, server.URL+"/overview"); !strings.Contains(body, "1 request waits for you") {
+		t.Errorf("the overview = %s, want what holds work back", body)
+	}
 }
 
 // An upgrade is tried on a copy that has Den's data and secret.

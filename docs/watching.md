@@ -53,7 +53,8 @@ not know which commit it was built from shows no box.
 there. It stays at `/world` too, so that links and bookmarks go on working. Either address may
 name a task, as in `/world?id=…`.
 
-- **The overview,** at `/overview` and under its tab, starts with counts, of which those of tasks and money are about the
+- **The overview,** at `/overview` and under its tab, first says [what holds work back
+  now](#what-holds-work-back). Then come counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
   that ended last. The knowledge items and the stored views are counted apart, each within
@@ -298,6 +299,45 @@ name a task, as in `/world?id=…`.
   light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
+
+<a name="what-holds-work-back"></a>
+## What Holds Work Back
+
+The first section of the overview says in one sentence what holds work back now, and since
+when. It says the first of these that is true:
+
+1. Denden is stopped, since when, with a link to `/stop`.
+2. No request is open. It says when the last one ended, with a link to it on the map.
+3. Something waits, though other work may run: the cause that holds the most open requests,
+   and how long the longest has waited. The other causes follow, one quieter line each. Of two
+   that hold as many, the one that has waited longest comes first.
+4. Nothing waits, and it says how many requests are at work. If none is, and none has a wait
+   with a cause, such as one that has only just become ready, it says that instead.
+
+Each cause links to at most five of its requests on the map, and counts the others. Times are
+in whole minutes.
+
+An open request waits if no task of it runs, by a lease that has not ended, and a wait in its
+[story](#how-it-went) still goes on. Of several such waits, the one that began first counts.
+`internal/pace` decides the cause from the wait and the contract of the task that waits:
+
+| Cause | The wait |
+| --- | --- |
+| you | for a person |
+| a plan's limit, or money | for a budget, with when it can go on if the task knows |
+| a free writer | for a worker, to write or repair a change |
+| a free reviewer | for a worker, by a model that reviews or judges a change |
+| another free worker | any other for a worker |
+| GitHub's check | for something outside, by the check of a change |
+| the landing | for something outside, to assess or land a change |
+| something outside | any other for something outside |
+
+A wait for other tasks of the request is no cause, because those have their own. Nor is a
+wait for a worker of less than a minute, since workers look for work every few seconds.
+
+If whether Denden is stopped, a history, or the last ended request cannot be read within a
+second, the section says only that this is not known now. While Den is updating it is left
+out, because the line above the page says that.
 
 <a name="how-it-went"></a>
 ## How It Went
