@@ -4,6 +4,7 @@ package pages_test
 
 import (
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -256,9 +257,17 @@ func TestTheCornerIsALinkWhereThePageCannotAsk(t *testing.T) {
 	}
 }
 
+// wholeAsking is JavaScript for whether the panel of the control is in the window.
+const wholeAsking = `(() => { const b = document.getElementById("den-stop").getBoundingClientRect();
+	return b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight })()`
+
 func TestTheCornerCoversNothingOnTheMap(t *testing.T) {
 	builtFrom(t)
-	for name, hand := range hands {
+	screens := maps.Clone(hands)
+	sideways := hands["phone"]
+	sideways.screen = func(tab *browser.Tab) { tab.Phone(844, 390) }
+	screens["sideways"] = sideways
+	for name, hand := range screens {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t, time.Hour)
 			twoRequests(s)
@@ -269,17 +278,27 @@ func TestTheCornerCoversNothingOnTheMap(t *testing.T) {
 			w.Wait(`document.querySelectorAll(".point.placed").length === 3 && ` + rested + " && " +
 				cornerSays("Working") + " && " + large + " && " + reached(control) + " && " + apart(".key summary"))
 			press := func(selector string) { hand.choose(w.Tab, w.Middle(selector)) }
+			// The control asks whether to stop, and leaves all else as it was.
+			asks := func(still, after string) {
+				w.Wait(large + " && " + reached(control) + " && " + still)
+				press(control)
+				w.Wait(stopAsked + " && " + wholeAsking + " && " + reached(keepWorking) + " && " + reached(stopButton))
+				press(keepWorking)
+				w.Wait(after + " && " + still)
+			}
+			asks("true", stopShut)
+			const stillAsked = `!document.querySelector("#den-stop:popover-open") && !!history.state?.panel`
 
 			// The map is still moved.
 			at := w.Middle(".viewport")
-			if name == "phone" {
+			if name != "desk" {
 				w.Pinch(at, 80, 200)
 			} else {
 				w.Wheel(at, -100)
 			}
 			w.Wait(closerMap + " && " + reached(".everything a") + " && " + apart(".everything a"))
 			before := browser.Eval[string](w.Tab, placed)
-			if name == "phone" {
+			if name != "desk" {
 				w.Swipe(at, at.By(60, 60))
 			} else {
 				w.Drag(at.X, at.Y, at.X+60, at.Y+60)
@@ -292,6 +311,7 @@ func TestTheCornerCoversNothingOnTheMap(t *testing.T) {
 			press(".key summary")
 			w.Wait(`(() => { const k = document.querySelector(".key"), b = k.getBoundingClientRect();
 				return k.open && [b.left + 12, b.right - 12].every((x) => k.contains(document.elementFromPoint(x, b.bottom - 12))) })()`)
+			asks(legendOpen+" && "+apart(".key")+" && "+reached(".key summary"), stillAsked)
 			press(".key summary")
 			w.Wait(`!document.querySelector(".key").open && !history.state?.panel`)
 
@@ -305,15 +325,41 @@ func TestTheCornerCoversNothingOnTheMap(t *testing.T) {
 			press(`[data-task="plan/part"] .shape`)
 			w.inspects("plan/part")
 			w.Wait(`document.querySelector("body > aside").getAnimations().length === 0`)
-			w.Wait(reached(`body > aside [data-panel="close"]`))
+			const closes = `body > aside [data-panel="close"]`
+			open := inspectorShown + ` && document.querySelector("#inspect h3")?.textContent === "plan/part" && ` +
+				apart("body > aside") + " && " + apart(closes) + " && " + reached(closes)
+			// Above a sheet, it stays at the right.
 			if name == "phone" {
-				w.Wait(`(() => { const b = document.querySelector('` + control + `').getBoundingClientRect();
-					return document.querySelector("body > aside").contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)) })()`)
-			} else {
-				w.Wait(apart("body > aside") + " && " + reached(control))
+				asks(open+` && innerWidth - document.querySelector('`+control+`').getBoundingClientRect().right < 24`, stillAsked)
+				w.Phone(844, 390)
 			}
+			asks(open, stillAsked)
 		})
 	}
+}
+
+func TestALongLegendEndsAboveTheCornerAndScrolls(t *testing.T) {
+	builtFrom(t)
+	s := newSite(t, time.Hour)
+	twoRequests(s)
+	d := &stopStandIn{}
+	w := watch(t, d.before(s)+"/overview")
+	// A narrow window that is too low for the whole legend.
+	w.Phone(568, 320)
+	load(w.Tab, `location.assign("/world")`)
+	w.Wait(`document.querySelectorAll(".point.placed").length === 3 && ` + rested + " && " + cornerSays("Working"))
+	w.Tap(w.Middle(".key summary"))
+	w.Wait(legendOpen + ` && (() => { const l = document.querySelector(".legend"); return l.scrollHeight > l.clientHeight &&
+		l.getBoundingClientRect().bottom <= document.querySelector('` + control + `').getBoundingClientRect().top })() && ` +
+		apart(".key") + " && " + reached(".key summary") + " && " + reached(control))
+	// The list may coast on after the finger has left, and a tap then only stops it.
+	browser.Eval[bool](w.Tab, `(document.querySelector(".legend").addEventListener("scrollend",
+		() => window.scrolledLegend = true, { once: true }), true)`)
+	at := w.Middle(".legend")
+	w.Swipe(at, at.By(0, -40))
+	w.Wait(`window.scrolledLegend && document.querySelector(".legend").scrollTop > 0`)
+	w.Tap(w.Middle(".key summary"))
+	w.Wait(`!` + legendOpen + ` && !history.state?.panel`)
 }
 
 func TestTheLastLineOfAPageScrollsClearOfTheCorner(t *testing.T) {
