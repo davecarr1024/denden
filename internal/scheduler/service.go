@@ -312,6 +312,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		WHERE state=$1 AND NOT human AND (SELECT stopped FROM stop) IS NOT TRUE AND CASE WHEN routed AND plan_wait IS NOT NULL
             THEN coalesce((plan_wait ->> quota)::timestamptz <= clock_timestamp(), true)
             ELSE coalesce(not_before <= clock_timestamp(), true) END
+			AND NOT EXISTS (SELECT FROM request_holds h WHERE h.root = tasks.root AND h.lifted_at IS NULL)
 		ORDER BY (number > $6), position, number`,
 		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas, ordinary, numbers)
 	type candidate struct {
