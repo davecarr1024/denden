@@ -97,13 +97,13 @@
     <h3>{{text .Id}}</h3>
     <p>{{text .Name}}</p>
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
-    <p>{{template "why" .Sign}}</p>
+    <p>{{template "why" .Unnamed}}</p>
     {{with .Asked}}<p class="asked">The request asked: {{text .}}</p>{{end}}
     <p>{{text .Contract}} · v{{.ContractVersion}}</p>
     <p>{{with .Cost}}Cost: {{.}}{{else}}May not spend money.{{end}}</p>
     {{if eq .Sign.Look "asks"}}<a class="answer" href="{{.ForYou}}">Read the question →</a>{{end}}
     <h4>Attempts</h4>
-    {{range .Attempts}}<p>#{{.Number}} · {{text .Worker}} · {{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
+    {{range .Attempts}}<p>#{{.Number}} · {{if $.Human}}{{text .Worker}} · {{end}}{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
     <a class="details" href="{{link .Id}}">Task history and result →</a>
   </template>
   {{template "recorded" .}}

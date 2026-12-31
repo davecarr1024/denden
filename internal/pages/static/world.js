@@ -546,6 +546,22 @@ function route({from, to, kind, paths, head}) {
   head?.setAttribute("transform", `translate(${end.x} ${end.y}) rotate(${angle})`);
 }
 
+// How much lower the tasks of a request with a long name stand than where they
+// were put, to leave room for three lines of it and what is below them. They
+// stay within the outline, which does not change, and so does every other place.
+function lowering({clusters, fit}, {round, rx, ry}, root) {
+  const spots = [...clusters.get(root).values()];
+  const above = ry + Math.min(...spots.map(spot => spot.y - spot.height / 2));
+  const wanted = fit < 1 ? 46 / fit : 68;
+  // The most by which the lowest corners can go down.
+  const most = Math.min(...spots.map(spot => {
+    const side = Math.abs(spot.x) + spot.width / 2;
+    const edge = round ? Math.sqrt(Math.max(0, (.96 * rx) ** 2 - side ** 2)) : ry - 8;
+    return edge - spot.y - spot.height / 2;
+  }));
+  return Math.max(0, Math.min(most, wanted - above));
+}
+
 // Places all that is drawn in the room that there is.
 function place() {
   const {canvas, viewport, regions, links} = scene;
@@ -570,10 +586,11 @@ function place() {
     const centre = plan.centres.get(root);
     const made = plan.radii.get(root);
     const {rx, ry} = made;
+    const low = region.classList.contains("long") ? lowering(plan, made, root) : 0;
     for (const point of own) {
       const spot = plan.clusters.get(root).get(point.task);
       Object.assign(point, {radius: spot.shape / 2, x: Math.round(centre.x + spot.x),
-        y: Math.round(centre.y + spot.y - spot.height / 2 + spot.ring + spot.shape / 2)});
+        y: Math.round(centre.y + spot.y + low - spot.height / 2 + spot.ring + spot.shape / 2)});
       // On a smaller map a question keeps its size, and so must not reach past a side.
       if (plan.fit < 1 && point.look === "asks") {
         const half = Math.ceil(22 / plan.fit);
@@ -588,7 +605,7 @@ function place() {
     path.dataset.of = root;
     outlines.append(path);
     // One ended task may say the name already, where it is named.
-    const called = region.querySelector("h2 a").firstChild.textContent;
+    const called = fullName(region.querySelector("h2 a"));
     region.classList.toggle("alone", ended && own.length === 1 && own[0].title === called &&
       !own[0].node.classList.contains("nameless"));
     region.classList.add("placed");
@@ -606,29 +623,168 @@ function place() {
   apply();
 }
 
-// Puts the name of each request at its top, and within the map. On a map that is
-// drawn smaller, one is left out if it has no room for a few letters.
+// The name of a request as the server wrote it. What is shown of it is broken
+// into lines, and may be cut.
+const fullName = link => link.dataset.name ??= link.firstChild.textContent;
+
+// What the name of a request must not lie over: its shapes and the names of its
+// tasks, on the map. It comes from the layout, so that what is still moving
+// counts where it goes.
+function covered({region, own}) {
+  const boxes = [];
+  const add = (left, top, width, height) => boxes.push({left, top, right: left + width, bottom: top + height});
+  for (const point of own) {
+    const asks = point.look === "asks";
+    // A question has a ring, and keeps its size on a smaller map.
+    const ring = asks ? 6 : 0;
+    // Any other shape leaves the edges of its square free.
+    const half = asks ? Math.max(point.radius + ring, view.scale < 1 ? 22 / view.scale : 0) : point.radius - 2;
+    add(point.x - half, point.y - half, 2 * half, 2 * half);
+    const {node} = point;
+    for (const words of node.querySelectorAll("strong, .sign")) {
+      if (words.offsetWidth <= 1) continue; // Not seen.
+      add(point.x - node.offsetWidth / 2 + words.offsetLeft, point.y - point.radius - ring + words.offsetTop,
+        words.offsetWidth, words.offsetHeight);
+    }
+  }
+  for (const hex of region.querySelectorAll(".hex")) {
+    add(parseFloat(hex.style.left) - hex.offsetWidth / 2, parseFloat(hex.style.top) - hex.offsetHeight / 2,
+      hex.offsetWidth, hex.offsetHeight);
+  }
+  return boxes;
+}
+
+// Breaks words into at most three lines, the first of which starts at top. Each
+// takes the words for which there is room at its height, and below them stand
+// the other lines, such as the counts. It returns nothing if not all of it has
+// room there.
+function wrap(words, top, {width, height, below}, room) {
+  const lines = [];
+  let at = 0;
+  while (at < words.length) {
+    if (lines.length === 3) return undefined;
+    const y = top + lines.length * height;
+    let line = "";
+    while (at < words.length) {
+      const next = line ? line + " " + words[at] : words[at];
+      if (!room(width(next), y, height)) break;
+      line = next;
+      at++;
+    }
+    if (!line) return undefined;
+    lines.push(line);
+  }
+  let y = top + lines.length * height;
+  for (const other of below) {
+    if (!room(other.width, y, other.height)) return undefined;
+    y += other.height;
+  }
+  return lines;
+}
+
+// The words of a name that is cut after so many of them.
+const cutAfter = (words, count) => [...words.slice(0, count - 1), words[count - 1].replace(/[,;:.!?…–—-]+$/, "") + "…"];
+const phraseEnds = (words, count) => /[,;:.!?]$/.test(words[count - 1]) || /^[–—(-]/.test(words[count] ?? "");
+
+// Where the name of a request stands, as high as it fits, and in which lines.
+// What is clear of shapes and names comes first, also if it has to be cut; only
+// a cell without such a place has its name over one. A name is cut after a whole
+// word, best where a phrase ends.
+function fit(words, block, top, bottom, clear, within) {
+  const highest = (some, room) => {
+    for (let y = top; y + block.height <= bottom; y += 3) {
+      const lines = wrap(some, y, block, room);
+      if (lines) return {y, lines};
+    }
+    return undefined;
+  };
+  const cut = room => {
+    let longest;
+    for (let count = words.length - 1; count > 0; count--) {
+      const found = highest(cutAfter(words, count), room);
+      if (!found) continue;
+      longest ??= {...found, count, cut: true};
+      // A phrase is preferred only while it says at least half as much.
+      if (count < longest.count / 2) break;
+      if (phraseEnds(words, count)) return {...found, cut: true};
+    }
+    return longest;
+  };
+  return highest(words, clear) ?? cut(clear) ?? highest(words, within) ?? cut(within);
+}
+
+let labelled; // What the names were last placed for.
+
+// Puts the name of each request within its outline, as high as it fits. On a map
+// that is drawn smaller, one is left out if it has no room for a word.
 function label() {
-  // All names are written before any is measured, and so the page is laid out
+  // A map that is only moved keeps its names, and the search for their lines is
+  // not made anew.
+  const now = [scene, arranged, view.scale, closer(), view.near ?? view.root];
+  if (labelled?.every((was, i) => was === now[i])) return;
+  labelled = now;
+  // All names are reset before any is measured, and so the page is laid out
   // once for each step, not once for each name.
-  const names = scene.regions.map(({region, root}) => {
+  const names = scene.regions.map(one => {
+    const {region, root} = one;
     const name = region.querySelector("h2");
+    const link = name.querySelector("a");
     const {rx, ry} = arranged.radii.get(root);
     name.classList.remove("unnamed");
     name.style.maxWidth = 2 * rx - 8 + "px";
-    return {name, rx, ry, centre: arranged.centres.get(root)};
+    link.firstChild.textContent = fullName(link);
+    link.removeAttribute("title");
+    link.removeAttribute("aria-label");
+    return {one, name, link, rx, ry, centre: arranged.centres.get(root),
+      path: scene.canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`)};
   });
-  const halves = names.map(({name}) => name.offsetWidth / 2);
-  names.forEach(({name, ry, centre}, i) => {
-    name.style.left = Math.max(halves[i], Math.min(arranged.across - halves[i], centre.x)) + "px";
-    name.style.top = centre.y - ry + 3 + "px";
+  const measured = names.map(made => {
+    const style = getComputedStyle(made.link);
+    const others = [...made.name.querySelectorAll(".counts, .left-out, .more")]
+      .filter(other => other.offsetWidth > 1)
+      .map(other => ({width: other.offsetWidth, height: other.offsetHeight}));
+    return {...made, others, column: getComputedStyle(made.name).flexDirection === "column",
+      font: `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`,
+      size: parseFloat(style.fontSize), boxes: covered(made.one)};
   });
+  const pen = document.createElement("canvas").getContext("2d");
+  for (const {name, link, rx, ry, centre, path, others, column, font, size, boxes} of measured) {
+    const top = centre.y - ry + 3;
+    name.style.left = centre.x + "px";
+    name.style.top = top + "px";
+    // A name that only repeats that of the one task is not seen.
+    if (name.parentElement.classList.contains("alone") && view.scale >= 1) continue;
+    pen.font = font;
+    // Beside a short name stand the counts, on its line.
+    const beside = column ? 0 : others.reduce((sum, other) => sum + other.width + .4 * size, 0);
+    const height = Math.max(1.2 * size, ...column ? [] : others.map(other => other.height));
+    const block = {width: text => pen.measureText(text).width + beside + 2, height, below: column ? others : []};
+    const within = (wide, y, high) => wide <= 2 * rx - 8 && [-wide / 2, wide / 2].every(side =>
+      [y, y + high].every(edge => path.isPointInFill(new DOMPoint(centre.x + side, edge))));
+    const clear = (wide, y, high) => within(wide, y, high) && boxes.every(box =>
+      centre.x + wide / 2 <= box.left || centre.x - wide / 2 >= box.right || y + high <= box.top || y >= box.bottom);
+    const full = fullName(link).trim();
+    const found = fit(full.split(/\s+/), block, top, centre.y + ry, clear, within);
+    if (!found) {
+      name.classList.toggle("unnamed", view.scale < 1);
+      continue;
+    }
+    name.style.top = found.y + "px";
+    const shown = found.lines.join("\n");
+    if (shown !== full) link.firstChild.textContent = shown;
+    if (found.cut) {
+      // A mouse that rests on it and a screen reader still get all of it.
+      const twin = link.querySelector(".sr")?.textContent;
+      link.title = full;
+      link.setAttribute("aria-label", twin ? full + " " + twin : full);
+    }
+  }
   if (view.scale >= 1) return;
   const boxes = names.map(({name}) => name.getBoundingClientRect());
   const taken = [];
   names.forEach(({name, rx}, i) => {
     const box = boxes[i];
-    const out = (2 * rx - 8) * view.scale < 30 || taken.some(other =>
+    const out = name.classList.contains("unnamed") || (2 * rx - 8) * view.scale < 30 || taken.some(other =>
       box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
     name.classList.toggle("unnamed", out);
     if (!out) taken.push(box);
@@ -730,8 +886,9 @@ function zoom(factor, atX, atY, byX = 0, byY = 0) {
   look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY);
 }
 
-// Goes to a request, so that it fills the map.
-function visit(root) {
+// Goes to a request, so that it fills the map. What was tapped there, if
+// anything, is then seen beside the inspector.
+function visit(root, tapped) {
   if (!arranged) return;
   settle();
   const {canvas, viewport} = scene;
@@ -745,6 +902,7 @@ function visit(root) {
   if (whole.scale < 1 || scale >= 1.01) {
     look(scale, viewport.scrollLeft + seen.width / 2 - centre.x * scale,
       viewport.scrollTop + seen.height / 2 - centre.y * scale, root);
+    if (tapped) reveal(tapped);
     glide(from);
     return;
   }
@@ -758,13 +916,18 @@ function visit(root) {
   glide(`translate(0px, ${viewport.scrollTop - before}px) ${from === "none" ? "" : from}`);
 }
 
-// Moves the map, smoothly, as far as it takes for a shape to be seen beside the
-// inspector.
+// Moves the map, smoothly, as far as it takes for a shape, and the name below
+// it, to be seen beside the inspector.
 function reveal(shape) {
   if (!inspected()) return;
   settle();
   const aside = inspector();
-  const box = (shape.querySelector(".shape") ?? shape).getBoundingClientRect();
+  const parts = [shape.querySelector(".shape") ?? shape, shape.querySelector("strong")]
+    .map(part => part?.getBoundingClientRect()).filter(part => part && part.width > 1);
+  if (!parts.length) return;
+  const least = side => Math.min(...parts.map(part => part[side]));
+  const most = side => Math.max(...parts.map(part => part[side]));
+  const box = new DOMRect(least("left"), least("top"), most("right") - least("left"), most("bottom") - least("top"));
   // A shape that is still on its way is measured where it goes, not where it is.
   const moving = shape.closest(".point, .hex");
   const [offX = 0, offY = 0] = moving ? getComputedStyle(moving).translate.split(" ").map(part => parseFloat(part) || 0) : [];
@@ -1375,14 +1538,18 @@ document.addEventListener("click", event => {
   event.stopPropagation();
 }, true);
 // On a map that is drawn smaller, a tap or click on a shape goes to its request
-// first. A question still leads to For you, and the keyboard still selects.
+// and opens the inspector for it. A question still leads to For you, and the
+// keyboard only selects.
 document.addEventListener("click", event => {
   if (!scene || view.scale >= 1 || !event.detail || event.defaultPrevented) return;
   const shape = event.target.closest?.(".region .point:not(.asks), .region .hex");
   if (!shape) return;
   event.preventDefault();
   event.stopPropagation();
-  visit(shape.closest(".region").dataset.root);
+  // The link of the shape selects it, as it does on any other map.
+  const link = shape.matches(".hex") ? shape : shape.querySelector("a");
+  link.onclick(event);
+  visit(shape.closest(".region").dataset.root, link);
 }, true);
 // The browser neither scrolls, loads anew nor magnifies under a finger on the map.
 document.addEventListener("touchmove", event => {
