@@ -16,11 +16,13 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
@@ -45,7 +47,7 @@ var embedded embed.FS
 
 var templates = template.Must(template.Must(template.New("").Funcs(template.FuncMap{
 	"text": show.Visible, "link": link, "decisionlink": decisionLink, "gauge": gauge, "target": target, "itemlink": itemLink, "short": show.ShortName, "tabs": func() []show.Tab { return show.Tabs }, "clock": clock, "state": show.StateName, "attempt": attemptName, "took": took,
-	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key,
+	"commit": show.Commit, "models": show.Models, "tokens": show.Tokens, "owner": task.Owner, "key": key, "characters": utf8.RuneCountInString,
 }).Parse(propose.BoxTemplate+show.TabsTemplate+show.HeaderTemplate)).ParseFS(source, "*.html"))
 
 // API is what the pages read.
@@ -482,10 +484,12 @@ func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) requ
 
 type taskPage struct {
 	request
-	Shown  *node
-	Cost   string
-	Input  string
-	Value  string
+	Shown *node
+	Cost  string
+	Input string
+	Value string
+	// Pull is the pull request that the result names, if it may be a link.
+	Pull   *changev1.PullRequest
 	Answer string
 	// Paged says that the question has a page on which it can be answered too.
 	Paged  bool
@@ -515,7 +519,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 	content := taskPage{request: whole, Shown: shown, Input: input(shown.Task)}
 	content.Cost = shown.Cost
 	if v := shown.Outcome.GetValue(); v != nil {
-		content.Value = show.Value(v)
+		content.Value, content.Pull = show.Value(v), pullRequestOf(v)
 	}
 	if shown.Sign.Look == "asks" {
 		content.Answer = fmt.Sprintf("%s answer %s '{...}'   # %s", p.command, id, show.AnswerForm(shown.Task))
@@ -539,6 +543,23 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		content.Went = howItWent(whole, content.Events)
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
+}
+
+// pullRequestOf is the pull request that a result names, or nil if it names none
+// with an address that may be a link. A reader, who sees no texts, gets none.
+func pullRequestOf(value *anypb.Any) *changev1.PullRequest {
+	var pull *changev1.PullRequest
+	message, _ := value.UnmarshalNew() // A result of an unknown type names none.
+	switch m := message.(type) {
+	case *changev1.PullRequest:
+		pull = m
+	case *changev1.Developed:
+		pull = m.GetPullRequest()
+	}
+	if !strings.HasPrefix(pull.GetUrl(), "https://github.com/") {
+		return nil
+	}
+	return pull
 }
 
 // cost says what a task cost, or nothing if it never could cost money.
