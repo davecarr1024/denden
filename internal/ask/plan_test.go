@@ -300,7 +300,17 @@ func TestAChoiceIsMadeBesideAnotherChangeAndKnowsOfIt(t *testing.T) {
 	}
 }
 
-func TestTheDeskPlansOnlyWhereItMayAndWhereItIsCurrent(t *testing.T) {
+// changedAt returns the commit that a change was asked for at.
+func changedAt(t *testing.T, task *taskv1.Task) string {
+	t.Helper()
+	asked := &changev1.DevelopChangeRequest{}
+	if err := task.Input.UnmarshalTo(asked); err != nil {
+		t.Fatal(err)
+	}
+	return asked.Request.Repository.GetCommit()
+}
+
+func TestTheDeskPlansOnlyWhereItMay(t *testing.T) {
 	t.Parallel()
 	none := plan(t, 0)
 	none.chooses(nil)
@@ -311,21 +321,53 @@ func TestTheDeskPlansOnlyWhereItMayAndWhereItIsCurrent(t *testing.T) {
 	p.chooses(nil, "Ring")
 	old := p.hub.Base
 	p.hub.Commit("docs/a.md", "b\n")
-	stop := p.plans(old)
-	p.chosen(0)
-	stop()
-	stop = p.plans("unknown")
+	stop := p.plans("unknown")
 	p.chosen(0)
 	stop()
 
-	// What was chosen for an older main is not started.
-	stop = p.plans(p.hub.Base)
+	// Main is ahead of what the program was built from.
+	p.plans(old)
 	p.chosen(1)
+	if got := p.choices()[0].Repository.GetCommit(); got != p.hub.Base {
+		t.Errorf("chose at %s, want main at %s", got, p.hub.Base)
+	}
 	p.changes(1)
-	stop()
 }
 
-func TestAChoiceForAnOlderMainIsNotStarted(t *testing.T) {
+func TestAChoiceWhoseMainHasMovedIsStartedAtTheNewestMain(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	old := p.hub.Base
+	stop := p.plans(old)
+	p.awaited()
+	stop()
+	p.hub.Commit("docs/a.md", "b\n")
+	p.chooses(nil, "Ring")
+	p.plans(old)
+	if got := changedAt(t, p.changes(1)[0]); got != p.hub.Base {
+		t.Errorf("asked for a change at %s, want main at %s", got, p.hub.Base)
+	}
+	p.chosen(1)
+}
+
+func TestAChoiceWhoseWordsAreGoneFromTheNewestMainIsNotStarted(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	stop := p.plans(p.hub.Base)
+	p.awaited()
+	stop()
+	p.hub.Commit("docs/roadmap.md", "# Plan\n\nIt also shines when asked.\n")
+	p.chooses(nil, "Ring", "Shine")
+	p.plans(p.hub.Base)
+	p.logged("the plan does not say what it quotes")
+	p.chosen(1)
+	p.changes(0)
+	p.later(time.Hour)
+	p.chosen(2)
+	p.changes(1)
+}
+
+func TestAnOldChoiceForAnOlderMainIsNotStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
 	stop := p.plans(p.hub.Base)
@@ -333,7 +375,7 @@ func TestAChoiceForAnOlderMainIsNotStarted(t *testing.T) {
 	stop()
 	p.hub.Commit("docs/a.md", "b\n")
 	p.chooses(nil, "Ring")
-	p.later(time.Hour)
+	p.later(25 * time.Hour)
 	p.plans(p.hub.Base)
 	p.chosen(2)
 	p.changes(0)
