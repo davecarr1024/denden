@@ -1563,7 +1563,7 @@ only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps a
 2. **Choose what to read.** A document of more than 16 KiB is not read whole, because the
    documents grow and what an answer may cost does not. A model sees their headings and names the parts that this
    proposal needs, and a program keeps those in their places, up to 100 KiB, and names the
-   ones that it leaves out.
+   ones that it leaves out. Claude reserves at most 1 dollar for the choice.
 3. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
    Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
    risk, what is left for a person, and one to five changes in order, each worded so that
