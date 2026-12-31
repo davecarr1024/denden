@@ -72,7 +72,9 @@ function replace(html, compared) {
   // What the reader opened of a project document stays open. It is found by its
   // words, so that no other entry opens in its place when the document changes.
   const read = () => [...main.querySelectorAll("#goal details, #outside details")];
-  const opened = new Set(read().filter((part) => part.open).map((part) => part.textContent));
+  // A principle is known by its name, as its numbers change.
+  const known = (part) => part.dataset.principle || part.textContent;
+  const opened = new Set(read().filter((part) => part.open).map(known));
   // So do the folds of a task's page: its history, which grows while it runs,
   // its result and its input. And those of the page of changes.
   noteFound();
@@ -81,7 +83,7 @@ function replace(html, compared) {
   main.innerHTML = html;
   unfolded.forEach((id) => fold(id) && (fold(id).open = true));
   shown = compared;
-  read().forEach((part) => opened.has(part.textContent) && (part.open = true));
+  read().forEach((part) => opened.has(known(part)) && (part.open = true));
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
   if (index < 0) return;

@@ -320,7 +320,7 @@ func TestTheBoardCountsNothingAfterTheDayOfItsReading(t *testing.T) {
 	shows(t, read(midnight.Add(2*time.Second)), "1 of 1 (100%)", "requests that a person worded: 1.")
 	// An older reading that comes later still has its own seven days.
 	body := read(midnight.Add(-time.Second))
-	shows(t, body, "1 of 1 (100%)", "requests that a person worded: 1.", "<li>2026-12-21: 1 of 1")
+	shows(t, body, "1 of 1 (100%)", "requests that a person worded: 1.", "<li>2026-12-21: Denden wrote and landed by itself, for a request in a person's words: 1 of 1")
 	if strings.Contains(body, "<li>2026-12-28") {
 		t.Errorf("a day after the reading is drawn:\n%s", body)
 	}
