@@ -187,6 +187,14 @@ name a task, as in `/world?id=…`.
   if that request asked for a proposal or for a change.
   For the first task of a request, it first tells of the whole request: the sentence and the
   lines of [How It Went](#how-it-went).
+  For any other step that succeeded, it says under the name **what came of it**, from the value
+  that the step returned: a written or repaired change by its title, its first sentences of
+  reasons, its files and lines; a review by how many findings it has and the first three, each
+  with its weight, file and first sentence; GitHub's check by its verdict and the first failure;
+  an assessment, a choice, an answer or a landing with its reason in one sentence. Of any other
+  value it says only that there is a result. One line below says what the step was given: the
+  finding, request, commit or question in its first words, of several findings how many and the
+  first, and up to three documents, linked if they are Knowledge items. A first sentence that is very long is cut at a word.
   *Nothing running* is said only by a fresh and complete reading with no request that goes
   on or ended within 60 seconds. Until the script has judged the reading the page says that
   it is loading, and old facts say that they are old. Only the ten requests that ended last

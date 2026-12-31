@@ -253,6 +253,8 @@ type node struct {
 	Hold *heldMark
 	// Steer is what its panel offers to do with its request. Only the map asks for it.
 	Steer *steer
+	// Told is what came of any other task on the map that ended well.
+	Told *stepTold
 }
 
 // ForYou is where For you shows what a task asks: the decision by itself, or its
@@ -505,6 +507,11 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		if region.Live {
 			region.Root.Went = howItWent(region, nil)
 			region.Root.Went.Result += p.later(ctx, region)
+			for _, n := range region.All {
+				if n.Visible && n != region.Root {
+					n.Told = tellStep(n)
+				}
+			}
 		}
 	}
 	// Only so many ended requests are read. If the list is full, there may be
