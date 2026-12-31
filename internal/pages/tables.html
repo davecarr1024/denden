@@ -20,6 +20,7 @@
 {{template "goals" .}}
 {{template "improved" .Improved}}
 {{template "weekly" .Weekly}}
+{{template "lessons" .Lessons}}
 {{template "list" .}}
 <p><a href="/changes">The changes on a page of their own</a></p>
 <p><a href="/overview">Every open request in full, on Overview</a></p>
@@ -72,16 +73,33 @@
 
 {{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{with .Failed}}<br>{{.}}{{end}}{{text .Explanation}}{{end}}
 
-{{define "execution"}}
-<h1>Workers</h1>
-{{if .Workers}}<p class="none">Everyone who made one of the attempts below. Denden keeps no other list of workers.</p>
-<table id="workers"><thead><tr><th>Worker</th><th>Works on</th><th>Attempts</th><th>Latest started</th></tr></thead><tbody>
-{{range .Workers}}<tr data-worker="{{text .Name}}"><td>{{text .Name}}</td><td>{{if .Now}}{{template "names" .Now}}{{else}}<span class="none">nothing</span>{{end}}</td><td>{{.Attempts}}</td><td>{{with .Latest}}{{template "time" .}}{{end}}</td></tr>
+{{/* The live script keeps what is opened open in #outside, by data-fold, and the
+first fold in #input and in #timeline. */}}{{define "execution"}}
+<section id="outside">
+<h1>Now</h1>
+{{with .Summary}}{{range .Busy}}<details data-fold="{{.Key}}"><summary>{{text .Name}}: {{range $i, $a := .Held}}{{if $i}}; {{end}}{{text $a.Task.Name}} for “{{text $a.Title}}”, {{$a.For}} so far{{end}}</summary>
+{{range .Held}}<p>{{text .Task.Name}}: attempt {{.Number}}, by {{text .Implementation}} {{text .ImplementationVersion}}. Models: {{text (models .Attempt)}}. Began {{template "time" .StartedAt}}.</p>
+<p><a href="{{link .Task.Id}}">The task</a> · <a href="/world?id={{.Task.Id}}">Its place on World</a></p>
+{{end}}</details>
+{{else}}<p>Nobody was at work when this was read.</p>
+{{end}}{{if and .Reader $.Runs}}<p class="why">Who made each attempt is not shown to you, so workers are not counted.</p>
+{{else if .Idle}}<p>{{.Idle}} {{if .Busy}}other {{end}}{{if eq .Idle 1}}worker was{{else}}workers were{{end}} seen, and did nothing when this was read.</p>
+{{end}}<h2>Lately</h2>
+<p>{{with .Since}}Since {{template "time" .}}, which is as far as this reading reaches and not a whole day{{else}}In the last 24 hours{{end}}: {{.Ended}} attempt{{if ne .Ended 1}}s{{end}} ended. {{.Gave}} gave a result, {{.Again}} {{if eq .Again 1}}was{{else}}were{{end}} put off or tried again, and {{.Failed}} failed.{{with .Cancelled}} {{.}} {{if eq . 1}}was{{else}}were{{end}} cancelled.{{end}}</p>
+{{range .Failing}}<p>The latest three attempts of {{text .Name}} all failed. The last: {{text .Why}}</p>
+{{end}}{{end}}</section>
+{{if .Workers}}<div id="input"><details><summary><h2>Every worker</h2></summary>
+<p class="none">Everyone who made one of the attempts below. Denden keeps no other list of workers.</p>
+<table id="workers" class="stacked changes"><thead><tr><th>Worker</th><th>Works on</th><th>Attempts</th><th>Latest started</th></tr></thead><tbody>
+{{range .Workers}}<tr data-worker="{{text .Name}}"><td class="lead" data-label="Worker">{{text .Name}}</td><td data-label="Works on">{{if .Now}}{{template "names" .Now}}{{else}}<span class="none">nothing</span>{{end}}</td><td data-label="Attempts">{{.Attempts}}</td><td{{if .Latest}} data-label="Latest started"{{end}}>{{with .Latest}}{{template "time" .}}{{end}}</td></tr>
 {{end}}</tbody></table>
-<h1>Attempts, latest first</h1>
-<table id="runs"><thead><tr><th>Task</th><th>#</th><th>State</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Started</th><th>Ended</th></tr></thead><tbody>
-{{range .Runs}}<tr data-task="{{text .Task.Id}}" data-attempt="{{.Number}}"><td><a href="{{link .Task.Id}}">{{text .Task.Id}}</a></td><td>{{.Number}}</td><td class="{{.Look}}"><i class="lamp" aria-hidden="true"></i><span class="sign">{{.Words}}</span>{{with .Explanation}} <span class="why">{{text .}}</span>{{end}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .Attempt)}}</td><td>{{text (models .Attempt)}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
-{{end}}</tbody></table>{{else}}<p class="none">No attempts yet.</p>{{end}}
+</details></div>
+<div id="timeline"><details><summary><h2>Every attempt</h2></summary>
+<p class="none">The latest first.</p>
+<table id="runs" class="stacked changes"><thead><tr><th>Task</th><th>#</th><th>State</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Started</th><th>Ended</th></tr></thead><tbody>
+{{range .Runs}}<tr data-task="{{text .Task.Id}}" data-attempt="{{.Number}}"><td class="lead" data-label="Task"><a href="{{link .Task.Id}}">{{text .Task.Id}}</a></td><td data-label="Attempt">{{.Number}}</td><td class="{{.Look}} told" data-label="State"><i class="lamp" aria-hidden="true"></i><span class="sign">{{.Words}}</span>{{with .Explanation}} <span class="why">{{text .}}</span>{{end}}</td><td data-label="Worker">{{text .Worker}}</td><td data-label="Implementation">{{text .Implementation}} {{text .ImplementationVersion}}</td><td data-label="Commit">{{text (commit .Attempt)}}</td><td data-label="Models">{{text (models .Attempt)}}</td><td{{if .StartedAt}} data-label="Started"{{end}}>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td{{if .EndedAt}} data-label="Ended"{{end}}>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
+{{end}}</tbody></table>
+</details></div>{{else}}<p class="none">No attempts yet.</p>{{end}}
 {{template "more" .More}}
 <p><a href="/tasks">Every task, one by one</a></p>
 {{end}}

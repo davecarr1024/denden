@@ -15,6 +15,7 @@ import (
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
@@ -169,6 +170,7 @@ type worker struct {
 }
 
 type execution struct {
+	Summary executionSummary
 	Workers []*worker
 	Runs    []run
 	More    bool
@@ -188,6 +190,7 @@ func (p pages) execution(ctx context.Context, _ *http.Request) (page, error) {
 		}
 	}
 	slices.SortStableFunc(content.Runs, func(a, b run) int { return b.StartedAt.AsTime().Compare(a.StartedAt.AsTime()) })
+	content.Summary = summarize(table, content.Runs, readAt.AsTime(), authority.Reader(ctx))
 	known := map[string]*worker{}
 	for _, r := range content.Runs { // The latest comes first.
 		w := known[r.Worker]
