@@ -218,16 +218,18 @@ type Env struct {
 	MonthlyBudget int64
 	// SpentElsewhere returns what counts against the month's budget in every
 	// other tree. It must keep others from starting paid attempts until this
-	// command is saved. It is only asked for a paid claim under a budget, and
-	// may be nil if there are no other trees.
+	// command is saved. It is only asked under a budget, for a paid claim and by
+	// GiveUp of a task that the month held, and may be nil if there are no other
+	// trees.
 	SpentElsewhere func(since time.Time) int64
 	// DatePrices records on a task when a price was first refused for it. Now
 	// must then be a clock that all who change the tree share. Without that
 	// time, GiveUp ends a task only once nothing at all is left of the cap.
 	DatePrices bool
-	// Started is when work was last started again after a stop, or zero if it
-	// never was. Only GiveUp reads it.
-	Started time.Time
+	// Started returns when work was last started again after a stop, or zero if
+	// it never was, which nil means too. Only GiveUp asks, and only while
+	// something is left of the cap.
+	Started func() time.Time
 }
 
 // View is a stored value that can stand in for doing the work.
