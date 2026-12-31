@@ -1122,9 +1122,12 @@ Separate ideas, none planned. One is promoted when its evidence appears.
 | Kubernetes and more machines | Work waits because one machine is full or off, seen in what was [recorded over time](#what-stays-firm). |
 | Self-hosted models | One passes a contract's conformance test and the known cases. |
 | Choosing implementations automatically | Results show where a cheaper one is good enough. |
-| Approximate reuse of views | The same work is repeated for differences that do not matter. |
+| [Approximate reuse of views](ideas.md#views), above all for answers of models | The same work is repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
 | [Projects that are not code](ideas.md#projects-that-are-not-code) | Denden is bootstrapped, and private data and roles are ready. This is the second application, before another software project. |
+| Several people | Someone else needs to decide something. |
+| [Practice incidents](ideas.md#replay-and-practice) | Three failures of Denden have a known cause and recorded evidence. |
+| [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |
 
 **Growing to where Kubernetes is needed is a direction of mine,** low on the list and with no date. In this order,
 each step only if the one before it is measured to be too small: find out what limits the machine, take a
@@ -1132,9 +1135,6 @@ bigger one, put workers on a second one, and then a cluster that starts and ends
 questions and cost are planned first. Today it only means that a design counts as worse if it blocks this:
 state that is kept only on the disk of one machine, workers that have to sit beside the scheduler, or code
 that assumes one copy of the server.
-| Several people | Someone else needs to decide something. |
-| [Practice incidents](ideas.md#replay-and-practice) | Three failures of Denden have a known cause and recorded evidence. |
-| [Real incidents](ideas.md#incidents-and-reliability) | There is a real service to look after. |
 
 ## V1: Tasks
 

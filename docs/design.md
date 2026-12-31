@@ -128,7 +128,7 @@ A view answers: has this contract already been fulfilled for these inputs?
   interchangeable. The view still records which one produced it, and its
   version. Different assumptions that are written into the input give different
   fingerprints. One that only an implementation makes is not seen.
-- **Exact matches only** in v1. Approximate reuse comes later.
+- **Exact matches only** in v1. [Approximate reuse](ideas.md#views) comes later.
 - **Reuse is opt-in per contract.** A deterministic fact extraction can be
   reused freely. A model or human judgment is reused only if its contract says
   so.
@@ -1441,7 +1441,8 @@ request shows it, so that it can be compared with what became of the change.
 **Before a judgment ever counts,** this has to be closed: `unlike` is checked when a worker
 claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
 The pull request does not check which findings and reasons the judge was shown.
-A repair that changes nothing loses the judgment of the head it started from. And a head that
+A repair that changes nothing leaves the head it started from to be judged on the earlier review, but
+not after an answer of the owner, nor if a review of that head is missing or something blocks. A head that
 could not be brought up to a `main` that moved is judged all the same.
 
 <a name="the-owners-approval"></a>
