@@ -2,7 +2,7 @@
 
 {{define "now"}}
 <section id="now">
-<h2>What is happening now</h2>
+<details data-fold="now"><summary><h2>What is happening now</h2></summary>
 {{if .Unread}}<p class="flag">Denden cannot read the open requests now.</p>
 {{else}}{{if .Idle}}<p>Nothing runs{{if not .Open}}, and no request is open{{end}}.</p>
 {{end}}{{with .Open}}<ul id="now-open">{{range .}}<li>{{template "nowname" .}}: {{if .Unread}}Denden cannot read where this request stands.{{else}}{{with .Node}}{{template "sign" .Sign}} {{if eq .Sign.Look "asks"}}{{text .Waits}}{{else}}{{text .Name}}{{if ne .Sign.Look "lit"}} {{template "why" .Sign}}{{end}}{{end}}{{end}}{{end}}</li>
@@ -13,5 +13,5 @@
 {{end}}</ul>
 {{else}}<p class="none">{{if .Short}}None among those that were read.{{else}}Nothing ended.{{end}}</p>
 {{end}}{{if .Short}}<p class="flag">The reading does not reach back 24 hours, so more may have ended than is listed here.</p>
-{{end}}</section>
+{{end}}</details></section>
 {{end}}

@@ -27,7 +27,7 @@ func TestALineLeadsToItsDetails(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	for _, screen := range []string{"mouse", "finger"} {
-		tab := browser.Open(t, server.URL+"/changes")
+		tab := browser.Open(t, server.URL+"/bootstrap")
 		press := tab.Click
 		if screen == "finger" {
 			tab.Phone(390, 844)
@@ -35,6 +35,7 @@ func TestALineLeadsToItsDetails(t *testing.T) {
 		} else {
 			tab.Resize(1280, 800)
 		}
+		reach(tab, press, `#now > details > summary`)
 		reach(tab, press, `#now-open a[href="#change-change"]`)
 		tab.Wait(`location.hash === "#change-change" && document.querySelector("#change-change").getBoundingClientRect().top < innerHeight`)
 		reach(tab, press, `#now-open a[href="/task?id=wish"]`)
@@ -51,7 +52,7 @@ func TestWhatComesNextOpensForItsReason(t *testing.T) {
 	t.Cleanup(server.Close)
 
 	for _, screen := range []string{"mouse", "finger"} {
-		tab := browser.Open(t, server.URL+"/changes")
+		tab := browser.Open(t, server.URL+"/bootstrap")
 		press := tab.Click
 		if screen == "finger" {
 			tab.Phone(390, 844)
@@ -59,11 +60,13 @@ func TestWhatComesNextOpensForItsReason(t *testing.T) {
 		} else {
 			tab.Resize(1280, 800)
 		}
-		const shown = `document.querySelector("#next details p").checkVisibility()`
+		const shown = `document.querySelector("#next li p").checkVisibility()`
+		reach(tab, press, "#next > details > summary")
+		tab.Wait(`document.querySelector("#next li summary").checkVisibility()`)
 		if browser.Eval[bool](tab, shown) {
 			t.Errorf("%s: the reason shows before its title is pressed", screen)
 		}
-		reach(tab, press, "#next summary")
+		reach(tab, press, "#next li summary")
 		tab.Wait(shown)
 	}
 }

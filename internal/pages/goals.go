@@ -1,6 +1,6 @@
 package pages
 
-// The top of the page of changes says how Denden is doing against its goal. All
+// The page Bootstrap says how Denden is doing against its goal. All
 // that it says of the goal is read from the roadmap, as the project documents
 // hold it: there is no second list of goals here.
 

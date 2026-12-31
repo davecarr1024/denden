@@ -107,7 +107,7 @@ func TestTheChangesMeasureOnlyThoseThatEndedLast(t *testing.T) {
 		}
 	}
 	var histories, trees []string
-	answer, _ := open(noting{scheduler, &histories, &trees}, "/changes")
+	answer, _ := open(noting{scheduler, &histories, &trees}, "/bootstrap")
 	if answer.Code != http.StatusOK {
 		t.Fatalf("status = %d:\n%s", answer.Code, answer.Body)
 	}

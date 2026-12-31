@@ -66,6 +66,7 @@ var Tabs = []Tab{
 	{"overview", "/overview", "Overview"},
 	{"for-you", "/for-you", "For you"},
 	{"world", "/world", "World"},
+	{"bootstrap", "/bootstrap", "Bootstrap"},
 	{"changes", "/changes", "Changes"},
 	{"tasks", "/tasks", "Tasks"},
 	{"execution", "/execution", "Execution"},

@@ -1,6 +1,6 @@
 package pages
 
-// Below what says how close Denden is to developing itself, the page of changes
+// Below what says how close Denden is to developing itself, the page Bootstrap
 // says how it stands on the five principles of operation. A number is counted
 // from records. A model gives none: its judgment is read from one section of one
 // project document, and stands apart.

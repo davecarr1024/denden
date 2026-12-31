@@ -68,7 +68,7 @@ func ledgerPage(t *testing.T, knowledge knowledgev1connect.KnowledgeServiceClien
 	return func() string {
 		t.Helper()
 		answer := httptest.NewRecorder()
-		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
 		body := answer.Body.String()
 		if answer.Code != http.StatusOK || !strings.Contains(body, `<h1 id="list">Changes</h1>`) || strings.Contains(body, "secret") {
 			t.Fatalf("status = %d, want the page and no detail:\n%s", answer.Code, body)
@@ -153,16 +153,70 @@ func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 		"<summary>Landing not known to be Denden&#39;s: 2</summary><p>Pull requests "+pull("6")+" "+pull("9"),
 		"Of the 5 that did not qualify, 2 count so only because something is unknown.",
 		"requests that a person worded: 4. Proposals that a person answered: 1.",
-		"<li>2026-12-27: Denden wrote and landed by itself, for a request in a person's words: 1 of 1 (100%). The others: 0<svg",
-		"<li>2026-12-26: no landing recorded<svg",
-		"<li>2026-12-25: Denden wrote and landed by itself, for a request in a person's words: 2 of 7 (28%). The others: 5<svg",
-		`<rect class="without" x="0" y="1" width="28%" height="12"/><rect class="other" x="28%" y="1" width="71%" height="12"/>`,
-		"<li>2026-12-10: Denden wrote and landed by itself, for a request in a person's words: 0 of 1 (0%). The others: 1<svg",
+		// Changes 4 and 7 were worded with a session, and 9 is not known.
+		`<strong class="share">62%</strong> worded without a session<br><span class="why">5 of 8 changes`,
+		// Change 5 was written with a session, and 9 is not known.
+		`<strong class="share">75%</strong> written by Denden`,
+		// Neither the landing of 6 nor that of 9 is known.
+		`<strong class="share">75%</strong> landed by Denden`,
+		`aria-label="2026-12-27, Landed: 1 without a session, 0 not known, 0 with a session"`,
+		`aria-label="2026-12-26, Worded: 0 without a session, 0 not known, 0 with a session"><rect class="slot" width="100%" height="60"/></svg>`,
+		`aria-label="2026-12-25, Worded: 4 without a session, 1 not known, 2 with a session"`,
+		`aria-label="2026-12-25, Written: 5 without a session, 1 not known, 1 with a session"`,
+		`aria-label="2026-12-25, Landed: 5 without a session, 2 not known, 0 with a session"`,
+		// Of 60 pixels for the 7 changes of the fullest day.
+		`<rect class="alone" x="12%" y="25" width="76%" height="35"/><rect class="unknown" fill="url(#hatch)" x="12%" y="17" width="76%" height="8"/><rect class="other" x="12%" y="0" width="76%" height="17"/>`,
+		"from 2026-12-14 to 2026-12-27 at the right",
+		"Who reviewed a change is not in the record.",
 		"begins with a change that landed on 2026-12-10.",
 		`It reaches main at aaaaaaaaaaaa, and was last brought up to date <time datetime="2026-12-27T12:00:00Z">`,
 	)
-	if strings.Contains(body, "<li>2026-12-09") || strings.Index(body, `id="helped"`) > strings.Index(body, `id="list"`) {
-		t.Errorf("want no day before the record, and the board above the list:\n%s", body)
+	if strings.Contains(body, `aria-label="2026-12-13`) || strings.Index(body, `id="helped"`) > strings.Index(body, `id="list"`) {
+		t.Errorf("want 14 days, and the board above the list:\n%s", body)
+	}
+	inOrder(t, body, `<section id="plans">`, `data-row="Worded"`, `data-row="Written"`, `data-row="Landed"`,
+		`<p class="answer">`, `<div id="counted">`, `<div id="principles">`, `<section id="now">`, `<section id="next">`,
+		`<section id="improved">`, `<section id="weekly">`, `<h1 id="list">`)
+}
+
+func TestEachStepOfAChangeIsJudgedByItself(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		change *reviewv1.LandedChange
+		// shares of the rows Worded, Written and Landed.
+		shares [3]string
+	}{
+		"Denden alone":       {landedChange(1, noon, wording(byDenden, "a"), writing(byDenden), landing(byDenden)), [3]string{"100%", "100%", "100%"}},
+		"a person by hand":   {landedChange(1, noon, wording(byPerson, "a"), writing(byPerson), landing(byPerson)), [3]string{"100%", "0%", "0%"}},
+		"a session":          {landedChange(1, noon, wording(byAgent, "a"), writing(byAgent), landing(byAgent)), [3]string{"0%", "0%", "0%"}},
+		"nothing is written": {landedChange(1, noon), [3]string{"0%", "0%", "0%"}},
+	} {
+		body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, test.change)}})()
+		for i, words := range []string{"worded without a session", "written by Denden", "landed by Denden"} {
+			if want := `<strong class="share">` + test.shares[i] + "</strong> " + words; !strings.Contains(body, want) {
+				t.Errorf("%s: the page does not show %q:\n%s", name, want, body)
+			}
+		}
+	}
+}
+
+func TestOnlyBootstrapReadsTheRecord(t *testing.T) {
+	t.Parallel()
+	knowledge := &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, noon, "wish-a"))}}
+	api := around(changing{tree: []*taskv1.Task{}})
+	api.Knowledge = knowledge
+	answer := httptest.NewRecorder()
+	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+	body := answer.Body.String()
+	shows(t, body, `<a href="/bootstrap">How are we doing? See Bootstrap</a>`,
+		`<section id="improved">`, `<section id="weekly">`, `<h1 id="list">Changes</h1>`)
+	for _, moved := range []string{`id="plans"`, `id="goal"`, `id="helped"`, `id="principles"`, `id="now"`, `id="next"`} {
+		if strings.Contains(body, moved) {
+			t.Errorf("Changes still shows %s:\n%s", moved, body)
+		}
+	}
+	if len(knowledge.read) > 0 {
+		t.Errorf("Changes read the versions %v", knowledge.read)
 	}
 }
 
@@ -198,14 +252,14 @@ func TestTheBoardSaysWhatThereIs(t *testing.T) {
 	}
 }
 
-func TestTheGraphDrawsFourWeeksAtMost(t *testing.T) {
+func TestThePictureDrawsTwoWeeksAtMost(t *testing.T) {
 	t.Parallel()
 	body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t,
 		landedChange(1, daysAgo(40)), alone(2, noon, "wish-a"),
 	)}})()
-	shows(t, body, "<li>2026-11-30:", "The longest in the record: <strong>40</strong>")
-	if n := strings.Count(body, "<svg width="); n != 28 || strings.Contains(body, "<li>2026-11-29") {
-		t.Errorf("%d days are drawn, want 28:\n%s", n, body)
+	shows(t, body, `aria-label="2026-12-14, Worded:`, "The longest in the record: <strong>40</strong>")
+	if n := strings.Count(body, `<rect class="slot"`); n != 3*14 || strings.Contains(body, `aria-label="2026-12-13`) {
+		t.Errorf("%d days are drawn, want 14 in each row:\n%s", n, body)
 	}
 }
 
@@ -229,7 +283,7 @@ func TestAReaderWhoComesFirstLeavesTheRecordAlone(t *testing.T) {
 	api.Knowledge = authority.ReadKnowledge{KnowledgeServiceClient: knowledge}
 	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
 	read := func(login string) string {
-		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/changes", http.NoBody), httptest.NewRecorder()
+		request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/bootstrap", http.NoBody), httptest.NewRecorder()
 		request.Header.Set("Tailscale-User-Login", login)
 		handler.ServeHTTP(answer, request)
 		return answer.Body.String()
