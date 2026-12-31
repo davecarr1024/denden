@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -30,13 +31,16 @@ import (
 )
 
 const (
-	version = "v15"
+	version = "v16"
 
 	defaultRounds = 5
 	// formerRounds is what a request that names none had by default when
 	// formerVersion began it.
 	formerRounds  = 3
 	formerVersion = "v14"
+	// furtherSince is the number of the first version that may repair a head after
+	// the second review, and has one judged that a repair left unchanged.
+	furtherSince = 16
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
 	// makes two levels deeper, and each update one. The review of the last head adds
 	// two more. A question to the owner is asked only if it fits as well, but repairs
@@ -147,6 +151,16 @@ func withRounds(ctx context.Context, t *work.Task, in *changev1.DevelopChangeReq
 	in = proto.CloneOf(in)
 	in.MaxRounds = defaultRounds
 	return in, nil
+}
+
+// begunBefore reports whether a version older than the numbered one has attempted
+// the task. It may have submitted steps that an attempt has to repeat unchanged.
+func begunBefore(ctx context.Context, t *work.Task, number int) (bool, error) {
+	own, err := t.Get(ctx, t.ID)
+	return slices.ContainsFunc(own.GetAttempts(), func(a *taskv1.Attempt) bool {
+		n, _ := strconv.Atoi(strings.TrimPrefix(a.ImplementationVersion, "v"))
+		return n < number
+	}), err
 }
 
 // Lessons is where the rounds find what earlier repairs teach. Without it
@@ -317,10 +331,17 @@ func unmerged(p *work.Plan, next *changev1.NextStepRequest) (work.Handle[*change
 }
 
 // worthARound reports whether what should be fixed is to be repaired although
-// nothing blocks. It is only after the first review, and only in a file of the
-// change: a review rarely finds nothing at all.
-func worthARound(in *changev1.NextStepRequest, reviewed *changev1.Reviewed) bool {
-	if in.Develop.GetLastReviewed() != nil {
+// nothing blocks. It is only after the first review and the second, and only in
+// a file of the change: a review rarely finds nothing at all.
+//
+// The input does not count the reviews. But after each one the change went on by
+// a finished round or an update, so with only one of those there was only one
+// review before this one. An answer of the owner sets the updates back, so none
+// is counted after it. A step that an older version began stays with the one
+// round after the first review.
+func worthARound(in *changev1.NextStepRequest, reviewed *changev1.Reviewed, older bool) bool {
+	develop := in.Develop
+	if develop.GetLastReviewed() != nil && (older || develop.GetApproved() != "" || develop.GetFinishedRounds()+develop.GetUpdates() > 1) {
 		return false
 	}
 	paths := workspace.Paths([]byte(in.Patch.GetDiff()))
@@ -360,6 +381,15 @@ func valid(in *changev1.DevelopChangeRequest) error {
 // decides the same.
 func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (work.Result[*changev1.Developed], error) {
 	none := work.Result[*changev1.Developed]{}
+	// older keeps a step to what it may have submitted before an upgrade. Only one
+	// that follows a review can differ.
+	older := false
+	if in.Develop.GetLastReviewed() != nil {
+		var err error
+		if older, err = begunBefore(ctx, t, furtherSince); err != nil {
+			return none, err
+		}
+	}
 	end := &changev1.Developed{Checked: in.Checked, Rounds: in.Develop.GetFinishedRounds() + 1, RepairFailed: in.GetRepairFailed()}
 	passed := in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
 	// A head can pass after it failed, such as if its check was run again. Then
@@ -414,7 +444,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	}
 	good := passed && len(atLeast(reviewv1.Rank_RANK_BLOCKING, reviewed)) == 0
 
-	if (!good || worthARound(in, reviewed)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
+	if (!good || worthARound(in, reviewed, older)) && !unchanged && behind == nil && end.Rounds < rounds(in.Develop) {
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
 			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),
@@ -465,9 +495,17 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			end.RepairFailed, end.Rounds = behind.RepairFailed, max(end.Rounds, behind.Rounds)
 		}
 		judgment := ""
-		if good && behind == nil && len(reviewed.GetSkipped()) == 0 && len(assessed.GetWriters()) > 0 {
+		if good && behind == nil && len(reviewed.GetSkipped()) == 0 {
 			var err error
-			if judgment, err = judged(p, in.Patch, assessed, reviewed); err != nil {
+			// A repair that changed nothing leaves a head that is not reviewed again, so
+			// it is assessed here. With a question to the owner it stays as it was.
+			if unchanged && !older && in.Develop.GetApproved() == "" && !in.WithoutQuestion && !in.Develop.GetWithoutReview() {
+				assessed, err = work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
+			}
+			if len(assessed.GetWriters()) > 0 {
+				judgment, err = judged(p, in.Patch, assessed, reviewed)
+			}
+			if err != nil && !failed(err) {
 				return none, err
 			}
 		}
