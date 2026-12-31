@@ -5,7 +5,8 @@ Whatever glows or moves on them stands for something recorded.
 
 **On a phone,** which is a window up to 49.99rem wide or up to 30rem high, the top of every
 page is one slim bar, also on the page that stops Denden and on **Who did what**. A wider and
-higher window shows the name, the tabs and the box of a request instead.
+higher window shows the name, the tabs and the box of a request instead, except over the
+map of the world, which fills its window below this bar.
 
 - **The bar** has the sign of Denden, which leads to the first page, the name of the page, a
   button for the menu, and one for a request.
@@ -89,7 +90,16 @@ name a task, as in `/world?id=…`.
   was submitted, or when what it waited for did.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
   with its state in words. A blocked one is hollow. Lines join only what is shown.
-  **At a glance,** one line above the map says how many requests are being worked on, which
+  **The map fills the window** while it is shown and scripts are on, at every size, and the
+  page under it never scrolls. The slim bar of a phone stays above it at every size. Only an
+  open panel scrolls, and pulling down on the map does not load the page again. One panel is
+  open at a time: the inspector, the legend, the menu or the box of a request. Going back
+  closes it. In place of the page's name, **the bar over the map** says how many tasks run, in how many
+  requests one failed, and how many questions wait, first saying that the facts are old or
+  the reading incomplete. It leads to a task that failed, else to For you, else to the
+  overview. A window of at least 70rem also shows the tabs in the bar, as many as fit; the
+  menu has all of them.
+  **At a glance,** one line, which a screen reader still hears above the map, says how many requests are being worked on, which
   is that a task of theirs runs, how many wait with nothing running and no question, in how
   many requests on the map a task failed, and how many questions wait for a person. Only with
   no such wait, failure or question does it say that all is well. A failure that has left the
@@ -111,7 +121,8 @@ name a task, as in `/world?id=…`.
   map takes a smaller size if they have no room there.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
-  three, the three oldest are shown, with how many more For you has. In the map, a question is larger than any
+  three, the three oldest are shown, with how many more For you has. Over a map that fills
+  the window it is one line, with what the oldest asks, which leads to For you. In the map, a question is larger than any
   other shape and has a ring around it, so that neither color nor motion is needed to see it.
   Either one leads to the question on For you. A decision with a brief is shown there by
   itself, in full and with its ways to respond, at `/for-you?id=…`. A question that is
@@ -120,7 +131,8 @@ name a task, as in `/world?id=…`.
   is blocked, then the rest, each in the order of submission. The request's name says how
   many others are left out.
   A shape that waits for you opens For you, and every other one the inspector.
-  Below the map, a request of which nothing runs says what it waits for: a question, or else
+  Below the map, or in the menu where the map fills the window, a request of which nothing
+  runs says what it waits for: a question, or else
   a task that does not merely wait for the values of others.
   The inspector says for a task how the text of its request begins, the first 80 characters,
   if that request asked for a proposal or for a change.
@@ -140,7 +152,13 @@ name a task, as in `/world?id=…`.
   view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
   readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
   stored or given.
-  With less motion, what changed is marked instead. Selecting a shape or line shows its
+  With less motion, what changed is marked instead. **The inspector** opens only after a click
+  or tap on a shape or line: at the right of a window of at least 50rem, at most a third of
+  it, and else from the bottom, at most half of its height. The map moves what was selected
+  to where it is seen beside it. Its button, Escape, going back, a click on empty space, and
+  on a phone a pull downwards on its head close it, and then nothing is selected. A new
+  reading leaves it, its scrolling and the text selected in it alone while what it says
+  stays the same. The legend opens from a button in a corner of the map. Selecting a shape or line shows its
   record, except that the shape of a question leads to For you. The map selects a question by
   itself when the address names nothing else, and a line or the inspector can lead to one. The
   inspector then says what it holds up, also what is not on the map. When what is
@@ -149,10 +167,10 @@ name a task, as in `/world?id=…`.
   any zoom by the reader.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
-  one task fills much of it. At the whole map, turning the wheel to zoom out scrolls the page.
-  While the whole map shows, one finger scrolls as on any page; a closer map it moves, as a
-  mouse that drags the background does, as far as what is drawn reaches, and the pointer shows
-  that it can. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
+  one task fills much of it.
+  A finger, or a mouse that drags the background, moves a closer map, as far as what is drawn
+  reaches, and the pointer shows that it can. The whole map gives a little under a drag and
+  comes back when it is let go. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
   that it fills the map and names all its tasks, also those of a crowded map; a request that
   fills the map already is brought to its middle and not made larger, unless the map is drawn
   smaller than it is. A zoom or a drag goes to
@@ -167,13 +185,13 @@ name a task, as in `/world?id=…`.
   reach over its neighbour until the map is whole again, and past any side of the map, which
   can be dragged that far. The map goes back to the whole when the request that was gone to
   ends or leaves, when the window's width changes, when the room grows past what the closer
-  map covers, as it can when the inspector is closed, and after 2 minutes without a touch, a
-  key, a move of the pointer over the page or a turn of the wheel, unless something is selected
-  in the inspector. That is what the reader selected, until it leaves the map or the inspector
-  that lies over the map is closed; what the map selects by itself does not count.
+  map covers, and after 2 minutes without a touch, a key, a move of the pointer over the page
+  or a turn of the wheel, unless something is selected in the inspector. That is what the
+  reader selected, until it leaves the map or the inspector is closed; what the map selects by
+  itself does not count.
   Each request is a round cluster, in which a task stands
-  near the one that submitted it. The clusters share the width and height that the inspector
-  leaves free. With little work the shapes are large, with more they are smaller. In the most
+  near the one that submitted it. The clusters share the width and height of the map, over
+  which the inspector lies. With little work the shapes are large, with more they are smaller. In the most
   crowded map only tasks that run or wait for a person are named, and the words for the states
   are not drawn; the inspector has both. If even that is too much, the map is arranged at
   that size in a larger room of the window's proportions and drawn smaller, so that all of it
@@ -183,7 +201,7 @@ name a task, as in `/world?id=…`.
   goes to its request first, at a size at which everything has its name. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
-  does, and when its room changes, such as when a phone is turned or the inspector is closed,
+  does, and when its room changes, such as when a phone is turned,
   and in a crowded map also when which shapes are named changes. A shape stays near where it
   was where it can, and else moves there smoothly, or at once with less motion. But once the
   width or height differs by more than a quarter from what the places were made for, each

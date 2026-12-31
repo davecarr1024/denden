@@ -616,7 +616,8 @@ func TestTheWorldArrangesItselfForTheRoomThatThereIs(t *testing.T) {
 	w.fitted()
 	w.Wait(`document.documentElement.scrollWidth <= innerWidth`)
 	w.Wait(`(() => { const v = document.querySelector(".viewport"); return v.scrollWidth <= v.clientWidth })()`)
-	w.Wait(`document.querySelector("aside").getBoundingClientRect().top >= document.querySelector(".map").getBoundingClientRect().bottom`)
+	w.Wait(`(() => { const a = document.querySelector("aside"); a.getAnimations().forEach((m) => m.finish());
+		const b = a.getBoundingClientRect(); return b.top >= innerHeight / 2 - 1 && b.bottom >= innerHeight - 1 })()`)
 
 	// Turned, it arranges anew. The focus and the inspector stay.
 	upright := browser.Eval[map[string]string](w.Tab, places)
@@ -733,11 +734,10 @@ func TestTheWorldHoldsMuchWork(t *testing.T) {
 	}
 
 	// The inspector can be put away, and comes back with a selection.
-	w.click(`[data-panel="close"]`)
-	w.Wait(`getComputedStyle(document.querySelector("aside")).display === "none"`)
-	w.click(`[data-panel="open"]`)
+	w.click(`[data-task="new"] .select`)
 	w.Wait(`getComputedStyle(document.querySelector("aside")).display !== "none"`)
 	w.click(`[data-panel="close"]`)
+	w.Wait(`getComputedStyle(document.querySelector("aside")).display === "none"`)
 	w.click(`[data-task="new"] .select`)
 	w.Wait(`getComputedStyle(document.querySelector("aside")).display !== "none"`)
 	browser.Eval[any](w.Tab, `document.querySelector(".key summary").click()`)
