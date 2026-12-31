@@ -182,6 +182,19 @@ use a subscription nor resume the live phone request.
 See [server configuration and rollback](design.md#choosing-an-implementation)
 before trying this with live subscriptions.
 
+## Lessons From Repairs
+
+The [design](design.md#knowledge) says what a lesson is and who gets one. Keeping and
+giving are in `internal/publish/lesson.go`, which also reads the failed tests of a log for
+the page of a request. The publisher looks every 30 seconds at the 100 requests that changed
+last, and submits `KeepLessons` for a finished one that teaches something. So a request that
+drops out of those while no publisher runs teaches nothing.
+
+To see which lessons a writer had, read `lessons` in the input of its `WriteChange` or
+`FixChange` task. The folder of a failed test is taken from the `FAIL` line that Go prints
+below the tests of a package. If the end of a log no longer has it, only a patch with a
+single file that is no test teaches a lesson.
+
 ## Pictures Of The Pages
 
 `TestTheWorldCanBePicturedInEachOfItsStates` draws the world view while Den is busy, quiet, empty, cut off,

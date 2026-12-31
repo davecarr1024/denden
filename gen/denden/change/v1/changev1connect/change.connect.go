@@ -55,6 +55,9 @@ const (
 	// ChangeServiceOpenChangeProcedure is the fully-qualified name of the ChangeService's OpenChange
 	// RPC.
 	ChangeServiceOpenChangeProcedure = "/denden.change.v1.ChangeService/OpenChange"
+	// ChangeServiceKeepLessonsProcedure is the fully-qualified name of the ChangeService's KeepLessons
+	// RPC.
+	ChangeServiceKeepLessonsProcedure = "/denden.change.v1.ChangeService/KeepLessons"
 	// ChangeServiceAssessChangeProcedure is the fully-qualified name of the ChangeService's
 	// AssessChange RPC.
 	ChangeServiceAssessChangeProcedure = "/denden.change.v1.ChangeService/AssessChange"
@@ -82,12 +85,14 @@ type ChangeServiceClient interface {
 	// Version 6 keeps the round and its approval steps on the same contracts.
 	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
 	// Version 9 has a failed head that the fixer left as it is checked once more.
+	// Version 10 gives writers lessons of earlier repairs.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
 	// WriteChange makes a patch that does what a request asks for.
 	// Version 2 lets a writer that sees only some files ask once for more, by
 	// handing off to a second WriteChange that names them.
+	// Version 3 takes lessons of earlier repairs.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -95,6 +100,7 @@ type ChangeServiceClient interface {
 	// review found something. It returns the whole change against the same base, and
 	// the same patch again if it found nothing to do.
 	// Version 3 takes a verdict that can name an earlier run of the head that failed.
+	// Version 4 takes lessons of earlier repairs.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -106,6 +112,7 @@ type ChangeServiceClient interface {
 	// Version 8 asks a model whether a change may land that a model may approve.
 	// Version 9 has a change explained before its owner is asked.
 	// Version 10 has a failed head that the fixer left as it is checked once more.
+	// Version 11 goes on with rounds that give writers lessons.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -130,6 +137,9 @@ type ChangeServiceClient interface {
 	// Version 5 says if the check of the head failed before it passed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
+	// KeepLessons records what the repairs of a finished public change teach. It
+	// asks no model, and no change waits for it.
+	KeepLessons(context.Context, *connect.Request[v1.KeepLessonsRequest]) (*connect.Response[v1.KeepLessonsResponse], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
 	// everything that it does, by the project's standards where it began.
 	// Version 2 also says whether a model may approve it, and who wrote it.
@@ -159,6 +169,7 @@ type ChangeServiceClient interface {
 	// Version 3 goes on with that next step, and so does 4.
 	// Version 5 has the change repaired if the owner asks for that.
 	// Version 6 goes on with the next step that can have a failed head checked once more.
+	// Version 7 goes on with the next step whose rounds give writers lessons.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -234,6 +245,12 @@ func NewChangeServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(changeServiceMethods.ByName("OpenChange")),
 			connect.WithClientOptions(opts...),
 		),
+		keepLessons: connect.NewClient[v1.KeepLessonsRequest, v1.KeepLessonsResponse](
+			httpClient,
+			baseURL+ChangeServiceKeepLessonsProcedure,
+			connect.WithSchema(changeServiceMethods.ByName("KeepLessons")),
+			connect.WithClientOptions(opts...),
+		),
 		assessChange: connect.NewClient[v1.AssessChangeRequest, v1.Assessment](
 			httpClient,
 			baseURL+ChangeServiceAssessChangeProcedure,
@@ -283,6 +300,7 @@ type changeServiceClient struct {
 	publishChange *connect.Client[v1.PublishChangeRequest, v1.Head]
 	checkChange   *connect.Client[v1.CheckChangeRequest, v1.Checked]
 	openChange    *connect.Client[v1.OpenChangeRequest, v1.PullRequest]
+	keepLessons   *connect.Client[v1.KeepLessonsRequest, v1.KeepLessonsResponse]
 	assessChange  *connect.Client[v1.AssessChangeRequest, v1.Assessment]
 	judgeChange   *connect.Client[v1.JudgeChangeRequest, v1.Judgment]
 	explainChange *connect.Client[v1.ExplainChangeRequest, v1.Consequences]
@@ -331,6 +349,11 @@ func (c *changeServiceClient) OpenChange(ctx context.Context, req *connect.Reque
 	return c.openChange.CallUnary(ctx, req)
 }
 
+// KeepLessons calls denden.change.v1.ChangeService.KeepLessons.
+func (c *changeServiceClient) KeepLessons(ctx context.Context, req *connect.Request[v1.KeepLessonsRequest]) (*connect.Response[v1.KeepLessonsResponse], error) {
+	return c.keepLessons.CallUnary(ctx, req)
+}
+
 // AssessChange calls denden.change.v1.ChangeService.AssessChange.
 func (c *changeServiceClient) AssessChange(ctx context.Context, req *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error) {
 	return c.assessChange.CallUnary(ctx, req)
@@ -370,12 +393,14 @@ type ChangeServiceHandler interface {
 	// Version 6 keeps the round and its approval steps on the same contracts.
 	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
 	// Version 9 has a failed head that the fixer left as it is checked once more.
+	// Version 10 gives writers lessons of earlier repairs.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
 	// WriteChange makes a patch that does what a request asks for.
 	// Version 2 lets a writer that sees only some files ask once for more, by
 	// handing off to a second WriteChange that names them.
+	// Version 3 takes lessons of earlier repairs.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	WriteChange(context.Context, *connect.Request[v1.WriteChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -383,6 +408,7 @@ type ChangeServiceHandler interface {
 	// review found something. It returns the whole change against the same base, and
 	// the same patch again if it found nothing to do.
 	// Version 3 takes a verdict that can name an earlier run of the head that failed.
+	// Version 4 takes lessons of earlier repairs.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FixChange(context.Context, *connect.Request[v1.FixChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -394,6 +420,7 @@ type ChangeServiceHandler interface {
 	// Version 8 asks a model whether a change may land that a model may approve.
 	// Version 9 has a change explained before its owner is asked.
 	// Version 10 has a failed head that the fixer left as it is checked once more.
+	// Version 11 goes on with rounds that give writers lessons.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -418,6 +445,9 @@ type ChangeServiceHandler interface {
 	// Version 5 says if the check of the head failed before it passed.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error)
+	// KeepLessons records what the repairs of a finished public change teach. It
+	// asks no model, and no change waits for it.
+	KeepLessons(context.Context, *connect.Request[v1.KeepLessonsRequest]) (*connect.Response[v1.KeepLessonsResponse], error)
 	// AssessChange says whether a change is ordinary: whether a rule may approve
 	// everything that it does, by the project's standards where it began.
 	// Version 2 also says whether a model may approve it, and who wrote it.
@@ -447,6 +477,7 @@ type ChangeServiceHandler interface {
 	// Version 3 goes on with that next step, and so does 4.
 	// Version 5 has the change repaired if the owner asks for that.
 	// Version 6 goes on with the next step that can have a failed head checked once more.
+	// Version 7 goes on with the next step whose rounds give writers lessons.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -518,6 +549,12 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(changeServiceMethods.ByName("OpenChange")),
 		connect.WithHandlerOptions(opts...),
 	)
+	changeServiceKeepLessonsHandler := connect.NewUnaryHandler(
+		ChangeServiceKeepLessonsProcedure,
+		svc.KeepLessons,
+		connect.WithSchema(changeServiceMethods.ByName("KeepLessons")),
+		connect.WithHandlerOptions(opts...),
+	)
 	changeServiceAssessChangeHandler := connect.NewUnaryHandler(
 		ChangeServiceAssessChangeProcedure,
 		svc.AssessChange,
@@ -572,6 +609,8 @@ func NewChangeServiceHandler(svc ChangeServiceHandler, opts ...connect.HandlerOp
 			changeServiceCheckChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceOpenChangeProcedure:
 			changeServiceOpenChangeHandler.ServeHTTP(w, r)
+		case ChangeServiceKeepLessonsProcedure:
+			changeServiceKeepLessonsHandler.ServeHTTP(w, r)
 		case ChangeServiceAssessChangeProcedure:
 			changeServiceAssessChangeHandler.ServeHTTP(w, r)
 		case ChangeServiceJudgeChangeProcedure:
@@ -623,6 +662,10 @@ func (UnimplementedChangeServiceHandler) CheckChange(context.Context, *connect.R
 
 func (UnimplementedChangeServiceHandler) OpenChange(context.Context, *connect.Request[v1.OpenChangeRequest]) (*connect.Response[v1.PullRequest], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.OpenChange is not implemented"))
+}
+
+func (UnimplementedChangeServiceHandler) KeepLessons(context.Context, *connect.Request[v1.KeepLessonsRequest]) (*connect.Response[v1.KeepLessonsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.change.v1.ChangeService.KeepLessons is not implemented"))
 }
 
 func (UnimplementedChangeServiceHandler) AssessChange(context.Context, *connect.Request[v1.AssessChangeRequest]) (*connect.Response[v1.Assessment], error) {
