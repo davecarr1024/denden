@@ -281,9 +281,9 @@ func changedBy(diff string) map[string]string {
 	return parts
 }
 
-// added reports whether the part of a diff about a file gives the file its name. A
+// namesFile reports whether the part of a diff about a file gives the file its name. A
 // model chose that name, so no lesson passes it on.
-func added(part string) bool {
+func namesFile(part string) bool {
 	return strings.Contains(part, "\nnew file mode ") || strings.Contains(part, "\nrename to ")
 }
 
@@ -342,12 +342,12 @@ func repairLessons(task string, in *changev1.FixChangeRequest, fixed *changev1.P
 		if cleanPath(name) && !strings.HasSuffix(name, "_test.go") && !strings.HasPrefix(name, "gen/") {
 			sources = append(sources, name)
 		}
-		if before[name] != after[name] && cleanPath(name) && !added(before[name]) {
+		if before[name] != after[name] && cleanPath(name) && !namesFile(before[name]) {
 			repaired = append(repaired, name)
 		}
 	}
 	for name := range after {
-		if _, had := before[name]; !had && cleanPath(name) && !added(after[name]) {
+		if _, had := before[name]; !had && cleanPath(name) && !namesFile(after[name]) {
 			repaired = append(repaired, name)
 		}
 	}
