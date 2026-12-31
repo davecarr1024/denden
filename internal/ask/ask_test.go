@@ -482,6 +482,23 @@ func TestAStepWithoutAPullRequestWhoseVersionIsOnMainLetsTheNextStart(t *testing
 	expect(t, o.said(2), "1. Ring, ask-1-step-1: its last version is on main", "2. Stop, ask-1-step-2: on main with https", "All of it is on main.")
 }
 
+func TestNoStepStartsLongAfterTheOneBeforeItFailed(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	landed := o.hub.Base
+	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return unopened(landed) })
+	// The desk looks at the approval again long after the step ended.
+	o.tasks.ahead.Store(int64(25 * time.Hour))
+	o.tasks.lost.Store("History ask-1-step-1", true)
+	o.hub.Comment(1, "/denden propose -cap 2")
+	o.start()
+	expect(t, o.said(2), "1. Ring, ask-1-step-1: its last version is on main", "2. Stop, ask-1-step-2: not started, because the step before it", "The steps after it are not started.")
+	o.logged("no history")
+	if _, err := o.real.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "ask-1-step-2"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("the second step gave %v", err)
+	}
+}
+
 func TestAStepWithoutAPullRequestIsWaitedForADay(t *testing.T) {
 	t.Parallel()
 	o := open(t)

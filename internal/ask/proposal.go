@@ -70,10 +70,11 @@ func (d Desk) carryOut(ctx context.Context, proposed *taskv1.Task) (string, erro
 	if wrong := fault(decided.Proposal); wrong != "" {
 		return said + "\nNothing was started: " + wrong + "\n", nil
 	}
+	var before *taskv1.Task
 	for i, step := range decided.Proposal.Steps {
 		id := propose.StepKey(proposed.Id, i+1)
 		said += fmt.Sprintf("\n%d. %s, %s: ", i+1, step.Title, id)
-		how, onMain, err := d.step(ctx, id, step, decided)
+		found, how, onMain, err := d.step(ctx, id, before, step, decided)
 		if err != nil || how == "" {
 			return "", err
 		}
@@ -81,41 +82,55 @@ func (d Desk) carryOut(ctx context.Context, proposed *taskv1.Task) (string, erro
 		if !onMain {
 			return said + "\nThe steps after it are not started.\n", nil
 		}
+		before = found
 	}
 	return said + "\nAll of it is on main.\n", nil
 }
 
-// step starts a step, or looks how it is. It says nothing about one that goes on.
-func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decided *proposalv1.Decided) (how string, onMain bool, err error) {
+// step starts a step after the one before it, or looks how it is. It says nothing about
+// one that goes on.
+func (d Desk) step(ctx context.Context, id string, before *taskv1.Task, step *proposalv1.Step, decided *proposalv1.Decided) (found *taskv1.Task, how string, onMain bool, err error) {
 	text := step.Title + "\n\n" + step.Text
 	if decided.Note != "" {
 		text += "\n\nThis was said on approving the whole feature, of which this is a part:\n" + decided.Note
 	}
 	wanted := &changev1.ChangeRequest{Text: text, MayChange: step.MayChange, Repository: &changev1.Repository{Name: d.Hub.Repository}}
-	found, err := d.find(ctx, id)
+	found, err = d.find(ctx, id)
 	if err != nil {
-		return "", false, err
+		return nil, "", false, err
 	}
 	if found == nil {
+		// By then somebody may have asked for it in another way.
+		if before != nil && unopened(before) {
+			if late, err := d.late(ctx, before); late || err != nil {
+				return nil, "not started, because the step before it was not finished within a day", false, err
+			}
+		}
 		base, _, err := d.Hub.Branch(ctx, mainBranch)
 		if err == nil {
 			if err = d.change(ctx, &taskv1.Origin{Kind: "proposal"}, id, base, int(decided.Proposal.StepCap), step, text); hopeless(err) {
-				return "could not be started: " + err.Error(), false, nil
+				return nil, "could not be started: " + err.Error(), false, nil
 			}
 		}
-		return "", false, err
+		return nil, "", false, err
 	}
 	switch {
 	case !asksFor(found, wanted):
-		return "another request has this name", false, nil
+		return found, "another request has this name", false, nil
 	case !task.Final(found.State):
-		return "", false, nil
+		return found, "", false, nil
+	case unopened(found):
+		how, onMain, err = d.withoutPull(ctx, found)
+	default:
+		how, onMain, err = d.became(ctx, found)
 	}
+	return found, how, onMain, err
+}
+
+// unopened reports whether a step has a checked version and ended without a pull request.
+func unopened(ended *taskv1.Task) bool {
 	end := &changev1.Developed{}
-	if returned(found, end) && end.GetPullRequest() == nil && lastHead(found) != "" {
-		return d.withoutPull(ctx, found)
-	}
-	return d.became(ctx, found)
+	return returned(ended, end) && end.GetPullRequest() == nil && lastHead(ended) != ""
 }
 
 // withoutPull says what came of a step that has a checked version and ended without a
@@ -126,11 +141,19 @@ func (d Desk) withoutPull(ctx context.Context, ended *taskv1.Task) (how string, 
 	if err != nil || landed {
 		return "its last version is on main", landed, err
 	}
+	if late, err := d.late(ctx, ended); err != nil || !late {
+		return "", false, err
+	}
+	return d.became(ctx, ended)
+}
+
+// late reports whether a step ended longer ago than a person is waited for.
+func (d Desk) late(ctx context.Context, ended *taskv1.Task) (bool, error) {
 	// A task does not say when it ended, but its history does. Both times are the database's.
 	history, err := d.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: ended.Id}))
 	read, readErr := d.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: ended.Id}))
 	if err := errors.Join(err, readErr); err != nil {
-		return "", false, err
+		return false, err
 	}
 	var at time.Time
 	for _, change := range history.Msg.Transitions {
@@ -138,10 +161,7 @@ func (d Desk) withoutPull(ctx context.Context, ended *taskv1.Task) (how string, 
 			at = change.At.AsTime()
 		}
 	}
-	if read.Msg.ReadAt.AsTime().Sub(at) < landingWait {
-		return "", false, nil
-	}
-	return d.became(ctx, ended)
+	return read.Msg.ReadAt.AsTime().Sub(at) >= landingWait, nil
 }
 
 // change asks for a change to the project at a commit, as a person would.
