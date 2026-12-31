@@ -3,7 +3,6 @@ package pages_test
 import (
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"strings"
 	"testing"
 
@@ -168,22 +167,5 @@ func TestAReaderIsNotToldWhatTheLogNames(t *testing.T) {
 				t.Errorf("%s tells a reader %q:\n%s", path, kept, got)
 			}
 		}
-	}
-}
-
-func TestTheTwoFormsOfHowItWentDifferOnlyInWhatIsLeftToRepair(t *testing.T) {
-	t.Parallel()
-	went := func(file string) string {
-		source, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, defined, _ := strings.Cut(string(source), `{{define "went"}}`)
-		defined, _, _ = strings.Cut(defined, `{{define `)
-		return strings.TrimSpace(defined)
-	}
-	here := strings.Replace(went("went.html"), `{{with .Repair}}{{template "repair" .}}{{end}}`, "", 1)
-	if there := went("pages.html"); here != there {
-		t.Errorf("went.html has %q, and pages.html %q", here, there)
 	}
 }

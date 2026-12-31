@@ -59,9 +59,11 @@
 {{range .}}<tr><td{{if .Plan}} data-label="Plan"{{end}}>{{text .Plan}}</td><td{{if .Window}} data-label="Window"{{end}}>{{text .Window}}</td><td{{if .Used}} data-label="Used"{{end}}>{{.Used}}</td><td{{if .Stops}} data-label="Denden stops at"{{end}}>{{.Stops}}</td><td{{if .Resets}} data-label="Resets"{{end}}>{{.Resets}}</td><td{{if .Read}} data-label="Read"{{end}}>{{.Read}}</td></tr>
 {{end}}</tbody></table></section>{{end}}
 
-{{define "went"}}<p class="result">{{text .Result}}</p>{{with .Steps}}<ol class="timeline">
+{{define "went"}}<p class="result">{{text .Result}}</p>{{with .Repair}}{{template "repair" .}}{{end}}{{with .Steps}}<ol class="timeline">
 {{range .}}<li><a href="{{link .Task}}" data-go="{{.Task}}">{{text .Words}}</a>{{with .By}} · by {{text .}}{{end}}{{if gt .Tries 1}} · {{.Tries}} tries{{end}}{{with .Took}} · took {{.}}{{end}}{{with .Running}} · running for {{.}}{{end}}{{range .Waited}} · waited {{.}}{{end}}{{with .Said}} · answered: {{text .}}{{end}}{{with .Ended}} · <b>{{.}}</b>{{end}}</li>
 {{end}}</ol>{{else}}<p class="none">Nothing yet.</p>{{end}}{{if eq .LeftOut 1}}<p class="why">1 step that only plans or hands on is left out.</p>{{else if .LeftOut}}<p class="why">{{.LeftOut}} steps that only plan or hand on are left out.</p>{{end}}{{end}}
+
+{{define "repair"}}{{if .Named}}<p>The log of the failed check names:</p><ul>{{range .Named}}<li>{{text .}}</li>{{end}}{{if .More}}<li>and {{.More}} more</li>{{end}}</ul>{{else}}<p>The log of the failed check names no test and no place in a file.</p>{{end}}{{with .Run}}<p><a href="{{.}}">The run of the check at GitHub</a></p>{{end}}{{end}}
 
 {{define "task"}}
 <h1>{{text .Shown.Id}}</h1>

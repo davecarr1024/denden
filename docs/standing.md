@@ -26,7 +26,8 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **Codex is at its stop until 6 January, 01:39 UTC.** An ordinary request, whose files all stand under
   `rule` in `.denden/project.json`, goes out with a review and with `-rounds 5`. Claude then
   [stands in](design.md#reviews), and the change can land without a session. On the first two real changes
-  (#385, #389) that review cost more than one answer may, which #390 repairs.
+  (#385, #389) that review cost more than one answer may. Since #390 a large change is shown to it
+  with fewer rule files. A real one has still to prove that.
 - **Where a session has to land anyway,** a request can say `-no-review`. Then nobody in Denden reviews it,
   and one Claude that did not write it reads the last version before a session lands it. That is its one review. Not for security, money, landing,
   contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
