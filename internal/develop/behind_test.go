@@ -24,8 +24,8 @@ func TestAFailedHeadIsBroughtUpOnlyWithoutARepair(t *testing.T) {
 	}{
 		"with a round left it is repaired first": {&team{good: "c1", newer: moving("c1")}, "c1", full("b1"), 2, 1},
 		"if nothing was fixed it is brought up":  {&team{good: "c1", newer: moving("c1"), fix: same}, "c1", full("b1"), 2, 1},
-		"without a round left it is brought up":  {&team{good: "c2", newer: moving("c1", "", "c2")}, "c2", full("b3"), 3, 2},
-		"main moves during a repair check":       {&team{good: "c2", newer: moving("", "c1", "c2")}, "c2", full("b3"), 3, 2},
+		"without a round left it is brought up":  {&team{good: "c2", newer: moving("c1", "", "", "", "c2")}, "c2", full("b5"), 5, 4},
+		"main moves during a repair check":       {&team{good: "c2", newer: moving("", "", "", "c1", "c2")}, "c2", full("b5"), 5, 4},
 		"a current repair goes to the fixer":     {&team{good: "d3"}, "d3", full("b0"), 3, 2},
 		"a conflicting repair goes to the fixer": {&team{good: "d3", newer: conflict}, "d3", full("b0"), 3, 2},
 		"not behind it is repaired":              {&team{good: "d2"}, "d2", full("b0"), 2, 1},
@@ -55,18 +55,18 @@ func TestAFailedHeadIsBroughtUpOnlyWithoutARepair(t *testing.T) {
 // The third move of main would pass, but only two updates are counted.
 func TestAFailedHeadWithBothUpdatesUsedStops(t *testing.T) {
 	simulate(t, func(t *testing.T, o *worktest.Office) {
-		s := &team{good: "c3", newer: moving("", "", "c1", "c2", "c3")}
+		s := &team{good: "c3", newer: moving("", "", "", "", "c1", "c2", "c3")}
 		o.Worker("w", s.implementations()...).Start()
 		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		head := got.GetChecked().GetHead()
-		if head.GetRepository().GetCommit() != full("c2") || head.GetBase() != full("b4") || got.Rounds != 3 || got.GetStopped() != roundLimit {
-			t.Errorf("it ended with %v, want c2 on b4 after 3 rounds and the round limit", got)
+		if head.GetRepository().GetCommit() != full("c2") || head.GetBase() != full("b6") || got.Rounds != 5 || got.GetStopped() != roundLimit {
+			t.Errorf("it ended with %v, want c2 on b6 after 5 rounds and the round limit", got)
 		}
-		if s.fixes.Load() != 2 || s.opens.Load() != 0 {
-			t.Errorf("there were %d fixes and %d pull requests, want 2 and 0", s.fixes.Load(), s.opens.Load())
+		if s.fixes.Load() != 4 || s.opens.Load() != 0 {
+			t.Errorf("there were %d fixes and %d pull requests, want 4 and 0", s.fixes.Load(), s.opens.Load())
 		}
 	})
 }
