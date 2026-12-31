@@ -526,7 +526,7 @@ func TestATapOpensItsOwnDecisionAndAnswersNothing(t *testing.T) {
 		tab = browser.Open(t, d.URL+way)
 		shows := `!!document.querySelector('form [value="yes"]')`
 		if resolved {
-			shows = `!!document.querySelector(".said") && !document.querySelector("form")`
+			shows = `!!document.querySelector(".said") && !document.querySelector("main form")`
 		}
 		tab.Wait(`location.pathname === "/decision" && location.search === "?id=ask" && ` + shows)
 

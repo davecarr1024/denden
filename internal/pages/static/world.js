@@ -1755,8 +1755,8 @@ function rest() {
   else back();
 }
 document.addEventListener("keydown", event => {
-  // An open panel of the header takes Escape for itself.
-  if (event.key === "Escape" && scene && !document.querySelector("header :popover-open") && !shut()) back();
+  // An open panel of the browser, of the header or the corner, takes Escape for itself.
+  if (event.key === "Escape" && scene && !document.querySelector("[popover]:popover-open") && !shut()) back();
 });
 
 // A link that acts as a button also answers the space bar.

@@ -44,6 +44,11 @@ type Header struct {
 // A wide window shows the name, the tabs, and the box. A narrow or low one shows a
 // bar, in which the tabs and the box are panels of the browser. The style sheet
 // tells which, and static/bar.js does what that cannot.
+//
+// After the header of every page but the one that stops Denden comes the control in
+// the corner, which says whether Denden works. As written here it is a link to that
+// page. A page that is kept current may ask, so it also gets the button and the
+// panel that static/bar.js puts to use.
 const HeaderTemplate = `{{define "header"}}<header>
 <a class="name" href="/" aria-label="Denden world{{with .Instance}} · {{text .}}{{end}}">
 {{template "logo"}}
@@ -56,7 +61,17 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{if .Live}}<p id="old" role="status">Not live: this page is not being refreshed.</p>{{end}}
 <button class="tool" type="button" popovertarget="menu"><span aria-hidden="true">☰</span><span class="word">Menu</span></button>
 <button class="tool" type="button" popovertarget="request"><span aria-hidden="true">✎</span><span class="word">Request</span><span class="some"><span aria-hidden="true">●</span><span class="word">, with text not sent</span></span></button>
-{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>{{end}}`
+{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>{{if ne .Tab "stop"}}
+<div id="den" data-state="unknown">
+<a class="den-control" href="/stop"><span aria-hidden="true">?</span><span class="word">Denden: </span><span class="den-word">Not known</span></a>
+{{if .Live}}<button class="den-control" type="button" popovertarget="den-stop" hidden><span aria-hidden="true">▶</span><span class="word">Denden: </span><span class="den-word">Working</span></button>
+<div id="den-stop" popover role="dialog" aria-labelledby="den-ask">
+<p id="den-ask"><strong>Stop Denden?</strong></p>
+<p>No new work starts. What runs goes on to its end, and a landing already past its last check still finishes. Only the owner can start it again, with their passkey.</p>
+<form method="post" action="/stop"><button name="to" value="stop">Stop</button><button type="button" popovertarget="den-stop" popovertargetaction="hide" autofocus>Keep working</button></form>
+<p><a href="/stop">The page Stop</a></p>
+</div>{{end}}
+</div>{{end}}{{end}}`
 
 // Tab is a page that every page links to.
 type Tab struct{ Name, Path, Title string }
