@@ -76,9 +76,12 @@ type lostPart struct {
 	Partial bool
 	// Advice stands beside the first line, with the numbers that it rests on.
 	Advice    pace.Advice
-	Saved     string
 	Unused    int32
 	Questions string
+	// Unasked is how long nothing was asked, or "" if that is not said, and Ask
+	// whether to suggest asking for something.
+	Unasked string
+	Ask     bool
 	// Took says how long a change took, or is "" if not all is read.
 	Took string
 }
@@ -130,28 +133,51 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	if complete && recorded {
 		made.Took = o.changeTime(ended.Tasks, over, now.Add(-pace.Day))
 	}
-	losses := pace.Lost(requests, now)
-	for _, loss := range losses {
-		switch {
-		case loss.Cause != pace.Unasked:
-			made.Lines = append(made.Lines, fmt.Sprintf("%s: %s, in %d %s", causeWords[loss.Cause], waited(loss.For), loss.Requests, plural(loss.Requests, "request")))
-		case complete: // What is not read may have been asked for then.
-			made.Lines = append(made.Lines, fmt.Sprintf("%s: %s", causeWords[loss.Cause], waited(loss.For)))
+	// The time in which nothing was asked is of the day and not of requests, so
+	// it is not one of the causes.
+	var causes []pace.Loss
+	var unasked pace.Loss
+	for _, loss := range pace.Lost(requests, now) {
+		if loss.Cause == pace.Unasked {
+			unasked = loss
+			continue
 		}
+		causes = append(causes, loss)
+		made.Lines = append(made.Lines, lostLine(loss))
 	}
-	if !complete || len(losses) == 0 {
+	if !complete { // What is not read may have been asked for at any time.
 		return made
 	}
-	made.Advice = pace.Advise(losses[0], pace.Facts{Questions: questions, Open: unfinished, Unused: func() int32 {
+	facts := pace.Facts{Questions: questions, Open: unfinished, Unused: func() int32 {
 		made.Unused = o.unused(ctx, pace.WriterPlan(requests))
 		return made.Unused
-	}})
-	made.Saved = waited(losses[0].For)
+	}}
+	if unasked.For > 0 {
+		made.Unasked = waited(unasked.For)
+		made.Ask = pace.Advise(unasked, facts) == pace.AskForMore
+	}
+	if len(causes) > 0 {
+		made.Advice = pace.Advise(causes[0], facts)
+	}
 	made.Questions = "1 question waits for you"
 	if questions != 1 {
 		made.Questions = fmt.Sprintf("%d questions wait for you", questions)
 	}
 	return made
+}
+
+// lostLine says what a cause cost, added up over the requests that lost time to
+// it, and with several also the mean for one, to the nearest minute.
+func lostLine(loss pace.Loss) string {
+	line := fmt.Sprintf("%s: %s in %d %s", causeWords[loss.Cause], waited(loss.For), loss.Requests, plural(loss.Requests, "request"))
+	if loss.Requests < 2 {
+		return line
+	}
+	mean := (loss.For / time.Duration(loss.Requests)).Round(time.Minute)
+	if mean < time.Minute {
+		return line + ", under 1 min each"
+	}
+	return line + ", about " + waited(mean) + " each"
 }
 
 // changeTime says the middle of how long the changes took that landed since

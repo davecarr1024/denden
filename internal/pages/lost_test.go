@@ -129,14 +129,15 @@ func TestBootstrapSaysWhatCostTimeAndSuggestsOneMoreWriter(t *testing.T) {
 	api := around(writerDay())
 	api.Plans = planned{resets: true}
 	section := bootstrapOf(t, api)()
-	expectSection(t, section, "1 request waits for a free writer", "<p>a free writer: 3 h 0 min, in 1 request</p>",
-		"One more writer could have saved up to 3 h 0 min. About 69% of the plan goes unused. The server needs room for it.")
-	saysNot(t, section, partial, "nothing was asked")
+	expectSection(t, section, "1 request waits for a free writer",
+		"<h2>Time lost in the last 24 hours, added up over all requests</h2>", "<p>a free writer: 3 h 0 min in 1 request</p>",
+		"One more writer could have shortened these waits. About 69% of the plan goes unused. The server needs room for it.")
+	saysNot(t, section, partial, "Nothing was asked")
 
 	for name, plans := range map[string]planned{"the reset is not known": {}, "the plans cannot be read": {calls: new(int)}} {
 		api.Plans = plans
 		section := bootstrapOf(t, api)()
-		expectSection(t, section, "a free writer: 3 h 0 min")
+		expectSection(t, section, "a free writer: 3 h 0 min in 1 request")
 		if strings.Contains(section, "One more writer") {
 			t.Errorf("%s:\n%s", name, section)
 		}
@@ -150,23 +151,51 @@ func TestBootstrapPointsToWhatWaitsForYou(t *testing.T) {
 	h := holding{}
 	h.since("ask", 3*time.Hour, true)
 	h.over("long", 30*time.Hour, 0)
-	expectSection(t, bootstrapOf(t, around(h))(), "<p>you: 3 h 0 min, in 1 request</p>", `<a href="/for-you">1 question waits for you</a>`)
-	h.since("too", time.Hour, true)
-	expectSection(t, bootstrapOf(t, around(h))(), "in 2 requests</p>", `<a href="/for-you">2 questions wait for you</a>`)
+	expectSection(t, bootstrapOf(t, around(h))(), "<p>you: 3 h 0 min in 1 request</p>", `<a href="/for-you">1 question waits for you</a>`)
+	h.since("too", time.Hour+time.Minute, true)
+	// The mean is 2 h and half a minute, which is said to the nearest minute.
+	expectSection(t, bootstrapOf(t, around(h))(), "<p>you: 4 h 1 min in 2 requests, about 2 h 1 min each</p>",
+		`<a href="/for-you">2 questions wait for you</a>`)
+}
+
+func TestBootstrapSaysNoMeanOfUnderAMinuteAsAboutOne(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	for i := range 40 {
+		h.since(fmt.Sprintf("ask-%d", i), 0, true)
+		at := timestamppb.New(noon.Add(-20 * time.Second))
+		h.tasks[i].SubmittedAt, h.history[i].At = at, at
+	}
+	expectSection(t, bootstrapOf(t, around(h))(), "<p>you: 13 min in 40 requests, under 1 min each</p>")
+}
+
+func TestBootstrapDoesNotCompareTheTimeNothingWasAskedWithTheCauses(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	// Nothing was asked for much longer than the question has waited.
+	h.since("ask", 3*time.Hour, true)
+	section := bootstrapOf(t, around(h))()
+	expectSection(t, section, "<p>you: 3 h 0 min in 1 request</p>", `<a href="/for-you">1 question waits for you</a>`,
+		"<p>Nothing was asked for 21 h 0 min of these 24 hours.</p>")
+	// A request is open, so it does not suggest to ask for one.
+	saysNot(t, section, "Ask for something.", "nothing was asked:")
 }
 
 func TestBootstrapSaysThatNothingWasAskedOrLost(t *testing.T) {
 	t.Parallel()
 	h := holding{}
 	h.over("old", 25*time.Hour, 23*time.Hour)
-	expectSection(t, bootstrapOf(t, around(h))(), "Nothing is asked of Denden.", "<p>nothing was asked: 23 h 0 min</p>",
+	section := bootstrapOf(t, around(h))()
+	expectSection(t, section, "Nothing is asked of Denden.", "No cause cost ten minutes in the last 24 hours.",
+		"<p>Nothing was asked for 23 h 0 min of these 24 hours.</p>",
 		`Ask for something. <a href="#next">What comes next is below</a>`)
+	saysNot(t, section, "added up over all requests")
 
 	h = holding{}
 	h.over("long", 30*time.Hour, 0)
-	section := bootstrapOf(t, around(h))()
+	section = bootstrapOf(t, around(h))()
 	expectSection(t, section, "No cause cost ten minutes in the last 24 hours.")
-	saysNot(t, section, partial, `class="advice"`)
+	saysNot(t, section, partial, "Nothing was asked", `class="advice"`)
 }
 
 func TestBootstrapReadsTenEndedRequestsAtATime(t *testing.T) {
@@ -186,14 +215,14 @@ func TestBootstrapReadsTenEndedRequestsAtATime(t *testing.T) {
 	read := bootstrapOf(t, around(shifting{holding: h, later: &later}))
 	section := read()
 	expectSection(t, section, partial)
-	saysNot(t, section, "nothing was asked", "No cause cost", `class="advice"`)
+	saysNot(t, section, "Nothing was asked", "No cause cost", `class="advice"`)
 	read()
 	section = read()
-	expectSection(t, section, "nothing was asked: 23 h 0 min")
+	expectSection(t, section, "Nothing was asked for 23 h 0 min of these 24 hours.")
 	saysNot(t, section, partial)
 	// A day later, what was kept is dropped.
 	later = 48 * time.Hour
-	expectSection(t, read(), "nothing was asked: 24 h 0 min")
+	expectSection(t, read(), "Nothing was asked for 24 h 0 min of these 24 hours.")
 }
 
 // changed adds a request for a change, asked and ended so long before noon.
@@ -242,7 +271,7 @@ func TestBootstrapSaysHowLongAChangeTakes(t *testing.T) {
 	h.changed("wish-before", 40*time.Hour, 30*time.Hour)
 	changes = append(changes, landedFrom(4, "wish-proposal", time.Hour), landedFrom(5, "wish-undated", time.Hour),
 		landedFrom(6, "wish-before", 25*time.Hour))
-	expectSection(t, sectionWith(t, h, changes), "<h2>Time lost in the last 24 hours</h2>",
+	expectSection(t, sectionWith(t, h, changes), "of these 24 hours.</p>",
 		"<p>A change took 1 h 5 min from its request to main, the middle of 3. 50 min of it until its request ended, 15 min until it was on main.</p>")
 
 	h, changes = threeChanges()

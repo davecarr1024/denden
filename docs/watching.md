@@ -368,26 +368,34 @@ its first minute.
 Reading the documents into Knowledge and recording who helped are Denden's own upkeep, every few
 minutes. They count as no request here.
 
-**Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, one line for each
-cause, the one that cost the most first, such as *a free writer: 3 h 20 min, in 6 requests*.
+**Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, added up over all
+requests, so that requests that wait at the same time each count, and the sum can come near the
+whole day or pass it. There is one line for each cause, the one that cost the most first, such as
+*a free writer: 3 h 20 min in 6 requests, about 33 min each*. The last part is the mean, to the
+nearest minute, and is left out with one request.
 `internal/pace` counts it from the stories of the requests that were open at any time in those
 hours. A moment of a request is lost to a cause if no try of it was running and a wait with that
-cause was open; of several, the one that began first counts. *Nothing was asked* is the time in
-which no request was open, counted once. A cause under ten minutes has no line.
+cause was open; of several, the one that began first counts. A cause under ten minutes has no line.
 
-Beside the first line stands at most one suggestion, by a fixed rule and no model. It changes
-nothing by itself.
+Below the lines, *Nothing was asked for 1 h 50 min of these 24 hours* says how long no request was
+open. This is time of the day and not of requests, so it is not compared with the causes. Under
+ten minutes it is not said.
 
-| Cost the most | And | Suggestion |
+A suggestion follows a fixed rule and no model, and changes nothing by itself. At most one stands
+beside the first line, for the cause that cost the most, and one beside the sentence about
+nothing asked.
+
+| Beside | If | Suggestion |
 | --- | --- | --- |
-| a free writer, 2 hours or more | at least 10 percent of the plan that the latest writer used will be [unused at its reset](design.md#plan-readings) | one more writer, if the server has room for it |
+| a free writer, 2 hours or more | at least 10 percent of the plan that the latest writer used will be [unused at its reset](design.md#plan-readings) | one more writer could have shortened these waits, if the server has room for it |
 | you | a question waits now | how many do, with a link to *For you* |
 | nothing was asked | no request is open | to ask for something, with a link to what comes next |
 
 The stories of ended requests are kept in memory. A view reads at most ten that are not kept, of
 the 200 that changed last, within a second. While some are missing, the section says *Not all of
-the last 24 hours is read yet*, gives no suggestion, and leaves out *nothing was asked*. So it
-stays with more than 200 requests that ended in a day. Times are counted to the last whole minute.
+the last 24 hours is read yet*, gives no suggestion, and leaves out how long nothing was asked. So
+it stays with more than 200 requests that ended in a day. Times are counted to the last whole
+minute.
 
 **How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
 as *A change took 1 h 5 min from its request to main, the middle of 14. 50 min of it until its

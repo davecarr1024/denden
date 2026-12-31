@@ -155,7 +155,7 @@ func TestDendensOwnUpkeepIsNoRequest(t *testing.T) {
 	want := `Nothing is asked of Denden. The last request ended <time datetime="2026-12-27T11:00:00Z">`
 	expectSection(t, sectionOf(t, around(h)), want, `/world?id=old"`)
 	section := bootstrapOf(t, around(h))()
-	expectSection(t, section, want, "<h2>Time lost in the last 24 hours</h2>", "<p>nothing was asked: 1 h 0 min</p>", "Ask for something.")
+	expectSection(t, section, want, "No cause cost ten minutes", "<p>Nothing was asked for 1 h 0 min of these 24 hours.</p>", "Ask for something.")
 }
 
 func TestTheOverviewSaysWhatHoldsWorkBack(t *testing.T) {

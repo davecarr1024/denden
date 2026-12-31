@@ -25,7 +25,7 @@ func TestAPhoneShowsWhatCostTimeAndOpensWhatWouldHelp(t *testing.T) {
 	t.Parallel()
 	h := holding{}
 	h.since("ask", 3*time.Hour, true)
-	h.over("long", 30*time.Hour, 0)
+	h.since("too", time.Hour, true)
 	server := httptest.NewServer(pages.Handler(around(h), "denden", "", (&servertest.Logs{}).Logger()))
 	t.Cleanup(server.Close)
 
@@ -33,7 +33,9 @@ func TestAPhoneShowsWhatCostTimeAndOpensWhatWouldHelp(t *testing.T) {
 	tab.Phone(390, 844)
 	tab.Wait(`(() => {
 		const lost = document.querySelector("#pace .lost");
-		return !!lost && lost.textContent.includes("you: 3 h 0 min, in 1 request") &&
+		return !!lost && lost.textContent.includes("Time lost in the last 24 hours, added up over all requests") &&
+			lost.textContent.includes("you: 4 h 0 min in 2 requests, about 2 h 0 min each") &&
+			lost.textContent.includes("Nothing was asked for 21 h 0 min of these 24 hours.") &&
 			document.documentElement.scrollWidth <= innerWidth &&
 			[...lost.querySelectorAll("*")].every((n) => n.scrollWidth <= n.clientWidth || n.clientWidth === 0);
 	})()`)

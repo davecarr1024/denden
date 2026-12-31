@@ -35,7 +35,6 @@ var causeWords = map[pace.Cause]string{
 	pace.Check:    "GitHub's check",
 	pace.Landing:  "the landing",
 	pace.Outside:  "something outside",
-	pace.Unasked:  "nothing was asked",
 }
 
 // paceSection is what the section shows: the first of these that is set, else
