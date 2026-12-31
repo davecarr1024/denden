@@ -150,6 +150,7 @@ codex_volume="$project-codex-login"
 log_driver=json-file
 [ ! -S /run/systemd/journal/socket ] || [ ! -d /var/log/journal ] || log_driver=journald
 copy_commit="" copy_volume=""
+data_stays="" # Set when Den keeps its data, and the copy is only tried on.
 prepared="" # What the copy holds once it is up to date, in short.
 
 compose() {
@@ -340,7 +341,7 @@ store() {
     echo 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;'
     echo 'SELECT pg_export_snapshot() AS snapshot \gset'
     echo '\setenv SNAPSHOT :snapshot'
-    echo '\! rm -f /tmp/database && pg_dump --username denden --dbname denden --format custom --snapshot "$SNAPSHOT" --file /tmp/partial && mv /tmp/partial /tmp/database'
+    echo '\! rm -f /tmp/database && pg_dump --username denden --dbname denden --format custom --compress=zstd:1 --snapshot "$SNAPSHOT" --file /tmp/partial && mv /tmp/partial /tmp/database'
     summarize "$columns"
   } | sql home >"$partial/contents" &&
     home exec --no-TTY postgres cat /tmp/database >"$partial/database" &&
@@ -374,7 +375,9 @@ prepare() {
   if [ -n "${2:-}" ]; then
     copy exec --no-TTY postgres pg_restore --username denden --dbname denden --no-owner \
       --exit-on-error --single-transaction <"$2/database" || { say "the backup cannot be restored"; return 1; }
+    mark restore
     same_contents copy "$2" || return 1
+    mark compare
   fi
   copy run --rm --no-deps migrate >&2 || { say "the migration failed"; return 1; }
   # Den will have only this volume, so everything else of the copy goes, also volumes
@@ -382,8 +385,12 @@ prepare() {
   quietly copy down --volumes && start_database copy || return 1
   uses_volume || { say "this version keeps its data outside Den's volume"; return 1; }
   copy run --rm --no-deps migrate preflight >&2 || { say "this version cannot go on with the tasks"; return 1; }
-  if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
-  prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
+  # Where the data does not move, the copy is thrown away, and there is nothing more
+  # to hold it against.
+  if [ -z "$data_stays" ]; then
+    if [ -n "${2:-}" ]; then same_contents copy "$2" "$(columns_of "$2")" || return 1; fi
+    prepared="$(summarize "$kept" | sql copy)" && [ -n "$prepared" ] || return 1
+  fi
   quietly copy up --detach --no-build --wait server || { say "the server does not start"; return 1; }
   if [ -n "$looking" ]; then
     # Without a port here it is not the pages that are wrong, and the switch will tell.
@@ -657,6 +664,7 @@ swap() {
   mark backup
   say "trying ${1:0:12} on a copy, while Den goes on"
   looking=1
+  data_stays=1
   prepare "$1" "$stored" && discard_copy || exit $?
   mark drill
   # What was asked meanwhile is in Den, and not in the copy. Asked first while Den is
@@ -1103,7 +1111,7 @@ in_knowledge() {
 # send_copy OWNER/NAME [start-over] brings the copy up to date and sends it. A copy only ever
 # gains files. So if Knowledge has lost something, that fails, and what was sent stays.
 send_copy() {
-  local strange
+  local listed strange
   is_private "$1" && read_copies "$1" || return 1
   if [ -z "${2:-}" ] && ! holds_last; then
     problem=changed
@@ -1124,7 +1132,8 @@ send_copy() {
   fi
   copies add --all --force . || return 1
   # Nothing but what the copy consists of.
-  strange="$(copies ls-files --stage | grep -vE $'^100644 [0-9a-f]+ 0\t(@contents|.+/@[0-9]+\\.(json|value))$' || true)"
+  listed="$(copies ls-files --stage)" || return 1
+  strange="$(grep -vE $'^100644 [0-9a-f]+ 0\t(@contents|.+/@[0-9]+\\.(json|value))$' <<<"$listed" || true)"
   if [ -n "$strange" ]; then
     problem=changed
     say "there are files beside the copy, so nothing is sent"

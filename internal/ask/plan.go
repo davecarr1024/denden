@@ -23,13 +23,13 @@ import (
 
 const (
 	// What a choice and a change may each count, in dollars.
-	choiceCap, changeCap = 4, 12
+	choiceCap, changeCap = 2, 12
 	// maxOpen is how many changes that Denden chose may wait for a person before it
 	// starts nothing more.
 	maxOpen = 3
 	// spareChoices is how many choices of a day may come to nothing. Each costs, and main
 	// can move all day.
-	spareChoices = 3
+	spareChoices = 1
 	// remembered is how many earlier requests a choice is shown.
 	remembered = 25
 	// maxRemembered is the most bytes of each text of one.

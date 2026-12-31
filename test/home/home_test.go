@@ -477,7 +477,7 @@ PATH="${PATH#*:}" exec docker "$@"
 		h.script("up", next)
 		h.path = ""
 		times, err := os.ReadFile(filepath.Join(h.dir, "home", "times"))
-		if err != nil || !regexp.MustCompile(`^build \d+s\nwait \d+s\nbackup \d+s\ndrill \d+s\nswitch \d+s\n$`).Match(times) {
+		if err != nil || !regexp.MustCompile(`^build \d+s\nwait \d+s\nbackup \d+s\nrestore \d+s\ncompare \d+s\ndrill \d+s\nswitch \d+s\n$`).Match(times) {
 			t.Errorf("the parts of the upgrade are not noted: %q, %v", times, err)
 		}
 		calls, err := os.ReadFile(filepath.Join(h.dir, "home", "calls"))
