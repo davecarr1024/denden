@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Runs the unit, database, and browser tests against a throwaway PostgreSQL and
-# Chrome.
+# Chrome. "scripts/test.sh slow" runs only the packages that take longest, and
+# "scripts/test.sh others" the rest.
+part="${1:-all}"
+case "$part" in all | slow | others) ;; *) echo "say slow, others, or nothing" >&2 && exit 2 ;; esac
 source "$(dirname "$0")/lib.sh"
 lock_checkout
 
@@ -43,6 +46,11 @@ done
 # the others. The coverage gate still notices a package that no test loads.
 list="$(go list -tags integration \
   -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...)"
+slow='/internal/(pages|publish)$'
+case "$part" in
+slow) list="$(grep -E "$slow" <<<"$list")" ;;
+others) list="$(grep -vE "$slow" <<<"$list")" ;;
+esac
 mapfile -t tested <<<"$list"
 production="$(scripts/production-packages.sh | paste -sd,)"
 
