@@ -1057,7 +1057,7 @@ in_knowledge() {
 # send_copy OWNER/NAME [start-over] brings the copy up to date and sends it. A copy only ever
 # gains files. So if Knowledge has lost something, that fails, and what was sent stays.
 send_copy() {
-  local strange
+  local listed strange
   is_private "$1" && read_copies "$1" || return 1
   if [ -z "${2:-}" ] && ! holds_last; then
     problem=changed
@@ -1078,7 +1078,8 @@ send_copy() {
   fi
   copies add --all --force . || return 1
   # Nothing but what the copy consists of.
-  strange="$(copies ls-files --stage | grep -vE $'^100644 [0-9a-f]+ 0\t(@contents|.+/@[0-9]+\\.(json|value))$' || true)"
+  listed="$(copies ls-files --stage)" || return 1
+  strange="$(grep -vE $'^100644 [0-9a-f]+ 0\t(@contents|.+/@[0-9]+\\.(json|value))$' <<<"$listed" || true)"
   if [ -n "$strange" ]; then
     problem=changed
     say "there are files beside the copy, so nothing is sent"
