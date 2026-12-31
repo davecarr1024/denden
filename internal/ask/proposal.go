@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -21,6 +22,10 @@ import (
 // recent is how many requests, those that changed last, may hold an approval that is
 // still to be carried out.
 const recent = 200
+
+// landingWait is how long after a step ended without a pull request a person is waited
+// for to land its last version, before it is said that the steps after it are not started.
+const landingWait = 24 * time.Hour
 
 // proposed reports whether a task is a request for a proposal for this repository that
 // was decided on.
@@ -106,7 +111,37 @@ func (d Desk) step(ctx context.Context, id string, step *proposalv1.Step, decide
 	case !task.Final(found.State):
 		return "", false, nil
 	}
+	end := &changev1.Developed{}
+	if returned(found, end) && end.GetPullRequest() == nil && lastHead(found) != "" {
+		return d.withoutPull(ctx, found)
+	}
 	return d.became(ctx, found)
+}
+
+// withoutPull says what came of a step that has a checked version and ended without a
+// pull request. A person may still land that version, so it is waited for, and nothing is
+// said meanwhile.
+func (d Desk) withoutPull(ctx context.Context, ended *taskv1.Task) (how string, onMain bool, err error) {
+	landed, err := d.landedLater(ctx, ended)
+	if err != nil || landed {
+		return "its last version is on main", landed, err
+	}
+	// A task does not say when it ended, but its history does. Both times are the database's.
+	history, err := d.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: ended.Id}))
+	read, readErr := d.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: ended.Id}))
+	if err := errors.Join(err, readErr); err != nil {
+		return "", false, err
+	}
+	var at time.Time
+	for _, change := range history.Msg.Transitions {
+		if change.Task == ended.Id && task.Final(change.To) {
+			at = change.At.AsTime()
+		}
+	}
+	if read.Msg.ReadAt.AsTime().Sub(at) < landingWait {
+		return "", false, nil
+	}
+	return d.became(ctx, ended)
 }
 
 // change asks for a change to the project at a commit, as a person would.

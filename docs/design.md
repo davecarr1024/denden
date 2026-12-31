@@ -1643,7 +1643,11 @@ nothing.
 
 **A yes starts the changes,** however long ago the proposal was asked for, and wherever.
 The publisher starts each as a request of its own once the last is on `main`, and stops at
-the first that does not get there. The key of each follows from the proposal's, so none
+the first that does not get there. A step that ended without a pull request, but with a
+checked version, still gets there if a person lands that version. The publisher waits for that
+for 24 hours after the step ended, by the database's clock, and says nothing meanwhile. Then it
+says that the steps after it are not started. If it looks at the approval again later and finds
+the version on `main`, it goes on all the same. The key of each follows from the proposal's, so none
 starts twice, and a task of that name that asks for something else stops it too. A proposal
 for another repository is left to whoever serves that one. What the
 person wrote beside the yes goes into each request, and so into its pull request, which is
