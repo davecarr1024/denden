@@ -170,14 +170,14 @@ func TestAHalfWrittenRequestIsNotLost(t *testing.T) {
 	tab.Wait(`!!document.querySelector("header #request") && ` + stillThere)
 
 	// Another tab of Den, a reload, a page with a problem, and the way back.
-	tab.Follow(`nav [href="/tasks"]`)
-	tab.Wait(`location.pathname === "/tasks" && ` + stillThere)
+	tab.Follow(`nav [href="/execution"]`)
+	tab.Wait(`location.pathname === "/execution" && ` + stillThere)
 	load(tab, `location.reload()`)
 	tab.Wait(stillThere)
 	load(tab, `location.assign("/task?id=missing")`)
 	tab.Wait(`location.pathname === "/task" && ` + stillThere)
-	tab.Follow(`nav [href="/overview"]`)
-	tab.Wait(`location.pathname === "/overview" && ` + stillThere)
+	tab.Follow(`nav [href="/bootstrap"]`)
+	tab.Wait(`location.pathname === "/bootstrap" && ` + stillThere)
 
 	// A request that is refused was not sent, and is kept.
 	browser.Eval[bool](tab, `(document.querySelector("#request [name=key]").value = "another", true)`)
@@ -297,7 +297,7 @@ func TestGoingBackDoesNotEmptyTheBox(t *testing.T) {
 			s.scriptless.Store(scriptless)
 			tab := browser.Open(t, s.URL)
 			writeRequest(tab, "Half a request")
-			tab.Follow(`nav [href="/tasks"]`)
+			tab.Follow(`nav [href="/execution"]`)
 			want := "Half a request"
 			if !scriptless {
 				// What the tab keeps is newer than what the browser saw on the page before.

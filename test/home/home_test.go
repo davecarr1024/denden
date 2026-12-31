@@ -333,16 +333,17 @@ func (h *home) expectPeople(want map[string]int) {
 	}
 }
 
-// Starting a Den takes long, so one does it, and then three go through
-// everything at once: that one is upgraded, and two are made from its backup.
-// The upgrades of one all fail on the copy, and those of the other fail at home.
+// Starting a Den takes long, so one does it, and then four go through
+// everything at once: that one is upgraded, and three are made from its backup.
+// The upgrades of one all fail on the copy, one goes back to the version before,
+// and one is upgraded without moving its data.
 // They mostly wait for Docker, so side by side they take little more than one.
 func TestDenKeepsEverything(t *testing.T) {
 	t.Parallel()
 	source := copySource(t)
 	first := strings.TrimSpace(run(t, source, nil, "git", "rev-parse", "HEAD"))
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
-	broken := newHome(t, copyRepository(t, source))
+	broken, inPlace := newHome(t, copyRepository(t, source)), newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
 	h.behindProxy()
 	// Nobody could act there, so nothing starts before somebody is named.
@@ -435,6 +436,16 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.goBack(first, next, backup)
 		h.expectVersion(first)
 	})
+	t.Run("in place", func(t *testing.T) {
+		t.Parallel()
+		h := inPlace.in(t)
+		h.script("restore", backup)
+		// A backup holds no login, and an upgrade in place has to keep the writer.
+		h.signsIn()
+		same := h.takesOverInPlace(first)
+		h.expectWriter(same)
+		h.failAtHome(same)
+	})
 	t.Run("upgraded", func(t *testing.T) {
 		t.Parallel()
 		h := h.in(t)
@@ -509,8 +520,6 @@ PATH="${PATH#*:}" exec docker "$@"
 			h.t.Errorf("up on a full disk: %v\n%s", err, out)
 		}
 		h.expectVersion(next)
-		same := h.takesOverInPlace(next)
-		h.failAtHome(same)
 		h.script("restore", backup)
 		h.expectVersion(first)
 		h.expectWriter(first)
@@ -587,9 +596,6 @@ PATH="${PATH#*:}" exec docker "$@"
 	h.sql("DELETE FROM tasks WHERE id = 'late-work'; DELETE FROM trees WHERE root = 'late-work'")
 
 	next := change("two")
-	if err := os.Remove(filepath.Join(h.dir, "home", "during")); err != nil {
-		h.t.Fatal(err)
-	}
 	volumes := h.volumes()
 	h.stub("docker", `case "$*" in *"-copy "*" migrate preflight"*)
 	curl -s --noproxy localhost "http://localhost:$DENDEN_HOME_PORT/overview" | grep -c "Den is updating" >>"$DENDEN_HOME_DIR/during" ;;
@@ -672,6 +678,21 @@ esac
 	}
 }
 
+// give offers Den a token of a Claude plan.
+func (h *home) give(token string) (string, error) {
+	return h.try("bash", "-c", `printf '%s\n' "$0" | scripts/den.sh login claude`, token)
+}
+
+// signsIn gives Den a login that it takes, and a budget for each month.
+func (h *home) signsIn() {
+	h.t.Helper()
+	out, err := h.give(login + strings.Repeat("x", 90))
+	if err != nil || strings.Contains(out, login) {
+		h.t.Fatalf("login = %v, and must not show the token:\n%s", err, out)
+	}
+	h.script("budget", "12.50")
+}
+
 // startsAWriter gives Den a login, which no server ever sees because there is
 // nothing to write, and a budget for each month.
 func (h *home) startsAWriter(commit string) {
@@ -679,17 +700,10 @@ func (h *home) startsAWriter(commit string) {
 	h.refused("say whose login", "login")
 	h.refused("say whose login", "login", "nobody")
 	h.refused("say how many dollars", "budget", "lots")
-	give := func(token string) (string, error) {
-		return h.try("bash", "-c", `printf '%s\n' "$0" | scripts/den.sh login claude`, token)
-	}
-	if out, err := give("sk-ant-api03-" + strings.Repeat("x", 90)); err == nil || !strings.Contains(out, "not a whole token of a Claude plan") {
+	if out, err := h.give("sk-ant-api03-" + strings.Repeat("x", 90)); err == nil || !strings.Contains(out, "not a whole token of a Claude plan") {
 		h.t.Fatalf("a key that bills money gave %v:\n%s", err, out)
 	}
-	out, err := give(login + strings.Repeat("x", 90))
-	if err != nil || strings.Contains(out, login) {
-		h.t.Fatalf("login = %v, and must not show the token:\n%s", err, out)
-	}
-	h.script("budget", "12.50")
+	h.signsIn()
 	h.expectWriter(commit)
 	h.refused("say how many writers", "writers", "0")
 	h.expectWriters(2)

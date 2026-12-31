@@ -86,7 +86,7 @@ func TestBootstrapIsReadOnAPhoneAndADesktop(t *testing.T) {
 		} else {
 			tab.Resize(1440, 900)
 		}
-		tab.Wait(`[...document.querySelectorAll("nav a")].map((a) => a.textContent).join().includes("Bootstrap,Changes")`)
+		tab.Wait(`[...document.querySelectorAll("nav a")].map((a) => a.textContent).join().includes("Bootstrap,Knowledge")`)
 		reach(tab, press, `main a[href="/bootstrap"]`)
 		tab.Arrives("/bootstrap")
 

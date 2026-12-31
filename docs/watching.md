@@ -5,8 +5,14 @@ Whatever glows or moves on them stands for something recorded.
 
 **On a phone,** which is a window up to 49.99rem wide or up to 30rem high, the top of every
 page is one slim bar, also on the page that stops Denden and on **Who did what**. A wider and
-higher window shows the name, the tabs and the box of a request instead, except over the
-map of the world, which fills its window below this bar.
+higher window shows the name, what needs you, the tabs and the box of a request instead,
+except over the map of the world, which fills its window below this bar.
+
+**The tabs** are *World*, *For you*, *Bootstrap*, *Knowledge* and *Execution*. The other pages
+keep their addresses, and each marks the tab that it belongs to: *Bootstrap* for *Changes* and
+the overview, *Execution* for *Tasks*, *Knowledge* for *Views* and *For you* for *Trouble*.
+The page that stops Denden marks none. The tab's page leads to each of them by one line, and
+the control in the corner to the one that stops Denden.
 
 - **The bar** has the sign of Denden, which leads to the first page, the name of the page, a
   button for the menu, and one for a request.
@@ -16,12 +22,13 @@ map of the world, which fills its window below this bar.
   beside it, its button and, with scripts on, going back close it. With scripts on, a tap on
   the page beside it does nothing else. The request button shows that the box holds text.
   Sending closes the box.
-- **What needs you** shows in the closed bar: how many questions wait for a person, which
-  leads to For you, and how many open cases of [Trouble](#trouble) need the owner, which leads
-  there. Each is read for at most a second, and one that cannot be read says that it is not
-  known, as Trouble does if Denden did not look lately and has no case that needs them. Cases
+- **What needs you** shows in the header at every size, also in the closed bar: how many
+  questions wait for a person, which leads to For you, and how many open cases of
+  [Trouble](#trouble) need the owner, which leads to their place there. Where nothing waits
+  there is no sign. Each is read for at most a second, and one that cannot be read says that it
+  is not known, as Trouble does if Denden did not look lately and has no case that needs them. Cases
   from a look that is not recent are marked as perhaps out of date. On the page that stops Denden
-  and **Who did what**, it is as it was when the page was loaded. Old facts show in the bar
+  and **Who did what**, it is as it was when the page was loaded. In the bar, old facts show
   too.
 - **While Den is updating,** every page but **Who did what** says so under the bar.
 - **It gives way.** It leaves while the page scrolls down, and returns at a move up, at the
@@ -34,7 +41,8 @@ Without JavaScript the menu and the box still open, and the bar stays.
 **Working**, **Stopped** or **Not known**, the last also while the facts of the page are old.
 While it says Working, a tap and then **Stop** in its panel stop Denden; otherwise, without
 JavaScript, and on **Who did what**, which may not ask, it is a link to the page Stop, where
-only the owner starts Denden again.
+only the owner starts Denden again. For who may only read, it says the same and is always that
+link.
 
 **A request** can be written at the top of every page, and Denden makes a
 [proposal](design.md#proposals) from it. In a wide window the box stays in view with the tabs
@@ -59,7 +67,7 @@ not know which commit it was built from shows no box.
 there. It stays at `/world` too, so that links and bookmarks go on working. Either address may
 name a task, as in `/world?id=…`.
 
-- **The overview,** at `/overview` and under its tab, first says [what holds work back
+- **The overview,** at `/overview`, which *Bootstrap* links to, first says [what holds work back
   now](#what-holds-work-back). Then come counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
@@ -281,7 +289,8 @@ name a task, as in `/world?id=…`.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
-  and *Views* the stored values, also retired ones. An item and a view have pages with
+  and *Views* the stored values, also retired ones. *Execution* links to *Tasks*, and *Knowledge*
+  to *Views*. An item and a view have pages with
   their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
   first items by name.
   Which knowledge a task read is not recorded, so no page shows it: the map shows
@@ -592,7 +601,7 @@ its own.
 
 ## How Are We Doing?
 
-The tab *Bootstrap*, before *Changes*, is a read-only view of the bootstrap goal, narrow enough
+The tab *Bootstrap*, which links to *Changes* and to the overview, is a read-only view of the bootstrap goal, narrow enough
 for a phone. It asks whether Denden can develop itself without a session: with its owner, and
 without a development agent. From top to bottom it has the plans, as on the overview; a picture
 of what the [record of who helped](#who-helped) says, with the strict count; the rest of what
@@ -769,6 +778,27 @@ failed requests are in the list of changes only.
     means that a count is missing, and *not known* that nothing was counted. A count of zero
     is taken as missing.
 
+## What Denden Learned Lately
+
+*Knowledge* begins with what the stored versions of the project documents show as new, each
+compared with the one checked against `main` before it. Nothing is recorded for this, and no
+model is asked.
+
+- A change of `AGENTS.md` or `.denden/project.json` is a **changed rule**.
+- A change of `docs/design-reviews.md` or of a `docs/retrospective` document is a **finding
+  from a review**.
+- A section that is new in the design or in this document is **what Denden does**: what the
+  documents describe, and not proof that it works. A section that keeps its name is not new.
+
+Each version gives one line for each such document, the newest first, by the day in UTC on
+which the version was recorded. The ten latest are shown, and the others are folded. A line
+opens in place, with the other headings, the start of the new text, and links to the stored
+version and its commit. A page compares only a few pairs of versions that are new to the
+server, so older lines arrive over some readings, and the page says so until then. A version
+that cannot be read, or that Denden has no record of checking, is left out. Lessons from single
+repairs are not kept yet, and it is not recorded which work used a version. A reader sees none
+of this. The table of all items is below, folded under *The stored record*.
+
 ## Phone Alerts
 
 [For you](#watching-denden) can have this device alerted when a decision is ready. It takes
@@ -834,6 +864,12 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 | 2026-12-29 | A proposal was ready at 11:41:28 UTC. The alert was on the phone in the minute from 11:43, said only *Den needs a decision*, and had no answer buttons. Chrome adds *Unsubscribe* itself. The page of that decision was open in the same minute, with no answer on the part that was seen | The versions of Android and Chrome, whether other Den tabs were closed, when Den sent the alert and when it arrived, and what opened the page |
 
 ## Trouble
+
+**For you has what is wrong and needs you,** between what waits for an answer and what is to
+be done outside Den: each open case that needs the owner, with what you can do and the same
+button or link as on the page Trouble. One line says how many other cases Denden handles
+itself, and links to that page. If Denden did not look lately, or what it found cannot be
+read, For you says that this is not known.
 
 The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
 each case with a link to a task that shows it, if it is about one. It is the detailed view of

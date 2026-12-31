@@ -137,6 +137,44 @@ func (e *StatusError) Error() string {
 	return fmt.Sprintf("GitHub answered %d to %s %s: %s", e.Status, e.Method, e.Path, e.Message)
 }
 
+// noAnswerError is a request that GitHub did not answer, or not to its end.
+type noAnswerError struct{ err error }
+
+func (e *noAnswerError) Error() string { return e.err.Error() }
+
+func (e *noAnswerError) Unwrap() error { return e.err }
+
+// Away reports whether an error means that GitHub cannot answer now, so that the
+// same request may succeed later. Everything else that GitHub says is an answer.
+func Away(err error) bool {
+	var silent *noAnswerError
+	if errors.As(err, &silent) {
+		return true
+	}
+	var status *StatusError
+	if !errors.As(err, &status) {
+		return false
+	}
+	switch status.Status {
+	case http.StatusRequestTimeout, http.StatusTooManyRequests:
+		return true
+	case http.StatusForbidden:
+		return strings.Contains(strings.ToLower(status.Message), "rate limit")
+	}
+	return status.Status >= 500 && status.Status <= 599
+}
+
+// answerBody marks an answer that is cut off while it is read.
+type answerBody struct{ io.ReadCloser }
+
+func (b answerBody) Read(p []byte) (int, error) {
+	n, err := b.ReadCloser.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = &noAnswerError{err}
+	}
+	return n, err
+}
+
 // Branch returns the commit that a branch is at, and whether it exists.
 func (c Client) Branch(ctx context.Context, name string) (string, bool, error) {
 	var ref struct {
@@ -477,7 +515,7 @@ func send(ctx context.Context, client *http.Client, method, api, path, token str
 		if errors.As(err, &address) {
 			err = address.Err
 		}
-		return nil, fmt.Errorf("ask GitHub %s %s: %w", method, path, err)
+		return nil, &noAnswerError{fmt.Errorf("ask GitHub %s %s: %w", method, path, err)}
 	}
 	if response.StatusCode < 200 || response.StatusCode > 299 {
 		defer func() { _ = response.Body.Close() }()
@@ -486,6 +524,17 @@ func send(ctx context.Context, client *http.Client, method, api, path, token str
 		}
 		_ = json.NewDecoder(io.LimitReader(response.Body, maxAnswer)).Decode(&said)
 		return nil, &StatusError{method, path, response.StatusCode, said.Message[:min(len(said.Message), 200)]}
+	}
+	response.Body = answerBody{response.Body}
+	// App.Token does not pass on why it could not read an answer, so a token that
+	// is cut off is told here.
+	if strings.HasSuffix(path, "/access_tokens") {
+		whole, err := io.ReadAll(io.LimitReader(response.Body, maxAnswer))
+		_ = response.Body.Close()
+		if err != nil {
+			return nil, &noAnswerError{errors.New("GitHub gave no token for the App")}
+		}
+		response.Body = io.NopCloser(bytes.NewReader(whole))
 	}
 	return response, nil
 }

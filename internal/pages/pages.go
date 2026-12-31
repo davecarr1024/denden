@@ -30,6 +30,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/show"
@@ -72,7 +73,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -120,6 +121,7 @@ type pages struct {
 	documents *documentCache
 	help      *helpCache
 	ends      *lostCache
+	learning  *learnedCache
 }
 
 // page is what a template shows.
@@ -138,6 +140,8 @@ type page struct {
 	Updating, Overdue bool
 	// Needs is what needs the owner, or nil if nothing reads it.
 	Needs *show.Needs
+	// Reader says that whoever asked for the page may only read.
+	Reader bool
 }
 
 // overdue is longer than an update holds Den still, which takes about 7 minutes.
@@ -163,6 +167,7 @@ func (p pages) show(kind string, makePage func(context.Context, *http.Request) (
 			}
 		}
 		made.Needs = p.Needs.Now(r.Context())
+		made.Reader = authority.Reader(r.Context())
 		// A proposal is about the commit that the server was built from.
 		if build.Commit() != build.Unknown {
 			made.RequestKey = propose.NewWishKey()

@@ -63,6 +63,25 @@ func TestASwipeScrolls(t *testing.T) {
 	tab.Wait(`scrollY > 100 && !seen.includes("click")`)
 }
 
+func TestANewWindowIsLaidOut(t *testing.T) {
+	t.Parallel()
+	tab := browser.Open(t, handledPage(t))
+	for width := range int64(20) {
+		browser.Eval[bool](tab, `(() => {
+			new ResizeObserver(() => { window.laid = innerWidth; }).observe(document.body);
+			return true;
+		})()`)
+		if width%2 == 0 {
+			tab.Resize(600+width, 600)
+		} else {
+			tab.Phone(300+width, 600)
+		}
+		if !browser.Eval[bool](tab, `laid === innerWidth`) {
+			t.Errorf("the page was still laid out for the window before that of round %d", width)
+		}
+	}
+}
+
 func TestNothingHasNoMiddle(t *testing.T) {
 	t.Parallel()
 	f := &failing{TB: t}
