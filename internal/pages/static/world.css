@@ -36,6 +36,8 @@ body:has(.world) { max-width: none; }
 /* The room for a scrollbar is always kept, so that one does not change the width. */
 .viewport { overflow: hidden auto; scrollbar-gutter: stable;padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
 .canvas { position: relative; transform-origin: 0 0; }
+/* A copy of words that the script lays out to measure them, and takes away. */
+.probe { position: absolute; top: 0; left: 0; visibility: hidden; }
 /* One finger scrolls while the whole map shows, and moves it once it is closer.
    Two are the map's own. */
 /* A drag of the mouse never selects the map as text, also where it moves nothing. */
