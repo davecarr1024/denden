@@ -191,6 +191,8 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 #inspect h3 { margin: 0; font-size: 1.05rem; }
 #inspect p { margin: .4rem 0; }
 #inspect h4 { margin: .9rem 0 .4rem; }
+#inspect .story { margin-bottom: .8rem; padding-bottom: .6rem; border-bottom: 1px solid var(--edge); }
+#inspect .result { font-weight: 650; }
 #inspect [role="button"] { display: inline-block; margin: .18rem .3rem .18rem 0; padding: .25rem .45rem; background: var(--paper); border: 1px solid var(--edge); color: #173c66; text-decoration: none; }
 #inspect [role="button"]:hover { text-decoration: underline; }
 .details, .answer { display: inline-block; font-weight: 650; color: #174767; margin-top: .3rem; }
