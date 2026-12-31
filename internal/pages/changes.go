@@ -26,6 +26,10 @@ const askedRunes = 100
 // takes reading its history and its whole tree, at every reading of the page.
 const measuredRows = 10
 
+// rowsWait is how long reading about the requests of the table may hold up the
+// page. They share it, so a scheduler that hangs is waited for once.
+const rowsWait = 2 * time.Second
+
 var stoppedWords = map[changev1.Developed_Stopped]string{
 	changev1.Developed_STOPPED_ROUND_LIMIT:     "the last round that was allowed still failed the check",
 	changev1.Developed_STOPPED_NOTHING_CHANGED: "the fix of a failed check changed nothing",
@@ -73,6 +77,7 @@ type changeTable struct {
 	Help     helpBoard
 	Now      nowPart
 	Goals    goalReading
+	Next     titledReading
 	Improved improvements
 	Weekly   weeklyPace
 	Rows     []changeRow
@@ -91,23 +96,29 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	// ended last.
 	ended := 0
 	read := p.once()
+	within, cancel := context.WithTimeout(ctx, rowsWait)
+	defer cancel()
 	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
 		if t.Contract != develop.DevelopChange.Name {
 			continue
 		}
 		row := changeOf(t, listed.ReadAt.AsTime())
 		if !task.Final(t.State) {
-			row.Now, err = read.doing(ctx, t.Id)
+			row.Now, err = read.doing(within, t.Id)
 		} else if ended < measuredRows {
 			ended++
-			err = read.measure(ctx, &row)
+			err = read.measure(within, &row)
 		}
 		// What cannot be read of one request takes away only that.
 		row.Unread = err != nil
 		content.Rows = append(content.Rows, row)
 	}
 	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
-	content.Goals = p.goals(ctx)
+	// Both are read from the project documents, and share one wait for them.
+	documents, done := context.WithTimeout(ctx, documentWait)
+	defer done()
+	content.Goals = p.goals(documents)
+	content.Next = p.next(documents)
 	// After the rows, so that it reads only what they have not.
 	content.Now = read.now(ctx, listed, content.Rows)
 	content.Improved = improvedBy(content.Rows)

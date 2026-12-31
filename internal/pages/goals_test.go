@@ -154,10 +154,11 @@ func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 		t.Errorf("want the goal first, with no section missing:\n%s", body)
 	}
 
-	// The same version is not fetched again. A newer one is.
+	// The same version is not fetched again. A newer one is. The page reads two
+	// documents of it, each fetched once.
 	read()
-	if knowledge.gets != 1 {
-		t.Errorf("the version was fetched %d times, want once", knowledge.gets)
+	if knowledge.gets != 2 {
+		t.Errorf("the version was fetched %d times, want once for each document", knowledge.gets)
 	}
 	long := strings.Repeat("é", 150)
 	newer := roadmapOf(t, goalPart+long+"\n\n### Days Without A Session\n\n| Measure | Reached when |\n| --- | --- |\n| Lost answers | None at all |\n")
@@ -165,7 +166,7 @@ func TestTheGoalIsFirstAndFollowsTheRoadmap(t *testing.T) {
 	body = read()
 	shows(t, body, "Lost answers — Reached when: None at all",
 		"<summary>"+strings.Repeat("é", 140)+"…</summary><p>"+long+"</p>", "version 2")
-	if strings.Contains(body, "What a session did") || knowledge.gets != 2 {
+	if strings.Contains(body, "What a session did") || knowledge.gets != 4 {
 		t.Errorf("the page keeps the old version, after %d fetches:\n%s", knowledge.gets, body)
 	}
 }

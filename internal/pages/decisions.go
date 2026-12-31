@@ -96,7 +96,7 @@ type forYou struct {
 	// Sent is the request that was just taken from the box, or "".
 	Sent string
 	// Outside is what waits outside Den. It counts as no decision.
-	Outside outsideReading
+	Outside titledReading
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became

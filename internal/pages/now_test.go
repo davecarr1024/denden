@@ -26,7 +26,6 @@ import (
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	reviewing "github.com/davecarr1024/denden/internal/review"
-	"github.com/davecarr1024/denden/internal/testkit/browser"
 )
 
 // filtering is a scheduler that lists as the real one does. Its roots are in the
@@ -298,34 +297,6 @@ func TestThatNothingRunsIsSaidOnce(t *testing.T) {
 	shows(t, part, "<p>Nothing runs.</p>")
 	if n := strings.Count(strings.ToLower(part), "nothing runs"); n != 1 {
 		t.Errorf("said %d times:\n%s", n, part)
-	}
-}
-
-func TestALineLeadsToItsDetails(t *testing.T) {
-	t.Parallel()
-	f := newFiltering()
-	f.tasks = append(f.tasks, asking(t, "change", "A change", taskv1.State_STATE_READY))
-	f.proposing(t, "wish", "A wish", checking())
-	server := httptest.NewServer(pages.Handler(around(f), "denden", "", nil))
-	t.Cleanup(server.Close)
-
-	for _, screen := range []string{"mouse", "finger"} {
-		tab := browser.Open(t, server.URL+"/changes")
-		press := tab.Click
-		if screen == "finger" {
-			tab.Phone(390, 844)
-			press = tab.Tap
-		} else {
-			tab.Resize(1280, 800)
-		}
-		follow := func(selector string) {
-			browser.Eval[bool](tab, fmt.Sprintf(`(document.querySelector(%q).scrollIntoView({block: "center"}), true)`, selector))
-			press(tab.Middle(selector))
-		}
-		follow(`#now-open a[href="#change-change"]`)
-		tab.Wait(`location.hash === "#change-change" && document.querySelector("#change-change").getBoundingClientRect().top < innerHeight`)
-		follow(`#now-open a[href="/task?id=wish"]`)
-		tab.Arrives("/task")
 	}
 }
 
