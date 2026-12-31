@@ -35,6 +35,9 @@ type Case struct {
 	// Phone says that the owner can do something about it, or loses something, so
 	// their phone is told. Every other case is listed only. It is needsOwner of the key.
 	Phone bool
+	// after is when the request of the task was last let go on. No wait counts
+	// from before it.
+	after time.Time
 }
 
 // signIn is in what a task waits for when a sign-in no longer works.

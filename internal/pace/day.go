@@ -181,6 +181,16 @@ func Lost(requests []Request, now time.Time) []Loss {
 				}
 			}
 		}
+		// Held time is lost to nothing, so it counts as a try does.
+		for _, held := range r.Holds {
+			to := held.To
+			if to.IsZero() {
+				to = now
+			}
+			if one := within(held.From, to); one.to.After(one.from) {
+				tries = append(tries, one)
+			}
+		}
 		count(lost, tries, waits)
 	}
 	// What no request covers was not asked for.

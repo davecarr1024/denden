@@ -20,7 +20,7 @@
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
 <section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}}>
-<h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .ThingsLeftOut}} <span class="left-out">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
+<h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a>{{with .Hold}} <span class="held">{{.Words}}</span>{{end}} <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .ThingsLeftOut}} <span class="left-out">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
 {{range .Things}}{{template "thing" .}}{{end}}
@@ -120,6 +120,7 @@
     {{with .Went}}<div class="story">{{template "went" .}}</div>{{end}}
     <h3>{{text .Id}}</h3>
     <p>{{text .Name}}</p>
+    {{with .Hold}}<p class="held-by">Held by {{text .By}} since {{template "time" .Since}}.</p>{{end}}
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
     <p>{{template "why" .Unnamed}}</p>
     {{with .Asked}}<p class="asked">The request asked: {{text .}}</p>{{end}}

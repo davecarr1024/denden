@@ -93,6 +93,13 @@ name a task, as in `/world?id=…`.
   promises nothing about who can read other replies. Other decisions and signed approvals do not
   show it. When the task that asks an open question cannot be read, the page still shows the
   question and its form, with these careful words, whoever asked.
+- **A [held request](design.md#holding-a-request)** says *Held* in words on its cluster of the
+  world, also where there is no room for its name, and *Held, one step still finishing* while a
+  step of it runs. It stays on the map as long as it is held and unfinished. The inspector of its
+  tasks says *Held by* who *since* when, and shows the name as *…* to whoever may only read. The
+  sentence above the map counts a held request with nothing running as held, not as waiting. After
+  24 hours, *For you* lists it under *Waits for you* with how long and a link to it on the map, and
+  it counts in what waits for you, until it goes on or ends. No phone alert is sent for it.
   With scripts on, a changed page cannot replace a draft. If sending or the
   redirect fails, the answer stays in the form on this tab. Check the decision
   in the new tab offered before trying again.
@@ -387,6 +394,12 @@ An open request waits if no task of it runs, by a lease that has not ended, and 
 
 A wait for other tasks of the request is no cause, because those have their own. Nor is a
 wait for a worker of less than a minute, since workers look for work every few seconds.
+
+A [held request](design.md#holding-a-request) waits for none of these. It is still open, so the
+section does not say that nothing is asked; if every open request is held, it says that only held
+requests are open, and how many. One whose step still runs is at work until that ends. The time
+for which a request was held, also earlier, is not counted as time lost to any cause, and a
+question of a held request is not counted for the suggestion to answer.
 
 If whether Denden is stopped, a history, or the last ended request cannot be read within a
 second, the section says only that this is not known now. While Den is updating it is left

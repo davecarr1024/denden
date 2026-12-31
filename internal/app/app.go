@@ -320,14 +320,15 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("POST "+propose.WishPath, held(propose.WishHandler(tasks, build.Commit(), log), "key"))
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
-	noticing.Held = tasks.Held
+	noticing.Held, noticing.LetGoOn = tasks.Held, tasks.LetGoOn
+	shown.Holdings = tasks.Holdings
 	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
 	shown.Stopping = func(ctx context.Context) (bool, time.Time, error) {
 		now, err := tasks.Stopping(ctx)
 		return now.Stopped, now.At, err
 	}
 	// The bar of a narrow window says on every page what needs the owner.
-	shown.Needs = pages.Needs(shown.Tasks, shown.Trouble)
+	shown.Needs = pages.Needs(shown.Tasks, shown.Trouble, shown.Holdings)
 	acts.Needs = shown.Needs
 	server.Handle("GET "+authority.ActsPath, acts)
 	alerts.Troubles = noticing.ToTell
