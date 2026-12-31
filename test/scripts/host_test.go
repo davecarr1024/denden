@@ -368,6 +368,31 @@ func TestHostDoesNotRetryWhatDenWentBackFrom(t *testing.T) {
 	s.expect("", true)
 }
 
+// den.sh exits with 43 while unfinished work holds a version up. That is tried at every
+// pass, and recorded once.
+func TestHostTriesAgainAtOnceWhatWaitsForWork(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	s.write(filepath.Join(s.dir, "github-token"), "secret\n")
+	next := s.commit()
+	s.write(filepath.Join(s.dir, "broken"), "den: unfinished work waits\n")
+	s.write(filepath.Join(s.dir, "status"), "43\n")
+
+	s.expect("up "+next, true)
+	s.expectReported(`"state": "queued"`)
+	told := len(s.reported)
+	s.expect("up "+next, true)
+	if len(s.reported) != told {
+		t.Errorf("told again: %q", s.reported[told:])
+	}
+
+	if err := os.Remove(filepath.Join(s.dir, "broken")); err != nil {
+		t.Fatal(err)
+	}
+	s.expect("up "+next, true)
+	s.expectReported(`"state": "success"`)
+}
+
 // The status is public, so nothing that another program printed goes into it.
 func TestHostPublishesOnlyWhatDenSaid(t *testing.T) {
 	t.Parallel()

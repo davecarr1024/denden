@@ -165,6 +165,9 @@ tried again after an hour. Deployments start at least 30 minutes apart, because 
 keeps Den from taking anything for some minutes, and after one only the images of the new and the previous
 version stay.
 
+A version that could not finish what Den has unfinished waits for that work. Nothing is
+touched, the deployment shows as queued, and every pass looks again.
+
 This also undoes a restore of an older version by hand. To stay on that version, stop
 the timer first with `sudo systemctl stop denden-deploy.timer`, and `start` it again
 when Den may follow `main`. A restart of the server starts it too.
@@ -243,6 +246,9 @@ says on its Trouble page once that no copy arrives; answer that it is not a prob
 
 The key opens only that repository. Its private half never leaves the server. Whoever has it could
 also change what the repository holds, so delete the key there if the server is ever given up.
+
+About once a month Den also gets the copy back and restores it into an empty database, which it then
+throws away. That changes nothing in Den itself.
 
 If it goes wrong, Den's [Trouble page](design.md#noticing-trouble) says so. To see why, run the
 command again without a name. If Knowledge has lost something that the last copy holds, such as after

@@ -18,6 +18,7 @@ func TestACopyThatDoesNotArriveOrIsOldIsACase(t *testing.T) {
 		"no place to send it":  {},
 		"arrived":              {last: &knowledge.Sent{At: fresh}},
 		"failed once":          {last: &knowledge.Sent{At: fresh, Problem: knowledge.NotSent}, listed: []string{"copy|failed"}},
+		"cannot be restored":   {last: &knowledge.Sent{At: fresh, Problem: knowledge.NotRestored}, listed: []string{"copy|unrestored"}},
 		"failed for days":      {last: &knowledge.Sent{At: old, Problem: knowledge.NotSent}, listed: []string{"copy|failed"}, phone: []string{"copy|old"}},
 		"never tried again":    {last: &knowledge.Sent{At: old}, phone: []string{"copy|old"}},
 		"never arrived":        {last: &knowledge.Sent{Problem: knowledge.NotSent}, listed: []string{"copy|failed"}, phone: []string{"copy|old"}},

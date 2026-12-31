@@ -33,6 +33,8 @@ func TestHowTheLastCopyWasSentIsKept(t *testing.T) {
 
 	record(knowledge.NotSent)
 	expect(false, knowledge.NotSent)
+	record(knowledge.NotRestored) // This one did arrive.
+	expect(true, knowledge.NotRestored)
 	record(knowledge.Arrived)
 	at := expect(true, "")
 	record(knowledge.PlacePublic)

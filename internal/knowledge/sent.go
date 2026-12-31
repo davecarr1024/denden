@@ -15,7 +15,7 @@ import (
 // kept. Otherwise it says one of the problems below, and never a text of its own.
 const Arrived = "arrived"
 
-// Why a copy did not arrive.
+// Why a copy did not arrive, or cannot be relied on.
 const (
 	// PlacePublic is a repository that everybody can read.
 	PlacePublic = "public"
@@ -25,6 +25,9 @@ const (
 	SecretFound = "secret"
 	// VersionsLost is a Knowledge without something that the last copy holds.
 	VersionsLost = "lost"
+	// NotRestored is a copy that did arrive, but Knowledge could not be restored from the
+	// repository into a database made for the try.
+	NotRestored = "unrestored"
 	// NotSent is everything else, such as a network that is down.
 	NotSent = "failed"
 )
@@ -48,18 +51,18 @@ func ProblemOf(err error) string {
 type Sent struct {
 	// At is when a copy last arrived, or zero if none did.
 	At time.Time
-	// Problem is why the last one did not, or empty.
+	// Problem is what went wrong the last time, or empty.
 	Problem string
 }
 
 // RecordSent keeps how the sending of a copy went: Arrived, or a problem.
 func RecordSent(ctx context.Context, pool *pgxpool.Pool, outcome string) error {
-	if !slices.Contains([]string{Arrived, PlacePublic, PlaceChanged, SecretFound, VersionsLost, NotSent}, outcome) {
+	if !slices.Contains([]string{Arrived, PlacePublic, PlaceChanged, SecretFound, VersionsLost, NotRestored, NotSent}, outcome) {
 		return errors.New("this is no outcome of sending a copy")
 	}
 	_, err := pool.Exec(ctx, `
-		INSERT INTO knowledge_sent AS s (at, problem) VALUES (CASE WHEN $1 = $2 THEN now() END, CASE WHEN $1 = $2 THEN '' ELSE $1 END)
-		ON CONFLICT (only_one) DO UPDATE SET at = coalesce(excluded.at, s.at), problem = excluded.problem`, outcome, Arrived)
+		INSERT INTO knowledge_sent AS s (at, problem) VALUES (CASE WHEN $1 IN ($2, $3) THEN now() END, CASE WHEN $1 = $2 THEN '' ELSE $1 END)
+		ON CONFLICT (only_one) DO UPDATE SET at = coalesce(excluded.at, s.at), problem = excluded.problem`, outcome, Arrived, NotRestored)
 	if err != nil {
 		return fmt.Errorf("keep how a copy was sent: %w", err)
 	}

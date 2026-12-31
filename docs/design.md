@@ -742,7 +742,7 @@ readings.
 | Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
-| The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
+| The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, the monthly try to restore from there did, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
 | The disk of Den's machine gets full | Less than 20 percent of the disk that holds the server's root directory has been left to programs at every look for 30 minutes, counted as for work that does not move, or less than 10 percent is left now. It lasts until 20 percent or more is left. An upgrade takes up to a quarter of the disk for some minutes, which does not count. A size that cannot be read is logged, makes no case, and ends none. It holds while Den is stopped, and is about no task | The disk |
 
 If the same trouble comes up twice in a program of the server's own commit, and no older attempt among
@@ -1015,6 +1015,12 @@ public documents, rules for Denden's work, and who helped with a change. It has 
 How it went is noted in the table `knowledge_sent`, as one of a few fixed words, for
 [Trouble](#noticing-trouble). `den.sh knowledge-restore` fills an empty Den from the repository,
 and then sends a copy as well, so that only one that has arrived counts as sent.
+
+A copy that nobody restored proves little. So after the first copy, and then after the first one that
+arrives when the last good try is 30 days old, `den.sh` gets the repository's content anew and restores
+it into an empty database, which it then throws away. Copying Knowledge from there once more must give
+just the same files. It says how many seconds that took. Den goes on meanwhile. A stop or a release waits
+for the database part, and not for GitHub. A try that fails is noted, and made again each night.
 
 **Private workers** get a login that nothing else has. `den.sh login claude` keeps a token
 of a Claude plan in Den's data directory, readable by its owner alone, and starts the
