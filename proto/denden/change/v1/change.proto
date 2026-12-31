@@ -86,11 +86,12 @@ service ChangeService {
   }
   // UpdateChange gives the same change against the newest commit on main, which is
   // the same patch if main has not moved. It fails if the two do not fit together.
+  // Version 2 can keep such a conflict in the files, between git's markers.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc UpdateChange(UpdateChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK
       ]
@@ -256,6 +257,9 @@ message Patch {
 
 message UpdateChangeRequest {
   Patch patch = 1;
+  // If main changed the same lines, the files of the patch hold both sides between git's
+  // conflict markers. It still fails if a conflict cannot be shown so.
+  bool keep_conflict = 2;
 }
 
 // Each input wraps the value that it takes, because a task can bind the value of
