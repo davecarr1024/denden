@@ -117,6 +117,11 @@ UTC. How it works is in the document that it links to.
 | On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
 | The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
+| Den has five tabs: World, For you with Trouble, Bootstrap, Knowledge, and Execution. The other pages open by a link. This is because the tabs repeat much of each other. | 2026-12-31 |
+| Bootstrap answers *How are we doing?* with more pictures: first what is spent, then the progress, the pace, what holds work up, and the list of changes. | 2026-12-31 |
+| Stop is no tab, but a control in the corner of every page that turns all of Denden off and on. Who may start it again [stays as it is](design.md#who-may-do-what). | 2026-12-31 |
+| Every page has three depths: a summary, details on demand, and below them the stored data as it is, for finding faults. | 2026-12-31 |
+| Knowledge shows what Denden has learned: where it works better than before, or can do more. | 2026-12-31 |
 | *For you* shows only what needs me now, and an entry goes as soon as I have answered it. | 2026-12-31 |
 | Den shows how the work itself is going: how fast the plans are used, how fast development moves, and what holds it up, such as too few writers. It starts small. Later it becomes the view from which a system that scales by itself is run. | 2026-12-31 |
 | Staying data driven is the most important principle: a tuning choice starts from what was measured, names the number that it should move, and is kept only if it did. | 2026-12-30 |

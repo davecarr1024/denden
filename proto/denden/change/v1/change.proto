@@ -431,7 +431,7 @@ message Landing {
 
 message DevelopChangeRequest {
   ChangeRequest request = 1;
-  // The most rounds there may be. Zero means three.
+  // The most rounds there may be. Zero means five.
   int32 max_rounds = 2;
   // How many rounds have ended, and what the last of them came to. Whoever asks
   // for a change leaves these out.
