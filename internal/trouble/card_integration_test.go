@@ -671,6 +671,21 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 	}
 }
 
+func TestAReleaseThatWasNotKeptGetsACard(t *testing.T) {
+	d := newDen(t)
+	d.look() // The very first look tells nothing.
+	for went, want := range map[string]string{
+		"abcdef012345 ":         "abcdef012345 was not kept: it did not start",
+		"0123456789ab /trouble": "0123456789ab was not kept: its page /trouble did not load",
+	} {
+		d.s.WentBack = went
+		d.look()
+		if !slices.ContainsFunc(report(t, d.s).Cases, func(c trouble.Open) bool { return strings.HasSuffix(c.Title, want) }) {
+			t.Errorf("no case says %q", want)
+		}
+	}
+}
+
 // The copy of Knowledge is about no task, and only the owner can repair it.
 func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
 	d := newDen(t)

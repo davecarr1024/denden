@@ -82,6 +82,8 @@ services:
       DENDEN_PEOPLE: ${DENDEN_PEOPLE:-}
       # A secret address that hears that Den is alive (docs/hosting.md).
       DENDEN_HEARTBEAT_URL: ${DENDEN_HEARTBEAT_URL:-}
+      # The version that den.sh last tried and did not keep.
+      DENDEN_WENT_BACK: ${DENDEN_WENT_BACK:-}
       DENDEN_HUMAN_CONTRACTS: denden.drift.v1.DriftService.Choose,denden.decision.v1.DecisionService.Decide,denden.decision.v1.ApprovalService.Approve
       # For the commands that people run inside this container.
       DENDEN_SERVER_URL: http://entrance:8081

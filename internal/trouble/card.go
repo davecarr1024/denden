@@ -203,7 +203,7 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 	}
 	about := subject{happened: c.Title}
 	if c.Task == "" {
-		return about, nil
+		return about, nil // It is not about any work.
 	}
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Task}))
 	if err != nil {
@@ -320,6 +320,10 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 			"“sudo du -xh --max-depth=2 / | sort -h | tail -20”. To make room, make the disk larger at your provider, "+
 			"which adds a little to the monthly bill."
 		b.Options = []*decisionv1.Option{leave}
+	}
+	if strings.HasPrefix(c.Key, back) {
+		b.Title, b.Summary = c.Title, "Den stays on the version before, and does not try this one again. "+
+			"I suggest letting Denden propose a repair."
 	}
 	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: cut(about.happened, 4000)}}
 	if about.wish != "" {
