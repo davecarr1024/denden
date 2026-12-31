@@ -131,6 +131,9 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .halo .tried { position: absolute; top: -5px; right: calc(100% - 7px); padding: 0 2px; border: 1px solid var(--quiet); border-radius: 7px; background: var(--wall); color: var(--ink); font: bold 10px/12px system-ui; white-space: nowrap; }
 .point.nameless .tried, .canvas.far .tried { display: none; }
 .canvas .region.near .point.nameless .tried { display: block; }
+/* The selected task keeps its mark where names are hidden, in one size. */
+.canvas .point.chosen .tried { display: block; }
+.canvas.far .point.chosen .tried { scale: calc(1 / var(--scale)); transform-origin: right center; }
 .things-said, .tries-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .thing { display: none; }
 .region.near .thing { display: block; position: absolute; z-index: 1; width: 92px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
@@ -188,6 +191,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .legend li { display: flex; align-items: center; gap: .35rem; }
 .legend .shape { width: 18px; height: 18px; margin: 0; font-size: 10px; }
 .legend .shape::before { inset: 2px; }
+.legend .tried { padding: 0 2px; border: 1px solid var(--quiet); border-radius: 7px; font: bold 10px/12px system-ui; }
 .line { display: inline-block; width: 1.6rem; border-top: 2px solid var(--wire); }
 .line.input { border-top: 2px dashed var(--input); }
 .line.handoff { border-top: 5px solid var(--handoff); }
@@ -304,6 +308,14 @@ html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; ove
 .mapped #den { z-index: 2; bottom: .3rem; }
 @media (min-width: 50rem) {
   .mapped body:has(> aside:not(.closed)) #den { --den-right: calc(min(22rem, 33.333vw) + .6rem); }
+}
+/* On a narrow screen it stands above the inspector, which takes at most half of
+   the height. An open legend ends above it, below what waits, and its list gives
+   way to the height of the window. */
+@media (max-width: 49.99rem) {
+  .mapped body:has(> aside:not(.closed)) #den { bottom: calc(50dvh + .3rem); }
+  .mapped .key[open] { bottom: 4rem; }
+  .mapped .key[open] .legend { max-height: min(60dvh, calc(100dvh - 15rem)); }
 }
 
 /* Without the script, on a narrow screen the inspector and the legend stand below the map. */
