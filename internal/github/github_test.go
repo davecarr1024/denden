@@ -96,6 +96,59 @@ func TestErrorsSayWhatFailedAndNeverTheToken(t *testing.T) {
 	}
 }
 
+func TestOnlyWhatGitHubCannotAnswerNowIsAway(t *testing.T) {
+	t.Parallel()
+	asked := func(client github.Client) error {
+		_, err := client.Runs(t.Context(), "a")
+		return err
+	}
+	for name, test := range map[string]struct {
+		status int
+		body   string
+		away   bool
+	}{
+		"408":          {http.StatusRequestTimeout, `{}`, true},
+		"429":          {http.StatusTooManyRequests, `{}`, true},
+		"500":          {http.StatusInternalServerError, `{}`, true},
+		"503":          {http.StatusServiceUnavailable, `nonsense`, true},
+		"a rate limit": {http.StatusForbidden, `{"message":"You have exceeded a secondary Rate Limit"}`, true},
+		"403":          {http.StatusForbidden, `{"message":"no"}`, false},
+		"401":          {http.StatusUnauthorized, `{}`, false},
+		"404":          {http.StatusNotFound, `{}`, false},
+		"422":          {http.StatusUnprocessableEntity, `{}`, false},
+		"nonsense":     {http.StatusOK, `nonsense`, false},
+		"half of JSON": {http.StatusOK, `{"total_count":`, false},
+		"success":      {http.StatusOK, `{}`, false},
+	} {
+		if err := asked(answering(t, test.status, test.body)); github.Away(err) != test.away {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+	unreachable := answering(t, http.StatusOK, "")
+	unreachable.API = "http://127.0.0.1:1"
+	for i, err := range every(t.Context(), unreachable) {
+		if !github.Away(err) {
+			t.Errorf("unreachable, call %d: got %v", i, err)
+		}
+	}
+	cut := answering(t, http.StatusOK, "")
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "100")
+		_, _ = w.Write([]byte(`{"total_count":`))
+	}))
+	t.Cleanup(server.Close)
+	cut.API = server.URL
+	_, log := cut.JobLog(t.Context(), 1, 10)
+	app := githubtest.New(t, nil).App()
+	app.HTTP, app.API = server.Client(), server.URL
+	_, token := app.Token(t.Context())
+	for name, err := range map[string]error{"an answer": asked(cut), "a log": log, "a token": token} {
+		if !github.Away(err) {
+			t.Errorf("%s that is cut off: got %v", name, err)
+		}
+	}
+}
+
 func TestRunsThatAreNotAllShownAreAnError(t *testing.T) {
 	t.Parallel()
 	runs, err := answering(t, http.StatusOK, `{"total_count": 2, "workflow_runs": [{"id": 1}]}`).Runs(t.Context(), "abc")
