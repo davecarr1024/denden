@@ -116,6 +116,7 @@ type ChangeServiceClient interface {
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
 	// UpdateChange gives the same change against the newest commit on main, which is
 	// the same patch if main has not moved. It fails if the two do not fit together.
+	// Version 2 can keep such a conflict in the files, between git's markers.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	UpdateChange(context.Context, *connect.Request[v1.UpdateChangeRequest]) (*connect.Response[v1.Patch], error)
@@ -421,6 +422,7 @@ type ChangeServiceHandler interface {
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
 	// UpdateChange gives the same change against the newest commit on main, which is
 	// the same patch if main has not moved. It fails if the two do not fit together.
+	// Version 2 can keep such a conflict in the files, between git's markers.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	UpdateChange(context.Context, *connect.Request[v1.UpdateChangeRequest]) (*connect.Response[v1.Patch], error)

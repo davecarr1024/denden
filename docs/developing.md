@@ -32,10 +32,20 @@ began with three by default keeps three.
 **It keeps up with `main`.** If `main` has moved, `NextStep` has the patch brought up to it
 before a head is reviewed, and again before a head without a blocking finding is opened.
 The new head is another commit, so it is checked and reviewed like any other, in the same
-round. That happens twice at most. After that, or if both changed the same lines, the head
-is opened as it is, on its old base, and a person decides. The same happens if the new head
-comes to nothing, so what passed is not lost. So several changes can be under way at once,
-and usually all of them land.
+round. That happens twice at most. After that the head is opened as it is, on its old base,
+and a person decides. The same happens if the new head comes to nothing, so what passed is
+not lost. So several changes can be under way at once, and usually all of them land.
+
+**If both changed the same lines,** and a round and an update are left, the fixer repairs
+it. `UpdateChange` is asked once more to keep the conflict, and that patch is published,
+because a repair starts from the files of a published head. No check is waited for:
+`NextStep` goes on from a failed verdict of its own, whose log names the files and says to
+keep both changes and remove every marker. This uses an update, and the repair a round.
+The result is checked and reviewed like any other. A head that holds markers is never
+checked for a verdict, brought up to a newer `main`, or opened, also if the fixer leaves
+them or only some of them. If the repair comes to nothing, a head that passed before is
+opened as above. The same holds without a round or an update left, or if the conflict
+cannot be shown with markers.
 
 A head that fails the check with a round left goes to the fixer at once, because the repair
 is brought up anyway. The failed head itself is brought up, without a repair, only if the
@@ -43,8 +53,9 @@ fixer changed nothing, because then the fault may not be the change's, or if no 
 left, because that costs no paid work and is the last chance. A repair can also fail because
 `main` published a contract while its check ran. The new head is checked in the same round,
 and uses one of the two updates. If neither remains, `main` has not moved, or the patch does
-not fit, the usual stopping rules apply. A failed head has nothing to fall back on, so if the
-new one ends without a value, so does the change.
+not fit and its conflict cannot go to the fixer as above, the usual stopping rules apply.
+A failed head has nothing to fall back on, so if the new one ends without a value, so does
+the change.
 
 **A check can fail by chance.** If the fixer changed nothing and there is no newer `main` to
 bring the head up to, `NextStep` has [the same head checked once more](design.md#publishing),

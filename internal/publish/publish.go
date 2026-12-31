@@ -222,7 +222,11 @@ func (p Publisher) update(ctx context.Context, _ *work.Task, in *changev1.Update
 		return result, err
 	}
 	defer func() { err = errors.Join(err, files.Close()) }()
-	diff, err := files.Rebase(ctx, []byte(in.Patch.Diff), workspace.Rules{Allow: workspace.Allowed(in.Patch.Request.MayChange)})
+	rebase := files.Rebase
+	if in.KeepConflict {
+		rebase = files.RebaseKeeping
+	}
+	diff, err := rebase(ctx, []byte(in.Patch.Diff), workspace.Rules{Allow: workspace.Allowed(in.Patch.Request.MayChange)})
 	if err != nil {
 		return result, refused(err)
 	}

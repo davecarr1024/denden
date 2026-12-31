@@ -1093,8 +1093,8 @@ faster. `den.sh writers 3` keeps another number, from 1 to 3, and mind that the 
 up. A writer that is taken away, or stopped by an upgrade, first finishes its patch. Nothing
 adds writers as work waits, and there is only ever one reviewer, because one Codex login
 serves one worker. Two writers can change the same lines, as any two requests can. The one
-that lands second is then [brought up to `main`](developing.md) or, if that does not fit,
-left for a person.
+that lands second is then [brought up to `main`](developing.md), and if that does not fit,
+repaired or left for a person.
 
 `den.sh` makes [the workers' secret](#the-workers-secrets) by itself and keeps it in Den's data
 directory too. It is in no backup. If the file is removed, the next `den.sh up` makes another
@@ -1290,7 +1290,10 @@ Its publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all
-  of the change already, or changed the same lines.
+  of the change already, or changed the same lines. Asked to keep such a conflict, it
+  returns a patch whose files hold both sides between git's conflict markers, under the
+  same rules for what a patch may change. It still fails if a conflict cannot be shown so,
+  such as when one side deleted the file.
 - `PublishChange` applies a patch in an isolated workspace
   under the rules for what Denden may write, makes one commit of it, and pushes it
   to `presubmit/denden-<commit>`. The commit depends only on the base, the patch,

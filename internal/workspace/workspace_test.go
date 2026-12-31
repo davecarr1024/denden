@@ -533,6 +533,70 @@ func TestRebase(t *testing.T) {
 	}
 }
 
+func TestRebaseKeepsAConflictBetweenMarkers(t *testing.T) {
+	const lines = "1\n2\n3\n4\n5\n6\n7\n8\n9\n"
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"a": lines, "b": "b\n"})
+	edited := strings.Replace(lines, "8", "eight", 1)
+	patch, err := o.open(base, o.commit(map[string]string{"a": edited, "b": "b\n"})).Edit(
+		t.Context(), func(string) *exec.Cmd { return exec.Command("true") }, Rules{Allow: anything})
+	if err != nil {
+		t.Fatal(err)
+	}
+	same := o.commit(map[string]string{"a": strings.Replace(lines, "8", "acht", 1), "b": "b\n"})
+	for name, test := range map[string]struct {
+		main string
+		// want is what the file holds after the patch. Without it there is none.
+		want string
+	}{
+		"the same line":             {same, strings.Replace(lines, "8\n", "<<<<<<< main\nacht\n=======\neight\n>>>>>>> change\n", 1)},
+		"other lines":               {o.commit(map[string]string{"a": "0\n" + lines}), "0\n" + edited},
+		"one side deleted the file": {o.commit(map[string]string{"b": "b\n"}), ""},
+		// git can merge this, but the patch cannot be applied to it.
+		"the file has another name": {o.commit(map[string]string{"c": lines, "b": "b\n"}), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			moved, err := o.open(base, test.main).RebaseKeeping(t.Context(), patch, Rules{Allow: anything})
+			if test.want == "" {
+				refused(t, err, "", "change the same lines")
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir, err := o.open(test.main, test.main).Apply(t.Context(), moved, Rules{Allow: anything})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := read(t, filepath.Join(dir, "a")); got != test.want {
+				t.Errorf("a holds %q, want %q", got, test.want)
+			}
+		})
+	}
+	keeping := func() error {
+		_, err := o.open(base, same).RebaseKeeping(t.Context(), patch, Rules{Allow: anything})
+		return err
+	}
+	// after fails a command only once the merge was made.
+	after := func(command string) string {
+		made := filepath.Join(t.TempDir(), "merged")
+		return `case "$*" in *" merge-tree "*) : >` + made + `;; *" ` + command + `"*) if [ -e ` + made + ` ]; then exit 2; fi;; esac`
+	}
+	for name, test := range map[string]struct{ command, script string }{
+		"commit":     {"hash-object", failing("hash-object -t commit")},
+		"update-ref": {"update-ref", failing("update-ref")},
+		"merge-tree": {"merge-tree", failing("merge-tree")},
+		"ls-tree":    {"ls-tree", after("ls-tree")},
+		"cat-file":   {"cat-file", after("cat-file")},
+		"read-tree":  {"read-tree", after("read-tree")},
+	} {
+		t.Run("a conflict needs "+name, func(t *testing.T) {
+			fakeGit(t, test.script)
+			failed(t, keeping(), "git "+test.command+": exit status 2")
+		})
+	}
+}
+
 func TestApplyRefusals(t *testing.T) {
 	const secret = "s3cret-token"
 	o := newOrigin(t)

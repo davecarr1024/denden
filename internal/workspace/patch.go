@@ -705,6 +705,18 @@ func (w *Workspace) stage(ctx context.Context, patch []byte, rules Rules) (strin
 // what Apply takes, in a workspace of its own. If the lines around a change differ
 // between the two commits, that is a *Refusal.
 func (w *Workspace) Rebase(ctx context.Context, patch []byte, rules Rules) ([]byte, error) {
+	return w.rebase(ctx, patch, rules, false)
+}
+
+// RebaseKeeping is Rebase, but if both commits changed the same lines, the files of
+// the patch that it returns hold both sides between git's conflict markers: the head's
+// after "<<<<<<< main", and the patch's before ">>>>>>> change". It is still a
+// *Refusal if a conflict cannot be shown so, such as when one side deleted the file.
+func (w *Workspace) RebaseKeeping(ctx context.Context, patch []byte, rules Rules) ([]byte, error) {
+	return w.rebase(ctx, patch, rules, true)
+}
+
+func (w *Workspace) rebase(ctx context.Context, patch []byte, rules Rules, keep bool) ([]byte, error) {
 	if err := w.unused(rules); err != nil {
 		return nil, err
 	}
@@ -712,16 +724,27 @@ func (w *Workspace) Rebase(ctx context.Context, patch []byte, rules Rules) ([]by
 	if _, err := w.stage(ctx, patch, rules); err != nil {
 		return nil, rules.hide(err)
 	}
+	// A merge needs the patched base as a commit, which only the index holds now.
+	var patched string
+	if keep {
+		var err error
+		if patched, err = w.Commit(ctx, "change"); err != nil {
+			return nil, err
+		}
+	}
 	if _, err := w.git(ctx, nil, 256, "read-tree", w.head); err != nil {
 		return nil, err
 	}
 	// The patch applied to the base, so what is wrong now is that both changed.
 	_, err := w.git(ctx, bytes.NewReader(patch), 256, applying("--cached", "--3way")...)
-	if exitedWith(err, 1) {
+	switch {
+	case exitedWith(err, 1) && !keep:
 		return nil, errConflict
+	case exitedWith(err, 1):
+		err = w.markConflicts(ctx, patched)
 	}
 	if err != nil {
-		return nil, err
+		return nil, rules.hide(err)
 	}
 	w.base = w.head
 	_, moved, err := w.judge(ctx, rules)
@@ -729,6 +752,56 @@ func (w *Workspace) Rebase(ctx context.Context, patch []byte, rules Rules) ([]by
 		err = errAlreadyThere
 	}
 	return moved, rules.hide(err)
+}
+
+// markConflicts fills the index with the merge of the patched commit into the head,
+// with conflict markers. It returns errConflict unless every conflict shows in its file.
+func (w *Workspace) markConflicts(ctx context.Context, patched string) error {
+	// The names of these branches are what the markers say.
+	for branch, commit := range map[string]string{"main": w.head, "change": patched} {
+		if _, err := w.git(ctx, nil, 256, "update-ref", "refs/heads/"+branch, commit); err != nil {
+			return err
+		}
+	}
+	// Told on its input what to merge, merge-tree also ends with success if there is a
+	// conflict. Otherwise the tree that it names would be lost with its failure.
+	out, err := w.git(ctx, strings.NewReader(w.base+" -- main change\n"), w.limits.files*512,
+		"merge-tree", "--write-tree", "--stdin", "--no-messages")
+	if err != nil {
+		return err
+	}
+	// Whether it was clean, the tree, and the sides of each file in conflict, up to an
+	// empty record.
+	records := strings.Split(string(out), "\x00")
+	if len(records) < 3 || records[0] != "0" {
+		return errConflict
+	}
+	tree, sides := records[1], map[string]int{}
+	for _, record := range records[2:] {
+		head, name, found := strings.Cut(record, "\t")
+		if !found {
+			break
+		}
+		// The stage of the head's side is 2, and that of the patched one 3.
+		sides[name] |= map[string]int{"2": 1, "3": 2}[head[len(head)-1:]]
+	}
+	blobs, err := w.list(ctx, tree)
+	if err != nil {
+		return err
+	}
+	for name, both := range sides {
+		var content []byte
+		if b, ok := blobs[name]; ok {
+			if _, content, err = w.inspect(ctx, b.id); err != nil {
+				return err
+			}
+		}
+		if both != 3 || !bytes.Contains(append([]byte("\n"), content...), []byte("\n<<<<<<< main")) {
+			return errConflict
+		}
+	}
+	_, err = w.git(ctx, nil, 256, "read-tree", tree)
+	return err
 }
 
 var (
