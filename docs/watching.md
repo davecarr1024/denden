@@ -3,29 +3,28 @@
 The server also serves web pages, in light colors, which are a client of the public API.
 Whatever glows or moves on them stands for something recorded.
 
+## On Every Page
+
+### The Bar And The Tabs
+
 **On a phone,** which is a window up to 49.99rem wide or up to 30rem high, the top of every
 page is one slim bar, also on the page that stops Denden and on **Who did what**. A wider and
 higher window shows the name, what needs you, the tabs and the box of a request instead,
 except over the map of the world, which fills its window below this bar.
 
-**The tabs** are *World*, *For you*, *Bootstrap*, *Knowledge* and *Execution*. The other pages
-keep their addresses, and each marks the tab that it belongs to: *Bootstrap* for *Changes* and
-the overview, *Execution* for *Tasks*, *Knowledge* for *Views* and *For you* for *Trouble*.
-The page that stops Denden marks none. The tab's page leads to each of them by one line, and
-the control in the corner to the one that stops Denden.
+**The tabs** are *World*, *For you*, *Bootstrap*, *Knowledge* and *Execution*. A tab's page
+leads by one line to each other page of its tab: *Bootstrap* to *Changes* and the overview,
+*Execution* to *Tasks*, *Knowledge* to *Views* and *For you* to *Trouble*.
 
 - **The bar** has the sign of Denden, which leads to the first page, the name of the page, a
-  button for the menu, and one for a request.
-- **The menu** holds the tabs, with the present page marked, the time of the reading on a page
-  that is kept current, and the name of the running copy. The request button opens the box,
-  ready to write in. Both open under the bar, over the page, one at a time. Escape, a tap
-  beside it, its button and, with scripts on, going back close it. With scripts on, a tap on
-  the page beside it does nothing else. The request button shows that the box holds text.
-  Sending closes the box.
+  button for the menu, and one for a request, which shows that the box holds text.
+- **The menu** holds the tabs, the time of the reading on a page that is kept current, and the
+  name of the running copy. Escape, a tap beside it, its button and, with scripts on, going
+  back close the menu or the box.
 - **What needs you** shows in the header at every size, also in the closed bar: how many
   questions wait for a person, which leads to For you, and how many open cases of
   [Trouble](#trouble) need the owner, which leads to their place there. Where nothing waits
-  there is no sign. Each is read for at most a second, and one that cannot be read says that it
+  there is no sign. One that cannot be read says that it
   is not known, as Trouble does if Denden did not look lately and has no case that needs them. Cases
   from a look that is not recent are marked as perhaps out of date. On the page that stops Denden
   and **Who did what**, it is as it was when the page was loaded. In the bar, old facts show
@@ -37,40 +36,40 @@ the control in the corner to the one that stops Denden.
 
 Without JavaScript the menu and the box still open, and the bar stays.
 
+### Stopping Denden
+
 **In the lower right corner** of every page but the one that stops Denden, a small control says
 **Working**, **Stopped** or **Not known**, the last also while the facts of the page are old.
 While it says Working, a tap and then **Stop** in its panel stop Denden; otherwise, without
 JavaScript, and on **Who did what**, which may not ask, it is a link to the page Stop, where
 only the owner starts Denden again. For who may only read, it says the same and is always that
 link.
-It stays in reach over the map of the world: it stands beside an inspector at the right and,
-on a narrow window, above one at the bottom, and an open legend ends above it there.
+
+### Asking For Something
 
 **A request** can be written at the top of every page, and Denden makes a
-[proposal](design.md#proposals) from it. In a wide window the box stays in view with the tabs
-while the page scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
+[proposal](design.md#proposals) from it. Once the box is in
 use, it says that what is written can become public on GitHub, and that sending it lets its
-proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
-that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer
+proposal count up to 2 dollars. It takes 1333 characters, and a browser cuts a longer
 paste without a word. **The page goes along** with a request, and the box says so before it is
-sent, also without scripts: which page of Den it is, the task, decision or item that the
+sent: which page of Den it is, the task, decision or item that the
 page's address names, and the short name of a task or decision, if that can be read. Over the
 map of the world it is the page alone, not what is selected there. The server keeps nothing
-else of the address, and leaves out one that is not a page of Den. It is context for whoever
-drafts the proposal, and gives no permission. It is as private as the request's own words.
+else of the address. It is context for whoever
+drafts the proposal, gives no permission, and is as private as the request's own words.
 The same text sent again from another page starts no second proposal, and the first page
 stands. Once it is taken, For you says so and links to
 where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
 cancelled, also after its proposal was drafted, For you shows it under Failed or cancelled
 requests, with its outcome, as long as it is among the requests that the page reads. Sending needs no script, and going back in the browser
-does not empty the box. With scripts on, a half-written request is kept in the tab's
-session storage, so that it is still there after a reload, on another page, and on coming
-back. A request that was sent and not confirmed is kept with its key, so that sending the same
-text again starts no second proposal. Both are forgotten once a page says that it was taken. A
-browser that refuses storage, or closing the tab, loses them. The page that stops Denden and
-**Who did what** have the box too, but not the script that keeps a text: they neither show nor
-keep what the tab holds. A server that does
+does not empty the box. With scripts on, a half-written request is kept in the tab, also over a
+reload and on other pages. One that was sent and not confirmed is kept too, so that sending the
+same text again starts no second proposal. Both are forgotten once a page says that it was
+taken. A browser that refuses storage, or closing the tab, loses them. The page that stops
+Denden and **Who did what** have the box too, but they neither show nor keep what the tab holds. A server that does
 not know which commit it was built from shows no box.
+
+## The First Page And The Overview
 
 **The first page,** at `/`, is the world, described below, and the name in the header leads
 there. It stays at `/world` too, so that links and bookmarks go on working. Either address may
@@ -80,9 +79,11 @@ name a task, as in `/world?id=…`.
   now](#what-holds-work-back). Then come counts, of which those of tasks and money are about the
   open requests. Below, it shows what waits for a person, the open requests with what they spent
   and may spend, [how much of each plan is used](design.md#plan-readings), and the ten requests
-  that ended last. The knowledge items and the stored views are counted apart, each within
-  a second. A count that fails or takes longer reads *not available*, and the rest of the
-  overview shows as usual.
+  that ended last. A count of knowledge items or stored views that cannot be had in time reads
+  *not available*.
+
+## For You
+
 - **For you** lists the questions that wait for a person, the oldest first. One with a
   [brief](design.md#decisions) has a page made for a phone: the facts at a glance, a
   picture of the stages, the rest to be opened, links, and the ways to respond, which are its
@@ -93,6 +94,19 @@ name a task, as in `/world?id=…`.
   promises nothing about who can read other replies. Other decisions and signed approvals do not
   show it. When the task that asks an open question cannot be read, the page still shows the
   question and its form, with these careful words, whoever asked.
+  With scripts on, a changed page cannot replace a draft. If sending or the
+  redirect fails, the answer stays in the form on this tab. Check the decision
+  in the new tab offered before trying again.
+  With scripts on, the text typed there, and nothing else, is also kept in the tab, under its
+  decision. It comes back if the tab shows that decision again with an
+  empty text field, such as after a reload, and it is never sent by itself. It is forgotten
+  once the answer is confirmed, or once the tab sees that the decision no longer waits.
+  If the browser cannot keep an edit, such as when storage is full, no older text comes back
+  in its place. Closing the tab, or a browser that refuses storage, can still lose it.
+  Below the open decisions, [what waits outside Den](#what-waits-outside-den) is listed.
+
+## Holding And Stopping A Request
+
 - **Acting on one request.** The inspector of a task of an unfinished request has, for whoever
   [may act](design.md#who-may-do-what), *Hold*, or *Go on* if it is held, and *Stop this
   request*. They are about that request alone, unlike *Stop* in the corner, which stops all of
@@ -110,60 +124,47 @@ name a task, as in `/world?id=…`.
   sentence above the map counts a held request with nothing running as held, not as waiting. After
   24 hours, *For you* lists it under *Waits for you* with how long and a link to it on the map, and
   it counts in what waits for you, until it goes on or ends. No phone alert is sent for it.
-  With scripts on, a changed page cannot replace a draft. If sending or the
-  redirect fails, the answer stays in the form on this tab. Check the decision
-  in the new tab offered before trying again.
-  With scripts on, the text typed there, and nothing else, is also kept in the tab's session
-  storage, under its decision. It comes back if the tab shows that decision again with an
-  empty text field, such as after a reload, and it is never sent by itself. It is forgotten
-  once the answer is confirmed, or once the tab sees that the decision no longer waits.
-  If the browser cannot keep an edit, such as when storage is full, no older text comes back
-  in its place. Closing the tab, or a browser that refuses storage, can still lose it.
-  Below the open decisions, [what waits outside Den](#what-waits-outside-den) is listed.
-- **The world** draws what is live among the requests of the overview as a map, with as
-  many list calls. A request fades as a whole, and not part by part. While it goes on, all
-  its recorded tasks stay at full strength: those that ended, run, wait, or are blocked.
+
+## The World
+
+- **The world** draws what is live among the requests of the overview as a map. A request
+  fades as a whole, and not part by part. While it goes on, all its recorded tasks stay at full
+  strength: those that ended, run, wait, or are blocked.
   Nothing planned that is not yet submitted is shown. When the request itself has ended, all
-  of it fades together for 60 seconds, by the database's clock, and then it is gone. A wait,
-  an expired lease or a handoff is no end. An end with no recorded time of its own, such as
-  of a request that handed off, takes that of what ended it. One that was cancelled while it
-  waited, or a task that failed for want of budget, takes it from the history, which is read
-  only if the end of the request depends on such a task. A task that never ran ended when it
-  was submitted, or when what it waited for did.
+  of it fades together for 60 seconds, and then it is gone. A wait,
+  an expired lease or a handoff is no end.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
   with its state in words. One that is held up is hollow. Lines join only what is shown.
-  **The map fills the window** while it is shown and scripts are on, at every size, and the
-  page under it never scrolls. The slim bar of a phone stays above it at every size. Only an
-  open panel scrolls, and pulling down on the map does not load the page again. One panel is
+
+### The Map's Window, Bar And Summary
+
+  **The map fills the window** while it is shown and scripts are on, and the
+  page under it never scrolls, and pulling down on it does not load the page again. One panel is
   open at a time: the inspector, the legend, the menu or the box of a request. Going back
-  closes it. A box that somebody writes in when the map comes opens as that panel, and when
-  the map goes in a wide window it stands at the top again, with its text, the focus and what
-  is selected in it. A legend that was open when the map went is closed when the next map
-  comes. In place of the page's name, **the bar over the map** says how many tasks run, in how many
+  closes it. A box that somebody writes in when the map comes opens as that panel.
+  In place of the page's name, **the bar over the map** says how many tasks run, in how many
   requests one failed, and how many questions wait, first saying that the facts are old or
   the reading incomplete. It leads to a task that failed, else to For you, else to the
-  overview. A window of at least 70rem also shows the tabs in the bar, as many as fit; the
-  menu has all of them.
+  overview.
   **At a glance,** one line, which a screen reader still hears above the map, says how many requests are being worked on, which
   is that a task of theirs runs, how many wait with nothing running and no question, in how
   many requests on the map a task failed, and how many questions wait for a person. Only with
   no such wait, failure or question does it say that all is well. A failure that has left the
   map is not counted. A reading that is loading, old, or incomplete says that instead, and an
   incomplete one says why.
+
+### Names, Questions And Marks
+
   **Names are words.** A request is named by the title of its change once one is written, else
   by the first line of its text, else by what its task does. A step of a proposal keeps the
   title of the step. A request that is only a review is named *Review:* and the first line of
   the message of its newest commit, or, of several, such as *Review of 3 commits:* and that
   line. Until the review is prepared, and if the reading has no such message, it is *Review
-  of* and the first 7 characters of its head. A title, first line, or message longer than
-  80 characters is cut, at a word if it can be. A task is named by what it does, such as *Writing the
-  change*, and one under a contract that the page does not know by the contract's short name
-  in words. The map and the list of what waits show no task identifiers. The inspector does,
-  and where two names are the same, a screen reader is told them too, also in the label of a
-  line.
+  of* and the first 7 characters of its head. A long name is cut. A task is named by what it
+  does, such as *Writing the change*. Task identifiers are in the inspector, not on the map,
+  and where two names are the same, a screen reader is told them too.
   **What goes on comes first.** Requests that have not ended have the top of the map, and
-  decide how large it is drawn. Those that ended stand below, at the smallest size, and the
-  map takes a smaller size if they have no room there.
+  those that ended stand below, at the smallest size.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. Over a map that fills
@@ -196,15 +197,19 @@ name a task, as in `/world?id=…`.
   finding, request, commit or question in its first words, of several findings how many and the
   first, and up to three documents, linked if they are Knowledge items. A first sentence that is very long is cut at a word.
   *Nothing running* is said only by a fresh and complete reading with no request that goes
-  on or ended within 60 seconds. Until the script has judged the reading the page says that
-  it is loading, and old facts say that they are old. Only the ten requests that ended last
-  are read, so if the last of those ten that has a time of its finish finished within 60
-  seconds, or none has one, the map says that it may be incomplete. A history that cannot be
-  read leaves the rest of the map, which says that it may be incomplete.
+  on or ended within 60 seconds. The map says that it may be incomplete where the ten requests
+  that ended last, the only ones read, may not reach back 60 seconds, or a history cannot be read.
+
+### Knowledge And Things Outside Denden
+
   A knowledge version has a shape too, once in each request, if it is among the first 20
   shapes of versions and of things outside Denden that the request's shown tasks name, in the
   order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.
+  A task stored a version if its contract permits storing knowledge and its value
+  names the version, although it may have found it stored already. A server that does
+  not know the task's version of the contract cannot tell, and shows nothing as stored
+  by it. A task was given a version if its complete input names it.
 
   **Things outside Denden** come from what the request's tasks recorded, and nothing else: the
   text that it began with, which says whether it came from the box, from a comment on GitHub, or
@@ -223,95 +228,59 @@ name a task, as in `/world?id=…`.
   While the page is open, an earlier task may come to name a new version, which then takes the
   place of another.
   Lines that were recorded before appear with it without a pulse.
+
+### Lines And The Inspector
+
   Lines differ for a submitted child, an input from a sibling, a handoff, a reused
-  view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
-  readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
-  stored or given.
-  With less motion, what changed is marked instead. **The inspector** opens only after a click
-  or tap on a shape or line: at the right of a window of at least 50rem, at most a third of
-  it, and else from the bottom, at most half of its height. The map moves what was selected,
-  a shape with the name below it, to where it is seen beside it. It says which
-  implementation works or worked on a task, and leaves out the worker's ID; a person is named. Its button, Escape, going back, a click on empty space, and
-  on a phone a pull downwards on its head close it, and then nothing is selected. A new
-  reading leaves it, its scrolling and the text selected in it alone while what it says
-  stays the same. The legend opens from a button in a corner of the map. Selecting a shape or line shows its
-  record, except that the shape of a question leads to For you. The map selects a question by
-  itself when the address names nothing else, and a line or the inspector can lead to one. The
-  inspector then says what it holds up, also what is not on the map. When what is
-  selected leaves the map, the inspector is cleared.
-  The map arranges itself for the room that it has, and all of it is in the window without
-  any zoom by the reader.
+  view, and knowledge that a task stored or was given. A pulse runs along a line once, only for
+  a change seen between two fresh readings: a new child, a handoff, an input that became
+  complete, a reused view, or knowledge stored or given.
+  With less motion, what changed is marked instead. **The inspector** opens after a click
+  or tap on a shape or line and shows its record. It says which implementation works or worked
+  on a task, and leaves out the worker's ID; a person is named. Its button, Escape, going back, a click on empty space, and
+  on a phone a pull downwards on its head close it. The shape of a question leads to For you
+  instead. The map selects a question by itself when the address names nothing else, and a line
+  or the inspector can lead to one. The inspector then says what it holds up, also what is not
+  on the map. When what is selected leaves the map, the inspector is cleared. The legend opens
+  from a button in a corner of the map.
+
+### Looking Closer
+
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it.
-  While the map is zoomed, all that is on it is only drawn larger or smaller with it, also
-  what else keeps its size on the screen. Names are placed once the zoom rests: when a finger
-  of the two is lifted, or when they or the wheel stop for a short moment. A new reading
-  that comes meanwhile is shown then.
-  A finger, or a mouse that drags the background, moves a closer map, as far as what is drawn
-  reaches, also the things around a request and the outline that holds them, and the pointer
-  shows that it can. The whole map gives a little under a drag and
-  comes back when it is let go. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
-  that it fills the map and names all its tasks, also those of a crowded map; a request that
-  fills the map already is brought to its middle and not made larger, unless the map is drawn
-  smaller than it is. A name that was left out stands whole beside its shape, below it, at a
-  side or above, in at most two lines. Where there is no such room, the steps of that request
-  move apart, as far as the window is wide and onto nothing of another request, until the map
-  looks closely at it no more. Where not all names then have room, what is selected gets it
-  first, then what runs, waits for a person or failed, then the others from the newest. Such a
-  name may be cut after a whole word, and only a word longer than the window is broken. One
-  without any place is not seen, so that it lies on nothing, and coming closer shows more. A
-  mouse that rests on the shape of a cut or unseen name, and a screen reader, get all of it. A zoom
-  or a drag goes to
-  no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
-  space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
-  whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
-  with less motion is there at once. The browser's own magnification works everywhere outside
-  the map, and by its menu or keys also on it.
-  Going to a request shows all of it, with the things outside Denden, no larger than its
-  tasks, below its name and within its outline, or else, where the letters would be too small,
-  has its tasks in the middle; in a new arrangement a thing keeps its place beside its task if
-  that is still free.
-  While the map is closer, its motion goes on, and what is drawn keeps its place and size.
-  A task that arrives takes a free place in its request, and a new request takes free room,
-  also what an ended one has left, or else stands below the others. A request that grows may
-  reach over its neighbour until the map is whole again, and past any side of the map, which
-  can be dragged that far. The map goes back to the whole when the request that was gone to
-  ends or leaves, when the window's width changes, when the room grows past what the closer
-  map covers, and after 2 minutes without a touch, a key, a move of the pointer over the page
-  or a turn of the wheel, unless something is selected in the inspector. That is what the
-  reader selected, until it leaves the map or the inspector is closed; what the map selects by
-  itself does not count.
-  Each request is a round cluster, in which a task stands
-  near the one that submitted it. The clusters share the width and height of the map, over
-  which the inspector lies. With little work the shapes are large, with more they are smaller. In the most
-  crowded map only tasks that run or wait for a person are named, and the words for the states
-  are not drawn; the inspector has both. If even that is too much, the map is arranged at
-  that size in a larger room of the window's proportions and drawn smaller, so that all of it
-  is in the window. There a question keeps its size on the screen, the names of tasks and the
-  counts are not drawn, and the name of a request is left out where it has no room for a
-  word; a screen reader still finds them all. One tap or click on a shape other than a
-  question goes to its request, at a size at which everything has its name, and opens the
-  inspector for that shape. A cluster too wide to be round takes the map's width, and its outline then
-  has straight sides and round corners.
-  **The name of a request stands within its outline,** every line of it and the counts below
-  it, as high as it fits. A line takes the width that the outline has at its height, and a
-  name takes up to three lines. It goes down, clear of shapes and the names of tasks, only as
-  far as it needs. Where no clear place holds all of it, it is cut after a whole word, best
-  where a phrase ends, and a mouse that rests on it and a screen reader still get all of it.
-  Only a cell with no clear place at all has its name over a shape or the name of a task.
-  The names move neither shapes nor cells.
-  It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
-  does, and when its room changes, such as when a phone is turned,
-  and in a crowded map also when which shapes are named changes. A shape stays near where it
-  was where it can, and else moves there smoothly, or at once with less motion. But once the
-  width or height differs by more than a quarter from what the places were made for, each
-  request is arranged anew. The same shapes in the same room stay where they are. Moving is
-  no pulse. Reloading arranges the map anew.
-  A task stored a version if its contract permits storing knowledge and its value
-  names the version, although it may have found it stored already. A server that does
-  not know the task's version of the contract cannot tell, and shows nothing as stored
-  by it. A task was given a version if its complete input names it.
+  A finger, or a mouse that drags the background, moves a closer map. A drag opens nothing. A
+  tap or click on a request, or its name, goes to it, so that it fills the map and names all
+  its tasks, also those of a crowded map. Where not all names have room, some are cut or not
+  seen: coming closer shows more, and a mouse that rests on the shape, and a screen reader,
+  get all of a name. A zoom or a drag goes to no request, but names all tasks of the request
+  nearest the middle of the window. A tap or click on a task or a line does what it always
+  does, and one on empty space, Escape, or the link *Show everything* in the corner of a closer
+  map goes back to the whole map. By keyboard, Enter on the name of a request goes to it. The
+  browser's own magnification works everywhere outside the map, and by its menu or keys also
+  on it.
+  The map goes back to the whole when the request that was gone to ends or leaves, when the
+  window's width changes, when the room grows past what the closer map covers, and after
+  2 minutes without a touch, a key, a move of the pointer over the page or a turn of the wheel,
+  unless something that the reader selected is in the inspector.
+
+### How The Map Is Arranged
+
+  The map arranges itself so that all of it is in the window without any zoom by the reader.
+  Each request is a round cluster, or a wider shape with round corners, in which a task stands
+  near the one that submitted it. In the most crowded map only tasks that run or wait for a
+  person are named, and the words for the states are not drawn; the inspector has both. If even
+  that is too much, the map is drawn smaller: the names of tasks and the counts are not drawn,
+  and the name of a request is left out where it has no room for a word; a screen reader still
+  finds them all. There one tap or click on a shape other than a question goes to its request
+  and opens the inspector for that shape.
+  **The name of a request stands within its outline.** One that does not fit is cut, and a
+  mouse that rests on it and a screen reader still get all of it.
+  The map is arranged again when shapes or its room change. A shape stays near where it was where it
+  can. Moving is no pulse. Reloading arranges the map anew.
+
+## Changes
+
 - **The changes** are the requests for a change among the 200 requests that changed last:
   what was asked for, what came of it, with the pull request or the commit on `main`, the
   rounds, how many findings the reviewers had, and a repair or review that failed. An
@@ -332,6 +301,9 @@ name a task, as in `/world?id=…`.
     title, then its state and what came of it, then the other facts in small print, each after
     its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
     list is a table.
+
+## Who Works On What
+
 - **Who works on what.** *Execution* begins with a line for each step that runs: the worker,
   the step, the request, and for how long. A tap opens that attempt, with links to its task and
   to World. Steps of one request that the same words describe are one line, which says how many
@@ -350,6 +322,9 @@ name a task, as in `/world?id=…`.
   *Every attempt*. After a cut-short reading, *Every worker* gives each number of attempts as
   "at least", and says "none seen running" instead of "nothing". Denden keeps no list of
   workers, so they are worked out from the attempts.
+
+## Tables And A Task's Page
+
 - **A table for each part.** *Tasks* has the state and reason of each task. *Knowledge* has the
   latest version of each item,
   and *Views* the stored values, also retired ones. *Execution* links to *Tasks*, and *Knowledge*
@@ -369,6 +344,9 @@ name a task, as in `/world?id=…`.
   Here, on the map, and in `denden task`, a task's cost counts as money only the attempts
   that name no plan, and gives for each plan what counts against the cap; a request's total
   against its cap adds up both.
+
+## Signs, Waiting And Old Facts
+
 - **Signs.** A running attempt is lit while its lease holds by the database's clock. A
   parent that handed off is not lit, but its child may be. A question pulses until it is
   answered, unless the system asks for less motion. Every sign also has words.
