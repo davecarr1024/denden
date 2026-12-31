@@ -12,7 +12,8 @@ choices about size and speed are to [start from what was measured](ideas.md).
 - **Prometheus collects them** every 30 seconds, with those of the machine, and keeps them for 400
   days or 2 GB, whichever comes first. [`scripts/measure.sh`](../scripts/measure.sh) starts it
   apart from Den. So a release does not stop it, and the time in which Den was away shows as a gap.
-- **Only this machine reaches Prometheus.** `/metrics` itself is for whoever may read Den's pages.
+- **Only the owner's devices reach Prometheus,** at Den's address with port 9090, and it changes
+  nothing for whoever does. `/metrics` itself is for whoever may read Den's pages.
 - **What collects can't act as a person.** Den's entrance for people is a port of the machine that believes
   the name a request comes with. So neither program has the machine's network. Prometheus shares one
   with the server that leads to the port for workers, where it has no worker's secret, and has no way
@@ -41,7 +42,24 @@ They hold no request's text, but can hold what went wrong in words, so only the 
 journalctl -u docker.service -o cat --since yesterday --grep ask-8234637592
 ```
 
-**Rules for a new measurement:**
+<a name="questions-to-ask-it"></a>
+## Questions To Ask It
+
+Paste one into Prometheus and choose **Graph**:
+
+| Question | Expression |
+| --- | --- |
+| How full were the plans | `den_plan_used_ratio` |
+| How many tasks waited for a worker | `sum by (contract) (den_tasks{doing="waiting"})` |
+| How often did each kind of worker ask and get nothing, per minute. A busy one asks less | `sum by (kind) (rate(den_worker_claims_total{got="false"}[5m])) * 60` |
+| How slow were the slowest 5 of 100 pages | `histogram_quantile(0.95, sum by (le, route) (rate(den_http_request_duration_seconds_bucket[1h])))` |
+| How many calls failed, per hour | `sum by (call, code) (increase(den_call_duration_seconds_count{code!="ok"}[1h]))` |
+| How much memory was left | `node_memory_MemAvailable_bytes` |
+| What each part of Den took of it | `sum by (container) (container_memory_usage_bytes)` |
+| When was Den away | `up{job="den"} == 0` |
+
+<a name="rules-for-a-new-one"></a>
+## Rules For A New One
 
 - It names what it counts, in seconds, bytes or a ratio, as Prometheus advises.
 - **No label holds a name, an address, the ID of a task, or anything that somebody wrote.** Whoever
@@ -67,16 +85,15 @@ journalctl -u docker.service -o cat --since yesterday --grep ask-8234637592
 
 In this order, each useful alone:
 
-1. **A way to open Prometheus** from the owner's devices.
-2. **One story for each request,** from where it came to what landed: its tasks are the spans,
+1. **One story for each request,** from where it came to what landed: its tasks are the spans,
    with waits, attempts and the calls to a model inside. It is derived from the record and
    not recorded twice. The world view shows it, and a program can export it in the open form
    for traces (OTLP) once something reads that.
-3. **Targets for what the owner notices,** and alerts on those alone: that a page opens quickly, that what
+2. **Targets for what the owner notices,** and alerts on those alone: that a page opens quickly, that what
    was asked is taken, that work which could start does start, and that what was asked gets
    done. The numbers are set from some weeks of measurements. An alert is
    a case of [Trouble](design.md#noticing-trouble), so there is one way to be told.
-4. **What shows each week how dependable Den is:** what went wrong and who noticed first, what a person
+3. **What shows each week how dependable Den is:** what went wrong and who noticed first, what a person
    had to do and where, how Den did through releases and full plans, and each drill of a restore.
 
 A watcher on this machine cannot say that the machine is down. That stays with the
