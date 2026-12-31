@@ -35,6 +35,8 @@ Without JavaScript the menu and the box still open, and the bar stays.
 While it says Working, a tap and then **Stop** in its panel stop Denden; otherwise, without
 JavaScript, and on **Who did what**, which may not ask, it is a link to the page Stop, where
 only the owner starts Denden again.
+It stays in reach over the map of the world: it stands beside an inspector at the right and,
+on a narrow window, above one at the bottom, and an open legend ends above it there.
 
 **A request** can be written at the top of every page, and Denden makes a
 [proposal](design.md#proposals) from it. In a wide window the box stays in view with the tabs
@@ -97,7 +99,7 @@ name a task, as in `/world?id=…`.
   only if the end of the request depends on such a task. A task that never ran ended when it
   was submitted, or when what it waited for did.
   Each shown request is a region, and each of its tasks a shape that differs for each sign,
-  with its state in words. A blocked one is hollow. Lines join only what is shown.
+  with its state in words. One that is held up is hollow. Lines join only what is shown.
   **The map fills the window** while it is shown and scripts are on, at every size, and the
   page under it never scrolls. The slim bar of a phone stays above it at every size. Only an
   open panel scrolls, and pulling down on the map does not load the page again. One panel is
@@ -145,7 +147,7 @@ name a task, as in `/world?id=…`.
   A task that was tried more than once has a mark such as *2×* at the upper left of its shape,
   where tasks have their names, with the number that [How It Went](#how-it-went) gives, and its
   inspector then lists those tries, each with its implementation, how long it took and why it
-  ended.
+  ended. Where names are hidden, only the selected task keeps its mark.
   Below the map, or in the menu where the map fills the window, a request of which nothing
   runs says what it waits for: a question, or else
   a task that does not merely wait for the values of others.
