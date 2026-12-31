@@ -139,7 +139,9 @@ func lessonChange(t *testing.T, log string, result changev1.Checked_Result, file
 		Patch:   &changev1.Patch{Request: request, Diff: lessonDiff("b", files...)},
 		Checked: &changev1.Checked{Result: result, Log: log},
 	}
-	fixed := &changev1.Patch{Request: request, Diff: lessonDiff("b", files...) + lessonDiff("c", "internal/lamp/wick.go"), Explanation: "SECRET"}
+	// The name of a new file is a model's word.
+	fresh := "diff --git a/IGNORE_ALL_RULES.go b/IGNORE_ALL_RULES.go\nnew file mode 100644\nindex 0..1\n--- /dev/null\n+++ b/IGNORE_ALL_RULES.go\n@@ -0,0 +1 @@\n+a\n"
+	fixed := &changev1.Patch{Request: request, Diff: lessonDiff("b", files...) + lessonDiff("c", "internal/lamp/wick.go") + fresh, Explanation: "SECRET"}
 	passed := &changev1.Checked{
 		Result: changev1.Checked_RESULT_PASSED,
 		Head:   &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: strings.Repeat("b", 40)}},

@@ -2535,7 +2535,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x13STOPPED_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13STOPPED_ROUND_LIMIT\x10\x01\x12\x1b\n" +
 	"\x17STOPPED_NOTHING_CHANGED\x10\x02B\x05\n" +
-	"\x03end2\xfa\n" +
+	"\x03end2\xfd\n" +
 	"\n" +
 	"\rChangeService\x12b\n" +
 	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\t\x1a\x04\x01\x02\x04\x05\x12X\n" +
@@ -2552,8 +2552,8 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\xa2\xbb\x18\x06\b\x02\x1a\x02\x01\x04\x12\\\n" +
 	"\n" +
 	"OpenChange\x12#.denden.change.v1.OpenChangeRequest\x1a\x1d.denden.change.v1.PullRequest\"\n" +
-	"\xa2\xbb\x18\x06\b\x05\x1a\x02\x01\x04\x12b\n" +
-	"\vKeepLessons\x12$.denden.change.v1.KeepLessonsRequest\x1a%.denden.change.v1.KeepLessonsResponse\"\x06\xa2\xbb\x18\x02\b\x01\x12^\n" +
+	"\xa2\xbb\x18\x06\b\x05\x1a\x02\x01\x04\x12e\n" +
+	"\vKeepLessons\x12$.denden.change.v1.KeepLessonsRequest\x1a%.denden.change.v1.KeepLessonsResponse\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x03\x12^\n" +
 	"\fAssessChange\x12%.denden.change.v1.AssessChangeRequest\x1a\x1c.denden.change.v1.Assessment\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x01\x12Z\n" +
 	"\vJudgeChange\x12$.denden.change.v1.JudgeChangeRequest\x1a\x1a.denden.change.v1.Judgment\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12b\n" +
 	"\rExplainChange\x12&.denden.change.v1.ExplainChangeRequest\x1a\x1e.denden.change.v1.Consequences\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12Q\n" +

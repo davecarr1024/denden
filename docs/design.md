@@ -97,8 +97,8 @@ is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work)
   failed GitHub's check, after which the new head passed. A second check of the same
   head, a repair for review findings alone, and bringing a patch up to `main` teach
   nothing. A lesson holds only checked parts: the file, the names of the failed
-  top-level Go tests, the repaired paths, the task and the passing commit, and no
-  words of a log, request, model or review. The file is one that the failed patch
+  top-level Go tests, the repaired paths that the change did not name itself, the task
+  and the passing commit, and no words of a log, request, model or review. The file is one that the failed patch
   changed, is no test, and lies in the folder of a failed test, or else is the only
   such file. One repair teaches at most three, each with at most five tests and five
   repaired paths.

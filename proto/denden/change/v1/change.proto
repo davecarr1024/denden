@@ -139,7 +139,10 @@ service ChangeService {
   // KeepLessons records what the repairs of a finished public change teach. It
   // asks no model, and no change waits for it.
   rpc KeepLessons(KeepLessonsRequest) returns (KeepLessonsResponse) {
-    option (denden.contract.v1.contract) = {version: 1};
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_WRITE_KNOWLEDGE]
+    };
   }
   // AssessChange says whether a change is ordinary: whether a rule may approve
   // everything that it does, by the project's standards where it began.

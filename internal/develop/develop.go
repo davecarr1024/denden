@@ -198,13 +198,9 @@ func (l Lessons) forWriter(ctx context.Context, t *work.Task, key string, reques
 
 // Implementations returns the programs that drive the rounds. They cost nothing
 // and change nothing outside Denden.
-func Implementations(lessons ...Lessons) []work.Implementation {
-	var from Lessons
-	for _, one := range lessons {
-		from = one
-	}
+func Implementations(lessons Lessons) []work.Implementation {
 	return []work.Implementation{
-		work.Implement(DevelopChange, "plan", version, from.developChange),
+		work.Implement(DevelopChange, "plan", version, lessons.developChange),
 		work.Implement(NextStep, "plan", version, nextStep),
 		work.Implement(Answered, "plan", version, answered),
 	}
