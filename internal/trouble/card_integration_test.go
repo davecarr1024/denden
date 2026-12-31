@@ -672,11 +672,15 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 func TestAReleaseThatWasNotKeptGetsACard(t *testing.T) {
 	d := newDen(t)
 	d.look() // The very first look tells nothing.
-	d.s.WentBack = "abcdef012345"
-	d.look()
-	_, brief := d.card()
-	if !strings.Contains(brief.Title, "abcdef012345 was not kept") {
-		t.Error(brief.Title)
+	for went, want := range map[string]string{
+		"abcdef012345 ":         "abcdef012345 was not kept: it did not start",
+		"0123456789ab /trouble": "0123456789ab was not kept: its page /trouble did not load",
+	} {
+		d.s.WentBack = went
+		d.look()
+		if !slices.ContainsFunc(report(t, d.s).Cases, func(c trouble.Open) bool { return strings.HasSuffix(c.Title, want) }) {
+			t.Errorf("no case says %q", want)
+		}
 	}
 }
 

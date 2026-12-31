@@ -389,7 +389,7 @@ prepare() {
     # Without a port here it is not the pages that are wrong, and the switch will tell.
     local address
     address="$(copy port server 8081 2>/dev/null)" || address=""
-    [[ $address != 127.0.0.1:[1-9]* ]] || pages_load "http://$address" || { gave_up "$1"; return 42; }
+    [[ $address != 127.0.0.1:[1-9]* ]] || pages_load "http://$address" || { gave_up "$1" "$failed_page"; return 42; }
   fi
   quietly copy down --volumes
 }
@@ -407,15 +407,18 @@ failing() {
 # must not stop an unrelated repair.
 newly_failing() { failing "$1" | grep -vxF -e "${failed_before:-none}" || true; }
 # pages_load URL asks twice, so that one slow answer does not count against a version.
+# It leaves the page in failed_page.
 pages_load() {
   local new
   [ -n "$(newly_failing "$1")" ] || return 0
   sleep 5
   new="$(newly_failing "$1")"
-  [ -z "$new" ] || { say "its page ${new%%$'\n'*} does not load"; return 1; }
+  failed_page="${new%%$'\n'*}"
+  [ -z "$new" ] || { say "its page $failed_page does not load"; return 1; }
 }
-# gave_up COMMIT notes that a version was not kept, so that Den tells its owner.
-gave_up() { write went-back "${1:0:12}" || say "Den cannot say that it went back"; }
+# gave_up COMMIT [PAGE] notes that a version was not kept, and why, so that Den tells its
+# owner: the page that did not load, or else that it did not start.
+gave_up() { write went-back "${1:0:12} ${2:-}" || say "Den cannot say that it went back"; }
 
 # answers tells whether people reach Den now.
 answers() { quietly curl -fsS --noproxy localhost --max-time 5 "http://localhost:$port/readyz"; }
@@ -510,6 +513,7 @@ recover() {
 # mark NAME notes how long the part of an upgrade that has just ended took, for
 # scripts/host.sh to say with the deployment. Numbers alone, because it is published.
 looking="" # Set when a new version's pages are to be looked at on the copy.
+failed_page=""   # The page that counted against a new version.
 failed_before="" # The pages that failed on the version that Den ran.
 since=0
 mark() {
@@ -669,8 +673,9 @@ swap() {
   home_commit="$1"
   # Den counts as changed only once the new server answers, so that a run that is cut
   # off leaves the version before.
+  failed_page=""
   if ! open_server || ! pages_load "http://localhost:$port"; then
-    gave_up "$1"
+    gave_up "$1" "$failed_page"
     say "Den does not start as ${1:0:12}, so it goes back to ${previous:0:12}, with the same data"
     home_commit="$previous"
     trap - EXIT INT TERM HUP

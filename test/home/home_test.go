@@ -566,7 +566,7 @@ PATH="${PATH#*:}" exec curl "$@"
 `)
 		h.refused("its page /trouble does not load", "up", bad)
 		h.expectVersion(old)
-		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, "DENDEN_WENT_BACK="+bad[:12]) {
+		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, "DENDEN_WENT_BACK="+bad[:12]+" /trouble") {
 			h.t.Errorf("Den is not told what it did not keep %s: %s", where, env)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -46,7 +47,8 @@ type Service struct {
 	NoRequests bool
 	// Commit is what the server was built from.
 	Commit string
-	// WentBack is the commit of a version that was tried and not kept, if one was.
+	// WentBack is the commit of a version that was tried and not kept, if one was, and
+	// after a space the page that did not load, unless it did not start.
 	WentBack string
 	// StopPage is the https address of the page that stops Den, or "" if Den has none.
 	StopPage string
@@ -128,8 +130,13 @@ func (s *Service) Look(ctx context.Context) error {
 		}
 		found := Release{s.Commit, s.started}.Released(Find(tasks, ended, now, stopped), tasks, now)
 		if s.WentBack != "" {
-			found = append(found, Case{Key: back + s.WentBack, Phone: true,
-				Title: "The release of " + s.WentBack + " was not kept"})
+			commit, page, _ := strings.Cut(s.WentBack, " ")
+			why := "it did not start"
+			if page != "" {
+				why = "its page " + page + " did not load"
+			}
+			found = append(found, Case{Key: back + commit, Phone: true,
+				Title: "The release of " + commit + " was not kept: " + why})
 		}
 		found = append(found, copied...)
 		for _, r := range running {
