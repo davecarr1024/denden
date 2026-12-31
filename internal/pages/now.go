@@ -1,6 +1,6 @@
 package pages
 
-// Below the record of who helped, the page of changes says what is happening
+// Below the record of who helped, the page Bootstrap says what is happening
 // now. It has the names and the states of the world, and decides none anew.
 
 import (

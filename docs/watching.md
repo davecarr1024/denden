@@ -254,8 +254,8 @@ name a task, as in `/world?id=…`.
   on it if nobody does. Each of the ten that ended last says how long it took from its
   submission to its end, and what the attempts of all its tasks cost, in the words of a task's
   page: the money, and for each plan what counts against the cap. Older ones leave both empty.
-  Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it, and
-  between the two is [what improved](#what-improved).
+  *Changes* begins with a link to [Bootstrap](#how-are-we-doing), and above the list is
+  [what improved](#what-improved) and the weekly pace. *Bootstrap* shows these and the list too.
   - **The latest first.** The 15 requests that changed last show at once. The others are
     folded below them, under a line that says how many there are. A link to one of them, or a
     search in the page by a browser that can do it, opens the fold. What a reader opened stays
@@ -480,11 +480,27 @@ its own.
 
 ## How Are We Doing?
 
-The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
-asks whether Denden can develop itself without a session: with its owner, and without a
-development agent. First it shows what the [record of who helped](#who-helped) says, and below
-that the goal as the roadmap words it. No sign of the roadmap is marked as met, and each
-still reads *Not measured yet*.
+The tab *Bootstrap*, before *Changes*, is a read-only view of the bootstrap goal, narrow enough
+for a phone. It asks whether Denden can develop itself without a session: with its owner, and
+without a development agent. From top to bottom it has the plans, as on the overview; a picture
+of what the [record of who helped](#who-helped) says, with the strict count; the rest of what
+this section describes, folded; and then what improved, the weekly pace and the list of
+changes, as on *Changes*. What a reader opened stays open when the page is read again.
+*Changes* itself reads none of the plans, the record, the principles, what happens now, what
+comes next or the goal. No sign of the roadmap is marked as met, and each still reads *Not
+measured yet*.
+
+- **The picture** has three rows over the same days, **Worded**, **Written** and **Landed**: the
+  last 14 days up to the latest recorded landing, the latest at the right, and none before the
+  record's first change. Each day has a bar in each row, as high as the changes that landed on
+  it, on one scale for all rows. Its parts are **filled** for the changes whose step was done
+  without a development session, **hatched** where the record does not know, and **outlined**
+  where a session did it, or a person did a step that the row asks of Denden. *Worded* means
+  that a person or Denden worded the request, and no session did; *Written*, that Denden wrote
+  every commit; *Landed*, that Denden landed it. Each is judged by itself. Each row is headed by
+  its share of the last 7 days and the number of changes behind it. Who reviewed a change is not
+  in the record. A screen reader is told each bar's day, row and three numbers. The server draws
+  it, and it needs no script.
 
 - **The measure** is strict. A landed change needed no development agent only if the record
   shows that Denden wrote every commit and landed it, and that a person worded the request.
@@ -500,15 +516,14 @@ still reads *Not measured yet*.
 - **Days without an agent's help on a landed change:** the whole days between the last change that did not meet the strict measure and the latest recorded landing, and the longest such interval since the first recorded landing. Time after the latest landing is unknown, not evidence of inactivity.
   This is not the roadmap's stretch of seven days with five releases, which also ends when an
   agent helps a request that never lands. Releases are not counted here.
-- **By day,** for at most 28 days and none before the record's first change, a bar shows filled
-  the changes that Denden wrote and landed by itself, for a request in a person's words, and the
-  others outlined, with the numbers in words. It needs
-  no script. The window includes today in UTC, but the bars stop at the latest recorded landing,
-  and there is no graph if none of those days has one. Nothing after the day of the reading is
-  counted.
+- **Below the picture** stands the strict count of the last 7 days in one line, and the days
+  without an agent's help in another. How the count works, what held changes back, what a person
+  did and how far the record reaches are each folded under one line. Nothing after the day of
+  the reading is counted.
 - **The record** is read from Knowledge only, at most 100 versions that are new to the server
   for each page, within a second. Each landing is judged once, when its version is read, and
-  kept in memory; of one older than a week, only its time and the judgement. While older ones
+  kept in memory; of one older than a week, only its time, the judgement and how each of its
+  three steps stands. While older ones
   are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
   record reaches and when it was last brought up to date. Without a record, or if one of the
   versions to be read cannot be, it says so, and the rest of the page is still shown.
@@ -549,7 +564,8 @@ still reads *Not measured yet*.
     share a second for their trees and histories, so a scheduler that does not answer is
     waited for once, not once for each row.
   - All parts of the page together wait at most 4 seconds, as an open page calls its facts
-    old after 5: a second each for the rows, the record, this, and the project documents.
+    old after 5. The plans, the rows, the record, this and the project documents each have a
+    second at most. As on the overview, the page is not shown if the plans cannot be read.
 - **What comes next, and why** stands below that. It is read from the section *What Comes First*
   of `docs/standing.md`, and the page keeps no list of its own.
   - The section holds one numbered list, among any other text. Each entry begins with a short
@@ -579,7 +595,7 @@ still reads *Not measured yet*.
 ### Who Helped
 
 Denden records who helped with each change on `main`, to show how much of its work it
-does without a development agent, [at the top of *Changes*](#how-are-we-doing). The publisher looks every
+does without a development agent, [on the tab *Bootstrap*](#how-are-we-doing). The publisher looks every
 15 minutes and, if `main` has moved, asks for a `RecordHelp` task.
 
 - **The record.** `project/davecarr1024/denden/help` in Knowledge. Each version holds what one

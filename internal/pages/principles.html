@@ -1,11 +1,11 @@
 {{define "principles"}}
 <div id="principles">
-<h3>Five principles of operation</h3>
+<details data-fold="principles"><summary><h3>Five principles of operation</h3></summary>
 <p class="why">Signs beside the main count, seven days and five releases without a development agent. None is a condition for it.</p>
 {{with .Problem}}<p class="why">{{.}}</p>
 {{end}}<ol>{{range .Lines}}<li><details data-principle="{{.Name}}"><summary><strong>{{.Name}}</strong>: {{with .Scale}}{{if .Waited}}waited {{.Waited}}, ran {{.Ran}} (medians of {{.Attempts}} attempts){{else}}Too few to say{{end}}{{if .Part}}, counted from a part{{end}}{{else}}Not measured yet{{end}}. {{.Means}}</summary>
 <p>{{.Counted}}</p>{{with .Scale}}{{if .Part}}<p>Not all requests of the last 7 days were read.</p>{{end}}{{with .Paused}}<p>Left out as they went on after a pause or a retry: {{.}}.</p>{{end}}{{end}}{{with .Judgment}}
 <div class="judgment"><p><strong>Judgment by a model, not a measurement</strong><br>{{text $.By}}</p><p>{{text .}}</p></div>{{end}}</details></li>
 {{end}}</ol>
-</div>
+</details></div>
 {{end}}

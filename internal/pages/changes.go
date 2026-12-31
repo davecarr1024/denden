@@ -34,9 +34,10 @@ const latestRows = 15
 // page. They share it, so a scheduler that hangs is waited for once.
 const rowsWait = time.Second
 
-// changesWait is how long all parts of the page together may take, as an open
-// page calls its facts old after 5 seconds. The rows, the record of who helped,
-// the project documents and what happens now each have a second of it.
+// changesWait is how long all parts of the page, and of Bootstrap, together may
+// take, as an open page calls its facts old after 5 seconds. The rows, and on
+// Bootstrap the plans, the record of who helped, the project documents and what
+// happens now, each have a second at most.
 const changesWait = 4 * time.Second
 
 var stoppedWords = map[changev1.Developed_Stopped]string{
@@ -83,15 +84,22 @@ type changeRow struct {
 }
 
 type changeTable struct {
+	Improved improvements
+	Weekly   weeklyPace
+	Rows     []changeRow
+	More     bool
+}
+
+// bootstrapPage is what the page Bootstrap shows: what the page of changes has,
+// and above it the plans and how Denden is doing against its goal.
+type bootstrapPage struct {
+	changeTable
+	Plans      []show.PlanRow
 	Help       helpBoard
 	Principles principlesPart
 	Now        nowPart
 	Goals      goalReading
 	Next       titledReading
-	Improved   improvements
-	Weekly     weeklyPace
-	Rows       []changeRow
-	More       bool
 }
 
 // Latest is the rows that the list shows at once, those that changed last.
@@ -110,15 +118,53 @@ func (c changeRow) Came() bool {
 func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	ctx, stop := context.WithTimeout(ctx, changesWait)
 	defer stop()
-	listed, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows + 1})
+	content, listed, err := p.changeList(ctx, p.once())
 	if err != nil {
 		return page{}, err
+	}
+	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
+}
+
+// bootstrap says how far Denden is on the way to developing itself.
+func (p pages) bootstrap(ctx context.Context, _ *http.Request) (page, error) {
+	ctx, stop := context.WithTimeout(ctx, changesWait)
+	defer stop()
+	planned, done := context.WithTimeout(ctx, time.Second)
+	defer done()
+	var content bootstrapPage
+	var err error
+	if content.Plans, err = p.plans(planned); err != nil {
+		return page{}, err
+	}
+	read := p.once()
+	table, listed, err := p.changeList(ctx, read)
+	if err != nil {
+		return page{}, err
+	}
+	content.changeTable = table
+	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
+	// After the rows, so that it reads only what they have not.
+	content.Now = read.now(ctx, listed, content.Rows)
+	// Those read from the project documents share one wait for them.
+	documents, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	content.Goals = p.goals(documents)
+	content.Next = p.next(documents)
+	// Last, so that it counts all that was read.
+	content.Principles = p.principlesOf(documents, read, listed)
+	return page{Title: "Bootstrap", ReadAt: listed.ReadAt, Name: "bootstrap", Content: content}, nil
+}
+
+// changeList reads the requests for a change, and what is counted from them.
+func (p pages) changeList(ctx context.Context, read *onceReader) (changeTable, *taskv1.ListResponse, error) {
+	listed, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows + 1})
+	if err != nil {
+		return changeTable{}, nil, err
 	}
 	content := changeTable{More: len(listed.Tasks) > tableRows}
 	// The latest changed come first, so the first ended ones are those that
 	// ended last.
 	ended := 0
-	read := p.once()
 	within, cancel := context.WithTimeout(ctx, rowsWait)
 	defer cancel()
 	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
@@ -136,20 +182,10 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		row.Unread = err != nil
 		content.Rows = append(content.Rows, row)
 	}
-	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
-	// After the rows, so that it reads only what they have not.
-	content.Now = read.now(ctx, listed, content.Rows)
-	// Those read from the project documents share one wait for them.
-	documents, done := context.WithTimeout(ctx, time.Second)
-	defer done()
-	content.Goals = p.goals(documents)
-	content.Next = p.next(documents)
-	// Last, so that it counts all that was read.
-	content.Principles = p.principlesOf(documents, read, listed)
 	content.Improved = improvedBy(content.Rows)
 	content.Improved.Older = content.More
 	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())
-	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
+	return content, listed, nil
 }
 
 // measure says how long an ended request took, from its submission to the

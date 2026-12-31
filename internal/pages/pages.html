@@ -19,7 +19,7 @@
 {{else if .Updating}}<p><strong>Den is updating.</strong> You can read. What you send now comes back to you, except Stop.</p>
 {{end}}</div>
 <main>
-{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "for-you"}}{{template "for-you" .Content}}{{else if eq .Name "decision"}}{{template "decision" .Content}}{{else if eq .Name "passkey"}}{{template "passkey"}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "trouble"}}{{template "trouble" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
+{{if .Problem}}<h1>{{.Title}}</h1><p>{{.Problem}}</p>{{else if eq .Name "overview"}}{{template "overview" .Content}}{{else if eq .Name "world"}}{{template "world" .Content}}{{else if eq .Name "for-you"}}{{template "for-you" .Content}}{{else if eq .Name "decision"}}{{template "decision" .Content}}{{else if eq .Name "passkey"}}{{template "passkey"}}{{else if eq .Name "bootstrap"}}{{template "bootstrap" .Content}}{{else if eq .Name "changes"}}{{template "changes" .Content}}{{else if eq .Name "tasks"}}{{template "tasks" .Content}}{{else if eq .Name "execution"}}{{template "execution" .Content}}{{else if eq .Name "knowledge"}}{{template "knowledge" .Content}}{{else if eq .Name "views"}}{{template "views" .Content}}{{else if eq .Name "trouble"}}{{template "trouble" .Content}}{{else if eq .Name "item"}}{{template "item" .Content}}{{else if eq .Name "view"}}{{template "view" .Content}}{{else}}{{template "task" .Content}}{{end}}
 </main>
 {{/* Outside main, which the live script replaces. */}}{{if eq .Name "for-you"}}{{template "alerts"}}{{end}}
 </body>
@@ -48,14 +48,16 @@
 <section id="unfinished"><h1>In progress</h1>
 {{range .Unfinished}}<article><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</article>
 {{else}}<p class="none">Nothing.</p>{{end}}</section>
-<section id="plans"><h1>Plans</h1>
-<table><thead><tr><th>Plan</th><th>Window</th><th>Used</th><th>Denden stops at</th><th>Resets</th><th>Read</th></tr></thead><tbody>
-{{range .Plans}}<tr><td>{{text .Plan}}</td><td>{{text .Window}}</td><td>{{.Used}}</td><td>{{.Stops}}</td><td>{{.Resets}}</td><td>{{.Read}}</td></tr>
-{{end}}</tbody></table></section>
+{{template "plans" .Plans}}
 <section id="done"><h1>Ended, latest first</h1>
 {{range .Done}}<article><p class="node {{.Root.Sign.Look}}" data-task="{{text .Root.Id}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Root.Id}}">{{text .Root.Id}}</a> {{template "sign" .Root.Sign}} {{template "why" .Root.Sign}} <span class="contract">{{text .Root.Contract}}</span></p>{{template "money" .}}</article>
 {{else}}<p class="none">Nothing.</p>{{end}}</section>
 {{end}}
+
+{{define "plans"}}<section id="plans"><h1>Plans</h1>
+<table class="stacked"><thead><tr><th>Plan</th><th>Window</th><th>Used</th><th>Denden stops at</th><th>Resets</th><th>Read</th></tr></thead><tbody>
+{{range .}}<tr><td{{if .Plan}} data-label="Plan"{{end}}>{{text .Plan}}</td><td{{if .Window}} data-label="Window"{{end}}>{{text .Window}}</td><td{{if .Used}} data-label="Used"{{end}}>{{.Used}}</td><td{{if .Stops}} data-label="Denden stops at"{{end}}>{{.Stops}}</td><td{{if .Resets}} data-label="Resets"{{end}}>{{.Resets}}</td><td{{if .Read}} data-label="Read"{{end}}>{{.Read}}</td></tr>
+{{end}}</tbody></table></section>{{end}}
 
 {{define "went"}}<p class="result">{{text .Result}}</p>{{with .Steps}}<ol class="timeline">
 {{range .}}<li><a href="{{link .Task}}" data-go="{{.Task}}">{{text .Words}}</a>{{with .By}} · by {{text .}}{{end}}{{if gt .Tries 1}} · {{.Tries}} tries{{end}}{{with .Took}} · took {{.}}{{end}}{{with .Running}} · running for {{.}}{{end}}{{range .Waited}} · waited {{.}}{{end}}{{with .Said}} · answered: {{text .}}{{end}}{{with .Ended}} · <b>{{.}}</b>{{end}}</li>
