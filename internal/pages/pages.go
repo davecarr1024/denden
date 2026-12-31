@@ -24,7 +24,6 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
-	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
@@ -68,7 +67,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*reviewv1.HelpRecords{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -491,6 +490,8 @@ type taskPage struct {
 	// Paged says that the question has a page on which it can be answered too.
 	Paged  bool
 	Events []*taskv1.Transition
+	// Went is how a request went, or nil on the page of any other task.
+	Went *went
 }
 
 func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
@@ -533,6 +534,9 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 				shown.Sign.At = shown.NotBefore
 			}
 		}
+	}
+	if id == root {
+		content.Went = howItWent(whole, content.Events)
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
 }

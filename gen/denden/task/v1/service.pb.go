@@ -186,7 +186,9 @@ type ListRequest struct {
 	// oldest. A cost that is reported late is not a transition.
 	LastChangedFirst bool `protobuf:"varint,6,opt,name=last_changed_first,json=lastChangedFirst,proto3" json:"last_changed_first,omitempty"`
 	// At most this many tasks. Zero means all of them.
-	Limit         int32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
+	Limit int32 `protobuf:"varint,7,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Only those whose ID starts like this. A server from before this field ignores it.
+	IdPrefix      string `protobuf:"bytes,8,opt,name=id_prefix,json=idPrefix,proto3" json:"id_prefix,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -268,6 +270,13 @@ func (x *ListRequest) GetLimit() int32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListRequest) GetIdPrefix() string {
+	if x != nil {
+		return x.IdPrefix
+	}
+	return ""
 }
 
 type ListResponse struct {
@@ -975,7 +984,7 @@ const file_denden_task_v1_service_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"l\n" +
 	"\vGetResponse\x12(\n" +
 	"\x04task\x18\x01 \x01(\v2\x14.denden.task.v1.TaskR\x04task\x123\n" +
-	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\x8c\x02\n" +
+	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"\xa9\x02\n" +
 	"\vListRequest\x12\x12\n" +
 	"\x04root\x18\x01 \x01(\tR\x04root\x12+\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x15.denden.task.v1.StateR\x05state\x12,\n" +
@@ -983,7 +992,8 @@ const file_denden_task_v1_service_proto_rawDesc = "" +
 	"\x05roots\x18\x04 \x01(\bR\x05roots\x124\n" +
 	"\bprogress\x18\x05 \x01(\x0e2\x18.denden.task.v1.ProgressR\bprogress\x12,\n" +
 	"\x12last_changed_first\x18\x06 \x01(\bR\x10lastChangedFirst\x12\x14\n" +
-	"\x05limit\x18\a \x01(\x05R\x05limit\"o\n" +
+	"\x05limit\x18\a \x01(\x05R\x05limit\x12\x1b\n" +
+	"\tid_prefix\x18\b \x01(\tR\bidPrefix\"o\n" +
 	"\fListResponse\x12*\n" +
 	"\x05tasks\x18\x01 \x03(\v2\x14.denden.task.v1.TaskR\x05tasks\x123\n" +
 	"\aread_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\"$\n" +

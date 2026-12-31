@@ -34,6 +34,7 @@ import (
 	_ "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	_ "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/review/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/task/v1"

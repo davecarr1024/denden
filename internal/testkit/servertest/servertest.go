@@ -80,6 +80,7 @@ func Start(t testing.TB, databaseURL string, settings ...map[string]string) *Ser
 		config.WorkerSecret: Secret,
 		config.DatabaseURL:  databaseURL,
 		config.ListenAddr:   "127.0.0.1:0",
+		config.LogAll:       "1",
 	}
 	for _, more := range settings {
 		maps.Copy(environment, more)

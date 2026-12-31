@@ -23,7 +23,9 @@ func (s *site) asksOwner(id, origin, key string) *decisionv1.ApproveRequest {
 	s.t.Helper()
 	der, err := base64.StdEncoding.DecodeString(key)
 	s.must(err)
-	question := &decisionv1.ApproveRequest{Brief: ringing(), Owner: &decisionv1.Owner{Origin: origin, Keys: [][]byte{der}}}
+	brief := ringing()
+	brief.Sections = append(brief.Sections, &decisionv1.Section{Heading: "How to go back", Text: "Ring no more."})
+	question := &decisionv1.ApproveRequest{Brief: brief, Owner: &decisionv1.Owner{Origin: origin, Keys: [][]byte{der}}}
 	passkeytest.Ask(s.t, s.tasks, id, question)
 	return question
 }
@@ -95,7 +97,7 @@ func TestNobodyElseSaysYesForTheOwner(t *testing.T) {
 		s.asksOwner(id, "https://den.example", "")
 	}
 	s.expect("/for-you", http.StatusOK, `href="/decision?id=a%2Fapprove"`, "Hear about &lt;decisions&gt;")
-	s.expect("/decision?id=a%2Fapprove", http.StatusOK, `name="asks" value="owner"`, `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
+	s.expect("/decision?id=a%2Fapprove", http.StatusOK, `name="asks" value="owner"`, "Ask for changes", "<details open><summary>How to go back", `<pre id="statement">Yes to: Hear about &lt;decisions&gt;`)
 	s.lacks("/decision?id=a%2Fapprove", "Tell me more")
 	for form, want := range map[string]int{
 		"id=a%2Fapprove&choice=yes":                         http.StatusConflict,

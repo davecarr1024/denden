@@ -22,6 +22,8 @@ const (
 	DatabaseURLFile = "DENDEN_DATABASE_URL_FILE"
 	// ListenAddr names the address the service listens on.
 	ListenAddr = "DENDEN_LISTEN_ADDR"
+	// LogAll names a setting that has every answered request logged, also a quick one that succeeded.
+	LogAll = "DENDEN_LOG_ALL"
 	// PeopleAddr names the address of the entrance for people, apart from ListenAddr, where
 	// workers come in. No worker may reach it. Without it, ListenAddr serves both, which
 	// only a copy without a PublicName may, as for development. A name may stand for several

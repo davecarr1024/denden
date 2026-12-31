@@ -89,17 +89,26 @@ func (s *Service) ListReadings(ctx context.Context, _ *connect.Request[planv1.Li
 	response := &planv1.ListReadingsResponse{}
 	err := postgres.Read(ctx, s.pool, func(tx pgx.Tx, at time.Time) (err error) {
 		response.ReadAt = timestamppb.New(at)
-		// Query reports its own failure through the rows it returns.
-		rows, _ := tx.Query(ctx, `
-			SELECT plan, read_at, stop_percent, jsonb_build_object('windows', windows)::text
-			FROM plan_readings ORDER BY plan`)
-		response.Readings, err = pgx.CollectRows(rows, reading)
+		response.Readings, err = latest(ctx, tx)
 		return err
 	})
 	if err != nil {
 		return nil, rpcerr.Storage(ctx, s.log, "list plans' readings", err)
 	}
 	return connect.NewResponse(response), nil
+}
+
+// Latest returns the latest reading of each plan, for a caller within the server.
+func (s *Service) Latest(ctx context.Context) ([]*planv1.Reading, error) { return latest(ctx, s.pool) }
+
+func latest(ctx context.Context, from interface {
+	Query(context.Context, string, ...any) (pgx.Rows, error)
+}) ([]*planv1.Reading, error) {
+	// Query reports its own failure through the rows it returns.
+	rows, _ := from.Query(ctx, `
+		SELECT plan, read_at, stop_percent, jsonb_build_object('windows', windows)::text
+		FROM plan_readings ORDER BY plan`)
+	return pgx.CollectRows(rows, reading)
 }
 
 func reading(row pgx.CollectableRow) (*planv1.Reading, error) {

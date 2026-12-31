@@ -78,8 +78,9 @@ func TestTheChangesSayHowLongEndedOnesTookAndWhatTheyUsed(t *testing.T) {
 		"tree":    {tasks: scheduler.tasks, failTree: true},
 		"history": {tasks: scheduler.tasks, failsHistory: true},
 	} {
-		if answer, _ := open(broken, "/changes"); answer.Code != http.StatusServiceUnavailable {
-			t.Errorf("without the %s, status = %d, want 503", name, answer.Code)
+		answer, _ := open(broken, "/changes")
+		if answer.Code != http.StatusOK || !strings.Contains(answer.Body.String(), "Denden cannot read its details now.") {
+			t.Errorf("without the %s, status = %d, want the page with the rows marked:\n%s", name, answer.Code, answer.Body)
 		}
 	}
 }

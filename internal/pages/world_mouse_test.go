@@ -210,7 +210,8 @@ func TestTheWheelShowsTheNamesOfACrowdedWorld(t *testing.T) {
 	t.Parallel()
 	_, w, _ := onePlanThatFills(t)
 	browser.Eval[any](w.Tab, mousing)
-	w.do(zoomIn)
+	// The map starts smaller than it is, and names tasks from its own size on.
+	w.do(zoomIn + zoomIn + zoomIn + zoomIn)
 	w.Wait(closerMap + ` && document.querySelector('.region[data-root="plan"]').classList.contains("near")`)
 }
 
@@ -218,11 +219,11 @@ func TestWhatARequestGrowsIsReachedByDragging(t *testing.T) {
 	t.Parallel()
 	s, w, plan := onePlanThatFills(t)
 	browser.Eval[any](w.Tab, mousing)
-	// It fills the map already, and so is gone to without being made larger.
+	// It is too large for the window, and is gone to at the size at which it has names.
 	w.do(`const name = '.region[data-root="plan"] h2 a';
 		document.querySelector(name).scrollIntoView({block: "center"});
 		press(middle(name));`)
-	w.Wait(everything + ` && ` + wholeMap)
+	w.Wait(everything + ` && ` + scale + ` === 1 && ` + rested)
 
 	// A request draws at most 40 tasks, so it can grow by four.
 	for i := range 4 {

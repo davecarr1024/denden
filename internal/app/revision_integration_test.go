@@ -14,6 +14,7 @@ import (
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/judge"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/propose"
 	reviews "github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
@@ -26,11 +27,12 @@ func TestOnlyWhatAsksCodexHasARevisedVersion(t *testing.T) {
 	standIn(t, "claude", "exit 1")
 	asking := []string{
 		reviews.FindProjectDefects.Name, reviews.FindDefects.Name,
-		reviews.FindSimplifications.Name, propose.DraftProposal.Name,
+		reviews.FindSimplifications.Name, propose.DraftProposal.Name, reviews.AvailableProjectDefects.Name,
 	}
 	for reviewer, want := range map[string][]string{
 		"codex": append(slices.Clone(asking),
-			judge.JudgeChange.Name, develop.WriteChange.Name, develop.FixChange.Name, reviews.AvailableOpinion.Name),
+			judge.JudgeChange.Name, judge.ExplainChange.Name, develop.WriteChange.Name, develop.FixChange.Name,
+			planning.PickNext.Name, planning.WordChange.Name),
 		"claude": nil,
 	} {
 		t.Run(reviewer, func(t *testing.T) {

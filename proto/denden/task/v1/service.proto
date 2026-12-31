@@ -59,6 +59,8 @@ message ListRequest {
   bool last_changed_first = 6;
   // At most this many tasks. Zero means all of them.
   int32 limit = 7;
+  // Only those whose ID starts like this. A server from before this field ignores it.
+  string id_prefix = 8;
 }
 
 // Progress selects tasks by whether they have ended.

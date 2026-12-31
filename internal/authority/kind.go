@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"errors"
+	"net/http"
 	"slices"
 	"strings"
 
@@ -80,16 +81,39 @@ func (w Workers) guard() guard {
 	return g
 }
 
-// refuse says why the worker who shows this may not make a call, or returns nil.
-func (w guard) refuse(ctx context.Context, shown string, call string, request any) error {
+// KindOf returns a function that names the kind of worker whose secret a call shows. It is
+// "any" for the server's own secret, and "" for none.
+func (w Workers) KindOf() func(http.Header) string {
+	guard := w.guard()
+	return func(shown http.Header) string {
+		all, found := guard.who(shown.Get(header))
+		switch {
+		case all:
+			return "any"
+		case found < 0:
+			return ""
+		}
+		return w.Kinds[found].Name
+	}
+}
+
+// who tells whose secret is shown: the server's own, or that of a kind, by its place in the
+// list. It is -1 if neither.
+func (w guard) who(shown string) (all bool, found int) {
 	// All are compared, and by sums of equal length, so that the time it takes tells nothing.
 	got := sha256.Sum256([]byte(shown))
-	all, found := subtle.ConstantTimeCompare(got[:], w.all[:]) == 1, -1
+	all, found = subtle.ConstantTimeCompare(got[:], w.all[:]) == 1, -1
 	for i := range w.kinds {
 		if subtle.ConstantTimeCompare(got[:], w.kinds[i][:]) == 1 {
 			found = i
 		}
 	}
+	return all, found
+}
+
+// refuse says why the worker who shows this may not make a call, or returns nil.
+func (w guard) refuse(ctx context.Context, shown string, call string, request any) error {
+	all, found := w.who(shown)
 	switch {
 	case all:
 		return nil
