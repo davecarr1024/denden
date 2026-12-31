@@ -73,7 +73,7 @@ func (p page) Header() show.Header {
 	if p.Problem != "" {
 		here = p.Title
 	}
-	header := show.Header{Tab: marked, Here: here, Reader: p.Reader, Live: true, Instance: p.Instance, Needs: p.Needs, RequestKey: p.RequestKey}
+	header := show.Header{Tab: marked, Here: here, Reader: p.Reader, Live: true, Instance: p.Instance, Needs: p.Needs, RequestKey: p.RequestKey, From: p.From}
 	if p.ReadAt != nil {
 		header.ReadAt = clock(p.ReadAt)
 	}

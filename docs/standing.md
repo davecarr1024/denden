@@ -120,8 +120,8 @@ After the check of what a release really does comes [a worker with a browser](ro
 
 Then, in no fixed order: a mark at the edge of a zoomed map; a record of
 how each request ended, for the [second goal](v2.md#two-goals-from-one-record); a place in Den for
-[what I type on the server](roadmap.md#what-sessions-still-do) (row 26); the box that sends what was on the
-screen, and after it the approved proposal `ask-8208629955` from its first step.
+[what I type on the server](roadmap.md#what-sessions-still-do) (row 26); and the approved
+proposal `ask-8208629955` from its first step.
 
 Last on this list come the [ideas](ideas.md). They stand lower, and not later: nothing waits for the day on
 which Denden is bootstrapped. When nothing higher can go on, Denden takes the next one, also during the seven

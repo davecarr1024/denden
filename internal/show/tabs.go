@@ -1,6 +1,10 @@
 package show
 
-import "context"
+import (
+	"context"
+
+	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
+)
 
 // Needs is what needs the owner, as the header of every page shows it.
 type Needs struct {
@@ -38,6 +42,8 @@ type Header struct {
 	Needs            *Needs
 	// RequestKey is the key of the form of a request, or "" if none can be taken.
 	RequestKey string
+	// From is the page that goes along with a request, or nil.
+	From *proposalv1.Page
 }
 
 // HeaderTemplate defines "header", the top of every page, given a Header. It needs
@@ -67,7 +73,7 @@ denden{{with .Instance}} <strong>{{text .}}</strong>{{end}}</a>
 {{if .Live}}<p id="old" role="status">Not live: this page is not being refreshed.</p>{{end}}
 <button class="tool" type="button" popovertarget="menu"><span aria-hidden="true">☰</span><span class="word">Menu</span></button>
 <button class="tool" type="button" popovertarget="request"><span aria-hidden="true">✎</span><span class="word">Request</span><span class="some"><span aria-hidden="true">●</span><span class="word">, with text not sent</span></span></button>
-{{with .RequestKey}}{{template "request-box" .}}{{end}}</header>{{if ne .Tab "stop"}}
+{{if .RequestKey}}{{template "request-box" .}}{{end}}</header>{{if ne .Tab "stop"}}
 <div id="den" data-state="unknown"{{if .Live}} data-live{{end}}>
 <a class="den-control" href="/stop#den"><span aria-hidden="true">?</span><span class="word">Denden: </span><span class="den-word">Not known</span></a>
 {{if and .Live (not .Reader)}}<button class="den-control" type="button" popovertarget="den-stop" hidden><span aria-hidden="true">▶</span><span class="word">Denden: </span><span class="den-word">Working</span></button>
