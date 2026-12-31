@@ -121,16 +121,17 @@ type Publisher struct {
 	LocalRepositories string
 }
 
-// Implementations returns a way to fulfil the six contracts.
+// Implementations returns a way to fulfil the seven contracts. Each of them waits
+// while GitHub cannot answer.
 func (p Publisher) Implementations() []work.Implementation {
 	return []work.Implementation{
-		work.Implement(UpdateChange, "github", version, p.update),
-		work.Implement(PublishChange, "github", version, p.publish),
-		work.Implement(CheckChange, "github", version, p.check),
-		work.Implement(OpenChange, "github", version, p.open),
-		work.Implement(AskOwner, "github", version, p.askOwner),
-		work.Implement(AssessChange, "github", version, p.assess),
-		work.Implement(LandChange, "github", version, p.land),
+		work.Implement(UpdateChange, "github", version, outlasting(p, p.update)),
+		work.Implement(PublishChange, "github", version, outlasting(p, p.publish)),
+		work.Implement(CheckChange, "github", version, outlasting(p, p.check)),
+		work.Implement(OpenChange, "github", version, outlasting(p, p.open)),
+		work.Implement(AskOwner, "github", version, outlasting(p, p.askOwner)),
+		work.Implement(AssessChange, "github", version, outlasting(p, p.assess)),
+		work.Implement(LandChange, "github", version, outlasting(p, p.land)),
 	}
 }
 

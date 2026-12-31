@@ -345,7 +345,7 @@ func TestWhatFailsOnGitHubFailsTheTask(t *testing.T) {
 			}
 			o.hub.Finish(head.Branch, "success")
 			client := o.hub.Client()
-			client.HTTP = &http.Client{Transport: broken}
+			client.HTTP = &http.Client{Transport: denying(broken)}
 			o.Office = worktest.Real(t, time.Minute)
 			o.Worker("broken", publish.Publisher{Hub: client, Now: time.Now, LocalRepositories: o.hub.Repositories}.Implementations()...).Start()
 			_, published := o.publish("publish", patch)
@@ -424,12 +424,25 @@ func TestAnUpdateFailsIfItCannotSeeMain(t *testing.T) {
 	t.Parallel()
 	o := publishing(t)
 	client := o.hub.Client()
-	client.HTTP = &http.Client{Transport: failing{method: "GET", path: "/git/ref/heads/main", under: http.DefaultTransport}}
+	client.HTTP = &http.Client{Transport: denying{method: "GET", path: "/git/ref/heads/main", under: http.DefaultTransport}}
 	o.replace(client, o.Tasks)
 	in := &changev1.UpdateChangeRequest{Patch: o.patch("echo b >> docs/a.md")}
 	if got, err := worktest.Await(o.Office, worktest.Ask(o.Office, "update", publish.UpdateChange, in)); err == nil {
 		t.Errorf("got %v", got)
 	}
+}
+
+// denying gives a lasting refusal to the requests that failing would not send.
+type denying failing
+
+func (f denying) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == f.method && strings.Contains(r.URL.Path, f.path) {
+		return &http.Response{
+			StatusCode: http.StatusUnauthorized, Header: http.Header{}, Request: r,
+			Body: io.NopCloser(strings.NewReader(`{"message":"Bad credentials"}`)),
+		}, nil
+	}
+	return f.under.RoundTrip(r)
 }
 
 // before does something ahead of each request that is sent.
