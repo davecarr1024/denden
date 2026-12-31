@@ -120,8 +120,12 @@ name a task, as in `/world?id=…`.
   and where two names are the same, a screen reader is told them too, also in the label of a
   line.
   **What goes on comes first.** Requests that have not ended have the top of the map, and
-  decide how large it is drawn. Those that ended stand below, at the smallest size, and the
-  map takes a smaller size if they have no room there.
+  decide how large it is drawn. Those that ended stand below, at the smallest size, in the
+  room that is left. One that has none there is not drawn, and the map says how many. The one
+  with the task that the address named when the page was opened takes that room first.
+  **A name stays within its outline,** in up to three lines. A cell is made large enough for
+  it and its shapes. A name that still does not fit is cut after a whole word, where a phrase
+  ends if one does, and so is the label of a question. A screen reader is told all of it.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. Over a map that fills
@@ -195,12 +199,17 @@ name a task, as in `/world?id=…`.
   Each request is a round cluster, in which a task stands
   near the one that submitted it. The clusters share the width and height of the map, over
   which the inspector lies. With little work the shapes are large, with more they are smaller. In the most
-  crowded map only tasks that run or wait for a person are named, and the words for the states
-  are not drawn; the inspector has both. If even that is too much, the map is arranged at
+  crowded map only tasks that run, failed or wait for a person are named, and the words for the
+  states are not drawn; the inspector has both. If even that is too much, the map is arranged at
   that size in a larger room of the window's proportions and drawn smaller, so that all of it
-  is in the window. There a question keeps its size on the screen, the names of tasks and the
-  counts are not drawn, and the name of a request is one line, or is left out where it has no
-  room; a screen reader still finds them all. A tap or click on a shape other than a question
+  is in the window. There a question keeps its size on the screen, unless it would cover another
+  one. The name of a task is drawn while its letters are at least 9 pixels on the screen and it
+  lies over nothing else. Counts are drawn only while they can be read and have room above the
+  tasks. A map that would be drawn too small for those names first tries cells that keep no
+  room for counts, and then cells with room for one line of a request's name. The name of a
+  request stays readable: where there is no room for it above the tasks, it lies over them, and
+  it is left out only in a cell too small for a few letters. A screen reader
+  still finds them all. A tap or click on a shape other than a question
   goes to its request first, at a size at which everything has its name. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
