@@ -76,6 +76,7 @@ name a task, as in `/world?id=…`.
   once the answer is confirmed, or once the tab sees that the decision no longer waits.
   If the browser cannot keep an edit, such as when storage is full, no older text comes back
   in its place. Closing the tab, or a browser that refuses storage, can still lose it.
+  Below the open decisions, [what waits outside Den](#what-waits-outside-den) is listed.
 - **The world** draws what is live among the requests of the overview as a map, with as
   many list calls. A request fades as a whole, and not part by part. While it goes on, all
   its recorded tasks stay at full strength: those that ended, run, wait, or are blocked.
@@ -95,14 +96,19 @@ name a task, as in `/world?id=…`.
   map is not counted. A reading that is loading, old, or incomplete says that instead, and an
   incomplete one says why.
   **Names are words.** A request is named by the title of its change once one is written, else
-  by the first line of its text, cut at a word, else by what its task does. A step of a
-  proposal keeps the title of the step. A task is named by what it does, such as *Writing the
+  by the first line of its text, else by what its task does. A step of a proposal keeps the
+  title of the step. A request that is only a review is named *Review:* and the first line of
+  the message of its newest commit, or, of several, such as *Review of 3 commits:* and that
+  line. Until the review is prepared, and if the reading has no such message, it is *Review
+  of* and the first 7 characters of its head. A title, first line, or message longer than
+  80 characters is cut, at a word if it can be. A task is named by what it does, such as *Writing the
   change*, and one under a contract that the page does not know by the contract's short name
   in words. The map and the list of what waits show no task identifiers. The inspector does,
   and where two names are the same, a screen reader is told them too, also in the label of a
   line.
   **What goes on comes first.** Requests that have not ended have the top of the map, and
-  alone decide how large it is drawn. Those that ended stand below, at the smallest size.
+  decide how large it is drawn. Those that ended stand below, at the smallest size, and the
+  map takes a smaller size if they have no room there.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. In the map, a question is larger than any
@@ -139,7 +145,8 @@ name a task, as in `/world?id=…`.
   itself when the address names nothing else, and a line or the inspector can lead to one. The
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
-  The map arranges itself for the room that it has, and fits it without any zoom.
+  The map arranges itself for the room that it has, and all of it is in the window without
+  any zoom by the reader.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it. At the whole map, turning the wheel to zoom out scrolls the page.
@@ -147,7 +154,8 @@ name a task, as in `/world?id=…`.
   mouse that drags the background does, as far as what is drawn reaches, and the pointer shows
   that it can. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
   that it fills the map and names all its tasks, also those of a crowded map; a request that
-  fills the map already is brought to its middle and not made larger. A zoom or a drag goes to
+  fills the map already is brought to its middle and not made larger, unless the map is drawn
+  smaller than it is. A zoom or a drag goes to
   no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
   space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
   whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
@@ -167,8 +175,12 @@ name a task, as in `/world?id=…`.
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
   crowded map only tasks that run or wait for a person are named, and the words for the states
-  are not drawn; the inspector has both. If even that is too much, the map grows downwards,
-  never sideways. A cluster too wide to be round takes the map's width, and its outline then
+  are not drawn; the inspector has both. If even that is too much, the map is arranged at
+  that size in a larger room of the window's proportions and drawn smaller, so that all of it
+  is in the window. There a question keeps its size on the screen, the names of tasks and the
+  counts are not drawn, and the name of a request is one line, or is left out where it has no
+  room; a screen reader still finds them all. A tap or click on a shape other than a question
+  goes to its request first, at a size at which everything has its name. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
   does, and when its room changes, such as when a phone is turned or the inspector is closed,
@@ -222,6 +234,27 @@ name a task, as in `/world?id=…`.
 
 What keeps the pages safe is [in the design](design.md#watching).
 
+<a name="how-it-went"></a>
+## How It Went
+
+The page of a request, which is a task that no other task asked for, says right below its
+state how it went. There is one line for each step that did something, oldest first, and
+each leads to its task:
+
+- what it did, in the words of the world view, and the models that answered, or else the
+  worker;
+- how many tries it needed, if more than one, and how long they took;
+- how long it waited and for what, for each sort of wait that added up to more than a
+  minute: other tasks, a worker, a time or something outside such as GitHub's check, a plan
+  or money, or a person. Looking again at the same thing is waiting, not another try;
+- for a question, what was answered and by whom, if that is recorded;
+- that it failed or was cancelled, and why in a word.
+
+What still goes on is said in whole minutes. Steps that only plan or hand on are left out,
+and one line says how many. What is not recorded is left out too, and a reader who sees no
+texts sees none here. **What happened,** with every change of state, is folded below. The
+page of any other task has no such section.
+
 ## Watching From A Session
 
 A development session can follow the requests of Den from a terminal, and
@@ -253,17 +286,19 @@ machine observed it, and `event`:
 - **`request`** is a request seen for the first time, or one whose `state`, `wait` or `task`
   differs from its last line. `root` is its root task and `state` that task's state. `task`
   is the task that the line is about, where one is known. An unchanged request has no new line.
-- **`wait`** is the first of these that a task of the request shows. A line without it has
-  a running `task`, has ended, or has no known reason.
+- **`wait`** is that of the task on which the request waits most directly, in the order in
+  which `/denden status` ranks them. A line without it has a running `task`, has ended, or
+  has no known reason. The waits, the most direct first:
   - `owner`: a person has to decide or answer.
-  - `other_server`: only a server with another version of a contract can go on.
-  - `plan_timer`: a plan wait until a time. Another plan may take the task earlier.
-  - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
+  - `plan_timer`: a plan wait, until a time or for another plan. Another plan may take the
+    task earlier.
   - `timer`: a postponement until a time.
   - `queued`: ready, and not yet taken.
+  - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
+  - `other_server`: only a server with another version of a contract can go on.
 
-  A running task is listed after `owner`: while one runs and no person is asked, the line has
-  its `task` and no `wait`.
+  A running task comes before all of these: while one holds its lease, the line has its
+  `task` and no `wait`. One whose lease has expired comes after `queued`.
 - **A failure** is `"state":"failed"`, with the task that caused it, or else the root. No
   wait is a failure.
 - **`disconnected`** and **`recovered`**: the server could not be read, and then could again.
@@ -271,6 +306,10 @@ machine observed it, and `event`:
   `partial`, the looks leave something out, as its `reasons` say. `open_list_full`: more
   than 100 root tasks of any kind are unfinished, and only those that changed last are
   listed. `requests_unread`: more than 20 requests had to be read, or one could not be.
+  `not_looked_at` says how many of those that had to be read were not at this look, and a new
+  `partial` line follows when that number changes. A look reads first those not tried for
+  longest, so each has its turn within a few looks. It does not count what
+  `open_list_full` leaves out.
 - **`gap`**: the 50 root tasks that ended last are all others than at the look before, so
   some may have ended unseen.
 
@@ -301,7 +340,8 @@ denden watch-cancel ask-12 running repeated-failure >> ~/den-watch.log
 It reads the root again and refuses, with a `cancel_refused` line that says `why`, a child
 (`not_a_root`), a root whose name is of no form that the watch [shows](#watching-from-a-session)
 (`not_a_request`), a root that is `missing`, `unread` or `ended`, an `unknown_state`, and a
-`changed_state`. Otherwise it writes these lines, and asks Den once to cancel that root and
+`changed_state`. In a `cancel_refused` line, a `root` that is not a short name of such a
+form is quoted in ASCII, and cut after 100 bytes, which `...` marks. Otherwise it writes these lines, and asks Den once to cancel that root and
 everything below it, as `denden cancel` does:
 
 - **`cancel_intent`**, before it asks. If this line cannot be written, it does not ask. `call`
@@ -334,6 +374,25 @@ a crash of the machine can lose it. A full disk can leave part of a line. Anyone
 the file can change it, so it is no audit record. It holds task IDs, which whoever submitted a
 task chose. Den's history of the task stays the record of what happened.
 
+## What Waits Outside Den
+
+*For you* also shows, below the open decisions, what only the owner can do and does outside
+Den. It reads the section *What Waits For Me* of `docs/standing.md` and keeps no list of
+its own.
+
+- **Form.** The section is a list and nothing else. Each entry begins with a short title in
+  bold, and goes on in indented lines. A test reads the real file, so GitHub's check fails
+  if the section is missing or in another form.
+- **What is shown.** The titles in their order. Each opens for the rest, with links as plain
+  text, also without JavaScript. Below stand the revision of `main` and when it was recorded.
+- **Quiet.** These are no decisions. They are not counted in the tab's title, in the world or
+  in an alert, and have no color of a warning.
+- **Source.** It is read as the [goal](#how-are-we-doing) is: from a checked edition of the
+  synced project documents, kept in memory until there is a newer one, and not shown to who
+  only reads.
+- **Failures.** If the section is missing, empty or in another form, or the documents cannot
+  be read within two seconds, one line says so, and the decisions are shown as usual.
+
 ## How Are We Doing?
 
 The top of *Changes* is a read-only view of the bootstrap goal, narrow enough for a phone. It
@@ -347,7 +406,8 @@ still reads *Not measured yet*.
   A step of a proposal is worded by Denden, and then whoever asked for the proposal counts too.
   Unknown counts as help by an agent, also what the record leaves out. Who answered a
   proposal does not count.
-- **Numbers.** Of the changes that landed in the last 7 days, how many needed none, with the
+- **Numbers.** Of the changes recorded as landed in the last 7 days, how many Denden wrote and
+  landed by itself, for a request in a person's words, which is the strict measure, with the
   share, and how many of the others count so only because something is unknown. What held
   those back (the wording, a commit or the landing) has each of its pull requests behind it.
   A change can count in several. Beside them are the requests that a person worded, and the
@@ -357,12 +417,27 @@ still reads *Not measured yet*.
   agent helps a request that never lands. Releases are not counted here.
 - **By day,** for at most 28 days and none before the record's first change, a bar shows the
   changes without an agent filled and the others outlined, with the numbers in words. It needs
-  no script. The window includes today in UTC, but the bars stop at the latest recorded landing.
+  no script. The window includes today in UTC, but the bars stop at the latest recorded landing,
+  and there is no graph if none of those days has one. Nothing after the day of the reading is
+  counted.
 - **The record** is read from Knowledge only, at most 100 versions that are new to the server
-  for each page, within a second. Versions that were read are kept in memory. While older ones
+  for each page, within a second. Each landing is judged once, when its version is read, and
+  kept in memory; of one older than a week, only its time and the judgement. While older ones
   are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
   record reaches and when it was last brought up to date. Without a record, or if one of the
   versions to be read cannot be, it says so, and the rest of the page is still shown.
+- **What is happening now** stands below the record, with the names and states of the world.
+  - A line for each open request says that it waits for you and what it asks, that it is
+    running and at what, or which task it waits at and why, such as *postponed* or *held up*.
+    Those that wait for you come first, then those that run. At most seven have a line, and
+    the page says how many more there are. If nothing runs, one sentence says so.
+  - Below are those that **ended in the last 24 hours**, the latest first: landed, left for a
+    person to land, a proposal answered with yes, ended well without a change, or ended
+    without a result, with the reason. Only the ten ended requests that changed last are read,
+    as on the world, so the page says when that may not reach back 24 hours.
+  - A line leads to its request in the list of changes below, or else to its task's page.
+  - It has a second of its own. A tree or history that cannot be read takes away only what it
+    would have said, here and in the list, and each is read once for both.
 - **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
   project documents, and the page names the source revision and the version. The page keeps
   no list of goals of its own, calls no model, and fetches nothing from outside Den.
@@ -446,10 +521,11 @@ The list and the answers need neither alerts nor JavaScript, except a yes that n
 passkey: that needs JavaScript.
 
 - **Tap a decision or trouble alert.** Den brings its page forward if it is open. Otherwise
-  it uses the Den window you used last; Back returns to the page you left. If there is no
-  window, or the page cannot leave safely, or a visible one does not answer within a second,
-  a new one opens. A sleeping window wakes first. If it cannot keep your text, it stays put
-  and shows a link to open the notification separately. If the alert stays after the tap,
+  it uses the Den window you used last; Back returns to the page you left. If that page cannot
+  leave safely, or is visible and does not answer within a second, Den asks your other
+  windows. If there is no window that can, a new one opens. A sleeping window wakes first. If
+  it then cannot keep your text, it stays put and shows a link to open the notification
+  separately. If the alert stays after the tap,
   Den could not tell that the page received it: tap it again. A tap never sends what you
   typed.
 - **Enable.** Tap *Enable alerts* and allow notifications. They are on once the page says
@@ -487,7 +563,9 @@ This trial is by hand. On a real Android phone, in Chrome:
 1. Connect private access, open *For you*, and enable alerts.
 2. Close every Den tab.
 3. Let a decision become ready.
-4. Check that the alert says only *Den needs a decision* and has no answer buttons.
+4. Check that the alert says *Decide:* and the title of the question, or *Fix:* for the card
+   of a trouble case, or only *Den needs a decision* if the [title is not
+   sent](design.md#alerts), and that it has no answer buttons.
 5. With private access still connected, tap the alert.
 6. Check that the page shows that decision's question, and that it is still unanswered.
 
@@ -500,7 +578,7 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 ## Trouble
 
 The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
-each case with a link to a task that shows it. If Denden could not look lately, it says
+each case with a link to a task that shows it, if it is about one. If Denden could not look lately, it says
 since when. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
 for each case [that you can act on](design.md#noticing-trouble). It is the alert of the case's
 card under **For you**, where you answer it. Press **Give me a card** on a case that has none.

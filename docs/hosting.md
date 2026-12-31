@@ -70,8 +70,9 @@ neither Den's server nor GitHub holds a key to your network. To use them:
 3. Open Den on your phone, and run `ssh USER@den` in a new window. If one of them fails, paste
    your copy back. The console does not run in your network, so it stays within reach.
 
-Somebody else who is to use Den needs a rule here that lets their devices reach it, beside
-their name in `scripts/den.sh people`.
+Somebody else who is to see Den needs a rule here that lets their devices reach it. They then
+[read what happens](design.md#who-may-do-what), and not what you wrote. Only to act do they
+also need their name in `scripts/den.sh people`.
 
 Then **tag Den's machine**. Without the tag it counts as one of your own devices, and the rules
 let it reach the others. With it, nothing can go from there to them.
@@ -166,15 +167,74 @@ environment `den`, with the reason if it failed. The full log is
 
 The server runs whatever reaches `main`, so only what may run there may reach it.
 
+## Measurements
+
+Each run of the deployment timer also makes sure that Den's [measurements](measuring.md) are collected.
+Den does not depend on it. `denden/scripts/measure.sh down` stops the collecting until that timer's next
+run and keeps the history, and `up` says why it does not start.
+
+Your devices open Prometheus at Den's address with `:9090` after it. A server that was set up before
+that was so needs this once:
+
+```sh
+sudo tailscale serve --bg --https=9090 http://127.0.0.1:9090
+```
+
+[Measuring Den](measuring.md#questions-to-ask-it) has questions to paste there.
+
+The history is in the Docker volume `den-measure_history`. No backup holds it.
+
 ## Keep It
 
 A timer backs Den up daily, and an upgrade backs it up first. The server keeps the
 newest 10 backups and the last one of each of the newest 14 days that have one. The
 provider's disk snapshots carry them off the machine. To keep a copy elsewhere too,
-copy the newest directory from `~/.local/share/denden/home/backups`.
+copy the newest directory from `~/.local/share/denden/home/backups`. It holds Den's
+database. It does not hold what stays on the server: the logins, the workers' secret, the
+address of the watcher, who may act, the budget, and the key below. `den.sh` makes another secret by
+itself; set the others anew on another machine. The smaller [copy of Knowledge](design.md#den-and-backup) does not replace it.
 
-While an upgrade or its trial runs, Den's pages can be read and what you send comes back to
+An upgrade that changes no stored data leaves Den working while it is tried. During any other,
+Den's pages can be read and what you send comes back to
 you. If they still say so after 20 minutes, run `denden/scripts/den.sh thaw`.
+
+The backup of an upgrade that changes no stored data is from before its trial. Going back to
+it loses what Den accepted since, also while the upgrade waited for private workers.
+
+Before an upgrade, `den.sh` looks at the room on the disk. If there is too little, it gives
+up most of what earlier builds kept, and if that is not enough, Den stays as it is and the
+deployment on GitHub says why.
 
 To move Den, set up the new server, copy a backup there, and run
 `denden/scripts/den.sh restore BACKUP`.
+
+## Keep Knowledge Off The Machine
+
+Den can send what it knows to a private repository on GitHub each night, and tell you if that
+stops. Set it up once:
+
+1. [Make a repository](https://github.com/new) for nothing else. Choose **Private**, and add no
+   README, license or other file.
+2. On the server, with your own name and the repository's:
+
+   ```sh
+   denden/scripts/den.sh knowledge-backup OWNER/NAME
+   ```
+
+   It prints a link and a line that starts with `ssh-ed25519`.
+3. Open the link, paste the line, tick **Allow write access**, and add the key.
+4. Press Enter in the terminal. The first copy goes at once, and it says how many versions it sent.
+
+To stop, delete the key on GitHub and, on the server, `~/.local/share/denden/home/knowledge`. Den then
+says on its Trouble page once that no copy arrives; answer that it is not a problem.
+
+The key opens only that repository. Its private half never leaves the server. Whoever has it could
+also change what the repository holds, so delete the key there if the server is ever given up.
+
+If it goes wrong, Den's [Trouble page](design.md#noticing-trouble) says so. To see why, run the
+command again without a name. If Knowledge has lost something that the last copy holds, such as after
+a restore of an older backup, nothing is sent until you run it with `start-over`.
+
+If the server is lost, and no whole backup is left, start a new Den and run
+`denden/scripts/den.sh knowledge-restore OWNER/NAME` before anything else. It makes a new key in the
+same way. Then delete the old one on GitHub. This brings back Knowledge, and no tasks or answers.

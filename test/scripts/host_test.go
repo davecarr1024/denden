@@ -23,12 +23,14 @@ const fakeDen = `#!/usr/bin/env bash
 # A deployment pass first lets Den take writes again, which is kept apart.
 [ "$1" != thaw ] || { echo thaw >>"$DENDEN_HOME_DIR/thaws"; exit 0; }
 echo "$*" >>"$DENDEN_HOME_DIR/asked"
-[ "$1" != backup ] || echo "${DENDEN_HOME_WAIT:-0}" >"$DENDEN_HOME_DIR/waits"
+case "$1" in backup | knowledge-backup) echo "${DENDEN_HOME_WAIT:-0}" >>"$DENDEN_HOME_DIR/waits" ;; esac
+[ "$1" != backup ] || [ ! -e "$DENDEN_HOME_DIR/broken" ] || exit 1
 [ "$1" = up ] || exit 0
 [ ! -e "$DENDEN_HOME_DIR/broken" ] ||
   { sed -n 's/^den: //p' "$DENDEN_HOME_DIR/broken" >>"$DENDEN_HOME_SAID"
     [ "$DENDEN_HOME_GO_BACK" = 1 ] || exit 3
     cat "$DENDEN_HOME_DIR/broken"; exit "$(cat "$DENDEN_HOME_DIR/status" 2>/dev/null || echo 1)"; }
+printf 'drill 600s\nswitch 77s\n' >"$DENDEN_HOME_DIR/times"
 echo "$2 volume" >"$DENDEN_HOME_DIR/current"
 `
 
@@ -39,6 +41,12 @@ case "$1 $2" in
   "image ls") cat "$DENDEN_HOME_DIR/images" 2>/dev/null || true ;;
   "image rm") echo "$3" >>"$DENDEN_HOME_DIR/removed" ;;
 esac
+`
+
+// A stand-in for measure.sh, which says what it was asked and that Den was served first.
+const fakeMeasure = `#!/usr/bin/env bash
+echo "$* after $(cat "$DENDEN_HOME_DIR/asked" 2>/dev/null || echo nothing)" >>"$DENDEN_HOME_DIR/measured"
+[ ! -e "$DENDEN_HOME_DIR/unmeasured" ]
 `
 
 type server struct {
@@ -61,6 +69,7 @@ func newServer(t *testing.T) *server {
 	}
 	s.write(filepath.Join(s.main, "scripts/host.sh"), string(script))
 	s.write(filepath.Join(s.main, "scripts/den.sh"), fakeDen)
+	s.write(filepath.Join(s.main, "scripts/measure.sh"), fakeMeasure)
 	s.write(filepath.Join(s.dir, "bin/docker"), fakeDocker)
 	s.git(s.main, "init", "--quiet", "--initial-branch=main")
 	s.commit()
@@ -189,6 +198,7 @@ func TestHostDeploysWhatPassed(t *testing.T) {
 	s.presubmit("success")
 	s.expect("up "+next, true)
 	s.expectReported(`"state": "success"`)
+	s.expectReported("; drill 600s,switch 77s")
 	s.expect("", true)
 
 	// The next one waits its turn, and then removes what neither version uses.
@@ -226,15 +236,44 @@ func TestHostDeploysAgainAfterARestore(t *testing.T) {
 	s.expect("up "+next, true)
 }
 
+func TestHostCollectsMeasurementsWhateverBecomesOfADeployment(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	commit := s.commit()
+	s.write(filepath.Join(s.dir, "unmeasured"), "")
+	s.expect("up "+commit, true) // Without measurements too.
+	s.expect("", true)           // Nothing new to deploy.
+	s.write(filepath.Join(s.dir, "broken"), "den: no")
+	next := s.commit()
+	s.age("attempted")
+	s.expect("up "+next, false)
+
+	got, err := os.ReadFile(filepath.Join(s.dir, "measured"))
+	if want := fmt.Sprintf("up after up %s\nup after nothing\nup after up %s\n", commit, next); err != nil || string(got) != want {
+		t.Errorf("measurements were asked for %q, %v, want %q", got, err, want)
+	}
+}
+
 func TestHostWaitsToBackUp(t *testing.T) {
 	t.Parallel()
 	s := newServer(t)
 
-	if asked, ok := s.run("nightly"); asked != "backup" || !ok {
+	if asked, ok := s.run("nightly"); asked != "backup\nknowledge-backup" || !ok {
 		t.Fatalf("nightly asked den.sh %q and succeeded: %t", asked, ok)
 	}
-	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n" {
-		t.Errorf("the backup waits %q, %v; want an hour", waits, err)
+	if waits, err := os.ReadFile(filepath.Join(s.dir, "waits")); err != nil || string(waits) != "3600\n3600\n" {
+		t.Errorf("the backups wait %q, %v; want an hour each", waits, err)
+	}
+}
+
+// The copy that leaves the machine is worth most when the backup on it fails.
+func TestHostSendsACopyAlthoughTheBackupFails(t *testing.T) {
+	t.Parallel()
+	s := newServer(t)
+	s.write(filepath.Join(s.dir, "broken"), "den: Den cannot be backed up\n")
+
+	if asked, ok := s.run("nightly"); asked != "backup\nknowledge-backup" || ok {
+		t.Fatalf("nightly asked den.sh %q and succeeded: %t; want both and a failure", asked, ok)
 	}
 }
 

@@ -61,6 +61,10 @@
 <h1>{{text .Shown.Id}}</h1>
 <a href="/world?id={{.Shown.Id}}">Find in the world</a>
 <p class="node {{.Shown.Sign.Look}}" id="shown"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Shown.Sign}} {{template "why" .Shown.Sign}}</p>
+{{with .Went}}<section id="went"><h2>How it went</h2>{{with .Steps}}<ol class="timeline">
+{{range .}}<li><a href="{{link .Task}}">{{text .Words}}</a>{{with .By}} · by {{text .}}{{end}}{{if gt .Tries 1}} · {{.Tries}} tries{{end}}{{with .Took}} · took {{.}}{{end}}{{with .Running}} · running for {{.}}{{end}}{{range .Waited}} · waited {{.}}{{end}}{{with .Said}} · answered: {{text .}}{{end}}{{with .Ended}} · <b>{{.}}</b>{{end}}</li>
+{{end}}</ol>{{else}}<p class="none">Nothing yet.</p>{{end}}{{if eq .LeftOut 1}}<p class="why">1 step that only plans or hands on is left out.</p>{{else if .LeftOut}}<p class="why">{{.LeftOut}} steps that only plan or hand on are left out.</p>{{end}}</section>
+{{end}}
 {{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2>{{if .Paged}}<p><a class="button" href="{{decisionlink .Shown.Id}}">Answer on its page</a></p><p>Or at a terminal:</p>{{end}}<pre>{{text .Answer}}</pre></section>{{end}}
 <section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>
 {{if .Value}}<section id="value"><h2>Result</h2><pre>{{text .Value}}</pre></section>{{end}}
@@ -69,14 +73,14 @@
 {{range .Shown.Attempts}}<tr data-attempt="{{.Number}}"><td>{{.Number}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .)}}</td><td>{{text (models .)}}</td><td>{{tokens .}}</td><td>{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td><td>{{took .}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">None.</p>{{end}}
 {{with .Cost}}<p class="money">Cost: {{.}}</p>{{end}}</section>
-<section id="timeline"><h2>What happened</h2><ol class="timeline">
+<section id="timeline">{{if .Went}}<details><summary>What happened</summary>{{else}}<h2>What happened</h2>{{end}}<ol class="timeline">
 {{range .Events}}<li>{{template "time" .At}} <a href="{{link .Task}}">{{text .Task}}</a> <b>{{state .To}}</b> <span class="why">{{text .Why}}</span></li>
-{{end}}</ol></section>
+{{end}}</ol>{{if .Went}}</details>{{end}}</section>
 {{if not .Answer}}<section id="input"><h2>Input</h2><pre>{{text .Input}}</pre></section>{{end}}
 {{end}}
 
 {{define "trouble"}}<h1>What is wrong</h1>
 {{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so this may be out of date.</p>{{end}}
-{{range .Cases}}<p>{{text .Title}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a></p>
-{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><button>Give me a card</button></form>{{end}}
+{{range .Cases}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}</p>
+{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
 {{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}{{end}}

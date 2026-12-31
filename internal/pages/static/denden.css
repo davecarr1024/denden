@@ -63,6 +63,7 @@ th, td { padding: .35rem .75rem .35rem 0; border-bottom: 1px solid var(--edge); 
 th { color: var(--quiet); font-weight: 500; }
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li { padding: .25rem 0; border-bottom: 1px solid var(--edge); }
+#went li { overflow-wrap: anywhere; }
 time { color: var(--quiet); font-variant-numeric: tabular-nums; }
 
 nav { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; }
@@ -166,9 +167,9 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 }
 
 /* How the goal stands is read on a phone, above the list of changes. */
-#goal { max-width: 45rem; overflow-wrap: anywhere; }
-#goal ul { padding-left: 1.2rem; }
-#goal li p { margin: .35rem 0; }
+#goal, #outside { max-width: 45rem; overflow-wrap: anywhere; }
+#goal ul, #outside ul { padding-left: 1.2rem; }
+#goal li p, #outside li p { margin: .35rem 0; }
 #goal .answer { font-size: 1.3rem; font-weight: 700; }
 #goal .flag { color: var(--asks); }
 /* The two parts of a day differ by being filled or outlined, not only in color. */

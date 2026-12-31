@@ -4,7 +4,8 @@
 #
 #   scripts/host.sh setup     install what Den needs, join Tailscale, and start Den
 #   scripts/host.sh deploy    bring Den to main, if main is new (a timer runs this)
-#   scripts/host.sh nightly   back up Den, and remove old backups (a timer runs this)
+#   scripts/host.sh nightly   back up Den, remove old backups, and send a copy of its
+#                             Knowledge away if that is set up (a timer runs this)
 #
 # docs/hosting.md says how to get the server.
 #
@@ -71,6 +72,9 @@ publish() {
   # With --ssh, Tailscale signs you in from your devices, so none needs a key here.
   sudo tailscale up --hostname=den --ssh
   sudo tailscale serve --bg "$port"
+  # The measurements, which only read. A page from there is another origin than Den's, and
+  # Den takes no form from one.
+  sudo tailscale serve --bg --https=9090 http://127.0.0.1:9090
   name="$(tailscale status --json --peers=false |
     python3 -I -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
   [ -n "$name" ] || fail "Tailscale did not say what this machine is called"
@@ -190,10 +194,12 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit running previous out number status=0 reason
+  local commit running previous out number status=0 reason said times
   # A run of den.sh that was cut off may have left Den taking no writes. While
   # one is at work, this does nothing.
-  scripts/den.sh thaw >/dev/null 2>&1 || true
+  if ! said="$(scripts/den.sh thaw 2>&1)" && [[ $said != *"another den.sh is at work"* ]]; then
+    echo "host: Den may still take no writes: $said" >&2
+  fi
   git fetch --quiet origin main || fail "cannot fetch main"
   commit="$(git rev-parse FETCH_HEAD)"
   running="$(den_commit)"
@@ -214,7 +220,9 @@ deploy() {
     previous="$(content deployed)"
     echo "$commit" >"$dir/deployed"
     rm -f "$dir/failed"
-    report "$number" success "running ${commit:0:12}"
+    # How long each part took, such as to tell how long Den was held still.
+    times="$(content times | paste -sd , - || true)"
+    report "$number" success "running ${commit:0:12}${times:+; $times}"
     # A retry after a failed switch finds Den there already.
     [ "$running" != "$commit" ] || running="$previous"
     tidy "$commit" "$running" || echo "host: could not free disk space" >&2
@@ -248,7 +256,9 @@ tidy() {
     esac
   done || failed=1
   docker image prune --force >/dev/null || failed=1
-  docker builder prune --force --filter until=24h >/dev/null || failed=1
+  # What builds keep grows with every release, so it is held to a size, not an age.
+  docker builder prune --force --max-used-space 3gb >/dev/null 2>&1 ||
+    docker builder prune --force --keep-storage 3gb >/dev/null || failed=1
   prune_backups || failed=1
   return "$failed"
 }
@@ -272,12 +282,23 @@ prune_backups() {
 }
 
 nightly() {
+  local failed=0
   # A deployment may be at work, and the next backup is a day away.
-  DENDEN_HOME_WAIT=3600 scripts/den.sh backup
-  prune_backups
+  { DENDEN_HOME_WAIT=3600 scripts/den.sh backup && prune_backups; } || failed=1
+  # Either is worth having without the other.
+  DENDEN_HOME_WAIT=3600 scripts/den.sh knowledge-backup || failed=1
+  return "$failed"
+}
+
+# measure keeps the collecting of measurements going, which Den does not depend on. It has
+# a time limit, because it may have to download what it runs.
+measure() {
+  timeout 300 scripts/measure.sh up >/dev/null 2>&1 || echo "host: no measurements are collected: see scripts/measure.sh up" >&2
 }
 
 case "${1:-}" in
-  setup | deploy | nightly) "$1" ;;
-  *) sed -n '4,8s/^# *//p' "$0"; exit 2 ;;
+  # Last, and whatever became of the deployment, so that it holds up none.
+  deploy) trap measure EXIT; deploy ;;
+  setup | nightly) "$1" ;;
+  *) sed -n '4,9s/^# *//p' "$0"; exit 2 ;;
 esac

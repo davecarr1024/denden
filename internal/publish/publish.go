@@ -442,6 +442,10 @@ func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenCh
 		Public(provider(one)), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
 }
 
+// ReadAgain marks a pull request that the first provider is to read once its plan is open
+// again. Whoever does that looks for these words.
+const ReadAgain = "To read again"
+
 // reviews says who reviewed a head, and what they found.
 func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 	if in.GetReview() == "" && in.GetSecondOpinion() == "" {
@@ -449,10 +453,23 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 	}
 	var text strings.Builder
 	text.WriteString("\n## What the reviewers found\n")
+	if first.provider != "" && counted(first, second) == 1 {
+		why := Public(strings.Join(strings.Fields(second.out), " "))
+		if first.standsFor != "" {
+			why = "Codex was out"
+		}
+		fmt.Fprintf(&text, "\n%s\n", strings.TrimSpace("**One of two reviews.** "+why))
+		if first.standsFor != "" {
+			fmt.Fprintf(&text, "\n**%s:** only %s has seen this change, because %s was used up.\n", ReadAgain, first.provider, first.standsFor)
+		}
+	}
 	for _, one := range []struct {
 		task string
 		opinion
 	}{{in.GetReview(), first}, {in.GetSecondOpinion(), second}} {
+		if one.task == "" { // It was not asked for.
+			continue
+		}
 		var found strings.Builder
 		for i, f := range one.findings {
 			if found.Len() > maxText {
@@ -464,7 +481,7 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 		}
 		task := Public(one.task)
 		if one.standsFor != "" {
-			fmt.Fprintf(&text, "\nThe next one stood in for %s, which was used up. That counts only for a change that a rule may approve.\n", one.standsFor)
+			fmt.Fprintf(&text, "\nThe next one stood in for %s, which was used up.\n", one.standsFor)
 		}
 		switch {
 		case one.provider == "":

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"testing/synctest"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -258,6 +259,111 @@ func TestDeferredQuestionRequiresANewSignature(t *testing.T) {
 		}
 		if _, err := worktest.Await(o, asked); err != nil {
 			t.Fatal(err)
+		}
+	})
+}
+
+func TestTheOwnerIsAskedOnlyOnceTheChangeWasExplained(t *testing.T) {
+	for name, fails := range map[string]error{"explained": nil, "not": &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "too large"}} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				key := passkeytest.New(t)
+				s := &team{good: "d1", question: asksOwner(key), explain: func() error { return fails }}
+				o.Worker("w", s.implementations()...).Start()
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+				if fails == nil {
+					if err := o.Answer("change/next/approve", decision.Approve.Version, func(*taskv1.Task) proto.Message {
+						return &decisionv1.Approval{Response: &decisionv1.Response{Choice: decision.No}}
+					}); err != nil {
+						t.Fatal(err)
+					}
+					again := &changev1.AskOwnerRequest{}
+					if err := o.Task("change/next/ask-explained").Input.UnmarshalTo(again); err != nil || again.Explained != "change/next/explain" {
+						t.Errorf("it was asked again with %v, %v", again, err)
+					}
+				}
+				if got, err := worktest.Await(o, asked); err != nil || got.GetPullRequest() == nil || s.opens.Load() != 1 {
+					t.Errorf("it ended with %v, %v, want an open pull request", got, err)
+				}
+			})
+		})
+	}
+}
+
+// Words alone send a change back to its writer, and the owner is asked about what comes of it.
+func TestWhatTheOwnerWantsDifferentIsRepaired(t *testing.T) {
+	const words = "Say it in one line."
+	for name, test := range map[string]struct {
+		good   string
+		rounds int32
+		fix    func(string) string
+		// then says yes to the repair at that question.
+		then, head string
+		fixes      int32
+		wantRounds int32
+		failed     string
+	}{
+		"a repair":               {good: "d1 d2", then: "change/next/answered/round/next/approve", head: "d2", fixes: 1, wantRounds: 2},
+		"after the last round":   {good: "d1 d2", rounds: 2, then: "change/next/answered/round/next/approve", head: "d2", fixes: 1, wantRounds: 2},
+		"nothing is different":   {good: "d1", fix: func(string) string { return "d1" }, head: "d1", fixes: 1, wantRounds: 2},
+		"the repair is refused":  {good: "d1", fix: func(string) string { return "" }, head: "d1", fixes: 1, wantRounds: 1, failed: "refused"},
+		"the repair fails":       {good: "d1", rounds: 2, head: "d1", fixes: 1, wantRounds: 1},
+		"no round is ever there": {good: "d1", rounds: 1, head: "d1", wantRounds: 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				key := passkeytest.New(t)
+				s := &team{good: test.good, question: asksOwner(key), askAgain: true, fix: test.fix}
+				o.Worker("w", s.implementations()...).Start()
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: test.rounds})
+				if err := o.Answer("change/next/approve", decision.Approve.Version, func(*taskv1.Task) proto.Message {
+					return &decisionv1.Approval{Response: &decisionv1.Response{Text: words}}
+				}); err != nil {
+					t.Fatal(err)
+				}
+				if test.then != "" {
+					if err := o.Answer(test.then, decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+						question := &decisionv1.ApproveRequest{}
+						if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+							t.Error(err)
+						}
+						return key.Yes(waiting.Id, question)
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				got, err := worktest.Await(o, asked)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.GetPullRequest().GetHead().GetRepository().GetCommit() != full(test.head) || got.Rounds != test.wantRounds || s.fixes.Load() != test.fixes || !strings.Contains(got.RepairFailed, test.failed) {
+					t.Errorf("it ended with %v after %d repairs, want %s", got, s.fixes.Load(), test.head)
+				}
+				if test.fixes == 0 {
+					return
+				}
+				wish := &changev1.FixChangeRequest{}
+				if err := o.Task("change/next/answered/round/fix").Input.UnmarshalTo(wish); err != nil || len(wish.Findings) != 1 || wish.Findings[0].Problem != words || wish.Findings[0].Source != "the person who decides" {
+					t.Errorf("the writer was told %v, %v", wish.Findings, err)
+				}
+			})
+		})
+	}
+}
+
+func TestARepairThatCouldNotBeAskedForIsAskedForAgain(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		s := &team{good: "d1", question: asksOwner(passkeytest.New(t)), fix: func(string) string { return "d1" }}
+		o.Worker("w", s.implementations()...).Start()
+		asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+		if err := o.Answer("change/next/approve", decision.Approve.Version, func(*taskv1.Task) proto.Message {
+			o.Tasks.Next("Submit", worktest.Refused(connect.CodeInvalidArgument))
+			return &decisionv1.Approval{Response: &decisionv1.Response{Text: "Shorter."}}
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := worktest.Await(o, asked); err != nil || s.fixes.Load() != 1 || s.opens.Load() != 1 {
+			t.Errorf("it ended with %v, %v after %d repairs", got, err, s.fixes.Load())
 		}
 	})
 }

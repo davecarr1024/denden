@@ -173,6 +173,7 @@ there. The [design](docs/design.md#asking-on-github) lists the commands.
 | [Decisions](docs/decisions.md) | What I decided that holds for all work. |
 | [Bootstrap review](docs/alignment.md) | Evidence, dependencies and incremental planning. |
 | [Where things stand](docs/standing.md) | Start here to go on: the state of each piece of work, and what waits for me. |
+| [Measuring Den](docs/measuring.md) | What is measured and kept, why so, and what is to come. |
 | [Design reviews](docs/design-reviews.md) | What the daily look at the whole found, and what Denden needs to do it itself. |
 | [Proposed design](docs/v2.md) | Who makes each decision, how to compare execution plans and what a change must prove. |
 | [Philosophy](docs/philosophy.md) | Why Denden exists, and what it must not become. |

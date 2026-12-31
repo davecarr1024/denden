@@ -136,3 +136,13 @@ func TestTheSecretOfAKindStaysAsScriptsMakeIt(t *testing.T) {
 		t.Errorf("got %s, want %s", got, want)
 	}
 }
+
+func TestTheSecretTellsTheKind(t *testing.T) {
+	t.Parallel()
+	kindOf := authority.Workers{Secret: secret, Kinds: kinds}.KindOf()
+	for shown, want := range map[string]string{authority.SecretOf("reviewer", secret): "reviewer", secret: "any", "made up": ""} {
+		if got := kindOf(http.Header{"Authorization": {"Bearer " + shown}}); got != want {
+			t.Errorf("the kind is %q, want %q", got, want)
+		}
+	}
+}

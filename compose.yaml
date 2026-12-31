@@ -19,10 +19,16 @@ x-worker-secret: &worker-secret ${DENDEN_WORKER_SECRET:-development-only}
 
 x-restart: &restart ${DENDEN_RESTART:-no}
 
+# Where the lines go that a container writes. Den's go to the journal of its machine, which
+# keeps them when an upgrade replaces the container, and has a limit.
+x-logging: &logging
+  driver: ${DENDEN_LOG_DRIVER:-json-file}
+
 services:
   postgres:
     image: postgres:17-alpine
     restart: *restart
+    logging: *logging
     environment:
       POSTGRES_USER: denden
       POSTGRES_PASSWORD: development-only
@@ -45,6 +51,7 @@ services:
     image: ${DENDEN_IMAGE:-denden:dev}
     pull_policy: never
     command: ["migrate"]
+    logging: *logging
     environment: *database-url
     networks: [database]
     depends_on:
@@ -54,6 +61,7 @@ services:
   server:
     image: ${DENDEN_IMAGE:-denden:dev}
     restart: *restart
+    logging: *logging
     build: .
     environment:
       <<: *database-url
@@ -92,6 +100,7 @@ services:
       # Docker publishes the port in the network whose name comes first.
       callers:
         aliases: [entrance]
+      measures:
     ports:
       - "127.0.0.1:${DENDEN_PORT:-}:8081"
     depends_on:
@@ -112,6 +121,7 @@ services:
   worker:
     image: ${DENDEN_IMAGE:-denden:dev}
     restart: *restart
+    logging: *logging
     pull_policy: never
     command: ["work"]
     environment:
@@ -133,6 +143,7 @@ services:
       context: .
       target: publisher
     restart: *restart
+    logging: *logging
     command: ["publisher"]
     environment:
       DENDEN_SERVER_URL: http://server:8080
@@ -188,6 +199,7 @@ services:
       replicas: ${DENDEN_WRITERS:-2}
     image: ${DENDEN_CLAUDE_IMAGE:-denden-claude:dev}
     restart: *restart
+    logging: *logging
     build:
       context: .
       target: claude
@@ -232,6 +244,7 @@ services:
     profiles: [reviewer]
     image: ${DENDEN_CODEX_IMAGE:-denden-codex:dev}
     restart: *restart
+    logging: *logging
     build:
       context: .
       target: codex
@@ -265,6 +278,10 @@ services:
 networks:
   # Only the server joins it, so only what this machine lets in comes that way.
   callers:
+  # Whatever collects the measurements joins this one (scripts/measure). It reaches the
+  # server's port for workers, without a worker's secret, and not the entrance for people.
+  measures:
+    internal: true
   # Without a way out, or to it from a worker.
   database:
     internal: true

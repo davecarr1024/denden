@@ -1,5 +1,6 @@
 // Package ask lets the owner of the repository use Denden from GitHub: a comment
-// on a pull request is a command, and Denden answers there.
+// on a pull request is a command, and Denden answers there. If a project allows it, the
+// desk also starts the next piece of its plan when no change goes on.
 package ask
 
 import (
@@ -80,6 +81,15 @@ type Desk struct {
 	// landed holds the heads that were seen on main after they were left to a person.
 	// A commit stays there, so GitHub is not asked about it again. Run makes it.
 	landed map[string]bool
+	// Commit is what this program was built from.
+	Commit string
+	// Daily is how many changes the project lets Denden start of its own accord in a day,
+	// at Commit.
+	Daily int
+	// planned is made by Run.
+	planned *planState
+	// Local is for tests only, as in workspace.Source.
+	Local string
 }
 
 // errStranger means that the desk would not know its own answer again, and would
@@ -88,7 +98,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
-	d.landed = map[string]bool{}
+	d.landed, d.planned = map[string]bool{}, &planState{}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
@@ -109,6 +119,7 @@ func (d Desk) Run(ctx context.Context) {
 // request is a comment that asks for something.
 type request struct {
 	id   string // The comment's number.
+	url  string // The comment's web address.
 	pull int
 	// words are what follows the call on the first line, and text the lines below.
 	words []string
@@ -131,7 +142,7 @@ func read(c github.Comment) (request, bool) {
 	// A signature may follow a line of dashes.
 	text, _, _ = strings.Cut("\n"+text+"\n", "\n---\n")
 	number, err := strconv.Atoi(pull[1])
-	return request{id: strconv.FormatInt(c.ID, 10), pull: number, words: words[1:], text: strings.TrimSpace(text)}, err == nil
+	return request{id: strconv.FormatInt(c.ID, 10), url: c.URL, pull: number, words: words[1:], text: strings.TrimSpace(text)}, err == nil
 }
 
 // The two marks of what the desk says about a request.
@@ -179,7 +190,8 @@ func (d Desk) look(ctx context.Context) error {
 			return errors.Join(failed...)
 		}
 	}
-	return errors.Join(append(failed, d.goOn(ctx, seen))...)
+	// After the steps of a proposal, which are as good as begun.
+	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx))...)
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
@@ -211,7 +223,7 @@ func (d Desk) answer(ctx context.Context, me string, r request) error {
 	if err != nil {
 		return err
 	}
-	out, err := d.run(ctx, args)
+	out, err := d.run(ctx, &taskv1.Origin{Kind: "github", Link: r.url}, args)
 	// Only what did not fail has started a task.
 	kind := outcome
 	if err == nil && slices.Contains([]string{"change", "review", "propose"}, args[0]) {
@@ -269,12 +281,13 @@ func (d Desk) args(ctx context.Context, r request) ([]string, error) {
 }
 
 // run runs a command as a person at a terminal would, and returns what it prints.
-func (d Desk) run(ctx context.Context, args []string) (string, error) {
+// What it starts has this origin, so one that starts nothing needs none.
+func (d Desk) run(ctx context.Context, origin *taskv1.Origin, args []string) (string, error) {
 	if len(args) == 0 {
 		return "", cli.ErrUsage
 	}
 	var out bytes.Buffer
-	err := cli.CLI{Tasks: d.Tasks, Command: "denden", MaxCap: maxCap, Out: &out, Now: d.Now}.Run(ctx, args[0], args[1:])
+	err := cli.CLI{Tasks: d.Tasks, Command: "denden", MaxCap: maxCap, Out: &out, Now: d.Now, Origin: origin}.Run(ctx, args[0], args[1:])
 	return out.String(), err
 }
 
@@ -300,7 +313,7 @@ func (d Desk) report(ctx context.Context, me string, r request) error {
 	if d.proposed(found) {
 		out, err = d.carryOut(ctx, found)
 	} else {
-		out, err = d.run(ctx, []string{"task", found.Id})
+		out, err = d.run(ctx, nil, []string{"task", found.Id})
 	}
 	if err != nil || out == "" {
 		return err

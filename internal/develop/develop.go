@@ -19,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/decision"
 	"github.com/davecarr1024/denden/internal/judge"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/task"
@@ -27,7 +28,7 @@ import (
 )
 
 const (
-	version = "v11"
+	version = "v12"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -38,6 +39,8 @@ const (
 	// roomToAsk is how many levels a question to the owner and all that can follow it
 	// take: the answer, the next step, two updates, and a review.
 	roomToAsk = 7
+	// roomToRepair is roomToAsk after a round that the owner asked for.
+	roomToRepair = 2 + roomToAsk
 	// maxUpdates is how often a change is brought up to a main that moved. After
 	// that, it is opened as it is.
 	maxUpdates = 2
@@ -366,10 +369,21 @@ func judged(p *work.Plan, patch *changev1.Patch, assessed *changev1.Assessment, 
 // returns the task that goes on with the answer, or none if there is nothing to ask.
 // Nothing stays alive while the owner thinks.
 func askOwner(p *work.Plan, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
-	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, &changev1.AskOwnerRequest{
+	ask := &changev1.AskOwnerRequest{
 		Patch: in.Patch, Head: in.GetChecked().GetHead().GetRepository().GetCommit(),
 		Review: reviewed.GetReview(), SecondOpinion: reviewed.GetSecondOpinion(), Approved: in.Develop.GetApproved(),
-	}))
+	}
+	asked, err := work.Outcome(p, work.Step(p, "ask-owner", publish.AskOwner, ask))
+	if err == nil && asked.Unexplained != nil {
+		// The owner decides by what a change does. A model says that in a question of its own,
+		// which can be the model that wrote it.
+		explained := work.Step(p, "explain", judge.ExplainChange, asked.Unexplained)
+		if _, err = work.Outcome(p, explained); err == nil {
+			ask = proto.CloneOf(ask)
+			ask.Explained = explained.ID
+			asked, err = work.Outcome(p, work.Step(p, "ask-explained", publish.AskOwner, ask))
+		}
+	}
 	if err != nil || asked.Question == nil {
 		if failed(err) { // Then the pull request waits for a person, as it does without an owner.
 			err = nil
@@ -433,7 +447,37 @@ func answered(ctx context.Context, t *work.Task, in *changev1.AnsweredRequest) (
 	if in.Approval.GetResponse().GetChoice() != decision.Yes {
 		step.Develop.Updates = maxUpdates // It will not land, so nothing more is paid for it.
 	}
+	if wish := wished(in, t); wish != nil {
+		repaired, err := work.Outcome(p, work.Step(p, "round", DevelopChange, wish))
+		switch {
+		case failed(err): // The head that passed is not lost.
+			step.RepairFailed = err.Error()
+		case err != nil:
+			return work.Result[*changev1.Developed]{}, err
+		case repaired.GetPullRequest() != nil:
+			return work.Return(repaired)
+		}
+	}
 	return work.HandOff(work.Step(p, "next", NextStep, step), p.Err)
+}
+
+// byPerson is the source of a finding that is what the owner asks to have changed.
+const byPerson = "the person who decides"
+
+// wished returns the round that repairs what the owner asks for in an answer of words alone.
+// It returns nil for any other answer, and if there is no room to ask about the repair. A round
+// that the owner wants is not refused because the writer has used up its own.
+func wished(in *changev1.AnsweredRequest, t *work.Task) *changev1.DevelopChangeRequest {
+	said, develop := in.Approval.GetResponse(), proto.CloneOf(in.Step.Develop)
+	develop.FinishedRounds = min(develop.FinishedRounds+1, rounds(develop)-1)
+	if said.GetChoice() != "" || said.GetDefer() || develop.FinishedRounds == 0 || strings.Count(t.ID, "/")+roomToRepair > task.MaxDepth {
+		return nil
+	}
+	develop.Approved = in.Approved
+	wish := &changev1.Reviewed{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_BLOCKING, Problem: said.GetText(), Source: byPerson}}}
+	proto.Merge(wish, develop.LastReviewed)
+	develop.LastReviewed = wish
+	return develop
 }
 
 // keepUp brings a head that passed up to main, if that has moved, and waits for
@@ -482,8 +526,12 @@ func failed(err error) bool {
 	return errors.As(err, &failure)
 }
 
-// reviewHead has a head reviewed, and asks for a second opinion by another provider, or by
-// whoever is available if the change is ordinary.
+// secondProvider is whose model gives a second opinion.
+const secondProvider = "claude-code"
+
+// reviewHead has a head reviewed, and then asks for as many reviews more as the project
+// wants, by another provider only. A second opinion that the project does not need is not
+// waited for while its provider is out.
 // If one of them fails, such as for the size of the change, what the other found
 // still counts. No failure of a review is a reason to lose the change. It also returns
 // what the standards ask of the change, or nil if that could not be told.
@@ -492,35 +540,59 @@ func reviewHead(ctx context.Context, t *work.Task, in *changev1.NextStepRequest)
 	change := &reviewv1.Change{
 		Repository: head.GetRepository().GetName(), Base: head.GetBase(), Head: head.GetRepository().GetCommit(),
 	}
+	wanted, needed := project.Reviews(change.Repository)
 	material := work.Step(p, "prepare", review.Prepare, &reviewv1.PrepareReviewRequest{Change: change})
-	// Only for a change that a rule may approve can the second opinion come from whoever is
-	// available. For any other it waits.
 	assessed, err := work.Outcome(p, work.Step(p, "assess", publish.AssessChange, &changev1.AssessChangeRequest{Patch: in.Patch}))
 	if err != nil && !failed(err) {
 		return nil, nil, err
 	}
-	var second work.Handle[*reviewv1.Findings]
-	if assessed.GetOrdinary() {
-		second = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{}, work.Bind("material", material))
-	} else {
-		second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
-	}
-	asked := []work.Handle[*reviewv1.Findings]{
-		work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change}),
-		second,
-	}
-	reviewed := &changev1.Reviewed{Review: asked[0].ID, SecondOpinion: asked[1].ID}
+	reviewed := &changev1.Reviewed{}
 	var skipped []string
-	for _, one := range asked {
+	// add waits for a review. What says why it gave none begins with what that means.
+	add := func(one work.Handle[*reviewv1.Findings], means string) error {
 		found, err := work.Outcome(p, one)
-		switch {
-		case failed(err):
-			skipped = append(skipped, err.Error())
-		case err != nil:
-			return nil, nil, err
+		if failed(err) {
+			skipped, err = append(skipped, means+err.Error()), nil
 		}
 		reviewed.Findings = append(reviewed.Findings, found.GetFindings()...)
+		return err
+	}
+	first := work.Step(p, "review", review.ReviewChange, &reviewv1.ReviewChangeRequest{Change: change})
+	reviewed.Review = first.ID
+	if err := add(first, ""); err != nil {
+		return nil, nil, err
+	}
+	switch by, stoodIn := reviewer(ctx, t, first.ID+"/defects"); {
+	case by == secondProvider && stoodIn && wanted > 1:
+		skipped = append(skipped, "one of two reviews, Codex was out")
+	case by == secondProvider && wanted > 1:
+		skipped = append(skipped, "one of two reviews, both would have been Claude's")
+	case wanted > 1:
+		var second work.Handle[*reviewv1.Findings]
+		means := ""
+		if needed < 2 {
+			second, means = work.Step(p, "second-opinion", review.AvailableOpinion, &reviewv1.AvailableOpinionRequest{},
+				work.Bind("material", material)), "one of two reviews: "
+		} else {
+			second = work.Step(p, "second-opinion", review.SecondOpinion, &reviewv1.SecondOpinionRequest{}, work.Bind("material", material))
+		}
+		reviewed.SecondOpinion = second.ID
+		if err := add(second, means); err != nil {
+			return nil, nil, err
+		}
 	}
 	reviewed.Skipped = strings.Join(skipped, "\n")
 	return reviewed, assessed, nil
+}
+
+// reviewer returns whose model did a task of a review, and whether it took the place of
+// another. If that cannot be told, the provider is "", and a second opinion is asked for,
+// which counts only if LandChange finds it to be another's.
+func reviewer(ctx context.Context, t *work.Task, id string) (provider string, stoodIn bool) {
+	task, _ := t.Get(ctx, id) // Without the task there are no attempts to read.
+	for _, attempt := range task.GetAttempts() {
+		provider, _, _ = strings.Cut(attempt.Implementation, "/")
+		stoodIn = attempt.StandsInFor != ""
+	}
+	return provider, stoodIn
 }

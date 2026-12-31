@@ -49,17 +49,26 @@ func hasReset(window *planv1.Window, now time.Time) bool {
 	return window.ResetsAt != nil && !window.ResetsAt.AsTime().After(now)
 }
 
+// Recent returns, by plan, the readings that are not too old to go by.
+func Recent(ctx context.Context, tx pgx.Tx, now time.Time) ([]*planv1.Reading, error) {
+	// Query reports its own failure through the rows it returns.
+	rows, _ := tx.Query(ctx, `
+		SELECT plan, read_at, stop_percent, jsonb_build_object('windows', windows)::text
+		FROM plan_readings WHERE read_at > $1 AND read_at <= $2 ORDER BY plan`, now.Add(-readingage.Limit), now)
+	readings, err := pgx.CollectRows(rows, reading)
+	if err != nil {
+		return nil, fmt.Errorf("read the plans' readings: %w", err)
+	}
+	return readings, nil
+}
+
 // Left returns, for each plan with a recent reading, a number that ranks it for
 // routing. A plan with a window that is used up gets 0. Any other gets 1000
 // plus what AtReset gives for the window that has the least.
 func Left(ctx context.Context, tx pgx.Tx, now time.Time) (map[string]int32, error) {
-	// Query reports its own failure through the rows it returns.
-	rows, _ := tx.Query(ctx, `
-		SELECT plan, read_at, stop_percent, jsonb_build_object('windows', windows)::text
-		FROM plan_readings WHERE read_at > $1 AND read_at <= $2`, now.Add(-readingage.Limit), now)
-	readings, err := pgx.CollectRows(rows, reading)
+	readings, err := Recent(ctx, tx, now)
 	if err != nil {
-		return nil, fmt.Errorf("read the plans' readings: %w", err)
+		return nil, err
 	}
 	left := map[string]int32{}
 	for _, r := range readings {

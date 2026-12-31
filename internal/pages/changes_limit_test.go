@@ -62,8 +62,10 @@ func TestTheChangesMeasureOnlyThoseThatEndedLast(t *testing.T) {
 	}
 	for what, read := range map[string][]string{"histories": histories, "trees": trees} {
 		ended := slices.DeleteFunc(read, func(id string) bool { return id == "open" })
-		if !slices.Equal(ended, want) {
-			t.Errorf("read the %s of %q, want %q", what, ended, want)
+		// What is happening now also reads the other request among the ten that
+		// ended last, and nothing a second time.
+		if wanted := append(slices.Clone(want), "other"); !slices.Equal(ended, wanted) {
+			t.Errorf("read the %s of %q, want %q", what, ended, wanted)
 		}
 	}
 	rows := strings.Split(answer.Body.String(), `<tr data-task="`)[1:]

@@ -1,8 +1,7 @@
 # Keeping Denden's project knowledge current
 
 The publisher for `davecarr1024/denden` observes `main` on startup and
-every 15 minutes thereafter. This check has 30 seconds to install the
-pinned rule and request work. The scheduler records each reconciliation
+every 15 minutes thereafter. This check has 30 seconds to request work. The scheduler records each reconciliation
 as a `ReconcileDocuments` task. Only the publisher offers that work.
 
 ## Inspect an edition
@@ -14,7 +13,6 @@ denden tasks
 denden items project/davecarr1024/denden/
 denden item project/davecarr1024/denden/documents
 denden item project/davecarr1024/denden/documents 1
-denden item project/davecarr1024/denden/invariants/atomic-workers 1
 ```
 
 The first line of an item gives its version. The next gives its source and
@@ -24,16 +22,15 @@ The documents item holds a single map of paths to complete text from one
 commit of `main`. It includes [AGENTS.md](../AGENTS.md), the
 [README](../README.md), [project settings](../.denden/project.json) and
 Markdown under `docs/`. The design and roadmap and the three top-level
-inputs must all be present and nonempty. At most 64 documents and 512 KiB
-of text fit. Unsafe paths, unreadable files, excess size or a recognized
+inputs must all be present and nonempty. At most 64 documents and 640 KiB
+of text fit, and a test in GitHub's check fails before they do not. Unsafe paths, unreadable files, excess size or a recognized
 credential stop the whole update. The publisher does not copy environment
 settings, images, local files or credentials from its GitHub client.
 
-The atomic worker rule has its own item. The publisher installs the
-definition shipped in the program as version one, even when GitHub is
-unreachable. A different first version raises a conflict. A review pins the
-version selected by the program. Changing a document or adding a newer
-version cannot switch that review to a different rule.
+The rules that changes are reviewed against are not here. They are
+[configuration of the project](design.md#reviews), so a review does not depend on
+Knowledge. An older Den still has the item `invariants/atomic-workers`, which nothing reads or
+writes any more.
 
 ## Reconcile a change
 

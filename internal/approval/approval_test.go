@@ -19,7 +19,9 @@ func TestWhatHoldsStandards(t *testing.T) {
 		`{"landing": {"by": "person"}}`: true,
 		`{"landing": {"by": "robot"}}`:  false,
 		`{"land": {}}`:                  false,
-		`{}`:                            false,
+		`{"landing": {"by": "person"}, "planning": {"daily": 1}}`:  true,
+		`{"landing": {"by": "person"}, "planning": {"daily": -1}}`: false,
+		`{}`: false,
 		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["` + key + `"]}}`:      true,
 		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example", "keys": ["bm9uZQ=="]}}`:         false,
 		`{"landing": {"by": "denden"}, "owner": {"origin": "https://den.example/", "keys": ["` + key + `"]}}`:     false,
@@ -93,7 +95,7 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
 			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
 			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
-			"internal/model/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
+			"internal/model/", "internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
 			"internal/publish/", "internal/push/", "internal/review/", "internal/runas/", "internal/scheduler/", "internal/task/",
 			"internal/work/", "internal/workspace/",
 		},
@@ -154,6 +156,20 @@ func TestThisProjectsStandards(t *testing.T) {
 	} {
 		if got := s.ForFile(name); got.Step != want {
 			t.Errorf("a change to %s needs a %s, want a %s", name, got.Step, want)
+		}
+	}
+}
+
+func TestOnlyValidStandardsLetDendenStartSomething(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]int{
+		`{"landing": {"by": "denden"}, "planning": {"daily": 2}}`:  2,
+		`{"landing": {"by": "denden"}}`:                            0,
+		`{"landing": {"by": "denden"}, "planning": {"daily": -1}}`: 0,
+		`{"planning": {"daily": 2}}`:                               0,
+	} {
+		if got := approval.Daily(text); got != want {
+			t.Errorf("%s allows %d, want %d", text, got, want)
 		}
 	}
 }

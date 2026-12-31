@@ -1,0 +1,11 @@
+{
+  "reviews": {"wanted": 2, "needed": 1},
+  "invariants": [
+    {
+      "name": "atomic-workers",
+      "version": 1,
+      "statement": "Each worker performs one bounded operation under its contract. Complex behavior comes from composing tasks through the execution layer.",
+      "test": "Trace a workflow from its request through its tasks. Check that orchestration, waiting, retries and handoffs are recorded by the execution layer. Look for a worker privately running a workflow or keeping progress only in memory."
+    }
+  ]
+}

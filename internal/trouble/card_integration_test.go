@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +24,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/knowledge"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
@@ -305,7 +308,18 @@ func TestAServerThatHasJustStartedWritesNoTask(t *testing.T) {
 
 func tap(t *testing.T, s *trouble.Service, site, key string) int {
 	t.Helper()
-	r := httptest.NewRequest(http.MethodPost, trouble.CardPath, strings.NewReader(url.Values{"key": {key}}.Encode()))
+	form := url.Values{"key": {key}}
+	for _, c := range report(t, s).Cases {
+		if c.Key == key {
+			form.Set("found", strconv.FormatInt(c.FoundAt.UnixNano(), 10))
+		}
+	}
+	return send(t, s, site, form)
+}
+
+func send(t *testing.T, s *trouble.Service, site string, form url.Values) int {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodPost, trouble.CardPath, strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	r.Header.Set("Sec-Fetch-Site", site)
 	got := httptest.NewRecorder()
@@ -326,6 +340,10 @@ func TestACaseThatIsOnlyListedGetsACardWhenAsked(t *testing.T) {
 		t.Error(code)
 	}
 	if code := tap(t, d.s, "same-origin", "gone"); code != http.StatusNotFound {
+		t.Error(code)
+	}
+	// A page from an earlier time that this happened opens nothing now.
+	if code := send(t, d.s, "same-origin", url.Values{"key": {key}, "found": {"1"}}); code != http.StatusNotFound {
 		t.Error(code)
 	}
 	d.tasks.submit = errors.New("broken")
@@ -426,6 +444,7 @@ func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
 		"stuck|wait|a worker whose Claude login works": "no",
 		"stuck|wait|the usage limit to reset":          "fix no",
 		"twice|broke":                                  "fix no",
+		"copy|public":                                  "no",
 	} {
 		d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
 			SELECT $1, 'Title', $2, now(), at, true FROM trouble_looks`, key, wish)
@@ -647,5 +666,47 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 	d.look()
 	if got := report(t, d.s).Cases; len(got) != 0 {
 		t.Fatal(got)
+	}
+}
+
+// The copy of Knowledge is about no task, and only the owner can repair it.
+func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
+	d := newDen(t)
+	note := func(outcome string) {
+		t.Helper()
+		if err := knowledge.RecordSent(t.Context(), d.pool, outcome); err != nil {
+			t.Fatal(err)
+		}
+		d.look()
+	}
+	note(knowledge.Arrived)
+	note(knowledge.VersionsLost)
+
+	if _, b := d.card(); !strings.Contains(b.Title, "has lost something") || !strings.Contains(b.Summary, "den.sh knowledge-backup start-over") ||
+		optionKeys(b) != "no" || len(b.Links) != 0 {
+		t.Errorf("the card is %v", b)
+	}
+	// It goes once a copy has arrived.
+	note(knowledge.Arrived)
+	if cases := report(t, d.s).Cases; len(cases) != 0 {
+		t.Errorf("still open: %+v", cases)
+	}
+}
+
+// The signal to the watcher outside goes on too, since the look succeeds.
+func TestWhatIsNotKnownOfTheCopyHidesNoOtherTrouble(t *testing.T) {
+	d := newDen(t)
+	d.fail("wish-other", "A wish.", "broke")
+	d.s = d.service(dbtest.Breaking(t, d.pool, "FROM knowledge_sent"))
+
+	d.look()
+
+	var got []string
+	for _, c := range report(t, d.s).Cases {
+		got = append(got, c.Key)
+	}
+	slices.Sort(got)
+	if want := []string{"copy|unknown", "ended|wish-other"}; !slices.Equal(got, want) {
+		t.Errorf("cases %q, want %q", got, want)
 	}
 }

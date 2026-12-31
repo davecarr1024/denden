@@ -1,0 +1,72 @@
+# Collects and keeps the measurements of Den and of its machine. scripts/measure.sh starts
+# it, apart from Den, so that a release of Den does not stop it and shows in it.
+#
+# Neither program has this machine's network. Den's entrance for people is a port of this
+# machine, and believes who a caller there says it is, so nothing from outside may reach it.
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    restart: always
+    networks: [den, machine, reading]
+    ports:
+      - "127.0.0.1:${DENDEN_MEASURE_PORT:-9090}:9090"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Whichever comes first.
+      - --storage.tsdb.retention.time=400d
+      - --storage.tsdb.retention.size=2GB
+    environment:
+      # A change of the file makes a new container, which reads it.
+      DENDEN_CONFIG_SUM: ${DENDEN_CONFIG_SUM:-}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - history:/prometheus
+    mem_limit: 256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: &logging
+      options: {max-size: 5m, max-file: "2"}
+
+  # The machine itself: memory, processors, disk. The kernel tells a container the same.
+  machine:
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
+    restart: always
+    networks: [machine]
+    command:
+      - --collector.disable-defaults
+      - --collector.cpu
+      - --collector.diskstats
+      - --collector.filesystem
+      # The disk that holds Den's directory. Nothing else of the machine's files is given to it.
+      - --collector.filesystem.mount-points-include=^/readings$$
+      - --collector.loadavg
+      - --collector.meminfo
+      - --collector.pressure
+      - --collector.textfile
+      - --collector.textfile.directory=/readings
+      - --collector.time
+      - --collector.vmstat
+    volumes:
+      # What scripts/measure.sh noted of each container.
+      - ${DENDEN_READINGS:?scripts/measure.sh says where they are}:/readings:ro
+    mem_limit: 64m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+volumes:
+  history:
+
+networks:
+  # Den's own, with its server alone.
+  den:
+    external: true
+    name: ${DENDEN_MEASURED:?scripts/measure.sh says which}_measures
+  machine:
+    internal: true
+  # Prometheus answers this machine through it, and gets nowhere by it.
+  reading:
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"

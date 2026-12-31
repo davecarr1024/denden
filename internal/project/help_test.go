@@ -834,9 +834,27 @@ func TestAFailedLookIsRepeated(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	out := &stopOnLog{stop: cancel}
-	docs := &answers{}
+	other, err := anypb.New(Definition())
+	if err != nil {
+		t.Fatal(err)
+	}
+	docs := &answers{latest: &knowledgev1.Version{
+		Ref: &knowledgev1.Ref{Item: documents, Version: 1}, Value: other, Source: &knowledgev1.Source{},
+	}}
 	Watch(ctx, docs, b, hub, slog.New(slog.NewTextHandler(out, nil)))
 	if got := out.String(); !strings.Contains(got, "paused") || strings.Contains(got, "private") {
 		t.Errorf("log = %q", got)
+	}
+}
+
+func TestWhatDendenChoseItWordedItself(t *testing.T) {
+	t.Parallel()
+	const name = "next-2026123020-change"
+	helps, err := recorder{}.worded(t.Context(), name)
+	if err != nil || len(helps) != 1 || helps[0].Kind != reviewv1.HelpKind_HELP_KIND_WORDED_REQUEST || helps[0].Actor != reviewv1.HelpActor_HELP_ACTOR_DENDEN || helps[0].Task != name {
+		t.Errorf("got %v, %v", helps, err)
+	}
+	if got := madeName(name); got != name {
+		t.Errorf("it is called %q", got)
 	}
 }

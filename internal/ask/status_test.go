@@ -60,7 +60,7 @@ ready: 2
 running: 1
 waiting for person: 1
 Earliest plan retry shown: 2026-01-02T03:04:05.001Z`
-	if got := strings.TrimSpace(statusText(list)); got != want {
+	if got := strings.TrimSpace(statusText(list, nil)); got != want {
 		t.Errorf("status = %q, want %q", got, want)
 	}
 }
@@ -72,19 +72,23 @@ func TestStatusDoesNotCountTheTaskThatShowsThereAreMore(t *testing.T) {
 		list.Tasks = append(list.Tasks, &taskv1.Task{Id: "root/child", State: taskv1.State_STATE_READY})
 	}
 	const full = "Unfinished tasks: 200\nRead at 1970-01-01T00:00:00Z\nready: 200"
-	if got := strings.TrimSpace(statusText(list)); got != full {
+	if got := strings.TrimSpace(statusText(list, nil)); got != full {
 		t.Errorf("status = %q, want %q", got, full)
 	}
 	extra := &taskv1.Task{Id: "root/extra", State: taskv1.State_STATE_BLOCKED}
 	list.Tasks = append(list.Tasks, extra)
 	const partial = "Unfinished tasks: 200 (partial)\nRead at 1970-01-01T00:00:00Z\nready: 200"
-	if got := strings.TrimSpace(statusText(list)); got != partial {
+	if got := strings.TrimSpace(statusText(list, nil)); got != partial {
 		t.Errorf("status = %q, want %q", got, partial)
 	}
 	extra.Id = "ask-201"
 	const omitted = partial + "\nRequests not shown: at least 1"
-	if got := strings.TrimSpace(statusText(list)); got != omitted {
+	if got := strings.TrimSpace(statusText(list, nil)); got != omitted {
 		t.Errorf("status = %q, want %q", got, omitted)
+	}
+	// One that has since ended is not among the unfinished requests left out.
+	if got := strings.TrimSpace(statusText(list, map[string]bool{"ask-201": true})); got != partial {
+		t.Errorf("status = %q, want %q", got, partial)
 	}
 }
 
@@ -108,6 +112,8 @@ func TestStatusListsRequestsNewestFirstByWhatTheyWaitFor(t *testing.T) {
 		{Id: "ask-2-step-3/blocked", State: blocked},
 		{Id: "ask-2-step-3/check", State: ready, NotBefore: timestamppb.New(now.Add(time.Hour)), WaitingFor: "GitHub's check"},
 		{Id: wish + "-step-1", State: blocked, SubmittedAt: ago(4 * time.Hour)},
+		{Id: "next-2026123020", State: ready, SubmittedAt: ago(5 * time.Hour)},
+		{Id: "next-2026123020-change", State: ready, SubmittedAt: ago(6 * time.Hour)},
 		{Id: "ask-private", State: ready, SubmittedAt: ago(90*time.Second + time.Millisecond)},
 	}}
 	want := "Unfinished requests, newest first:\n" +
@@ -115,8 +121,10 @@ func TestStatusListsRequestsNewestFirstByWhatTheyWaitFor(t *testing.T) {
 		wish + ", submitted 1h0m0s ago: running\n" +
 		"ask-2-step-3, submitted 2h0m0s ago: postponed\n" +
 		"ask-1, submitted 3h0m0s ago: waiting for person\n" +
-		wish + "-step-1, submitted 4h0m0s ago: blocked\n"
-	got := statusText(list)
+		wish + "-step-1, submitted 4h0m0s ago: blocked\n" +
+		"next-2026123020, submitted 5h0m0s ago: ready\n" +
+		"next-2026123020-change, submitted 6h0m0s ago: ready\n"
+	got := statusText(list, nil)
 	if !strings.HasSuffix(got, "\n"+want) {
 		t.Errorf("status = %q, want it to end with %q", got, want)
 	}
@@ -137,26 +145,27 @@ func TestStatusListsOnlyTheNewestRequests(t *testing.T) {
 		}
 	}
 	add(20)
-	if got := statusText(list); strings.Contains(got, "not shown") {
+	if got := statusText(list, nil); strings.Contains(got, "not shown") {
 		t.Errorf("status = %q", got)
 	}
 	add(2)
-	got := statusText(list)
+	got := statusText(list, nil)
 	if !strings.Contains(got, "newest first:\nask-21, ") || strings.Contains(got, "ask-1, ") ||
 		!strings.HasSuffix(got, "\nask-2, submitted 16m38s ago: ready\nRequests not shown: 2\n") {
 		t.Errorf("status = %q", got)
 	}
 	add(179)
-	got = statusText(list)
+	got = statusText(list, nil)
 	if !strings.Contains(got, "(partial)") || !strings.HasSuffix(got, "\nRequests not shown: at least 181\n") {
 		t.Errorf("partial status = %q", got)
 	}
 }
 
-// endings is a server that has only ended requests.
+// endings is a server with ended requests, and the unfinished tasks that it is given.
 type endings struct {
 	taskv1connect.TaskServiceClient
 	now     time.Time
+	open    []*taskv1.Task
 	roots   []*taskv1.Task
 	history map[string][]*taskv1.Transition
 	// read counts the histories read.
@@ -170,7 +179,7 @@ func (e *endings) List(_ context.Context, q *connect.Request[taskv1.ListRequest]
 	if ended && e.noEnded || !ended && e.noUnfinished {
 		return nil, errors.New("no list")
 	}
-	list := &taskv1.ListResponse{ReadAt: timestamppb.New(e.now)}
+	list := &taskv1.ListResponse{ReadAt: timestamppb.New(e.now), Tasks: e.open}
 	if ended {
 		list.Tasks = e.roots[:min(len(e.roots), int(q.Msg.Limit))]
 	}
@@ -225,8 +234,38 @@ func TestStatusListsWhatEndedInTheLastDay(t *testing.T) {
 	if !strings.HasSuffix(got, want) || strings.Contains(got, "private") {
 		t.Errorf("status = %q, want it to end with %q", got, want)
 	}
-	if server.read != 5 {
+	if server.read != 6 {
 		t.Errorf("read %d histories", server.read)
+	}
+}
+
+func TestStatusShowsARequestThatEndsBetweenItsReadingsOnlyAsEnded(t *testing.T) {
+	t.Parallel()
+	server := &endings{now: time.Unix(1_000_000, 0)}
+	server.add("ask-1", taskv1.State_STATE_SUCCEEDED, 0, 0)
+	for _, id := range []string{"ask-1", "ask-2"} {
+		server.open = append(server.open, &taskv1.Task{Id: id, State: taskv1.State_STATE_READY, SubmittedAt: timestamppb.New(server.now)})
+	}
+	got, err := Desk{Tasks: server, Plans: &planned{}}.status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "Unfinished requests, newest first:\nask-2, submitted 0s ago: ready\n" +
+		"Requests ended in the last 24 hours, newest first:\nask-1, succeeded 0s ago\n"
+	if !strings.Contains(got, want) || strings.Count(got, "ask-1,") != 1 {
+		t.Errorf("status = %q, want it to contain %q", got, want)
+	}
+}
+
+func TestStatusListsWhatEndedAfterAHistoryThatIsTooOld(t *testing.T) {
+	t.Parallel()
+	server := &endings{now: time.Unix(1_000_000, 0)}
+	server.add("ask-1", taskv1.State_STATE_SUCCEEDED, 25*time.Hour, 25*time.Hour)
+	server.add("ask-2", taskv1.State_STATE_SUCCEEDED, time.Hour, time.Hour)
+	got, _, err := Desk{Tasks: server}.endedText(t.Context())
+	const want = "Requests ended in the last 24 hours, newest first:\nask-2, succeeded 1h0m0s ago\n"
+	if err != nil || got != want {
+		t.Errorf("ended = %q, %v, want %q", got, err, want)
 	}
 }
 
@@ -240,7 +279,7 @@ func TestStatusSaysWhatItDoesNotShowOfTheEnded(t *testing.T) {
 	}
 	says := func(end string) {
 		t.Helper()
-		got, err := Desk{Tasks: server}.endedText(t.Context())
+		got, _, err := Desk{Tasks: server}.endedText(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}

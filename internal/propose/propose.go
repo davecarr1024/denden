@@ -34,10 +34,10 @@ const (
 	// its tree, which has 16.
 	maxAsked = 12
 	yes, no  = "yes", "no" // The keys of the options.
-	// maxPart is the most bytes of a part that a person has to read, and maxText of
-	// what a step tells its writer.
+	// maxPart is the most bytes of a part that a person has to read.
 	maxPart = 700
-	maxText = 6000
+	// MaxText is the most bytes of what a step tells its writer.
+	MaxText = 6000
 	// maxProject is the most bytes of all documents of a project. A stored value is at
 	// most 1 MiB as JSON.
 	maxProject = 600 << 10
@@ -90,8 +90,8 @@ func Complete(p *proposalv1.Proposal) error {
 	}
 	for i, step := range p.Steps {
 		titles = append(titles, step.Title)
-		if strings.TrimSpace(step.Text) == "" || len(step.Text) > maxText {
-			return fmt.Errorf("the text of step %d must have from 1 to %d bytes", i+1, maxText)
+		if strings.TrimSpace(step.Text) == "" || len(step.Text) > MaxText {
+			return fmt.Errorf("the text of step %d must have from 1 to %d bytes", i+1, MaxText)
 		}
 	}
 	for _, title := range titles {

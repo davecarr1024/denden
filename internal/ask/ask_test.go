@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
@@ -43,13 +44,19 @@ type office struct {
 type tasks struct {
 	worktest.Faulty
 	unlisted atomic.Bool
+	// ahead is how far the database's clock seems to be ahead.
+	ahead atomic.Int64
 }
 
 func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
 	if f.unlisted.Load() {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no list"))
 	}
-	return f.TaskServiceClient.List(ctx, q)
+	listed, err := f.TaskServiceClient.List(ctx, q)
+	if err == nil {
+		listed.Msg.ReadAt = timestamppb.New(listed.Msg.ReadAt.AsTime().Add(time.Duration(f.ahead.Load())))
+	}
+	return listed, err
 }
 
 // late is an App that gets no token at first.
@@ -154,6 +161,9 @@ func TestTheOwnerAsksForAChangeAndHearsHowItEnded(t *testing.T) {
 	}
 	if found.Msg.Task.CapMicrodollars != 5e6 {
 		t.Errorf("got cap %d", found.Msg.Task.CapMicrodollars)
+	}
+	if got := found.Msg.Task.Origin; got.GetKind() != "github" || got.GetLink() != "https://github.test/pull/7#issuecomment-1" {
+		t.Errorf("got origin {%v}", got)
 	}
 	o.hub.Comment(7, "/denden task ask-1")
 	expect(t, o.said(2), "denden outcome 3 ", "ask-1  ready", "History:")
@@ -386,6 +396,9 @@ func TestAnApprovedProposalIsCarriedOutStepByStep(t *testing.T) {
 	expect(t, asked.Request.Text, "Stop\n\nDo it.", "This was said on approving", "Softly.")
 	if asked.Request.Repository.Commit != o.hub.Base || len(asked.Request.MayChange) != 1 || found.Msg.Task.CapMicrodollars != 12e6 {
 		t.Errorf("asked for %v", found.Msg.Task)
+	}
+	if got := found.Msg.Task.Origin; got.GetKind() != "proposal" || got.GetLink() != "" {
+		t.Errorf("got origin {%v}", got)
 	}
 }
 

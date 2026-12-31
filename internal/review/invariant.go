@@ -8,10 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
-	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -25,6 +23,12 @@ var (
 	ReadInvariant      = contract.Must[*reviewv1.ReadInvariantRequest, *reviewv1.ProjectInvariant]("denden.review.v1.InvariantService.ReadInvariant")
 	FindProjectDefects = contract.Must[*reviewv1.FindProjectDefectsRequest, *reviewv1.ProjectReport]("denden.review.v1.InvariantService.FindProjectDefects").
 				Promising(checkReport)
+	// AvailableProjectDefects is the same search, which the provider of the second opinion
+	// may do while the other's plan is used up. Reviews ask for this one.
+	AvailableProjectDefects = contract.Must[*reviewv1.AvailableProjectDefectsRequest, *reviewv1.ProjectReport]("denden.review.v1.ReviewService.AvailableProjectDefects").
+				Promising(func(in *reviewv1.AvailableProjectDefectsRequest, out *reviewv1.ProjectReport) error {
+			return checkReport(plain(in), out)
+		})
 	ProjectFindings = contract.Must[*reviewv1.ProjectFindingsRequest, *reviewv1.Findings]("denden.review.v1.InvariantService.ProjectFindings").
 			Promising(func(in *reviewv1.ProjectFindingsRequest, out *reviewv1.Findings) error {
 			if !proto.Equal(out, findingsFor(in.Report)) {
@@ -34,14 +38,10 @@ var (
 		})
 )
 
-// invariantDelay is how long ReadInvariant waits for Knowledge before it reads
-// again. It outlasts a restart of a few seconds and delays a review only a
-// little, while a long outage costs no more than two reads a minute.
-const invariantDelay = 30 * time.Second
-
-// The trusted deployment, never the proposed patch, chooses the knowledge version.
+// The trusted deployment, never the proposed patch, chooses the rule and its version.
 // Bind both inputs separately so a reused PrepareReview cannot skip the rule.
-func submitDefects(ctx context.Context, t *work.Task, change *reviewv1.Change, material work.Handle[*reviewv1.Material]) (work.Handle[*reviewv1.Findings], error) {
+func submitDefects(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest, material work.Handle[*reviewv1.Material]) (work.Handle[*reviewv1.Findings], error) {
+	change := in.Change
 	ref := project.Composition(change.GetRepository())
 	if ref == nil || change.Base == change.Head {
 		return work.Submit(ctx, t, "defects", FindDefects, &reviewv1.FindDefectsRequest{}, work.Bind("material", material))
@@ -50,34 +50,28 @@ func submitDefects(ctx context.Context, t *work.Task, change *reviewv1.Change, m
 	if err != nil {
 		return work.Handle[*reviewv1.Findings]{}, err
 	}
-	report, err := work.Submit(ctx, t, "defects", FindProjectDefects, &reviewv1.FindProjectDefectsRequest{Ref: ref},
-		work.Bind("material", material), work.Bind("invariant", rule))
+	bound := []work.Binding{work.Bind("material", material), work.Bind("invariant", rule)}
+	report, err := work.Submit(ctx, t, "defects", AvailableProjectDefects, &reviewv1.AvailableProjectDefectsRequest{Ref: ref}, bound...)
 	if err != nil {
 		return work.Handle[*reviewv1.Findings]{}, err
 	}
 	return work.Submit(ctx, t, "findings", ProjectFindings, &reviewv1.ProjectFindingsRequest{}, work.Bind("report", report))
 }
 
-func (r Repositories) readInvariant(ctx context.Context, _ *work.Task, in *reviewv1.ReadInvariantRequest) (work.Result[*reviewv1.ProjectInvariant], error) {
+// upgradeDelay is how long ReadInvariant waits for a newer program before it looks again.
+const upgradeDelay = 30 * time.Second
+
+// readInvariant reads the rule from this program. During an upgrade a newer program may have
+// asked for a version that this one does not know, and then the review waits for one that does.
+func readInvariant(_ context.Context, _ *work.Task, in *reviewv1.ReadInvariantRequest) (work.Result[*reviewv1.ProjectInvariant], error) {
 	none := work.Result[*reviewv1.ProjectInvariant]{}
-	if r.Knowledge == nil || in.Ref.GetVersion() < 1 {
-		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "an invariant needs a knowledge store and a pinned version"}
+	if rule := project.Invariant(in.Ref); rule != nil {
+		return work.Return(rule)
 	}
-	got, err := r.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{
-		Item: in.Ref.Item, Version: in.Ref.Version,
-	}))
-	if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
-		return none, &work.Postponement{Delay: invariantDelay, WaitingFor: "Knowledge to answer with the pinned project invariant"}
+	if project.Newer(in.Ref) {
+		return none, &work.Postponement{Delay: upgradeDelay, WaitingFor: "a program that knows this version of the project's invariant"}
 	}
-	if err != nil {
-		return none, errors.New("cannot read the pinned project invariant")
-	}
-	v := got.Msg.Version
-	rule := &reviewv1.ProjectInvariant{}
-	if !proto.Equal(v.GetRef(), in.Ref) || v.GetValue().UnmarshalTo(rule) != nil {
-		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "knowledge did not return the requested project invariant"}
-	}
-	return work.Return(rule)
+	return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "this is not the invariant that the project is reviewed against"}
 }
 
 const invariantForm = `,
@@ -119,16 +113,36 @@ func projectReviewer(m model.Model, plan string) work.Implementation {
 	return work.Implement(FindProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
 		in *reviewv1.FindProjectDefectsRequest,
 	) (work.Result[*reviewv1.ProjectReport], error) {
-		none := work.Result[*reviewv1.ProjectReport]{}
-		if !trusted(in) {
-			return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the project review lacks its trusted invariant or material"}
-		}
-		found, judgment, err := inspect(ctx, t, m, defects, in.Material, in.Invariant)
-		if err != nil {
-			return none, err
-		}
-		return work.Return(judgment.report(in, found))
+		return assess(ctx, t, m, in)
 	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
+}
+
+// AvailableProject returns a way to search a change for defects under the
+// project's invariant, which the scheduler gives to a second provider only while the
+// first one's plan is used up.
+func AvailableProject(m model.Model, plan string) work.Implementation {
+	return work.Implement(AvailableProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
+		in *reviewv1.AvailableProjectDefectsRequest,
+	) (work.Result[*reviewv1.ProjectReport], error) {
+		return assess(ctx, t, m, plain(in))
+	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
+}
+
+// plain is the same question as FindProjectDefects asks.
+func plain(in *reviewv1.AvailableProjectDefectsRequest) *reviewv1.FindProjectDefectsRequest {
+	return &reviewv1.FindProjectDefectsRequest{Material: in.Material, Ref: in.Ref, Invariant: in.Invariant}
+}
+
+func assess(ctx context.Context, t *work.Task, m model.Model, in *reviewv1.FindProjectDefectsRequest) (work.Result[*reviewv1.ProjectReport], error) {
+	none := work.Result[*reviewv1.ProjectReport]{}
+	if !trusted(in) {
+		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the project review lacks its trusted invariant or material"}
+	}
+	found, judgment, err := inspect(ctx, t, m, defects, in.Material, in.Invariant)
+	if err != nil {
+		return none, err
+	}
+	return work.Return(judgment.report(in, found))
 }
 
 func (j judgment) report(in *reviewv1.FindProjectDefectsRequest, found *reviewv1.Findings) *reviewv1.ProjectReport {

@@ -95,6 +95,8 @@ type forYou struct {
 	Decided    []proposal
 	// Sent is the request that was just taken from the box, or "".
 	Sent string
+	// Outside is what waits outside Den. It counts as no decision.
+	Outside outsideReading
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became
@@ -155,6 +157,7 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 	if n := len(waiting.Tasks); n > 0 {
 		title = fmt.Sprintf("(%d) %s", n, title)
 	}
+	content.Outside = p.outside(ctx)
 	return page{Title: title, ReadAt: roots.ReadAt, Name: "for-you", Content: content}, nil
 }
 

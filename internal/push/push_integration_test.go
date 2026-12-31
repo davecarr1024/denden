@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -249,8 +250,8 @@ func (d *den) read(p phone, m sent) (reference string) {
 	plain := d.plain(p, m)
 	var said map[string]string
 	d.must(json.Unmarshal(plain, &said))
-	if len(said) != 1 || said["decision"] == "" {
-		d.t.Fatalf("the message is %q, want only a reference", plain)
+	if len(said) != 2 || said["decision"] == "" || !strings.HasPrefix(said["title"], "Decide: Private title of ") {
+		d.t.Fatalf("the message is %q, want only a reference and the title", plain)
 	}
 	return said["decision"]
 }
@@ -371,6 +372,54 @@ func TestEachWaitingDecisionIsAlertedOnceAndLeadsToItsOwnPage(t *testing.T) {
 	d.must(d.pool.QueryRow(t.Context(), "SELECT sealed FROM push_subscriptions").Scan(&stored))
 	if strings.Contains(string(stored), "fcm.googleapis.com") || strings.Contains(string(stored), b64.EncodeToString(p.auth)) {
 		t.Error("the subscription is stored as it is")
+	}
+}
+
+func TestAnAlertSaysWhatIsNeededAndNothingElseOfTheBrief(t *testing.T) {
+	t.Parallel()
+	d := newDen(t)
+	alerts := d.alerts()
+	p := d.enrol(alerts, "one")
+	long := "May a second model approve pages before they are shown to the owner of this Den"
+	cases := map[string]struct{ title, says string }{
+		"ask":          {"May a second model approve pages?", "Decide: May a second model approve pages?"},
+		"trouble-card": {"A request gave nothing", "Fix: A request gave nothing"},
+		"long":         {long, "Decide: May a second model approve pages before they are shown to…"},
+		"link":         {"Open https://elsewhere.example/private?", ""},
+		"mail":         {"Write to someone@elsewhere.example?", ""},
+		"untitled":     {"", ""},
+	}
+	for key, c := range cases {
+		brief := &decisionv1.Brief{Title: c.title, Summary: "Private summary", Reply: "Private reply",
+			Facts:    []*decisionv1.Fact{{Label: "Private", Value: "fact"}},
+			Sections: []*decisionv1.Section{{Heading: "Private", Text: "section"}},
+			Options:  []*decisionv1.Option{{Key: "yes", Label: "Private option"}}}
+		work := tt.Any(decision.Decide.Name, &decisionv1.DecideRequest{Brief: brief})
+		_, err := d.tasks.Submit(t.Context(), connect.NewRequest(work.Request(key, nil)))
+		d.must(err)
+	}
+	d.round(alerts)
+
+	messages := d.push.received()
+	if len(messages) != len(cases) {
+		t.Fatalf("%d messages were sent", len(messages))
+	}
+	for _, m := range messages {
+		var said map[string]string
+		d.must(json.Unmarshal(d.plain(p, m), &said))
+		got := d.call(alerts, http.MethodGet, "/push/decision?ref="+said["decision"], "")
+		d.expect(got, http.StatusSeeOther)
+		key := strings.TrimPrefix(got.Header().Get("Location"), "/decision?id=")
+		want := map[string]string{"decision": said["decision"]}
+		if says := cases[key].says; says != "" {
+			want["title"] = says
+		}
+		if !maps.Equal(said, want) {
+			t.Errorf("%s: the message says %v, want %v", key, said, want)
+		}
+	}
+	if logs := d.logs.String(); strings.Contains(logs, "second model") || strings.Contains(logs, "elsewhere.example/private") {
+		t.Errorf("the log holds a title: %s", logs)
 	}
 }
 

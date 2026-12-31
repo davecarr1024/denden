@@ -3,7 +3,6 @@ package pages
 import (
 	"context"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -18,24 +17,26 @@ import (
 // doingWords says what a change does while a task under a contract, or one below
 // it, is at work.
 var doingWords = map[string]string{
-	develop.DevelopChange.Name:   "planning",
-	develop.WriteChange.Name:     "writing",
-	develop.FixChange.Name:       "fixing",
-	develop.NextStep.Name:        "deciding what comes next",
-	develop.Answered.Name:        "taking your answer",
-	publish.PublishChange.Name:   "publishing",
-	publish.CheckChange.Name:     "waiting for the check",
-	publish.UpdateChange.Name:    "being brought up to main",
-	publish.OpenChange.Name:      "opening the pull request",
-	publish.LandChange.Name:      "landing",
-	publish.AskOwner.Name:        "asking you",
-	decision.Approve.Name:        "waiting for your answer",
-	review.Prepare.Name:          "being reviewed",
-	review.ReviewChange.Name:     "being reviewed",
-	review.SecondOpinion.Name:    "being reviewed",
-	review.AvailableOpinion.Name: "being reviewed",
-	publish.AssessChange.Name:    "being reviewed",
-	judge.JudgeChange.Name:       "being reviewed",
+	develop.DevelopChange.Name:          "planning",
+	develop.WriteChange.Name:            "writing",
+	develop.FixChange.Name:              "fixing",
+	develop.NextStep.Name:               "deciding what comes next",
+	develop.Answered.Name:               "taking your answer",
+	publish.PublishChange.Name:          "publishing",
+	publish.CheckChange.Name:            "waiting for the check",
+	publish.UpdateChange.Name:           "being brought up to main",
+	publish.OpenChange.Name:             "opening the pull request",
+	publish.LandChange.Name:             "landing",
+	publish.AskOwner.Name:               "asking you",
+	decision.Approve.Name:               "waiting for your answer",
+	review.Prepare.Name:                 "being reviewed",
+	review.ReviewChange.Name:            "being reviewed",
+	review.SecondOpinion.Name:           "being reviewed",
+	review.AvailableOpinion.Name:        "being reviewed",
+	review.AvailableProjectDefects.Name: "being reviewed",
+	publish.AssessChange.Name:           "being reviewed",
+	judge.JudgeChange.Name:              "being reviewed",
+	judge.ExplainChange.Name:            "being explained for you",
 }
 
 // activity is what a request for a change is doing now.
@@ -49,8 +50,8 @@ type activity struct {
 // doing reads what an unfinished request for a change does now, from the tasks
 // below it that wait for nothing else of the request. Until there is a task below
 // it, that is the request itself.
-func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
-	listed, err := p.list(ctx, &taskv1.ListRequest{Root: root})
+func (o *onceReader) doing(ctx context.Context, root string) ([]activity, error) {
+	listed, err := o.tree(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +97,7 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	if len(now) == 0 {
 		return nil, nil
 	}
-	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root}))
+	history, err := o.history(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +107,7 @@ func (p pages) doing(ctx context.Context, root string) ([]activity, error) {
 	// One that failed or was cancelled while it still waited never began.
 	begun := map[string]bool{}    // Tasks.
 	latest := map[string]string{} // The words of the step that began last, by owner.
-	for _, change := range history.Msg.Transitions {
+	for _, change := range history {
 		t := tree.Task(change.Task)
 		never := change.To == taskv1.State_STATE_BLOCKED ||
 			change.To == taskv1.State_STATE_FAILED || change.To == taskv1.State_STATE_CANCELLED
