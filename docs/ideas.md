@@ -115,8 +115,13 @@ and two later concept texts, which the history of this directory keeps.
 
 ## Views
 
-- **Approximate reuse,** where each contract says what is close enough, without slow
-  drift along a chain of near matches.
+- **Answers of models belong in views** in the long run, and are found there again. Two
+  questions to a model are rarely the same word for word, so this needs approximate reuse.
+- **Approximate reuse,** or fuzzy matching, where each contract says whether near matches are
+  allowed and what is close enough, without slow drift along a chain of near matches.
+  *Proposed, not decided: a near match is first a hint. It goes into the new task as an input,
+  with a link to its view. It becomes the answer itself only for kinds of tasks where
+  that was measured to be safe, and never for reviews or approvals.*
 - **Small pieces,** so that most of a repeated job is reused.
 - **Retiring in groups,** by contract, with a preview of what depends on it.
 - **Asking for a fresh result,** or checking whether an old one still holds.

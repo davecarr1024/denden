@@ -128,7 +128,7 @@ A view answers: has this contract already been fulfilled for these inputs?
   interchangeable. The view still records which one produced it, and its
   version. Different assumptions that are written into the input give different
   fingerprints. One that only an implementation makes is not seen.
-- **Exact matches only** in v1. Approximate reuse comes later.
+- **Exact matches only** in v1. [Approximate reuse](ideas.md#views) comes later.
 - **Reuse is opt-in per contract.** A deterministic fact extraction can be
   reused freely. A model or human judgment is reused only if its contract says
   so.
