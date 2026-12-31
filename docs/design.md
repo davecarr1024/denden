@@ -1802,8 +1802,20 @@ does not use it yet.
 <a name="asking-whether-the-design-still-holds"></a>
 ### Asking Whether The Design Still Holds
 
-A task can ask the [questions of alignment](design-reviews.md) about what landed. **Nothing starts it
-yet:** neither the publisher nor a command or a page asks for it, and nothing acts on its answer.
+A task can ask the [questions of alignment](design-reviews.md) about what landed. **The publisher
+starts it once a day, if enough landed,** and nothing acts on its answer yet: a person or a session
+reads it in Den or with `/denden task`.
+
+It does so only where Denden may start changes of its own accord: the project allows some in a day,
+and the program knows its commit. At most one starts in 24 hours, whatever became of the last, and
+only if at least 20 commits are on `main` since the head of the last one. It neither waits for changes
+that go on nor holds them up, and does not count towards the changes of a day. The head is `main` as
+it is. The base is the head of the last review, also of one that failed, so that a range that cannot
+be judged is not tried for ever. If there was none, or more than 100 commits followed it, the base is
+the commit 100 before the head; for the first review, along first parents, or the first commit if
+there are fewer. It is named after its hour, such as `upkeep-2026123020`, so two publishers start one.
+Its origin is Denden and its cap 3 dollars. GitHub is asked for `main` and the range only when a day
+has passed, and after too few commits again in the next hour.
 
 `ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`. Whoever
 asks sees to that, and nothing checks that they are on `main`. It composes two tasks:

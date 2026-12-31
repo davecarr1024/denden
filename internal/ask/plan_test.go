@@ -3,13 +3,19 @@
 package ask_test
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,6 +28,7 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/ask"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
@@ -30,6 +37,7 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
+	"github.com/davecarr1024/denden/internal/upkeep"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -95,7 +103,7 @@ func (o office) work(offers ...work.Implementation) {
 // plans has a desk of a program built from this commit look until stop is called.
 func (p *planner) plans(commit string) (stop func()) {
 	hub := p.hub.Client()
-	hub.HTTP = cmp.Or(p.through, hub.HTTP)
+	hub.HTTP = cmp.Or(p.through, &http.Client{Transport: p.history()})
 	app := p.hub.App()
 	login := func(ctx context.Context) (string, error) {
 		p.looks.Add(1)
@@ -187,6 +195,231 @@ func (p *planner) submitAt(base, origin, key, text string) {
 		&changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text, Repository: &changev1.Repository{Name: githubtest.Name, Commit: base}}})
 	if err != nil {
 		p.t.Fatal(err)
+	}
+}
+
+// history answers for single commits and for the commits of a range, which the fake
+// GitHub does not, from its repository.
+type history struct {
+	next http.RoundTripper
+	dir  string
+}
+
+func (p *planner) history() history {
+	return history{next: http.DefaultTransport, dir: filepath.Join(p.hub.Repositories, githubtest.Name)}
+}
+
+func (h history) RoundTrip(r *http.Request) (*http.Response, error) {
+	_, sha, one := strings.Cut(r.URL.Path, "/commits/")
+	_, span, compared := strings.Cut(r.URL.Path, "/compare/")
+	commit := func(id string, parents ...string) map[string]any {
+		listed := []map[string]string{}
+		for _, parent := range parents {
+			listed = append(listed, map[string]string{"sha": parent})
+		}
+		return map[string]any{"sha": id, "parents": listed}
+	}
+	var answer any
+	switch {
+	case one:
+		out, err := gitIn(r.Context(), h.dir, "rev-list", "--parents", "-n", "1", sha)
+		if err != nil {
+			return nil, err
+		}
+		ids := strings.Fields(out)
+		answer = commit(ids[0], ids[1:]...)
+	// A merge base is asked for with one commit to a page, and a range with a hundred.
+	case compared && r.URL.Query().Get("per_page") == "100":
+		base, head, _ := strings.Cut(span, "...")
+		out, err := gitIn(r.Context(), h.dir, "rev-list", "--reverse", base+".."+head)
+		page, pageErr := strconv.Atoi(r.URL.Query().Get("page"))
+		if err := errors.Join(err, pageErr); err != nil {
+			return nil, err
+		}
+		ids := strings.Fields(out)
+		from := min((page-1)*100, len(ids))
+		commits := []map[string]any{}
+		for _, id := range ids[from:min(from+100, len(ids))] {
+			commits = append(commits, commit(id))
+		}
+		answer = map[string]any{"total_commits": len(ids), "commits": commits}
+	default:
+		return h.next.RoundTrip(r)
+	}
+	body, err := json.Marshal(answer)
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(body)), Request: r}, err
+}
+
+func gitIn(ctx context.Context, dir string, args ...string) (string, error) {
+	command := exec.CommandContext(ctx, "git", args...)
+	command.Dir = dir
+	command.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	out, err := command.Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+// land adds so many commits to main, which change no file, and returns them, the oldest
+// first.
+func (p *planner) land(count int) (landed []string) {
+	p.t.Helper()
+	git := func(args ...string) string {
+		out, err := gitIn(p.t.Context(), p.history().dir, args...)
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		return out
+	}
+	head := p.hub.Base
+	for range count {
+		head = git("-c", "user.name=t", "-c", "user.email=t@example.com", "commit-tree", "-p", head, "-m", "landed", head+"^{tree}")
+		landed = append(landed, head)
+	}
+	git("update-ref", "refs/heads/main", head)
+	p.hub.Base = head
+	return landed
+}
+
+// looked waits until the desk has looked again, a few times.
+func (p *planner) looked() {
+	p.t.Helper()
+	looked := p.looks.Load()
+	eventually.Within(p.t, 30*time.Second, "the desk to look again", func() error {
+		if p.looks.Load() < looked+4 {
+			return errors.New("not yet")
+		}
+		return nil
+	})
+}
+
+// reviews waits until so many reviews of alignment were asked for, checks that no more
+// follow, and returns them, the oldest first.
+func (p *planner) reviews(count int) []*taskv1.Task {
+	p.t.Helper()
+	list := func() ([]*taskv1.Task, error) {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "upkeep-"}))
+		if err != nil {
+			return nil, err
+		}
+		slices.SortFunc(listed.Msg.Tasks, func(a, b *taskv1.Task) int { return strings.Compare(a.Id, b.Id) })
+		return listed.Msg.Tasks, nil
+	}
+	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("review %d", count), func() error {
+		found, err := list()
+		if err == nil && len(found) < count {
+			err = fmt.Errorf("there are %d; the log says %s", len(found), p.logs)
+		}
+		return err
+	})
+	p.looked()
+	found, err := list()
+	if err != nil || len(found) != count {
+		p.t.Fatalf("%d reviews were asked for, want %d: %v", len(found), count, err)
+	}
+	return found
+}
+
+// reviewed checks what a review was asked about.
+func reviewed(t *testing.T, task *taskv1.Task, base, head string) {
+	t.Helper()
+	asked := &upkeepv1.ReviewAlignmentRequest{}
+	if err := task.Input.UnmarshalTo(asked); err != nil {
+		t.Fatal(err)
+	}
+	if asked.Repository != githubtest.Name || asked.Base != base || asked.Head != head {
+		t.Errorf("asked about %v, want from %s to %s", asked, base, head)
+	}
+}
+
+func TestTheDeskAsksOnceADayWhetherTheDesignStillHolds(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	p.work(work.Implement(upkeep.ReviewAlignment, "fake", "1", func(context.Context, *work.Task, *upkeepv1.ReviewAlignmentRequest) (work.Result[*upkeepv1.Alignment], error) {
+		return work.Result[*upkeepv1.Alignment]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+	}))
+	root := p.hub.Base
+	p.land(19)
+	p.plans(root)
+	p.reviews(0)
+	first := p.land(1)[0]
+	p.later(time.Hour)
+	task := p.reviews(1)[0]
+	reviewed(t, task, root, first)
+	if !strings.HasPrefix(task.Id, "upkeep-") || task.CapMicrodollars != 3e6 || task.Origin.GetKind() != "denden" {
+		t.Errorf("asked for %v", task)
+	}
+
+	// Enough, but not twice in a day.
+	second := p.land(20)[19]
+	p.later(time.Hour)
+	p.reviews(1)
+	p.later(23 * time.Hour)
+	// The first one failed, and the next goes on from its head.
+	reviewed(t, p.reviews(2)[1], first, second)
+
+	// Too few since then, also a day later. A task is as old as the moved clock is ahead
+	// of its submission, so that day has passed for the second one already.
+	p.land(19)
+	p.later(25 * time.Hour)
+	p.reviews(2)
+	third := p.land(1)[0]
+	p.later(time.Hour)
+	reviewed(t, p.reviews(3)[2], second, third)
+}
+
+func TestAReviewCoversNoMoreThanAHundredCommits(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	first := p.land(130)
+	p.plans(p.hub.Base)
+	reviewed(t, p.reviews(1)[0], first[29], first[129])
+	// More than GitHub shows at once.
+	then := p.land(150)
+	p.later(25 * time.Hour)
+	reviewed(t, p.reviews(2)[1], then[49], then[149])
+}
+
+func TestNoReviewIsStartedWhereDendenMayStartNothing(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		daily   int
+		unknown bool
+	}{"nothing in a day": {0, false}, "built from no commit": {1, true}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := plan(t, test.daily)
+			p.land(30)
+			built := p.hub.Base
+			if test.unknown {
+				built = "unknown"
+			}
+			p.plans(built)
+			p.reviews(0)
+		})
+	}
+}
+
+func TestAReviewIsTriedAgainAfterNothingCouldBeRead(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	root := p.hub.Base
+	first := p.land(20)[19]
+	// Planning asks for main before the review does, so it takes some of these.
+	parts := &flaky{RoundTripper: p.history(), parts: []string{"/heads/main", "/heads/main", "/heads/main", "/commits/"}}
+	p.through = &http.Client{Transport: parts}
+	p.tasks.lost.Store("List upkeep-", true)
+	p.plans(first)
+	reviewed(t, p.reviews(1)[0], root, first)
+
+	second := p.land(20)[19]
+	parts.mu.Lock()
+	parts.parts = append(parts.parts, "/compare/")
+	parts.mu.Unlock()
+	p.later(25 * time.Hour)
+	reviewed(t, p.reviews(2)[1], first, second)
+	parts.mu.Lock()
+	defer parts.mu.Unlock()
+	if len(parts.parts) > 0 {
+		t.Errorf("GitHub was never asked for %s", parts.parts)
 	}
 }
 
@@ -491,7 +724,7 @@ func TestADeskThatCannotFindOutTriesAgain(t *testing.T) {
 	}
 	waits := p.hub.Aside()
 	p.chooses(func(string) *changev1.Developed { return opened(waits, false) }, "Ring")
-	parts := &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/heads/main", "state=open&", "/compare/"}}
+	parts := &flaky{RoundTripper: p.history(), parts: []string{"/heads/main", "state=open&", "/compare/"}}
 	p.through = &http.Client{Transport: parts}
 	p.plans(p.hub.Base)
 	p.changes(1)
@@ -594,7 +827,7 @@ func TestAChoiceKnowsWhatWasLandedByHand(t *testing.T) {
 		end.End, end.Reviewed, end.Landing = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}, nil, nil
 		return end
 	})
-	p.through = &http.Client{Transport: &gone{RoundTripper: http.DefaultTransport, commit: missing}}
+	p.through = &http.Client{Transport: &gone{RoundTripper: p.history(), commit: missing}}
 	p.plans(p.hub.Base)
 	p.chosen(1)
 	recent := p.choices()[0].Record.Recent
