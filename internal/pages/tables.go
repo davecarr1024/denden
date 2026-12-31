@@ -212,9 +212,19 @@ func (p pages) items(ctx context.Context, limit int32) (*knowledgev1.ListItemsRe
 	return response.Msg, nil
 }
 
+type knowledgePage struct {
+	*knowledgev1.ListItemsResponse
+	Learned learnedBoard
+}
+
 func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
 	items, err := p.items(ctx, tableRows)
-	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: items}, err
+	if err != nil {
+		return page{}, err
+	}
+	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: knowledgePage{
+		ListItemsResponse: items, Learned: p.learned(ctx),
+	}}, nil
 }
 
 type itemPage struct {
