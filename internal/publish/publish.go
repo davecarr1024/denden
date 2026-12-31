@@ -299,14 +299,16 @@ func (p Publisher) check(ctx context.Context, _ *work.Task, in *changev1.CheckCh
 	if !found || at != id {
 		return result, failure(taskv1.Reason_REASON_NOT_POSSIBLE, "the head %q is not published for its check", id)
 	}
-	verdict, err := p.verdict(ctx, id)
+	verdict, err := p.verdict(ctx, id, in.GetFailedRunUrl())
 	if err != nil {
 		return result, err
 	}
 	if verdict == nil {
 		return result, &work.Postponement{Delay: p.Wait, WaitingFor: "GitHub's check"}
 	}
-	checked := &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_FAILED, Log: verdict.Log, RunUrl: verdict.URL}
+	checked := &changev1.Checked{
+		Head: head, Result: changev1.Checked_RESULT_FAILED, Log: verdict.Log, RunUrl: verdict.URL, FailedBeforeUrl: verdict.FailedBefore,
+	}
 	if verdict.Passed {
 		checked.Result = changev1.Checked_RESULT_PASSED
 	}
@@ -327,7 +329,7 @@ func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChan
 		return result, failure(taskv1.Reason_REASON_INVALID_INPUT, "the verdict is not a pass of this patch's head")
 	}
 	// The input could say anything, so GitHub is asked.
-	verdict, err := p.verdict(ctx, made.id)
+	verdict, err := p.verdict(ctx, made.id, "")
 	if err != nil {
 		return result, err
 	}
@@ -346,7 +348,7 @@ func (p Publisher) open(ctx context.Context, t *work.Task, in *changev1.OpenChan
 			judged, err = p.judged(ctx, t, in)
 		}
 		if err == nil {
-			text := description(in.Patch, verdict.URL) + reviews(in, first, second) + judged
+			text := description(in.Patch, verdict) + reviews(in, first, second) + judged
 			pull, err = p.Hub.CreatePull(ctx, branch, mainBranch, title(in.Patch), text)
 		}
 	}
@@ -388,8 +390,8 @@ func (p Publisher) guarded(ctx context.Context) error {
 
 // verdict looks once at the check of a head. A check that GitHub never starts
 // ends the task.
-func (p Publisher) verdict(ctx context.Context, commit string) (*Verdict, error) {
-	verdict, err := Check(ctx, p.Hub, commit, p.Now())
+func (p Publisher) verdict(ctx context.Context, commit, failed string) (*Verdict, error) {
+	verdict, err := Check(ctx, p.Hub, commit, failed, p.Now())
 	if errors.Is(err, ErrNoRun) {
 		err = failure(taskv1.Reason_REASON_NOT_POSSIBLE, "%v of %s", err, commit)
 	}
@@ -418,9 +420,13 @@ func title(patch *changev1.Patch) string {
 	return line
 }
 
-func description(patch *changev1.Patch, run string) string {
-	return fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\n",
-		quiet(patch.Request.GetText()), quiet(patch.Explanation), run)
+func description(patch *changev1.Patch, verdict *Verdict) string {
+	text := fmt.Sprintf("Written and published by Denden.\n\n## Request\n\n%s\n\n## What the writer says\n\n%s\n\n## How it was checked\n\nGitHub's check passed for exactly this head: %s\n",
+		quiet(patch.Request.GetText()), quiet(patch.Explanation), verdict.URL)
+	if verdict.FailedBefore != "" {
+		text += fmt.Sprintf("\nThe check of this version failed once before it passed: %s\n", verdict.FailedBefore)
+	}
+	return text
 }
 
 // judged says what a model answered to whether this change may land, if one was asked. The
