@@ -61,6 +61,8 @@ type API struct {
 	Trouble func(context.Context) (trouble.Report, error)
 	// Updating says whether an update holds Den still, and since when.
 	Updating func(context.Context) (bool, time.Time, error)
+	// Stopping says whether Denden is stopped, and since when.
+	Stopping func(context.Context) (bool, time.Time, error)
 	// Needs reads what needs the owner. Without it, the bar of a narrow window
 	// says nothing of it.
 	Needs show.ReadNeeds
@@ -293,6 +295,7 @@ type overview struct {
 	Asks             []*node
 	Unfinished, Done []request
 	Plans            []show.PlanRow
+	Pace             *paceSection
 }
 
 func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
@@ -300,6 +303,7 @@ func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 	if err == nil {
 		p.count(ctx, &content.Stats)
 		content.Plans, err = p.plans(ctx)
+		content.Pace = p.once().pace(ctx, content.Unfinished)
 	}
 	made.Name, made.Content = "overview", content
 	return made, err

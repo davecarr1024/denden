@@ -39,7 +39,7 @@
 {{define "money"}}{{with .Money}}<p class="money">{{.}}</p>{{end}}{{end}}
 
 {{define "overview"}}
-<dl class="stats">
+{{template "pace" .Pace}}<dl class="stats">
 {{range .Stats.Rows}}<div><dt><a href="{{.Path}}">{{.Name}}</a></dt><dd>{{.Value}}</dd></div>
 {{end}}</dl>
 <section id="asks"><h1>Waits for you</h1>
