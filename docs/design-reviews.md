@@ -44,7 +44,7 @@ apart from it, a [judgment by a model](#judgment-of-the-principles). None is a c
 | Observability | Of what went wrong, how much Den noticed before a person or a session | Each fault with who noticed it first, and when |
 | Controllability | Of the interventions, how many were possible in Den, and how many took a terminal or a session | Each intervention, with the way that it took |
 | Graceful degradation | During releases, full plans and outages, for how much of the time pages could be read and other work went on | When each of these began and ended, and whether pages answered |
-| Scalability | How long work waited for a free worker, against how long it ran | Nothing: the history of each task holds it |
+| Scalability | How long work waited for a worker or a plan, against how long it ran | Nothing: the history of each task holds it |
 | Replication | How long the last real restore took, and how much would have been lost | Each drill, with its times |
 
 ### Judgment Of The Principles
