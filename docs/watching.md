@@ -822,7 +822,8 @@ This trial is by hand. On a real Android phone, in Chrome:
 3. Let a decision become ready.
 4. Check that the alert says *Decide:* and the title of the question, or *Fix:* for the card
    of a trouble case, or only *Den needs a decision* if the [title is not
-   sent](design.md#alerts), and that it has no answer buttons.
+   sent](design.md#alerts), and that it has no answer buttons. For a question that needs your
+   signed yes, the alert says *Review:* in place of *Decide:*.
 5. With private access still connected, tap the alert.
 6. Check that the page shows that decision's question, and that it is still unanswered.
 
