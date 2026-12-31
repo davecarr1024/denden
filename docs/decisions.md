@@ -59,6 +59,8 @@ UTC. How it works is in the document that it links to.
 | The documents are kept up to date with what I decide and suggest. | 2026-12-29 |
 | Knowledge is copied to a private repository, at intervals or when measurements call for it, as work of Denden's own. | 2026-12-29 |
 | Den may pause for a short time in an upgrade, best shown on the page, and without losing what somebody entered. | 2026-12-29 |
+| After Denden is bootstrapped comes running several projects well at once. They have priorities that I can change, and a low one does not starve unless resources are tight. [What is open](ideas.md#scheduling) | 2026-12-31 |
+| The next project is unlike software development, such as [one of these](ideas.md#projects-that-are-not-code), and comes before another software project. Nothing is built for it before Denden is bootstrapped. [Why](philosophy.md) | 2026-12-31 |
 | Workers are small, atomic, and interchangeable. The execution plane and the processor plane stay apart. | 2026-12-29 |
 | When a plan is used up, work falls back to another way instead of stopping. Definitions of tasks and the scheduler hold that logic, and never a worker. | 2026-12-29 |
 | Claude and Codex are interchangeable. The scheduler sees how much of each plan is left, and picks Codex as long as it has far more. | 2026-12-29 |
@@ -122,6 +124,7 @@ UTC. How it works is in the document that it links to.
 | Stop is no tab, but a control in the corner of every page that turns all of Denden off and on. Who may start it again [stays as it is](design.md#who-may-do-what). | 2026-12-31 |
 | Every page has three depths: a summary, details on demand, and below them the stored data as it is, for finding faults. | 2026-12-31 |
 | Knowledge shows what Denden has learned: where it works better than before, or can do more. | 2026-12-31 |
+| Denden and its pages are not meant to stay as they are. The tab Bootstrap belongs to a phase, and shows that. What follows it is open. | 2026-12-31 |
 | *For you* shows only what needs me now, and an entry goes as soon as I have answered it. | 2026-12-31 |
 | Den shows how the work itself is going: how fast the plans are used, how fast development moves, and what holds it up, such as too few writers. It starts small. Later it becomes the view from which a system that scales by itself is run. | 2026-12-31 |
 | Staying data driven is the most important principle: a tuning choice starts from what was measured, names the number that it should move, and is kept only if it did. | 2026-12-30 |
@@ -198,5 +201,5 @@ Suggested, and not decided:
 - **A person's review while a plan is used up,** as a fallback.
 - **Projects that are not code,** such as research, planning meals, or personal organization, with
   requests that take a photo, and more services that Denden acts on than GitHub. They come after
-  bootstrapping and after another software project. The
+  bootstrapping and before another software project. The
   [sketch](ideas.md#projects-that-are-not-code) says how they would fit.

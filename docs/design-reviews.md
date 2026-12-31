@@ -71,6 +71,31 @@ is an opinion and no measurement.
   point is that Den's own backups lie on that machine too, and only daily copies of its disk are elsewhere. Versions side by side would improve releases most,
   and a tried restore elsewhere would improve safety most. It rests on [how Den is run](hosting.md).
 
+### Questions Of Alignment
+
+**Proposed, and not in force:** nine questions from my review of the architecture on 31 December 2026, which
+ask whether Denden is still the general system that I set out to build. They stand beside the five
+principles and are no rules of the project. A finding names its evidence, and says whether something is
+only missing or breaks the idea.
+
+| What should hold | What a review asks |
+| --- | --- |
+| Everything is a task | Is there a new way of running things where an ordinary task would do? |
+| Processors are interchangeable | Can the implementation change while the obligation stays? |
+| The control plane is neutral | Does the scheduler know how work runs, and not what an application means? |
+| State has an owner | Does each fact that counts have exactly one owner? |
+| People hold the authority | Can an optimization or a delegation widen what somebody may do? |
+| Execution can be seen | Can I reconstruct why it did what it did? |
+| Resources are accounted for | Can I say what an accepted result used up? |
+| Applications are apart | Could another application use this machinery unchanged? |
+| Improvement is shown | Is it shown that an optimization helps, and weakens no guarantee? |
+
+*A first look by a session on 31 December 2026, at 4bd9d54, at the third question only:* the states of a task,
+the scheduler and the work package import no part of the application, and treat contracts, plans and origins as names
+that the program is started with. One application concept has got in: the list of effects that a contract can have
+names publishing and landing a change (`Effect` in `proto/denden/contract/v1/contract.proto`). The scheduler does
+not act on those two. A second application would show which general effects should take their place.
+
 ## 30 December 2026
 
 *Reviewed: `769c4d4` to `8c563e8`, about 70 landings. Codex read a part of #201 (`ask-8229121413`) and

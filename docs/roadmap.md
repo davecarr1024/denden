@@ -1124,7 +1124,7 @@ Separate ideas, none planned. One is promoted when its evidence appears.
 | Choosing implementations automatically | Results show where a cheaper one is good enough. |
 | Approximate reuse of views | The same work is repeated for differences that do not matter. |
 | Private text | A project needs it. Encrypted backups come first. |
-| [Projects that are not code](ideas.md#projects-that-are-not-code) | Denden is bootstrapped, another software project runs on it, and private data and roles are ready. |
+| [Projects that are not code](ideas.md#projects-that-are-not-code) | Denden is bootstrapped, and private data and roles are ready. This is the second application, before another software project. |
 
 **Growing to where Kubernetes is needed is a direction of mine,** low on the list and with no date. In this order,
 each step only if the one before it is measured to be too small: find out what limits the machine, take a
