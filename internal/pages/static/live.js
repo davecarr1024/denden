@@ -85,7 +85,8 @@ function replace(html, compared) {
   document.dispatchEvent(new Event("pagereplace"));
   // What the reader opened of a project document stays open. It is found by its
   // words, so that no other entry opens in its place when the document changes.
-  const read = () => [...main.querySelectorAll("#goal details, #outside details")];
+  // So does the fold of a case of trouble, which is known by its key.
+  const read = () => [...main.querySelectorAll('#goal details, #outside details, details[data-fold^="trouble "]')];
   // A principle and a folded part are known by name, as what they say changes.
   const known = (part) => part.dataset.principle || part.dataset.fold || part.textContent;
   const opened = new Set(read().filter((part) => part.open).map(known));

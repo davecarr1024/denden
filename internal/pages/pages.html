@@ -102,5 +102,7 @@
 <p class="why">{{if or .Unread (and .Stale (not .Others))}}How many other cases Denden handles itself is not known.{{else}}{{with len .Others}}Denden handles {{.}} other {{if eq . 1}}case{{else}}cases{{end}} itself{{else}}Denden handles no other case itself{{end}}{{if .Stale}}, as far as it last saw{{end}}.{{end}} <a href="/trouble">Trouble</a></p></section>{{end}}
 
 {{define "trouble-case"}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}{{with .Do}}<br>{{text .}}{{end}}</p>
-{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
+{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else if not .Reader}}{{if .NeedsOwner}}{{template "trouble-ask" .}}{{else}}{{/* The live script keeps it open by data-fold. */}}<details data-fold="trouble {{.Key}}"><summary>Decide this yourself</summary><p class="why">Denden prepares a question with choices, and you answer it on For you.</p>{{template "trouble-ask" .}}</details>{{end}}{{end}}
 {{end}}
+
+{{define "trouble-ask"}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
