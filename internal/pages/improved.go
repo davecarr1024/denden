@@ -32,6 +32,15 @@ type improvements struct {
 	Undated []improvement
 }
 
+// Count is how many changes are listed.
+func (i improvements) Count() int {
+	n := len(i.Undated)
+	for _, day := range i.Days {
+		n += len(day.Changes)
+	}
+	return n
+}
+
 // improvedBy uses only what was already read for the list of changes.
 func improvedBy(rows []changeRow) improvements {
 	var found []*improvement

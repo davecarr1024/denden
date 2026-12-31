@@ -26,6 +26,10 @@ const askedRunes = 100
 // takes reading its history and its whole tree, at every reading of the page.
 const measuredRows = 10
 
+// latestRows is how many requests the list of changes shows before the rest,
+// which is folded.
+const latestRows = 15
+
 // rowsWait is how long reading about the requests of the table may hold up the
 // page. They share it, so a scheduler that hangs is waited for once.
 const rowsWait = 2 * time.Second
@@ -82,6 +86,17 @@ type changeTable struct {
 	Weekly   weeklyPace
 	Rows     []changeRow
 	More     bool
+}
+
+// Latest is the rows that the list shows at once, those that changed last.
+func (c changeTable) Latest() []changeRow { return c.Rows[:min(len(c.Rows), latestRows)] }
+
+// Older is the rows that the list folds away.
+func (c changeTable) Older() []changeRow { return c.Rows[len(c.Latest()):] }
+
+// Came says whether anything came of a request yet.
+func (c changeRow) Came() bool {
+	return c.Landed != "" || c.Pull != nil || c.RepairFailed != "" || c.Stopped != "" || c.Explanation != ""
 }
 
 // changes lists the requests for a change that are among the requests that
