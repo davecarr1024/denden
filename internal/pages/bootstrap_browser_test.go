@@ -19,8 +19,8 @@ import (
 )
 
 // keyInItsPlace is JavaScript for whether the key of the picture stands between the
-// last row and the strict count, and lies on no text. The bar at the top of the window
-// is left out, which lies over whatever is scrolled below it.
+// last row and the strict count, and lies on no text. The bar at the top of the window,
+// and the control in its corner, are left out, which lie over whatever is scrolled below them.
 const keyInItsPlace = `(() => {
 	const key = document.querySelector(".bars-key").getBoundingClientRect();
 	const row = [...document.querySelectorAll("#helped .row")].at(-1).getBoundingClientRect();
@@ -28,7 +28,7 @@ const keyInItsPlace = `(() => {
 	const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
 	for (let node; (node = texts.nextNode());) {
 		const at = node.parentElement;
-		if (!node.data.trim() || at.closest(".bars-key, header, script") || !at.checkVisibility()) continue;
+		if (!node.data.trim() || at.closest(".bars-key, header, #den, script") || !at.checkVisibility()) continue;
 		const range = document.createRange();
 		range.selectNodeContents(node);
 		if ([...range.getClientRects()].some((r) => r.left < key.right && r.right > key.left &&
