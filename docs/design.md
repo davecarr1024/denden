@@ -1783,7 +1783,7 @@ The contract of the whole choice promises the same as those of the two answers, 
 quote, because a choice does not have the document. So the publisher looks up the quote at the
 commit that is on `main` when it starts the change, and then starts the request as one [like any other](#developing-a-change), with a cap of
 10 dollars. A choice has a cap of 3 dollars, and the proposal that may come once a day has one of 5. So with
-three changes a day all of it counts at most 47 dollars. An approval of anything is not part of it. Either provider can pick and word, and
+three changes a day, and the [review of the design](#asking-whether-the-design-still-holds) of 3 dollars, all of it counts at most 50 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
 of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
@@ -1809,8 +1809,21 @@ does not use it yet.
 <a name="asking-whether-the-design-still-holds"></a>
 ### Asking Whether The Design Still Holds
 
-A task can ask the [questions of alignment](design-reviews.md) about what landed. **Nothing starts it
-yet:** neither the publisher nor a command or a page asks for it, and nothing acts on its answer.
+A task can ask the [questions of alignment](design-reviews.md) about what landed. The publisher asks
+once a day, and no command or page does. **Nothing acts on its answer yet:** a person or a session
+reads it in Den and with `/denden task`.
+
+- **When.** Only where Denden [may start work of its own accord](#choosing-what-comes-next). At most
+  once in 24 hours, whatever became of the last one, and only if at least 20 commits are on `main`
+  since its head. It neither waits for changes that go on nor holds them up, and it does not count
+  towards the changes of a day.
+- **What.** The head is `main` as it is then, and the base is the head of the last review, also of one
+  that failed, so that a range that cannot be judged is not tried for ever. If more than 100 commits
+  landed since, the base is the commit that stands 100 before the end of the range, and the log says
+  how many were left out. Where branches were merged, the range from that commit can hold more than
+  100. The first review begins 40 first parents back from `main`.
+- **How.** It is named after its hour, such as `upkeep-2026123020`, so two desks start one. Its origin
+  is Denden, and its cap is 3 dollars, counted on the plan.
 
 `ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`. Whoever
 asks sees to that, and nothing checks that they are on `main`. It composes two tasks:

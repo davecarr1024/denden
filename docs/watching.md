@@ -409,8 +409,9 @@ A try that only looks whether something is over is no work, also while it runs. 
 check, assess or land a change that follows one that only looked leaves the request waiting for
 its first minute.
 
-Reading the documents into Knowledge and recording who helped are Denden's own upkeep, every few
-minutes. They count as no request here.
+Reading the documents into Knowledge and recording who helped, every few minutes, and [asking
+whether the design still holds](design.md#asking-whether-the-design-still-holds), once a day, are
+Denden's own upkeep. They count as no request here.
 
 **Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, added up over all
 requests, so that requests that wait at the same time each count, and the sum can come near the
