@@ -37,7 +37,7 @@ var principles = []principleLine{
 		Counted: "Of the interventions, how many could be done in Den, and how many needed a terminal or a session. It takes a record of each intervention, with the way that it took."},
 	{Name: "Graceful degradation", Means: "How well work goes on in trouble.",
 		Counted: "For how much of the time during releases, full plans and outages the pages could be read and other work went on. It takes a record of when each began and ended, and of whether pages answered."},
-	{Name: "Scalability", Means: "How long work waited for a free worker, against how long it ran.",
+	{Name: "Scalability", Means: "How long work waited for a worker or a plan, against how long it ran.",
 		Counted: "Over each attempt that drew on a plan and began in the last 7 days, the medians of the time since its task last became ready and of the time that it ran. One that still runs counts with the time until this reading. A wait for a plan or a budget after the task became ready counts too. An attempt that went on after a pause or a retry is left out, since the record does not say when the pause ended. Only the requests that this page reads are counted."},
 	{Name: "Replication", Means: "What a restore takes and loses.",
 		Counted: "How long the last real drill of a restore took, and how much would have been lost. It takes a record of each drill, with its times."},
@@ -64,7 +64,8 @@ type scaleCount struct {
 	Attempts int
 	// Waited and Ran are the medians, or empty with too few attempts.
 	Waited, Ran string
-	// Paused is how many attempts were left out, as they went on after a pause.
+	// Paused is how many attempts were left out, as they went on after a pause
+	// or a retry.
 	Paused int
 	// Part says that not all requests of the days were read.
 	Part bool

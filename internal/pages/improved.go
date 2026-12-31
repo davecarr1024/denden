@@ -30,6 +30,8 @@ type improvedDay struct {
 type improvements struct {
 	Days    []improvedDay
 	Undated []improvement
+	// Older says that there are more requests than the page read.
+	Older bool
 }
 
 // Count is how many changes are listed.

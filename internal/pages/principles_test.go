@@ -120,8 +120,8 @@ func TestHowLongWorkWaitedForAWorker(t *testing.T) {
 	part := principlesPage(t, f, judgmentsText)
 	shows(t, part,
 		"None is a condition for it.",
-		"<strong>Scalability</strong>: waited 2m0s, ran 3m0s (medians of 5 attempts). How long work waited",
-		"<p>Left out as they went on after a pause: 1.</p>",
+		"<strong>Scalability</strong>: waited 2m0s, ran 3m0s (medians of 5 attempts). How long work waited for a worker or a plan,",
+		"<p>Left out as they went on after a pause or a retry: 1.</p>",
 	)
 	if strings.Contains(part, "from a part") {
 		t.Errorf("all of the days was read:\n%s", part)
