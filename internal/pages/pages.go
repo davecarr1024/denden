@@ -71,9 +71,12 @@ type API struct {
 
 // Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
 // for each task, item, and view. The command is how people call this program. The
-// instance names the running copy.
+// instance names the running copy. Without a log, the pages use the default one.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}}}
+	if log == nil {
+		log = slog.Default()
+	}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}}, taught: &lessonCache{first: map[string]time.Time{}, read: map[string]*changev1.Lesson{}, ended: map[lessonKey]lessonRequest{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -122,6 +125,7 @@ type pages struct {
 	help      *helpCache
 	ends      *lostCache
 	learning  *learnedCache
+	taught    *lessonCache
 }
 
 // page is what a template shows.

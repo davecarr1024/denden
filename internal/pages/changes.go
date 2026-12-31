@@ -37,8 +37,8 @@ const rowsWait = time.Second
 // changesWait is how long all parts of the page, and of Bootstrap, together may
 // take, as an open page calls its facts old after 5 seconds. The rows, and on
 // Bootstrap the plans, the record of who helped, the project documents, what
-// happens now, what holds work back and what cost time, each have a second at
-// most.
+// happens now, what holds work back, what cost time and the lessons, each have
+// a second at most.
 const changesWait = 4 * time.Second
 
 var stoppedWords = map[changev1.Developed_Stopped]string{
@@ -104,6 +104,7 @@ type bootstrapPage struct {
 	Now        nowPart
 	Goals      goalReading
 	Next       titledReading
+	Lessons    *lessonPart
 }
 
 // Latest is the rows that the list shows at once, those that changed last.
@@ -161,6 +162,8 @@ func (p pages) bootstrap(ctx context.Context, _ *http.Request) (page, error) {
 	if content.Pace != nil {
 		content.Pace.Lost = read.lost(ctx, content.Help.Problem == "" && !content.Help.Partial)
 	}
+	// Also after the principles, for the same reason.
+	content.Lessons = read.lessons(ctx)
 	return page{Title: "Bootstrap", ReadAt: listed.ReadAt, Name: "bootstrap", Content: content}, nil
 }
 
