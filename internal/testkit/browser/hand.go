@@ -50,6 +50,7 @@ func (b *Tab) Middle(selector string) Point {
 func (b *Tab) Phone(width, height int64) {
 	b.t.Helper()
 	run(b, chromedp.EmulateViewport(width, height, chromedp.EmulateMobile, chromedp.EmulateTouch))
+	b.laidOut()
 }
 
 func (b *Tab) mouse(kind input.DispatchMouseEventType, at Point, set func(*input.DispatchMouseEventParams)) {
