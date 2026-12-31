@@ -85,6 +85,13 @@ func (s *Service) Held(ctx context.Context, root string) (bool, error) {
 // held stays as it is. Otherwise, after any later hold, it fails with ErrHoldMoved and
 // changes nothing, so that a call which is sent again does not hold anew.
 func (s *Service) Hold(ctx context.Context, root string, seen int64, by string) error {
+	_, err := s.HoldAnew(ctx, root, seen, by)
+	return err
+}
+
+// HoldAnew is Hold, and also reports whether this call placed a hold.
+func (s *Service) HoldAnew(ctx context.Context, root string, seen int64, by string) (bool, error) {
+	placed := false
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// The lock that claims of the request take, so that each sees the hold or is done.
 		if err := lock(ctx, tx, root); err != nil {
@@ -106,12 +113,13 @@ func (s *Service) Hold(ctx context.Context, root string, seen int64, by string) 
 			return ErrHoldMoved
 		}
 		_, err = tx.Exec(ctx, "INSERT INTO request_holds (root, by_whom, at) VALUES ($1, $2, clock_timestamp())", root, by)
+		placed = err == nil
 		return err
 	})
 	if err != nil {
-		return fmt.Errorf("hold the request: %w", err)
+		return false, fmt.Errorf("hold the request: %w", err)
 	}
-	return nil
+	return placed, nil
 }
 
 // GoOn lifts the hold with this number, and records who did that. If that hold of the

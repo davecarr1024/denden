@@ -42,6 +42,13 @@ let scene; // What is drawn, to place it anew in another room.
 // The tasks at the last drawing, shown or not, to tell what has changed since then.
 let previous = new Map();
 let selected;
+// What the inspector does with a request: the task at which a second tap to stop
+// it is asked for, what was last said of a send and at which task, whether a send
+// is on its way, and how the inspector is written anew.
+let confirming;
+let said;
+let acting = false;
+let rewrite = () => {};
 let expired = false; // Whether what was selected left the map.
 let focused; // What on the map had the keyboard before the page was replaced.
 let opened = false; // Whether the map has been shown.
@@ -1595,7 +1602,7 @@ function draw(live) {
   const canvas = world.querySelector(".canvas");
   if (!canvas) {
     expired ||= selected !== undefined;
-    selected = undefined;
+    selected = confirming = said = undefined;
     previous = facts;
     arranged = scene = undefined;
     view = whole;
@@ -1796,9 +1803,12 @@ function draw(live) {
       return;
     }
     const focus = shown.indexOf(document.activeElement);
+    const button = inspect.contains(document.activeElement) && document.activeElement.matches(".steer button")
+      ? document.activeElement.value : undefined;
     inspect.written = into.innerHTML;
     inspect.replaceChildren(...into.childNodes);
     made[focus]?.focus({preventScroll: true});
+    if (button) inspect.querySelector(`.steer button[value="${button}"]`)?.focus({preventScroll: true});
     localize();
   }
   function write(into) {
@@ -1812,6 +1822,18 @@ function draw(live) {
       point.node.classList.toggle("chosen", current);
       point.node.classList.toggle("held", held.has(point.task));
       if (current) into.append(point.node.querySelector("template").content.cloneNode(true));
+    }
+    // Selecting something else drops what was asked for and said.
+    if (confirming !== selected) confirming = undefined;
+    if (said?.task !== selected) said = undefined;
+    const form = into.querySelector("form.steer");
+    if (form && confirming !== undefined) form.querySelector('[value="cancel"]').hidden = false;
+    if (said) {
+      const words = paragraph(said.text);
+      words.className = "said";
+      // A request that ended meanwhile has no form left.
+      if (form) form.after(words);
+      else into.prepend(words);
     }
     // A line of the story whose task is on the map selects it there.
     for (const a of into.querySelectorAll("a[data-go]")) {
@@ -1951,6 +1973,7 @@ function draw(live) {
   }
   for (const {task, node} of things.values()) pressable(node.querySelector("a"), task);
   previous = facts;
+  rewrite = render;
   // The request that was gone to has ended, or is gone.
   const seen = regions.find(region => region.root === view.root);
   const from = view.root !== undefined && (!seen || (seen.ended && !view.ended)) ? transformed(view) : undefined;
@@ -1988,6 +2011,47 @@ function draw(live) {
   if (!opened && selected !== undefined) show(anchor(selected));
   opened = true;
 }
+
+// The first tap on "Stop this request" only shows the button that does it. That
+// one stands elsewhere, so that a double tap does not reach it.
+document.addEventListener("click", event => {
+  if (!event.target.closest?.("#inspect [data-stop]")) return;
+  confirming = selected;
+  rewrite();
+  document.querySelector('#inspect .steer [value="cancel"]')?.scrollIntoView({block: "nearest"});
+});
+// What is done with a request is sent from here, so that a lost answer is said in
+// the panel. Only a person sends it again. What is recorded is then read anew.
+document.addEventListener("submit", async event => {
+  const form = event.target;
+  if (!form.matches("#inspect form.steer")) return;
+  event.preventDefault();
+  if (acting) return;
+  const body = new URLSearchParams(new FormData(form, event.submitter));
+  const task = selected;
+  const say = text => {
+    if (selected !== task) return;
+    said = text ? {task, text} : undefined;
+    rewrite();
+  };
+  acting = true;
+  confirming = undefined;
+  say("Sending…");
+  let text = "Den did not confirm this, so the act may not have been taken. Trying again is safe. " +
+    "This panel shows what is recorded once Den is read again.";
+  try {
+    const answer = await fetch(form.getAttribute("action"), {
+      method: "POST", mode: "same-origin", body, signal: AbortSignal.timeout(15000),
+    });
+    if (answer.ok) text = "";
+    else if (answer.status < 500) text = "Den did not take this. " + await answer.text();
+  } catch {
+    // A timeout and a lost reply are both uncertain.
+  }
+  acting = false;
+  say(text);
+  refresh();
+});
 
 draw(false);
 document.addEventListener("pagereplace", () => {
