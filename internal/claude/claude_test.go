@@ -147,6 +147,30 @@ for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{}}'`
 	}
 }
 
+func TestOnlyAnEditKeepsACache(t *testing.T) {
+	// The worker's own values do not reach the program.
+	t.Setenv("DISABLE_PROMPT_CACHING", "worker")
+	t.Setenv("CLAUDE_CODE_PROMPT_CACHE_TTL", "worker")
+	cli, out := program(t, `cat >/dev/null; env >$OUT/env; echo '{"structured_output":{}}'`)
+	check := func(kind, want, unwanted string) {
+		t.Helper()
+		env := read(t, out, "env")
+		if !strings.Contains("\n"+env, "\n"+want+"\n") || strings.Contains(env, unwanted) {
+			t.Errorf("environment of %s = %s, want %s and no %s", kind, env, want, unwanted)
+		}
+	}
+
+	if _, err := cli.Ask(t.Context(), "?", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	check("a question", "DISABLE_PROMPT_CACHING=1", "CLAUDE_CODE_PROMPT_CACHE_TTL")
+
+	if _, err := cli.Edit(t.Context(), "?", "{}", in(t.TempDir())); err != nil {
+		t.Fatal(err)
+	}
+	check("an edit", "CLAUDE_CODE_PROMPT_CACHE_TTL=5m", "DISABLE_PROMPT_CACHING")
+}
+
 func TestWhatWentWrongDecidesWhatTheTaskDoes(t *testing.T) {
 	t.Parallel()
 	limited, _ := program(t, `cat >/dev/null; echo '{"is_error":true,"total_cost_usd":0,"subtype":"success","result":"You have hit your session limit"}'; exit 1`)
