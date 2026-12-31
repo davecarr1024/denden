@@ -93,6 +93,16 @@ name a task, as in `/world?id=…`.
   promises nothing about who can read other replies. Other decisions and signed approvals do not
   show it. When the task that asks an open question cannot be read, the page still shows the
   question and its form, with these careful words, whoever asked.
+- **Acting on one request.** The inspector of a task of an unfinished request has, for whoever
+  [may act](design.md#who-may-do-what), *Hold*, or *Go on* if it is held, and *Stop this
+  request*. They are about that request alone, unlike *Stop* in the corner, which stops all of
+  Den. *Stop this request* does nothing until a second button is tapped, which says that it ends
+  the request for good, that the work of a running step is lost, and that what already happened
+  outside Den is not undone. New readings keep that button, and selecting something else or
+  closing the inspector drops it. It cancels as `denden cancel` does, and the task records that
+  a person stopped it from the page. If Den does not confirm a send, the inspector says that the act may
+  not have been taken and that trying again is safe, and then shows what is recorded. Each act
+  is listed on *Who did what*. None changes a cap, review, check or approval, or lands anything.
 - **A [held request](design.md#holding-a-request)** says *Held* in words on its cluster of the
   world, also where there is no room for its name, and *Held, one step still finishing* while a
   step of it runs. It stays on the map as long as it is held and unfinished. The inspector of its
@@ -177,6 +187,14 @@ name a task, as in `/world?id=…`.
   if that request asked for a proposal or for a change.
   For the first task of a request, it first tells of the whole request: the sentence and the
   lines of [How It Went](#how-it-went).
+  For any other step that succeeded, it says under the name **what came of it**, from the value
+  that the step returned: a written or repaired change by its title, its first sentences of
+  reasons, its files and lines; a review by how many findings it has and the first three, each
+  with its weight, file and first sentence; GitHub's check by its verdict and the first failure;
+  an assessment, a choice, an answer or a landing with its reason in one sentence. Of any other
+  value it says only that there is a result. One line below says what the step was given: the
+  finding, request, commit or question in its first words, of several findings how many and the
+  first, and up to three documents, linked if they are Knowledge items. A first sentence that is very long is cut at a word.
   *Nothing running* is said only by a fresh and complete reading with no request that goes
   on or ended within 60 seconds. Until the script has judged the reading the page says that
   it is loading, and old facts say that they are old. Only the ten requests that ended last
@@ -316,9 +334,14 @@ name a task, as in `/world?id=…`.
     list is a table.
 - **Who works on what.** *Execution* begins with a line for each step that runs: the worker,
   the step, the request, and for how long. A tap opens that attempt, with links to its task and
-  to World. It counts the other workers seen in the same reading, some of which may have been
-  replaced, and says how the attempts of the last 24 hours ended, or of less if the reading
-  does not reach back a day. If older requests were left out of the reading, these numbers are
+  to World. Steps of one request that the same words describe are one line, which says how many
+  they are and for how long the longest runs. Opened, it lists each with its worker, its time and
+  the same details and links. From the name of its task it also says how deep a step is below
+  the request, and in which repair round. It counts the other workers seen in the same reading
+  whose latest attempt was made by the version of Denden that made the latest attempts, by the
+  commit that an attempt records, and calls them workers of the latest version. Some of them may
+  have been replaced. If no commit is recorded, it gives no number. It also says how the attempts of the last 24 hours ended, or of less if the
+  reading does not reach back a day. If older requests were left out of the reading, these numbers are
   given as "at least", and it does not say that nobody was at work, or that the other workers
   did nothing. A handed-off attempt counts as a result, and a broken one as tried again
   unless its task ended with it. A worker whose latest three attempts all failed is named, if
@@ -449,8 +472,9 @@ over, so it can be that much behind, also in the questions that wait. Nothing is
 who may only read, or shown to them from what was kept.
 
 **How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
-as *A change took 1 h 5 min from its request to main, the middle of 14. 50 min of it until its
-request ended, 15 min until it was on main.* The middle is the median.
+as *A change took 1 h 5 min from its request to main, the middle of 14. The middle until a
+request ended is 50 min, and from then until main 15 min. Middles need not add up.* The middle is
+the median.
 
 - **Which changes.** Requests for a change that the [record of who helped](#who-helped) names
   for a landing in the last 24 hours. The record holds only this project. A request whose name

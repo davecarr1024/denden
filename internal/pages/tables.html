@@ -73,17 +73,21 @@
 
 {{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{with .Failed}}<br>{{.}}{{end}}{{text .Explanation}}{{end}}
 
+{{define "heldstep"}}<p>{{text .Task.Name}}: attempt {{.Number}}, by {{text .Implementation}} {{text .ImplementationVersion}}. Models: {{text (models .Attempt)}}. Began {{template "time" .StartedAt}}.</p>
+<p><a href="{{link .Task.Id}}">The task</a> · <a href="/world?id={{.Task.Id}}">Its place on World</a></p>
+{{end}}
+
 {{/* The live script keeps what is opened open in #outside, by data-fold, and the
 first fold in #input and in #timeline. */}}{{define "execution"}}
 <section id="outside">
 <h1>Now</h1>
-{{with .Summary}}{{range .Busy}}<details data-fold="{{.Key}}"><summary>{{text .Worker}}: {{text .Task.Name}} for “{{text .Title}}”, {{.For}} so far</summary>
-<p>{{text .Task.Name}}: attempt {{.Number}}, by {{text .Implementation}} {{text .ImplementationVersion}}. Models: {{text (models .Attempt)}}. Began {{template "time" .StartedAt}}.</p>
-<p><a href="{{link .Task.Id}}">The task</a> · <a href="/world?id={{.Task.Id}}">Its place on World</a></p>
-</details>
+{{with .Summary}}{{range .Busy}}<details data-fold="{{.Key}}">{{if eq (len .Steps) 1}}{{$title := .Title}}{{range .Steps}}<summary>{{text .Worker}}: {{text .Task.Name}} for “{{text $title}}”, {{.For}} so far</summary>
+{{template "heldstep" .}}{{end}}{{else}}<summary>{{text (index .Steps 0).Task.Name}} for “{{text .Title}}”: {{len .Steps}} such steps, the longest {{.For}} so far</summary>
+{{range .Steps}}<p>{{text .Worker}}, {{.For}} so far{{with .Where}}, {{.}}{{end}}</p>
+{{template "heldstep" .}}{{end}}{{end}}</details>
 {{else}}<p>{{if $.More}}No step was seen running in this reading, which was cut short.{{else}}Nobody was at work when this was read.{{end}}</p>
 {{end}}{{if and .Reader $.Runs}}<p class="why">Who made each attempt is not shown to you, so workers are not counted.</p>
-{{else if .Idle}}<p>{{if $.More}}At least {{end}}{{.Idle}} {{if .Busy}}other {{end}}{{if eq .Idle 1}}worker was{{else}}workers were{{end}} seen in this reading{{if not $.More}}, and did nothing then{{end}}. {{if eq .Idle 1}}It{{else}}Some{{end}} may have been replaced.</p>
+{{else if .Idle}}<p>{{if $.More}}At least {{end}}{{.Idle}} {{if .Busy}}other {{end}}{{if eq .Idle 1}}worker{{else}}workers{{end}} of the latest version {{if eq .Idle 1}}was{{else}}were{{end}} seen in this reading{{if not $.More}}, and did nothing then{{end}}. {{if eq .Idle 1}}It{{else}}Some{{end}} may have been replaced.</p>
 {{end}}<h2>Lately</h2>
 <p>{{with .Since}}Since {{template "time" .}}, which is as far as this reading reaches and not a whole day{{else}}In the last 24 hours{{end}}: {{if $.More}}at least {{end}}{{.Ended}} attempt{{if ne .Ended 1}}s{{end}} ended. {{if $.More}}At least {{end}}{{.Gave}} gave a result, {{if $.More}}at least {{end}}{{.Again}} {{if eq .Again 1}}was{{else}}were{{end}} put off or tried again, and {{if $.More}}at least {{end}}{{.Failed}} failed.{{with .Cancelled}} {{if $.More}}At least {{end}}{{.}} {{if eq . 1}}was{{else}}were{{end}} cancelled.{{end}}</p>
 {{range .Failing}}<p>The latest three attempts of {{text .Name}} all failed. The last: {{text .Why}}</p>

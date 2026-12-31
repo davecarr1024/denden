@@ -321,7 +321,10 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
 	noticing.Held, noticing.LetGoOn = tasks.Held, tasks.LetGoOn
-	shown.Holdings = tasks.Holdings
+	shown.Holdings, shown.Holding = tasks.Holdings, tasks.Holding
+	// The handler records its own acts, each only if it changed something.
+	server.Handle("POST "+stop.RequestPath, authority.People(unlessUpdating(tasks.Updating,
+		stop.RequestHandler(tasks, acts.Record, log)), "", func(context.Context, authority.Act) {}))
 	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
 	shown.Stopping = func(ctx context.Context) (bool, time.Time, error) {
 		now, err := tasks.Stopping(ctx)

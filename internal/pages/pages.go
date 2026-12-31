@@ -34,6 +34,7 @@ import (
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/propose"
+	"github.com/davecarr1024/denden/internal/scheduler"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/trouble"
@@ -70,6 +71,9 @@ type API struct {
 	Needs show.ReadNeeds
 	// Holdings says which requests are and were held. Without it, none is.
 	Holdings ReadHoldings
+	// Holding reads the latest hold of a request. Without it, the panel of the map
+	// offers nothing to do with a request.
+	Holding func(ctx context.Context, root string) (scheduler.Holding, error)
 }
 
 // Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
@@ -247,6 +251,10 @@ type node struct {
 	Went *went
 	// Hold says that its request is held. Only the map asks for it.
 	Hold *heldMark
+	// Steer is what its panel offers to do with its request. Only the map asks for it.
+	Steer *steer
+	// Told is what came of any other task on the map that ended well.
+	Told *stepTold
 }
 
 // ForYou is where For you shows what a task asks: the decision by itself, or its
@@ -466,6 +474,9 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		region.keepLive()
 		region.findKnown()
 		region.markHeld(ctx, holds[region.ID])
+		if err := p.offerSteering(ctx, region); err != nil {
+			return page{}, err
+		}
 		content.add(region.counts)
 		content.Live = content.Live || region.Live
 		if region.Live && slices.ContainsFunc(region.All, func(n *node) bool { return n.Sign.Look == "failed" }) {
@@ -496,6 +507,11 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		if region.Live {
 			region.Root.Went = howItWent(region, nil)
 			region.Root.Went.Result += p.later(ctx, region)
+			for _, n := range region.All {
+				if n.Visible && n != region.Root {
+					n.Told = tellStep(n)
+				}
+			}
 		}
 	}
 	// Only so many ended requests are read. If the list is full, there may be
