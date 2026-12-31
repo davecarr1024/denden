@@ -99,7 +99,11 @@ const (
 	// maxShortAnswer caps a Claude draft, judgment, search for simplifications or search
 	// for defects under the invariant, in
 	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
-	maxShortAnswer     = 1_000_000
+	maxShortAnswer = 1_000_000
+	// maxPlanning is the same for choosing what comes next. The documents of the plan
+	// alone cost Claude's stronger model 0.60 dollars, and half of this is what an answer
+	// is given.
+	maxPlanning        = 2_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
 	requestTimeout = 10 * time.Second
@@ -439,6 +443,9 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// A judgment, also of what comes next, may need a stronger model than the writing, and is asked for seldom.
 		judges := drafts
 		judges.Model = cfg.JudgeModel
+		picks, words := judges, drafts
+		picks.Budget = min(model.Budget, maxPlanning)
+		words.Budget = picks.Budget
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
@@ -449,7 +456,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			// One answer too, so that it fits the same cap.
 			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
 			judge.ExplainedBy(judges, cfg.ClaudeQuota),
-			planning.Pick(judges, cfg.ClaudeQuota), planning.Word(drafts, cfg.ClaudeQuota))...)
+			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {

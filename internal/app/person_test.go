@@ -134,8 +134,8 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 		"ExplainChange by claude-code/judge for 1000000",
 		"FindSimplifications by claude-code/haiku for 1000000",
 		"FixChange by claude-code/haiku for 4000000", "JudgeChange by claude-code/judge for 1000000",
-		"PickNext by claude-code/judge for 1000000",
-		"SecondOpinion by claude-code/haiku for 4000000", "WordChange by claude-code/haiku for 1000000", "WriteChange by claude-code/haiku for 4000000",
+		"PickNext by claude-code/judge for 2000000",
+		"SecondOpinion by claude-code/haiku for 4000000", "WordChange by claude-code/haiku for 2000000", "WriteChange by claude-code/haiku for 4000000",
 	}; !slices.Equal(got, want) {
 		t.Errorf("the worker offers %q, want %q", got, want)
 	}
