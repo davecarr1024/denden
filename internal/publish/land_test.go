@@ -545,7 +545,7 @@ func TestLandingFailsIfItCannotLook(t *testing.T) {
 			o, in := opened(t, test.setting, "echo b >> docs/a.md")
 			client := o.hub.Client()
 			test.broken.under = http.DefaultTransport
-			client.HTTP = &http.Client{Transport: test.broken}
+			client.HTTP = &http.Client{Transport: denying(test.broken)}
 			tasks := taskv1connect.TaskServiceClient(o.Tasks)
 			switch name {
 			case "the tasks":
