@@ -853,7 +853,11 @@ func (h *home) failOnTheCopy(old string) {
 		run(h.t, h.source, nil, "git", "reset", "--quiet", "--hard", old)
 		addMigration(h.t, h.source, test.migration)
 
-		h.refused(test.why, "up", commit(h.t, h.source))
+		out := h.refused(test.why, "up", commit(h.t, h.source))
+		// Unfinished work is seen before anything is touched.
+		if test.stuck != "" && (!strings.Contains(out, "waits for it") || strings.Contains(out, "backed up")) {
+			h.t.Errorf("unfinished work did not hold the upgrade up at once:\n%s", out)
+		}
 
 		h.expectVersion(old)
 		if got := strings.TrimSpace(h.sql("SELECT count(*) > 0, to_regclass('more') IS NULL FROM transitions")); got != "t|t" {

@@ -13,6 +13,8 @@
 #   deployed       the commit that the last successful deployment brought
 #   attempted      written when a deployment starts, to space them out
 #   said           what den.sh said during the last one
+#   waiting        the commit that waits for Den's unfinished work, and its
+#                  deployment's number
 #   failed         the commit that the last deployment failed to bring, and "final"
 #                  if it must not be tried again
 #   github-token   if present, deployments are reported on GitHub with it
@@ -194,7 +196,7 @@ tried() {
 # deploy brings Den to main. den.sh tries a new version on a copy first, and keeps
 # the old one if that fails.
 deploy() {
-  local commit running previous out number status=0 reason said times
+  local commit running previous out number status=0 reason said times waits=""
   # A run of den.sh that was cut off may have left Den taking no writes. While
   # one is at work, this does nothing.
   if ! said="$(scripts/den.sh thaw 2>&1)" && [[ $said != *"another den.sh is at work"* ]]; then
@@ -210,12 +212,24 @@ deploy() {
   [ -z "$(find "$dir" -maxdepth 1 -name attempted -mmin "-$pause")" ] || return 0
   checked "$commit" || { echo "host: ${commit:0:12} has not passed presubmit, so it waits"; return 0; }
   git merge --quiet --ff-only "$commit"
-  number="$(announce "$commit")"
-  report "$number" in_progress "upgrading"
+  # One that waits for Den's work is tried at every pass, and recorded once.
+  read -r waits number <<<"$(content waiting)" || true
+  if [ "$waits" != "$commit" ]; then
+    waits=""
+    number="$(announce "$commit")"
+    report "$number" in_progress "upgrading"
+  fi
   touch "$dir/attempted"
   : >"$dir/said"
   out="$(DENDEN_HOME_SAID="$dir/said" DENDEN_HOME_GO_BACK=1 scripts/den.sh up "$commit" 2>&1)" || status=$?
   echo "$out"
+  if [ "$status" = 43 ]; then
+    rm -f "$dir/attempted" # Nothing was touched, so the next pass tries again.
+    [ -n "$waits" ] || report "$number" queued "waits for unfinished work"
+    echo "$commit $number" >"$dir/waiting"
+    return 0
+  fi
+  rm -f "$dir/waiting"
   if [ "$status" = 0 ]; then
     previous="$(content deployed)"
     echo "$commit" >"$dir/deployed"

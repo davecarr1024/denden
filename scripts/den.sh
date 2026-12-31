@@ -743,6 +743,18 @@ make_room() {
   return 1
 }
 
+# must_wait COMMIT tells whether Den has unfinished work that the version cannot do. It
+# is asked before anything is touched, so that trying again soon costs next to nothing.
+# Any other trouble is left to the upgrade to find.
+must_wait() {
+  local said
+  answers 2>/dev/null && build "$1" || return 1
+  ! said="$(home_commit="$1" && home run --rm --no-deps migrate preflight 2>&1)" &&
+    grep -q 'finish or cancel these first' <<<"$said" || return 1
+  echo "$said" >&2
+  say "unfinished work waits for the version that Den runs, so ${1:0:12} waits for it"
+}
+
 up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
@@ -768,6 +780,7 @@ up() {
       fail "${commit:0:12} does not follow ${home_commit:0:12}, which Den runs. To start Den as it is: scripts/den.sh up $home_commit. To go back: scripts/den.sh restore BACKUP"
     need_volume
     make_room || exit 1
+    if must_wait "$commit"; then exit 43; fi
     # A Den that does not work now is nothing to go back to.
     if keeps_data "$commit" && answers 2>/dev/null; then swap "$commit"; else replace "$commit"; fi
   else
