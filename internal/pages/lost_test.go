@@ -256,9 +256,9 @@ func threeChanges() (holding, []*reviewv1.LandedChange) {
 }
 
 // sectionWith is the section of a Bootstrap whose record has the changes.
-func sectionWith(t *testing.T, h holding, changes []*reviewv1.LandedChange) string {
+func sectionWith(t *testing.T, scheduler taskv1connect.TaskServiceClient, changes []*reviewv1.LandedChange) string {
 	t.Helper()
-	api := around(h)
+	api := around(scheduler)
 	api.Knowledge = &ledger{versions: []*anypb.Any{helpVersion(t, changes...)}}
 	return bootstrapOf(t, api)()
 }
@@ -297,12 +297,46 @@ func TestBootstrapCountsAChangeWhoseRequestEndedBeforeTheDay(t *testing.T) {
 	expectSection(t, sectionWith(t, h, changes),
 		"A change took 1 h 17 min from its request to main, the middle of 4. 55 min of it until its request ended, 22 min until it was on main.")
 
-	// The view reads no further back than one such request, and the table does
-	// not measure the next one, so its end is not known.
+	// The day is read no further back than one such request, and the table does
+	// not measure the next one. Its history is read for its end.
 	h.changed("wish-older", 60*time.Hour, 45*time.Hour)
-	section := sectionWith(t, h, append(changes, landedFrom(5, "wish-older", 2*time.Hour)))
-	expectSection(t, section, "<p>A change took 1 h 30 min from its request to main, the middle of 5. How that divides is not said, as not every end of a request is read.</p>")
+	changes = append(changes, landedFrom(5, "wish-older", 2*time.Hour))
+	section := sectionWith(t, h, changes)
+	expectSection(t, section, "A change took 1 h 30 min from its request to main, the middle of 5. 1 h 0 min of it until its request ended, 30 min until it was on main.")
+	saysNot(t, section, partial, "not every end")
+
+	const undivided = "How that divides is not said, as not every end of a request is read.</p>"
+	section = sectionWith(t, forgetful{holding: h, forgot: "wish-older"}, changes)
+	expectSection(t, section, "<p>A change took 1 h 30 min from its request to main, the middle of 5. "+undivided)
 	saysNot(t, section, partial, "until it was on main")
+
+	// Ten such histories are read in one view, and no more.
+	for i := range 9 {
+		id := fmt.Sprintf("wish-older-%d", i)
+		h.changed(id, 60*time.Hour, 45*time.Hour)
+		changes = append(changes, landedFrom(int32(6+i), id, 2*time.Hour))
+	}
+	section = sectionWith(t, h, changes)
+	expectSection(t, section, "the middle of 14.", "until it was on main.")
+	saysNot(t, section, partial, "not every end")
+
+	h.changed("wish-oldest", 60*time.Hour, 45*time.Hour)
+	section = sectionWith(t, h, append(changes, landedFrom(15, "wish-oldest", 2*time.Hour)))
+	expectSection(t, section, "the middle of 15. "+undivided)
+	saysNot(t, section, partial, "until it was on main")
+}
+
+// forgetful is a scheduler that cannot read the history of one request.
+type forgetful struct {
+	holding
+	forgot string
+}
+
+func (f forgetful) History(ctx context.Context, r *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	if r.Msg.Root == f.forgot {
+		return nil, errHolding
+	}
+	return f.holding.History(ctx, r)
 }
 
 func TestBootstrapSaysNoMiddleOfFewChanges(t *testing.T) {
