@@ -107,7 +107,8 @@ name a task, as in `/world?id=…`.
   and where two names are the same, a screen reader is told them too, also in the label of a
   line.
   **What goes on comes first.** Requests that have not ended have the top of the map, and
-  alone decide how large it is drawn. Those that ended stand below, at the smallest size.
+  decide how large it is drawn. Those that ended stand below, at the smallest size, and the
+  map takes a smaller size if they have no room there.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. In the map, a question is larger than any
@@ -144,7 +145,8 @@ name a task, as in `/world?id=…`.
   itself when the address names nothing else, and a line or the inspector can lead to one. The
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
-  The map arranges itself for the room that it has, and fits it without any zoom.
+  The map arranges itself for the room that it has, and all of it is in the window without
+  any zoom by the reader.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it. At the whole map, turning the wheel to zoom out scrolls the page.
@@ -152,7 +154,8 @@ name a task, as in `/world?id=…`.
   mouse that drags the background does, as far as what is drawn reaches, and the pointer shows
   that it can. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
   that it fills the map and names all its tasks, also those of a crowded map; a request that
-  fills the map already is brought to its middle and not made larger. A zoom or a drag goes to
+  fills the map already is brought to its middle and not made larger, unless the map is drawn
+  smaller than it is. A zoom or a drag goes to
   no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
   space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
   whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
@@ -172,8 +175,12 @@ name a task, as in `/world?id=…`.
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
   crowded map only tasks that run or wait for a person are named, and the words for the states
-  are not drawn; the inspector has both. If even that is too much, the map grows downwards,
-  never sideways. A cluster too wide to be round takes the map's width, and its outline then
+  are not drawn; the inspector has both. If even that is too much, the map is arranged at
+  that size in a larger room of the window's proportions and drawn smaller, so that all of it
+  is in the window. There a question keeps its size on the screen, the names of tasks and the
+  counts are not drawn, and the name of a request is one line, or is left out where it has no
+  room; a screen reader still finds them all. A tap or click on a shape other than a question
+  goes to its request first, at a size at which everything has its name. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
   does, and when its room changes, such as when a phone is turned or the inspector is closed,
