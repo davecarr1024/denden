@@ -38,6 +38,9 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **Name every test file of the page** that a request may have to change, with `-may-change`.
   Otherwise the writer refuses, and rightly. A cap below about 8 dollars cannot pay for its own
   reviews. 15 is the most.
+- **Documents say what a person has to know,** and nothing else. A request asks for a sentence there only then,
+  and lets it replace or shorten what is there. On 31 December `design.md` grew from 85 to 129 KB and
+  `watching.md` from 28 to 75, because each request added and none removed.
 - **A request for a new contract** asks that its request pins the work, that it names all its effects,
   and, if it stores something, that it returns a ref to it. A contract is permanent once it is on `main`.
   It also names the lists in `internal/app/kinds.go`: without that, a worker gets no work.

@@ -760,7 +760,8 @@ fixes its own failures.
    at every claim, the server compressed even the smallest answers, and the tests of Den
    upgraded one copy at a time while the machine mostly waited for Docker. On 31 December its longest
    parts got machines of their own (#407, #418), which took it from about ten minutes to between six and
-   a little over eight. The test of a whole Den now takes nearly all of that, and the others end after five.
+   a little over eight. Then the test of a whole Den was cut into two parts whose steps no longer wait for each
+   other, and the first run with that took five and a half.
 9. **No check of a head that is already behind.** If `main` has moved, a repair is brought up
    to it before it is published. Built.
 

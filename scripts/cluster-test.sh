@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Runs the tests that start, kill, and restart real containers. GitHub runs the longest
-# of them, "home", beside the "others". Without an argument all run.
+# of them, "home", beside the "others", and on two machines: "home-restored" is what
+# restores a backup and fails to upgrade, and "home-upgraded" everything else of it.
+# Without an argument all run.
 source "$(dirname "$0")/lib.sh"
 part="${1:-all}"
-case "$part" in all | home | others) ;; *) echo "usage: scripts/cluster-test.sh [home | others]"; exit 1 ;; esac
+case "$part" in all | home | home-restored | home-upgraded | others) ;;
+*) echo "usage: scripts/cluster-test.sh [home | home-restored | home-upgraded | others]"; exit 1 ;; esac
 lock_checkout
 
 DENDEN_COVER_DIR="$(fresh_cover_dir cluster)"
@@ -30,8 +33,15 @@ remove_leftovers() {
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
 trap 'exit 130' INT TERM
 
-if [ "$part" = home ]; then
-  go test -tags cluster -count=1 -timeout 15m ./test/home/...
+# One names its parts and the other leaves just those out, so that a new one runs too.
+restored='^TestDenKeepsEverything$/^(restored|broken)$'
+case "$part" in
+home) chosen=() ;;
+home-restored) chosen=(-run "$restored") ;;
+home-upgraded) chosen=(-skip "$restored") ;;
+esac
+if [[ "$part" = home* ]]; then
+  go test -tags cluster -count=1 -timeout 15m "${chosen[@]}" ./test/home/...
   exit
 fi
 

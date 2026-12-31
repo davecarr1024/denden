@@ -14,17 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  lint:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-      - run: scripts/install-tools.sh
-      - run: scripts/lint.sh
-
   # The packages that take longest run on a machine of their own.
   test:
     strategy:
@@ -46,6 +35,7 @@ jobs:
           name: coverage-test-${{ matrix.part }}
           path: coverage/test
 
+  # Lint has no machine of its own, because only so many run at once for all checks.
   cluster-test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -54,14 +44,20 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      - run: scripts/install-tools.sh
+      - run: scripts/lint.sh
       - run: scripts/cluster-test.sh others
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-cluster
           path: coverage/cluster
 
-  # The longest tests, on a machine of their own. They measure no coverage.
+  # The longest tests, on two machines of their own. They measure no coverage.
   home-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [home-restored, home-upgraded]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -69,7 +65,7 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: scripts/cluster-test.sh home
+      - run: scripts/cluster-test.sh ${{ matrix.part }}
 
   coverage:
     needs: [test, cluster-test]
@@ -95,7 +91,7 @@ jobs:
   # skipped required check as passed.
   presubmit:
     if: always()
-    needs: [lint, test, cluster-test, home-test, coverage]
+    needs: [test, cluster-test, home-test, coverage]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
