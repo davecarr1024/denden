@@ -219,6 +219,18 @@ func (n *node) ForYou() string {
 	return "/for-you#ask-" + n.Id
 }
 
+// Unnamed is the sign without the worker's ID, which tells nobody anything, for
+// the inspector of the map. The implementation is named in its place.
+func (n *node) Unnamed() sign {
+	s := n.Sign
+	if len(n.Attempts) > 0 {
+		last := n.Attempts[len(n.Attempts)-1]
+		s.Why = strings.NewReplacer(" on "+last.Worker, "",
+			"lease of "+last.Worker, "lease of "+last.Implementation).Replace(s.Why)
+	}
+	return s
+}
+
 // request is a root task with everything below it.
 type request struct {
 	ID    string

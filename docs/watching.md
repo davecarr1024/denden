@@ -157,8 +157,9 @@ name a task, as in `/world?id=…`.
   stored or given.
   With less motion, what changed is marked instead. **The inspector** opens only after a click
   or tap on a shape or line: at the right of a window of at least 50rem, at most a third of
-  it, and else from the bottom, at most half of its height. The map moves what was selected
-  to where it is seen beside it. Its button, Escape, going back, a click on empty space, and
+  it, and else from the bottom, at most half of its height. The map moves what was selected,
+  a shape with the name below it, to where it is seen beside it. It says which
+  implementation works or worked on a task, and leaves out the worker's ID; a person is named. Its button, Escape, going back, a click on empty space, and
   on a phone a pull downwards on its head close it, and then nothing is selected. A new
   reading leaves it, its scrolling and the text selected in it alone while what it says
   stays the same. The legend opens from a button in a corner of the map. Selecting a shape or line shows its
@@ -199,10 +200,18 @@ name a task, as in `/world?id=…`.
   are not drawn; the inspector has both. If even that is too much, the map is arranged at
   that size in a larger room of the window's proportions and drawn smaller, so that all of it
   is in the window. There a question keeps its size on the screen, the names of tasks and the
-  counts are not drawn, and the name of a request is one line, or is left out where it has no
-  room; a screen reader still finds them all. A tap or click on a shape other than a question
-  goes to its request first, at a size at which everything has its name. A cluster too wide to be round takes the map's width, and its outline then
+  counts are not drawn, and the name of a request is left out where it has no room for a
+  word; a screen reader still finds them all. One tap or click on a shape other than a
+  question goes to its request, at a size at which everything has its name, and opens the
+  inspector for that shape. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
+  **The name of a request stands within its outline,** every line of it and the counts below
+  it, as high as it fits. A line takes the width that the outline has at its height, and a
+  name takes up to three lines. It goes down, clear of shapes and the names of tasks, only as
+  far as it needs. Where no clear place holds all of it, it is cut after a whole word, best
+  where a phrase ends, and a mouse that rests on it and a screen reader still get all of it.
+  Only a cell with no clear place at all has its name over a shape or the name of a task.
+  The names move neither shapes nor cells.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
   does, and when its room changes, such as when a phone is turned,
   and in a crowded map also when which shapes are named changes. A shape stays near where it
