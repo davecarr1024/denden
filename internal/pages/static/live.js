@@ -42,6 +42,23 @@ function checkAge() {
   if (Date.now() - current > interval + patience) old(true);
 }
 
+// Closed, the older rows of the list of changes are hidden so that a link or a
+// search in the page still finds them. The browser then shows them itself, and
+// their line has to say that they are open.
+const older = () => main.querySelector("#older");
+const olderFold = () => main.querySelector("#more-rows details");
+// It may have happened before this script listened.
+function noteFound() {
+  if (older() && !older().hidden) olderFold().open = true;
+}
+main.addEventListener("beforematch", (event) => {
+  if (event.target === older()) olderFold().open = true;
+});
+// Closed by hand, they are hidden again.
+main.addEventListener("toggle", (event) => {
+  if (event.target === olderFold() && !event.target.open) older().setAttribute("hidden", "until-found");
+}, true);
+
 // Shows new content, and keeps the keyboard on the link where it was. The second
 // argument is the content as it is compared with later readings.
 function replace(html, compared) {
@@ -57,9 +74,10 @@ function replace(html, compared) {
   const read = () => [...main.querySelectorAll("#goal details, #outside details")];
   const opened = new Set(read().filter((part) => part.open).map((part) => part.textContent));
   // So do the folds of a task's page: its history, which grows while it runs,
-  // its result and its input.
+  // its result and its input. And those of the page of changes.
+  noteFound();
   const fold = (id) => main.querySelector(`#${id} details`);
-  const unfolded = ["timeline", "value", "input"].filter((id) => fold(id)?.open);
+  const unfolded = ["timeline", "value", "input", "improved", "weekly", "more-rows"].filter((id) => fold(id)?.open);
   main.innerHTML = html;
   unfolded.forEach((id) => fold(id) && (fold(id).open = true));
   shown = compared;
@@ -359,6 +377,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) hidings++;
   refresh();
 });
+noteFound();
 forgetDecided(document);
 restore();
 forgetTaken(); // Before the text is put back.

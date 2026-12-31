@@ -65,9 +65,9 @@ func TestTheChangesSayHowLongEndedOnesTookAndWhatTheyUsed(t *testing.T) {
 		rows[id], _, _ = strings.Cut(rest, "</tr>")
 	}
 	for id, want := range map[string]string{
-		"done":    "<td>1h30m0s</td><td>$0.1000; $0.8000 of the cap used on claude-plan; $0.2000 of the cap used on codex-plan</td>",
-		"free":    "<td>1h0m0s</td><td>$0.0000</td>",
-		"untaken": "<td>15m0s</td><td>$0.0000</td>",
+		"done":    `<td data-label="Took">1h30m0s</td><td data-label="Cost">$0.1000; $0.8000 of the cap used on claude-plan; $0.2000 of the cap used on codex-plan</td>`,
+		"free":    `<td data-label="Took">1h0m0s</td><td data-label="Cost">$0.0000</td>`,
+		"untaken": `<td data-label="Took">15m0s</td><td data-label="Cost">$0.0000</td>`,
 	} {
 		if !strings.HasSuffix(rows[id], want) {
 			t.Errorf("%s does not end with %s:\n%s", id, want, rows[id])

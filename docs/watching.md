@@ -203,6 +203,14 @@ name a task, as in `/world?id=…`.
   page: the money, and for each plan what counts against the cap. Older ones leave both empty.
   Above the list, [How are we doing?](#how-are-we-doing) has a link straight down to it, and
   between the two is [what improved](#what-improved).
+  - **The latest first.** The 15 requests that changed last show at once. The others are
+    folded below them, under a line that says how many there are. A link to one of them, or a
+    search in the page by a browser that can do it, opens the fold. What a reader opened stays
+    open when the page is read again.
+  - **On a narrow screen,** below 50rem, each request is a block: what was asked for as its
+    title, then its state and what came of it, then the other facts in small print, each after
+    its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
+    list is a table.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
@@ -508,7 +516,9 @@ how GitHub lists and marks what was merged has not been tried there.
 ## What Improved
 
 Below the goals, *Changes* lists what Denden wrote for its own project and ended with a pull
-request, by the day in UTC on which Denden landed it, the newest first. Each pull request is
+request. This part and *Weekly pace* are folded on every screen: the line that opens the first
+says how many changes it lists, and that of the second how many Denden landed this week. The
+list is by the day in UTC on which Denden landed it, the newest first. Each pull request is
 listed once, under its title if that was read, and links to the page of its request. Open and
 failed requests are in the list of changes only.
 

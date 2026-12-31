@@ -70,6 +70,9 @@ func TestTheAttemptsAndRawValuesOfARequestAreReadable(t *testing.T) {
 		return Math.abs(top(first) - top(lead)) < 2 &&
 			[...row.querySelectorAll("td[data-label]")].every((c) => c === first || c === lead || top(c) > top(first));
 	})`)
+	// Only the word for how an attempt ended is bold, not its explanation.
+	tab.Wait(`[...document.querySelectorAll("#attempts .lead")].every((c) =>
+		getComputedStyle(c).fontWeight === "400" && getComputedStyle(c.querySelector(".ended")).fontWeight === "700")`)
 	tab.Wait(`((went) => went.includes("2 tries") && !went.includes("` + worker + `"))(document.querySelector("#went").innerText)`)
 
 	for _, summary := range []string{"#value summary", "#input summary"} {
