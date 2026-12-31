@@ -36,7 +36,7 @@ type wentStep struct {
 type went struct {
 	// Result says what came of the request, or what runs now.
 	Result string
-	// Repair is what is left to repair, only on the page of a request.
+	// Repair is what is left to repair, or nil.
 	Repair *leftToRepair
 	Steps  []wentStep
 
@@ -60,7 +60,7 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 			within[p.Task] = append(within[p.Task], p)
 		}
 	}
-	made := &went{Result: r.result()}
+	made := &went{Result: r.result(), Repair: r.toRepair()}
 	seen := map[string]bool{}
 	for _, p := range parts {
 		n := nodes[p.Task]
