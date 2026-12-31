@@ -50,7 +50,9 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			before[t.Id] = encode(t)
 		}
 		tree = task.NewTree(tasks...)
-		if _, ok := command.(task.Claim); ok {
+		// Nothing is handed out or given up while work is stopped.
+		_, claiming := command.(task.Claim)
+		if _, givingUp := command.(task.GiveUp); claiming || givingUp {
 			if err := refuseIfStopped(ctx, tx); err != nil {
 				return err
 			}
@@ -70,17 +72,17 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 			}
 			command = claim
 		}
-		var started time.Time
-		if _, ok := command.(task.GiveUp); ok {
-			if started, err = lastStart(ctx, tx); err != nil {
-				return err
-			}
-		}
 
-		var viewErr, spendErr error
+		var viewErr, spendErr, startErr error
 		var transitions []*taskv1.Transition
 		transitions, refusal = task.Apply(tree, command, task.Env{
-			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget, DatePrices: true, Started: started,
+			Now: now, Lease: s.lease, Human: s.human, MonthlyBudget: s.monthlyBudget, DatePrices: true,
+			// The lock of refuseIfStopped keeps another start from being made meanwhile.
+			Started: func() time.Time {
+				started, err := lastStart(ctx, tx)
+				startErr = err
+				return started
+			},
 			SpentElsewhere: func(since time.Time) int64 {
 				own := task.CommittedSince(tree.Tasks(), since)
 				if claim, ok := command.(task.Claim); ok && seen != nil && seen.since.Equal(since) &&
@@ -110,6 +112,9 @@ func (s *Service) change(ctx context.Context, root string, command task.Command,
 		}
 		if spendErr != nil {
 			return spendErr
+		}
+		if startErr != nil {
+			return startErr
 		}
 		if refusal != nil && !slices.ContainsFunc(tree.Tasks(), func(t *taskv1.Task) bool { return !bytes.Equal(encode(t), before[t.Id]) }) {
 			return refusal
@@ -162,9 +167,10 @@ type monthSeen struct {
 const spendingLock = 7310022
 
 // lockSpending takes the exclusive right to start paid attempts until tx ends,
-// and returns what counts against the month's budget in the other trees. Only a
-// claim of a paid attempt takes it, after the lock on its own tree, so no two
-// can wait for each other.
+// and returns what counts against the month's budget in the other trees. A claim
+// of a paid attempt takes it, and giving up a task that the month held, each
+// after the lock on its own tree and then the one on the stop, so no two can
+// wait for each other.
 func lockSpending(ctx context.Context, tx pgx.Tx, root string, since time.Time) (int64, error) {
 	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock($1)", spendingLock); err != nil {
 		return 0, fmt.Errorf("lock spending: %w", err)

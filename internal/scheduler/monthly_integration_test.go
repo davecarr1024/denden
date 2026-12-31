@@ -5,6 +5,10 @@ package scheduler_test
 import (
 	"fmt"
 	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/scheduler"
@@ -138,6 +142,53 @@ func TestOneRequestForWorkAddsUpTheMonthOnceForHeldTasks(t *testing.T) {
 	for _, id := range ids {
 		left.expectWaiting(id, held)
 	}
+}
+
+func TestATaskEndsOnceItsHoldByTheMonthIsOver(t *testing.T) {
+	t.Parallel()
+	left, _ := within(t, 100)
+	// As allowing does, and with study as a contract that always costs.
+	left.Service = scheduler.NewService(left.pool, left.logs.Logger(), scheduler.Options{
+		Lease: lease, Human: func(string) bool { return false }, MonthlyBudget: 100, Paid: []string{study},
+	})
+	left.submit("other", tt.Study("sea").Cap(100))
+	other := left.claim("other", costing(study, 20))
+	left.submit("job", tt.Study("rail").Cap(100))
+	first := left.claim("job", costing(study, 60))
+	if err := left.tryReportUsage(first, 60); err != nil {
+		t.Fatal(err)
+	}
+	left.finish(first, postpone(time.Nanosecond))
+	left.claim("", costing(study, 30)) // The cap has 40 left, and the month 20.
+	left.expectWaiting("job", held)
+	left.claim("", costing(study, 50))
+	// As if the attempt, the refusal and the pause were 15 minutes ago. An
+	// attempt that started after a refusal would have the task forget its time.
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) {
+		job.NotBefore = nil
+		job.UnaffordableSince = timestamppb.New(job.UnaffordableSince.AsTime().Add(-15 * time.Minute))
+		job.Attempts[0].StartedAt = timestamppb.New(job.Attempts[0].StartedAt.AsTime().Add(-15 * time.Minute))
+	})
+	left.claim("", costing(study, 50))
+	left.expectState("job", tt.Ready) // The month still holds it.
+
+	if err := left.tryReportUsage(other, 0); err != nil {
+		t.Fatal(err)
+	}
+	left.finish(other, note("done"))
+
+	// While the month cannot be read, the task waits.
+	broken := left
+	broken.Service = scheduler.NewService(dbtest.Breaking(t, left.pool, "changed_at >="), left.logs.Logger(), scheduler.Options{
+		Lease: lease, Human: func(string) bool { return false }, MonthlyBudget: 100, Paid: []string{study},
+	})
+	if _, err := broken.tryClaim("ann", costing(study, 50)); connect.CodeOf(err) != connect.CodeUnavailable {
+		t.Fatalf("claim = %v, want unavailable", err)
+	}
+	left.expectState("job", tt.Ready)
+
+	left.claim("", costing(study, 50))
+	left.expectState("job", tt.Failed)
 }
 
 // A server from before the column changes rows without naming it.
