@@ -6,6 +6,7 @@ package pages
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect"
@@ -13,6 +14,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/pace"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/story"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -33,6 +35,7 @@ var causeWords = map[pace.Cause]string{
 	pace.Check:    "GitHub's check",
 	pace.Landing:  "the landing",
 	pace.Outside:  "something outside",
+	pace.Unasked:  "nothing was asked",
 }
 
 // paceSection is what the section shows: the first of these that is set, else
@@ -51,6 +54,9 @@ type paceSection struct {
 
 	Causes []paceCause
 	Quiet  string
+
+	// Lost is what cost time over the last day, which only Bootstrap says.
+	Lost *lostPart
 }
 
 type paceLink struct{ ID, Name string }
@@ -86,6 +92,7 @@ func (o *onceReader) pace(ctx context.Context, open []request) *paceSection {
 			return &paceSection{Stopped: true, Since: wholeMinute(since)}
 		}
 	}
+	open = slices.DeleteFunc(slices.Clone(open), func(r request) bool { return r.Root != nil && upkeep(r.Root.Task) })
 	if len(open) == 0 {
 		return o.lastEnded(ctx)
 	}
@@ -103,6 +110,7 @@ func (o *onceReader) pace(ctx context.Context, open []request) *paceSection {
 		for _, n := range r.All {
 			one.Tasks = append(one.Tasks, n.Task)
 		}
+		one.Tasks = pace.WithoutLooks(one.Tasks, now)
 		if !pace.Runs(one.Tasks, now) {
 			changes, err := o.history(ctx, r.ID)
 			if err != nil {
@@ -126,7 +134,7 @@ func (o *onceReader) paceNow(ctx context.Context) *paceSection {
 	}
 	var open []request
 	for _, root := range listed.Tasks {
-		if task.Final(root.State) {
+		if task.Final(root.State) || upkeep(root) {
 			continue
 		}
 		r, ok := o.request(ctx, root, listed.ReadAt.AsTime())
@@ -176,15 +184,22 @@ func paceOf(found pace.Pace, byID map[string]*request, now time.Time) *paceSecti
 	return made
 }
 
+// upkeep reports whether a request only keeps Denden's own records. Denden starts
+// these by itself every few minutes, so they do not mean that anything was asked.
+func upkeep(root *taskv1.Task) bool {
+	return root.Contract == project.ReconcileDocuments.Name || root.Contract == project.RecordHelp.Name
+}
+
 // lastEnded says that nothing is asked, and which request ended last.
 func (o *onceReader) lastEnded(ctx context.Context) *paceSection {
-	listed, err := o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: 1})
+	listed, err := o.ended(ctx)
 	if err != nil {
 		o.p.log.ErrorContext(ctx, "the last request could not be read", "code", connect.CodeOf(err))
 		return &paceSection{Unread: true}
 	}
 	made := &paceSection{Idle: true}
-	for _, root := range listed.Tasks[:min(1, len(listed.Tasks))] {
+	asked := slices.DeleteFunc(slices.Clone(listed.Tasks), upkeep)
+	for _, root := range asked[:min(1, len(asked))] {
 		changes, err := o.history(ctx, root.Id)
 		if err != nil {
 			return &paceSection{Unread: true}

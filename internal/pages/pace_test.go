@@ -19,6 +19,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
@@ -36,7 +37,7 @@ type holding struct {
 var errHolding = connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
 
 func (h holding) List(_ context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	if h.broken == "last" && r.Msg.Limit == 1 {
+	if h.broken == "last" && r.Msg.Progress == taskv1.Progress_PROGRESS_ENDED && r.Msg.Limit == 200 {
 		return nil, errHolding
 	}
 	response := &taskv1.ListResponse{ReadAt: timestamppb.New(noon)}
@@ -137,6 +138,24 @@ func TestTheOverviewSaysThatNothingIsAsked(t *testing.T) {
 
 	section := sectionOf(t, around(holding{}))
 	expectSection(t, section, "Nothing is asked of Denden.</p>")
+}
+
+func TestDendensOwnUpkeepIsNoRequest(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	h.runs("reads")
+	h.tasks[0].Contract = project.ReconcileDocuments.Name
+	h.tasks = append(h.tasks,
+		&taskv1.Task{Id: "records", Contract: project.RecordHelp.Name, State: taskv1.State_STATE_SUCCEEDED},
+		&taskv1.Task{Id: "old", Contract: develop.WriteChange.Name, State: taskv1.State_STATE_SUCCEEDED, SubmittedAt: timestamppb.New(noon.Add(-30 * time.Hour))})
+	h.history = []*taskv1.Transition{
+		{Task: "records", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
+		{Task: "old", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon.Add(-time.Hour))},
+	}
+	want := `Nothing is asked of Denden. The last request ended <time datetime="2026-12-27T11:00:00Z">`
+	expectSection(t, sectionOf(t, around(h)), want, `/world?id=old"`)
+	section := bootstrapOf(t, around(h))()
+	expectSection(t, section, want, "<h2>Time lost in the last 24 hours</h2>", "<p>nothing was asked: 1 h 0 min</p>", "Ask for something.")
 }
 
 func TestTheOverviewSaysWhatHoldsWorkBack(t *testing.T) {
