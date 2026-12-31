@@ -286,12 +286,25 @@ func Ask(client *http.Client, server string) func(context.Context) (bool, error)
 // request then counts as held, so that whoever asks waits for a server that knows.
 func AskHeld(client *http.Client, server string) func(context.Context, string) (bool, error) {
 	return func(ctx context.Context, root string) (bool, error) {
-		held, status, err := yesOrNo(ctx, client, server, HeldPath+"?request="+url.QueryEscape(root), "ask whether a request is held")
+		held, status, err := askHeld(ctx, client, server, root)
 		if status == http.StatusNotFound {
 			return true, nil
 		}
 		return held, err
 	}
+}
+
+// AskHeldOrFail is as AskHeld, for whoever would not wait for a held request but start
+// something beside it. A server that does not have the question is an error.
+func AskHeldOrFail(client *http.Client, server string) func(context.Context, string) (bool, error) {
+	return func(ctx context.Context, root string) (bool, error) {
+		held, _, err := askHeld(ctx, client, server, root)
+		return held, err
+	}
+}
+
+func askHeld(ctx context.Context, client *http.Client, server, root string) (bool, int, error) {
+	return yesOrNo(ctx, client, server, HeldPath+"?request="+url.QueryEscape(root), "ask whether a request is held")
 }
 
 // yesOrNo asks a server a question that it answers with true or false. It also returns

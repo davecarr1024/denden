@@ -772,8 +772,10 @@ pages to call. No page or button calls them yet. While a request is held:
 - Claims of other requests go on as if it were not there.
 - [Trouble](#noticing-trouble) does not take its ready tasks for work that does not move.
 
-One thing does not yet know of holds. Den does not start a change of its own while an earlier
-one that it chose is unfinished, also if that one is held.
+A held request also does not stop Denden from [starting work of its own](#choosing-what-comes-next),
+neither as one that it chose nor among the other changes that go on. A held choice also does not
+keep the same commit from being weighed again. A choice is still told of a held request, as under
+way and held. While it cannot be read whether a request is held, nothing new starts.
 
 Each hold has a number and is stored in the database with who placed and lifted it, and when.
 A call that comes twice, or late, does nothing: a hold names the latest one that its sender
@@ -782,7 +784,8 @@ ended.
 
 A hold survives an update, because it is in the database. A server from before this change
 ignores holds, so going back to it lets held work start. A publisher that knows holds lands
-nothing while the server that it asks does not.
+nothing while the server that it asks does not, and starts nothing of its own while a choice or a
+change is unfinished there.
 
 <a name="noticing-trouble"></a>
 ## Noticing Trouble
@@ -1727,7 +1730,7 @@ on with the plan while nobody asks for anything. `.denden/project.json` says how
 `"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
 
 It looks for work only when at most one other change goes on, so that a writer is free, and when
-nothing that it chose goes on. Den may be some changes behind `main`: the choice, the plan that
+nothing that it chose goes on. A [held](#holding-a-request) request counts in neither. Den may be some changes behind `main`: the choice, the plan that
 it reads and its change start from the commit that is on `main` then. A proposal that waits does not
 count, but a change that waits for the owner's answer does. Then it asks for a choice, at most
 once in an hour, and in a day at most once more than it may start changes. A day is the

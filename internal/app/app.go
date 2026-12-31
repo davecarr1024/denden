@@ -524,7 +524,8 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
 	readings := planv1connect.NewPlanServiceClient(client, cfg.ServerURL)
-	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now, Commit: build.Commit()}
+	asking := ask.HeldTasks{TaskServiceClient: tasks, Held: stop.AskHeldOrFail(client, cfg.ServerURL)}
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: asking, Plans: readings, Log: log, Every: askWait, Now: time.Now, Commit: build.Commit()}
 	if hub.Repository == project.Repository {
 		desk.Daily = approval.Daily(denden.Project)
 	}

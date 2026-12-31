@@ -44,7 +44,9 @@ type planner struct {
 	through *http.Client
 	// local is where the desk finds the repository, if it is not the usual place.
 	local string
-	mu    sync.Mutex
+	// held says which requests are held, if the desk can ask.
+	held func(ctx context.Context, root string) (bool, error)
+	mu   sync.Mutex
 	// asked holds what each choice was asked with.
 	asked []*planningv1.ChooseNextRequest
 }
@@ -105,6 +107,9 @@ func (p *planner) plans(commit string) (stop func()) {
 		Hub: hub, Login: login, Tasks: p.tasks, Plans: p.real.Plans, Log: p.logs.Logger(),
 		Every: 5 * time.Millisecond, Commit: commit, Daily: p.daily, Local: cmp.Or(p.local, p.hub.Repositories),
 		Now: time.Now,
+	}
+	if p.held != nil {
+		desk.Tasks = ask.HeldTasks{TaskServiceClient: p.tasks, Held: p.held}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
@@ -298,6 +303,111 @@ func TestAChoiceIsMadeBesideAnotherChangeAndKnowsOfIt(t *testing.T) {
 		p.later(time.Hour)
 		p.chosen(1)
 	}
+}
+
+// holds has a desk that is started from now on take the requests in the map for held.
+func (p *planner) holds() *sync.Map {
+	held := &sync.Map{}
+	p.held = func(_ context.Context, root string) (bool, error) {
+		_, is := held.Load(root)
+		return is, nil
+	}
+	return held
+}
+
+// heldText is how a choice is told of a held request.
+const heldText = "Held, so it waits, and is still under way.\n\n"
+
+func TestAHeldChangeThatDendenChoseDoesNotStopTheNextChoice(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	held := p.holds()
+	// Nobody writes, so its changes go on.
+	p.chooses(nil, "Ring", "Shine")
+	p.plans(p.hub.Base)
+	first := p.changes(1)[0]
+	p.later(time.Hour)
+	p.chosen(1)
+
+	held.Store(first.Id, true)
+	second := p.changes(2)[0]
+	under := p.choices()[1].Record.UnderWay
+	if len(under) != 1 || !strings.HasPrefix(under[0], heldText+"Ring\n\nDo it.") {
+		t.Errorf("knows that %q is under way", under)
+	}
+
+	// The first goes on again, and alone stops the next choice.
+	held.Delete(first.Id)
+	held.Store(second.Id, true)
+	p.later(time.Hour)
+	p.chosen(2)
+	held.Store(first.Id, true)
+	p.chosen(3)
+}
+
+// roots waits until there are so many requests, and returns them.
+func (p *planner) roots(count int) (found []*taskv1.Task) {
+	p.t.Helper()
+	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("request %d", count), func() error {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+		if err != nil {
+			return err
+		}
+		if found = listed.Msg.Tasks; len(found) != count {
+			return fmt.Errorf("there are %d; the log says %s", len(found), p.logs)
+		}
+		return nil
+	})
+	return found
+}
+
+func TestAHeldChoiceDoesNotStopTheNextChoice(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	held := p.holds()
+	// Nobody chooses, so a choice goes on.
+	p.plans(p.hub.Base)
+	held.Store(p.roots(1)[0].Id, true)
+	p.later(time.Hour)
+	p.roots(2)
+}
+
+func TestHeldRequestsDoNotCountAndStayInTheRecord(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	held := p.holds()
+	p.chooses(nil)
+	p.submit("github", "ask-1", "Sing.")
+	p.submit("den", "ask-2", "Sing for Tim.")
+	held.Store("ask-1", true)
+	held.Store("ask-2", true)
+	p.plans(p.hub.Base)
+	p.chosen(1)
+	got := slices.Sorted(slices.Values(p.choices()[0].Record.UnderWay))
+	if want := []string{heldText + "A private request.", heldText + "Sing."}; !slices.Equal(got, want) {
+		t.Errorf("knows that %q is under way, want %q", got, want)
+	}
+}
+
+func TestNothingIsStartedWhileAHoldCannotBeRead(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	var readable atomic.Bool
+	p.held = func(context.Context, string) (bool, error) {
+		if readable.Load() {
+			return false, nil
+		}
+		// What comes with an error is not believed.
+		return true, errors.New("no word of holds")
+	}
+	p.chooses(nil)
+	// One other change alone does not stop a choice.
+	p.submit("github", "ask-1", "Sing.")
+	p.plans(p.hub.Base)
+	p.logged("no word of holds")
+	p.chosen(0)
+	readable.Store(true)
+	p.chosen(1)
 }
 
 // changedAt returns the commit that a change was asked for at.
