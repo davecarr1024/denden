@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 31 December 2026, 09:55 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 31 December 2026, 12:40 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -59,7 +59,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
 | 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open; the [five principles of operation](design-reviews.md#principles-of-operation) on the page Changes, of which one can be counted so far; things outside Denden, such as pull requests, as shapes in the world | [Helpers for tests](decisions.md#what-i-see) with the real mouse and touch of a browser | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
-| 2. After them | | Denden asks one question about a request that it does not understand, instead of guessing a proposal: written, being read (#359). A failed check runs once more if the fixer finds nothing to repair: written and read, waits for my yes (#352) | A stronger model is asked before I am, and a question that I leave expires. Send a conflict with `main` to the fixer, once #352 is on `main`, because both change the same file |
+| 2. After them | Denden [asks one question](design.md#proposals) about a request that it does not understand, instead of guessing a proposal. No real model has shown yet when it asks | A failed check runs once more if the fixer finds nothing to repair: I said yes to it, and it lands once Den has no open work (#352) | A stronger model is asked before I am, and a question that I leave expires. Send a conflict with `main` to the fixer, once #352 is on `main`, because both change the same file |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
@@ -77,7 +77,8 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
 1. **I can see the progress.** The page *How are we doing?* answers, one small part
    after the other: how close Denden is to being bootstrapped, and what is in the way (#260) and what is
    happening now (#309), and what comes next and why, read from this very list (#325). What the plans have
-   left is in Den already.
+   left is in Den already. Next is how fast they are used, how fast development moves, and what holds it up,
+   such as too few writers.
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
    that counts, and six touched guarded files. On the night to 31 December none did:
    from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
@@ -131,6 +132,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
 | The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. They are on `main` with #293, and a second Claude writer with #304 | A session | Both have done real work on Den |
+| How fast the plans are used, how fast development moves, and what holds it up, in a small first version | A session | It is on `main` |
 | Every change of the world's page | Sent by a session, one after the other | The world's [direction](world.md) is built, or I end it |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed. The first changes what guards a review, so it waits for Codex's next week, from 6 January |
 
@@ -139,11 +141,11 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Where | What it is |
 | --- | --- |
 | #228, draft | The switch that lets a judge's yes land pages and documents. Not before the trial has ended, I was told, and Den is without open work |
-| #312 | After an update Den loads its main pages and goes back by itself if one that worked fails. Waits for my yes |
-| #344, #350 | A writer is told at once that it may not touch a file. Wait for my yes |
-| #352, #359 | See row 2, After them. Both change contracts, so they land on a Den without open work |
+| #312 | After an update Den loads its main pages and goes back by itself if one that worked fails. I said yes on 31 December, and it is landing |
+| #344, #350 | A writer is told at once that it may not touch a file. I said yes on 31 December, and they are landing |
+| #352 | See row 2, After them. It changes contracts, so it lands on a Den without open work |
 | #280, draft | Denden asks for a repair by itself when finished patches keep getting lost. Waits for the planner's first results |
-| #290, #358 | Replaced by #309 and #360. Can be closed |
+| #290, #358, #359 | Replaced by #309, #360 and #363. Can be closed |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | #8 | Mockups of the world, for reference. Never lands |
@@ -159,9 +161,6 @@ goes to a private repository of its own. Passwords, tokens and keys are in neith
 
 ## What Waits For Me
 
-- **A yes or no to three changes.** After an update Den loads its main pages and goes back by itself if one that
-  worked fails (#312). A writer is told at once that it may not touch a file (#344, with its test #350). A failed
-  check runs once more if there is nothing to repair (#352).
 - **A private repository for the nightly copy of Knowledge,** and a key that the server makes, which takes
   about three minutes. [The steps](hosting.md#keep-knowledge-off-the-machine). Until I have done them, nothing is sent.
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.

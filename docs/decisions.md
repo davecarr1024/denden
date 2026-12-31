@@ -115,6 +115,7 @@ UTC. How it works is in the document that it links to.
 | On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
 | The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
+| Den shows how the work itself is going: how fast the plans are used, how fast development moves, and what holds it up, such as too few writers. It starts small. Later it becomes the view from which a system that scales by itself is run. | 2026-12-31 |
 | Staying data driven is the most important principle: a tuning choice starts from what was measured, names the number that it should move, and is kept only if it did. | 2026-12-30 |
 | A design is judged by observability, controllability, graceful degradation, scalability and replication. Observability may be built ahead of need. | 2026-12-30 |
 | Denden should grow to where it needs Kubernetes, also to start and end workers by the load. It is a direction without a date, and is planned for technical questions and cost first. | 2026-12-30 |
