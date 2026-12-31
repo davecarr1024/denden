@@ -130,7 +130,7 @@ func onePlanThatFills(t *testing.T) (s *site, w watched, plan *taskv1.Lease) {
 	w = watch(t, s.URL+"/world")
 	w.Resize(390, 800)
 	browser.Eval[any](w.Tab, touching)
-	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").getBoundingClientRect().width < 390 && ` + rested)
+	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
 	return s, w, plan
 }
 

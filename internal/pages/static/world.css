@@ -47,9 +47,10 @@ body:has(.world) { max-width: none; }
 .outlines path { fill: #ffffffb8; stroke: #a9b596; stroke-width: 1.5; fill-rule: evenodd; }
 .outlines .ended { fill: #ffffff55; stroke: #cfd3c4; }
 .region h2 { position: absolute; z-index: 1; width: max-content; transform: translateX(-50%);display: flex; align-items: baseline; gap: .4rem; margin: 0; font-size: .8rem; line-height: 1.2; color: var(--ink); white-space: nowrap; overflow: hidden; }
-.region h2 a { overflow: hidden; text-overflow: ellipsis; }
+/* The script says how wide the name is, and cuts what does not fit. */
+.region h2 a { overflow: hidden; text-overflow: ellipsis; text-align: center; }
 .region.long h2 { flex-direction: column; align-items: center; gap: 0; }
-.region.long h2 a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; white-space: normal; text-align: center; }
+.region.long h2 a { display: block; max-width: 100%; }
 .region .counts { font-size: .68rem; font-weight: 500; color: var(--quiet); }
 /* The name and the counts give way to it.
    In a request too narrow for it, it runs past the edge and is not cut off. */
@@ -199,15 +200,21 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
    own, so that there is nothing to scroll to. */
 .viewport.shrunk { position: relative; overflow: hidden; }
 .viewport.shrunk .canvas { position: absolute; }
-/* While it is drawn smaller, what has to stay readable or large is drawn larger,
-   and the names of tasks and the counts are only read aloud. */
-.canvas.far .point .select :is(strong, .sign), .canvas.far .region h2 :is(.counts, .left-out, .more) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.canvas.far .region h2 { flex-direction: row; overflow: hidden; font-size: calc(12px / var(--scale)); }
-.canvas.far .region h2 a { display: block; min-width: 0; white-space: nowrap; }
+/* While it is drawn smaller, what has to stay readable or large is drawn larger.
+   The words for the states are only read aloud, and so is what has no room. */
+.canvas.far .point .select .sign, .canvas.far .point.unworded .select strong, .region h2.bare :is(.counts, .left-out, .more) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.canvas.far .region h2 { font-size: max(.8rem, calc(10px / var(--scale))); }
+.canvas.far .region h2 a { min-width: 0; }
+.region.beyond { display: none; }
+/* It stands in the room below the map, across from the button of the legend. A
+   closer map may reach there, and so it is not shown over one. */
+.unshown { position: absolute; z-index: 2; right: .6rem; bottom: .6rem; margin: 0; font-size: .75rem; color: var(--quiet); pointer-events: none; }
+.unshown:empty { display: none; }
+.viewport.closer + .unshown { visibility: hidden; }
 .canvas.far .region.alone h2 { width: max-content; height: auto; opacity: var(--fade, 1); }
 .canvas.far .region h2.unnamed { width: 1px; height: 1px; opacity: 0; }
 .canvas.far .point.placed.asks { z-index: 2; }
-.canvas.far .point.asks .halo { scale: calc(1 / var(--scale)); }
+.canvas.far .point.asks .halo { scale: min(var(--grow, 99), calc(1 / var(--scale))); }
 
 /* While the script shows the map, it fills the window below one slim bar, and the
    page never scrolls. Without the script the page is as it is above and below. */
