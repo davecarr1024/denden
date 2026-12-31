@@ -136,12 +136,15 @@ func (w *Workspace) Close() error {
 	return nil
 }
 
+// errSlow ends a fetch that has run into its own time limit.
+var errSlow = fmt.Errorf("the fetch took too long: %w", context.DeadlineExceeded)
+
 // attributes overrides every .gitattributes file of a repository, so that none
 // can hide a change from a diff or alter the bytes of a file.
 const attributes = "* !diff !text !eol !ident !filter !working-tree-encoding !merge !whitespace\n"
 
 func (w *Workspace) fetch(ctx context.Context, url string) error {
-	ctx, stop := context.WithTimeout(ctx, w.limits.fetch)
+	ctx, stop := context.WithTimeoutCause(ctx, w.limits.fetch, errSlow)
 	defer stop()
 
 	if _, err := w.git(ctx, nil, 4096, "init", "--quiet", "--bare", "--template="); err != nil {
@@ -169,8 +172,13 @@ func (w *Workspace) fetch(ctx context.Context, url string) error {
 	if !w.history {
 		arguments = append(arguments, "--depth=1")
 	}
-	_, err := w.git(during, nil, 4096, append(arguments, "--end-of-options", url, w.base, w.head)...)
-	if err == nil && size(w.root) > w.limits.repository {
+	err := w.remote(during, append(arguments, "--end-of-options", url, w.base, w.head)...)
+	// A server that does not finish in time was not reached either.
+	if errors.Is(err, errSlow) {
+		err = fmt.Errorf("%w: %w", ErrUnreachable, err)
+	}
+	// A repository that is too large stays so, however the fetch of it ended.
+	if (err == nil || errors.Is(err, ErrUnreachable)) && size(w.root) > w.limits.repository {
 		err = tooLarge
 	}
 	cancel(nil)

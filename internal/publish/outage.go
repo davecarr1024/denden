@@ -12,6 +12,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/work"
+	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 const (
@@ -45,8 +46,9 @@ func (p Publisher) outage(ctx context.Context, t *work.Task, err error) error {
 	if errors.As(err, &failed) || errors.As(err, &postponed) {
 		return err
 	}
-	if !github.Away(err) {
-		// Git says only in words why it failed, so GitHub is asked whether it answers.
+	if !github.Away(err) && !errors.Is(err, workspace.ErrUnreachable) {
+		// Not every failure of git is known by its words, so GitHub is asked whether
+		// it answers.
 		if _, _, look := p.Hub.Branch(ctx, mainBranch); !github.Away(look) {
 			return err
 		}
