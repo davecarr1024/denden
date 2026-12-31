@@ -843,12 +843,15 @@ model is asked.
 **A line says what is new,** in the words of the document: the first sentence that the version
 before does not have, without Markdown marks, cut at a word after about 160 characters. An item,
 a row of a table or a block of code is read the same way, and a new heading with no new text is
-told by its words. Below, in small, stand the kind and the heading, with how many more sections
+told by its words. A sentence of one or two words is told together with what follows it in its
+paragraph or item, and in text that was taken out only with what was taken out too. Below, in small, stand the kind and the heading, with how many more sections
 of that document changed.
 
 - **A setting** of `.denden/project.json` is told by its name, with the old and the new value,
-  such as *planning, daily: from 1 to 3*. A list is told by what was added and taken out. A
-  value longer than about 60 characters is named and not shown. A file that is no valid JSON is
+  such as *planning, daily: from 1 to 3*. A list is told by what was added and taken out. An
+  entry that is a group of settings is told by its `name`, `title` or `effect` in quotation
+  marks. Entries with none of these, or too long, are counted, as in *approval: 3 entries
+  added*. A value longer than about 60 characters is not shown. A file that is no valid JSON is
   compared line by line.
 - **Text that was only taken out** is told as *Taken out:* with the first sentence that is gone,
   also where another copy of it stays.
@@ -864,6 +867,8 @@ the new or removed text up to the end of a sentence or an item, and links to the
 and its commit. Where something is left out, it says *The rest is in the stored version*, with a
 link. It leads to the version before if all that is left out is there, and else to the new one.
 A single sentence too long to show is cut at a word.
+An opened text does not end in a colon: it ends before that sentence, since what it leads to is
+not shown.
 
 A page compares only a few pairs of versions that are new to the server, so older lines arrive
 over some readings, and the page says so until then. A version whose check against `main` has

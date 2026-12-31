@@ -542,8 +542,8 @@ func TestLinesThatDifferOnlyInWhatIsHiddenStayTwo(t *testing.T) {
 func TestAnOpenedLineEndsAtTheEndOfASentence(t *testing.T) {
 	t.Parallel()
 	words := "Word" + strings.Repeat(" word", 199)
-	body := compared(t, "AGENTS.md", "## Rule\n", "## Rule\n\nShort one. "+words+".\n")
-	shows(t, body, "<p>Short one.</p>", "The rest is in the stored version")
+	body := compared(t, "AGENTS.md", "## Rule\n", "## Rule\n\nA short one. "+words+".\n")
+	shows(t, body, "<p>A short one.</p>", "The rest is in the stored version")
 	lacks(t, body, "word word")
 
 	body = compared(t, "AGENTS.md", "## Rule\n", "## Rule\n\n"+words+".\n")
