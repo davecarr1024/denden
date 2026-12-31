@@ -39,6 +39,9 @@ const (
 	maxRemembered = 1500
 	// maxPlan is the most bytes of a document of the plan.
 	maxPlan = 1 << 20
+	// beside is how many other changes may go on while Denden starts one. There are two
+	// writers, and a request should find one of them free.
+	beside = 1
 	// What the names of a choice begin with, and those of its change end with.
 	choiceStart, changeEnd = "next-", "-change"
 )
@@ -52,8 +55,8 @@ type planState struct {
 	refused string
 }
 
-// planNext starts what was chosen last, or has the next piece of the plan chosen, if no
-// change goes on and the project allows one more today. What to choose is a task's to
+// planNext starts what was chosen last, or has the next piece of work chosen, if a writer
+// is free, nothing that Denden chose goes on, and the project allows one more today. What to choose is a task's to
 // say, and which provider answers, and when, is the scheduler's.
 //
 // A choice is named after its hour, so however often this is called, and by however many
@@ -72,7 +75,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	// A proposal is not among these, because it may wait for the owner for days.
 	unfinished, err := d.roots(ctx, &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED})
 	made, now, madeErr := d.made(ctx)
-	if err := errors.Join(err, madeErr); err != nil || len(unfinished) > 0 {
+	if err := errors.Join(err, madeErr); err != nil || len(unfinished) > beside || slices.ContainsFunc(unfinished, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
 		return err
 	}
 	var last *taskv1.Task
@@ -100,7 +103,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	// An older main may have decided otherwise by now, so its choice is not started.
 	if last != nil && !changes[last.Id+changeEnd] && last.Input.UnmarshalTo(asked) == nil && asked.Repository.GetCommit() == base {
 		if returned(last, choice) && choice.Change != nil && d.planned.refused != last.Id {
-			return d.startChange(ctx, last.Id, base, choice)
+			return d.startChange(ctx, last.Id, base, asked.Record, choice)
 		}
 		if now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour {
 			return nil // The same plan is not weighed again and again.
@@ -110,7 +113,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	if last.GetId() == key || choices >= d.Daily+spareChoices || d.planned.full == key {
 		return nil
 	}
-	record, err := d.record(ctx)
+	record, err := d.record(ctx, unfinished)
 	waiting, waitingErr := d.waiting(ctx, made)
 	if err := errors.Join(err, waitingErr); err != nil {
 		return err
@@ -180,8 +183,9 @@ func (d Desk) roots(ctx context.Context, which *taskv1.ListRequest) ([]*taskv1.T
 	return slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) }), nil
 }
 
-// record says what became of earlier changes and what is open.
-func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
+// record says what became of earlier changes, what is open and under way, and what goes
+// wrong again and again.
+func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv1.Record, error) {
 	tasks, err := d.roots(ctx, &taskv1.ListRequest{LastChangedFirst: true, Limit: recent})
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
 	if err := errors.Join(err, pullsErr); err != nil {
@@ -195,15 +199,29 @@ func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
 			record.Open = append(record.Open, fmt.Sprintf("#%d, %s", pull.Number, pull.Title))
 		}
 	}
-	words := map[string]string{}
+	for _, t := range unfinished {
+		// Its title becomes public only with its pull request.
+		asked := "A private request."
+		if published(t) {
+			asked = textOf(t)
+		}
+		record.UnderWay = append(record.UnderWay, asked)
+	}
+	pieces := map[string]*planningv1.Piece{}
 	for _, t := range tasks {
 		if choice := (&planningv1.Choice{}); isChoice(t) && returned(t, choice) {
-			words[t.Id+changeEnd] = choice.Pick.GetPiece().GetWords()
+			pieces[t.Id+changeEnd] = choice.Pick.GetPiece()
 		}
 	}
+	var study []*taskv1.Task
+	repaired := map[string]*taskv1.Task{}
 	for _, t := range tasks {
 		if isChoice(t) || !task.Final(t.State) || len(record.Recent) == remembered {
 			continue
+		}
+		// What is found becomes public, so nothing private is looked through.
+		if published(t) {
+			study = append(study, t)
 		}
 		how, onMain, err := d.became(ctx, t)
 		if err != nil {
@@ -216,10 +234,14 @@ func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
 			}
 		}
 		w := remember(t, how, onMain)
-		w.DecidedBy = words[t.Id]
+		w.DecidedBy, w.Finding = pieces[t.Id].GetWords(), pieces[t.Id].GetFinding()
+		if w.Finding != "" && w.State == planningv1.Work_STATE_LANDED && repaired[w.Finding] == nil {
+			repaired[w.Finding] = t
+		}
 		record.Recent = append(record.Recent, w)
 	}
-	return record, nil
+	record.Findings, err = d.findings(ctx, study, repaired)
+	return record, err
 }
 
 // landedLater reports whether a person landed the last version of a change that ended
@@ -257,10 +279,8 @@ func published(t *taskv1.Task) bool {
 
 // remember says what a choice may know of an earlier change.
 func remember(t *taskv1.Task, how string, onMain bool) *planningv1.Work {
-	// mine has read it already.
-	asked, end := &changev1.DevelopChangeRequest{}, &changev1.Developed{}
-	_ = t.Input.UnmarshalTo(asked)
-	w := &planningv1.Work{Id: shownName(t.Id), State: planningv1.Work_STATE_LANDED, Text: short(asked.Request.Text)}
+	end := &changev1.Developed{}
+	w := &planningv1.Work{Id: shownName(t.Id), State: planningv1.Work_STATE_LANDED, Text: textOf(t)}
 	public := published(t)
 	if !public {
 		w.Text, _, _ = strings.Cut(w.Text, "\n")
@@ -277,6 +297,13 @@ func remember(t *taskv1.Task, how string, onMain bool) *planningv1.Work {
 		w.State, w.Text = planningv1.Work_STATE_FAILED, "A private request."
 	}
 	return w
+}
+
+// textOf returns what a request that is mine asks for.
+func textOf(t *taskv1.Task) string {
+	asked := &changev1.DevelopChangeRequest{}
+	_ = t.Input.UnmarshalTo(asked) // mine has read it already.
+	return short(asked.Request.Text)
 }
 
 // lastOf returns the end of a check's log, which says what failed. It begins with what
@@ -303,8 +330,15 @@ func short(text string) string {
 
 // startChange asks for a chosen change, as a person would. The contract has checked the
 // choice, but for whether the plan says what it quotes, so that is looked up here.
-func (d Desk) startChange(ctx context.Context, chosen, base string, choice *planningv1.Choice) error {
+func (d Desk) startChange(ctx context.Context, chosen, base string, record *planningv1.Record, choice *planningv1.Choice) error {
 	basis := choice.Pick.GetPiece()
+	start := func(why string) error {
+		return d.change(ctx, byDenden, chosen+changeEnd, base, changeCap, choice.Change, choice.Change.Title+"\n\n"+choice.Change.Text+"\n\n"+why)
+	}
+	if at := slices.IndexFunc(record.GetFindings(), func(f *planningv1.Finding) bool { return f.Id == basis.GetFinding() }); at >= 0 {
+		f := record.Findings[at]
+		return start(fmt.Sprintf("Denden chose this from its own record: %s, in %s. The last time it said:\n%s", f.What, strings.Join(f.Requests, ", "), f.Latest))
+	}
 	plan, err := d.document(ctx, base, basis.GetPath())
 	if err != nil {
 		return err
@@ -314,8 +348,7 @@ func (d Desk) startChange(ctx context.Context, chosen, base string, choice *plan
 		d.Log.WarnContext(ctx, "does not start what was chosen, because the plan does not say what it quotes", "choice", chosen)
 		return nil
 	}
-	return d.change(ctx, byDenden, chosen+changeEnd, base, changeCap, choice.Change, fmt.Sprintf("%s\n\n%s\n\nDenden chose this from %s, which says:\n%s",
-		choice.Change.Title, choice.Change.Text, basis.GetPath(), basis.GetWords()))
+	return start(fmt.Sprintf("Denden chose this from %s, which says:\n%s", basis.GetPath(), basis.GetWords()))
 }
 
 // document reads a file of the repository, which is empty if it is not there.

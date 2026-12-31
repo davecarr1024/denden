@@ -27,7 +27,7 @@ const (
 	maxPart = 1000
 	// minWords is the fewest bytes that can say what is decided.
 	minWords = 20
-	// maxFailures is how often work may fail that the same words decide on.
+	// maxFailures is how often work may fail that the same words or finding decide on.
 	maxFailures = 2
 )
 
@@ -65,7 +65,7 @@ func part(name, text string) error {
 
 // allowed checks that the plan decides on what was picked, and what decided checks.
 func allowed(in *planningv1.PickNextRequest, out *planningv1.Pick) error {
-	if err := decided(in.Record, out); err != nil || out.Piece == nil {
+	if err := decided(in.Record, out); err != nil || out.Piece == nil || out.Piece.Finding != "" {
 		return err
 	}
 	if !slices.ContainsFunc(in.Project.GetDocuments(), func(d *proposalv1.Document) bool {
@@ -82,14 +82,20 @@ func Quoted(piece *planningv1.Piece, document string) bool {
 	return strings.Contains(line(document), line(piece.GetWords()))
 }
 
-// decided checks that a pick names a part of the plan on which work did not fail too often
-// already.
+// decided checks that a pick names a part of the plan or a finding, on which work did not
+// fail too often already.
 func decided(record *planningv1.Record, out *planningv1.Pick) error {
 	piece := out.GetPiece()
 	if err := part("the reason", out.GetReason()); err != nil || piece == nil {
 		return err
 	}
-	if err := errors.Join(part("the aim", piece.Aim), part("the quote", piece.Words)); err != nil {
+	if err := part("the aim", piece.Aim); err != nil {
+		return err
+	}
+	if piece.Finding != "" {
+		return repairable(record, piece)
+	}
+	if err := part("the quote", piece.Words); err != nil {
 		return err
 	}
 	words := line(piece.Words)
@@ -109,6 +115,26 @@ func decided(record *planningv1.Record, out *planningv1.Pick) error {
 	}
 	if failed >= maxFailures {
 		return fmt.Errorf("work on these words of the plan failed %d times", failed)
+	}
+	return nil
+}
+
+// repairable checks that a piece repairs a finding, and that this did not fail too often.
+func repairable(record *planningv1.Record, piece *planningv1.Piece) error {
+	if piece.Path != "" || piece.Words != "" {
+		return errors.New("a piece of work that repairs a finding quotes no document")
+	}
+	if !slices.ContainsFunc(record.GetFindings(), func(f *planningv1.Finding) bool { return f.Id == piece.Finding }) {
+		return fmt.Errorf("there is no finding %q", piece.Finding)
+	}
+	failed := 0
+	for _, w := range record.GetRecent() {
+		if w.State == planningv1.Work_STATE_FAILED && w.Finding == piece.Finding {
+			failed++
+		}
+	}
+	if failed >= maxFailures {
+		return fmt.Errorf("repairs of this finding failed %d times", failed)
 	}
 	return nil
 }
