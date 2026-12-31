@@ -4,6 +4,7 @@ package pages
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -210,6 +211,10 @@ type node struct {
 	// as another. Only the map asks for these three.
 	Name, Of    string
 	Twin, Alike bool
+	// Answered says that the name is the answer to its question.
+	Answered bool
+	// Went is how the request went, on its first task on the map.
+	Went *went
 }
 
 // ForYou is where For you shows what a task asks: the decision by itself, or its
@@ -433,6 +438,11 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		return a.SubmittedAt.AsTime().Compare(b.SubmittedAt.AsTime())
 	})
 	content.named()
+	for _, region := range content.Regions {
+		if region.Live && region.Root.Visible {
+			region.Root.Went = howItWent(region, nil)
+		}
+	}
 	// Only so many ended requests are read. If the list is full, there may be
 	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
@@ -474,6 +484,15 @@ func arrange(root, selected string, tasks []*taskv1.Task, readAt time.Time) requ
 			Blocked: t.State == taskv1.State_STATE_BLOCKED,
 		}
 		n.Behind = n.Blocked && !t.Stalled && len(unfinishedInputs(tree, t)) > 0
+		switch said := answerName(t); {
+		case said == "":
+		case t.Id == root:
+			// A request that is itself a question is named by what it asks. Its
+			// answer is in the sentence on how it went.
+			n.Name = cmp.Or(beginning(n.Waits()), n.Name)
+		default:
+			n.Name, n.Answered = said, true
+		}
 		nodes[t.Id] = n
 		r.All = append(r.All, n)
 		if owner := nodes[task.Owner(t.Id)]; owner != nil {

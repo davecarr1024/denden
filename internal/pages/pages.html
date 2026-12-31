@@ -57,13 +57,15 @@
 {{else}}<p class="none">Nothing.</p>{{end}}</section>
 {{end}}
 
+{{define "went"}}<p class="result">{{text .Result}}</p>{{with .Steps}}<ol class="timeline">
+{{range .}}<li><a href="{{link .Task}}" data-go="{{.Task}}">{{text .Words}}</a>{{with .By}} · by {{text .}}{{end}}{{if gt .Tries 1}} · {{.Tries}} tries{{end}}{{with .Took}} · took {{.}}{{end}}{{with .Running}} · running for {{.}}{{end}}{{range .Waited}} · waited {{.}}{{end}}{{with .Said}} · answered: {{text .}}{{end}}{{with .Ended}} · <b>{{.}}</b>{{end}}</li>
+{{end}}</ol>{{else}}<p class="none">Nothing yet.</p>{{end}}{{if eq .LeftOut 1}}<p class="why">1 step that only plans or hands on is left out.</p>{{else if .LeftOut}}<p class="why">{{.LeftOut}} steps that only plan or hand on are left out.</p>{{end}}{{end}}
+
 {{define "task"}}
 <h1>{{text .Shown.Id}}</h1>
 <a href="/world?id={{.Shown.Id}}">Find in the world</a>
 <p class="node {{.Shown.Sign.Look}}" id="shown"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Shown.Sign}} {{template "why" .Shown.Sign}}</p>
-{{with .Went}}<section id="went"><h2>How it went</h2>{{with .Steps}}<ol class="timeline">
-{{range .}}<li><a href="{{link .Task}}">{{text .Words}}</a>{{with .By}} · by {{text .}}{{end}}{{if gt .Tries 1}} · {{.Tries}} tries{{end}}{{with .Took}} · took {{.}}{{end}}{{with .Running}} · running for {{.}}{{end}}{{range .Waited}} · waited {{.}}{{end}}{{with .Said}} · answered: {{text .}}{{end}}{{with .Ended}} · <b>{{.}}</b>{{end}}</li>
-{{end}}</ol>{{else}}<p class="none">Nothing yet.</p>{{end}}{{if eq .LeftOut 1}}<p class="why">1 step that only plans or hands on is left out.</p>{{else if .LeftOut}}<p class="why">{{.LeftOut}} steps that only plan or hand on are left out.</p>{{end}}</section>
+{{with .Went}}<section id="went"><h2>How it went</h2>{{template "went" .}}</section>
 {{end}}
 {{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2>{{if .Paged}}<p><a class="button" href="{{decisionlink .Shown.Id}}">Answer on its page</a></p><p>Or at a terminal:</p>{{end}}<pre>{{text .Answer}}</pre></section>{{end}}
 <section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>

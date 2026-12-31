@@ -296,40 +296,63 @@ func cameTo(t *taskv1.Task) string {
 		reason := cmp.Or(beginning(t.Outcome.GetFailure().GetExplanation()), "no reason was recorded")
 		return fmt.Sprintf("ended without a result, %s: %s", show.StateName(t.State), reason)
 	}
-	value := t.Outcome.GetValue()
-	developed, landing, decided := &changev1.Developed{}, &changev1.Landing{}, &proposalv1.Decided{}
-	switch {
-	case value.UnmarshalTo(developed) == nil:
-		if commit := developed.Landing.GetCommit(); commit != "" {
-			return fmt.Sprintf("landed as %.12s", commit)
-		}
-		switch end := developed.End.(type) {
-		case *changev1.Developed_PullRequest:
-			return fmt.Sprintf("left for a person to land: pull request #%d", end.PullRequest.GetNumber())
-		case *changev1.Developed_Stopped_:
-			return "ended without a result: " + cmp.Or(stoppedWords[end.Stopped], "for a reason that this program does not know")
+	if said := cameOf(t); said != "" {
+		return said
+	}
+	developed := &changev1.Developed{}
+	if t.Outcome.GetValue().UnmarshalTo(developed) == nil {
+		if end, ok := developed.End.(*changev1.Developed_Stopped_); ok {
+			return "ended without a result: " + whyStopped(end.Stopped)
 		}
 		return "ended without a result: no pull request was opened"
-	case value.UnmarshalTo(landing) == nil:
-		if landing.Commit != "" {
-			return fmt.Sprintf("landed as %.12s", landing.Commit)
-		}
-		return "left for a person to land"
-	case value.UnmarshalTo(decided) == nil:
-		switch {
-		case decided.Proposal.GetQuestion() != "":
-			return "ended well without a change: Denden did not understand the request"
-		case !decided.Approved:
-			return "ended well without a change: the proposal was not approved"
-		}
-		steps := len(decided.Proposal.GetSteps())
-		return fmt.Sprintf("the proposal was answered with yes, with %d %s", steps, plural(steps, "step"))
 	}
-	switch t.Contract {
-	case develop.DevelopChange.Name, propose.Propose.Name:
+	if t.Contract == develop.DevelopChange.Name || t.Contract == propose.Propose.Name {
 		return "ended well, and what it came to cannot be read"
-	case review.ReviewChange.Name:
-		return "ended well without a change: the review gave its findings"
 	}
 	return "ended well without a change"
+}
+
+// cameOf is what came of a request that succeeded, where the line of an ended
+// request and the sentence of How It Went say it in the same words. It is "" for
+// any other, which each of them says its own way.
+func cameOf(t *taskv1.Task) string {
+	// A result of an unknown type says nothing.
+	message, _ := t.Outcome.GetValue().UnmarshalNew()
+	switch m := message.(type) {
+	case *changev1.Developed:
+		if commit := m.Landing.GetCommit(); commit != "" {
+			return fmt.Sprintf("landed as %.12s", commit)
+		}
+		if end, ok := m.End.(*changev1.Developed_PullRequest); ok {
+			return leftForPerson(end.PullRequest)
+		}
+	case *changev1.Landing:
+		if m.Commit != "" {
+			return fmt.Sprintf("landed as %.12s", m.Commit)
+		}
+		return "left for a person to land"
+	case *proposalv1.Decided:
+		switch {
+		case m.Proposal.GetQuestion() != "":
+			return "ended well without a change: Denden did not understand the request"
+		case !m.Approved:
+			return "ended well without a change: the proposal was not approved"
+		}
+		steps := len(m.Proposal.GetSteps())
+		return fmt.Sprintf("the proposal was answered with yes, with %d %s", steps, plural(steps, "step"))
+	default:
+		if t.Contract == review.ReviewChange.Name {
+			return "ended well without a change: the review gave its findings"
+		}
+	}
+	return ""
+}
+
+func leftForPerson(pull *changev1.PullRequest) string {
+	return fmt.Sprintf("left for a person to land: pull request #%d", pull.GetNumber())
+}
+
+// whyStopped is why the work on a change stopped without a pull request.
+func whyStopped(why changev1.Developed_Stopped) string {
+	return cmp.Or(stoppedWords[why], "for a reason that this program does not know")
 }
