@@ -775,8 +775,13 @@ function stand(own, middle, across, down) {
   for (const link of scene.links.values()) if (link.hex) perch(link);
 }
 
-// How wide the name of a step is in one line and in two, and how high a line is,
-// in the pixels of the window.
+// Where a name may be broken: between words, and after a hyphen that stands
+// between a word and a letter. The browser breaks there too, and never within a
+// word of a name.
+const breaks = /\s+|(?<=[^\s-]-)(?=\p{L})/gu;
+
+// How wide the name of a step, or of a document, is in one line and in two, and
+// how high a line is, in the pixels of the window.
 function stepWords(text) {
   return measure(JSON.stringify(["step", text]), () => element("strong", "", "step-name"), probe => {
     // With room for its padding, and a little more for what rounding takes.
@@ -784,32 +789,32 @@ function stepWords(text) {
       probe.textContent = some;
       return probe.offsetWidth + 8;
     };
-    const words = text.split(/\s+/);
     const one = width(text);
     const line = probe.offsetHeight;
-    const two = words.length === 1 ? Math.ceil(one / 2) + 8 : Math.min(...words.slice(1).map((_, i) =>
-      Math.max(width(words.slice(0, i + 1).join(" ")), width(words.slice(i + 1).join(" ")))));
-    return {count: words.length, one, two, line};
+    // Without a place to break, there is no second line.
+    const two = Math.min(Infinity, ...[...text.matchAll(breaks)].map(({index, 0: space}) =>
+      Math.max(width(text.slice(0, index)), width(text.slice(index + space.length)))));
+    return {one, two, line};
   });
 }
 
 // Finds room for names beside their shapes: below, right, left or above. With
 // cut, a name that has no room for all of it is cut after a whole word, and a
-// word that is longer than the window is broken. The steps get the room in
+// part that is longer than the window is cut with "…". The steps get the room in
 // their order. On a map that is looked at so closely, a name that keeps its
 // size on the screen takes so much less of the map.
 function nameSteps(steps, taken, clear, wide, cut, closeness = 1) {
   const found = new Map();
   const find = (point, text, broken) => {
-    const {count, one, two, line} = stepWords(text);
+    const {one, two, line} = stepWords(text);
+    const whole = two === Infinity; // It cannot be broken.
     const boxes = [];
-    if (one <= wide && (count === 1 || one <= 96)) boxes.push({w: one, h: line});
-    if (count > 1 && two <= wide) boxes.push({w: two, h: 2 * line});
-    // A word that no line of the window holds may be broken, in less room the
-    // less there is.
-    for (const room of count === 1 && broken && one > wide ? [wide, 96, 48] : []) {
-      const w = Math.min(two, wide, room);
-      boxes.push({w, h: 2 * line, clipped: w < two});
+    if (one <= wide && (whole || one <= 96)) boxes.push({w: one, h: line});
+    if (two <= wide) boxes.push({w: two, h: 2 * line});
+    // A part that no line of the window holds is cut, in less room the less
+    // there is. The style sheet ends it with "…".
+    for (const room of whole && broken && one > wide ? [wide, 96, 48] : []) {
+      boxes.push({w: room, h: line, clipped: true});
     }
     const {x, y, radius: r} = point;
     // A name that is shown only from nearby keeps its size on the screen. So
@@ -846,9 +851,10 @@ function nameSteps(steps, taken, clear, wide, cut, closeness = 1) {
 }
 
 // Which names get room first: that of what is selected, then of what runs, waits
-// for a person or failed, then of the others, and of each the newest first.
+// for a person or failed, then of the other steps, then of documents, and of
+// each the newest first.
 function ranked(steps) {
-  const rank = ({task, look}) => task === selected ? 0 : ["lit", "asks", "failed"].includes(look) ? 1 : 2;
+  const rank = ({task, look, item}) => task === selected ? 0 : ["lit", "asks", "failed"].includes(look) ? 1 : item ? 3 : 2;
   return [...steps].sort((a, b) => rank(a) - rank(b) || b.order - a.order);
 }
 
@@ -857,24 +863,25 @@ function goHome() {
   for (const one of scene.regions) {
     const {root, own} = one;
     one.stepped = []; // What its outline has to hold, and its things stay off.
-    for (const {node} of own) {
+    for (const {node, item} of own) {
       if (!node.matches(".stepped, .unroomed")) continue;
       node.classList.remove("stepped", "unroomed");
       const link = node.querySelector(".select");
       const strong = link.querySelector("strong");
       strong.textContent = fullName(strong);
       strong.removeAttribute("style");
-      link.removeAttribute("title");
+      // A document has a title of its own, which says all of its name.
+      if (!item) link.removeAttribute("title");
       link.removeAttribute("aria-label");
     }
     stand(own, arranged.centres.get(root), 1, 1);
   }
 }
 
-// Gives the steps of the request that is looked at closely room for their whole
-// names, and moves them apart where there is none, as far as the window is wide
-// and on nothing of another request. A name that still has no place is not seen.
-// Then all are put where they now stand.
+// Gives the steps and documents of the request that is looked at closely room
+// for their whole names, and moves them apart where the name of a step has none,
+// as far as the window is wide and on nothing of another request. A name that
+// still has no place is not seen. Then all are put where they now stand.
 function makeRoom(titles) {
   for (const one of scene.regions) {
     const {region, root, own} = one;
@@ -882,22 +889,31 @@ function makeRoom(titles) {
     const centre = arranged.centres.get(root);
     // A running or asking step of a crowded map may have too little room too.
     const crowded = arranged.radii.get(root).level === last;
-    const steps = own.filter(point => {
+    // The steps for whose names shapes move apart. A document, or a name that
+    // is only cut below its shape, takes what room there is then.
+    const movers = [];
+    const others = [];
+    for (const point of own) {
       const strong = point.node.querySelector("strong");
-      return !point.item && (point.node.classList.contains("nameless") ||
-        (crowded && strong.scrollHeight > strong.clientHeight + 1));
-    });
-    for (const point of steps) {
+      const nameless = point.node.classList.contains("nameless");
+      if (!point.item && (nameless || (crowded && strong.scrollHeight > strong.clientHeight + 1))) {
+        movers.push(point);
+      } else if (nameless || strong.scrollWidth > strong.clientWidth + 1) {
+        others.push(point);
+      }
+    }
+    const names = [...movers, ...others];
+    for (const point of names) {
       point.full = fullName(point.node.querySelector("strong")).trim();
       point.node.classList.add("stepped");
     }
-    if (!steps.length) continue;
+    if (!names.length) continue;
     const wide = arranged.width - 16;
     const low = Math.max(arranged.left + 8, Math.min(arranged.wide - 8 - wide, centre.x - wide / 2));
-    const others = [...scene.regions.filter(other => other !== one).flatMap(other => covered(other)), ...titles];
+    const elsewhere = [...scene.regions.filter(other => other !== one).flatMap(other => covered(other)), ...titles];
     const meets = (box, some) => some.some(other =>
       box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
-    const foreign = box => meets(box, others);
+    const foreign = box => meets(box, elsewhere);
     const square = ({x, y, radius}) => ({left: x - radius, top: y - radius, right: x + radius, bottom: y + radius});
     // A name also stays off the edges of the squares of another request's shapes.
     const shapes = scene.regions.filter(other => other !== one).flatMap(other => other.own.map(square));
@@ -906,7 +922,7 @@ function makeRoom(titles) {
       const from = home.x - centre.x;
       return from ? (low + (from > 0 ? wide - radius : radius) - centre.x) / from : 4;
     })));
-    const lay = ([sideways, down], cut, order = steps, closeness = 1) => {
+    const lay = ([sideways, down], cut, order = movers, closeness = 1) => {
       stand(own, centre, sideways, down);
       return nameSteps(order, [...covered(one, true), ...own.map(square)], clear, wide, cut, closeness);
     };
@@ -924,15 +940,15 @@ function makeRoom(titles) {
     // looked at, and the places of their names do. Where not all have room for
     // their whole names, the more important come first.
     const closeness = Math.max(1, view.scale);
-    let named = lay(best.apart, false, steps, closeness);
-    if (named.missing) named = lay(best.apart, true, ranked(steps), closeness);
-    for (const point of steps) {
+    let named = lay(best.apart, false, names, closeness);
+    if (named.missing) named = lay(best.apart, true, ranked(names), closeness);
+    for (const point of names) {
       const {node} = point;
       const spot = named.found.get(point);
       const link = node.querySelector(".select");
       if (!spot) {
         node.classList.replace("stepped", "unroomed");
-        link.title = point.full;
+        if (!point.item) link.title = point.full;
         continue;
       }
       const {w, h, px, py, kx, ky, text, clipped, box, kept} = spot;
@@ -951,7 +967,7 @@ function makeRoom(titles) {
       if (text === point.full && !clipped) continue;
       // A mouse that rests on it and a screen reader still get all of it.
       strong.textContent = text;
-      link.title = point.full;
+      if (!point.item) link.title = point.full;
       link.setAttribute("aria-label", [point.full, ...[...link.children]
         .filter(part => part !== strong && !part.matches(".halo")).map(part => part.textContent)].join(" "));
     }
@@ -995,7 +1011,8 @@ function place() {
     const spots = [...plan.clusters.get(root).values()];
     const low = region.classList.contains("long") ? lowering(spots, plan.fit, made.plain ?? made) : 0;
     // How much lower, or higher, they stand while the map is drawn smaller.
-    const extra = plan.fit < 1 ? Math.round(farLowering(spots, farHeading(one, plan.fit), made) - low) : 0;
+    // It is searched once for an arrangement, and kept with the request in it.
+    const extra = plan.fit < 1 ? Math.round((made.lowered ??= farLowering(spots, farHeading(one, plan.fit), made)) - low) : 0;
     // Its things are no larger than its tasks, which may be smaller than others.
     region.style.setProperty("--shape", sizes[made.level].shape + "px");
     region.dataset.things = made.level;
