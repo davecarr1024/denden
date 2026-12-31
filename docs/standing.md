@@ -80,14 +80,15 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    left is in Den already.
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
    that counts, and six touched guarded files. On the night to 31 December none did:
-   Denden wrote eleven of the changes that landed, and all went through a session, because requests with `-no-review`
-   need a reading from outside until 5 January. So first more of what reviews say should be fixed is
+   from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
+   and need a reading from outside until 5 January. The other two, #346 and #347, had also stopped at one test each,
+   which a session repaired. So first more of what reviews say should be fixed is
    repaired before a judge reads it. Before it came the end of a paid task that
    its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready).
    Codex had 8 percent of its week left on 30 December, until 5 January, and reviews use most of it. So each
    request is weighed by the readings of Codex that it needs. First comes what makes a review cost less: Claude
    does the search for simplifications, and questions begin alike for the cache. Then the view that is under way,
-   what is happening now, and the map that fills the window. The further round of repairs waits, because it needs more readings. A change whose check
+   what is happening now, and the map that fills the window, which are on `main`. The further round of repairs waits, because it needs more readings. A change whose check
    fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Since #335 it repairs such a change first, because
    12 of 13 that were only brought up on 30 December failed again. Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. After that comes a conflict with `main` that the fixer repairs.
@@ -130,7 +131,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
 | Which plan does what, and how much of it is used | A session | 5 January |
 | The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. They are on `main` with #293, and a second Claude writer with #304 | A session | Both have done real work on Den |
-| Every change of the world's page | Sent by a session, one after the other | The map fills the window |
+| Every change of the world's page | Sent by a session, one after the other | The world's [direction](world.md) is built, or I end it |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed. The first changes what guards a review, so it waits for Codex's next week, from 6 January |
 
 ### Pull Requests And Branches That Are Not On Main
@@ -141,7 +142,8 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | #312 | After an update Den loads its main pages and goes back by itself if one that worked fails. Waits for my yes |
 | #344, #350 | A writer is told at once that it may not touch a file. Wait for my yes |
 | #352, #359 | See row 2, After them. Both change contracts, so they land on a Den without open work |
-| #290 | Replaced by #309. Can be closed |
+| #280, draft | Denden asks for a repair by itself when finished patches keep getting lost. Waits for the planner's first results |
+| #290, #358 | Replaced by #309 and #360. Can be closed |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | #8 | Mockups of the world, for reference. Never lands |
@@ -157,6 +159,9 @@ goes to a private repository of its own. Passwords, tokens and keys are in neith
 
 ## What Waits For Me
 
+- **A yes or no to three changes.** After an update Den loads its main pages and goes back by itself if one that
+  worked fails (#312). A writer is told at once that it may not touch a file (#344, with its test #350). A failed
+  check runs once more if there is nothing to repair (#352).
 - **A private repository for the nightly copy of Knowledge,** and a key that the server makes, which takes
   about three minutes. [The steps](hosting.md#keep-knowledge-off-the-machine). Until I have done them, nothing is sent.
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
