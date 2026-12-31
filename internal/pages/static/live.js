@@ -56,7 +56,11 @@ function replace(html, compared) {
   // words, so that no other entry opens in its place when the document changes.
   const read = () => [...main.querySelectorAll("#goal details, #outside details")];
   const opened = new Set(read().filter((part) => part.open).map((part) => part.textContent));
+  // So does the history of a request, which grows while it runs.
+  const past = () => main.querySelector("#timeline details");
+  const unfolded = past()?.open;
   main.innerHTML = html;
+  if (unfolded && past()) past().open = true;
   shown = compared;
   read().forEach((part) => opened.has(part.textContent) && (part.open = true));
   document.dispatchEvent(new Event("pagechange"));

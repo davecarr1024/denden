@@ -778,8 +778,11 @@ Tests are part of the product, not a check on it.
 <a name="watching"></a>
 ## Watching
 
-The pages of Den and what they show have [a document of their own](watching.md). What
-keeps them safe is a rule, and stays here:
+The pages of Den and what they show have [a document of their own](watching.md).
+`internal/story` puts together [how a request went](watching.md#how-it-went) from its tasks
+and transitions, as `List` and `History` return them: a list of the request, its tasks,
+tries, waits and questions, without the texts of people and models. It reads and stores
+nothing. What keeps the pages safe is a rule, and stays here:
 
 - Reading a page changes nothing. Only the form of a [decision](#decisions), the form
   of a request for a [proposal](#proposals), the one that asks for a card about a trouble,

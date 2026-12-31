@@ -490,6 +490,8 @@ type taskPage struct {
 	// Paged says that the question has a page on which it can be answered too.
 	Paged  bool
 	Events []*taskv1.Transition
+	// Went is how a request went, or nil on the page of any other task.
+	Went *went
 }
 
 func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
@@ -532,6 +534,9 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 				shown.Sign.At = shown.NotBefore
 			}
 		}
+	}
+	if id == root {
+		content.Went = howItWent(whole, content.Events)
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
 }
