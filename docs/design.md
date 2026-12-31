@@ -1559,13 +1559,15 @@ built from:
    The choice becomes public. So it is shown the words only of requests whose recorded origin is a
    comment on GitHub, or Denden itself. Of any other, such as one from the box, it is told the
    title once there is a pull request, and otherwise only that it failed. If three changes
-   that Denden chose wait for a person, it asks for nothing.
+   that Denden chose wait for a person, it asks for nothing. A change that ended without a pull
+   request counts as done if its last version is on `main` all the same, because a person landed it.
 2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
    which work failed twice among those changes.
 3. **Word.** A model words the request, with the documents that say how things are built. A title
-   that an earlier request had is refused, and so is a request that may change a file in a
+   that an earlier request had is refused. The request also asks to take the piece out of
+   [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a
    folder that holds the rules for writing, publishing and asking.
 
 The contract of the whole choice promises the same as those of the two answers, but for the

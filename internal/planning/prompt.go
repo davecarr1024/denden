@@ -110,6 +110,9 @@ cannot build, run, or look anything up, and cannot ask back.
   writer refuses if one is missing. Never name a file in %s.
 - If docs/standing.md has a ready request for this aim, take its text word for word and
   the files that its command line names, without that line. Give it a title of your own.
+- docs/standing.md lists what is open. Ask that the change also takes this piece out of there,
+  wherever it stands as ready, next, or put off, and leaves the rest of that page as it is. If
+  it stays, the same piece is picked again.
 - If earlier work below asked for something like it and failed, ask for something simpler, or
   give what was missing. Never use its title again.
 
