@@ -1185,7 +1185,10 @@ Denden's ceiling counts as such a refusal, and so does one that says the limit i
 message alone does not, and neither does a worker that is not there or only busy. The
 scheduler writes on the attempt for whom Claude stood in. It gets the same question and
 material as Codex would, and nothing of the writing. The writer's worker gives the answer for
-at most $1.
+at most $1, and stops at half of that, because a price is only known after a reply. A review
+of 370 KB went past that half. So where the material is over 260 KB, the largest rule files
+are left out until it fits. `AGENTS.md`, `CLAUDE.md` and the decisions always stay, and the
+question names what was left out.
 
 **The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
 and not if Claude gave that one. Where one review is enough, it asks for an
