@@ -29,14 +29,10 @@ body:has(.world) { max-width: none; }
 .map, .map-layout aside { border: 1px solid #ccc6be; background: var(--wall); }
 .map { position: relative; }
 .map-layout aside { position: absolute; top: .6rem; right: .6rem; z-index: 3; width: 19rem; max-height: calc(100% - 1.2rem); overflow: auto; border-radius: .6rem; box-shadow: 0 4px 18px #2925261f; background: #fffefaf2; }
-.map-layout.closed aside, [data-panel="open"] { display: none; }
-.map-layout.closed [data-panel="open"] { display: inline-block; }
 .map-layout aside h2 { display: flex; justify-content: space-between; align-items: center; margin: 0; padding: .5rem 1rem; border-bottom: 1px solid var(--edge); font-size: .9rem; }
 .map-layout aside h2 a { font-size: 1.3rem; text-decoration: none; padding: 0 .4rem; }
-.reopen, .everything { position: absolute; z-index: 2; top: .6rem; left: .6rem; margin: 0; }
-/* It stands below the way back to the inspector, where that is shown. */
-.map-layout.closed .everything { top: 2.8rem; }
-.reopen a, .everything a { padding: .2rem .6rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
+.everything { position: absolute; z-index: 2; top: .6rem; left: .6rem; margin: 0; }
+.everything a { padding: .2rem .6rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .3rem; text-decoration: none; font-weight: 700; }
 /* The room for a scrollbar is always kept, so that one does not change the width. */
 .viewport { overflow: hidden auto; scrollbar-gutter: stable;padding: 2.8rem .6rem 2.8rem; height: calc(100vh - 11rem); min-height: 26rem; background: radial-gradient(#d5dace .95px, transparent 1px) 0 0/17px 17px #f8f9ee; }
 .canvas { position: relative; transform-origin: 0 0; }
@@ -213,11 +209,73 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .canvas.far .point.placed.asks { z-index: 2; }
 .canvas.far .point.asks .halo { scale: calc(1 / var(--scale)); }
 
-/* On a narrow screen the inspector and the legend stand below the map. */
+/* While the script shows the map, it fills the window below one slim bar, and the
+   page never scrolls. Without the script the page is as it is above and below. */
+.short, .bar-tabs { display: none; }
+html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; }
+.mapped body { display: flex; flex-direction: column; max-width: none; margin: 0; padding: 0; }
+.mapped main { flex: 1; min-height: 0; position: relative; }
+.mapped :is(.world, .map-layout, .map) { height: 100%; }
+.mapped .map { border: 0; }
+.mapped .viewport { height: 100%; min-height: 0; padding: 3.25rem .6rem; overflow: hidden; touch-action: none; }
+.mapped .world:has(#waits) .viewport { padding-top: 3.5rem; }
+/* Still read aloud. */
+.mapped :is(.map-title, .glance, header #old) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mapped :is(.guide, .world > .awaits) { display: none; }
+.mapped #waits { position: absolute; z-index: 4; top: .3rem; left: .6rem; right: .6rem; margin: 0; }
+.mapped #waits :is(li + li, p, .why) { display: none; }
+.mapped #waits li a { display: flex; align-items: center; min-height: 44px; padding: 0 .6rem; }
+.mapped #waits strong { display: block; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.mapped .everything { top: .3rem; }
+.mapped .world:has(#waits) .everything { top: 3.5rem; }
+.mapped .everything a { display: inline-flex; align-items: center; min-height: 44px; }
+.mapped .key { position: absolute; z-index: 3; left: .6rem; bottom: .3rem; max-width: min(34rem, calc(100% - 1.2rem)); max-height: calc(100% - 1rem); display: flex; flex-direction: column; border: 1px solid var(--edge); }
+.mapped .key summary { display: flex; flex: none; align-items: center; min-height: 44px; padding: 0 .8rem; }
+.mapped .legend { min-height: 0; max-height: 60dvh; overflow: auto; overscroll-behavior: contain; }
+
+.mapped body > aside { position: fixed; z-index: 9; top: 3rem; right: 0; bottom: 0; width: min(22rem, 33.333vw); overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; background: var(--wall); border-left: 1px solid var(--edge); box-shadow: 0 0 18px #2925261f; }
+.mapped body > aside.closed { display: none; }
+.mapped body > aside h2 { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 0 .5rem 0 1rem; background: var(--wall); border-bottom: 1px solid var(--edge); font-size: .9rem; touch-action: none; }
+.mapped body > aside h2 a { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-size: 1.3rem; text-decoration: none; }
+.mapped body > aside :focus-visible { outline: 3px solid #004aa0; }
+@media (pointer: coarse) { .mapped #inspect a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; } }
+@media (prefers-reduced-motion: no-preference) { .mapped body > aside { animation: slide .25s ease-out; } }
+@keyframes slide { from { translate: 100% 0; } }
+
+/* The bar of a phone, at every size. */
+.mapped header { position: relative; flex: none; flex-wrap: nowrap; gap: .25rem; height: 3rem; padding: 0 .25rem; transform: none; }
+.mapped .name { flex: none; justify-content: center; width: 44px; height: 44px; gap: 0; font-size: 0; }
+.mapped :is(.name strong, .here) { display: none; }
+.mapped .name svg { width: 28px; height: 28px; }
+.mapped header .now { flex: 1; min-width: 0; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 44px; font-weight: 700; }
+.mapped #needs { display: flex; }
+.mapped header .tool { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .15rem; min-width: 44px; min-height: 44px; padding: 0 .2rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; }
+.mapped header .tool.waits { color: var(--asks); }
+.mapped header .tool.wrong { color: var(--bad); }
+.mapped header:not(:has(#request)) [popovertarget="request"] { display: none; }
+.mapped .some { display: none; color: var(--lit); font-size: .7rem; }
+.mapped header:has(#request textarea:not(:placeholder-shown)) .some { display: inline; }
+.mapped #menu:not(:popover-open), .mapped #request:not(:popover-open) { display: none; }
+.mapped #menu:popover-open, .mapped #request:popover-open { display: block; position: fixed; inset: 3rem 0 auto; width: auto; max-width: none; height: auto; max-height: calc(100dvh - 3rem); overflow: auto; overscroll-behavior: contain; margin: 0; padding: .5rem 1.25rem .75rem; border: 0; border-bottom: 1px solid var(--edge); background: var(--paper); color: var(--text); box-shadow: 0 .5rem 1rem #29252626; }
+.mapped #menu nav { flex-direction: column; gap: 0; }
+.mapped #menu :is(nav a, .elsewhere a) { display: flex; align-items: center; min-height: 44px; padding: 0 .5rem; }
+.mapped header .instance { display: block; }
+/* Tabs that do not fit wrap out of sight. The menu has them all. */
+@media (min-width: 70rem) {
+  .mapped header .now { flex: 0 1 auto; margin-right: 1rem; }
+  .mapped .bar-tabs { display: flex; flex: 1 1 0; flex-wrap: wrap; gap: 0 1rem; height: 3rem; min-width: 0; overflow: hidden; }
+  .mapped .bar-tabs a { line-height: 3rem; font-weight: 600; text-decoration: none; }
+  .mapped .bar-tabs a[aria-current] { box-shadow: inset 0 -3px #b43922; }
+}
+@media (max-width: 49.99rem) {
+  .mapped body > aside { top: auto; left: 0; width: auto; max-height: 50vh; max-height: 50dvh; border-left: 0; border-top: 1px solid var(--edge); border-radius: .8rem .8rem 0 0; }
+  @keyframes slide { from { translate: 0 100%; } }
+}
+
+/* Without the script, on a narrow screen the inspector and the legend stand below the map. */
 @media (max-width: 49.99rem) {
   .map-layout aside { position: static; width: auto; max-height: none; margin-top: 1rem; box-shadow: none; }
-  .map-layout.closed aside { display: block; }
-  [data-panel] { display: none !important; }
+  html:not(.mapped) [data-panel] { display: none; }
   .viewport { height: 56vh; min-height: 0; }
   .key { position: static; max-width: none; border: 0; border-top: 1px solid var(--edge); }
   .map-title h1 { font-size: 1.35rem; }
