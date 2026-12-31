@@ -276,6 +276,10 @@ name a task, as in `/world?id=…`.
   and opens the inspector for that shape.
   **The name of a request stands within its outline.** One that does not fit is cut, and a
   mouse that rests on it and a screen reader still get all of it.
+  On a map that is drawn smaller, a request's name keeps its size on the screen: the shapes of a
+  request stand lower to make room for it. Where that is not enough for a name, the requests are
+  made larger for their names if the map is then drawn no smaller. A name without room is cut
+  after a whole word. Looked at closely, the request has its shapes and outline as at full size.
   The map is arranged again when shapes or its room change. A shape stays near where it was where it
   can. Moving is no pulse. Reloading arranges the map anew.
 
