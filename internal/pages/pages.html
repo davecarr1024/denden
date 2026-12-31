@@ -67,16 +67,16 @@
 {{end}}
 {{if .Answer}}<section id="answer"><h2>The question</h2><pre>{{text .Input}}</pre><h2>To answer</h2>{{if .Paged}}<p><a class="button" href="{{decisionlink .Shown.Id}}">Answer on its page</a></p><p>Or at a terminal:</p>{{end}}<pre>{{text .Answer}}</pre></section>{{end}}
 <section id="tree"><h2>The whole request</h2><ul class="tree">{{template "node" .Root}}</ul>{{template "money" .}}</section>
-{{if .Value}}<section id="value"><h2>Result</h2><pre>{{text .Value}}</pre></section>{{end}}
+{{if .Value}}<section id="value"><h2>Result</h2>{{with .Pull}}<p><a href="{{.Url}}">Pull request #{{.Number}}</a></p>{{end}}<details><summary>The raw result, {{characters .Value}} characters</summary><pre>{{text .Value}}</pre></details></section>{{end}}
 <section id="attempts"><h2>Attempts</h2>
-{{if .Shown.Attempts}}<table><thead><tr><th>#</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Tokens</th><th>Outcome</th><th>Started</th><th>Ended</th><th>Took</th></tr></thead><tbody>
-{{range .Shown.Attempts}}<tr data-attempt="{{.Number}}"><td>{{.Number}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .)}}</td><td>{{text (models .)}}</td><td>{{tokens .}}</td><td>{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td><td>{{took .}}</td></tr>
+{{if .Shown.Attempts}}<table class="stacked"><thead><tr><th>#</th><th>Worker</th><th>Implementation</th><th>Commit</th><th>Models</th><th>Tokens</th><th>Outcome</th><th>Started</th><th>Ended</th><th>Took</th></tr></thead><tbody>
+{{range .Shown.Attempts}}<tr data-attempt="{{.Number}}"><td data-label="Attempt">{{.Number}}</td><td{{if .Worker}} data-label="Worker"{{end}}>{{text .Worker}}</td><td{{if or .Implementation .ImplementationVersion}} data-label="Implementation"{{end}}>{{text .Implementation}} {{text .ImplementationVersion}}</td><td{{if .Build}} data-label="Commit"{{end}}>{{text (commit .)}}</td><td{{if .Models}} data-label="Models"{{end}}>{{text (models .)}}</td><td{{if .Usage}} data-label="Tokens"{{end}}>{{tokens .}}</td><td class="lead" data-label="Outcome">{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}</td><td{{if .StartedAt}} data-label="Started"{{end}}>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td{{if .EndedAt}} data-label="Ended"{{end}}>{{with .EndedAt}}{{template "time" .}}{{end}}</td><td{{if took .}} data-label="Took"{{end}}>{{took .}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">None.</p>{{end}}
 {{with .Cost}}<p class="money">Cost: {{.}}</p>{{end}}</section>
 <section id="timeline">{{if .Went}}<details><summary>What happened</summary>{{else}}<h2>What happened</h2>{{end}}<ol class="timeline">
 {{range .Events}}<li>{{template "time" .At}} <a href="{{link .Task}}">{{text .Task}}</a> <b>{{state .To}}</b> <span class="why">{{text .Why}}</span></li>
 {{end}}</ol>{{if .Went}}</details>{{end}}</section>
-{{if not .Answer}}<section id="input"><h2>Input</h2><pre>{{text .Input}}</pre></section>{{end}}
+{{if not .Answer}}<section id="input"><h2>Input</h2><details><summary>The raw input, {{characters .Input}} characters</summary><pre>{{text .Input}}</pre></details></section>{{end}}
 {{end}}
 
 {{define "trouble"}}<h1>What is wrong</h1>
