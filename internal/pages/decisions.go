@@ -30,7 +30,8 @@ type question struct {
 	Statement string
 	// Said is what the person answered, or nothing yet.
 	Said string
-	// Proposal says that a request for a proposal asks this.
+	// Proposal says that the page warns about a note as for a proposal, because one asks
+	// this, or because who asks could not be read.
 	Proposal bool
 }
 
@@ -225,10 +226,13 @@ func (p pages) decision(ctx context.Context, r *http.Request) (page, error) {
 	if owner := task.Owner(q.Task.Id); owner != "" && open && q.Statement == "" {
 		asker, err := p.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: owner}))
 		if err != nil {
-			return page{}, err
+			// The question stays answerable, and a note may become public, so warn.
+			p.log.ErrorContext(ctx, "an asking task could not be read", "code", connect.CodeOf(err))
+			q.Proposal = true
+		} else {
+			contract := asker.Msg.Task.GetContract()
+			q.Proposal = contract == propose.Propose.Name || contract == propose.FollowUp.Name
 		}
-		contract := asker.Msg.Task.GetContract()
-		q.Proposal = contract == propose.Propose.Name || contract == propose.FollowUp.Name
 	}
 	return page{Title: q.Brief.GetTitle(), Name: "decision", Content: q}, nil
 }

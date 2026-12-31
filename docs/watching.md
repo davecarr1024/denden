@@ -67,7 +67,8 @@ name a task, as in `/world?id=…`.
   that development agents can only see GitHub, that a note beside *Yes* goes into every change
   request, where anyone can read it on the pull request, and to leave out private details. That
   promises nothing about who can read other replies. Other decisions and signed approvals do not
-  show it.
+  show it. When the task that asks an open question cannot be read, the page still shows the
+  question and its form, with these careful words, whoever asked.
   With scripts on, a changed page cannot replace a draft. If sending or the
   redirect fails, the answer stays in the form on this tab. Check the decision
   in the new tab offered before trying again.
