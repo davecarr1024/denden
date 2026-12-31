@@ -113,18 +113,25 @@ func projectReviewer(m model.Model, plan string) work.Implementation {
 	return work.Implement(FindProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
 		in *reviewv1.FindProjectDefectsRequest,
 	) (work.Result[*reviewv1.ProjectReport], error) {
-		return assess(ctx, t, m, in)
+		return assess(ctx, t, m, defects, in)
 	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
 }
 
 // AvailableProject returns a way to search a change for defects under the
 // project's invariant, which the scheduler gives to a second provider only while the
-// first one's plan is used up.
+// first one's plan is used up. It is shown fewer rule files if a change is large, so that
+// the answer fits its price.
 func AvailableProject(m model.Model, plan string) work.Implementation {
+	k := defects
+	k.room = standInRoom
+	return available(m, plan, k)
+}
+
+func available(m model.Model, plan string, k kind) work.Implementation {
 	return work.Implement(AvailableProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
 		in *reviewv1.AvailableProjectDefectsRequest,
 	) (work.Result[*reviewv1.ProjectReport], error) {
-		return assess(ctx, t, m, plain(in))
+		return assess(ctx, t, m, k, plain(in))
 	}).Costing(m.MaxMicrodollars()).OnQuota(plan)
 }
 
@@ -133,12 +140,12 @@ func plain(in *reviewv1.AvailableProjectDefectsRequest) *reviewv1.FindProjectDef
 	return &reviewv1.FindProjectDefectsRequest{Material: in.Material, Ref: in.Ref, Invariant: in.Invariant}
 }
 
-func assess(ctx context.Context, t *work.Task, m model.Model, in *reviewv1.FindProjectDefectsRequest) (work.Result[*reviewv1.ProjectReport], error) {
+func assess(ctx context.Context, t *work.Task, m model.Model, k kind, in *reviewv1.FindProjectDefectsRequest) (work.Result[*reviewv1.ProjectReport], error) {
 	none := work.Result[*reviewv1.ProjectReport]{}
 	if !trusted(in) {
 		return none, &work.Failure{Reason: taskv1.Reason_REASON_INVALID_INPUT, Explanation: "the project review lacks its trusted invariant or material"}
 	}
-	found, judgment, err := inspect(ctx, t, m, defects, in.Material, in.Invariant)
+	found, judgment, err := inspect(ctx, t, m, k, in.Material, in.Invariant)
 	if err != nil {
 		return none, err
 	}
