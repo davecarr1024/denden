@@ -124,6 +124,55 @@ func TestATaskThatWasTriedMoreThanOnceSaysSo(t *testing.T) {
 	})
 }
 
+func TestTheSelectedTaskKeepsItsMarkWhereNamesAreHidden(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	// Much work, so that a phone hides the names. Two parts of the first request
+	// were tried twice, and wait.
+	// Each request is taken before any has parts, which a claim could find.
+	var leases []*taskv1.Lease
+	for i := range 4 {
+		request := fmt.Sprint("request-", i)
+		s.submit(nil, request, tt.Draft(request))
+		leases = append(leases, s.take("ann"))
+	}
+	for i, lease := range leases {
+		if i == 0 {
+			for _, part := range []string{"one", "two"} {
+				s.submit(lease, part, tt.Look("rail"))
+				s.finish(&taskv1.FinishRequest{
+					Lease:  s.planned("bob"),
+					Result: &taskv1.FinishRequest_RetryBecause{RetryBecause: "the pen broke"},
+				})
+				s.finish(&taskv1.FinishRequest{Lease: s.planned("bob"), Result: &taskv1.FinishRequest_Postpone{Postpone: &taskv1.Postponement{
+					Delay: durationpb.New(time.Hour), WaitingFor: "rain",
+				}}})
+			}
+		}
+		for j := range 30 {
+			s.submit(lease, fmt.Sprint("part-", j), tt.Draft(fmt.Sprint(i, "-", j)))
+		}
+	}
+
+	w := watch(t, s.URL+"/overview")
+	onAPhone(w.Tab)
+	load(w.Tab, `location.assign("/world?id=request-0/one")`)
+	w.Wait(`document.querySelectorAll(".point.placed").length === 126 && ` + rested)
+	w.Wait(`(() => {
+		const point = (task) => document.querySelector('.point[data-task="request-0/' + task + '"]');
+		const hidden = (task) => point(task).querySelector("strong").getBoundingClientRect().width <= 1;
+		const mark = point("one").querySelector(".tried"), other = point("two").querySelector(".tried");
+		return point("one").classList.contains("chosen") && hidden("one") && hidden("two") &&
+			mark.checkVisibility() && mark.textContent === "2×" && mark.getBoundingClientRect().height >= 12 &&
+			other.textContent === "2×" && !other.checkVisibility();
+	})()`)
+
+	// The legend says what the mark and the hollow shape mean.
+	w.Tap(w.Middle(".key summary"))
+	w.Wait(`(() => { const said = [...document.querySelectorAll(".legend li")].map((li) => li.innerText.replace(/\s+/g, ""));
+		return said.includes("2×neededmorethanonetry") && said.includes("‖heldup") && !said.join().includes("blocked") })()`)
+}
+
 func TestTheThingsOfAnEndedRequestAreNoLargerThanItsTasks(t *testing.T) {
 	t.Parallel()
 	onBothScreens(t, func(t *testing.T, screen func(*browser.Tab), press func(watched, string)) {
