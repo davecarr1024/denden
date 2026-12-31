@@ -145,7 +145,7 @@ func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 		return `<a href="https://github.com/davecarr1024/denden/pull/` + number + `">#` + number + `</a>`
 	}
 	shows(t, body,
-		"needed no development agent: 3 of 8 (37%).",
+		"Denden wrote and landed 3 of 8 (37%) by itself, for a request in a person's words.",
 		"Days without an agent's help on a landed change: <strong>1</strong>. The longest in the record: <strong>15</strong>.</p>",
 		"This is not yet the stretch of seven days with five releases",
 		"<summary>Request not traced to a person without agent help: 3</summary><p>Pull requests "+pull("4")+" "+pull("7")+" "+pull("9"),

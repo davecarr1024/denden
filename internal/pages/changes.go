@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
@@ -66,10 +65,13 @@ type changeRow struct {
 	measured       bool
 	ended, changed time.Time
 	tokens         tokenUse
+	// Unread says that its tree or its history cannot be read.
+	Unread bool
 }
 
 type changeTable struct {
 	Help     helpBoard
+	Now      nowPart
 	Goals    goalReading
 	Improved improvements
 	Weekly   weeklyPace
@@ -88,24 +90,26 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	// The latest changed come first, so the first ended ones are those that
 	// ended last.
 	ended := 0
+	read := p.once()
 	for _, t := range listed.Tasks[:min(len(listed.Tasks), tableRows)] {
 		if t.Contract != develop.DevelopChange.Name {
 			continue
 		}
 		row := changeOf(t, listed.ReadAt.AsTime())
 		if !task.Final(t.State) {
-			row.Now, err = p.doing(ctx, t.Id)
+			row.Now, err = read.doing(ctx, t.Id)
 		} else if ended < measuredRows {
 			ended++
-			err = p.measure(ctx, &row)
+			err = read.measure(ctx, &row)
 		}
-		if err != nil {
-			return page{}, err
-		}
+		// What cannot be read of one request takes away only that.
+		row.Unread = err != nil
 		content.Rows = append(content.Rows, row)
 	}
 	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
 	content.Goals = p.goals(ctx)
+	// After the rows, so that it reads only what they have not.
+	content.Now = read.now(ctx, listed, content.Rows)
 	content.Improved = improvedBy(content.Rows)
 	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
@@ -115,19 +119,19 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 // transition that ended it, and what the attempts of all its tasks cost, in the
 // words of a task's page. From the same reading it takes the title and the time
 // of a landing.
-func (p pages) measure(ctx context.Context, row *changeRow) error {
+func (o *onceReader) measure(ctx context.Context, row *changeRow) error {
 	root := row.Task
 	tasks := []*taskv1.Task{root}
 	// Only an attempt can submit a child, so a request that no worker ever took
 	// has no other tasks to read.
 	if len(root.Attempts) > 0 {
-		listed, err := p.list(ctx, &taskv1.ListRequest{Root: root.Id})
+		listed, err := o.tree(ctx, root.Id)
 		if err != nil {
 			return err
 		}
 		tasks = listed.Tasks
 	}
-	history, err := p.Tasks.History(ctx, connect.NewRequest(&taskv1.HistoryRequest{Root: root.Id}))
+	history, err := o.history(ctx, root.Id)
 	if err != nil {
 		return err
 	}
@@ -141,7 +145,7 @@ func (p pages) measure(ctx context.Context, row *changeRow) error {
 		used = show.Cost(whole)
 	}
 	var ended *timestamppb.Timestamp
-	for _, change := range history.Msg.Transitions {
+	for _, change := range history {
 		if change.Task == root.Id && task.Final(change.To) {
 			ended = change.At
 		}
@@ -150,7 +154,7 @@ func (p pages) measure(ctx context.Context, row *changeRow) error {
 		}
 	}
 	row.Took, row.Cost = span(root.SubmittedAt, ended), used
-	row.title, row.landedAt = landingOf(row.developed, tasks, history.Msg.Transitions)
+	row.title, row.landedAt = landingOf(row.developed, tasks, history)
 	row.measured, row.tokens = true, tokensOf(whole.Attempts)
 	if ended != nil {
 		row.ended = ended.AsTime()
