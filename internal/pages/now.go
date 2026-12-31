@@ -38,6 +38,7 @@ type onceReader struct {
 	trees     map[string]treeRead
 	histories map[string]historyRead
 	open      *treeRead
+	over      *treeRead
 }
 
 type treeRead struct {
@@ -74,6 +75,15 @@ func (o *onceReader) unfinished(ctx context.Context) (*taskv1.ListResponse, erro
 		o.open.listed, o.open.err = o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
 	}
 	return o.open.listed, o.open.err
+}
+
+// ended lists the requests that ended, those that changed last first.
+func (o *onceReader) ended(ctx context.Context) (*taskv1.ListResponse, error) {
+	if o.over == nil {
+		o.over = &treeRead{}
+		o.over.listed, o.over.err = o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: lostListed})
+	}
+	return o.over.listed, o.over.err
 }
 
 func (o *onceReader) history(ctx context.Context, root string) ([]*taskv1.Transition, error) {

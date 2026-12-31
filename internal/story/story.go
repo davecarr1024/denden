@@ -171,7 +171,7 @@ func (t *teller) within(one *taskv1.Task, id int) {
 	free, looked := at.ready, -1
 	var last *taskv1.Attempt
 	for _, a := range one.Attempts {
-		look := onlyLooked(a)
+		look := OnlyLooked(a)
 		if look && looked >= 0 && last.Implementation == a.Implementation && last.Explanation == a.Explanation {
 			t.parts[looked].Looks++
 			free, last = a.EndedAt, a
@@ -235,9 +235,9 @@ func (t *teller) waitFor(one *taskv1.Task, after *taskv1.Attempt, since *timesta
 	return ForOutside
 }
 
-// onlyLooked reports whether an attempt did no more than find that the task has
+// OnlyLooked reports whether an attempt did no more than find that the task has
 // to wait: no model or plan had a part in it.
-func onlyLooked(a *taskv1.Attempt) bool {
+func OnlyLooked(a *taskv1.Attempt) bool {
 	return a.State == taskv1.AttemptState_ATTEMPT_STATE_POSTPONED &&
 		a.Quota == "" && a.Usage == nil && len(a.Models) == 0 && a.ReservedMicrodollars == 0
 }

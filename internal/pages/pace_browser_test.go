@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -19,6 +20,26 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/browser"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 )
+
+func TestAPhoneShowsWhatCostTimeAndOpensWhatWouldHelp(t *testing.T) {
+	t.Parallel()
+	h := holding{}
+	h.since("ask", 3*time.Hour, true)
+	h.over("long", 30*time.Hour, 0)
+	server := httptest.NewServer(pages.Handler(around(h), "denden", "", (&servertest.Logs{}).Logger()))
+	t.Cleanup(server.Close)
+
+	tab := browser.Open(t, server.URL+"/bootstrap")
+	tab.Phone(390, 844)
+	tab.Wait(`(() => {
+		const lost = document.querySelector("#pace .lost");
+		return !!lost && lost.textContent.includes("you: 3 h 0 min, in 1 request") &&
+			document.documentElement.scrollWidth <= innerWidth &&
+			[...lost.querySelectorAll("*")].every((n) => n.scrollWidth <= n.clientWidth || n.clientWidth === 0);
+	})()`)
+	reach(tab, tab.Tap, `#pace .advice a[href="/for-you"]`)
+	tab.Arrives("/for-you")
+}
 
 func TestAPhoneShowsWhatHoldsWorkBackWithoutScrolling(t *testing.T) {
 	t.Parallel()

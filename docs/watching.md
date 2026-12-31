@@ -345,6 +345,34 @@ If whether Denden is stopped, a history, or the last ended request cannot be rea
 second, the section says only that this is not known now. While Den is updating it is left
 out, because the line above the page says that.
 
+A try that only looks whether something is over is no work, also while it runs. A try to publish,
+check, assess or land a change that follows one that only looked leaves the request waiting for
+its first minute.
+
+Reading the documents into Knowledge and recording who helped are Denden's own upkeep, every few
+minutes. They count as no request here.
+
+**Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, one line for each
+cause, the one that cost the most first, such as *a free writer: 3 h 20 min, in 6 requests*.
+`internal/pace` counts it from the stories of the requests that were open at any time in those
+hours. A moment of a request is lost to a cause if no try of it was running and a wait with that
+cause was open; of several, the one that began first counts. *Nothing was asked* is the time in
+which no request was open, counted once. A cause under ten minutes has no line.
+
+Beside the first line stands at most one suggestion, by a fixed rule and no model. It changes
+nothing by itself.
+
+| Cost the most | And | Suggestion |
+| --- | --- | --- |
+| a free writer, 2 hours or more | at least 10 percent of the plan that the latest writer used will be [unused at its reset](design.md#plan-readings) | one more writer, if the server has room for it |
+| you | a question waits now | how many do, with a link to *For you* |
+| nothing was asked | no request is open | to ask for something, with a link to what comes next |
+
+The stories of ended requests are kept in memory. A view reads at most ten that are not kept, of
+the 200 that changed last, within a second. While some are missing, the section says *Not all of
+the last 24 hours is read yet*, gives no suggestion, and leaves out *nothing was asked*. So it
+stays with more than 200 requests that ended in a day. Times are counted to the last whole minute.
+
 <a name="how-it-went"></a>
 ## How It Went
 
