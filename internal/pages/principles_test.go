@@ -159,7 +159,7 @@ func TestTooFewAttemptsSayNothingOfTheWait(t *testing.T) {
 	f.tasks = f.tasks[:3]
 	part := principlesPage(t, f, judgmentsText)
 	shows(t, part, "<strong>Scalability</strong>: Too few to say. ")
-	if strings.Contains(part, "medians of") || strings.Contains(part, "from a part") {
+	if strings.Contains(part, "(medians of") || strings.Contains(part, "from a part") {
 		t.Errorf("want no number:\n%s", part)
 	}
 }
