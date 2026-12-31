@@ -724,7 +724,17 @@ function label() {
   const now = [scene, arranged, view.scale, closer(), view.near ?? view.root];
   if (labelled?.every((was, i) => was === now[i])) return;
   labelled = now;
-  surround();
+  // What surround() added before goes, so that the names are placed as if there
+  // were none of it.
+  scene.canvas.querySelectorAll(".tie").forEach(old => old.remove());
+  for (const {root, things} of scene.regions) {
+    for (const thing of things) delete thing.box;
+    scene.canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`)
+      .setAttribute("d", outline(arranged.centres.get(root), arranged.radii.get(root), root));
+  }
+  // Names are largest on a map that is not made larger. What is placed by them
+  // has to be free of them however closely the map is looked at later.
+  scene.canvas.style.setProperty("--scale", Math.min(1, view.scale));
   // All names are reset before any is measured, and so the page is laid out
   // once for each step, not once for each name.
   const names = scene.regions.map(one => {
@@ -750,7 +760,8 @@ function label() {
       size: parseFloat(style.fontSize), boxes: covered(made.one)};
   });
   const pen = document.createElement("canvas").getContext("2d");
-  for (const {name, link, rx, ry, centre, path, others, column, font, size, boxes} of measured) {
+  const raised = new Set(); // Names that stand higher than their outline has room for.
+  for (const {one, name, link, rx, ry, centre, path, others, column, font, size, boxes} of measured) {
     const top = centre.y - ry + 3;
     name.style.left = centre.x + "px";
     name.style.top = top + "px";
@@ -766,7 +777,22 @@ function label() {
     const clear = (wide, y, high) => within(wide, y, high) && boxes.every(box =>
       centre.x + wide / 2 <= box.left || centre.x - wide / 2 >= box.right || y + high <= box.top || y >= box.bottom);
     const full = fullName(link).trim();
-    const found = fit(full.split(/\s+/), block, top, centre.y + ry, clear, within);
+    const words = full.split(/\s+/);
+    let found = fit(words, block, top, centre.y + ry, clear, within);
+    // The name of the request that is looked at stays at the top. Without room
+    // above its tasks, it goes higher, and surround() has the outline follow.
+    if (one.region.classList.contains("near")) {
+      const tall = ({lines}) => block.below.reduce((sum, other) => sum + other.height, lines.length * height);
+      const highest = Math.min(...boxes.map(box => box.top));
+      if (!found || found.y + tall(found) > highest) {
+        const wide = width => width <= 2 * rx - 8;
+        const above = fit(words, block, 0, 1000, wide, wide);
+        if (above) {
+          found = {...above, y: Math.min(top, highest - tall(above) - 4)};
+          raised.add(name);
+        }
+      }
+    }
     if (!found) {
       name.classList.toggle("unnamed", view.scale < 1);
       continue;
@@ -781,6 +807,11 @@ function label() {
       link.setAttribute("aria-label", twin ? full + " " + twin : full);
     }
   }
+  surround(new Map(names.map(({one, name, centre}) => {
+    const [left, top] = [centre.x - name.offsetWidth / 2, parseFloat(name.style.top)];
+    return [one.root, {left, top, right: left + name.offsetWidth, bottom: top + name.offsetHeight, raised: raised.has(name)}];
+  })));
+  scene.canvas.style.setProperty("--scale", view.scale);
   if (view.scale >= 1) return;
   const boxes = names.map(({name}) => name.getBoundingClientRect());
   const taken = [];
@@ -805,80 +836,109 @@ function reached() {
   return made;
 }
 
+// Where each thing was last put, from its task, to put it there again in another
+// arrangement.
+const offsets = new Map();
+// How far each request that was looked at reaches, with what surrounds it.
+const extents = new Map();
+
 // Puts the things of the request that is looked at closely by their tasks, on no
-// shape or name, and has its outline hold them. They have no place in the
-// arrangement, so that no task moves for them and the whole map has no room for
-// them. A place is searched once, and kept while the map is zoomed. A line joins
-// each to the tasks that recorded it.
-function surround() {
+// shape or name and below its own name, and has its outline hold all of them.
+// They have no place in the arrangement, so that no task moves for them and the
+// whole map has no room for them. A place is searched once for an arrangement,
+// and kept while the map is zoomed. A line joins each to the tasks that recorded
+// it.
+function surround(titles) {
   const {canvas, regions} = scene;
-  canvas.querySelectorAll(".tie").forEach(old => old.remove());
-  for (const {things} of regions) for (const thing of things) delete thing.box;
   const points = new Map(regions.flatMap(({own}) => own).map(point => [point.task, point]));
   const made = reached();
   const key = thing => thing.task + " " + thing.beside;
-  // What a thing must not lie on.
-  const measure = () => {
-    // Names are largest on a map that is not made larger, and a place that is
-    // kept has to be free of them however closely the map is looked at later.
-    canvas.style.setProperty("--scale", 1);
-    // A thing also stays off the edges of a shape's square, which a name may use.
+  const edge = 8; // Between a thing and the outline that holds it.
+  for (const {region, root, things} of regions) {
+    if (!region.classList.contains("near")) continue;
+    const centre = arranged.centres.get(root);
+    const {rx, ry} = arranged.radii.get(root);
+    const title = titles.get(root);
+    // Things stand in a strip as wide as the window, so that all can be seen.
+    const wide = arranged.width - 2 * edge;
+    const low = Math.max(arranged.left + edge, Math.min(arranged.wide - edge - wide, centre.x - wide / 2));
+    // What a thing must not lie on. It also stays off the edges of a shape's
+    // square, which a name may use.
     const squares = [...points.values()].map(({x, y, radius}) =>
       ({left: x - radius, top: y - radius, right: x + radius, bottom: y + radius}));
-    const boxes = [...regions.flatMap(covered), ...squares];
-    canvas.style.setProperty("--scale", view.scale);
-    return boxes;
-  };
-  for (const {region, root, things} of regions) {
-    const centre = arranged.centres.get(root);
-    let {round, rx, ry} = arranged.radii.get(root);
-    const shown = region.classList.contains("near") ? things : [];
-    const taken = shown.every(thing => made.spots.has(key(thing))) ? [] :
-      [...measure(), ...shown.flatMap(thing => made.spots.get(key(thing))?.box ?? [])];
-    for (const thing of shown) {
-      const {node} = thing;
-      let spot = made.spots.get(key(thing));
-      if (!spot) {
-        const by = points.get(thing.beside);
-        const [width, height] = [node.offsetWidth, node.offsetHeight];
-        const [left, right] = [arranged.left + width / 2, arranged.wide - width / 2];
-        // The nearest free place on a ring around its task, below it first.
-        let x, y, box;
-        for (let radius = by.radius + 40; !box; radius += 10) {
-          for (let step = 0; step < 24 && !box; step++) {
-            const angle = Math.PI / 2 + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * Math.PI / 12;
-            x = Math.round(Math.max(left, Math.min(right, by.x + radius * Math.cos(angle))));
-            y = Math.round(by.y + radius * Math.sin(angle));
-            const tried = {left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2};
-            if (tried.top >= arranged.top && !taken.some(other => tried.left < other.right && other.left < tried.right &&
-              tried.top < other.bottom && other.top < tried.bottom)) box = tried;
-          }
+    const taken = [...regions.flatMap(covered), ...squares, ...titles.values(),
+      ...things.flatMap(thing => made.spots.get(key(thing))?.box ?? [])];
+    const at = ({node}, x, y) => {
+      const [width, height] = [node.offsetWidth, node.offsetHeight];
+      x = Math.round(Math.max(low + width / 2, Math.min(low + wide - width / 2, x)));
+      y = Math.round(y);
+      const box = {left: x - width / 2, top: y - height / 2, right: x + width / 2, bottom: y + height / 2};
+      const free = box.top >= title.bottom && !taken.some(other =>
+        box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom);
+      return free ? {x, y, box} : undefined;
+    };
+    const keep = (thing, spot) => {
+      const by = points.get(thing.beside);
+      taken.push(spot.box);
+      made.spots.set(key(thing), spot);
+      offsets.set(key(thing), {x: spot.x - by.x, y: spot.y - by.y});
+    };
+    // Those that were put before come first, so that no other takes their place.
+    for (const thing of things) {
+      const was = offsets.get(key(thing));
+      if (made.spots.has(key(thing)) || !was) continue;
+      const by = points.get(thing.beside);
+      const spot = at(thing, by.x + was.x, by.y + was.y);
+      if (spot) keep(thing, spot);
+    }
+    for (const thing of things) {
+      if (made.spots.has(key(thing))) continue;
+      const by = points.get(thing.beside);
+      // The nearest free place on a ring around its task, below it first.
+      let spot;
+      for (let radius = by.radius + 40; !spot; radius += 10) {
+        for (let step = 0; step < 24 && !spot; step++) {
+          const angle = Math.PI / 2 + (step % 2 ? 1 : -1) * Math.ceil(step / 2) * Math.PI / 12;
+          spot = at(thing, by.x + radius * Math.cos(angle), by.y + radius * Math.sin(angle));
         }
-        taken.push(box);
-        made.spots.set(key(thing), spot = {x, y, box});
       }
-      const {x, y, box} = spot;
+      keep(thing, spot);
+    }
+    for (const thing of things) {
+      const {node} = thing;
+      const {x, y, box} = made.spots.get(key(thing));
       thing.box = box;
       node.style.left = x + "px";
       node.style.top = y + "px";
-      const [across, down] = [Math.abs(x - centre.x) + (box.right - box.left) / 2,
-        Math.abs(y - centre.y) + (box.bottom - box.top) / 2];
-      if (round) rx = ry = Math.max(rx, Math.hypot(across, down) / .96);
-      else [rx, ry] = [Math.max(rx, across), Math.max(ry, down)];
+      const middle = box.top + node.querySelector(".shape").offsetHeight / 2;
       for (const [kind, tasks] of [["made", [thing.made]], ["given", thing.used]]) {
         for (const task of tasks) {
           const end = points.get(task);
           if (!end) continue; // None made it, or one that the map does not show.
-          const path = svg("path", {class: "tie " + kind, d: `M${end.x} ${end.y} L${x} ${box.top + 15}`});
+          const path = svg("path", {class: "tie " + kind, d: `M${end.x} ${end.y} L${x} ${middle}`});
           path.dataset.of = root;
           canvas.querySelector(".wires").prepend(path);
         }
       }
     }
-    canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`)
-      .setAttribute("d", outline(centre, {round, rx, ry}, root));
-    Object.assign(made, {left: Math.min(made.left, centre.x - rx), right: Math.max(made.right, centre.x + rx),
-      top: Math.min(made.top, centre.y - ry), bottom: Math.max(made.bottom, centre.y + ry)});
+    // The outline stays if it holds everything. Else it takes straight sides,
+    // and grows only to where something stands outside it.
+    const path = canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`);
+    const added = [...title.raised ? [title] : [], ...things.map(thing => thing.box)];
+    const held = added.every(box => [box.left, box.right].every(x =>
+      [box.top, box.bottom].every(y => path.isPointInFill(new DOMPoint(x, y)))));
+    let [left, right, top, bottom] = [centre.x - rx, centre.x + rx, centre.y - ry, centre.y + ry];
+    if (!held) {
+      left = Math.min(left, ...added.map(box => box.left - edge));
+      right = Math.max(right, ...added.map(box => box.right + edge));
+      top = Math.min(top, ...added.map(box => box.top - edge));
+      bottom = Math.max(bottom, ...added.map(box => box.bottom + edge));
+      path.setAttribute("d", outline({x: (left + right) / 2, y: (top + bottom) / 2},
+        {round: false, rx: (right - left) / 2, ry: (bottom - top) / 2}, root));
+    }
+    extents.set(root, {left, right, top, bottom});
+    Object.assign(made, {left: Math.min(made.left, left), right: Math.max(made.right, right),
+      top: Math.min(made.top, top), bottom: Math.max(made.bottom, bottom)});
   }
 }
 
@@ -984,29 +1044,27 @@ function zoom(factor, atX, atY, byX = 0, byY = 0) {
 function visit(root, tapped) {
   if (!arranged) return;
   settle();
-  const {canvas, viewport} = scene;
+  const {canvas, viewport, regions} = scene;
   const from = getComputedStyle(canvas).transform;
-  const {rx, ry} = arranged.radii.get(root);
-  const centre = arranged.centres.get(root);
-  const seen = room(viewport);
-  let scale = Math.min(most(), seen.width / 2 / rx, seen.height / 2 / ry);
-  // From a smaller map, at least to the size at which everything has its name.
-  if (whole.scale < 1) scale = Math.max(1, scale);
-  if (whole.scale < 1 || scale >= 1.01) {
-    look(scale, viewport.scrollLeft + seen.width / 2 - centre.x * scale,
-      viewport.scrollTop + seen.height / 2 - centre.y * scale, root);
-    if (tapped) reveal(tapped);
-    glide(from);
-    return;
-  }
-  // One that fills the map already is brought to its middle by scrolling, and its
-  // tasks are named.
   const before = viewport.scrollTop;
-  viewport.scrollLeft = 0;
+  // Its names and things are put out first, to count what they add.
   closeIn({scale: 1, x: 0, y: 0, root});
-  viewport.scrollTop += canvas.getBoundingClientRect().top + centre.y -
-    viewport.getBoundingClientRect().top - viewport.clientHeight / 2;
-  glide(`translate(0px, ${viewport.scrollTop - before}px) ${from === "none" ? "" : from}`);
+  const {left, right, top, bottom} = extents.get(root);
+  const seen = room(viewport);
+  const all = Math.min(most(), seen.width / (right - left), seen.height / (bottom - top));
+  // At least to the size at which everything has its name.
+  const scale = Math.max(1, all);
+  let [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  // Where not all of it can be seen at that size, the tasks are in the middle.
+  if (all < 1) {
+    const {own} = regions.find(region => region.root === root);
+    const middle = places => (Math.min(...places) + Math.max(...places)) / 2;
+    [x, y] = [middle(own.map(point => point.x)), middle(own.map(point => point.y))];
+  }
+  look(scale, viewport.scrollLeft + seen.width / 2 - x * scale, viewport.scrollTop + seen.height / 2 - y * scale, root);
+  if (tapped) reveal(tapped);
+  // A map that is not made larger is no longer scrolled.
+  glide(scale === 1 ? `translate(0px, ${-before}px) ${from === "none" ? "" : from}` : from);
 }
 
 // Moves the map, smoothly, as far as it takes for a shape, and the name below

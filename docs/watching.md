@@ -202,6 +202,10 @@ name a task, as in `/world?id=…`.
   whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
   with less motion is there at once. The browser's own magnification works everywhere outside
   the map, and by its menu or keys also on it.
+  Going to a request shows all of it, with the things outside Denden, no larger than its
+  tasks, below its name and within its outline, or else, where the letters would be too small,
+  has its tasks in the middle; in a new arrangement a thing keeps its place beside its task if
+  that is still free.
   While the map is closer, its motion goes on, and what is drawn keeps its place and size.
   A task that arrives takes a free place in its request, and a new request takes free room,
   also what an ended one has left, or else stands below the others. A request that grows may

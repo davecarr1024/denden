@@ -129,7 +129,8 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .thing { display: none; }
 .region.near .thing { display: block; position: absolute; z-index: 1; width: 92px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .thing .select > * { pointer-events: auto; }
-.thing .shape { width: 30px; height: 30px; font-size: 15px; }
+/* No larger than the shapes of the tasks beside it. */
+.thing .shape { width: min(30px, var(--shape)); height: min(30px, var(--shape)); font-size: min(15px, calc(var(--shape) * .48)); }
 .thing strong { display: block; width: fit-content; max-width: 100%; margin: 2px auto 0; background: #f8f9eedd; font-size: 11px; line-height: 1.15; }
 .thing.chosen .shape, .thing .select:hover .shape { --line: var(--ink); }
 .region[data-age] .thing { opacity: var(--fade, 1); }
@@ -212,6 +213,8 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 
 /* The request that is looked at names every task, in words that stay of one size. */
 .canvas .region.near .point.nameless .select strong { position: static; width: calc(var(--shape) + 4px); max-width: none; height: auto; margin: 1px -2px 0; clip-path: none; font-size: calc(11px / var(--scale)); white-space: normal; }
+/* The name of a thing beside them is no larger. */
+[data-size="3"] .thing strong { font-size: min(11px, calc(11px / var(--scale))); }
 
 /* A map that was arranged in a larger room than there is takes no room of its
    own, so that there is nothing to scroll to. */

@@ -38,8 +38,9 @@ func (s *site) bringsThings() {
 	s.bringsThingsAs(boxed)
 }
 
-// bringsThingsAs is such a request under any key.
-func (s *site) bringsThingsAs(request string) {
+// bringsThingsAs is such a request under any key. It returns the lease of its
+// root, under which more can be recorded.
+func (s *site) bringsThingsAs(request string) *taskv1.Lease {
 	s.t.Helper()
 	root := s.change(request, "<b>Ring</b> a bell")
 	// The contracts take a verdict only about the head that was checked, a pull
@@ -55,6 +56,7 @@ func (s *site) bringsThingsAs(request string) {
 		&changev1.OpenChangeRequest{Patch: &changev1.Patch{Title: "Ring a bell"}, Checked: second}, pull)
 	s.records(root, "land", publish.LandChange.Name,
 		&changev1.LandChangeRequest{PullRequest: pull}, &changev1.Landing{Commit: commit})
+	return root
 }
 
 // thingBy is a selector of the thing that stands by a task of the request.
@@ -236,24 +238,6 @@ func TestEveryThingOfTheLowestRequestIsWithinReachOfAFinger(t *testing.T) {
 		goThere()
 	}
 
-	goThere()
-	// The outline that holds its things reaches past all that was arranged, and the
-	// map can be moved until that side of it is seen.
-	outline := fmt.Sprintf(`document.querySelector('.outlines path[data-of="%s"]')`, lowest)
-	past := browser.Eval[[]string](w.Tab, fmt.Sprintf(`(() => {
-		const b = %s.getBBox(), canvas = document.querySelector(".canvas");
-		return Object.entries({left: b.x < 0, right: b.x + b.width > canvas.offsetWidth,
-			bottom: b.y + b.height > canvas.offsetHeight}).filter(([, over]) => over).map(([side]) => side);
-	})()`, outline))
-	if len(past) == 0 {
-		t.Fatal("the outline stays within the arrangement, so the test does not try the bound")
-	}
-	// Far enough to a side, another request is nearest the middle of the window,
-	// and its things show instead. So each side is tried from the request anew.
-	for _, side := range past {
-		goAnew()
-		w.bringsInSide(outline, side)
-	}
 	for _, key := range []string{"", "/check-1", "/check-2", "/open", "/land"} {
 		goAnew()
 		thing := fmt.Sprintf(`.thing[data-beside="%s%s"]`, lowest, key)
@@ -276,6 +260,36 @@ func TestEveryThingOfTheLowestRequestIsWithinReachOfAFinger(t *testing.T) {
 			t.Errorf("a pinch moved the things from %s to %s", before, after)
 		}
 	}
+}
+
+func TestAnOutlineThatReachesPastTheMapIsWithinReachOfAFinger(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	root := s.bringsThingsAs(boxed)
+	// With the five above, twenty things: at three abreast they are taller than
+	// the room of so short a window, so that their outline has to reach past it.
+	for i := 3; i <= 17; i++ {
+		s.records(root, fmt.Sprintf("check-%d", i), publish.CheckChange.Name, &changev1.CheckChangeRequest{},
+			&changev1.Checked{Result: changev1.Checked_RESULT_PASSED, RunUrl: fmt.Sprintf("%s%d", run, i)})
+	}
+	w := watch(t, s.URL+"/overview")
+	w.Phone(360, 400)
+	load(w.Tab, `location.assign("/world")`)
+	w.Wait(`document.querySelectorAll(".point.placed").length === 20 && ` + rested)
+	w.Tap(w.Middle(".region h2 a"))
+	w.Wait(`[...document.querySelectorAll(".region.near .thing")].filter((n) => n.checkVisibility()).length === 20 && ` + rested)
+
+	// The outline that holds its things reaches past all that was arranged, and the
+	// map can be moved until that side of it is seen.
+	outline := fmt.Sprintf(`document.querySelector('.outlines path[data-of="%s"]')`, boxed)
+	past := browser.Eval[bool](w.Tab, fmt.Sprintf(`(() => {
+		const b = %s.getBBox();
+		return b.y + b.height > document.querySelector(".canvas").offsetHeight;
+	})()`, outline))
+	if !past {
+		t.Fatal("the outline stays within the arrangement, so the test does not try the bound")
+	}
+	w.bringsInSide(outline, "bottom")
 }
 
 func TestTheWorldSaysWhereATextCameFromAndCountsWhatItLeavesOut(t *testing.T) {
