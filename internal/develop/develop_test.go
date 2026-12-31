@@ -72,6 +72,10 @@ type team struct {
 	writes, fixes, opens, reviews, lands atomic.Int32
 	// newer brings a patch up to main. By default main has not moved.
 	newer func(*changev1.Patch) (*changev1.Patch, error)
+	// keep answers instead of newer if a conflict is to be kept.
+	keep func(*changev1.Patch) (*changev1.Patch, error)
+	// unpublishable is a patch that cannot be published.
+	unpublishable string
 	// land answers for the publisher. By default a person has to land every change.
 	land func(*changev1.LandChangeRequest) (*changev1.Landing, error)
 	// question is what the owner is asked. By default nothing needs the owner.
@@ -131,7 +135,8 @@ func (s *team) implementations() []work.Implementation {
 		work.Implement(develop.FixChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.FixChangeRequest) (work.Result[*changev1.Patch], error) {
 			s.fixes.Add(1)
 			s.shown.Store(&in.Findings)
-			if in.Checked.Result == failed && in.Checked.Log != "broken "+text(in.Patch) {
+			if in.Checked.Result == failed && in.Checked.Log != "broken "+text(in.Patch) &&
+				!strings.Contains(in.Checked.Log, "changed the same lines") {
 				return work.Result[*changev1.Patch]{}, fmt.Errorf("the verdict %q is not about the patch %q", in.Checked.Log, text(in.Patch))
 			}
 			if s.fixFails != nil {
@@ -151,10 +156,14 @@ func (s *team) implementations() []work.Implementation {
 			return work.Return(next)
 		}),
 		work.Implement(publish.UpdateChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.UpdateChangeRequest) (work.Result[*changev1.Patch], error) {
-			if s.newer == nil {
+			newer := s.newer
+			if in.KeepConflict && s.keep != nil {
+				newer = s.keep
+			}
+			if newer == nil {
 				return work.Return(in.Patch)
 			}
-			moved, err := s.newer(in.Patch)
+			moved, err := newer(in.Patch)
 			if err != nil {
 				return work.Result[*changev1.Patch]{}, err
 			}
@@ -162,6 +171,9 @@ func (s *team) implementations() []work.Implementation {
 		}),
 		work.Implement(publish.PublishChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.PublishChangeRequest) (work.Result[*changev1.Head], error) {
 			base := in.Patch.Request.Repository
+			if s.unpublishable != "" && text(in.Patch) == s.unpublishable {
+				return work.Result[*changev1.Head]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "not published"}
+			}
 			return work.Return(&changev1.Head{
 				Repository: &changev1.Repository{Name: base.Name, Commit: full(text(in.Patch))}, Base: base.Commit,
 			})

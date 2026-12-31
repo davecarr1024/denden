@@ -418,6 +418,28 @@ func TestAPatchIsBroughtUpToMain(t *testing.T) {
 			t.Errorf("%s gave %v, %v, want %q", key, got, err, test.want)
 		}
 	}
+	main = o.hub.Branches()["main"]
+	kept, err := worktest.Await(o.Office, worktest.Ask(o.Office, "kept", publish.UpdateChange,
+		&changev1.UpdateChangeRequest{Patch: patch, KeepConflict: true}))
+	if err != nil || kept.Request.Repository.Commit != main || !strings.Contains(kept.Diff, "\n+<<<<<<< main\n") {
+		t.Fatalf("got %v, %v, want the conflict on %s", kept, err, main)
+	}
+	if head, err := o.publish("publish-kept", kept); err != nil || head.Base != main {
+		t.Errorf("got %v, %v, want a head on %s", head, err, main)
+	}
+}
+
+// Without a conflict the field changes nothing.
+func TestAnUpdateThatKeepsConflictsNeedsNone(t *testing.T) {
+	t.Parallel()
+	o := publishingTo(t, map[string]string{"docs/a.md": "a\n", "docs/b.md": "b\n"})
+	patch := o.patch("echo b >> docs/a.md")
+	o.hub.Commit("docs/b.md", "c\n")
+	moved, err := worktest.Await(o.Office, worktest.Ask(o.Office, "kept", publish.UpdateChange,
+		&changev1.UpdateChangeRequest{Patch: patch, KeepConflict: true}))
+	if err != nil || moved.Request.Repository.Commit != o.hub.Branches()["main"] || strings.Contains(moved.Diff, "<<<<<<<") {
+		t.Errorf("got %v, %v, want the patch on the newest main", moved, err)
+	}
 }
 
 func TestAnUpdateFailsIfItCannotSeeMain(t *testing.T) {

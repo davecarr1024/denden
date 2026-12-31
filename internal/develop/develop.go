@@ -232,6 +232,16 @@ func (l Lessons) developChange(ctx context.Context, t *work.Task, in *changev1.D
 			Patch: in.LastPatch, Checked: in.LastChecked, Findings: atLeast(reviewv1.Rank_RANK_SHOULD_FIX, in.LastReviewed),
 			Lessons: lessons,
 		})
+		// A repair that left conflict markers is neither checked nor brought up to main.
+		if holdsConflict(in.LastPatch, in.LastChecked) {
+			repair, err := work.Outcome(p, patch)
+			if err != nil {
+				return work.Result[*changev1.Developed]{}, err
+			}
+			if len(conflicted(repair.Diff)) > 0 {
+				return work.HandOff(unmerged(p, &changev1.NextStepRequest{Develop: in, Patch: repair}))
+			}
+		}
 		// A check of a repair that main has left behind would be wasted.
 		if in, patch, err = onNewest(p, in, patch); err != nil {
 			return work.Result[*changev1.Developed]{}, err
@@ -266,6 +276,44 @@ func onNewest(p *work.Plan, in *changev1.DevelopChangeRequest, fixed work.Handle
 	in = proto.CloneOf(in)
 	in.Request = newer.Request
 	return in, updated, nil
+}
+
+// conflicted returns the files of a patch that add a line with a conflict marker, as
+// UpdateChange writes it.
+func conflicted(diff string) []string {
+	var files []string
+	for _, file := range strings.Split("\n"+diff, "\ndiff --git ")[1:] {
+		if strings.Contains(file, "\n+<<<<<<< main") || strings.Contains(file, "\n+>>>>>>> change") {
+			files = append(files, workspace.Paths([]byte("diff --git "+file))...)
+		}
+	}
+	return files
+}
+
+// conflictLog is what the fixer is told about a head that holds conflict markers.
+func conflictLog(files []string) string {
+	return fmt.Sprintf("Main changed the same lines as this change, in %s. Keep both changes, and remove every conflict marker.",
+		strings.Join(files, ", "))
+}
+
+// holdsConflict reports whether a verdict is the one that unmerged makes, about a
+// patch that holds conflict markers. Only the two together tell, because a change may
+// add such lines on purpose.
+func holdsConflict(patch *changev1.Patch, checked *changev1.Checked) bool {
+	files := conflicted(patch.GetDiff())
+	return len(files) > 0 && checked.GetResult() == changev1.Checked_RESULT_FAILED && checked.GetLog() == conflictLog(files)
+}
+
+// unmerged publishes a patch that holds conflict markers, because a repair starts from
+// the files of a published head. The next step goes on from a failed verdict that is
+// made here, so no check is waited for and the head cannot pass.
+func unmerged(p *work.Plan, next *changev1.NextStepRequest) (work.Handle[*changev1.Developed], error) {
+	head, err := work.Outcome(p, work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: next.Patch}))
+	if err != nil {
+		return work.Handle[*changev1.Developed]{}, err
+	}
+	next.Checked = &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_FAILED, Log: conflictLog(conflicted(next.Patch.Diff))}
+	return work.Step(p, "next", NextStep, next), p.Err
 }
 
 // worthARound reports whether what should be fixed is to be repaired although
@@ -326,7 +374,10 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	// A repair is brought up to main anyway, by onNewest, so a failed head is
 	// repaired first. It is brought up as it is only if the fixer changed nothing,
 	// as then the fault may not be the change's, or if no round is left.
-	if !passed && (unchanged || end.Rounds >= rounds(in.Develop)) {
+	// A head that holds conflict markers stays as it is: a newer main or another check
+	// would not repair it.
+	holds := holdsConflict(in.Patch, in.Checked)
+	if !passed && !holds && (unchanged || end.Rounds >= rounds(in.Develop)) {
 		// A failed head has nothing to fall back on, so nothing waits for the new one.
 		next, err := bringUp(p, "update", in, reviewed, end)
 		if err != nil || next.ID != "" {
@@ -339,7 +390,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 	// A check can fail by chance. If neither the fixer nor a newer main changes the
 	// head, it is checked once more, and this step goes on from that verdict. A step
 	// of its own for that would make the deepest tree too deep.
-	if !passed && unchanged && last != nil && !in.Develop.GetCheckedAgain() {
+	if !passed && !holds && unchanged && last != nil && !in.Develop.GetCheckedAgain() {
 		look = "update-passed"
 		var err error
 		if in, err = checkAgain(p, in); err != nil {
@@ -599,10 +650,11 @@ func wished(in *changev1.AnsweredRequest, t *work.Task) *changev1.DevelopChangeR
 // returned has no pull request and no head.
 func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (*changev1.Developed, error) {
 	next, err := bringUp(p, key, in, reviewed, end)
-	if err != nil || next.ID == "" {
-		return nil, err
+	var later *changev1.Developed
+	if err == nil && next.ID != "" {
+		later, err = work.Outcome(p, next)
 	}
-	later, err := work.Outcome(p, next)
+	// Publishing a conflict can fail before there is anything to wait for.
 	if failed(err) {
 		return &changev1.Developed{RepairFailed: err.Error()}, nil
 	}
@@ -612,12 +664,19 @@ func keepUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *ch
 // bringUp brings a head up to main, if that has moved. The new head is checked and
 // reviewed like any other, in the latest round that was begun. It returns the task
 // that goes on with it, or none if the head is not behind or does not fit onto main.
+// If it does not fit, and a round is left, the conflict is kept for the fixer: then
+// the task goes on from a failed verdict, and its next round is the repair.
 func bringUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *changev1.Reviewed, end *changev1.Developed) (work.Handle[*changev1.Developed], error) {
 	none := work.Handle[*changev1.Developed]{}
 	if in.Develop.GetUpdates() >= maxUpdates {
 		return none, nil
 	}
 	newer, err := work.Outcome(p, work.Step(p, key, publish.UpdateChange, &changev1.UpdateChangeRequest{Patch: in.Patch}))
+	conflict := failed(err) && end.Rounds < rounds(in.Develop)
+	if conflict {
+		newer, err = work.Outcome(p, work.Step(p, key+"-conflict", publish.UpdateChange,
+			&changev1.UpdateChangeRequest{Patch: in.Patch, KeepConflict: true}))
+	}
 	switch {
 	case failed(err), err == nil && proto.Equal(newer, in.Patch):
 		return none, nil
@@ -627,6 +686,10 @@ func bringUp(p *work.Plan, key string, in *changev1.NextStepRequest, reviewed *c
 	develop := proto.CloneOf(in.Develop)
 	develop.Request, develop.Updates, develop.LastReviewed = newer.Request, develop.Updates+1, reviewed
 	develop.FinishedRounds = end.Rounds - 1
+	// Without markers it is checked like any other: main can have stopped conflicting.
+	if conflict && len(conflicted(newer.Diff)) > 0 {
+		return unmerged(p, &changev1.NextStepRequest{Develop: develop, Patch: newer, RepairFailed: end.RepairFailed})
+	}
 	head := work.Step(p, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: newer})
 	checked := work.Step(p, "check", publish.CheckChange, &changev1.CheckChangeRequest{}, work.Bind("head", head))
 	next := work.Step(p, "next", NextStep, &changev1.NextStepRequest{Develop: develop, Patch: newer, RepairFailed: end.RepairFailed}, work.Bind("checked", checked))

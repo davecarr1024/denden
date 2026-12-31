@@ -368,8 +368,11 @@ func (x *Patch) GetExplanation() string {
 }
 
 type UpdateChangeRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Patch         *Patch                 `protobuf:"bytes,1,opt,name=patch,proto3" json:"patch,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Patch *Patch                 `protobuf:"bytes,1,opt,name=patch,proto3" json:"patch,omitempty"`
+	// If main changed the same lines, the files of the patch hold both sides between git's
+	// conflict markers. It still fails if a conflict cannot be shown so.
+	KeepConflict  bool `protobuf:"varint,2,opt,name=keep_conflict,json=keepConflict,proto3" json:"keep_conflict,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -409,6 +412,13 @@ func (x *UpdateChangeRequest) GetPatch() *Patch {
 		return x.Patch
 	}
 	return nil
+}
+
+func (x *UpdateChangeRequest) GetKeepConflict() bool {
+	if x != nil {
+		return x.KeepConflict
+	}
+	return false
 }
 
 // Each input wraps the value that it takes, because a task can bind the value of
@@ -2379,9 +2389,10 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x12\n" +
 	"\x04diff\x18\x02 \x01(\tR\x04diff\x12\x14\n" +
 	"\x05title\x18\x03 \x01(\tR\x05title\x12 \n" +
-	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"D\n" +
+	"\vexplanation\x18\x04 \x01(\tR\vexplanation\"i\n" +
 	"\x13UpdateChangeRequest\x12-\n" +
-	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\"E\n" +
+	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\x12#\n" +
+	"\rkeep_conflict\x18\x02 \x01(\bR\fkeepConflict\"E\n" +
 	"\x14PublishChangeRequest\x12-\n" +
 	"\x05patch\x18\x01 \x01(\v2\x17.denden.change.v1.PatchR\x05patch\"p\n" +
 	"\x04Head\x12<\n" +
@@ -2545,7 +2556,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\xa2\xbb\x18\x06\b\x04\x1a\x02\x01\x02\x12X\n" +
 	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\n" +
 	"\x1a\x04\x01\x02\x04\x05\x12Y\n" +
-	"\fUpdateChange\x12%.denden.change.v1.UpdateChangeRequest\x1a\x17.denden.change.v1.Patch\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12[\n" +
+	"\fUpdateChange\x12%.denden.change.v1.UpdateChangeRequest\x1a\x17.denden.change.v1.Patch\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x01\x12[\n" +
 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
 	"\vCheckChange\x12$.denden.change.v1.CheckChangeRequest\x1a\x19.denden.change.v1.Checked\"\n" +
