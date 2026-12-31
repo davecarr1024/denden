@@ -30,6 +30,12 @@ map of the world, which fills its window below this bar.
 
 Without JavaScript the menu and the box still open, and the bar stays.
 
+**In the lower right corner** of every page but the one that stops Denden, a small control says
+**Working**, **Stopped** or **Not known**, the last also while the facts of the page are old.
+While it says Working, a tap and then **Stop** in its panel stop Denden; otherwise, without
+JavaScript, and on **Who did what**, which may not ask, it is a link to the page Stop, where
+only the owner starts Denden again.
+
 **A request** can be written at the top of every page, and Denden makes a
 [proposal](design.md#proposals) from it. In a wide window the box stays in view with the tabs
 while the page scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in

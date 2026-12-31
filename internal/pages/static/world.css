@@ -292,6 +292,13 @@ html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; ove
   @keyframes slide { from { translate: 0 100%; } }
 }
 
+/* The control in the corner stands in the room below the map, under the legend and
+   the inspector where they reach it, and beside an inspector at the right. */
+.mapped #den { z-index: 2; bottom: .3rem; }
+@media (min-width: 50rem) {
+  .mapped body:has(> aside:not(.closed)) #den { --den-right: calc(min(22rem, 33.333vw) + .6rem); }
+}
+
 /* Without the script, on a narrow screen the inspector and the legend stand below the map. */
 @media (max-width: 49.99rem) {
   .map-layout aside { position: static; width: auto; max-height: none; margin-top: 1rem; box-shadow: none; }
