@@ -92,6 +92,7 @@ type helpCache struct {
 type laterLanding struct {
 	number     int32
 	commit, by string
+	at         time.Time
 }
 
 // landedBy says who landed a change, if the record does.
@@ -106,7 +107,7 @@ func (c *helpCache) name(change *reviewv1.LandedChange) {
 	if change.Commit == "" {
 		return
 	}
-	landed := laterLanding{number: change.Number, commit: change.Commit}
+	landed := laterLanding{number: change.Number, commit: change.Commit, at: change.LandedAt.AsTime()}
 	for _, help := range change.Helps {
 		if help.Kind == reviewv1.HelpKind_HELP_KIND_LANDED {
 			landed.by = landedBy[help.Actor]

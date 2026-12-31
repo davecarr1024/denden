@@ -159,7 +159,7 @@ func (p pages) bootstrap(ctx context.Context, _ *http.Request) (page, error) {
 	content.Principles = p.principlesOf(documents, read, listed)
 	// After the principles, which count only what the rest of the page reads.
 	if content.Pace != nil {
-		content.Pace.Lost = read.lost(ctx)
+		content.Pace.Lost = read.lost(ctx, content.Help.Problem == "" && !content.Help.Partial)
 	}
 	return page{Title: "Bootstrap", ReadAt: listed.ReadAt, Name: "bootstrap", Content: content}, nil
 }
