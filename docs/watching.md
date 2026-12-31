@@ -135,6 +135,10 @@ name a task, as in `/world?id=…`.
   is blocked, then the rest, each in the order of submission. The request's name says how
   many others are left out.
   A shape that waits for you opens For you, and every other one the inspector.
+  A task that was tried more than once has a mark such as *2×* at the upper left of its shape,
+  where tasks have their names, with the number that [How It Went](#how-it-went) gives, and its
+  inspector then lists those tries, each with its implementation, how long it took and why it
+  ended.
   Below the map, or in the menu where the map fills the window, a request of which nothing
   runs says what it waits for: a question, or else
   a task that does not merely wait for the values of others.
@@ -159,7 +163,8 @@ name a task, as in `/world?id=…`.
   request; and the commit on `main`. A commit that was only published gets no shape. Each thing
   has one shape in a request, a pointed tag with a sign and a short name. The first task whose
   value names it made it, and a task whose complete input names it was given it. At the whole map
-  a thing takes no room: its task has a small mark that counts them. The shapes and their lines,
+  a thing takes no room: its task has a small mark at the upper right that counts them, which
+  goes while the things themselves are shown. The shapes and their lines,
   solid to the task that made it and dashed to one that was given it, come in when somebody looks
   closer at the request, and keep their places while the map is zoomed. A click or tap opens the
   inspector with what it is, its state or verdict,

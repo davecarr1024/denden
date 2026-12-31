@@ -109,9 +109,10 @@
 {{define "point"}}{{if .Visible}}
 <div class="point {{.Sign.Look}}"{{with .Age}} data-age="{{.}}"{{end}}data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}"{{if .Blocked}} data-blocked="yes"{{end}} {{if .Selected}}data-selected{{end}}>
   <a href="{{if eq .Sign.Look "asks"}}{{.ForYou}}{{else}}{{link .Id}}{{end}}" class="select">
-    <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i>{{with .Things}}<span class="mark" aria-hidden="true">{{.}}</span>{{end}}</span>
+    <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i>{{with .Things}}<span class="mark" aria-hidden="true">{{.}}</span>{{end}}{{if gt .Tries 1}}<span class="tried" aria-hidden="true">{{.Tries}}×</span>{{end}}</span>
     <strong>{{text .Name}}</strong>{{if .Twin}} <span class="sr">{{text .Id}}</span>{{end}}
-    <span class="sign">{{.Sign.Words}}</span>{{with .Things}}
+    <span class="sign">{{.Sign.Words}}</span>{{if gt .Tries 1}}
+    <span class="tries-said">{{.Tries}} tries</span>{{end}}{{with .Things}}
     <span class="things-said">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden</span>{{end}}
   </a>
   <template>
@@ -124,8 +125,8 @@
     <p>{{text .Contract}} · v{{.ContractVersion}}</p>
     <p>{{with .Cost}}Cost: {{.}}{{else}}May not spend money.{{end}}</p>
     {{if eq .Sign.Look "asks"}}<a class="answer" href="{{.ForYou}}">Read the question →</a>{{end}}
-    <h4>Attempts</h4>
-    {{range .Attempts}}<p>#{{.Number}} · {{if $.Human}}{{text .Worker}} · {{end}}{{attempt .State}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}</p>{{else}}<p class="none">None.</p>{{end}}
+    <h4>{{if gt .Tries 1}}Tries{{else}}Attempts{{end}}</h4>
+    {{range .Listed}}<p>#{{.Number}} · {{if $.Human}}{{text .Worker}} · {{end}}{{attempt .State}}{{if .QuotaLimited}}, because the plan was used up{{end}}{{with .Explanation}}: {{text .}}{{end}}<br>{{text .Implementation}} {{text .ImplementationVersion}}<br>{{template "time" .StartedAt}}{{with took .}} · took {{.}}{{end}}</p>{{else}}<p class="none">None.</p>{{end}}
     <a class="details" href="{{link .Id}}">Task history and result →</a>
   </template>
   {{template "recorded" .}}
