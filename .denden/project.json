@@ -4,7 +4,20 @@
   "owner": {
     "origin": "https://den.tail72b9d5.ts.net",
     "keys": ["MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE3qCcAOBkDhhI+suRfEo6pSxozqyc9TlQQn9FvUTyRpfvvYmXajvkyFCbFHd66OYh2c8mEikni6q6Ozo0yMB9qA=="],
-    "files": []
+    "files": [
+      "internal/ask/",
+      "internal/plans/",
+      "internal/push/",
+      "docs/design.md",
+      "docs/developing.md",
+      "docs/roadmap.md",
+      "docs/watching.md",
+      "internal/pages/alerts_integration_test.go",
+      "internal/pages/static/alerts.js",
+      "internal/pages/static/alerts/",
+      "internal/pages/static/follow-alert.js",
+      "internal/show/"
+    ]
   },
   "approval": [
     {

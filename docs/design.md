@@ -1377,7 +1377,9 @@ and there is no pull request yet.
   and also says which changes that need a person come to the owner.
   If a change touches any other file, the question is not put, a yes given earlier no longer
   lands it, and the pull request waits for a person. Without a list a signed yes lands
-  nothing.
+  nothing. Denden's own list opens three protected areas, `internal/ask/`, `internal/plans/`
+  and `internal/push/`. The other names on it are documents and pages that such a change also
+  touches, and none of them needs a person by itself.
 - **It covers the whole change,** also what a person or a model could have approved. The page
   lists all of it.
 - **A yes has no conditions.** Words can only go with another answer. With *No* they are the
