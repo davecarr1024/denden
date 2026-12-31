@@ -208,6 +208,8 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 #goal li p, #outside li p { margin: .35rem 0; }
 #goal .answer { font-size: 1.3rem; font-weight: 700; }
 #goal .flag { color: var(--asks); }
+/* A model's judgment stands apart from how a number is counted. */
+#principles .judgment { border-left: .2rem solid; padding-left: .8rem; font-style: italic; }
 /* The two parts of a day differ by being filled or outlined, not only in color. */
 #goal .days { list-style: none; padding: 0; }
 #goal .days li { padding: .2rem 0; font-variant-numeric: tabular-nums; }

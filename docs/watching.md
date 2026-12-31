@@ -458,7 +458,29 @@ still reads *Not measured yet*.
   are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
   record reaches and when it was last brought up to date. Without a record, or if one of the
   versions to be read cannot be, it says so, and the rest of the page is still shown.
-- **What is happening now** stands below the record, with the names and states of the world.
+- **Five principles of operation** stand below the record, in the order of the
+  [table of design reviews](design-reviews.md#principles-of-operation). The page says that they
+  are signs beside the main count, seven days and five releases without a development agent,
+  and that none is a condition for it. Each line has one number of the last 7 days and what it
+  means, and opens for how it is counted. A number is only counted from records.
+  - Only *Scalability* can be counted. For each attempt that drew on a plan and began in the
+    last 7 days it takes the time since its task last became ready, and the time that it ran,
+    and shows the median of each with the number of attempts. One that still runs counts with
+    the time until the reading. A wait for a plan or a budget after the task became ready
+    counts as waiting too.
+  - An attempt that went on after a pause or a retry is left out, and the opened line says how
+    many. The history makes such a task ready when the pause begins, and does not say when it
+    ended.
+  - It reads nothing more for this: it counts the requests whose tasks and history the page
+    has read for its other parts. If not all requests of the 7 days were among them, the line
+    says that it is counted from a part. Below 5 attempts it says *Too few to say*.
+  - The other four say *Not measured yet*.
+  - In the opened line stands, apart and marked as such, a **judgment by a model**, with its
+    date and who made it. The page asks no model. It is read, as the goal is, from the section
+    *Judgment Of The Principles* of `docs/design-reviews.md`: one line in italics with the
+    date, and below it a list whose entries begin with each principle in bold. If it is missing
+    or in another form, one line says so and the numbers stay. A test reads the real document.
+- **What is happening now** stands below the principles, with the names and states of the world.
   - A line for each open request says that it waits for you and what it asks, that it is
     running and at what, or which task it waits at and why, such as *postponed* or *held up*.
     Those that wait for you come first, then those that run. At most seven have a line, and
@@ -470,8 +492,10 @@ still reads *Not measured yet*.
   - A line leads to its request in the list of changes below, or else to its task's page.
   - It has a second of its own. A tree or history that cannot be read takes away only what it
     would have said, here and in the list, and each is read once for both. The rows of the list
-    share two seconds for their trees and histories, so a scheduler that does not answer is
+    share a second for their trees and histories, so a scheduler that does not answer is
     waited for once, not once for each row.
+  - All parts of the page together wait at most 4 seconds, as an open page calls its facts
+    old after 5: a second each for the rows, the record, this, and the project documents.
 - **What comes next, and why** stands below that. It is read from the section *What Comes First*
   of `docs/standing.md`, and the page keeps no list of its own.
   - The section holds one numbered list, among any other text. Each entry begins with a short
@@ -480,7 +504,7 @@ still reads *Not measured yet*.
     JavaScript. Links are plain text. Under them stand the revision of main and the time when
     that was read.
   - The document is read as the goal is: only a checked edition, kept until there is a newer
-    one, and the two share one wait of two seconds. If the section is missing or in another form, the
+    one, and they share one wait of a second with the judgment. If the section is missing or in another form, the
     page says so, shows nothing of it, and keeps the rest.
   - A test reads the real document and fails if the section is missing or in another form.
 - **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
@@ -494,7 +518,7 @@ still reads *Not measured yet*.
   A Session* are shown as plain text. A section that the roadmap lacks is named as missing.
   Each item of a list and each row of a table is a sign. A measure stays beside its
   threshold, and other long entries open on a tap.
-- **Failures.** If the documents are not synced, cannot be read within two seconds, or
+- **Failures.** If the documents are not synced, cannot be read within a second, or
   hold a roadmap over 256 KiB, the section says so, and the list of changes is still shown.
   A version that was read is kept in memory and used again until there is a newer one.
 

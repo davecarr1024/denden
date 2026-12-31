@@ -32,7 +32,12 @@ const latestRows = 15
 
 // rowsWait is how long reading about the requests of the table may hold up the
 // page. They share it, so a scheduler that hangs is waited for once.
-const rowsWait = 2 * time.Second
+const rowsWait = time.Second
+
+// changesWait is how long all parts of the page together may take, as an open
+// page calls its facts old after 5 seconds. The rows, the record of who helped,
+// the project documents and what happens now each have a second of it.
+const changesWait = 4 * time.Second
 
 var stoppedWords = map[changev1.Developed_Stopped]string{
 	changev1.Developed_STOPPED_ROUND_LIMIT:     "the last round that was allowed still failed the check",
@@ -78,14 +83,15 @@ type changeRow struct {
 }
 
 type changeTable struct {
-	Help     helpBoard
-	Now      nowPart
-	Goals    goalReading
-	Next     titledReading
-	Improved improvements
-	Weekly   weeklyPace
-	Rows     []changeRow
-	More     bool
+	Help       helpBoard
+	Principles principlesPart
+	Now        nowPart
+	Goals      goalReading
+	Next       titledReading
+	Improved   improvements
+	Weekly     weeklyPace
+	Rows       []changeRow
+	More       bool
 }
 
 // Latest is the rows that the list shows at once, those that changed last.
@@ -102,6 +108,8 @@ func (c changeRow) Came() bool {
 // changes lists the requests for a change that are among the requests that
 // changed last.
 func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
+	ctx, stop := context.WithTimeout(ctx, changesWait)
+	defer stop()
 	listed, err := p.list(ctx, &taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: tableRows + 1})
 	if err != nil {
 		return page{}, err
@@ -129,13 +137,15 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 		content.Rows = append(content.Rows, row)
 	}
 	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
-	// Both are read from the project documents, and share one wait for them.
-	documents, done := context.WithTimeout(ctx, documentWait)
+	// After the rows, so that it reads only what they have not.
+	content.Now = read.now(ctx, listed, content.Rows)
+	// Those read from the project documents share one wait for them.
+	documents, done := context.WithTimeout(ctx, time.Second)
 	defer done()
 	content.Goals = p.goals(documents)
 	content.Next = p.next(documents)
-	// After the rows, so that it reads only what they have not.
-	content.Now = read.now(ctx, listed, content.Rows)
+	// Last, so that it counts all that was read.
+	content.Principles = p.principlesOf(documents, read, listed)
 	content.Improved = improvedBy(content.Rows)
 	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
