@@ -85,8 +85,8 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 	for _, want := range []string{
 		">Write</a> · by sol · 2 tries · took 6m0s · waited 8m0s for a worker</li>",
 		">Check change</a> · by GitHub · waited 44m0s for a time or something outside</li>",
-		">Ask</a> · by dave · waited 4m0s for a person · answered: Yes, go</li>",
-		">Choose</a> · by … · answered: …</li>",
+		">dave said: Yes, go</a> · waited 4m0s for a person</li>",
+		">… said: …</a></li>",
 		">Judge</a> · running for 2m0s</li>",
 		">Review</a> · took 1m0s · <b>cancelled</b></li>",
 		">Fix</a> · <b>failed: attempts exhausted</b></li>",
