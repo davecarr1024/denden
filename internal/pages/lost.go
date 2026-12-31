@@ -167,9 +167,6 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	if !complete {
 		made.Partial = unreadOf(missing, short)
 	}
-	if complete && recorded {
-		made.Took = o.changeTime(ended.Tasks, over, now.Add(-pace.Day))
-	}
 	// The time in which nothing was asked is of the day and not of requests, so
 	// it is not one of the causes.
 	var causes []pace.Loss
@@ -199,6 +196,10 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	made.Questions = "1 question waits for you"
 	if questions != 1 {
 		made.Questions = fmt.Sprintf("%d questions wait for you", questions)
+	}
+	// Last, so that the histories it reads leave the advice its time.
+	if recorded {
+		made.Took = o.changeTime(ctx, ended.Tasks, over, now.Add(-pace.Day))
 	}
 	if !reader {
 		o.p.ends.keepSection(now, recorded, made)
@@ -245,14 +246,16 @@ func lostLine(loss pace.Loss) string {
 // changeTime says the middle of how long the changes took that landed since
 // from, from their requests to main, and how that divides at the end of the
 // request. over are the ended requests of the day. A request may have ended
-// before it and landed in it: its end is known only if this view has read its
-// history already, and without every end the time is not divided.
-func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from time.Time) string {
-	ends := map[string]time.Time{}
-	for _, r := range over {
-		ends[r.ID] = r.Story[0].Ended.AsTime()
+// before it and landed in it: its end is read from its history, of at most
+// lostReads such requests that this view has not read yet, and without every end
+// the time is not divided.
+func (o *onceReader) changeTime(ctx context.Context, listed []*taskv1.Task, over []pace.Request, from time.Time) string {
+	type timed struct {
+		id                string
+		submitted, landed time.Time
 	}
-	var whole, asked, waiting []time.Duration
+	var changes []timed
+	var whole []time.Duration
 	for _, root := range listed {
 		if root.Contract != develop.DevelopChange.Name {
 			continue
@@ -264,11 +267,30 @@ func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from
 			continue
 		}
 		whole = append(whole, landed.at.Sub(submitted))
-		end, ok := ends[root.Id]
+		changes = append(changes, timed{root.Id, submitted, landed.at})
+	}
+	if len(whole) < fewestTimed {
+		return fmt.Sprintf("Changes that landed from their requests in the last 24 hours: %d, too few to say how long one takes.", len(whole))
+	}
+	ends := map[string]time.Time{}
+	for _, r := range over {
+		ends[r.ID] = r.Story[0].Ended.AsTime()
+	}
+	var asked, waiting []time.Duration
+	reads := 0
+	for _, one := range changes {
+		end, ok := ends[one.id]
 		if !ok {
-			for _, change := range o.histories[root.Id].changes {
-				if change.Task == root.Id && task.Final(change.To) {
-					end, ok = change.At.AsTime(), true
+			if _, read := o.histories[one.id]; read || reads < lostReads {
+				if !read {
+					reads++
+				}
+				// One that cannot be read has no transitions, and so no end.
+				transitions, _ := o.history(ctx, one.id)
+				for _, change := range transitions {
+					if change.Task == one.id && task.Final(change.To) {
+						end, ok = change.At.AsTime(), true
+					}
 				}
 			}
 		}
@@ -276,14 +298,11 @@ func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from
 			continue
 		}
 		// A request that landed its change ends after that.
-		if end.After(landed.at) {
-			end = landed.at
+		if end.After(one.landed) {
+			end = one.landed
 		}
-		asked = append(asked, end.Sub(submitted))
-		waiting = append(waiting, landed.at.Sub(end))
-	}
-	if len(whole) < fewestTimed {
-		return fmt.Sprintf("Changes that landed from their requests in the last 24 hours: %d, too few to say how long one takes.", len(whole))
+		asked = append(asked, end.Sub(one.submitted))
+		waiting = append(waiting, one.landed.Sub(end))
 	}
 	said := fmt.Sprintf("A change took %s from its request to main, the middle of %d.", waited(middleOf(whole)), len(whole))
 	if len(asked) < len(whole) {
