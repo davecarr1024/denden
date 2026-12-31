@@ -194,6 +194,8 @@ type node struct {
 	Given, Stored []*known
 	// Undrawn are the versions, of either sort, that the map has no shape for.
 	Undrawn []string
+	// Things counts the things outside Denden that stand by it on the map.
+	Things int
 	// Visible says that the map shows it, and Age how many seconds ago its
 	// request ended, if it has. Only the map asks for them.
 	Visible bool
@@ -246,6 +248,10 @@ type request struct {
 	Known []*known
 	// LeftOut counts the versions that they name beyond those in Known.
 	LeftOut int
+	// Things are those outside Denden that they name, and ThingsLeftOut counts
+	// those beyond them. Only the map asks for them.
+	Things        []*thing
+	ThingsLeftOut int
 	// Asks are the tasks of this request that wait for a person.
 	Asks []*node
 	// ReadAt is the database's time when its tasks were read.
