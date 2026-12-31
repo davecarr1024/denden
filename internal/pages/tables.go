@@ -15,6 +15,7 @@ import (
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	viewv1 "github.com/davecarr1024/denden/gen/denden/view/v1"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/show"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -212,9 +213,24 @@ func (p pages) items(ctx context.Context, limit int32) (*knowledgev1.ListItemsRe
 	return response.Msg, nil
 }
 
+type knowledgePage struct {
+	*knowledgev1.ListItemsResponse
+	Learned learnedBoard
+	// Largest says that the table has both items that are the largest.
+	Largest bool
+}
+
 func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
 	items, err := p.items(ctx, tableRows)
-	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: items}, err
+	if err != nil {
+		return page{}, err
+	}
+	listed := func(name string) bool {
+		return slices.ContainsFunc(items.Items, func(item *knowledgev1.VersionSummary) bool { return item.GetRef().GetItem() == name })
+	}
+	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: knowledgePage{
+		ListItemsResponse: items, Learned: p.learned(ctx), Largest: listed(project.Documents) && listed(project.Help),
+	}}, nil
 }
 
 type itemPage struct {

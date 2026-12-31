@@ -85,13 +85,33 @@
 
 {{define "source"}}{{with .}}{{text .Uri}}{{with .Revision}} at {{text .}}{{end}}{{end}}{{end}}
 
-{{define "knowledge"}}
+{{/* The live script keeps what is opened open below this id, by data-fold. */}}{{define "knowledge"}}
 <h1>Knowledge</h1>
-{{if .Items}}<table><thead><tr><th>Item</th><th>Version</th><th>Type</th><th>Source</th><th>Recorded</th></tr></thead><tbody>
-{{range .Items}}<tr data-item="{{text .Ref.Item}}"><td><a href="{{itemlink .Ref}}">{{text .Ref.Item}}</a></td><td>{{.Ref.Version}}</td><td>{{text (short .Type)}}</td><td>{{template "source" .Source}}</td><td>{{template "time" .RecordedAt}}</td></tr>
+<section id="outside">
+<h2>What Denden learned lately</h2>
+{{with .Learned}}{{with .Problem}}<p class="none">{{.}}</p>
+{{else}}{{range .Latest}}{{template "learnedday" .}}{{else}}<p class="none">{{if .Partial}}None found so far.{{else}}No change of this kind in the stored versions.{{end}}</p>
+{{end}}{{if .Older}}<details data-fold="learned older"><summary>{{.Folded}} older</summary>{{range .Older}}{{template "learnedday" .}}{{end}}</details>
+{{end}}{{if .Partial}}<p class="none">Older versions are not compared yet. Each new reading of this page compares a few more.</p>
+{{end}}{{if .LeftOut}}<p class="none">A version that Denden cannot read, or has no record of checking against main, is left out.</p>
+{{end}}<p class="why">“What Denden does” is what the documents describe, and not proof that it works.</p>
+{{end}}{{end}}<p class="why">Lessons from single repairs are not kept yet, and it is not recorded which work used a version.</p>
+<details data-fold="stored record"><summary><h2>The stored record</h2></summary>
+{{if .Items}}<p>{{.Total}} item{{if ne .Total 1}}s{{end}}.{{if .Largest}} The largest are the project's documents, which what Denden learned is worked out from, and the record of who helped, which Bootstrap counts from.{{end}}</p>
+<table class="stacked"><thead><tr><th>Item</th><th>Version</th><th>Type</th><th>Source</th><th>Recorded</th></tr></thead><tbody>
+{{range .Items}}<tr data-item="{{text .Ref.Item}}"><td class="lead" data-label="Item"><a href="{{itemlink .Ref}}">{{text .Ref.Item}}</a></td><td data-label="Version">{{.Ref.Version}}</td><td data-label="Type">{{text (short .Type)}}</td><td data-label="Source">{{template "source" .Source}}</td><td data-label="Recorded">{{template "time" .RecordedAt}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">Nothing is known yet.</p>{{end}}
 {{if lt (len .Items) .Total}}<p class="none">Only the first {{len .Items}} of {{.Total}} by name are shown.</p>{{end}}
+</details>
+</section>
 {{end}}
+
+{{define "learnedday"}}<h3>{{.Day}} UTC</h3>
+{{range .Lines}}<details data-fold="{{.Key}}"><summary>{{.Kind}}: {{text .Heading}}{{with .Others}} and {{len .}} more{{end}} · {{.Day}}</summary>
+{{with .Others}}<p>Also:</p><ul>{{range .}}<li>{{text .}}</li>{{end}}</ul>
+{{end}}{{range .Text}}<p>{{text .}}</p>
+{{end}}<p><a href="{{itemlink .Ref}}">Stored version {{.Ref.Version}}</a>{{with .Commit}} · <a href="{{.}}">Commit on GitHub</a>{{end}}</p></details>
+{{end}}{{end}}
 
 {{define "item"}}
 <h1>{{text .Ref.Item}}</h1>
