@@ -431,6 +431,8 @@ func TestAListRefusesWhatItCannotDo(t *testing.T) {
 	expectError(t, err, connect.CodeInvalidArgument, "the limit must not be negative")
 	_, err = left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: 9}))
 	expectError(t, err, connect.CodeInvalidArgument, "this server does not know progress 9")
+	_, err = left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{IdPrefix: "a\x00"}))
+	expectError(t, err, connect.CodeInvalidArgument, "the start of an ID")
 }
 
 func TestRefusalsSayWhatIsWrong(t *testing.T) {
