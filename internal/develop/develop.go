@@ -4,6 +4,7 @@
 package develop
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,9 +29,13 @@ import (
 )
 
 const (
-	version = "v14"
+	version = "v15"
 
-	defaultRounds = 3
+	defaultRounds = 5
+	// formerRounds is what a request that names none had by default when
+	// formerVersion began it.
+	formerRounds  = 3
+	formerVersion = "v14"
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
 	// makes two levels deeper, and each update one. The review of the last head adds
 	// two more. A question to the owner is asked only if it fits as well, but repairs
@@ -101,7 +106,7 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 	switch {
 	case head.GetRepository().GetName() != in.GetRequest().GetRepository().GetName() || head.GetBase() == "":
 		return errors.New("the head is not for this repository, or has no base")
-	case out.Rounds <= in.GetFinishedRounds() || out.Rounds > rounds(in):
+	case out.Rounds <= in.GetFinishedRounds() || out.Rounds > cmp.Or(in.GetMaxRounds(), defaultRounds):
 		return fmt.Errorf("it cannot have taken %d rounds", out.Rounds)
 	case passed != (out.GetPullRequest() != nil):
 		return errors.New("a head has a pull request if, and only if, it passed the check")
@@ -119,11 +124,28 @@ func ending(in *changev1.DevelopChangeRequest, out *changev1.Developed) error {
 	return nil
 }
 
+// rounds is how many rounds a step decides by. A request that names none has the
+// default written into it by withRounds before its second round, so a step that
+// still names none is of a request that began with formerRounds.
 func rounds(in *changev1.DevelopChangeRequest) int32 {
-	if in.GetMaxRounds() == 0 {
-		return defaultRounds
+	return cmp.Or(in.GetMaxRounds(), formerRounds)
+}
+
+// withRounds writes the default into a first round that names no number, so that
+// every later step reads it there. It leaves alone one that formerVersion first
+// attempted, which keeps what it began with, and may have submitted steps that
+// an attempt has to repeat unchanged.
+func withRounds(ctx context.Context, t *work.Task, in *changev1.DevelopChangeRequest) (*changev1.DevelopChangeRequest, error) {
+	if in.MaxRounds != 0 {
+		return in, nil
 	}
-	return in.GetMaxRounds()
+	own, err := t.Get(ctx, t.ID)
+	if err != nil || own.Attempts[0].ImplementationVersion == formerVersion {
+		return in, err
+	}
+	in = proto.CloneOf(in)
+	in.MaxRounds = defaultRounds
+	return in, nil
 }
 
 // Implementations returns the programs that drive the rounds. They cost nothing
@@ -144,6 +166,10 @@ func developChange(ctx context.Context, t *work.Task, in *changev1.DevelopChange
 	}
 	var patch work.Handle[*changev1.Patch]
 	if in.FinishedRounds == 0 {
+		var err error
+		if in, err = withRounds(ctx, t, in); err != nil {
+			return work.Result[*changev1.Developed]{}, err
+		}
 		patch = work.Step(p, "write", WriteChange, &changev1.WriteChangeRequest{Request: in.Request})
 	} else {
 		patch = work.Step(p, "fix", FixChange, &changev1.FixChangeRequest{
