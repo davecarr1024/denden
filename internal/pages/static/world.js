@@ -45,8 +45,8 @@ let selected;
 let expired = false; // Whether what was selected left the map.
 let focused; // What on the map had the keyboard before the page was replaced.
 let opened = false; // Whether the map has been shown.
-let closed = false; // Whether the reader closed the inspector.
 let legend = false; // Whether the reader opened the legend.
+let legendAt = 0; // How far the legend was scrolled before the page was replaced.
 
 // How closely the map is looked at: one scale and one position for all of it.
 // While somebody looks closer, it also says which request is looked at, whether
@@ -437,10 +437,60 @@ function outline({x, y}, {round, rx, ry}, root) {
     points.map((point, i) => "Q" + point.join(" ") + " " + half(point, points[(i + 1) % points.length])).join("") + "Z";
 }
 
-// The space of the map that the inspector does not cover.
+// The inspector stands outside what a new reading replaces, so that it, its text
+// and how far it is scrolled are left alone.
+const inspector = () => document.querySelector("body > aside");
+const inspected = () => inspector()?.classList.contains("closed") === false;
+let dismiss = () => {}; // Closes the inspector, and leaves nothing selected.
+let openedFor; // What the inspector was opened for.
+
+// Closes the panels that lie over the map, and says whether one was open.
+function shut() {
+  const key = document.querySelector(".map-layout .key[open]");
+  if (key) {
+    key.open = legend = false;
+    if (key.contains(document.activeElement)) key.querySelector("summary").focus();
+  }
+  const open = inspected();
+  if (open) dismiss();
+  return !!key || open;
+}
+
+// What the bar and its menu say while the map is shown.
+function dress(world) {
+  const mapped = !!world.querySelector(".canvas");
+  document.documentElement.classList.toggle("mapped", mapped);
+  // bar.js keeps a box of a request that is written in where it is seen.
+  document.dispatchEvent(new Event("map"));
+  const bar = document.querySelector("header");
+  if (!mapped) {
+    bar.querySelectorAll(".now, .bar-tabs, .elsewhere").forEach(node => node.remove());
+    inspector()?.remove();
+    return;
+  }
+  let now = bar.querySelector(".now");
+  if (!now) {
+    // The tabs stand in the bar too, as far as a large window has room for them.
+    const tabs = element("div", undefined, "bar-tabs");
+    tabs.append(...[...bar.querySelectorAll("#menu nav a")].map(a => a.cloneNode(true)));
+    now = element("a", undefined, "now");
+    bar.querySelector(".here").after(now, tabs);
+  }
+  // A reading of an older server has no such line.
+  const short = world.querySelector(".short");
+  const href = short?.getAttribute("href") ?? "/overview";
+  if (now.getAttribute("href") !== href) now.setAttribute("href", href);
+  if (now.innerHTML !== (short?.innerHTML ?? "")) now.innerHTML = short?.innerHTML ?? "";
+  const menu = bar.querySelector("#menu");
+  const elsewhere = element("div", undefined, "elsewhere");
+  elsewhere.append(...[...world.querySelectorAll(".awaits")].map(node => node.cloneNode(true)));
+  const shown = menu.querySelector(".elsewhere");
+  if (!shown) menu.append(elsewhere);
+  else if (shown.innerHTML !== elsewhere.innerHTML) shown.replaceWith(elsewhere);
+}
+
+// The room of the map, all of which its panels lie over.
 function room(viewport) {
-  const aside = document.querySelector(".map-layout aside");
-  const covered = getComputedStyle(aside).position === "absolute" && !closed ? aside.offsetWidth + 16 : 0;
   const style = getComputedStyle(viewport);
   const inside = (length, ...sides) => Math.floor(sides.reduce((rest, side) => rest - parseFloat(style[side]), length));
   const width = inside(viewport.clientWidth, "paddingLeft", "paddingRight");
@@ -449,7 +499,7 @@ function room(viewport) {
   if (width <= 0 || height <= 0) return {width: 0, height: 0};
   // In a window too small for the floating controls, there is still some room.
   const least = 120;
-  return {width: Math.max(least, width - covered), height: Math.max(least, height)};
+  return {width: Math.max(least, width), height: Math.max(least, height)};
 }
 
 // A request that has ended fades, all of it together, as it nears the end of its
@@ -708,7 +758,32 @@ function visit(root) {
   glide(`translate(0px, ${viewport.scrollTop - before}px) ${from === "none" ? "" : from}`);
 }
 
-// The room has changed: the window, or what the inspector covers of the map.
+// Moves the map, smoothly, as far as it takes for a shape to be seen beside the
+// inspector.
+function reveal(shape) {
+  if (!inspected()) return;
+  settle();
+  const aside = inspector();
+  const box = (shape.querySelector(".shape") ?? shape).getBoundingClientRect();
+  // A shape that is still on its way is measured where it goes, not where it is.
+  const moving = shape.closest(".point, .hex");
+  const [offX = 0, offY = 0] = moving ? getComputedStyle(moving).translate.split(" ").map(part => parseFloat(part) || 0) : [];
+  box.x -= offX * view.scale;
+  box.y -= offY * view.scale;
+  const frame = scene.viewport.getBoundingClientRect();
+  const beside = aside.offsetWidth < innerWidth;
+  const right = beside ? Math.min(frame.right, innerWidth - aside.offsetWidth) : frame.right;
+  const bottom = beside ? frame.bottom : Math.min(frame.bottom, innerHeight - aside.offsetHeight);
+  const by = (from, to, low, high) => to > high - 8 ? high - 8 - to : from < low + 8 ? low + 8 - from : 0;
+  const across = by(box.left, box.right, frame.left, right);
+  const down = by(box.top, box.bottom, frame.top, bottom);
+  if (!across && !down) return;
+  const from = transformed(view);
+  closeIn({...view, x: view.x + across, y: view.y + down});
+  glide(from);
+}
+
+// The room has changed: the window.
 function resize() {
   if (!scene?.canvas.isConnected) return;
   const {width, height} = room(scene.viewport);
@@ -718,12 +793,26 @@ function resize() {
   if (closer()) {
     const seen = room(scene.viewport);
     const short = (length, space) => length * view.scale < space - 1;
-    if (innerWidth !== view.window || short(arranged.wide, seen.width) || short(arranged.tall, seen.height)) back();
+    if (innerWidth !== view.window) {
+      back();
+      revealChosen();
+    }
+    // Beside the inspector it stays where what is selected is seen.
+    else if (inspected()) return;
+    else if (short(arranged.wide, seen.width) || short(arranged.tall, seen.height)) back();
     // A map that was moved, also without being made larger, stays on what is drawn.
     else if (magnified() || view.x || view.y) look(view.scale, view.x, view.y, view.root);
     return;
   }
-  if (unplaced || width !== arranged.width || height !== arranged.height) place();
+  if (unplaced || width !== arranged.width || height !== arranged.height) {
+    place();
+    revealChosen();
+  }
+}
+// In another room, what is selected may have come under the inspector.
+function revealChosen() {
+  const chosen = scene.canvas.querySelector(".point.chosen, .hex.chosen");
+  if (chosen) reveal(chosen);
 }
 const watching = new ResizeObserver(resize);
 
@@ -780,6 +869,10 @@ function draw(live) {
   const world = document.querySelector(".world");
   if (!world) return;
   world.classList.add("read");
+  // A new reading brings an inspector of its own, which the one that stands replaces.
+  if (inspector()) world.querySelector(".map-layout aside")?.remove();
+  const within = !!inspector()?.contains(document.activeElement);
+  dress(world);
   const facts = new Map([...world.querySelectorAll(".point:not(.known), .unseen")]
     .map(read).map(fact => [fact.task, fact]));
   const canvas = world.querySelector(".canvas");
@@ -791,14 +884,35 @@ function draw(live) {
     view = whole;
     stood.clear();
     watching.disconnect();
+    // The next map comes with its legend closed.
+    legend = false;
+    legendAt = 0;
+    document.dispatchEvent(new Event("panel")); // No panel is left.
     refocus(world.querySelector(".nothing"));
+    // The inspector is gone, and with it what had the keyboard there.
+    if (within) world.querySelector(".nothing")?.focus({preventScroll: true});
     return;
   }
   const layout = canvas.closest(".map-layout");
-  layout.classList.toggle("closed", closed);
+  if (!inspector()) {
+    const aside = layout.querySelector("aside");
+    aside.classList.add("closed"); // Only a click or a tap opens it.
+    document.body.append(aside);
+  }
   const key = layout.querySelector(".key");
   key.open = legend;
-  key.ontoggle = () => { legend = key.open; };
+  key.querySelector(".legend").scrollTop = legendAt;
+  key.ontoggle = () => {
+    legend = key.open;
+    if (!key.open) {
+      document.dispatchEvent(new Event("panel"));
+      return;
+    }
+    // Only one panel is open at a time.
+    document.querySelector("header :popover-open")?.hidePopover();
+    if (inspected()) dismiss();
+    document.dispatchEvent(new Event("panel"));
+  };
   const inspect = document.getElementById("inspect");
   const viewport = canvas.parentElement;
   const links = new Map();
@@ -839,12 +953,38 @@ function draw(live) {
     selected = id;
     asked = true;
     expired = false;
-    closed = false;
-    layout.classList.remove("closed");
-    resize();
+    const first = !inspected();
+    if (first) {
+      if (key.open) key.open = legend = false;
+      document.querySelector("header :popover-open")?.hidePopover();
+    }
+    inspector().classList.remove("closed");
     remember(id);
     render();
+    if (first) {
+      openedFor = id;
+      inspector().querySelector('[data-panel="close"]').focus({preventScroll: true});
+    }
+    reveal(anchor(id));
+    document.dispatchEvent(new Event("panel"));
   }
+  dismiss = () => {
+    const within = inspector().contains(document.activeElement);
+    inspector().classList.add("closed");
+    const was = selected ?? openedFor;
+    selected = undefined;
+    expired = true;
+    asked = false;
+    const url = new URL(location);
+    url.searchParams.delete("id");
+    url.hash = "";
+    history.replaceState(history.state, "", url);
+    render();
+    if (within && (points.has(was) || links.has(was))) anchor(was).focus({preventScroll: true});
+    // The whole map that made room goes back where it was.
+    if (!magnified()) back();
+    document.dispatchEvent(new Event("panel"));
+  };
   function show(node) {
     const box = node.getBoundingClientRect();
     const frame = viewport.getBoundingClientRect();
@@ -874,6 +1014,7 @@ function draw(live) {
       const target = anchor(id);
       target.focus({preventScroll: true});
       show(target);
+      reveal(target);
     };
     return a;
   }
@@ -915,8 +1056,24 @@ function draw(live) {
     return [...facts, details(from), details(to)];
   }
 
+  // What the inspector says is written anew only when it says something else, so
+  // that text which is selected in it stays selected.
   function render() {
-    inspect.replaceChildren();
+    const into = element("div");
+    write(into);
+    const made = [...into.querySelectorAll("a")];
+    const shown = [...inspect.querySelectorAll("a")];
+    if (inspect.written === into.innerHTML) {
+      shown.forEach((a, i) => a.onclick = made[i].onclick);
+      return;
+    }
+    const focus = shown.indexOf(document.activeElement);
+    inspect.written = into.innerHTML;
+    inspect.replaceChildren(...into.childNodes);
+    made[focus]?.focus({preventScroll: true});
+    localize();
+  }
+  function write(into) {
     const chosen = points.get(selected);
     // What a question holds up mostly waits, and so is not on the map.
     const held = chosen?.look === "asks" ? heldUp(facts, selected) : new Set();
@@ -926,7 +1083,7 @@ function draw(live) {
       if (point.look !== "asks") point.node.querySelector("a").setAttribute("aria-pressed", current);
       point.node.classList.toggle("chosen", current);
       point.node.classList.toggle("held", held.has(point.task));
-      if (current) inspect.append(point.node.querySelector("template").content.cloneNode(true));
+      if (current) into.append(point.node.querySelector("template").content.cloneNode(true));
     }
     for (const [id, link] of links) {
       link.element.setAttribute("aria-pressed", id === selected);
@@ -937,7 +1094,7 @@ function draw(live) {
         held.has(link.to.task) && (held.has(link.from.task) || link.from.task === selected));
     }
     if (selected === undefined) {
-      inspect.textContent = "Open a task for its attempts and history, or knowledge for its contents.";
+      into.textContent = "Open a task for its attempts and history, or knowledge for its contents.";
       return;
     }
     const edge = links.get(selected);
@@ -954,25 +1111,24 @@ function draw(live) {
         ? [stored()]
         : [element("h3", "Connection"), paragraph(pointer(edge.from.task, edge.from.name),
           " " + edge.description + " ", pointer(edge.to.task, edge.to.name))];
-      inspect.append(...ends, ...evidence(edge));
-      localize();
+      into.append(...ends, ...evidence(edge));
       return;
     }
     if (chosen.look === "asks") {
-      inspect.append(element("h4", "Holds up"));
-      if (!held.size) inspect.append(paragraph("No other recorded task waits for this answer."));
+      into.append(element("h4", "Holds up"));
+      if (!held.size) into.append(paragraph("No other recorded task waits for this answer."));
       for (const id of held) {
         if (points.has(id)) {
-          inspect.append(pointer(id, id));
+          into.append(pointer(id, id));
           continue;
         }
         const a = element("a", id, "details");
         a.href = "/task?id=" + encodeURIComponent(id);
-        inspect.append(paragraph(a));
+        into.append(paragraph(a));
       }
     }
     const related = [...links].filter(([, link]) => link.from.task === selected || link.to.task === selected);
-    if (related.length) inspect.append(element("h4", "Connections"));
+    if (related.length) into.append(element("h4", "Connections"));
     for (const [id, link] of related) {
       const outgoing = link.from.task === selected;
       const other = outgoing ? link.to : link.from;
@@ -982,12 +1138,11 @@ function draw(live) {
       const name = link.kind === "reuse" ? "view " + link.view : other.item ? other.name : other.task.split("/").pop();
       const a = pointer(id, (outgoing ? forth : back)[link.kind] + " · " + name);
       a.title = link.label;
-      inspect.append(a);
+      into.append(a);
     }
     const same = [...points.values()].filter(other => other.item && other.item === chosen.item && other !== chosen);
-    if (same.length) inspect.append(element("h4", "Also on this map"));
-    for (const other of same) inspect.append(pointer(other.task, other.words + " in " + other.root));
-    localize();
+    if (same.length) into.append(element("h4", "Also on this map"));
+    for (const other of same) into.append(pointer(other.task, other.words + " in " + other.root));
   }
 
   const wires = canvas.querySelector(".wires");
@@ -1099,6 +1254,7 @@ draw(false);
 document.addEventListener("pagereplace", () => {
   focused = document.activeElement?.closest(".map-layout, .nothing") ? document.activeElement : null;
   scrolled = scene?.viewport.scrollTop ?? 0;
+  legendAt = document.querySelector(".map-layout .legend")?.scrollTop ?? 0;
 });
 document.addEventListener("pagechange", () => draw(!document.body.classList.contains("old")));
 document.addEventListener("stale", still);
@@ -1109,9 +1265,23 @@ document.addEventListener("click", event => {
   const control = event.target.closest?.("[data-panel]");
   if (!control) return;
   event.preventDefault();
-  closed = control.dataset.panel === "close";
-  control.closest(".map-layout").classList.toggle("closed", closed);
-  resize();
+  dismiss();
+});
+// Going back closes a panel, which bar.js says.
+document.addEventListener("shut", () => shut());
+// Opening the menu or the box of a request closes what lies over the map.
+document.addEventListener("toggle", event => {
+  if (event.newState === "open" && event.target.matches("header [popover]")) shut();
+}, true);
+// A pull downwards on the head of the inspector closes it, where it is at the bottom.
+let pulled;
+document.addEventListener("pointerdown", event => {
+  const head = event.pointerType === "touch" && event.target.closest?.("body > aside h2");
+  pulled = head && head.parentElement.offsetWidth >= innerWidth ? event.clientY : undefined;
+});
+document.addEventListener("pointerup", event => {
+  if (pulled !== undefined && event.clientY - pulled > 40) dismiss();
+  pulled = undefined;
 });
 document.addEventListener("click", event => {
   if (!scene || !event.target.closest?.("[data-everything]")) return;
@@ -1133,6 +1303,8 @@ document.addEventListener("click", event => {
     return;
   }
   if (event.target.closest("a")) return;
+  // With a panel open, a click on empty space only closes it.
+  if (shut()) return;
   settle();
   const box = scene.canvas.getBoundingClientRect();
   const point = new DOMPoint((event.clientX - box.left) / view.scale, (event.clientY - box.top) / view.scale);
@@ -1173,17 +1345,27 @@ document.addEventListener("pointermove", event => {
   const now = between();
   if (fingers.size > 1) {
     zoom(before.apart ? now.apart / before.apart : 1, before.x, before.y, now.x - before.x, now.y - before.y);
-  } else if ((closer() || event.pointerType === "mouse") &&
-    (dragged || Math.hypot(finger.x - finger.fromX, finger.y - finger.fromY) > 8)) {
-    // A drag of the mouse is no click, also where it moves nothing.
+  } else if (dragged || Math.hypot(finger.x - finger.fromX, finger.y - finger.fromY) > 8) {
+    // A drag is no click, also where it moves nothing.
     dragged = true;
-    if (!closer()) return;
+    if (!closer()) {
+      // The whole map gives a little, so that one feels that all of it is there.
+      const give = by => Math.max(-24, Math.min(24, by / 4));
+      scene.canvas.style.translate = `${give(finger.x - finger.fromX)}px ${give(finger.y - finger.fromY)}px`;
+      return;
+    }
     settle();
     look(view.scale, view.x + now.x - before.x, view.y + now.y - before.y);
   }
 });
 for (const type of ["pointerup", "pointercancel"]) {
-  document.addEventListener(type, event => fingers.delete(event.pointerId));
+  document.addEventListener(type, event => {
+    fingers.delete(event.pointerId);
+    const from = scene?.canvas.style.translate;
+    if (!from) return;
+    scene.canvas.style.translate = "";
+    if (!reduced.matches) scene.canvas.animate({translate: [from, "none"]}, {duration: 300, easing: "ease-out", id: "move"});
+  });
 }
 // A click from the keyboard has no count, and is never the end of a drag.
 document.addEventListener("click", event => {
@@ -1202,20 +1384,16 @@ document.addEventListener("click", event => {
   event.stopPropagation();
   visit(shape.closest(".region").dataset.root);
 }, true);
-// The browser neither scrolls nor magnifies under two fingers on the map, nor
-// under one while the map is closer.
+// The browser neither scrolls, loads anew nor magnifies under a finger on the map.
 document.addEventListener("touchmove", event => {
-  if (event.cancelable && event.target.closest?.(".viewport") && (event.touches.length > 1 || closer())) {
-    event.preventDefault();
-  }
+  if (event.cancelable && event.target.closest?.(".viewport")) event.preventDefault();
 }, {passive: false});
 // The wheel zooms, as does a trackpad's pinch, which arrives as a wheel with
-// Ctrl. At the whole map, a turn without Ctrl that does not zoom in scrolls the
-// page, so that nobody is caught on the map.
+// Ctrl. The page never scrolls under the map.
 document.addEventListener("wheel", event => {
   if (!scene || !event.target.closest?.(".viewport")) return;
-  if (!event.ctrlKey && (!event.deltaY || (event.deltaY > 0 && !closer()))) return;
   event.preventDefault();
+  if (!event.deltaY) return;
   // One notch of a mouse wheel is a step, and not the whole way.
   const turn = Math.max(-25, Math.min(25, event.deltaY * (event.deltaMode ? 16 : 1)));
   zoom(Math.exp(-turn / 100), event.clientX, event.clientY);
@@ -1230,12 +1408,9 @@ for (const type of ["pointerdown", "pointermove", "keydown", "wheel", "touchmove
   document.addEventListener(type, wake, {capture: true, passive: true});
 }
 // Something is selected in the inspector once the reader selected it, until it
-// leaves the map, or the inspector is closed where it lies over the map. What the
-// map selects by itself does not count.
-function inspecting() {
-  const aside = document.querySelector(".map-layout aside");
-  return asked && (getComputedStyle(aside).position !== "absolute" || !closed);
-}
+// leaves the map, or the inspector is closed. What the map selects by itself does
+// not count.
+const inspecting = () => asked;
 // The wait is over. While something is selected, it starts again, since a new
 // reading may clear the selection.
 function rest() {
@@ -1245,7 +1420,7 @@ function rest() {
 }
 document.addEventListener("keydown", event => {
   // An open panel of the header takes Escape for itself.
-  if (event.key === "Escape" && scene && !document.querySelector("header :popover-open")) back();
+  if (event.key === "Escape" && scene && !document.querySelector("header :popover-open") && !shut()) back();
 });
 
 // A link that acts as a button also answers the space bar.

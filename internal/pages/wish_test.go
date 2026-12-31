@@ -101,14 +101,22 @@ func TestARequestOnAWideWindowWithAndWithoutScripts(t *testing.T) {
 			s.scriptless.Store(test.scriptless)
 			s.submit(nil, "job", tt.Look("rail"))
 			s.claim("ann")
-			tab := browser.Open(t, s.URL+"/world")
+			// With scripts, the map of the world has the box in a panel that opens
+			// over it, and so the box in the header is tried on another page.
+			page := "/overview"
+			if test.scriptless {
+				page = "/world"
+			}
+			tab := browser.Open(t, s.URL+page)
 			tab.Resize(test.width, test.height)
 			tab.Wait(atRest + " && " + fits)
 
 			writeRequest(tab, "1\n2\n3\n4\n5\n6\n7\n8")
 			tab.Wait(inUse + " && " + fits)
-			if covered := browser.Eval[bool](tab, `document.getElementById("request").getBoundingClientRect().bottom > document.querySelector(".map").getBoundingClientRect().top`); covered {
-				t.Error("the box covers the map")
+			if test.scriptless {
+				if covered := browser.Eval[bool](tab, `document.getElementById("request").getBoundingClientRect().bottom > document.querySelector(".map").getBoundingClientRect().top`); covered {
+					t.Error("the box covers the map")
+				}
 			}
 			writeRequest(tab, "")
 			browser.Eval[bool](tab, `(document.activeElement.blur(), true)`)

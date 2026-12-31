@@ -69,9 +69,9 @@ func (w watched) holds(script string) bool {
 func TestTheWorldFollowsAMouse(t *testing.T) {
 	t.Parallel()
 	_, w := desk(t)
-	// At the whole map, a turn to zoom out is left to the page.
-	if !w.holds(`turn(middle(".viewport"), 100)`) {
-		t.Error("the whole map holds the wheel")
+	// At the whole map, a turn to zoom out does not reach the page.
+	if w.holds(`turn(middle(".viewport"), 100)`) {
+		t.Error("the page may scroll under the whole map")
 	}
 	w.Wait(wholeMap + ` && !` + everything)
 
@@ -143,8 +143,9 @@ func TestADragOfTheMouseSelectsNothingOnTheMap(t *testing.T) {
 	// What the inspector says can still be copied.
 	w.do(`press(middle(` + partShape + `));`)
 	w.inspects("plan/part")
-	if got := w.dragged(`[box(".map-layout aside").left + 3, box(".map-layout aside").top + 3]`,
-		`[box(".map-layout aside").right - 5, box(".map-layout aside").bottom - 5]`); got == "" {
+	w.Wait(`document.querySelector("body > aside").getAnimations().length === 0`)
+	if got := w.dragged(`[box("#inspect").left + 3, box("#inspect").top + 3]`,
+		`[box("#inspect").right - 5, Math.min(box("#inspect").bottom, innerHeight) - 5]`); got == "" {
 		t.Error("text of the inspector cannot be selected")
 	}
 }
