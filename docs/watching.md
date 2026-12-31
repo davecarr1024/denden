@@ -392,10 +392,17 @@ nothing asked.
 | nothing was asked | no request is open | to ask for something, with a link to what comes next |
 
 The stories of ended requests are kept in memory. A view reads at most ten that are not kept, of
-the 200 that changed last, within a second. While some are missing, the section says *Not all of
-the last 24 hours is read yet*, gives no suggestion, and leaves out how long nothing was asked. So
-it stays with more than 200 requests that ended in a day. Times are counted to the last whole
-minute.
+the 1000 that changed last, within a second. While some are missing, the section says how many, as
+in *12 requests of the last 24 hours are not read yet*, gives no suggestion, and leaves out how
+long nothing was asked. The number has those that could not be read, also open ones, or have no
+recorded end, and those left for a later view that are shown to be of the day: by their own times,
+or by a request listed after them. If there is no such number, it says *Not all of the last 24
+hours is read yet*. If the 1000 do not reach back a day, it says *More than 1000 requests ended in
+the last 24 hours, and not all are read*. Times are counted to the last whole minute.
+
+Once the day is whole, what the section says is kept in memory until the minute of its reading is
+over, so it can be that much behind, also in the questions that wait. Nothing is kept from someone
+who may only read, or shown to them from what was kept.
 
 **How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
 as *A change took 1 h 5 min from its request to main, the middle of 14. 50 min of it until its
@@ -404,7 +411,7 @@ request ended, 15 min until it was on main.* The middle is the median.
 - **Which changes.** Requests for a change that the [record of who helped](#who-helped) names
   for a landing in the last 24 hours. The record holds only this project. A request whose name
   it does not keep, such as one that a person chose, is not counted, nor is one that is still
-  open, or no longer among the 200 ended requests that changed last. One with no time of
+  open, or no longer among the 1000 ended requests that changed last. One with no time of
   submission, or a landing before it, is left out and not counted as quick.
 - **The two parts.** The first is from the submission to the request's end, the second from then
   until the change was on main: the wait for somebody to read and land it. If the request
