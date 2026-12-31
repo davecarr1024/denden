@@ -239,6 +239,20 @@ func TestWhatTeachesNothing(t *testing.T) {
 	}
 }
 
+func TestALessonNamesWhatTheRepairChangedAgain(t *testing.T) {
+	t.Parallel()
+	request := &changev1.ChangeRequest{Repository: &changev1.Repository{Name: "o/r"}}
+	in := &changev1.FixChangeRequest{
+		Patch:   &changev1.Patch{Request: request, Diff: lessonDiff("b", "internal/lamp/lamp.go", "internal/rail/rail.go")},
+		Checked: &changev1.Checked{Log: lessonLog},
+	}
+	fixed := &changev1.Patch{Request: request, Diff: lessonDiff("c", "internal/lamp/lamp.go") + lessonDiff("b", "internal/rail/rail.go")}
+	got := repairLessons("ask-1", in, fixed, strings.Repeat("b", 40))
+	if len(got) != 1 || !slices.Equal(got[0].Repaired, []string{"internal/lamp/lamp.go"}) {
+		t.Error(got)
+	}
+}
+
 func TestAWriterGetsTheNewestLessonsOfItsFiles(t *testing.T) {
 	t.Parallel()
 	shelf := &lessonShelf{items: map[string][]*knowledgev1.Version{}}
