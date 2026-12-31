@@ -264,9 +264,8 @@ if it changes neither `scripts/` nor a guarded folder:
 - `den.sh heartbeat` accepts an address with a bad port.
 - Giving up a task that the month's budget held adds up the month once for each such task, under the lock of
   paid claims (#455). It matters only under a budget for a paid API, and there is none.
-- The second question of a writer: the version of the contract of the task that it finds again is not
-  checked, and the room for that question is an estimate. A guide is kept read-only when a writer asks
-  for it, and not when a task names it, and the prompt does not say that guides cannot be asked for.
+- The second question of a writer: the room for that question is an estimate. A guide is kept read-only
+  when a writer asks for it, and not when a task names it.
 - #200 and #201 were too large together for one review by Codex, so only their parts were read.
 
 ## Sketch Of The Planner
