@@ -17,6 +17,7 @@ import (
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/workspace"
@@ -30,6 +31,8 @@ const (
 	// mostFindings and mostDocuments are how many of them the inspector names.
 	mostFindings  = 3
 	mostDocuments = 3
+	// unworded is said of a value that has no words here.
+	unworded = "It has a result, which its task page shows."
 )
 
 // stepTold is what the inspector of the map says of a step that ended well: what
@@ -124,11 +127,39 @@ func resultLines(t *taskv1.Task) []string {
 		lines = []string{answerWords(t, m.Response)}
 	case *changev1.Landing:
 		lines = []string{because(capital(cameOf(t)), m.Reasons...)}
+	case *upkeepv1.Alignment:
+		lines = []string{alignmentWords(m.Answers)}
 	}
 	if len(lines) == 0 {
-		return []string{"It has a result, which its task page shows."}
+		return []string{unworded}
 	}
 	return lines
+}
+
+// alignmentWords says what a look at whether the design still holds found: how
+// many findings, and the evidence of the first.
+func alignmentWords(answers []*upkeepv1.Answer) string {
+	var found []string
+	untold := 0
+	for _, a := range answers {
+		switch a.Verdict {
+		case upkeepv1.Answer_VERDICT_ONLY_MISSING, upkeepv1.Answer_VERDICT_BREAKS_THE_IDEA:
+			found = append(found, a.Evidence)
+		case upkeepv1.Answer_VERDICT_CANNOT_TELL:
+			untold++
+		}
+	}
+	switch {
+	case len(found) == 1:
+		return because("1 finding", found[0])
+	case len(found) > 1:
+		return because(fmt.Sprintf("%d findings, the first", len(found)), found[0])
+	case untold > 0:
+		// What could not be told was not found to hold.
+		return fmt.Sprintf("It found nothing, and could not tell for %d of %d %s.",
+			untold, len(answers), plural(len(answers), "question"))
+	}
+	return "It found nothing."
 }
 
 // patchLines says what a writer or a repair made of a change.

@@ -192,7 +192,8 @@ name a task, as in `/world?id=…`.
   that the step returned: a written or repaired change by its title, its first sentences of
   reasons, its files and lines; a review by how many findings it has and the first three, each
   with its weight, file and first sentence; GitHub's check by its verdict and the first failure;
-  an assessment, a choice, an answer or a landing with its reason in one sentence. Of any other
+  an assessment, a choice, an answer or a landing with its reason in one sentence; the daily look
+  at the design by how many findings it has and the first in one sentence. Of any other
   value it says only that there is a result. One line below says what the step was given: the
   finding, request, commit or question in its first words, of several findings how many and the
   first, and up to three documents, linked if they are Knowledge items. A first sentence that is very long is cut at a word.
@@ -465,8 +466,11 @@ the median.
 The page of a request, which is a task that no other task asked for, says right below its
 state how it went. It begins with one sentence on the result, such as that it landed, that it
 was left for a person to land and why, or that it failed and why. While it goes on, the
-sentence names what runs now, or says that nothing does. Where the records do not say what
-came of it, the sentence says that this is not known.
+sentence names what runs now, or says that nothing does. A success of another kind, such as
+findings or the daily look at the design, is told in [the map's words for a
+step](#names-questions-and-marks), which can be more than one sentence, any other value only as a
+result that the task page shows, and only where there is no value, or a damaged one, does it say
+that what came of it is not known.
 
 If a pull request was left for a person and the [record of who helped](#who-helped) says that it
 landed later, a second sentence says so. That can take another reading to appear, and whoever

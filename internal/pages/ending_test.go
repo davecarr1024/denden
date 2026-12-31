@@ -54,6 +54,7 @@ func TestEachEndingOfARequestIsSaidInOneSentence(t *testing.T) {
 		commit  = "0123456789abcdef"
 		unknown = "It succeeded. What came of it is not known."
 		left    = "Left for a person to land: pull request #7."
+		unnamed = "It succeeded. It has a result, which its task page shows."
 	)
 	pull := &changev1.Developed_PullRequest{PullRequest: &changev1.PullRequest{Number: 7}}
 	stopped := func(why changev1.Developed_Stopped) *changev1.Developed {
@@ -91,12 +92,13 @@ func TestEachEndingOfARequestIsSaidInOneSentence(t *testing.T) {
 			"The proposal was answered with yes, with 2 steps."},
 		"not approved": {[]*taskv1.Task{returned(t, &proposalv1.Decided{})},
 			"Ended well without a change: the proposal was not approved."},
-		"a review":       {[]*taskv1.Task{reviewed}, "Ended well without a change: the review gave its findings."},
+		"a review":       {[]*taskv1.Task{reviewed}, "Nothing was found."},
 		"a yes":          {[]*taskv1.Task{returned(t, yes)}, "It was answered with yes."},
 		"a no":           {[]*taskv1.Task{returned(t, &decisionv1.Approval{Response: no})}, "It was answered with no."},
 		"other words":    {[]*taskv1.Task{returned(t, &decisionv1.Response{Text: "later"})}, "It was answered."},
-		"no end":         {[]*taskv1.Task{returned(t, &changev1.Developed{})}, unknown},
-		"another result": {[]*taskv1.Task{returned(t, &changev1.Patch{})}, unknown},
+		"no end":         {[]*taskv1.Task{returned(t, &changev1.Developed{})}, unnamed},
+		"another result": {[]*taskv1.Task{returned(t, &changev1.Patch{})}, unnamed},
+		"no value":       {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_SUCCEEDED}}, unknown},
 		"cancelled":      {[]*taskv1.Task{{Id: "job", State: taskv1.State_STATE_CANCELLED}}, "It was cancelled."},
 		"failed": {[]*taskv1.Task{failedFor("job", taskv1.Reason_REASON_ATTEMPTS_EXHAUSTED, "")},
 			"It failed: attempts exhausted."},

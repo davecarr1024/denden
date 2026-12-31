@@ -336,8 +336,9 @@ func cameTo(t *taskv1.Task) string {
 }
 
 // cameOf is what came of a request that succeeded, where the line of an ended
-// request and the sentence of How It Went say it in the same words. It is "" for
-// any other, which each of them says its own way.
+// request and the sentence of How It Went say it in the same words, but for the
+// findings of a review, which How It Went names. It is "" for any other, which
+// each of them says its own way.
 func cameOf(t *taskv1.Task) string {
 	// A result of an unknown type, or a damaged one, says nothing: what does not
 	// unpack is only half filled.

@@ -1,12 +1,16 @@
 package pages
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/reflect/protoregistry"
+
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
+	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
 )
@@ -14,7 +18,7 @@ import (
 // unknownEnd is said of a request whose records do not say what came of it.
 const unknownEnd = "It succeeded. What came of it is not known."
 
-// result says in one sentence what came of a request, or what runs now. It reads
+// result says in a sentence or a few what came of a request, or what runs now. It reads
 // only its tasks. The first of them has the state and the outcome of the task
 // that ended the request.
 func (r *request) result() string {
@@ -42,10 +46,11 @@ func (r *request) result() string {
 		}
 		return "It failed: " + reasonWords(failure.GetReason()) + "."
 	}
-	// A result of an unknown type, or a damaged one, says nothing.
+	// Without a value, or with a damaged one, nothing is known. One of a type that
+	// this program does not know is a result all the same.
 	message, err := r.Root.Outcome.GetValue().UnmarshalNew()
-	if err != nil {
-		message = nil
+	if err != nil && !errors.Is(err, protoregistry.NotFound) {
+		return unknownEnd
 	}
 	said := cameOf(r.Root.Task)
 	var reasons []string // Why it did not land by itself.
@@ -67,15 +72,32 @@ func (r *request) result() string {
 		return answerWords(r.Root.Task, m)
 	case *decisionv1.Approval:
 		return answerWords(r.Root.Task, m.Response)
+	case *reviewv1.Findings:
+		said = "" // They are told as those of a step are.
 	}
 	if said == "" {
-		return unknownEnd
+		return asAStep(r.Root.Task)
 	}
 	said = strings.ToUpper(said[:1]) + said[1:] + "."
 	if len(reasons) > 0 {
 		said += " It did not land by itself" + keptFrom(reasons) + "."
 	}
 	return said
+}
+
+// asAStep says what came of a request in the words that the map has for a step,
+// each line ended so that they can be read one after another.
+func asAStep(t *taskv1.Task) string {
+	lines := resultLines(t)
+	if lines[0] == unworded {
+		return "It succeeded. " + unworded
+	}
+	for i, line := range lines {
+		if !strings.HasSuffix(line, ":") {
+			lines[i] = because(line)
+		}
+	}
+	return strings.Join(lines, " ")
 }
 
 // now says what runs of a request that goes on, in the words of its shapes.
