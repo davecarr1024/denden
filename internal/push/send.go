@@ -187,7 +187,10 @@ func (s *Service) deliver(ctx context.Context, key *ecdsa.PrivateKey, next claim
 			return err
 		}
 		verb := "Decide"
-		if strings.HasPrefix(next.task, trouble.CardPrefix) {
+		switch {
+		case found.Msg.Task.Contract == decision.Approve.Name:
+			verb = "Review" // A change, and a yes to it needs the passkey.
+		case strings.HasPrefix(next.task, trouble.CardPrefix):
 			verb = "Fix"
 		}
 		title = titleLine(verb, briefOf(found.Msg.Task).Title)

@@ -428,13 +428,19 @@ func TestTheOwnersQuestionsAreAlertedToo(t *testing.T) {
 	d := newDen(t)
 	alerts := d.alerts()
 	d.publicKey(alerts)
-	d.enrol(alerts, "one")
+	p := d.enrol(alerts, "one")
 	brief := &decisionv1.Brief{Title: "A change", Options: []*decisionv1.Option{{Key: decision.Yes, Label: "Yes"}}}
 	passkeytest.Ask(t, d.tasks, "a", &decisionv1.ApproveRequest{Brief: brief})
 	passkeytest.Ask(t, d.tasks, "b", &decisionv1.ApproveRequest{})
 	d.round(alerts)
-	if n := len(d.push.received()); n != 1 {
-		t.Errorf("%d alerts were sent, want one for the question that has a brief", n)
+	messages := d.push.received()
+	if len(messages) != 1 {
+		t.Fatalf("%d alerts were sent, want one for the question that has a brief", len(messages))
+	}
+	var said map[string]string
+	d.must(json.Unmarshal(d.plain(p, messages[0]), &said))
+	if said["title"] != "Review: A change" {
+		t.Errorf("the alert of a signed yes says %q", said["title"])
 	}
 }
 
