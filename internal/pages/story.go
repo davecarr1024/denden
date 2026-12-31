@@ -83,6 +83,12 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 		for _, part := range within[p.Task] {
 			if part.Kind == story.Try {
 				line.Tries++
+				n.Tries = line.Tries
+				for _, a := range n.Attempts {
+					if a.Number == part.Number {
+						n.tried = append(n.tried, a)
+					}
+				}
 				handedOn = handedOn || part.How == "handed off"
 				worked = worked || len(part.Models) > 0 || part.Usage != nil
 				for _, model := range part.Models {
