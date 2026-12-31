@@ -403,8 +403,8 @@ func TestACardShowsWhatTheLastAttemptSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
-		SELECT 'twice|x', 'Title', $1, now(), at, true FROM trouble_looks`, wish)
-	tap(t, d.s, "same-origin", "twice|x")
+		SELECT 'cause|x|x', 'Title', $1, now(), at, true FROM trouble_looks`, wish)
+	tap(t, d.s, "same-origin", "cause|x|x")
 	if _, brief := d.card(); brief.Sections[0].Text != "the model stopped" {
 		t.Fatal(brief.Sections[0].Text)
 	}
@@ -444,7 +444,7 @@ func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
 		"stuck|untaken|x":   "fix no",
 		"stuck|wait|a worker whose Claude login works": "no",
 		"stuck|wait|the usage limit to reset":          "fix no",
-		"twice|broke":                                  "fix no",
+		"cause|x|broke":                                "fix no",
 		"copy|public":                                  "no",
 		"disk|low":                                     "no",
 	} {

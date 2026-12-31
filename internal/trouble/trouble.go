@@ -200,9 +200,9 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, sized b
 	}
 	// A case that cannot be checked is not one that went away.
 	for _, root := range unread {
-		if _, err := tx.Exec(ctx, `UPDATE troubles SET seen_at = $2 WHERE key = $1
+		if _, err := tx.Exec(ctx, `UPDATE troubles SET seen_at = $2 WHERE (key = $1 OR starts_with(key, $4) AND task = $5)
 			AND seen_at = (SELECT at FROM trouble_looks) AND seen_at <= $2 AND found_at > $3`,
-			"ended|"+root, now, now.Add(-recent)); err != nil {
+			"ended|"+root, now, now.Add(-recent), causePrefix, root); err != nil {
 			return fmt.Errorf("keep an unread case: %w", err)
 		}
 	}
@@ -283,7 +283,8 @@ type Report struct {
 	Looked time.Time
 	// Stale says that it was too long ago to tell what is wrong now.
 	Stale bool
-	Cases []Open
+	// Cases is what is still wrong, and Over what was in the last day and is over.
+	Cases, Over []Open
 }
 
 // Report returns it.
@@ -299,8 +300,16 @@ func (s *Service) Report(ctx context.Context) (Report, error) {
 		// Query reports its own failure through the rows it returns.
 		found, _ := tx.Query(ctx, `SELECT key, title, task, found_at, quiet, card, rounds FROM troubles
 			WHERE handled = '' AND seen_at >= $1 ORDER BY found_at DESC, key`, report.Looked)
-		if report.Cases, err = pgx.CollectRows(found, pgx.RowToStructByPos[Open]); err != nil {
+		all, err := pgx.CollectRows(found, pgx.RowToStructByPos[Open])
+		if err != nil {
 			return fmt.Errorf("read the cases: %w", err)
+		}
+		for _, c := range all {
+			if strings.HasPrefix(c.Key, overPrefix) {
+				report.Over = append(report.Over, c)
+			} else {
+				report.Cases = append(report.Cases, c)
+			}
 		}
 		return nil
 	})
