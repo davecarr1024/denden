@@ -72,8 +72,8 @@ const priceWait = 15 * time.Minute
 // once nothing reserved in the tree can come back. If nothing at all is left, it
 // does so at once, because no paid attempt can ever fit. If something is left,
 // it first waits priceWait from the first refusal, or from the end of a pause or
-// the last start of work if that is later, and leaves a task alone that the
-// month's budget holds. It
+// the last start of work if that is later, and leaves a task alone that what is
+// left of the month's budget still holds. It
 // refuses otherwise. A tree without a cap is left alone: free work may still
 // take its tasks.
 type GiveUp struct{ Task string }
@@ -89,7 +89,9 @@ func (c GiveUp) apply(s *step) error {
 	}
 	why := "the cap is used up, so no paid attempt can fit"
 	if left := s.tree.Left(); left > 0 {
-		if task.MonthlyHeldMicrodollars > 0 || !s.waitedForPrice(task) {
+		// The month is asked last, because that makes other paid claims wait.
+		held := task.MonthlyHeldMicrodollars
+		if !s.waitedForPrice(task) || held > 0 && held > s.monthLeft() {
 			return refuse(Conflict, "%s may still be done", task.Id)
 		}
 		why = fmt.Sprintf("only %s was left of the cap, and the lowest price of an attempt was %s", dollars(left), dollars(price))
@@ -106,7 +108,11 @@ func (s *step) waitedForPrice(task *taskv1.Task) bool {
 	}
 	from := task.UnaffordableSince.AsTime()
 	// No worker could take it during a pause, or while work was stopped.
-	for _, later := range []time.Time{task.NotBefore.AsTime(), s.env.Started} {
+	var started time.Time
+	if s.env.Started != nil {
+		started = s.env.Started()
+	}
+	for _, later := range []time.Time{task.NotBefore.AsTime(), started} {
 		if later.After(from) {
 			from = later
 		}
@@ -543,15 +549,7 @@ func (s *step) withinMonth(task *taskv1.Task, offer *taskv1.Offer) error {
 	if price == 0 || offer.Quota != "" {
 		return nil
 	}
-	var left int64
-	if budget := s.env.MonthlyBudget; budget > 0 {
-		since := MonthStart(s.env.Now)
-		spent := CommittedSince(s.tree.Tasks(), since)
-		if s.env.SpentElsewhere != nil {
-			spent = add(spent, s.env.SpentElsewhere(since))
-		}
-		left = budget - spent
-	}
+	left := s.monthLeft()
 	if price <= left {
 		return nil
 	}
@@ -563,6 +561,21 @@ func (s *step) withinMonth(task *taskv1.Task, offer *taskv1.Offer) error {
 		Message: fmt.Sprintf("%s is held by the monthly budget: an attempt may cost %d and %d is left", task.Id, price, max(left, 0)),
 		cause:   ErrOverMonthlyBudget,
 	}
+}
+
+// monthLeft returns what is left of this month's budget, which is less than
+// nothing if more was spent than it allows.
+func (s *step) monthLeft() int64 {
+	budget := s.env.MonthlyBudget
+	if budget <= 0 {
+		return 0
+	}
+	since := MonthStart(s.env.Now)
+	spent := CommittedSince(s.tree.Tasks(), since)
+	if s.env.SpentElsewhere != nil {
+		spent = add(spent, s.env.SpentElsewhere(since))
+	}
+	return budget - spent
 }
 
 // retiredView returns the retirement that a new attempt has seen. It looks
