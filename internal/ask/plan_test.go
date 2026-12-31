@@ -34,7 +34,7 @@ import (
 )
 
 // planner is an office whose project lets Denden start so many changes in a day. Its
-// database's clock is moved by hand.
+// database's clock starts early in an hour, and is moved by hand.
 type planner struct {
 	office
 	daily int
@@ -52,10 +52,30 @@ type planner struct {
 func plan(t *testing.T, daily int) *planner {
 	t.Helper()
 	p := &planner{office: open(t), daily: daily}
+	// A choice is named after its hour, which must not turn by itself while a test goes on.
+	p.later(early(time.Now()))
 	p.hub = githubtest.New(t, map[string]string{
 		"docs/a.md": "a\n", "docs/roadmap.md": "# Plan\n\nIt rings\nwhen asked.\n\nIt also shines when asked.\n",
 	})
 	return p
+}
+
+// early returns how far ahead of now the next time is that is a minute past a full hour,
+// which is at most an hour. The minute allows for a database whose clock is a little behind.
+func early(now time.Time) time.Duration {
+	return now.Add(time.Hour - time.Minute).Truncate(time.Hour).Add(time.Minute).Sub(now)
+}
+
+func TestAPlannersClockStartsEarlyInAnHour(t *testing.T) {
+	t.Parallel()
+	full := time.Date(2026, 12, 31, 16, 0, 0, 0, time.UTC)
+	for _, from := range []time.Duration{-time.Hour / 2, -15 * time.Second, -time.Nanosecond, 0, time.Minute - time.Nanosecond, time.Minute, time.Minute + time.Nanosecond} {
+		now := full.Add(from)
+		ahead := early(now)
+		if then := now.Add(ahead); ahead <= 0 || ahead > time.Hour || then.Sub(then.Truncate(time.Hour)) != time.Minute {
+			t.Errorf("at %v the clock starts %v ahead, at %v", now, ahead, then)
+		}
+	}
 }
 
 // chooses has a worker make these choices one after another, and then find nothing, as it
