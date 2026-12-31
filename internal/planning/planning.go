@@ -133,20 +133,20 @@ func repairable(record *planningv1.Record, piece *planningv1.Piece) error {
 	if !slices.ContainsFunc(record.GetFindings(), func(f *planningv1.Finding) bool { return f.Id == piece.Finding }) {
 		return fmt.Errorf("there is no finding %q", piece.Finding)
 	}
-	if tried := Repairs(record, piece.Finding); tried >= MaxRepairs {
+	if tried := len(Repairs(record, piece.Finding)); tried >= MaxRepairs {
 		return fmt.Errorf("%d repairs of this finding did not help", tried)
 	}
 	return nil
 }
 
-// Repairs counts the changes that were to repair a finding.
-func Repairs(record *planningv1.Record, finding string) (count int) {
+// Repairs returns the changes that were to repair a finding.
+func Repairs(record *planningv1.Record, finding string) (all []*planningv1.Work) {
 	for _, w := range record.GetRecent() {
 		if w.Finding == finding {
-			count++
+			all = append(all, w)
 		}
 	}
-	return count
+	return all
 }
 
 // line makes one line of a text, so that a quote may be wrapped elsewhere.

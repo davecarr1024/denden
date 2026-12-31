@@ -18,6 +18,7 @@ import (
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
@@ -28,8 +29,8 @@ import (
 
 // repairs has a worker choose the repair of the most frequent finding each time, and
 // another do each change: its check fails with a log, or cannot be made. A change that
-// Denden chose lands.
-func (p *planner) repairs(logs map[string]string) {
+// Denden chose lands, or waits for a person.
+func (p *planner) repairs(logs map[string]string, lands bool) {
 	aside := p.hub.Aside()
 	p.hub.Commit("docs/a.md", "steady\n")
 	fix := p.hub.Base
@@ -55,6 +56,9 @@ func (p *planner) repairs(logs map[string]string) {
 		}),
 		work.Implement(develop.DevelopChange, "fake", "1", func(ctx context.Context, t *work.Task, in *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
 			if strings.HasPrefix(in.Request.Text, "Repair") {
+				if !lands {
+					return work.Return(opened(aside, false))
+				}
 				return work.Return(opened(fix, true))
 			}
 			head := &changev1.Head{Repository: &changev1.Repository{Name: githubtest.Name, Commit: aside}, Base: in.Request.Text}
@@ -67,77 +71,139 @@ func (p *planner) repairs(logs map[string]string) {
 		}))
 }
 
-// ended waits until every request has ended.
+// ended waits until every request has ended, but for proposals.
 func (p *planner) ended() {
 	p.t.Helper()
 	eventually.Within(p.t, 30*time.Second, "the requests to end", func() error {
 		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED}))
-		if err == nil && len(listed.Msg.Tasks) > 0 {
-			err = fmt.Errorf("%d tasks go on", len(listed.Msg.Tasks))
+		if err != nil {
+			return err
 		}
-		return err
+		for _, one := range listed.Msg.Tasks {
+			if one.Contract != propose.Propose.Name {
+				return fmt.Errorf("%s goes on", one.Id)
+			}
+		}
+		return nil
 	})
+}
+
+// fails has three requests of the last main fail with a log.
+func (p *planner) fails(round int, log string) {
+	p.t.Helper()
+	for i := range 3 {
+		p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d%d", round, i), log)
+	}
+	p.ended()
 }
 
 func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 9)
-	p.repairs(map[string]string{"a": failing("TestRing")})
-	round := func(n int) {
-		for i := range 3 {
-			p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d%d", n, i), "a")
-		}
-		p.ended()
-	}
-	round(1)
-	p.plans(p.hub.Base)
-	for n := range 2 {
-		p.changes(n + 1)
-		p.ended()
-		round(n + 2)
-		if n == 1 {
-			// Somebody else's proposal waits, so this one does too.
-			_, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "wait", propose.Propose, &proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: githubtest.Name, Commit: p.hub.Base}})
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		p.later(time.Hour)
-	}
-	p.chosen(3)
-	if found := p.choices()[2].Record.Findings; len(found) != 0 {
-		t.Errorf("still offers %v", found)
-	}
-	proposals := func() (all []*taskv1.Task) {
-		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "unrepaired-"}))
+	p.repairs(map[string]string{"a": failing("TestRing")}, true)
+	proposal := func(key string) {
+		_, err := work.Submit(t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, key, propose.Propose, &proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: githubtest.Name, Commit: p.hub.Base}})
 		if err != nil {
 			t.Fatal(err)
 		}
+	}
+	p.fails(1, "a")
+	stop := p.plans(p.hub.Base)
+	for n := range 2 {
+		p.changes(n + 1)
+		p.ended()
+		p.fails(n+2, "a")
+		if n == 1 {
+			proposal("wait")
+		}
+		p.later(time.Hour)
+	}
+	cancel := func(id string) {
+		if _, err := p.real.Tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: id, Reason: "enough"})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// asked checks that nothing is offered to so many choices, and returns what was asked for.
+	asked := func(choices, count int) []*taskv1.Task {
+		p.chosen(choices)
+		if found := p.choices()[choices-1].Record.Findings; len(found) != 0 {
+			t.Errorf("choice %d is offered %v", choices, found)
+		}
+		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, IdPrefix: "unrepaired-"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(listed.Msg.Tasks) != count {
+			t.Fatalf("after choice %d it asked for %v, want %d", choices, listed.Msg.Tasks, count)
+		}
 		return listed.Msg.Tasks
 	}
-	if got := proposals(); len(got) != 0 {
-		t.Errorf("asked for %v while another waits", got)
+	// Somebody else's proposal waits.
+	asked(3, 0)
+	cancel("wait")
+	// It weighs the plan again on the same day only when main has moved.
+	stop()
+	p.hub.Commit("docs/a.md", "steadier\n")
+	p.plans(p.hub.Base)
+	// It asked about something else on this day.
+	proposal("unrepaired-f-other")
+	cancel("unrepaired-f-other")
+	p.later(time.Hour)
+	asked(4, 1)
+
+	// It cannot find out at first what it asked for already.
+	p.tasks.lost.Store("List unrepaired-", true)
+	p.tasks.lost.Store("Submit unrepaired-"+p.choices()[0].Record.Findings[0].Id, true)
+	p.later(25 * time.Hour)
+	first := asked(5, 2)[0]
+	in := &proposalv1.ProposeRequest{}
+	if err := first.Input.UnmarshalTo(in); err != nil || first.Origin.GetKind() != "denden" || first.CapMicrodollars != 5e6 {
+		t.Errorf("asked for %v, %v", first, err)
 	}
-	if _, err := p.real.Tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: "wait", Reason: "enough"})); err != nil {
-		t.Fatal(err)
+	for _, part := range []string{"What goes wrong: GitHub's check failed on Test", "ing, in ask-", "too late", "-change is on main, and it went wrong again after it\nIt was asked for with these words:\nRepair "} {
+		if !strings.Contains(in.Wish, part) {
+			t.Errorf("asked with %q, want %q in it", in.Wish, part)
+		}
 	}
 
-	key := "unrepaired-" + p.choices()[1].Record.Findings[0].Id
-	p.tasks.lost.Store("Get "+key, true)
-	p.tasks.lost.Store("Submit "+key, true)
-	// Each of the two next choices is one of a later day, and only the first asks.
-	for n := range 2 {
-		p.later(25 * time.Hour)
-		p.chosen(4 + n)
-		got := proposals()
-		asked := &proposalv1.ProposeRequest{}
-		if len(got) != 1 || got[0].Input.UnmarshalTo(asked) != nil || got[0].Origin.GetKind() != "denden" || got[0].CapMicrodollars != 5e6 ||
-			!strings.Contains(asked.String(), "GitHub's check failed on TestRing, in ask-") {
-			t.Fatalf("asked for %v", got)
-		}
-		if found := p.choices()[3+n].Record.Findings; len(found) != 0 {
-			t.Errorf("still offers %v", found)
-		}
+	cancel(first.Id)
+	p.later(25 * time.Hour)
+	asked(6, 2)
+}
+
+func TestAFindingIsLeftAloneWhileItsRepairWaits(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	p.repairs(map[string]string{"a": failing("TestRing")}, false)
+	p.fails(1, "a")
+	p.plans(p.hub.Base)
+	p.changes(1)
+	p.ended()
+	p.later(time.Hour)
+	p.chosen(2)
+	record := p.choices()[1].Record
+	if len(record.Findings) != 0 || record.Recent[0].State != planningv1.Work_STATE_OPEN {
+		t.Errorf("knows of %v", record)
+	}
+
+	// Its pull request is closed, and so it failed.
+	p.hub.ChangePull(1, func(pull *github.Pull) { pull.State = "closed" })
+	p.later(25 * time.Hour)
+	p.changes(2)
+	p.ended()
+	p.later(time.Hour)
+	p.chosen(4)
+	listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "unrepaired-"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := &proposalv1.ProposeRequest{}
+	if len(listed.Msg.Tasks) != 1 || listed.Msg.Tasks[0].Input.UnmarshalTo(in) != nil || !strings.Contains(in.Wish, "-change failed: https://github.test/pull/1 was closed") {
+		t.Errorf("asked for %v", listed.Msg.Tasks)
 	}
 }
 
@@ -157,7 +223,7 @@ func TestWhatGoesWrongAgainAndAgainIsFoundAndRepaired(t *testing.T) {
 	p.repairs(map[string]string{
 		"a1": failing("TestRing"), "a2": failing("TestRing", "TestOnce"), "a3": failing("TestRing"), "a4": failing("TestRing"),
 		"b1": broken, "b2": broken, "b3": broken, "p1": failing("TestQuiet"), "p2": failing("TestQuiet"), "p3": failing("TestQuiet"),
-	})
+	}, true)
 	for n, commit := range []string{"a1", "a2", "a3", "a4", "b1", "b2", "b3", "c1", "c2", "c3"} {
 		p.submitAt(old, "github", fmt.Sprintf("ask-%d", n+1), commit)
 	}
