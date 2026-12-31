@@ -161,12 +161,12 @@ func runOf(n *node, a *taskv1.Attempt, readAt time.Time) run {
 	return r
 }
 
-// worker is who made attempts, and what they do now.
+// worker is who made attempts, and what they do now. Both lists have the latest
+// attempt first.
 type worker struct {
-	Name     string
-	Now      []*node
-	Attempts int
-	Latest   *timestamppb.Timestamp
+	Name      string
+	Made, Now []run
+	Latest    *timestamppb.Timestamp
 }
 
 type execution struct {
@@ -190,7 +190,6 @@ func (p pages) execution(ctx context.Context, _ *http.Request) (page, error) {
 		}
 	}
 	slices.SortStableFunc(content.Runs, func(a, b run) int { return b.StartedAt.AsTime().Compare(a.StartedAt.AsTime()) })
-	content.Summary = summarize(table, content.Runs, readAt.AsTime(), authority.Reader(ctx))
 	known := map[string]*worker{}
 	for _, r := range content.Runs { // The latest comes first.
 		w := known[r.Worker]
@@ -199,12 +198,13 @@ func (p pages) execution(ctx context.Context, _ *http.Request) (page, error) {
 			known[r.Worker] = w
 			content.Workers = append(content.Workers, w)
 		}
-		w.Attempts++
+		w.Made = append(w.Made, r)
 		if r.Look == "lit" {
-			w.Now = append(w.Now, r.Task)
+			w.Now = append(w.Now, r)
 		}
 	}
 	slices.SortFunc(content.Workers, func(a, b *worker) int { return cmp.Compare(a.Name, b.Name) })
+	content.Summary = summarize(table, content.Runs, content.Workers, readAt.AsTime(), authority.Reader(ctx))
 	return page{Title: "Execution", ReadAt: readAt, Name: "execution", Content: content}, nil
 }
 
