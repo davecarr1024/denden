@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 31 December 2026, 01:50 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 31 December 2026, 02:05 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -75,8 +75,8 @@ lower on the list, among the [ideas](ideas.md). So for now, three things
 go on beside each other. Pieces of other rows go on too, where they wait for nothing here and need no reading by Codex:
 
 1. **I can see the progress.** The page *How are we doing?* answers, one small part
-   after the other: how close Denden is to being bootstrapped, and what is in the way (#260); then what is
-   happening now; and what comes next and why, read from this very list. What the plans have
+   after the other: how close Denden is to being bootstrapped, and what is in the way (#260) and what is
+   happening now (#309); then what comes next and why, read from this very list. What the plans have
    left is in Den already.
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
    that counts, and six touched guarded files. So first more of what reviews say should be fixed is
@@ -262,207 +262,18 @@ It is quiet, with no color of a warning, and works without JavaScript and on a n
 
 </details>
 
-<details><summary>The map fills the window</summary>
-
-```text
-/denden change -cap 15 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-Let the map of the world view fill the window, on a large screen and on a phone, so that nobody has to think about what a finger or the mouse is moving. The direction of the view is in docs/world.md. Read it first.
-
-Today the title, the request box, the lines above the map, the legend and the inspector take much of the window, and the page scrolls. So the same drag or turn of the wheel does different things.
-
-**The aim: the page of the world itself never scrolls.** On the map, a drag moves, the wheel and two fingers zoom, and a click or tap opens. Only a panel that is open scrolls, inside itself. Pulling down on the map does not load the page again, and a drag that reaches an end moves nothing behind it. This is only for the page of the world, and only while the map is shown. The other pages stay as they are.
-
-- **The bar on top** is the slim one that every page has on a phone, here at every size. In place of the page's name it says how things are, the present line above the map in short, such as "2 running, 1 failed, 1 waits for you", and leads to what failed or waits. A page that is old, incomplete, loading or cut off says that there first. The menu and the request box open over the map. On a large window the tabs stay in the bar as far as they fit.
-- **The map** fills everything below, up to the safe edges of the screen, also when a phone's browser shows or hides its own bar. Its places keep clear of what lies over it.
-- **The legend** is a small button in a corner, which opens it over the map.
-- **The inspector** opens only after a click or tap on a shape or a line. In a wide window it is a panel at the right, at most a third of the width. In a narrow one it slides up from the bottom, at most half of the height. What was selected stays in view beside it, moved there smoothly if it has to be. It closes with its button, Escape, or a click on empty space, and on a phone also with a pull downwards on its head. Then nothing is selected any more, so the map may drift back. What the map selects by itself opens nothing. Its text can be selected and copied.
-- **At the whole map** a drag may move it a little and it comes back when let go, so that one feels that all of it is there. It stays the whole map.
-- What waits for the owner, now a list above the map, is one line over the map that leads to For you. What waits elsewhere, now a list below the map, moves into the menu.
-
-Only one panel is open at a time. The browser's button for going back closes an open panel first. Every control is at least 44 pixels in size where a finger is used, has a name for a screen reader, and works with a keyboard, and the focus goes into a panel and back. Without JavaScript the page looks and scrolls as now. The titles of cells whose work is running are the last words to go when there is little room.
-
-Another change is written at the same time. It is about how cells are arranged: arrange, cluster, pack, place and label in world.js, and the rules for h2 in world.css. Leave those as they are.
-
-Where you decide by the zoom what is shown, keep that in one place, since later more layers follow. The motion, the look and what a click opens stay. Prefer CSS and few lines, and use the panels that a browser has. No new dependency, no change on the server beyond the markup. internal/testkit is closed to you, also for a new file. Use its real input in the tests, and not events made in the page: Drag, Click, Wheel, Phone, Tap, Swipe and Pinch in internal/testkit/browser, and inHand with its checks selectsNothing, keepsPage, seesWhatRuns and fits in internal/pages/hand_test.go. docs/developing.md explains them under "Using A Page In A Test".
-
-Test at 1280 by 800 with the mouse and at 360 by 640 and 640 by 360 by touch: that the document cannot scroll, that a drag moves a closer map and leaves the page in place and selects nothing, the wheel and two fingers zoom, a click and a tap open, a panel scrolls and the map behind it does not, what is selected is not covered, each panel opens and closes in each way, unsent text is kept, a new reading leaves an open panel and its text alone, and that the map gets at least four fifths of the height. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Titles say what a cell is about</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/pages/world_names_test.go -may-change internal/pages/world_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/browser_test.go
-Let the title of each cell in the world view say what it is about.
-
-- **A review says what is reviewed.** A request that is only a review is called "Reviewing" today, so two of them cannot be told apart. Its request holds nothing but a repository and two commits. Once PrepareReview has succeeded, its Material holds the commits, oldest first. So call it "Review: " and the first line of the message of the newest commit, such as "Review: Zoom and move the world by touch". If there are several, say how many first, so that the number is never what is cut: "Review of 3 commits: Zoom and move the world by touch". Until then, and if that result is not in the reading or holds no message, call it "Review of" and the first 7 characters of the head. Read nothing more than the page reads now. A message of a commit is text from outside: show it as text only. This is for a request whose own task is the review. A change that has reviews below it keeps its title.
-- **Titles have room.** beginning in internal/pages/names.go cuts every title at 40 characters, although a cell is often much wider, and the style already shows two lines and marks what does not fit. Let it cut at about 80, still at a word.
-
-What a title is taken from otherwise stays: the title of the change, else how the request begins. Change internal/pages/names.go and the tests, and nothing under internal/pages/static, which another change is working on. No model, no new reading, no new dependency, no contract change. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test a review before and after its preparation, one with several commits, one whose message is empty, two at once, a change with a review below it, a title of between 40 and 80 characters, a longer one, and one word that is longer than that. Correct what docs/watching.md says about titles, in the paragraph "Names are words" only. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>A view that stays, and a selection that stays in place</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, let the owner keep an eye on one thing for as long as they like.
-
-- **Keep this in view.** While the map is zoomed, one small link in words beside "Show everything" locks the view on what it shows. Then nothing brings it back by itself, however long nobody touches it, and the link says that it is locked and frees it with a click or a key. If one request was gone to, the view follows that request. If it ends, the view stays until the request has left the map, and then the lock ends and the map goes back to the whole. "Show everything", Escape and a click on empty space free it too. A reload frees it.
-- **What is selected stays where it is.** While the inspector shows a task, a line or an item, that thing keeps its place on the screen, and the others arrange themselves around it, also when shapes come or go. It moves only if it would otherwise be outside the map, or when the map gets another size. Once nothing is selected, the map arranges itself as usual.
-
-Every motion, the look, the titles and what a click opens stay. Test with a clock of the test that a locked view does not go back and that a free one does, and that a selected shape keeps its place on the screen when a request beside it appears and when one ends.
-
-Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Cut off looks different from quiet, and quiet says why</summary>
-
-```text
-/denden change -cap 15 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, a picture that has lost Den must never look like a healthy one that is quiet.
-
-- **Cut off.** Today a small word says that the facts are old. When a visible page gets no fresh reading for as long as it takes today to call its facts old, the whole map changes so that it is seen from a distance: it loses its color, every motion on it stops, and one large line over it says in words that contact with Den is lost, and since when, as a time and as how long ago. The names stay readable. What waits or is in trouble does not shine as if it were current. When a fresh reading comes, all of it goes away by itself, without a reload. A server that answers with an error, a login that has ended, and a computer that slept count as cut off too. A page that was only hidden shows it no longer than until its first new reading.
-- **A page that stopped itself.** If the script that asks for readings fails, the map must not go on looking fresh. Let the freshness run out by itself, and not depend on the code that failed.
-- **Quiet, and why.** When nothing runs, the line above the map says in one plain sentence why, and whether the owner has to do something: what the open requests wait for, the most common reason first, such as "Waiting for GitHub: two requests wait for its checks. You need to do nothing." Use only what the reading already holds, and the words that the page has for reasons. If no request is open, it says that nothing runs, and not that nothing was asked, because finished work leaves the map too. If the reason is not recorded, say that it is not known. Never say that all is well when it is not known.
-- **Why, right there.** For a shape and for a whole cell, one plain sentence says why it failed, waits or is quiet, such as "The writer changed nothing: another change has to land first" or "Waits for GitHub's check, for 4 minutes". It shows while a mouse rests on it or the keyboard is on it, after a short moment and without covering what it is about, and it is the first line of the inspector after a click or tap. The details follow below it there, as now. The sentence for a cell comes from the task that all else waits for or that failed first, not from one that only failed with it. It uses what the task recorded, in the words that the page has for reasons, and of a long text the first sentence, cut at a word. It is text from outside, shown as text only. If no reason is recorded, it says so.
-
-Color is never the only sign, and a screen reader is told once when contact is lost and once when it is back. The map, its motion and what a click opens stay as they are while readings are fresh. Test a server that stops answering and comes back, one that answers with an error, a script that fails, each reason for quiet, and the sentence for a task that failed itself, one that failed with another, one that waits, a cell, a long text, and one without a reason, by mouse, by keyboard and by touch.
-
-Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>What waits and what is in trouble stands out</summary>
-
-```text
-/denden change -cap 15 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, a request that waits for the owner and one that is in trouble must be seen at once. These two matter most on the map.
-
-- In trouble means that the page Trouble has an open case whose task belongs to the request. Use that report as it is, and make no second rule for trouble. A request that ended fades as now, also while its case is open.
-- Each of the two has its own color for its whole outline, and beside its name a small sign and a word, so that color is never the only hint. Both can be read from a distance, across a desk, and at every size of the map and when it is zoomed. If a request has both, trouble comes first. Everything else stays calm beside them, as now. Color the outline and not the inside: the inside of a cell will later get a faint tint for its kind of work, so choose colors that stay clear on a pale warm and a pale cool ground.
-- The word leads there with a click or a key: to the decision under For you, or to Trouble.
-- An open case whose request is not on the map, such as one that has faded, stands above the map with the questions, with its title and a link to Trouble, for as long as it is open. So nothing is lost when a request fades.
-- The line above the map never says that all is well while a case is open, while Denden is stopped, or while either cannot be read. It says which of them holds, with a link.
-- Until an ended request fades, the task of it that failed is named, with its state in words, also at the smallest size.
-- In the list below the map of what holds nothing that runs, the hint that tells two equal names apart for a screen reader stands outside its link. Put it inside.
-
-The motion, the titles and what a click opens stay as they are otherwise. A mark at the edge of a zoomed map for what is out of view comes later and is not wanted now. Prefer the smallest change. internal/testkit is closed to you, also for a new file. Test each point, both at a phone's size and in a crowded map, and a report that cannot be read. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>The inspector shows contents</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, let the owner see what a piece of information or a result really is. A click on an item of Knowledge, on a line between tasks, or on a task that has a result shows its content in the inspector, in place.
-
-- Read only, and no model is asked. Show content that the server holds already, at the exact version that the work used, and say what it is and where it came from in plain words before the content.
-- Text is shown as text. A change shows its title, what it says, and its files, each opened on a click. A value of another type is shown as its fields with their names. A long content opens in steps and never loads whole at once.
-- What the pages keep back today, such as what is marked as private, stays kept back here, and the inspector says that something is not shown.
-- If the content is gone or cannot be read, it says so.
-
-The map, its motion and what a click opens stay as they are otherwise. Prefer the smallest change, and use what other pages have for showing values. internal/testkit is closed to you, also for a new file. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Names of single steps only from nearby</summary>
-
-```text
-/denden change -cap 10 -may-change internal/pages/world_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/pages_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, let zoom show more, and not only larger. This is the first piece of that.
-
-- Seen as a whole, the map names the requests and not their tasks. Named even then are a task that waits for the owner and one that failed, and what is selected. The other shapes keep their signs, so that one sees what kind they are and what state they are in.
-- Coming closer, the names of the tasks appear, once there is room to read them. They come and go gently, and with reduced motion at once. The step between the two has some slack, so that names do not flicker at the border.
-- The room that the names leave goes to the shapes and to the titles of the requests, which can be read from a distance. No name that is shown is cut if it is whole now, and no line runs through a title.
-- A screen reader and the keyboard reach every task and its name at every zoom, as now.
-
-That holds for a small map too, with one or two requests. Keep the choice of what is shown at which zoom in one place, since more levels follow. The motion, the look and what a click opens stay.
-
-Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Things in the world push each other</summary>
-
-```text
-/denden change -cap 15 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, nothing jumps and things push. Today the shapes of the tasks glide to their new places, while outlines and names jump there at once, and a new arrangement can move everything.
-
-- One gentle simulation moves the shapes, the outlines with their names and counts, and the ends of the lines, on one clock. What belongs to a request always moves together: its shapes stay inside its outline, and its lines end at its shapes.
-- A new shape pops in beside the shape that submitted it and pushes its neighbours. They push the outline, which stretches to hold them, and the outline pushes the requests beside it. So a cause is seen before its effect. Several new shapes in one reading come together.
-- When something has ended and faded, the others settle back into the room.
-- Places carry over from one reading to the next. Nothing is arranged afresh, except on the first reading and when the map gets another size, and then everything glides there. What runs keeps the top, as now.
-- It comes to rest in about a second after the last change, and then nothing is computed until the next one. A reading without news moves nothing. The same places come out of the same readings, without chance.
-- Everything still fits the screen without a zoom, nothing overlaps at rest, and no name is cut that is whole now.
-- What is selected keeps its place on the screen, and the others give way around it. A locked view stays locked. With reduced motion everything is at its place of rest at once. The inspector, the zoom and what a click hits work during a move. The look, the titles and what a click opens stay.
-
-Keep it cheap on a phone with the largest map that is drawn, and add no dependency. Replace the code that arranges today rather than adding a second way beside it. The owner watches this view all day, from a distance, so it stays light over many hours. internal/testkit is closed to you, also for a new file. Test in the browser: a new shape is there before its outline has grown; halfway through a move an outline holds its shapes and a line ends at its shape; a request beside it gives way and settles back; it rests; and a reading without news moves nothing. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>Active cells breathe</summary>
-
-```text
-/denden change -cap 10 -no-review -may-change internal/pages/away_test.go -may-change internal/pages/bar_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/decisions_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/first_page_test.go -may-change internal/pages/hand_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/trouble_integration_test.go -may-change internal/pages/updating_test.go -may-change internal/pages/window_integration_test.go -may-change internal/pages/window_test.go -may-change internal/pages/wish_test.go -may-change internal/pages/world_fade_integration_test.go -may-change internal/pages/world_faults_test.go -may-change internal/pages/world_left_out_test.go -may-change internal/pages/world_mouse_test.go -may-change internal/pages/world_names_test.go -may-change internal/pages/world_narrow_test.go -may-change internal/pages/world_outline_test.go -may-change internal/pages/world_test.go -may-change internal/pages/world_waiting_test.go -may-change internal/pages/world_whole_test.go -may-change internal/pages/world_zoom_test.go -may-change internal/pages/world_far_test.go -may-change internal/pages/story_browser_test.go -may-change internal/pages/story_test.go -may-change internal/pages/outside_browser_test.go -may-change internal/pages/question_integration_test.go -may-change internal/pages/now_test.go
-The direction of the world view is in docs/world.md. Read it first.
-
-In the world view, one sees from a distance which cells are being worked on.
-
-- The outline of a request of which a task runs moves gently, as if it breathed: slowly, by very little, and never together with the others in step. The outline alone moves, and the names stay still.
-- A request of which nothing runs stands still and is a bit dimmer. Its title stays easy to read. One that waits for the owner or is in trouble is never dimmed.
-- It breathes only by a fresh reading that shows a running attempt whose lease holds. When contact is lost, or nothing runs, nothing breathes.
-- With reduced motion nothing breathes, and a sign and a word show what runs, as they do in any case.
-
-The page is open all day, so let the browser do it with a style alone, without a script that computes each frame, and stop it while the page is hidden. The other motions, the look, the titles and what a click opens stay. Test what breathes, what does not, and that it stops with old facts and with reduced motion.
-
-Prefer the smallest change. No new dependency. internal/testkit is closed to you, also for a new file, and refuses the whole change, so make input in the tests with events that browser.Eval dispatches in the page. Describe it in docs/watching.md. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>A proposal for writing to a cell</summary>
-
-```text
-/denden propose -cap 2
-The direction of the world view is in docs/world.md. Read it first.
-
-On each cell of the world view, the owner wants a small control bubble for that request alone: hold it, go on, stop it, and a text box. The use: they watch the view beside other work, see that a request goes the wrong way, stop it from going on, and say what they meant. The text becomes a recorded event, appears as a new piece in the cell, and changes what the work does next, so that the effect of a comment can be seen.
-
-Say in the proposal:
-- How a comment reaches work that has begun, although the inputs of finished steps are fixed and stay so. Which step reads it, and what happens to a step that runs now.
-- Whether starting to type offers to hold the request, and whether holding ends the step that runs, with what that costs. The suggestion is yes to both.
-- Who may do it: a named person at the entrance for people, and never a worker. Each act is recorded with the name.
-- That caps, reviews, checks and approvals hold as before. A comment skips none of them and raises no cap.
-- That it counts as the owner's own steering, apart from a development agent's help, in the record of who helped.
-- What becomes public. The box warns today that its text can become public on GitHub. Say for a comment what stays in Den alone, what a pull request, a commit or a public answer may show, how a model that writes public text is kept from quoting it, and what the bubble tells the owner about that before they send.
-- What a lost or repeated click does.
-
-Start with the smallest step that is of use alone. Do not build a second way beside Stop, cancel and the decisions that are there. Nothing on the map may move without something recorded.
-```
-
-</details>
+The requests for the page of the world lie [in files of their own](requests/), because sessions send them
+and what Denden reads of the documents has a limit:
+
+- [Titles say what a cell is about](requests/titles.txt)
+- [A view that stays, and a selection that stays in place](requests/steady.txt)
+- [Cut off looks different from quiet, and quiet says why](requests/honest.txt)
+- [What waits and what is in trouble stands out](requests/signal.txt)
+- [The inspector shows contents](requests/inspect.txt)
+- [Names of single steps only from nearby](requests/names.txt)
+- [Things in the world push each other](requests/together.txt)
+- [Active cells breathe](requests/breath.txt)
+- [A proposal for writing to a cell](requests/steer.txt)
 
 ## Knowledge In Pieces
 
@@ -487,13 +298,10 @@ change, because they are [state of the project](v2.md#who-owns-what). The order:
 
 None of them blocks anything. Each goes into the next change that touches its place:
 
-- `denden watch`: beyond 20 open requests the rest never gets a turn, its memory grows with each
-  request, its help lost a space, and it picks the task that explains a request by another rule than
-  `/denden status`.
-- `denden watch-cancel` writes a refused ID into its log as it was typed, and its help should say that the
-  state is checked before the cancellation is sent, and is no condition of it.
-- `/denden status` shows a request that ends between its two readings in both lists, and stops looking at
-  the first history older than a day, which a clock set back could bring too early.
+- All documents are one item of Knowledge. Each change stores them all again, and one that cannot be read
+  holds back the rest. On 31 December from 00:55 UTC they were too large together, and Den's pages showed the
+  plan of the evening before. A test now stops that in GitHub's check, and there is room again. An item for each document
+  belongs to row 7.
 - `den.sh heartbeat` accepts an address with a bad port.
 - The second question of a writer: the version of the contract of the task that it finds again is not
   checked, and the room for that question is an estimate. A guide is kept read-only when a writer asks
