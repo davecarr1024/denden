@@ -99,8 +99,9 @@ func lastStart(ctx context.Context, tx pgx.Tx) (time.Time, error) {
 	return *at, nil
 }
 
-// refuseIfStopped is part of the transaction of a claim. The lock it takes makes
-// a stop wait for the claims under way, and claims that come later see the stop.
+// refuseIfStopped is part of the transaction of a claim, and of giving a task up.
+// The lock it takes makes a stop or start wait for those under way, and those that
+// come later see it.
 func refuseIfStopped(ctx context.Context, tx pgx.Tx) error {
 	var stopped bool
 	if err := tx.QueryRow(ctx, "SELECT stopped FROM stop FOR SHARE").Scan(&stopped); err != nil {

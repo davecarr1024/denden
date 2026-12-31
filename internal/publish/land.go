@@ -92,8 +92,9 @@ func (p Publisher) land(ctx context.Context, t *work.Task, in *changev1.LandChan
 			return result, err
 		}
 		if held {
-			// It lands after the request goes on, if everything still holds then.
-			return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the request to go on"}
+			// It lands after the request goes on, if everything still holds then. A server from
+			// before holds also makes it wait, so the words name both.
+			return result, &work.Postponement{Delay: p.Wait, WaitingFor: "the request to go on, or for a server that knows holds"}
 		}
 	}
 	if p.Stopped == nil {
