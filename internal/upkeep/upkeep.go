@@ -1,5 +1,5 @@
-// Package upkeep asks whether what landed still fits the design. It changes nothing, and
-// nothing starts it yet.
+// Package upkeep asks whether what landed still fits the design. It changes nothing. The
+// desk of internal/ask starts it, and nothing acts on its answer yet.
 package upkeep
 
 import (

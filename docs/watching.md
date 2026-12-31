@@ -394,7 +394,8 @@ check, assess or land a change that follows one that only looked leaves the requ
 its first minute.
 
 Reading the documents into Knowledge and recording who helped are Denden's own upkeep, every few
-minutes. They count as no request here.
+minutes. Once a day, at most, it also [asks whether the design still
+holds](design.md#asking-whether-the-design-still-holds). None of these counts as a request here.
 
 **Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, added up over all
 requests, so that requests that wait at the same time each count, and the sum can come near the
