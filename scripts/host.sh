@@ -72,6 +72,9 @@ publish() {
   # With --ssh, Tailscale signs you in from your devices, so none needs a key here.
   sudo tailscale up --hostname=den --ssh
   sudo tailscale serve --bg "$port"
+  # The measurements, which only read. A page from there is another origin than Den's, and
+  # Den takes no form from one.
+  sudo tailscale serve --bg --https=9090 http://127.0.0.1:9090
   name="$(tailscale status --json --peers=false |
     python3 -I -c 'import json, sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
   [ -n "$name" ] || fail "Tailscale did not say what this machine is called"
