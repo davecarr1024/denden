@@ -26,6 +26,28 @@ func expectHeld(t *testing.T, s *tt.Scheduler, want int64) {
 	}
 }
 
+// A hold that is over keeps no task waiting for good, although it is still
+// stored. The worker that the month refused first has its time again.
+func TestOnlyAHoldThatTheMonthStillHasKeepsATaskFromEnding(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	tooDear(s)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.MonthlyHeldMicrodollars = 30 })
+	s.Advance(priceWait)
+	s.MonthlyBudget(90)
+	s.SpentElsewhere(1) // With the 60 of the tree, 29 are left.
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+	s.SpentElsewhere(0)
+	s.Do(task.GiveUp{Task: "job"}) // This only begins the wait again.
+	s.ExpectState(tt.Ready, "job")
+	expectHeld(t, s, 0)
+	s.Advance(priceWait - time.Nanosecond)
+	s.Refused(task.Conflict, "may still be done").Do(task.GiveUp{Task: "job"})
+	s.Advance(time.Nanosecond)
+	s.Do(task.GiveUp{Task: "job"})
+	s.ExpectState(tt.Failed, "job")
+}
+
 func TestNoBilledAttemptStartsWithoutAMonthlyBudget(t *testing.T) {
 	t.Parallel()
 	s := monthly(t, 0)

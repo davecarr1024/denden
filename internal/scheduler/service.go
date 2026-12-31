@@ -326,9 +326,10 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	}
 	var failure error // One tree that cannot be read must not hold up the others.
 	var seen monthSeen
-	var unpaid []string          // Tasks of a paid contract that an offer was too dear for.
-	untried := map[string]bool{} // Tasks that an offer may yet take, since its claim failed on storage.
-	for _, c := range candidates {
+	var unpaid []string           // Tasks of a paid contract that an offer was too dear for.
+	tooDear := map[string]int64{} // A price that was too dear for each of them.
+	untried := map[string]bool{}  // Tasks that an offer may yet take.
+	for i, c := range candidates {
 		offer := offers[c.Offer-1]
 		tree, err := s.doSeeing(ctx, "claim", c.ID, task.Claim{Task: c.ID, Worker: req.Msg.Worker, Offer: offer, Routed: routed[c.Offer-1]}, &seen)
 		switch connect.CodeOf(err) {
@@ -339,6 +340,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		case connect.CodeFailedPrecondition:
 			if errors.Is(err, task.ErrUnaffordable) && slices.Contains(s.paid, offer.Contract) {
 				unpaid = append(unpaid, c.ID)
+				tooDear[c.ID] = offer.MaxMicrodollars
 			}
 			continue
 		}
@@ -346,21 +348,23 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			return nil, err
 		}
 		claimed := tree.Task(c.ID)
+		// A cheaper offer that this request has not tried yet may still take a task.
+		for _, rest := range candidates[i+1:] {
+			if offers[rest.Offer-1].MaxMicrodollars < tooDear[rest.ID] {
+				untried[rest.ID] = true
+			}
+		}
+		// A failure is logged, and the claim has been made all the same.
+		_ = s.giveUp(ctx, unpaid, untried)
 		return connect.NewResponse(&taskv1.ClaimResponse{
 			Task:          claimed,
 			Lease:         &taskv1.Lease{Task: claimed.Id, Attempt: int32(len(claimed.Attempts))},
 			LeaseDuration: durationpb.New(s.lease),
 		}), nil
 	}
-	// A task that can never be paid for ends, and says why. Only now, so that no
-	// other offer of this request could still have taken it.
-	for _, id := range unpaid {
-		if untried[id] {
-			continue
-		}
-		if _, err := s.do(ctx, "give up", id, task.GiveUp{Task: id}); connect.CodeOf(err) == connect.CodeUnavailable {
-			failure = err
-		}
+	// Only now, so that no other offer of this request could still have taken it.
+	if err := s.giveUp(ctx, unpaid, untried); err != nil {
+		failure = err
 	}
 	if failure != nil {
 		return nil, failure
@@ -375,6 +379,21 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		}
 	}
 	return connect.NewResponse(&taskv1.ClaimResponse{}), nil
+}
+
+// giveUp ends those of the tasks that can never be paid for, and say why, except
+// the ones that an offer may yet take. It returns the last failure of storage.
+func (s *Service) giveUp(ctx context.Context, ids []string, untried map[string]bool) error {
+	var failure error
+	for _, id := range ids {
+		if untried[id] {
+			continue
+		}
+		if _, err := s.do(ctx, "give up", id, task.GiveUp{Task: id}); connect.CodeOf(err) == connect.CodeUnavailable {
+			failure = err
+		}
+	}
+	return failure
 }
 
 // Renew gives an attempt more time.
