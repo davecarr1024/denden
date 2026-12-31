@@ -182,6 +182,36 @@ func TestAStopHoldsALandingUntilDendenIsStarted(t *testing.T) {
 	}
 }
 
+func TestAHeldRequestsLandingDoesNotMoveMain(t *testing.T) {
+	t.Parallel()
+	o, in := opened(t, ordinary, "echo b >> docs/a.md")
+	commit := in.PullRequest.Head.Repository.Commit
+	var asked atomic.Int64
+	o.first.Stop()
+	o.first.Wait()
+	o.Worker("holding", publish.Publisher{
+		Hub: o.hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, Now: time.Now, LocalRepositories: o.hub.Repositories, Stopped: working,
+		Held: func(_ context.Context, root string) (bool, error) {
+			if root != "round" || o.hub.Branches()["main"] != o.hub.Base {
+				t.Errorf("asked about %q with main at %s", root, o.hub.Branches()["main"])
+			}
+			switch asked.Add(1) {
+			case 1:
+				return false, errors.New("no answer")
+			case 2:
+				return true, nil
+			}
+			return false, nil
+		},
+	}.Implementations()...).Start()
+
+	got, err := o.land(in, func() {})
+
+	if err != nil || got.Commit != commit || o.hub.Branches()["main"] != commit || asked.Load() != 3 {
+		t.Errorf("got %v, %v after %d questions, and main at %s", got, err, asked.Load(), o.hub.Branches()["main"])
+	}
+}
+
 // A publisher that cannot ask about a stop must not take a landing as allowed.
 func TestNothingLandsWithoutAWayToAskAboutAStop(t *testing.T) {
 	t.Parallel()

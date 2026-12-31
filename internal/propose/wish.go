@@ -43,16 +43,18 @@ func NewWishKey() string { return "wish-" + strings.ToLower(rand.Text()[:26]) }
 func FromBox(key string) bool { return wishKey.MatchString(key) }
 
 // BoxTemplate defines "request-box", the form of a wish, for a template that is
-// given its key. The pages and the page that stops Denden both show it.
+// given a show.Header with its key and the page that goes along, and that has the
+// function "text". The pages and the page that stops Denden both show it.
 //
 // The box takes 1333 characters as a browser counts them. Each is at most 3 bytes,
 // and one of two halves at most 2 for each half, so that what fits is within maxWish.
 const BoxTemplate = `{{define "request-box"}}
 <form id="request" method="post" action="/wish" popover aria-label="Request">
-<input type="hidden" name="key" value="{{.}}">
+<input type="hidden" name="key" value="{{.RequestKey}}">
 <div class="write"><textarea name="wish" rows="1" maxlength="1333" required aria-label="Your request" placeholder="Your request"></textarea><button>Send request</button></div>
 <p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars. The box takes 1333 characters: check the end of what you paste.</p>
-</form>
+{{with .From}}<div class="along"><input type="hidden" name="page" value="{{.Address}}"><p class="why">Goes along as context: the page {{.Title}}{{with .Subject}} · {{text .}}{{end}}{{with .Name}} · “{{text .}}”{{end}}</p></div>
+{{end}}</form>
 {{end}}`
 
 // boxClient asks for what comes from the box.
@@ -129,8 +131,13 @@ func WishHandler(tasks taskv1connect.TaskServiceClient, commit string, log *slog
 		}
 		// The page says from this that it was taken. The key has the form checked above.
 		taken := "/for-you?sent=" + key
+		// Only the address comes from the browser, and only what is a page of Den is kept.
+		// A form that is sent again keeps the page that was taken first, because wished
+		// does not compare it.
+		page := PageAt(r.PostFormValue("page"))
+		lookUpName(r.Context(), tasks, page)
 		_, err := work.Submit(r.Context(), boxClient(tasks), key, Propose,
-			&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish})
+			&proposalv1.ProposeRequest{Repository: &changev1.Repository{Name: project.Repository, Commit: commit}, Wish: wish, Page: page})
 		if err != nil {
 			// Only the code, so that nothing of the wish can get into the log.
 			code := connect.CodeOf(err)

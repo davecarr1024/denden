@@ -727,44 +727,62 @@ function stepWords(text) {
 }
 
 // Finds room for names beside their shapes: below, right, left or above. With
-// cut, a name that has no room for all of it has a word too long broken, or is
-// cut after a whole word.
-function nameSteps(steps, taken, clear, wide, cut) {
+// cut, a name that has no room for all of it is cut after a whole word, and a
+// word that is longer than the window is broken. The steps get the room in
+// their order. On a map that is looked at so closely, a name that keeps its
+// size on the screen takes so much less of the map.
+function nameSteps(steps, taken, clear, wide, cut, closeness = 1) {
   const found = new Map();
   const find = (point, text, broken) => {
     const {count, one, two, line} = stepWords(text);
     const boxes = [];
     if (one <= wide && (count === 1 || one <= 96)) boxes.push({w: one, h: line});
     if (count > 1 && two <= wide) boxes.push({w: two, h: 2 * line});
-    // A single word may be broken, in less room the less there is.
-    for (const room of count === 1 && broken ? [wide, 96, 48] : []) {
+    // A word that no line of the window holds may be broken, in less room the
+    // less there is.
+    for (const room of count === 1 && broken && one > wide ? [wide, 96, 48] : []) {
       const w = Math.min(two, wide, room);
       boxes.push({w, h: 2 * line, clipped: w < two});
     }
     const {x, y, radius: r} = point;
-    for (const size of boxes) {
-      // From the middle of the shape, and by so much of its own size.
-      for (const [px, py, kx, ky] of [[0, r + 1, -.5, 0], [r + 2, 0, 0, -.5], [-r - 2, 0, -1, -.5], [0, -r - 6, -.5, -1]]) {
-        const [left, top] = [x + px + kx * size.w, y + py + ky * size.h];
-        const box = {left, top, right: left + size.w, bottom: top + size.h};
-        if (!clear(box) || taken.some(other =>
-          box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)) continue;
-        taken.push(box);
-        found.set(point, {...size, px, py, kx, ky, text, box});
-        return true;
+    // A name that is shown only from nearby keeps its size on the screen. So
+    // does another that has no place in its own size.
+    const nameless = point.node.classList.contains("nameless");
+    for (const per of nameless ? [1 / closeness] : [1, 1 / closeness]) {
+      for (const size of boxes) {
+        const [w, h] = [size.w * per, size.h * per];
+        // From the middle of the shape, and by so much of its own size.
+        for (const [px, py, kx, ky] of [[0, r + 1, -.5, 0], [r + 2, 0, 0, -.5], [-r - 2, 0, -1, -.5], [0, -r - 6, -.5, -1]]) {
+          const [left, top] = [x + px + kx * w, y + py + ky * h];
+          const box = {left, top, right: left + w, bottom: top + h};
+          if (!clear(box) || taken.some(other =>
+            box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)) continue;
+          taken.push(box);
+          found.set(point, {...size, px, py, kx, ky, text, box, kept: nameless || per < 1});
+          return true;
+        }
       }
     }
     return false;
   };
-  const rest = steps.filter(point => !find(point, point.full, false));
-  for (const point of cut ? rest : []) {
-    if (find(point, point.full, true)) continue;
-    const words = point.full.split(/\s+/);
-    for (let count = words.length - 1; count > 0; count--) {
-      if (find(point, cutAfter(words, count).join(" "), true)) break;
+  const rest = steps.filter(point => {
+    if (find(point, point.full, false)) return false;
+    if (cut && !find(point, point.full, true)) {
+      const words = point.full.split(/\s+/);
+      for (let count = words.length - 1; count > 0; count--) {
+        if (find(point, cutAfter(words, count).join(" "), true)) break;
+      }
     }
-  }
+    return true;
+  });
   return {found, missing: rest.length};
+}
+
+// Which names get room first: that of what is selected, then of what runs, waits
+// for a person or failed, then of the others, and of each the newest first.
+function ranked(steps) {
+  const rank = ({task, look}) => task === selected ? 0 : ["lit", "asks", "failed"].includes(look) ? 1 : 2;
+  return [...steps].sort((a, b) => rank(a) - rank(b) || b.order - a.order);
 }
 
 // Puts every step back in its place, with its name as it was.
@@ -773,8 +791,8 @@ function goHome() {
     const {root, own} = one;
     one.stepped = []; // What its outline has to hold, and its things stay off.
     for (const {node} of own) {
-      if (!node.classList.contains("stepped")) continue;
-      node.classList.remove("stepped");
+      if (!node.matches(".stepped, .unroomed")) continue;
+      node.classList.remove("stepped", "unroomed");
       const link = node.querySelector(".select");
       const strong = link.querySelector("strong");
       strong.textContent = fullName(strong);
@@ -788,7 +806,8 @@ function goHome() {
 
 // Gives the steps of the request that is looked at closely room for their whole
 // names, and moves them apart where there is none, as far as the window is wide
-// and on nothing of another request. Then all are put where they now stand.
+// and on nothing of another request. A name that still has no place is not seen.
+// Then all are put where they now stand.
 function makeRoom(titles) {
   for (const one of scene.regions) {
     const {region, root, own} = one;
@@ -817,9 +836,9 @@ function makeRoom(titles) {
       const from = home.x - centre.x;
       return from ? (low + (from > 0 ? wide - radius : radius) - centre.x) / from : 4;
     })));
-    const lay = ([sideways, down], cut) => {
+    const lay = ([sideways, down], cut, order = steps, closeness = 1) => {
       stand(own, centre, sideways, down);
-      return nameSteps(steps, [...covered(one, true), ...own.map(square)], clear, wide, cut);
+      return nameSteps(order, [...covered(one, true), ...own.map(square)], clear, wide, cut, closeness);
     };
     // Both ways apart, and only downwards and upwards, the least first.
     let best;
@@ -831,19 +850,25 @@ function makeRoom(titles) {
         if (!missing) break;
       }
     }
-    const {found} = lay(best.apart, true);
+    // How far the steps move apart does not depend on how closely the map is
+    // looked at, and the places of their names do. Where not all have room for
+    // their whole names, the more important come first.
+    const closeness = Math.max(1, view.scale);
+    let named = lay(best.apart, false, steps, closeness);
+    if (named.missing) named = lay(best.apart, true, ranked(steps), closeness);
     for (const point of steps) {
       const {node} = point;
-      const spot = found.get(point);
+      const spot = named.found.get(point);
+      const link = node.querySelector(".select");
       if (!spot) {
-        node.classList.remove("stepped");
+        node.classList.replace("stepped", "unroomed");
+        link.title = point.full;
         continue;
       }
-      const {w, h, px, py, kx, ky, text, clipped, box} = spot;
-      const link = node.querySelector(".select");
+      const {w, h, px, py, kx, ky, text, clipped, box, kept} = spot;
       const strong = link.querySelector("strong");
-      // A name that is shown only from nearby keeps its size on the screen.
-      const per = node.classList.contains("nameless") ? " / var(--scale)" : "";
+      const per = kept ? " / var(--scale)" : "";
+      point.box = box;
       const ring = point.look === "asks" ? 6 : 0;
       Object.assign(strong.style, {
         left: `calc(${node.offsetWidth / 2 + px}px + ${kx * w}px${per})`,
@@ -968,8 +993,12 @@ function covered({region, own, things = []}, bare) {
     }
     for (const words of node.querySelectorAll("strong, .sign")) {
       if (words.offsetWidth <= 1) continue; // Not seen.
-      // A name for which room is looked for is in nobody's way yet.
-      if (bare && words.matches("strong") && node.classList.contains("stepped")) continue;
+      // A name for which room is looked for is in nobody's way yet. One that
+      // has its place counts as large as it is when the zoom rests.
+      if (words.matches("strong") && node.classList.contains("stepped")) {
+        if (!bare) boxes.push(point.box);
+        continue;
+      }
       add(point.x - node.offsetWidth / 2 + words.offsetLeft, point.y - point.radius - ring + words.offsetTop,
         words.offsetWidth, words.offsetHeight);
     }
@@ -1047,7 +1076,7 @@ let labelled; // What the names were last placed for.
 function label() {
   // A map that is only moved keeps its names, and the search for their lines is
   // not made anew.
-  const now = [scene, arranged, view.scale, closer(), view.near ?? view.root];
+  const now = [scene, arranged, view.scale, closer(), view.near ?? view.root, closer() ? selected : undefined];
   if (labelled?.every((was, i) => was === now[i])) return;
   labelled = now;
   // What surround() added before goes, so that the names are placed as if there
@@ -1286,17 +1315,20 @@ function surround(titles) {
 }
 
 // Shows the map as closely as it is looked at. Of the request that is looked at,
-// every task is named, once the map is no longer drawn smaller than it is.
-function apply() {
+// every task is named, once the map is no longer drawn smaller than it is. While
+// the map is zoomed, only its scale and place change: what is arranged on it
+// stays so and is drawn with it, and nothing is measured for names.
+function apply(zoomed) {
   const {canvas, viewport, regions} = scene;
   const far = view.scale < 1;
   canvas.style.transform = closer() || far ? transformed(view) : "";
-  canvas.style.setProperty("--scale", view.scale);
-  canvas.classList.toggle("far", far);
   viewport.classList.toggle("closer", closer());
   viewport.classList.toggle("shrunk", whole.scale < 1);
   // A page of an older server has no such link.
   document.querySelector(".everything")?.toggleAttribute("hidden", !closer());
+  if (zoomed) return;
+  canvas.style.setProperty("--scale", view.scale);
+  canvas.classList.toggle("far", far);
   const named = view.near ?? view.root;
   for (const {region, root} of regions) region.classList.toggle("near", closer() && !far && root === named);
   label();
@@ -1328,16 +1360,16 @@ function glide(from) {
 }
 
 // Looks closer, as next says.
-function closeIn(next) {
+function closeIn(next, zoomed) {
   const first = !closer();
   view = {...next, ended: scene.regions.find(region => region.root === next.root)?.ended, window: innerWidth};
   if (first) wake();
-  apply();
+  apply(zoomed);
 }
 
 // Looks at the map this closely, at this position, and at the request that was
 // gone to, if any. The map cannot be moved past what is drawn.
-function look(scale, x, y, root) {
+function look(scale, x, y, root, zoomed) {
   scale = Math.min(most(), scale);
   // Nearly whole on the way out is whole. A slow pinch on the way in is not.
   if (scale < whole.scale || (scale < whole.scale * 1.01 && scale < view.scale)) return back();
@@ -1358,7 +1390,7 @@ function look(scale, x, y, root) {
   x = within(x, viewport.scrollLeft, seen.width, left, right);
   y = within(y, viewport.scrollTop, seen.height, top, bottom);
   // Only a request that was gone to is followed. Names need no more than to be near.
-  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen)});
+  closeIn({scale, x, y, root, near: root ?? nearest(scale, x, y, seen)}, zoomed);
 }
 
 // Back to the whole map, which then follows the live work again.
@@ -1373,13 +1405,38 @@ function back() {
   glide(from);
 }
 
+let zooming; // The wait for a zoom to rest, while the map is zoomed.
+const pause = 200; // So long without a movement, and a zoom rests.
+
+// A reading that comes while the map is zoomed waits for the rest, and only the
+// newest is kept. It is taken from live.js before it changes anything.
+const takeReading = display;
+let waiting;
+display = (...reading) => {
+  if (zooming === undefined) takeReading(...reading);
+  else waiting = reading;
+};
+
+// The zoom rests: what is on the map is arranged once for how close it now is.
+function endZoom() {
+  if (zooming === undefined) return;
+  clearTimeout(zooming);
+  zooming = undefined;
+  apply();
+  const reading = waiting;
+  waiting = undefined;
+  if (reading) takeReading(...reading);
+}
+
 // Closer or farther around a point of the window, which may itself have moved.
 function zoom(factor, atX, atY, byX = 0, byY = 0) {
   settle();
   const box = scene.canvas.getBoundingClientRect();
   const scale = Math.min(most(), view.scale * factor);
   const part = 1 - scale / view.scale;
-  look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY);
+  clearTimeout(zooming);
+  zooming = setTimeout(endZoom, pause);
+  look(scale, view.x + (atX - box.left) * part + byX, view.y + (atY - box.top) * part + byY, undefined, true);
 }
 
 // Goes to a request, so that it fills the map. What was tapped there, if
@@ -1725,6 +1782,8 @@ function draw(live) {
   function render() {
     const into = element("div");
     write(into);
+    // What is selected gets the room for its name first.
+    if (scene && !unplaced) label();
     const made = [...into.querySelectorAll("a")];
     const shown = [...inspect.querySelectorAll("a")];
     if (inspect.written === into.innerHTML) {
@@ -2035,7 +2094,8 @@ document.addEventListener("pointermove", event => {
 });
 for (const type of ["pointerup", "pointercancel"]) {
   document.addEventListener(type, event => {
-    fingers.delete(event.pointerId);
+    // Lifting one of two fingers ends their zoom.
+    if (fingers.delete(event.pointerId) && fingers.size === 1) endZoom();
     const from = scene?.canvas.style.translate;
     if (!from) return;
     scene.canvas.style.translate = "";

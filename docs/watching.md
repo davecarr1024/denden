@@ -52,7 +52,14 @@ while the page scrolls. It is one line at rest and grows to a few lines while it
 use, it says that what is written can become public on GitHub, and that sending it lets its
 proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
 that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer
-paste without a word. Once it is taken, For you says so and links to
+paste without a word. **The page goes along** with a request, and the box says so before it is
+sent, also without scripts: which page of Den it is, the task, decision or item that the
+page's address names, and the short name of a task or decision, if that can be read. Over the
+map of the world it is the page alone, not what is selected there. The server keeps nothing
+else of the address, and leaves out one that is not a page of Den. It is context for whoever
+drafts the proposal, and gives no permission. It is as private as the request's own words.
+The same text sent again from another page starts no second proposal, and the first page
+stands. Once it is taken, For you says so and links to
 where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
 cancelled, also after its proposal was drafted, For you shows it under Failed or cancelled
 requests, with its outcome, as long as it is among the requests that the page reads. Sending needs no script, and going back in the browser
@@ -212,6 +219,10 @@ name a task, as in `/world?id=…`.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it.
+  While the map is zoomed, all that is on it is only drawn larger or smaller with it, also
+  what else keeps its size on the screen. Names are placed once the zoom rests: when a finger
+  of the two is lifted, or when they or the wheel stop for a short moment. A new reading
+  that comes meanwhile is shown then.
   A finger, or a mouse that drags the background, moves a closer map, as far as what is drawn
   reaches, also the things around a request and the outline that holds them, and the pointer
   shows that it can. The whole map gives a little under a drag and
@@ -221,8 +232,11 @@ name a task, as in `/world?id=…`.
   smaller than it is. A name that was left out stands whole beside its shape, below it, at a
   side or above, in at most two lines. Where there is no such room, the steps of that request
   move apart, as far as the window is wide and onto nothing of another request, until the map
-  looks closely at it no more. Only then is a name cut after a whole word, or a single long
-  word broken, and a mouse that rests on a cut name and a screen reader get all of it. A zoom
+  looks closely at it no more. Where not all names then have room, what is selected gets it
+  first, then what runs, waits for a person or failed, then the others from the newest. Such a
+  name may be cut after a whole word, and only a word longer than the window is broken. One
+  without any place is not seen, so that it lies on nothing, and coming closer shows more. A
+  mouse that rests on the shape of a cut or unseen name, and a screen reader, get all of it. A zoom
   or a drag goes to
   no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
   space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
@@ -293,16 +307,21 @@ name a task, as in `/world?id=…`.
     title, then its state and what came of it, then the other facts in small print, each after
     its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
     list is a table.
-- **Who works on what.** *Execution* begins with a line for each worker that runs something:
-  the step, the request, and for how long. A tap opens the attempt, with links to its task and
-  to World. It counts the other workers it saw, and says how the attempts of the last 24 hours
-  ended, or of less if the reading does not reach back a day. A handed-off attempt counts as a
-  result, and a broken one as tried again unless its task ended with it. A worker whose latest
-  three attempts all failed is named. A reader sees no names, so workers are neither counted
-  nor named. Folded below are *Every worker* and *Every attempt*.
-- **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
-  has every attempt at them, and what each worker does now, worked out from those attempts
-  because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
+- **Who works on what.** *Execution* begins with a line for each step that runs: the worker,
+  the step, the request, and for how long. A tap opens that attempt, with links to its task and
+  to World. It counts the other workers seen in the same reading, some of which may have been
+  replaced, and says how the attempts of the last 24 hours ended, or of less if the reading
+  does not reach back a day. If older requests were left out of the reading, these numbers are
+  given as "at least", and it does not say that nobody was at work, or that the other workers
+  did nothing. A handed-off attempt counts as a result, and a broken one as tried again
+  unless its task ended with it. A worker whose latest three attempts all failed is named, if
+  the last of them ended within the time that is covered. A reader sees no names, so workers
+  are neither counted nor named. Folded below are *Every worker*, with what each does now, and
+  *Every attempt*. After a cut-short reading, *Every worker* gives each number of attempts as
+  "at least", and says "none seen running" instead of "nothing". Denden keeps no list of
+  workers, so they are worked out from the attempts.
+- **A table for each part.** *Tasks* has the state and reason of each task. *Knowledge* has the
+  latest version of each item,
   and *Views* the stored values, also retired ones. *Execution* links to *Tasks*, and *Knowledge*
   to *Views*. An item and a view have pages with
   their contents. Tables stop at about 200 rows and say so: the latest tasks and views, and the
@@ -430,9 +449,10 @@ request ended, 15 min until it was on main.* The middle is the median.
   landed it itself, the first ends at the landing and the second is nothing, shown as *under
   1 min*. Each part is the median of its own times, so the two need not add up.
 - **An end that is not read.** A request may have ended more than a day before its change
-  landed. It counts in the whole time. Its end is known only if the page has read its history
-  anyway, and Denden reads no more for it. If an end is missing, the page does not divide the
-  time, since leaving out the longest waits would make the second part look short.
+  landed. It counts in the whole time. For its end the page reads its history, of at most ten
+  such requests that it has not read already. If there are more, or one cannot be read, an end is
+  missing. The page then does not divide the time, since leaving out the longest waits would make
+  the second part look short.
 - **Not known.** With fewer than three such changes it says how many there were and no middle.
   While the record of who helped or the requests of the day are not all read, it says nothing
   about how long a change took.
@@ -827,12 +847,15 @@ model is asked.
 **A line says what is new,** in the words of the document: the first sentence that the version
 before does not have, without Markdown marks, cut at a word after about 160 characters. An item,
 a row of a table or a block of code is read the same way, and a new heading with no new text is
-told by its words. Below, in small, stand the kind and the heading, with how many more sections
+told by its words. A sentence of one or two words is told together with what follows it in its
+paragraph or item, and in text that was taken out only with what was taken out too. Below, in small, stand the kind and the heading, with how many more sections
 of that document changed.
 
 - **A setting** of `.denden/project.json` is told by its name, with the old and the new value,
-  such as *planning, daily: from 1 to 3*. A list is told by what was added and taken out. A
-  value longer than about 60 characters is named and not shown. A file that is no valid JSON is
+  such as *planning, daily: from 1 to 3*. A list is told by what was added and taken out. An
+  entry that is a group of settings is told by its `name`, `title` or `effect` in quotation
+  marks. Entries with none of these, or too long, are counted, as in *approval: 3 entries
+  added*. A value longer than about 60 characters is not shown. A file that is no valid JSON is
   compared line by line.
 - **Text that was only taken out** is told as *Taken out:* with the first sentence that is gone,
   also where another copy of it stays.
@@ -848,14 +871,38 @@ the new or removed text up to the end of a sentence or an item, and links to the
 and its commit. Where something is left out, it says *The rest is in the stored version*, with a
 link. It leads to the version before if all that is left out is there, and else to the new one.
 A single sentence too long to show is cut at a word.
+An opened text does not end in a colon: it ends before that sentence, since what it leads to is
+not shown.
 
 A page compares only a few pairs of versions that are new to the server, so older lines arrive
 over some readings, and the page says so until then. A version whose check against `main` has
-not ended is asked for again by a later page, and the version after it is compared only then. A
-version that cannot be read, or that Denden has no record of checking, is left out, and the page
-says so. One that cannot be read is tried again by each page. Lessons from single repairs are
-not among these lines, and [Bootstrap shows them](#lessons-from-repairs). A reader sees none of
-this. The table of all items is below, folded under *The stored record*.
+not ended has its check asked for again by a later page, and the version after it is compared
+only then. A version that cannot be read, or that Denden has no record of checking, is left out,
+and the page says so. One that cannot be read is tried again by each page. What was read of a
+version that waits to be compared is kept in memory, so it is not read again meanwhile. A reader
+sees none of these lines.
+
+**Lessons** from single repairs are not among these lines. Below them the page says how many are
+kept, or that none is yet, and links to the [list on Bootstrap](#lessons-from-repairs). It is
+not recorded which work used a version of the documents.
+
+**What keeps going wrong** follows. Each choice of next work is told what failed the same way in
+several requests. The page shows what the latest choice with such a record was told, and when
+that choice was made. If it was told of nothing, the page says so, and shows nothing that an
+earlier choice was told. A choice of the contract's first version without findings has no such
+record and is passed over.
+
+- Each line says what went wrong, in how many requests, and whether that choice took it up. A
+  choice that has not ended, or ended without picking anything, is said so.
+- Links lead to the choice and, if there is one, to the change that it led to.
+- The page does not say that a repair helped, because no record says so. A choice is not told of
+  everything: one that waits for a repair to be landed, or that repairs gave up on, is left out,
+  as are those beyond the first five.
+- Only the latest 100 choices and their changes are looked through. If none of them has such a
+  record, the page says so. A reader sees none of this section.
+
+The table of all items is below, folded under *The stored record*. All of this waits a second in
+all for what it reads besides that table's items.
 
 ## Lessons From Repairs
 

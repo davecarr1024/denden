@@ -192,7 +192,7 @@ func discuss(p *work.Plan, so *proposalv1.FollowUpRequest) (work.Result[*proposa
 	parts := work.Step(p, "choose", ChooseParts, &proposalv1.ChoosePartsRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
 		work.Bind("project", project))
 	short := work.Step(p, "cut", CutProject, &proposalv1.CutProjectRequest{}, work.Bind("project", project), work.Bind("parts", parts))
-	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
+	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier, Page: so.Request.GetPage()},
 		work.Bind("project", short))
 	return askAbout(p, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1}, work.Bind("proposal", drafted))
 }

@@ -403,9 +403,13 @@ view, if there was one.
   work was last started again if that is later, so that a cheaper worker that was busy has
   its chance. The failure says
   what was left and what the lowest price was. The server's clock counts, and a lower
-  price does not begin the wait anew. A task held by the month's budget keeps waiting
-  while something is left of its cap. The server looks only when a worker is refused
-  for the price, so a task that no worker asks about waits on. A task whose contract can
+  price does not begin the wait anew. While something is left of its cap, a task also
+  keeps waiting as long as what is left of the month's budget holds it. If that hold is
+  over when the task would fail, and the cap still covers the price that the month refused,
+  the 15 minutes begin once more, so that a worker with that price has its chance. No task
+  fails so while work is stopped. The server looks only when a worker is refused
+  for the price, also if that worker then gets other work, so a task that no worker asks
+  about waits on. A task whose contract can
   be done for nothing, such as a comparison by rules, keeps waiting instead. The server
   is told which contracts always cost.
 - **What was used.** A report also counts tokens: all input and all output, and as parts
@@ -747,6 +751,39 @@ is signed names one stop, by its number and time, so a start that is sent again,
 comes after another stop, does nothing. Whoever runs the server can do without the passkey,
 with `scripts/den.sh start-again` on its machine, and the record says so.
 
+<a name="holding-a-request"></a>
+## Holding A Request
+
+A request is a root task with everything below it. The server can hold one unfinished request,
+so that no new step of it starts, and let it go on. These are functions of the scheduler for
+pages to call. No page or button calls them yet. While a request is held:
+
+- No server hands out a task of it, also not one made after the hold, one chosen by a fallback
+  or a plan, or a new try after a failure. A claim reads this in its own transaction, so a hold
+  and a claim at the same moment cannot both win.
+- Running attempts go on. Their results, renewals and usage are taken as before. Answering and
+  cancelling work as before.
+- A landing that was claimed before the hold asks about it where it asks about
+  [Stop](#stopping-den), and waits in the same way. One that is already past that question
+  finishes.
+- A task does not fail because the cap cannot pay its price. The 15 minutes that it waits for a
+  cheaper worker begin anew when the request goes on.
+- The times that a step waits for, such as a plan's reset, are not moved.
+- Claims of other requests go on as if it were not there.
+- [Trouble](#noticing-trouble) does not take its ready tasks for work that does not move.
+
+One thing does not yet know of holds. Den does not start a change of its own while an earlier
+one that it chose is unfinished, also if that one is held.
+
+Each hold has a number and is stored in the database with who placed and lifted it, and when.
+A call that comes twice, or late, does nothing: a hold names the latest one that its sender
+saw, and going on names the hold that it lifts. A hold no longer matters once its request has
+ended.
+
+A hold survives an update, because it is in the database. A server from before this change
+ignores holds, so going back to it lets held work start. A publisher that knows holds lands
+nothing while the server that it asks does not.
+
 <a name="noticing-trouble"></a>
 ## Noticing Trouble
 
@@ -768,7 +805,7 @@ plans' readings.
 | --- | --- | --- |
 | A request from Den ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended. It was started in the box or by a card, and its failed attempts add no other case | Request |
 | Something went wrong | In the last day any other request was lost in this way, or at least twice, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
-| Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+| Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. A task of a [held](#holding-a-request) request does not count. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
 | The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, the monthly try to restore from there did, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
@@ -1333,8 +1370,11 @@ Its publishing contracts are listed below.
 
 An outage of GitHub makes each of these tasks wait, and uses up no attempt. GitHub is away
 if a request gets no whole answer, or the answer is 408, 429, a 5xx, or a 403 that speaks
-of a rate limit. Git says only in words why it failed, so after any other error that would
-break an attempt, the publisher asks where `main` is, and waits if that too gets no answer.
+of a rate limit. It is away for git if a fetch or a push cannot connect, loses the
+connection, or gets 408, 429 or a 5xx, and if a fetch runs into its time limit. Git says
+why only in words, so the end of its error output of these two commands is compared with
+fixed patterns, and goes into no error or log. After any other error that would break an
+attempt, the publisher asks where `main` is, and waits if that gets no answer.
 The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes. How
 long they have lasted is read from the task's attempts. Any other postponement, such as a
 look at a check that still runs, starts that time again. After 24 hours, or if the task
@@ -1632,7 +1672,9 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 takes a repository at a commit, and a request or none. A request written at the top of
 [a page](watching.md) becomes one for this project at the commit that the server was built
 from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
-only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps are tasks:
+only, and [photos](ideas.md#projects-that-are-not-code) are an idea. A request from the box
+also carries [the page it was written on](watching.md), which whoever drafts the proposal is
+shown as data: it is context, and gives no permission. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
@@ -1706,6 +1748,15 @@ built from, and a program that was built from no commit starts nothing:
    finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
    tests failed at once, one broken change explains that, so it is left out. Once a repair is
    on `main`, only requests that began with it count.
+
+   A test that failed GitHub's check on a commit that then passed it, within one request, fails
+   by chance. Once is enough for that, and such findings come first. The program looks for them in
+   the public finished requests among the 200 that changed last, and keeps them for three days
+   from the passing check, by the database's clock. It is such a finding only while the request's
+   last version is on `main`, the package that the log names still has the test there in a
+   `_test.go` file, that file is as it was in the version that failed, and no repair of it is on
+   `main` since. Repairs older than the 25 changes then count too, and are told to the choice.
+   What the program found in the tasks of a finished request it remembers until it restarts.
 3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
@@ -1731,6 +1782,11 @@ belongs to an open milestone, is free, costs no money, and needs nothing from th
 of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
 can also fail because several changes broke it on purpose.
 
+A program can also say why changes were left to somebody else: each reason why a change stopped
+without a pull request, why Denden did not land one, or why a last repair came to nothing, if three
+requests share it, but not what is so on purpose, such as a wait for an approval. The choice does
+not use this yet.
+
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
 made for an older `main` is started only if it is less than 24 hours old, and one that waited for
@@ -1738,6 +1794,31 @@ days while `main` stood still is started too. If nothing was picked, the choice 
 publisher did not find the quote, the same commit is not weighed again for a day. Once `main` has
 moved, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
+
+The package `internal/planning/findings` also finds for which contracts tasks have become much
+dearer or slower, by comparing the latest requests that ended with those before them. The choice
+does not use it yet.
+
+<a name="asking-whether-the-design-still-holds"></a>
+### Asking Whether The Design Still Holds
+
+A task can ask the [questions of alignment](design-reviews.md) about what landed. **Nothing starts it
+yet:** neither the publisher nor a command or a page asks for it, and nothing acts on its answer.
+
+`ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`. Whoever
+asks sees to that, and nothing checks that they are on `main`. It composes two tasks:
+
+1. **Gather.** A program reads the subjects of the commits from the base to the head, the table of
+   questions as it is at the head, and how the `.proto` and Go files differ: contracts first, then
+   new Go files, then changed ones. It leaves out tests, `gen/` and documents. All of it takes at
+   most 300 KB. A file that does not fit is left out whole and named, and if the names get too
+   long, the rest is counted. Without the table, or if the base is no ancestor of the head, the task
+   fails. So it does for more than 200 commits, or for text that is not UTF-8.
+2. **Judge.** A model answers each question of the table, in its order: it holds, something is only
+   missing, the idea is broken, or it cannot be told from what was shown. The contract wants every
+   question once, and at most three answers that find something wrong, each with one or two
+   sentences of evidence, a file that was shown, and the smallest repair. Nothing wrong is a good
+   result. Either provider can judge, and the scheduler says which one does.
 
 <a name="decisions"></a>
 ### Decisions

@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -236,7 +237,7 @@ func TestKnowledgeBeginsWithWhatWasLearned(t *testing.T) {
 		"<p>See the map of &lt;work&gt;.</p>", "<p>## not a heading</p>", "<p>a: from 1 to 2</p>",
 		`href="/item?name=project%2Fdavecarr1024%2Fdenden%2Fdocuments&amp;version=3"`,
 		`href="https://github.com/davecarr1024/denden/commit/`+fmt.Sprintf("%040d", 3)+`"`,
-		"not proof that it works", "Lessons from single repairs are not kept yet", "1 item.</p>",
+		"not proof that it works", "No lesson is kept yet. The first comes with the next repaired check.", "1 item.</p>",
 	)
 	lacks(t, body, "The largest are")
 	for i := 1; i < len(lines); i++ {
@@ -347,7 +348,7 @@ func TestOlderVersionsAreComparedAFewAtATime(t *testing.T) {
 	}{
 		{8, 5, 4, true},
 		{12, 5, 8, true},
-		{12, 4, 11, false},
+		{12, 3, 11, false}, // The last one read before is held.
 		{12, 0, 11, false},
 	} {
 		a.latest.Store(page.latest)
@@ -541,8 +542,8 @@ func TestLinesThatDifferOnlyInWhatIsHiddenStayTwo(t *testing.T) {
 func TestAnOpenedLineEndsAtTheEndOfASentence(t *testing.T) {
 	t.Parallel()
 	words := "Word" + strings.Repeat(" word", 199)
-	body := compared(t, "AGENTS.md", "## Rule\n", "## Rule\n\nShort one. "+words+".\n")
-	shows(t, body, "<p>Short one.</p>", "The rest is in the stored version")
+	body := compared(t, "AGENTS.md", "## Rule\n", "## Rule\n\nA short one. "+words+".\n")
+	shows(t, body, "<p>A short one.</p>", "The rest is in the stored version")
 	lacks(t, body, "word word")
 
 	body = compared(t, "AGENTS.md", "## Rule\n", "## Rule\n\n"+words+".\n")
@@ -590,6 +591,45 @@ func TestAVersionWhoseCheckHasNotEndedIsAskedForAgain(t *testing.T) {
 	body = knowledgeRead(t.Context(), t, handler, "")
 	shows(t, body, summary("Three.", "Changed rule, in Rule"), summary("Two.", "Changed rule, in Rule"))
 	lacks(t, body, "not compared yet", "is left out")
+}
+
+func TestAVersionIsNotReadAgainWhileAnOlderOneWaits(t *testing.T) {
+	t.Parallel()
+	rule := func(text string) map[string]any { return files("AGENTS.md", "## Rule\n\n"+text+"\n") }
+	versions := func() []past {
+		return []past{{day: noon, files: rule("One.")}, {day: noon, files: rule("Two.")}, {day: noon, files: rule("Three.")}}
+	}
+	pending, broken := archived(versions()...), archived(versions()...)
+	pending.versions[1].pending = true
+	broken.brokenAt = 2
+	for name, test := range map[string]struct {
+		a     *archive
+		again []int32 // What each later view reads.
+		ends  func()
+		after []int32 // What the view after the wait reads.
+	}{
+		// Version 1 was compared with nothing, so its text is not held.
+		"a check that has not ended":    {pending, nil, func() { pending.versions[1].pending = false }, []int32{1}},
+		"a version that cannot be read": {broken, []int32{2}, func() { broken.brokenAt = 0 }, []int32{2, 1}},
+	} {
+		handler := archiveHandler(test.a, 0)
+		views := func(want []int32) string {
+			t.Helper()
+			test.a.read = nil
+			body := knowledgeRead(t.Context(), t, handler, "")
+			if !slices.Equal(test.a.read, want) {
+				t.Errorf("%s: read the versions %v, want %v", name, test.a.read, want)
+			}
+			return body
+		}
+		views([]int32{3, 2, 1})
+		for range 3 {
+			lacks(t, views(test.again), `data-fold="learned `)
+		}
+		test.ends()
+		shows(t, views(test.after), summary("Three.", "Changed rule, in Rule"), summary("Two.", "Changed rule, in Rule"))
+		views(nil)
+	}
 }
 
 func TestAVersionThatCannotBeReadHidesNoOtherLine(t *testing.T) {

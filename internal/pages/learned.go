@@ -3,7 +3,7 @@ package pages
 // The page Knowledge begins with what Denden learned lately. It is worked out
 // from the stored versions of the project documents, by comparing each version
 // that was checked against main with the one checked before it. Nothing is
-// recorded, and no model is asked.
+// recorded, and no model is asked. recurring.go has what stands below it.
 
 import (
 	"context"
@@ -83,6 +83,9 @@ type learnedCache struct {
 	lines map[int32][]learnedLine
 	// left are the versions that no line is worked out from.
 	left map[int32]bool
+	// held is what was read of versions that are not done with, so that none is
+	// read again while it waits. Only who holds busy uses it.
+	held map[int32]*edition
 }
 
 // learnedLine is what one version changed in one document.
@@ -127,9 +130,13 @@ type learnedBoard struct {
 
 // edition is what is read of a version of the documents to compare it.
 type edition struct {
-	version     int32
-	day, commit string
-	texts       map[string]string // Only of the documents that can give a line.
+	version               int32
+	revision, day, commit string
+	// checked says that it was checked against main.
+	checked bool
+	// texts are only of the documents that can give a line, or nil if the
+	// version is in a form that this program does not know.
+	texts map[string]string
 }
 
 // learned compares the versions of the project documents, the latest first. A
@@ -230,12 +237,15 @@ func (p pages) compare(ctx context.Context, latest int32, revision string) (unch
 			cache.mu.Lock()
 			cache.left[version] = true
 			cache.mu.Unlock()
+			delete(cache.held, version)
 			continue
 		}
 		if newer != nil {
 			cache.keep(newer.version, learnedFrom(older, newer))
 			newer, pairs = nil, pairs+1
 			if compared {
+				// Its lines are kept, so it is done with.
+				delete(cache.held, version)
 				continue
 			}
 			// The first version is kept for nothing to be compared, at no cost.
@@ -252,7 +262,10 @@ func (p pages) compare(ctx context.Context, latest int32, revision string) (unch
 	return unchecked, missing, nil
 }
 
+// keep keeps the lines of a version, which is then done with. Only who holds
+// busy calls it.
 func (c *learnedCache) keep(version int32, lines []learnedLine) {
+	delete(c.held, version)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.lines[version] = lines
@@ -311,38 +324,58 @@ func (c *openChecks) Get(ctx context.Context, r *connect.Request[taskv1.GetReque
 	return got, err
 }
 
-// edition reads a version. It returns nil without an error if the version was
-// not checked against main, or is in a form that this program does not know,
-// and errPending if its check may still confirm it.
+// edition returns a version, which it reads unless it is held. It returns nil
+// without an error if the version was not checked against main, or is in a form
+// that this program does not know, and errPending if its check may still
+// confirm it. Only who holds busy calls it.
 func (p pages) edition(ctx context.Context, version int32) (*edition, error) {
-	got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
-	if err != nil {
-		return nil, err
+	read, held := p.learning.held[version]
+	if !held {
+		got, err := p.Knowledge.GetVersion(ctx, connect.NewRequest(&knowledgev1.GetVersionRequest{Item: project.Documents, Version: version}))
+		if err != nil {
+			return nil, err
+		}
+		read = editionOf(version, got.Msg.GetVersion())
+		p.learning.held[version] = read
 	}
-	read := got.Msg.GetVersion()
-	revision := read.GetSource().GetRevision()
-	checks := &openChecks{TaskServiceClient: p.Tasks}
-	checked, err := project.Reconciled(ctx, checks, revision, version)
-	if err != nil {
-		return nil, err
+	if !read.checked {
+		checks := &openChecks{TaskServiceClient: p.Tasks}
+		checked, err := project.Reconciled(ctx, checks, read.revision, version)
+		if err != nil {
+			return nil, err
+		}
+		if !checked && checks.open {
+			return nil, errPending
+		}
+		if !checked {
+			return nil, nil
+		}
+		read.checked = true
 	}
-	if !checked && checks.open {
-		return nil, errPending
-	}
-	documents := &structpb.Struct{}
-	if !checked || !unpacks(read.GetValue(), documents) {
+	if read.texts == nil {
 		return nil, nil
 	}
-	made := &edition{version: version, day: read.GetRecordedAt().AsTime().UTC().Format(time.DateOnly), texts: map[string]string{}}
+	return read, nil
+}
+
+// editionOf is what is held of a version that was read.
+func editionOf(version int32, read *knowledgev1.Version) *edition {
+	revision := read.GetSource().GetRevision()
+	made := &edition{version: version, revision: revision, day: read.GetRecordedAt().AsTime().UTC().Format(time.DateOnly)}
 	if commitName.MatchString(revision) {
 		made.commit = "https://github.com/" + project.Repository + "/commit/" + revision
 	}
+	documents := &structpb.Struct{}
+	if !unpacks(read.GetValue(), documents) {
+		return made
+	}
+	made.texts = map[string]string{}
 	for path, value := range documents.Fields {
 		if learnedKind(path) != "" {
 			made.texts[path] = strings.ReplaceAll(value.GetStringValue(), "\r\n", "\n")
 		}
 	}
-	return made, nil
+	return made
 }
 
 // unpacks reports whether a value is of the form of what it is read into.
@@ -423,6 +456,35 @@ func learnedFrom(older, newer *edition) []learnedLine {
 type passage struct {
 	title     string
 	sentences []string
+	// all are the sentences of the whole text, of which sentences may be a part.
+	all []string
+}
+
+// together returns the sentences, one of one or two words with what follows it
+// in its text. What was taken out goes on only with what was taken out too.
+func (p passage) together(gone bool) []string {
+	text := p.all
+	if gone || text == nil {
+		text = p.sentences
+	}
+	left, open := p.sentences, false
+	var told []string
+	for _, sentence := range text {
+		picked := len(left) > 0 && left[0] == sentence
+		if picked {
+			left = left[1:]
+		}
+		switch {
+		case open:
+			told[len(told)-1] += " " + sentence
+		case picked:
+			told = append(told, sentence)
+		default:
+			continue
+		}
+		open = len(strings.Fields(sentence)) < 3
+	}
+	return told
 }
 
 // tell says what is new in the changed sections of a document, or else what was
@@ -444,6 +506,9 @@ func (line *learnedLine) tell(path string, before, after, changed []documentSect
 		}
 	}
 	line.earlier = line.Gone
+	for i, one := range said {
+		said[i].sentences = one.together(line.Gone)
+	}
 	for _, one := range said {
 		line.whole += one.title + "\n" + strings.Join(one.sentences, "\n") + "\n"
 	}
@@ -470,11 +535,40 @@ func (line *learnedLine) tell(path string, before, after, changed []documentSect
 		line.Heading, headings = headings[0], headings[1:]
 	}
 	line.Others, line.Further = headings, len(headings)
-	text, cut := shownText(said)
-	line.Text = text
-	if cut {
+	shown, cut := shownText(said)
+	shown, led := beforeList(shown)
+	line.Text = joined(shown)
+	if cut || led {
 		line.Rest = line.Ref
 	}
+}
+
+// beforeList ends a text before a sentence at its end that leads to a list, or
+// to whatever else is not shown. It reports whether it left one out.
+func beforeList(shown [][]string) ([][]string, bool) {
+	led := false
+	for len(shown) > 0 {
+		last := shown[len(shown)-1]
+		if !strings.HasSuffix(last[len(last)-1], ":") {
+			break
+		}
+		led = true
+		if len(last) > 1 {
+			shown[len(shown)-1] = last[:len(last)-1]
+		} else {
+			shown = shown[:len(shown)-1]
+		}
+	}
+	return shown, led
+}
+
+// joined is each passage as one text.
+func joined(shown [][]string) []string {
+	var text []string
+	for _, sentences := range shown {
+		text = append(text, strings.Join(sentences, " "))
+	}
+	return text
 }
 
 // passagesOf returns all that the sections say.
@@ -482,7 +576,8 @@ func passagesOf(path string, sections []documentSection) []passage {
 	var said []passage
 	for _, section := range sections {
 		for _, text := range textsOf(path, section) {
-			said = append(said, passage{section.title, sentencesOf(path, text)})
+			sentences := sentencesOf(path, text)
+			said = append(said, passage{section.title, sentences, slices.Clone(sentences)})
 		}
 	}
 	return said
@@ -494,7 +589,7 @@ func keeping(said []passage, keep func(title, sentence string) bool) []passage {
 	for _, one := range said {
 		sentences := slices.DeleteFunc(one.sentences, func(sentence string) bool { return !keep(one.title, sentence) })
 		if len(sentences) > 0 {
-			kept = append(kept, passage{one.title, sentences})
+			kept = append(kept, passage{one.title, sentences, one.all})
 		}
 	}
 	return kept
@@ -566,7 +661,7 @@ func headingsNewIn(sections, other []documentSection) []passage {
 	var said []passage
 	for _, section := range sections {
 		if section.title != "" && !titles[section.title] {
-			said = append(said, passage{section.title, []string{strings.ReplaceAll(plain(section.title), "`", "")}})
+			said = append(said, passage{title: section.title, sentences: []string{strings.ReplaceAll(plain(section.title), "`", "")}})
 		}
 	}
 	return said
@@ -614,7 +709,7 @@ func cutWords(text string, limit int) string {
 // shownText is the start of the passages, up to the end of a sentence, and
 // whether something is left out. Only a first sentence that is too long on its
 // own is cut, at a word.
-func shownText(said []passage) (text []string, cut bool) {
+func shownText(said []passage) (shown [][]string, cut bool) {
 	room := learnRunes
 	for _, one := range said {
 		var fits []string
@@ -631,13 +726,13 @@ func shownText(said []passage) (text []string, cut bool) {
 			fits = append(fits, sentence)
 		}
 		if len(fits) > 0 {
-			text = append(text, strings.Join(fits, " "))
+			shown = append(shown, fits)
 		}
 		if cut {
 			break
 		}
 	}
-	return text, cut
+	return shown, cut
 }
 
 // tellSettings says which settings changed. It reports false for another
@@ -664,8 +759,8 @@ func (line *learnedLine) tellSettings(path, before, after string) bool {
 		was, is = was || change.hiddenWas, is || change.hiddenIs
 	}
 	line.Said, line.Further = cutWords(changes[0].said, headlineRunes), len(changes)-1
-	text, cut := shownText(said)
-	line.Text = text
+	shown, cut := shownText(said)
+	line.Text = joined(shown)
 	if cut || was || is {
 		line.Rest = line.Ref
 	}
@@ -688,8 +783,8 @@ func settingsOf(text string) (map[string]any, bool) {
 // noSetting stands for a setting that a version does not have.
 type noSetting struct{}
 
-// learnedSetting is what is said of one setting, and whether an old or a new
-// value of it is too long to be said. whole says it with the values as they are.
+// learnedSetting is what is said of one setting, and whether something of an old
+// or a new value of it is left unsaid. whole says it with the values as they are.
 type learnedSetting struct {
 	said, whole         string
 	hiddenWas, hiddenIs bool
@@ -730,8 +825,12 @@ func settingChanges(name string, before, after any) []learnedSetting {
 	if !added && !gone && written(before) == written(after) {
 		return nil
 	}
-	from, hiddenFrom := settingValue(before)
-	to, hiddenTo := settingValue(after)
+	from, hiddenFrom := settingWords(before)
+	to, hiddenTo := settingWords(after)
+	said := name + ": from " + from + " to " + to
+	if from == tooLong && to == tooLong {
+		said = name + ": changed, too long to show"
+	}
 	switch {
 	case added:
 		return []learnedSetting{{said: name + ": new, " + to, whole: name + ": new, " + written(after), hiddenIs: hiddenTo}}
@@ -739,7 +838,7 @@ func settingChanges(name string, before, after any) []learnedSetting {
 		return []learnedSetting{{said: name + ": gone, was " + from, whole: name + ": gone, was " + written(before), hiddenWas: hiddenFrom}}
 	}
 	return []learnedSetting{{
-		said:      name + ": from " + from + " to " + to,
+		said:      said,
 		whole:     name + ": from " + written(before) + " to " + written(after),
 		hiddenWas: hiddenFrom, hiddenIs: hiddenTo,
 	}}
@@ -768,15 +867,27 @@ func listChanges(name string, before, after []any) []learnedSetting {
 		verb   string
 		values []any
 		hidden *bool
-	}{{"added ", added, &hiddenIs}, {"taken out ", taken, &hiddenWas}} {
+	}{{"added", added, &hiddenIs}, {"taken out", taken, &hiddenWas}} {
 		var said []string
+		unsaid := 0
 		for _, value := range side.values {
-			one, long := settingValue(value)
-			said = append(said, one)
-			*side.hidden = *side.hidden || long
+			one, more := settingValue(value)
+			*side.hidden = *side.hidden || more
+			if one == "" {
+				unsaid++
+			} else {
+				said = append(said, one)
+			}
 		}
-		if len(said) > 0 {
-			parts = append(parts, side.verb+strings.Join(said, ", "))
+		switch {
+		case len(said) > 0 && unsaid > 0:
+			parts = append(parts, fmt.Sprintf("%s %s and %d more", side.verb, strings.Join(said, ", "), unsaid))
+		case len(said) > 0:
+			parts = append(parts, side.verb+" "+strings.Join(said, ", "))
+		case unsaid == 1:
+			parts = append(parts, "1 entry "+side.verb)
+		case unsaid > 1:
+			parts = append(parts, fmt.Sprintf("%d entries %s", unsaid, side.verb))
 		}
 	}
 	return []learnedSetting{{
@@ -810,14 +921,39 @@ func written(value any) string {
 	return string(encoded)
 }
 
-// settingValue is a value as it is shown, or words for one that is too long.
+// tooLong stands for a single value that is not shown.
+const tooLong = "a value too long to show"
+
+// settingWords is a value as it is shown, or words for one that cannot be.
+func settingWords(value any) (string, bool) {
+	said, more := settingValue(value)
+	if said == "" {
+		said = tooLong
+		if _, group := value.(map[string]any); group {
+			said = "a group of settings"
+		}
+	}
+	return said, more
+}
+
+// settingValue is a value as it is shown, or "" if it is too long or a group
+// with nothing to name it by, and whether something of it is left unsaid. A
+// group is named by a part that a person would name it by.
 func settingValue(value any) (string, bool) {
+	if group, ok := value.(map[string]any); ok && len(group) > 0 {
+		for _, key := range []string{"name", "title", "effect"} {
+			if name, _ := group[key].(string); name != "" && utf8.RuneCountInString(name) <= valueRunes {
+				return "“" + name + "”", len(group) > 1
+			}
+		}
+		return "", true
+	}
 	said, isText := value.(string)
 	if !isText || said == "" {
 		said = written(value)
 	}
 	if utf8.RuneCountInString(said) > valueRunes {
-		return "a value too long to show", true
+		return "", true
 	}
 	return said, false
 }

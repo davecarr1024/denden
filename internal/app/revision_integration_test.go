@@ -18,6 +18,7 @@ import (
 	"github.com/davecarr1024/denden/internal/propose"
 	reviews "github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
+	"github.com/davecarr1024/denden/internal/upkeep"
 )
 
 // A record tells apart the attempts of Codex before and after it was asked for
@@ -32,7 +33,7 @@ func TestOnlyWhatAsksCodexHasARevisedVersion(t *testing.T) {
 	for reviewer, want := range map[string][]string{
 		"codex": append(slices.Clone(asking),
 			judge.JudgeChange.Name, judge.ExplainChange.Name, develop.WriteChange.Name, develop.FixChange.Name,
-			planning.PickNext.Name, planning.WordChange.Name),
+			planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name),
 		"claude": nil,
 	} {
 		t.Run(reviewer, func(t *testing.T) {
