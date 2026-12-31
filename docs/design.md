@@ -710,7 +710,7 @@ Every minute each server looks at the tasks for states that are wrong. Its
 of a case only if its owner can act on it or is losing something: a request from Den's box
 that ended with nothing or is held by its cap, work held by the month's budget, work that no
 worker takes, a sign-in that no longer works, a
-plan that will not last until its weekly reset, and a copy of Knowledge that is too old or that only a
+plan that will not last until its weekly reset, a disk that gets full, and a copy of Knowledge that is too old or that only a
 person can get going again. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, all that are ready, and the plans'
 readings.
@@ -723,6 +723,7 @@ readings.
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
 | The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
+| The disk of Den's machine gets full | Less than 20 percent of the disk that holds the server's root directory has been left to programs at every look for 30 minutes, counted as for work that does not move, or less than 10 percent is left now. It lasts until 20 percent or more is left. An upgrade takes up to a quarter of the disk for some minutes, which does not count. A size that cannot be read is logged, makes no case, and ends none. It holds while Den is stopped, and is about no task | The disk |
 
 If the same trouble comes up twice in a program of the server's own commit, and no older attempt among
 those tasks had it, the case says that it is new since the last release. One failure alone says too
@@ -739,7 +740,7 @@ alerts.
 Each case that the phone would be told of gets a card: a [decision](#decisions) like any other,
 with what happened, what Denden suggests, and *Try again*, *Let Denden fix it*, and *Not a
 problem* as far as each applies. What only a person can do on the server, as for a used-up
-budget or a sign-in, gets no button that starts work. The card of a plan that will not last
+budget, a sign-in, or a full disk, gets no button that starts work. The card of a plan that will not last
 says how much is used, when it resets, and what happens to work, and has one button, *Keep
 going*. A case that is only listed gets a card
 when a person asks on the Trouble page. The card's text is made by rules, without a model, since

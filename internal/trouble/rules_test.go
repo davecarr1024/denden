@@ -156,6 +156,29 @@ func TestWorkBehindABusyWorkerIsNotUntaken(t *testing.T) {
 	expect(t, []*taskv1.Task{written, fixing, waiting, other}, "stuck|untaken|denden.Land")
 }
 
+func TestADiskWithLittleRoomIsForTheOwnersPhone(t *testing.T) {
+	for _, c := range []struct {
+		size, free uint64
+		title      string // "" if there is room.
+		waits      bool
+	}{
+		{1000, 1000, "", false},
+		{1000, 200, "", false},
+		{1000, 199, "Only 19% of the disk of Den's machine is left", true},
+		{1000, 100, "Only 10% of the disk of Den's machine is left", true},
+		{1000, 99, "Only 9% of the disk of Den's machine is left", false},
+		{1000, 0, "Only 0% of the disk of Den's machine is left", false},
+	} {
+		var want []trouble.Case
+		if c.title != "" {
+			want = []trouble.Case{{Key: "disk|low", Title: c.title, Waits: c.waits, Phone: true}}
+		}
+		if got := trouble.Disk(c.size, c.free); !slices.Equal(got, want) {
+			t.Errorf("%d of %d: %+v, want %+v", c.free, c.size, got, want)
+		}
+	}
+}
+
 func TestOnlyWhatTheOwnerCanActOnIsForTheirPhone(t *testing.T) {
 	ready := func(id string) *taskv1.Task {
 		return &taskv1.Task{Id: id, Contract: id, State: taskv1.State_STATE_READY}

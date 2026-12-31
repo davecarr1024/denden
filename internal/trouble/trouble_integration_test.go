@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,6 +48,15 @@ func (l *lister) History(_ context.Context, r *connect.Request[taskv1.HistoryReq
 
 func running(context.Context) (bool, error) { return false, nil }
 
+// noDisk is a path that does not exist, so that no size of a disk is read.
+const noDisk = "/no/such/disk"
+
+// without returns a service that the disk it runs on gives no case.
+func without(s *trouble.Service) *trouble.Service {
+	s.Root = noDisk
+	return s
+}
+
 func report(t *testing.T, s *trouble.Service) trouble.Report {
 	t.Helper()
 	got, err := s.Report(t.Context())
@@ -59,7 +69,7 @@ func report(t *testing.T, s *trouble.Service) trouble.Report {
 func TestACaseIsNamedOnceWhileItLasts(t *testing.T) {
 	pool := dbtest.New(t)
 	tasks := &lister{}
-	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	s := without(trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler)))
 	if got := report(t, s); !got.Stale || !got.Looked.IsZero() || len(got.Cases) != 0 {
 		t.Fatal(got)
 	}
@@ -127,7 +137,7 @@ func TestWhatIsOldOrWasThereFromTheStartIsShownAndNotTold(t *testing.T) {
 	now := time.Now()
 	tasks := &lister{history: []*taskv1.Transition{{Task: "wish-1", At: timestamppb.New(now.Add(-2 * time.Hour))},
 		{Task: "wish-2", At: timestamppb.New(now.Add(-time.Hour))}}}
-	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	s := without(trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler)))
 	look := func(at time.Time, failed ...string) []string {
 		t.Helper()
 		tasks.at, tasks.tasks = at, nil
@@ -173,7 +183,7 @@ func TestFailuresAreReported(t *testing.T) {
 	ready := []*taskv1.Task{{Id: "wish-1", State: taskv1.State_STATE_READY}}
 	breaking := func(text string, tasks *lister) *trouble.Service {
 		tasks.at = time.Now()
-		return trouble.New(dbtest.Breaking(t, pool, text), tasks, running, log)
+		return without(trouble.New(dbtest.Breaking(t, pool, text), tasks, running, log))
 	}
 	for name, s := range map[string]*trouble.Service{
 		"stop":  trouble.New(pool, &lister{}, func(context.Context) (bool, error) { return false, broken }, log),
@@ -211,7 +221,7 @@ func TestAnUnreadableHistoryHidesNothing(t *testing.T) {
 		t.Helper()
 		tasks.at = now.Add(after)
 		// A service that has just started remembers no history.
-		s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+		s := without(trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler)))
 		if err := s.Look(t.Context()); err != nil {
 			t.Fatal(err)
 		}
@@ -240,7 +250,7 @@ func TestACaseThatWasGoneForLongIsNamedAnew(t *testing.T) {
 	now := time.Now()
 	failed := []*taskv1.Task{{Id: "wish-1", State: taskv1.State_STATE_FAILED}}
 	tasks := &lister{history: []*taskv1.Transition{{Task: "wish-1", At: timestamppb.New(now)}}}
-	s := trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler))
+	s := without(trouble.New(pool, tasks, running, slog.New(slog.DiscardHandler)))
 	var names []string
 	// Seen, then missed by a look, and found again after just over half an hour.
 	for _, look := range []struct {
@@ -259,6 +269,41 @@ func TestACaseThatWasGoneForLongIsNamedAnew(t *testing.T) {
 	}
 	if len(names) != 2 || names[0] == names[1] {
 		t.Fatal(names)
+	}
+}
+
+func TestADiskWhoseSizeCannotBeReadHidesNothing(t *testing.T) {
+	pool := dbtest.New(t)
+	now := time.Now()
+	tasks := &lister{at: now, history: []*taskv1.Transition{{Task: "wish-1", At: timestamppb.New(now)}}}
+	var logged strings.Builder
+	s := without(trouble.New(pool, tasks, running, slog.New(slog.NewTextHandler(&logged, nil))))
+	if err := s.Look(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	// It makes no case of its own, and one that the last look saw stays.
+	if got := report(t, s).Cases; len(got) != 0 {
+		t.Fatal(got)
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
+		SELECT 'disk|low', 'Title', '', now(), at, false FROM trouble_looks`); err != nil {
+		t.Fatal(err)
+	}
+	tasks.at, tasks.tasks = now.Add(time.Minute), []*taskv1.Task{{Id: "wish-1", State: taskv1.State_STATE_FAILED}}
+	if err := s.Look(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	var found []string
+	for _, c := range report(t, s).Cases {
+		found = append(found, c.Key)
+	}
+	slices.Sort(found)
+	if want := []string{"disk|low", "ended|wish-1"}; !slices.Equal(found, want) {
+		t.Errorf("cases %q, want %q", found, want)
+	}
+	if said := logged.String(); !strings.Contains(said, "level=WARN") || !strings.Contains(said, "size of the disk") ||
+		strings.Contains(said, noDisk) {
+		t.Error(said)
 	}
 }
 

@@ -104,6 +104,7 @@ func newDen(t *testing.T) *den {
 
 func (d *den) service(pool *pgxpool.Pool) *trouble.Service {
 	s := trouble.New(pool, d.tasks, running, slog.New(slog.DiscardHandler))
+	s.Root = noDisk // So that no test depends on the disk that it runs on.
 	s.Settle = 0
 	s.Ask = func(_ context.Context, key, wish string) error {
 		if !propose.FromBox(key) && !strings.HasPrefix(key, "fix-") {
@@ -445,6 +446,7 @@ func TestEachKindOfTroubleIsPutPlainly(t *testing.T) {
 		"stuck|wait|the usage limit to reset":          "fix no",
 		"twice|broke":                                  "fix no",
 		"copy|public":                                  "no",
+		"disk|low":                                     "no",
 	} {
 		d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
 			SELECT $1, 'Title', $2, now(), at, true FROM trouble_looks`, key, wish)
@@ -690,6 +692,27 @@ func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
 	note(knowledge.Arrived)
 	if cases := report(t, d.s).Cases; len(cases) != 0 {
 		t.Errorf("still open: %+v", cases)
+	}
+}
+
+// A disk that gets full is about no task, and only the owner can make room.
+func TestALowDiskHasACardThatSaysWhatToDo(t *testing.T) {
+	d := newDen(t)
+	// As a look left it: this one cannot read the size, so the case stays.
+	d.exec(`INSERT INTO troubles (key, title, task, found_at, seen_at, quiet)
+		SELECT 'disk|low', 'Only 9% is left', '', now(), at, false FROM trouble_looks`)
+	d.look()
+
+	_, b := d.card()
+
+	if b.Title != "Only 9% is left" || optionKeys(b) != "no" || len(b.Links) != 0 || strings.Contains(b.Summary, "GitHub") {
+		t.Errorf("the card is %v", b)
+	}
+	for _, part := range []string{"If nothing is done", "docker system df", "sudo du -xh --max-depth=2 / | sort -h | tail -20",
+		"make the disk larger at your provider", "monthly bill"} {
+		if !strings.Contains(b.Summary, part) {
+			t.Errorf("%q lacks %q", b.Summary, part)
+		}
 	}
 }
 
