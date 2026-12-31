@@ -583,7 +583,6 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 	}
 	if id == root {
 		content.Went = howItWent(whole, content.Events)
-		content.Went.Repair = whole.toRepair()
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil
 }
