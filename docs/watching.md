@@ -214,6 +214,8 @@ name a task, as in `/world?id=…`.
 - **A task's page** shows its place among the others of its request, its reasons, input,
   outcome, attempts, cost, and transitions. A question shows the command that answers it, and
   one with a brief also links to its own page.
+  The raw result and input are folded, below a link to the pull request if the result names one,
+  and in a window narrower than 50rem each attempt is a block that names its facts.
   Each attempt shows the tokens that its models read and wrote, as here and in `denden task`,
   with the parts that the provider named: cached, written to a cache, and reasoning. A part
   that is not named is not known.
@@ -241,8 +243,8 @@ The page of a request, which is a task that no other task asked for, says right 
 state how it went. There is one line for each step that did something, oldest first, and
 each leads to its task:
 
-- what it did, in the words of the world view, and the models that answered, or else the
-  worker;
+- what it did, in the words of the world view, and the models that answered, or else GitHub
+  or Knowledge if that did it, or the person who answered;
 - how many tries it needed, if more than one, and how long they took;
 - how long it waited and for what, for each sort of wait that added up to more than a
   minute: other tasks, a worker, a time or something outside such as GitHub's check, a plan
