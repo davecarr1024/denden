@@ -48,6 +48,7 @@ type forge struct {
 	main     int
 	parents  map[int][]int
 	messages map[int]string
+	authors  map[int]string // the email of each commit's author
 	pulls    []github.Pull
 	holds    map[int][]int // the commits of each pull request
 	comments map[string]github.Comment
@@ -58,7 +59,7 @@ type forge struct {
 }
 
 func newForge() *forge {
-	return &forge{parents: map[int][]int{1: nil}, messages: map[int]string{}, holds: map[int][]int{}, comments: map[string]github.Comment{}}
+	return &forge{parents: map[int][]int{1: nil}, messages: map[int]string{}, authors: map[int]string{}, holds: map[int][]int{}, comments: map[string]github.Comment{}}
 }
 
 func (f *forge) add(n int, parents ...int) {
@@ -86,7 +87,7 @@ func (f *forge) reach(from int, into map[int]bool) map[int]bool {
 
 func (f *forge) show(n int) github.Commit {
 	c := github.Commit{SHA: sha(n)}
-	c.Commit.Message = f.messages[n]
+	c.Commit.Message, c.Commit.Author.Email = f.messages[n], f.authors[n]
 	for _, parent := range f.parents[n] {
 		c.Parents = append(c.Parents, struct {
 			SHA string `json:"sha"`
@@ -357,8 +358,10 @@ func summary(change *reviewv1.LandedChange) string {
 func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 	t.Parallel()
 	f, b := newForge(), newBoard()
-	// Denden landed a request from the box.
+	// Denden landed a request from the box. The author of its commit, which
+	// Denden published, changes nothing.
 	f.add(2, 1)
+	f.authors[2] = sessionEmail
 	f.pull(2)
 	b.developed(t, wishA, 1, 2)
 	b.land(t, wishA, 2)
@@ -380,6 +383,8 @@ func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 	f.messages[7] = "Work\n\nClaude-Session: https://claude.ai/code/x"
 	f.add(8, 5, 6)
 	f.add(9, 8, 7)
+	// Neither merge commit has a line. Only the author of the first is a session.
+	f.authors[8], f.authors[9] = sessionEmail, "someone@anthropic.com"
 	f.pull(6)
 	f.pull(7)
 	f.pull(6, 7, 8, 9)
@@ -411,7 +416,7 @@ func TestEachLandedChangeSaysWhoHelped(t *testing.T) {
 		"worded:unknown wrote:denden wrote:agent landed:unknown",
 		"worded:unknown wrote:unknown landed:unknown",
 		"worded:unknown wrote:agent landed:unknown",
-		"worded:unknown wrote:unknown wrote:unknown landed:unknown",
+		"worded:unknown wrote:agent wrote:unknown landed:unknown",
 		"worded:denden worded:person answered:unknown wrote:denden landed:unknown",
 		"worded:unknown wrote:agent landed:unknown",
 		"worded:unknown wrote:denden landed:unknown",
