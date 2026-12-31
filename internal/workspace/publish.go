@@ -63,7 +63,7 @@ func (w *Workspace) Push(ctx context.Context, source Source, commit, branch, tok
 	defer func() { err = errors.Join(err, withoutPath(os.Remove(settings))) }()
 	ref := "refs/heads/" + branch
 	// The empty lease says that the branch must not exist.
-	if _, err := w.git(ctx, nil, 4096, "-c", "include.path="+settings, "push", "--quiet",
+	if err := w.remote(ctx, "-c", "include.path="+settings, "push", "--quiet",
 		"--force-with-lease="+ref+":", "--end-of-options", url, commit+":"+ref); err != nil {
 		return fmt.Errorf("push %s: %w", branch, err)
 	}
