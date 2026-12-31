@@ -12,6 +12,7 @@
 {{else if eq $lost.Advice "answer"}}<p class="advice"><a href="/for-you">{{$lost.Questions}}</a></p>
 {{else if eq $lost.Advice "ask for something"}}<p class="advice">Ask for something. <a href="#next">What comes next is below</a></p>
 {{end}}{{end}}{{else}}{{if not .Partial}}<p>No cause cost ten minutes in the last 24 hours.</p>
-{{end}}{{end}}{{if .Partial}}<p>Not all of the last 24 hours is read yet.</p>
+{{end}}{{end}}{{with .Took}}<p>{{.}}</p>
+{{end}}{{if .Partial}}<p>Not all of the last 24 hours is read yet.</p>
 {{end}}</div>{{end}}</section>
 {{end}}{{end}}

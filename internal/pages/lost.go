@@ -1,7 +1,8 @@
 package pages
 
 // Below what holds work back now, Bootstrap says what cost time over the last
-// day and what would help. internal/pace counts it, and pace.html shows it.
+// day, what would help, and how long a change took to reach main.
+// internal/pace counts what cost time, and pace.html shows it all.
 
 import (
 	"context"
@@ -15,6 +16,7 @@ import (
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pace"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/plans/readingage"
@@ -27,6 +29,8 @@ const (
 	// and lostListed how many it lists.
 	lostReads  = 10
 	lostListed = 200
+	// fewestTimed is the fewest changes of which a middle is said.
+	fewestTimed = 3
 )
 
 // lostCache keeps the ended requests that were read. Their stories do not
@@ -75,11 +79,13 @@ type lostPart struct {
 	Saved     string
 	Unused    int32
 	Questions string
+	// Took says how long a change took, or is "" if not all is read.
+	Took string
 }
 
 // lost reads the requests that were open in the last day, and says what cost
-// time.
-func (o *onceReader) lost(ctx context.Context) *lostPart {
+// time. recorded says that the whole record of who helped is read.
+func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	ctx, cancel := context.WithTimeout(ctx, paceWait)
 	defer cancel()
 	unread := &lostPart{Partial: true}
@@ -96,6 +102,7 @@ func (o *onceReader) lost(ctx context.Context) *lostPart {
 	// In whole minutes, so that the page does not change at each reading.
 	now := ended.ReadAt.AsTime().Truncate(time.Minute)
 	requests, done, complete := o.endedDay(ctx, ended.Tasks, now.Add(-pace.Day))
+	over := requests // The open ones are added to requests below.
 	var questions, unfinished int
 	for _, root := range open.Tasks {
 		if task.Final(root.State) || done[root.Id] || upkeep(root) {
@@ -120,6 +127,9 @@ func (o *onceReader) lost(ctx context.Context) *lostPart {
 		requests = append(requests, one)
 	}
 	made := &lostPart{Partial: !complete}
+	if complete && recorded {
+		made.Took = o.changeTime(ended.Tasks, over, now.Add(-pace.Day))
+	}
 	losses := pace.Lost(requests, now)
 	for _, loss := range losses {
 		switch {
@@ -142,6 +152,56 @@ func (o *onceReader) lost(ctx context.Context) *lostPart {
 		made.Questions = fmt.Sprintf("%d questions wait for you", questions)
 	}
 	return made
+}
+
+// changeTime says the middle of how long the changes took that landed since
+// from, from their requests to main, and how that divides at the end of the
+// request. over are the ended requests of the day. A request may have ended
+// before it and landed in it: its end is known only if this view has read its
+// history already, and without every end the time is not divided.
+func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from time.Time) string {
+	ends := map[string]time.Time{}
+	for _, r := range over {
+		ends[r.ID] = r.Story[0].Ended.AsTime()
+	}
+	var whole, asked, waiting []time.Duration
+	for _, root := range listed {
+		if root.Contract != develop.DevelopChange.Name {
+			continue
+		}
+		// The record holds only changes of this project.
+		landed, ok := o.p.help.named(root.Id)
+		submitted := root.SubmittedAt.AsTime()
+		if !ok || landed.at.Before(from) || root.SubmittedAt == nil || landed.at.Before(submitted) {
+			continue
+		}
+		whole = append(whole, landed.at.Sub(submitted))
+		end, ok := ends[root.Id]
+		if !ok {
+			for _, change := range o.histories[root.Id].changes {
+				if change.Task == root.Id && task.Final(change.To) {
+					end, ok = change.At.AsTime(), true
+				}
+			}
+		}
+		if !ok {
+			continue
+		}
+		// A request that landed its change ends after that.
+		if end.After(landed.at) {
+			end = landed.at
+		}
+		asked = append(asked, end.Sub(submitted))
+		waiting = append(waiting, landed.at.Sub(end))
+	}
+	if len(whole) < fewestTimed {
+		return fmt.Sprintf("Changes that landed from their requests in the last 24 hours: %d, too few to say how long one takes.", len(whole))
+	}
+	said := fmt.Sprintf("A change took %s from its request to main, the middle of %d.", waited(middleOf(whole)), len(whole))
+	if len(asked) < len(whole) {
+		return said + " How that divides is not said, as not every end of a request is read."
+	}
+	return said + fmt.Sprintf(" %s of it until its request ended, %s until it was on main.", waited(middleOf(asked)), waited(middleOf(waiting)))
 }
 
 // endedDay returns the ended requests that changed since from, as far as they

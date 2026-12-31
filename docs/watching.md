@@ -378,6 +378,27 @@ the 200 that changed last, within a second. While some are missing, the section 
 the last 24 hours is read yet*, gives no suggestion, and leaves out *nothing was asked*. So it
 stays with more than 200 requests that ended in a day. Times are counted to the last whole minute.
 
+**How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
+as *A change took 1 h 5 min from its request to main, the middle of 14. 50 min of it until its
+request ended, 15 min until it was on main.* The middle is the median.
+
+- **Which changes.** Requests for a change that the [record of who helped](#who-helped) names
+  for a landing in the last 24 hours. The record holds only this project. A request whose name
+  it does not keep, such as one that a person chose, is not counted, nor is one that is still
+  open, or no longer among the 200 ended requests that changed last. One with no time of
+  submission, or a landing before it, is left out and not counted as quick.
+- **The two parts.** The first is from the submission to the request's end, the second from then
+  until the change was on main: the wait for somebody to read and land it. If the request
+  landed it itself, the first ends at the landing and the second is nothing, shown as *under
+  1 min*. Each part is the median of its own times, so the two need not add up.
+- **An end that is not read.** A request may have ended more than a day before its change
+  landed. It counts in the whole time. Its end is known only if the page has read its history
+  anyway, and Denden reads no more for it. If an end is missing, the page does not divide the
+  time, since leaving out the longest waits would make the second part look short.
+- **Not known.** With fewer than three such changes it says how many there were and no middle.
+  While the record of who helped or the requests of the day are not all read, it says nothing
+  about how long a change took.
+
 <a name="how-it-went"></a>
 ## How It Went
 
