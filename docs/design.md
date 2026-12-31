@@ -420,7 +420,8 @@ view, if there was one.
 <a name="choosing-an-implementation"></a>
 ### Choosing An Implementation
 
-Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
+Both writers register the same version of `WriteChange`, `FixChange`, `DraftProposal`, and
+`ExplainChange`, so that a question for the owner does not wait for a plan that is used up.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts. `AvailableProjectDefects` is
