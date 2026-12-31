@@ -177,9 +177,15 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 		"--model", c.Model, "--max-budget-usd", dollars, "--json-schema", r.schema, "--system-prompt", r.system,
 		"--tools", r.tools, "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
 	}
+	// Nothing reads the cache of a question, and writing one costs more than
+	// sending the text without it.
+	cache := "DISABLE_PROMPT_CACHING=1"
 	if r.tools != "" {
 		// Restricted, the tools stay inside the directory.
 		arguments = append(arguments, "--restricted", "--permission-mode", "acceptEdits")
+		// An edit reads its cache again within minutes. One that lasts an hour,
+		// as the program asks for on a plan, costs more to write.
+		cache = "CLAUDE_CODE_PROMPT_CACHE_TTL=5m"
 	}
 	if rules := forbidding(r.denied); rules != "" {
 		arguments = append(arguments, "--disallowedTools", rules)
@@ -189,7 +195,7 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 	var stderr program.Output
 	runErr = start(func(dir string) *exec.Cmd {
 		command = exec.CommandContext(ctx, c.Program, arguments...)
-		command.Dir, command.Env, command.WaitDelay = dir, environment(), exitDelay
+		command.Dir, command.Env, command.WaitDelay = dir, append(environment(), cache), exitDelay
 		command.Stdin, command.Stdout, command.Stderr = strings.NewReader(r.question), &stdout, &stderr
 		return command
 	})

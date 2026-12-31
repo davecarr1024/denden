@@ -1778,6 +1778,10 @@ uses this. The container tests have the real program, in the version that the im
 obey a scripted model that tries to read, search, and write outside its directory, also
 through a link, and to run a command. Each is refused.
 
+A question is one request whose cache nothing would read, so the program is run with prompt
+caching off. An edit reads its cache again within minutes, so it keeps one that lasts five
+minutes, which costs less to write than the hour that the program asks for on a plan.
+
 An editor is also told which files it may not change: those of the head that
 [writing](developing.md) would refuse for this request, and the test harness. The
 program then refuses to edit or write them while the model still works, which can
