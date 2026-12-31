@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -16,6 +19,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -306,6 +310,68 @@ func TestWithoutTheRecordOfATaskAnOutageCounts(t *testing.T) {
 			way.fail(100, "", "/actions/runs", 0, "")
 			givesUp(o, o.checking(head))
 		})
+	}
+}
+
+// cutOff has the next fetches or pushes of a workspace go to a port on this
+// machine where nothing listens, instead of to the repository.
+func cutOff(t *testing.T, command string, times int) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	count := filepath.Join(dir, "count")
+	// Only a workspace's git allows the file protocol alone.
+	script := fmt.Sprintf(`#!/bin/sh
+case "$GIT_ALLOW_PROTOCOL $* " in
+"file "*" %s "*)
+	if [ "$(wc -l < '%s')" -lt %d ]; then
+		echo >> '%s'
+		GIT_ALLOW_PROTOCOL=http exec '%s' -c url.http://127.0.0.1:1/.insteadOf=file:// "$@"
+	fi;;
+esac
+exec '%s' "$@"
+`, command, count, times, count, git, git)
+	if err := errors.Join(os.WriteFile(count, nil, 0o600), os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+func TestATaskWaitsWhileOnlyGitCannotReachGitHub(t *testing.T) {
+	for _, command := range []string{"fetch", "push"} {
+		t.Run(command, func(t *testing.T) {
+			o := publishing(t)
+			patch := o.patch("echo b >> docs/a.md")
+			cutOff(t, command, 4)
+			asked := worktest.Ask(o.Office, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: patch})
+			if _, err := worktest.Await(o.Office, asked); err != nil {
+				t.Fatal(err)
+			}
+			if got := waited(o.Task(asked.ID)); got != 4 {
+				t.Errorf("waited %d times, not 4", got)
+			}
+		})
+	}
+}
+
+func TestARefusedPushStillFails(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	config := exec.Command("git", "config", "receive.hideRefs", "refs/heads")
+	config.Dir = filepath.Join(o.hub.Repositories, githubtest.Name)
+	if out, err := config.CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	asked := worktest.Ask(o.Office, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: patch})
+	if _, err := worktest.Await(o.Office, asked); err == nil || !strings.Contains(err.Error(), "gave up after 3 attempts") {
+		t.Fatalf("got %v", err)
+	}
+	if got := waited(o.Task(asked.ID)); got != 0 {
+		t.Errorf("waited %d times", got)
 	}
 }
 
