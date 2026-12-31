@@ -55,7 +55,7 @@
 
 {{define "improvement"}}<li><a href="{{link .ID}}">{{text .Result}}</a>, {{if .Landed}}landed by Denden{{else}}left for a person to land{{end}}</li>{{end}}
 
-{{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{text .Explanation}}{{end}}
+{{define "came"}}{{with .Landed}}landed as {{text .}}{{end}}{{if .Pull}}{{if .Landed}}, {{end}}pull request {{if .URL}}<a href="{{.URL}}">#{{.Pull.Number}}</a>{{else}}#{{.Pull.Number}}{{end}}{{end}}{{range .Reasons}}<br>{{text .}}{{end}}{{with .RepairFailed}}<br>a repair failed: {{text .}}{{end}}{{with .Stopped}}stopped: {{.}}{{end}}{{with .Failed}}<br>{{.}}{{end}}{{text .Explanation}}{{end}}
 
 {{define "execution"}}
 <h1>Workers</h1>
