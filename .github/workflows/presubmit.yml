@@ -49,11 +49,22 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - run: scripts/cluster-test.sh
+      - run: scripts/cluster-test.sh others
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-cluster
           path: coverage/cluster
+
+  # The longest tests, on a machine of their own. They measure no coverage.
+  home-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: scripts/cluster-test.sh home
 
   coverage:
     needs: [test, cluster-test]
@@ -78,7 +89,7 @@ jobs:
   # skipped required check as passed.
   presubmit:
     if: always()
-    needs: [lint, test, cluster-test, coverage]
+    needs: [lint, test, cluster-test, home-test, coverage]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

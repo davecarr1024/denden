@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Runs the tests that start, kill, and restart real containers.
+# Runs the tests that start, kill, and restart real containers. GitHub runs the longest
+# of them, "home", beside the "others". Without an argument all run.
 source "$(dirname "$0")/lib.sh"
+part="${1:-all}"
+case "$part" in all | home | others) ;; *) echo "usage: scripts/cluster-test.sh [home | others]"; exit 1 ;; esac
 lock_checkout
 
 DENDEN_COVER_DIR="$(fresh_cover_dir cluster)"
@@ -27,6 +30,11 @@ remove_leftovers() {
 trap 'remove_leftovers; sleep 1; remove_leftovers' EXIT
 trap 'exit 130' INT TERM
 
+if [ "$part" = home ]; then
+  go test -tags cluster -count=1 -timeout 15m ./test/home/...
+  exit
+fi
+
 # No other test builds the worker that asks Claude. It needs the program, git, and
 # certificates to download repositories.
 image="$(docker build --quiet --target claude .)"
@@ -43,4 +51,8 @@ docker run --rm --network none --volume "$PWD/coverage/develop.test:/develop.tes
 image="$(docker build --quiet --target codex .)"
 docker run --rm --entrypoint sh "$image" -c 'codex --version && git --version && test -w "$CODEX_HOME"'
 
-go test -tags cluster -count=1 -timeout 15m ./test/... ./internal/testkit/cluster/...
+list="$(go list -tags cluster ./test/... ./internal/testkit/cluster/...)"
+# By what is left out, so that a new package is tested too.
+if [ "$part" = others ]; then list="$(grep -v '/test/home$' <<<"$list")"; fi
+mapfile -t tested <<<"$list"
+go test -tags cluster -count=1 -timeout 15m "${tested[@]}"
