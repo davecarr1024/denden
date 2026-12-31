@@ -221,6 +221,10 @@ type knowledgePage struct {
 	Learned learnedBoard
 	// Largest says that the table has both items that are the largest.
 	Largest bool
+	// Lessons is how many are kept, unless LessonsUnread says that it is not known.
+	Lessons       int
+	LessonsUnread bool
+	Recurring     recurringBoard
 }
 
 func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
@@ -231,9 +235,18 @@ func (p pages) knowledge(ctx context.Context, _ *http.Request) (page, error) {
 	listed := func(name string) bool {
 		return slices.ContainsFunc(items.Items, func(item *knowledgev1.VersionSummary) bool { return item.GetRef().GetItem() == name })
 	}
-	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: knowledgePage{
-		ListItemsResponse: items, Learned: p.learned(ctx), Largest: listed(project.Documents) && listed(project.Help),
-	}}, nil
+	content := knowledgePage{ListItemsResponse: items, Largest: listed(project.Documents) && listed(project.Help)}
+	// All that follows the table's items waits learnWait in all. What is quick to
+	// read comes first, with half of it at most, so that comparing has the rest.
+	wait, cancel := context.WithTimeout(ctx, learnWait)
+	defer cancel()
+	quick, done := context.WithTimeout(wait, learnWait/2)
+	defer done()
+	content.Recurring = p.recurring(quick)
+	count, counted := p.lessonCount(quick)
+	content.Lessons, content.LessonsUnread = count, !counted
+	content.Learned = p.learned(wait)
+	return page{Title: "Knowledge", ReadAt: items.GetReadAt(), Name: "knowledge", Content: content}, nil
 }
 
 type itemPage struct {
