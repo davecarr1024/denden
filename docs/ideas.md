@@ -48,6 +48,9 @@ and two later concept texts, which the history of this directory keeps.
 
 - **Priorities** for projects, requests, and tasks, and ways of giving way: stop
   starting, finish, cancel, or save and resume.
+- **Several projects at once** come after Denden is bootstrapped. Each has a priority that I can change, and one
+  with a low priority still gets on, unless resources are tight. How the plans and my attention are shared
+  exactly is open. Until then, new work does not assume a single project where that costs nothing.
 - **Readable policies:** cheap, balanced, or fast, against deadlines, quality,
   interruptions, and fairness.
 - **Using the graph:** longest remaining path, bottlenecks, finish dates, and needed
@@ -330,9 +333,9 @@ by changing one part and measuring.
 
 ## Projects That Are Not Code
 
-Ideas that stand [lower on the list](standing.md#what-comes-first), after another software project.
-Nothing is built for them now. The kinds of project that come to mind are research and writing, with a manager of
-references as a source; planning meals; personal organization; and making images, which is more
+Ideas that stand [lower on the list](standing.md#what-comes-first). One of them comes
+before another software project, because it is a better test of whether Denden is general. Nothing is built for them now. The kinds of project that come to mind are research and writing, with a manager of
+references as a source; planning meals; personal organization; the configuration of a machine; and making images, which is more
 a step that other projects use than a project of its own.
 
 Planning meals shows that the parts would be the same as for code:
@@ -362,7 +365,17 @@ Planning meals shows that the parts would be the same as for code:
 
 **Before a private project starts,** its data has to stay away from every public repository, in
 requests, results, logs, and backups. There have to be roles that say who and what may read and
-change it.
+change it. A worker then reads only what belongs to the projects that it serves, copies of private
+Knowledge are encrypted, and what a request was given can be deleted.
+
+What else such a project needs:
+
+- **A place for its rules** where there is no repository, and a box that knows which project I mean.
+- **State that changes,** with one owner, a history and a way to undo, apart from Knowledge.
+- **Quick answers beside long work.** A short question must not wait behind an edit of half an hour. A worker
+  for each project may do before there are priorities.
+- **A start at a set time.** The planner's choice, which is named after its hour, is a pattern for that.
+- **A regular report is a page** that the next one replaces, and not a decision that piles up.
 
 ## Open Questions
 

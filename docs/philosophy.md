@@ -24,6 +24,12 @@ can suggest a plan. The scheduler knows what else is waiting, whose turn it
 is and whether the money is there. Stored versions, links and sources let one
 project use what another learned after everyone who worked on it has gone.
 
+Denden is meant as an operating system for knowledge work, and its first application is
+developing Denden. The tasks, the scheduler, the policies and the accounts below that application
+should not need to know what a pull request, a recipe or an incident is. A second application, as unlike
+software as possible, will test that. What both need is drawn out when the second one shows its value, and
+not in advance.
+
 ## Developing Denden With Denden
 
 The first test was finding claims that had gone stale. The next is all the work
@@ -72,6 +78,7 @@ why it changed. The [pages](watching.md) start with a few such signs, and the
   Keep a new abstraction only when it makes the working system smaller.
 - A machine that keeps inventing work, interrupting me, or spending money.
   I choose the direction, the limits and the acts that need my approval.
+- Merely a system for developing Denden.
 - More infrastructure than one person can use and recover. Reliable storage,
   restart, backup and upgrades earn their place through daily use.
 - A project forever preparing to become useful. Each change should leave
