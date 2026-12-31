@@ -1731,6 +1731,10 @@ belongs to an open milestone, is free, costs no money, and needs nothing from th
 of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
 can also fail because several changes broke it on purpose.
 
+The package `internal/planning/findings` also finds for which contracts tasks have become much
+dearer or slower, by comparing the latest requests that ended with those before them. The choice
+does not use it yet.
+
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
 made for an older `main` is started only if it is less than 24 hours old, and one that waited for
