@@ -98,17 +98,32 @@ func TestARequestOnAWideWindowWithAndWithoutScripts(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newSite(t, time.Hour)
-			s.scriptless.Store(test.scriptless)
 			s.submit(nil, "job", tt.Look("rail"))
 			s.claim("ann")
-			tab := browser.Open(t, s.URL+"/world")
+			// With scripts, the map of the world has the box in a panel that opens
+			// over it, and so the box in the header is tried on another page.
+			page := s.URL + "/overview"
+			if test.scriptless {
+				// No script at all: the one that draws the map would also put the box
+				// away, though the one that keeps the page current did not arrive.
+				page = s.front(func(w http.ResponseWriter, r *http.Request) bool {
+					if !strings.HasSuffix(r.URL.Path, ".js") {
+						return false
+					}
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return true
+				}) + "/world"
+			}
+			tab := browser.Open(t, page)
 			tab.Resize(test.width, test.height)
 			tab.Wait(atRest + " && " + fits)
 
 			writeRequest(tab, "1\n2\n3\n4\n5\n6\n7\n8")
 			tab.Wait(inUse + " && " + fits)
-			if covered := browser.Eval[bool](tab, `document.getElementById("request").getBoundingClientRect().bottom > document.querySelector(".map").getBoundingClientRect().top`); covered {
-				t.Error("the box covers the map")
+			if test.scriptless {
+				if covered := browser.Eval[bool](tab, `document.getElementById("request").getBoundingClientRect().bottom > document.querySelector(".map").getBoundingClientRect().top`); covered {
+					t.Error("the box covers the map")
+				}
 			}
 			writeRequest(tab, "")
 			browser.Eval[bool](tab, `(document.activeElement.blur(), true)`)

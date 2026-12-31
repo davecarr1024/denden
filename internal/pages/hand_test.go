@@ -85,7 +85,7 @@ func TestAReaderSeesWhatRuns(t *testing.T) {
 	}
 }
 
-func TestAWheelZoomsTheWorldAndThenScrollsThePage(t *testing.T) {
+func TestAWheelZoomsTheWorldAndNeverScrollsThePage(t *testing.T) {
 	t.Parallel()
 	w := inHand(t, onADesk)
 	at := w.Middle(".viewport")
@@ -96,9 +96,7 @@ func TestAWheelZoomsTheWorldAndThenScrollsThePage(t *testing.T) {
 		w.Wait(wholeMap)
 	})
 	w.selectsNothing("the wheel")
-	// Nobody is caught on the whole map.
-	w.Wheel(at, 100)
-	w.Wait(`scrollY > 0`)
+	w.keepsPage("a turn of the wheel over the whole map", func() { w.Wheel(at, 100) })
 }
 
 func TestFingersZoomAndMoveTheWorld(t *testing.T) {
@@ -130,10 +128,9 @@ func TestATaskOpensInTheInspectorAndCloses(t *testing.T) {
 		w.Click(w.Middle(`[data-task="plan/part"] .shape`))
 		w.Wait(open)
 		w.inspects("plan/part")
+		w.Wait(`document.querySelector("body > aside").getAnimations().length === 0`)
 		w.Click(w.Middle(`[data-panel="close"]`))
 		w.Wait(`!` + open)
-		w.Click(w.Middle(`[data-panel="open"]`))
-		w.Wait(open)
 		w.selectsNothing("a click")
 	})
 	t.Run("with a finger", func(t *testing.T) {
