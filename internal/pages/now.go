@@ -29,6 +29,9 @@ const (
 	nowLines = 7
 	// nowSince is how far back the ended requests go.
 	nowSince = 24 * time.Hour
+	// endedListed is how many ended requests one view lists for all but the time
+	// lost.
+	endedListed = 200
 )
 
 // onceReader reads the open requests, each tree and each history at most once for
@@ -81,7 +84,7 @@ func (o *onceReader) unfinished(ctx context.Context) (*taskv1.ListResponse, erro
 func (o *onceReader) ended(ctx context.Context) (*taskv1.ListResponse, error) {
 	if o.over == nil {
 		o.over = &treeRead{}
-		o.over.listed, o.over.err = o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: lostListed})
+		o.over.listed, o.over.err = o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: endedListed})
 	}
 	return o.over.listed, o.over.err
 }
