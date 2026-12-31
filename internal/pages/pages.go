@@ -303,7 +303,7 @@ func (p pages) overview(ctx context.Context, _ *http.Request) (page, error) {
 	if err == nil {
 		p.count(ctx, &content.Stats)
 		content.Plans, err = p.plans(ctx)
-		content.Pace = p.pace(ctx, content.Unfinished)
+		content.Pace = p.once().pace(ctx, content.Unfinished)
 	}
 	made.Name, made.Content = "overview", content
 	return made, err

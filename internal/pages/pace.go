@@ -1,8 +1,7 @@
 package pages
 
-// What holds work back now is the first section of the overview. It is whole in
-// itself, its reading and words here and its template in pace.html, and takes
-// from the page only the open requests, so that another page can take it over.
+// What holds work back now is a section of the overview and of Bootstrap. It is
+// whole in itself, its reading and words here and its template in pace.html.
 
 import (
 	"context"
@@ -67,9 +66,10 @@ type paceCause struct {
 
 // pace reads the section, or nil while Den is updating, which the line above the
 // page says already.
-func (p pages) pace(ctx context.Context, open []request) *paceSection {
+func (o *onceReader) pace(ctx context.Context, open []request) *paceSection {
 	ctx, cancel := context.WithTimeout(ctx, paceWait)
 	defer cancel()
+	p := o.p
 	if p.Updating != nil {
 		if held, _, err := p.Updating(ctx); err == nil && held {
 			return nil
@@ -86,7 +86,6 @@ func (p pages) pace(ctx context.Context, open []request) *paceSection {
 			return &paceSection{Stopped: true, Since: wholeMinute(since)}
 		}
 	}
-	o := p.once()
 	if len(open) == 0 {
 		return o.lastEnded(ctx)
 	}
@@ -114,6 +113,29 @@ func (p pages) pace(ctx context.Context, open []request) *paceSection {
 		asked = append(asked, one)
 	}
 	return paceOf(pace.Of(asked, now), byID, now)
+}
+
+// paceNow is the section for a page that has not read the open requests.
+func (o *onceReader) paceNow(ctx context.Context) *paceSection {
+	ctx, cancel := context.WithTimeout(ctx, paceWait)
+	defer cancel()
+	listed, err := o.unfinished(ctx)
+	if err != nil {
+		o.p.log.ErrorContext(ctx, "the open requests could not be read", "code", connect.CodeOf(err))
+		return &paceSection{Unread: true}
+	}
+	var open []request
+	for _, root := range listed.Tasks {
+		if task.Final(root.State) {
+			continue
+		}
+		r, ok := o.request(ctx, root, listed.ReadAt.AsTime())
+		if !ok {
+			return &paceSection{Unread: true}
+		}
+		open = append(open, r)
+	}
+	return o.pace(ctx, open)
 }
 
 // paceOf puts what holds the requests back into words.
@@ -162,7 +184,7 @@ func (o *onceReader) lastEnded(ctx context.Context) *paceSection {
 		return &paceSection{Unread: true}
 	}
 	made := &paceSection{Idle: true}
-	for _, root := range listed.Tasks {
+	for _, root := range listed.Tasks[:min(1, len(listed.Tasks))] {
 		changes, err := o.history(ctx, root.Id)
 		if err != nil {
 			return &paceSection{Unread: true}

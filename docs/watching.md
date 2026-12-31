@@ -303,8 +303,8 @@ What keeps the pages safe is [in the design](design.md#watching).
 <a name="what-holds-work-back"></a>
 ## What Holds Work Back
 
-The first section of the overview says in one sentence what holds work back now, and since
-when. It says the first of these that is true:
+The first section of the overview, which *Bootstrap* has below its plans, says in one sentence
+what holds work back now, and since when. It says the first of these that is true:
 
 1. Denden is stopped, since when, with a link to `/stop`.
 2. No request is open. It says when the last one ended, with a link to it on the map.

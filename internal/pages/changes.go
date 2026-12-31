@@ -95,6 +95,7 @@ type changeTable struct {
 type bootstrapPage struct {
 	changeTable
 	Plans      []show.PlanRow
+	Pace       *paceSection
 	Help       helpBoard
 	Principles principlesPart
 	Now        nowPart
@@ -145,6 +146,7 @@ func (p pages) bootstrap(ctx context.Context, _ *http.Request) (page, error) {
 	content.Help = p.helped(ctx, listed.ReadAt.AsTime())
 	// After the rows, so that it reads only what they have not.
 	content.Now = read.now(ctx, listed, content.Rows)
+	content.Pace = read.paceNow(ctx)
 	// Those read from the project documents share one wait for them.
 	documents, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()

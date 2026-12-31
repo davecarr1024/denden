@@ -175,9 +175,10 @@ func TestOnlySevenOpenRequestsHaveALine(t *testing.T) {
 	f.proposing(t, "ask", "Asks", asksYou())
 	part := nowSection(t, f)
 	inOrder(t, part, ">Asks</a>", ">Runs</a>", ">Wait 0</a>", ">Wait 4</a>", "Open requests with no line here: 2 more.")
+	// What holds work back is read from all of them.
 	trees := slices.DeleteFunc(slices.Clone(*f.calls), func(c string) bool { return !strings.HasPrefix(c, "tree ") })
-	if strings.Count(part, "<li>") != 7 || len(trees) != 7 || strings.Contains(part, "Nothing runs") {
-		t.Errorf("want 7 lines and as many trees, not %q:\n%s", trees, part)
+	if strings.Count(part, "<li>") != 7 || len(trees) != 9 || strings.Contains(part, "Nothing runs") {
+		t.Errorf("want 7 lines, and the tree of each open request once, not %q:\n%s", trees, part)
 	}
 	for _, broken := range []string{"waiting", "running"} {
 		f.broken = map[string]bool{broken: true}

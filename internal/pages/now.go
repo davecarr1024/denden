@@ -31,12 +31,13 @@ const (
 	nowSince = 24 * time.Hour
 )
 
-// onceReader reads each tree and each history at most once for one view of a
-// page, also one that cannot be read.
+// onceReader reads the open requests, each tree and each history at most once for
+// one view of a page, also one that cannot be read.
 type onceReader struct {
 	p         pages
 	trees     map[string]treeRead
 	histories map[string]historyRead
+	open      *treeRead
 }
 
 type treeRead struct {
@@ -64,6 +65,15 @@ func (o *onceReader) tree(ctx context.Context, root string) (*taskv1.ListRespons
 		o.trees[root] = read
 	}
 	return read.listed, read.err
+}
+
+// unfinished lists the open requests.
+func (o *onceReader) unfinished(ctx context.Context) (*taskv1.ListResponse, error) {
+	if o.open == nil {
+		o.open = &treeRead{}
+		o.open.listed, o.open.err = o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
+	}
+	return o.open.listed, o.open.err
 }
 
 func (o *onceReader) history(ctx context.Context, root string) ([]*taskv1.Transition, error) {
@@ -159,7 +169,7 @@ func lineOf(root *taskv1.Task) nowLine {
 
 // openNow reads the trees of only those open requests that have a line.
 func (o *onceReader) openNow(ctx context.Context, part *nowPart) {
-	listed, err := o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_UNFINISHED})
+	listed, err := o.unfinished(ctx)
 	if err != nil {
 		part.Unread = true
 		return
