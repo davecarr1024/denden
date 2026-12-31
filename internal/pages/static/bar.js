@@ -1,11 +1,14 @@
 // What the style sheet and the browser's panels cannot do for the bar of a narrow
 // or low window: going back closes a panel, the box is ready to write in, and the
-// bar leaves while the page scrolls down. A block, so that its names are its own.
+// bar leaves while the page scrolls down. Also the control in the corner, which
+// says whether Denden works. A block, so that its names are its own.
 "use strict";
 {
   const narrow = matchMedia("(max-width: 49.99rem), (max-height: 30rem)");
   const bar = document.querySelector("header");
-  const open = () => bar.querySelector("[popover]:popover-open");
+  const den = document.getElementById("den");
+  const stopPanel = document.getElementById("den-stop"); // Only where the page may ask.
+  const open = () => document.querySelector("header [popover]:popover-open, #den-stop:popover-open");
   const close = () => open()?.hidePopover();
   // The map has panels of its own, and the bar at every size.
   const sheet = () => document.querySelector(".mapped body > aside:not(.closed), .mapped .key[open]");
@@ -82,7 +85,7 @@
   // browser may close the panel before the click of a tap, so the first touch notes
   // that one was open.
   let beside = false;
-  const outside = (target) => !!open() && !bar.contains(target);
+  const outside = (target) => !!open() && !bar.contains(target) && !open().contains(target);
   document.addEventListener("pointerdown", (event) => beside = outside(event.target), true);
   document.addEventListener("pointercancel", () => beside = false, true); // It scrolled.
   document.addEventListener("click", (event) => {
@@ -95,8 +98,9 @@
   }, true);
   document.addEventListener("click", (event) => {
     const panel = open();
-    // Only of the header and the inspector: the links of the page are left to the browser.
-    const link = (bar.contains(event.target) || event.target.closest("body > aside")) && event.target.closest("a[href]");
+    // Only of the header, the inspector and the panel of the corner: the links of the
+    // page are left to the browser.
+    const link = (bar.contains(event.target) || event.target.closest("body > aside, #den-stop")) && event.target.closest("a[href]");
     // A link takes the place of the entry of a panel, so that going back from where
     // it leads comes to this page once.
     if (link && marked() && !event.defaultPrevented && event.button === 0 &&
@@ -110,11 +114,12 @@
     if (panel && !panel.contains(event.target) && !event.target.closest("[popovertarget]")) close();
   });
   document.addEventListener("submit", (event) => {
-    if (event.target.id !== "request") return;
+    if (event.target.id !== "request" && !stopPanel?.contains(event.target)) return;
     going = true;
     close();
   });
-  narrow.addEventListener("change", () => narrow.matches || mapped() || close()); // A wide window has no panels.
+  // A wide window has no panels of the header.
+  narrow.addEventListener("change", () => narrow.matches || mapped() || bar.querySelector("[popover]:popover-open")?.hidePopover());
 
   let last = scrollY;
   addEventListener("scroll", () => {
@@ -125,4 +130,51 @@
   }, { passive: true });
   bar.addEventListener("focusin", () => away(false));
   document.addEventListener("needs", () => away(false));
+
+  // The control in the corner. Only an answer of "true" or "false" says how Denden
+  // is, and none does while the facts of the page are old. The panel is left as it is.
+  if (stopPanel) {
+    const link = den.querySelector("a.den-control");
+    const button = den.querySelector("button.den-control");
+    let stopped; // What the server last said, if that is known.
+    let request, timer;
+    const show = () => {
+      const state = document.body.classList.contains("old") || stopped === undefined ? "unknown" : stopped ? "stopped" : "working";
+      if (den.dataset.state === state) return;
+      const held = document.activeElement === link || document.activeElement === button;
+      den.dataset.state = state;
+      link.firstElementChild.textContent = state === "stopped" ? "■" : "?";
+      link.querySelector(".den-word").textContent = state === "stopped" ? "Stopped" : "Not known";
+      link.hidden = state === "working";
+      button.hidden = state !== "working";
+      if (held) (link.hidden ? button : link).focus({ preventScroll: true });
+    };
+    // Not with fetch, which on these pages stands for reading the page itself.
+    const read = () => {
+      clearTimeout(timer);
+      if (request) {
+        request.onloadend = null;
+        request.abort();
+      }
+      if (document.hidden) return;
+      request = new XMLHttpRequest();
+      request.open("GET", "/stop/state");
+      request.timeout = 5000;
+      request.onloadend = (event) => {
+        const said = event.target.status === 200 ? event.target.responseText : "";
+        stopped = said === "true" ? true : said === "false" ? false : undefined;
+        show();
+        timer = setTimeout(read, 10000);
+      };
+      request.send();
+    };
+    new MutationObserver(show).observe(document.body, { attributeFilter: ["class"] });
+    // What was said before the page was hidden says nothing now.
+    document.addEventListener("visibilitychange", () => {
+      stopped = undefined;
+      show();
+      read();
+    });
+    read();
+  }
 }
