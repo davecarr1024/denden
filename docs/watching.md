@@ -288,6 +288,13 @@ name a task, as in `/world?id=…`.
     title, then its state and what came of it, then the other facts in small print, each after
     its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
     list is a table.
+- **Who works on what.** *Execution* begins with a line for each worker that runs something:
+  the step, the request, and for how long. A tap opens the attempt, with links to its task and
+  to World. It counts the other workers it saw, and says how the attempts of the last 24 hours
+  ended, or of less if the reading does not reach back a day. A handed-off attempt counts as a
+  result, and a broken one as tried again unless its task ended with it. A worker whose latest
+  three attempts all failed is named. A reader sees no names, so workers are neither counted
+  nor named. Folded below are *Every worker* and *Every attempt*.
 - **A table for each part.** *Tasks* has the state and reason of each task. *Execution*
   has every attempt at them, and what each worker does now, worked out from those attempts
   because Denden keeps no list of workers. *Knowledge* has the latest version of each item,
