@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 31 December 2026, 14:00 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 31 December 2026, 15:00 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -27,12 +27,14 @@ on each day with work. A decision of mine counts as kept only once it is in this
   `rule` in `.denden/project.json`, goes out with a review and with `-rounds 5`. Claude then
   [stands in](design.md#reviews), and the change can land without a session. On the first two real changes
   (#385, #389) that review cost more than one answer may. Since #390 a large change is shown to it
-  with fewer rule files. A real one has still to prove that.
+  with fewer rule files. The first to land that way was #399, 13 minutes after it was asked for.
 - **Where a session has to land anyway,** a request can say `-no-review`. Then nobody in Denden reviews it,
   and one Claude that did not write it reads the last version before a session lands it. That is its one review. Not for security, money, landing,
   contracts or upgrades, and such a change does not count for the trial. Whoever sends one says so on its
   pull request. It lands only once the reading of exactly its last version is recorded there. This ends on
   5 January.
+- **Asked again,** a request has a line `Again: ask-` with the number of the failed one. Without it the failed
+  one counts as trouble for a day.
 - **Name every test file of the page** that a request may have to change, with `-may-change`.
   Otherwise the writer refuses, and rightly. A cap below about 8 dollars cannot pay for its own
   reviews. 15 is the most.
@@ -50,7 +52,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
   exactly that commit (until 5 January one independent Claude instead, if everything in it is ordinary), and runs `scripts/submit.sh`. What Denden wrote is only read there, and never
   built or run. If one of several fails GitHub's check, it is left out and the rest land.
 - **Den takes over `main` by itself,** at most every 30 minutes, until [updates leave no gap](roadmap.md#den-stays-reachable). Then every change is released by itself. A release that raises the version
-  of a contract needs Den without open work, or Den refuses it and goes on with the old version.
+  of a contract waits until no task of its older version is open, unless [the new one only adds something](design.md#versions-that-only-add). Other requests do not hold it back.
   The same commit is tried again after an hour, a new one after half an hour.
 - **My requests go before a release,** and are never cancelled for one. What is stuck is repaired
   in Denden, and not finished by hand.
@@ -68,7 +70,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
-| 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to [a private repository](hosting.md#keep-knowledge-off-the-machine), set up on December 31. Restoring from that repository itself is not tried yet | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
+| 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to [a private repository](hosting.md#keep-knowledge-off-the-machine), set up on December 31. Restoring from that repository itself is not tried yet | A version of a contract that [only adds something](design.md#versions-that-only-add) no longer needs an empty Den (#386). The next such version has to show it | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), three changes a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
@@ -88,7 +90,12 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    that counts, and six touched guarded files. On the night to 31 December none did:
    from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
    and need a reading from outside until 5 January. The other two, #346 and #347, had also stopped at one test each,
-   which a session repaired. So first more of what reviews say should be fixed is
+   which a session repaired. On 31 December, with Codex at its stop, #399 and #405
+   landed by themselves after a review by Claude. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to then,
+   7 touched only files that a rule may land, and were short enough. 22 touched the scripts and styles of the pages, 14 the design, and
+   20 were longer than the 400 lines that a rule may land. A script acts with my
+   rights in my browser, so it waits for the trial of a model's judgment and not for a looser rule. Until then
+   a request is cut so that its part without scripts goes alone, where that costs nothing. So first more of what reviews say should be fixed is
    repaired before a judge reads it. Before it came the end of a paid task that
    its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready).
    Codex had 8 percent of its week left on 30 December, until 5 January, and reviews use most of it. So each
@@ -133,7 +140,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | --- | --- | --- |
 | Choosing the next work, row 6, which runs since 01:42 UTC on 31 December, with three changes a day | A session watches it | One of its pieces has landed without a session |
 | Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
-| Repairs that Denden starts itself, among them a writer that touches the test harness or a file that its request does not name; and a check after each release that a change really works. What to look at on Den, what should be seen and how long to wait is fixed when the change is worded, or that it can't be checked. So this waits until the planner, #283, has finished a few changes | A session, first piece in #280 | They run |
+| Repairs of what a request may not change, such as the test harness, and a check after each release that a change really works. What to look at on Den, what should be seen and how long to wait is fixed when the change is worded, or that it can't be checked. Since #376 Denden may pick a repair itself where a test failed GitHub's check, or a task failed in the same way, in three of its latest 25 public requests. That has not been tried with a real model | A session, first piece in #280 | They run |
 | Looking at pictures of pages | A session | Codex has room again |
 | One owner for each table, row 7, with #155 | A session | It is on `main` |
 | The trial, #228 and #233 | A session | The trial has ended and I was told |
@@ -148,7 +155,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Where | What it is |
 | --- | --- |
 | #228, draft | The switch that lets a judge's yes land pages and documents. Not before the trial has ended, I was told, and Den is without open work |
-| #280, draft | Denden asks for a repair by itself when finished patches keep getting lost. Waits for the planner's first results |
+| #280, draft | Denden asks for a repair by itself when finished patches keep getting lost. #376 covers a part of it |
 | #290 | Replaced by #309. Can be closed |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
@@ -294,11 +301,12 @@ if it changes neither `scripts/` nor a guarded folder:
 ## Sketch Of The Planner
 
 The [first slice](design.md#choosing-what-comes-next) picks one piece of the plan, words it and
-starts it. Its setting allows one change a day, for at most 16 dollars of what the plans
-allow. On 31 December [I left the number](decisions.md) to who develops Denden, and it becomes three. After about
-ten good ones, the plans may set the pace instead. What follows, in this order. The first comes once the first slice has done real work on Den:
+starts it. Its setting allows three changes a day, each for at most 16 dollars of what the plans
+allow. [The number is left](decisions.md) to who develops Denden. After about
+ten good ones, the plans may set the pace instead. What follows, in this order:
 
-1. **Denden learns from its own record.** A program finds what failed or was tried twice, what it
+1. **Denden learns from its own record.** Begun with #376: a program finds what failed in three requests, and
+   Denden may pick its repair. After two repairs that did not help it asks me once (#378). Missing are what work
    cost, what waited, and what needed a session. Each finding is a candidate for the same desk. What
    the plan covers goes ahead, and a new feature becomes a [proposal](design.md#proposals) that I
    answer, at most one a day and none while one waits. The usual rules hold, also in the
@@ -309,7 +317,7 @@ ten good ones, the plans may set the pace instead. What follows, in this order. 
 4. **Findings** of reviews, upkeep, alerts and measurements go to the same desk.
 
 Known limits of the first slice: only the number for a day holds it back when several changes in a
-row fail, a change that waits for my answer keeps the next one from
+row fail, a change of its own that waits for my answer keeps its next one from
 starting, and it starts work only while Den runs exactly what is on `main`. That has to change once
 a release no longer happens for [every change](roadmap.md#den-stays-reachable).
 
