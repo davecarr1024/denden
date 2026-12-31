@@ -146,9 +146,23 @@ name a task, as in `/world?id=…`.
   are read, so if the last of those ten that has a time of its finish finished within 60
   seconds, or none has one, the map says that it may be incomplete. A history that cannot be
   read leaves the rest of the map, which says that it may be incomplete.
-  A knowledge version has a shape too, once in each request, if it is among the first 20 that
-  the request's shown tasks name, in the order in which those tasks were submitted.
+  A knowledge version has a shape too, once in each request, if it is among the first 20
+  shapes of versions and of things outside Denden that the request's shown tasks name, in the
+  order in which those tasks were submitted.
   The request's name says how many others are left out. Those have no shape and no lines.
+
+  **Things outside Denden** come from what the request's tasks recorded, and nothing else: the
+  text that it began with, which says whether it came from the box, from a comment on GitHub, or
+  that this is not known, as the request's name tells; each run of GitHub's check; the pull
+  request; and the commit on `main`. A commit that was only published gets no shape. Each thing
+  has one shape in a request, a pointed tag with a sign and a short name. The first task whose
+  value names it made it, and a task whose complete input names it was given it. At the whole map
+  a thing takes no room: its task has a small mark that counts them. The shapes and their lines,
+  solid to the task that made it and dashed to one that was given it, come in when somebody looks
+  closer at the request. A click or tap opens the inspector with what it is, its state or verdict,
+  its title or the beginning of its text, the tasks, and a link that opens in a new tab if an
+  `https://` address is recorded. A commit on `main` records no address, so it has no link.
+  A reader sees no text and no link where the address is kept back.
   While the page is open, an earlier task may come to name a new version, which then takes the
   place of another.
   Lines that were recorded before appear with it without a pulse.
