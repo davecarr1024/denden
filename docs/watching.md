@@ -459,8 +459,9 @@ over, so it can be that much behind, also in the questions that wait. Nothing is
 who may only read, or shown to them from what was kept.
 
 **How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
-as *A change took 1 h 5 min from its request to main, the middle of 14. 50 min of it until its
-request ended, 15 min until it was on main.* The middle is the median.
+as *A change took 1 h 5 min from its request to main, the middle of 14. The middle until a
+request ended is 50 min, and from then until main 15 min. Middles need not add up.* The middle is
+the median.
 
 - **Which changes.** Requests for a change that the [record of who helped](#who-helped) names
   for a landing in the last 24 hours. The record holds only this project. A request whose name

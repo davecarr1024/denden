@@ -317,7 +317,7 @@ func (o *onceReader) changeTime(ctx context.Context, listed []*taskv1.Task, over
 	if len(asked) < len(whole) {
 		return said + " How that divides is not said, as not every end of a request is read."
 	}
-	return said + fmt.Sprintf(" %s of it until its request ended, %s until it was on main.", waited(middleOf(asked)), waited(middleOf(waiting)))
+	return said + fmt.Sprintf(" The middle until a request ended is %s, and from then until main %s. Middles need not add up.", waited(middleOf(asked)), waited(middleOf(waiting)))
 }
 
 // endedDay returns the ended requests that changed since from, as far as they
