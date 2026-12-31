@@ -150,9 +150,9 @@ func TestTheCornerSaysHowDendenIs(t *testing.T) {
 	d := &stopStandIn{}
 	tab := browser.Open(t, d.before(s)+"/overview")
 	tab.Wait(cornerSays("Working"))
-	// Only the tab is found as the link to the page Stop. What follows that waits
-	// until all that it finds can be seen.
-	tab.Wait(`[...document.querySelectorAll('a[href="/stop"]')].map((a) => !!a.closest("nav")).join() === "true"`)
+	// The control is not found as a link to the page Stop. What follows such a link
+	// waits until all that it finds can be seen.
+	tab.Wait(`!document.querySelector('a[href="/stop"]')`)
 	browser.Eval[any](tab, `(() => { `+catchRead+` window.loaded = true;
 		document.dispatchEvent(new Event("visibilitychange")) })()`)
 	tab.Wait(`!!window.next && ` + cornerSays("Working"))
