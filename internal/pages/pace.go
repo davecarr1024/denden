@@ -33,6 +33,7 @@ var causeWords = map[pace.Cause]string{
 	pace.Check:    "GitHub's check",
 	pace.Landing:  "the landing",
 	pace.Outside:  "something outside",
+	pace.Unasked:  "nothing was asked",
 }
 
 // paceSection is what the section shows: the first of these that is set, else
@@ -51,6 +52,9 @@ type paceSection struct {
 
 	Causes []paceCause
 	Quiet  string
+
+	// Lost is what cost time over the last day, which only Bootstrap says.
+	Lost *lostPart
 }
 
 type paceLink struct{ ID, Name string }
@@ -103,6 +107,7 @@ func (o *onceReader) pace(ctx context.Context, open []request) *paceSection {
 		for _, n := range r.All {
 			one.Tasks = append(one.Tasks, n.Task)
 		}
+		one.Tasks = pace.WithoutLooks(one.Tasks, now)
 		if !pace.Runs(one.Tasks, now) {
 			changes, err := o.history(ctx, r.ID)
 			if err != nil {
