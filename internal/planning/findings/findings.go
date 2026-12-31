@@ -65,7 +65,10 @@ type side struct {
 // Find says of which contracts the tasks have become much dearer or slower. The requests
 // come with the latest first. The findings come with the most frequent first and then by
 // their words. Their ID stays empty: the caller sets it, from what they say is worse.
-func Find(requests []Request) []*planningv1.Finding {
+//
+// Counts reports whether a request says how things are now for a finding with these words.
+// One that began before a repair does not, so it is only among those compared with.
+func Find(requests []Request, counts func(what, request string) bool) []*planningv1.Finding {
 	// Each contract has the requests that have it, with only its tasks.
 	having := map[string][]Request{}
 	for _, request := range requests {
@@ -79,10 +82,18 @@ func Find(requests []Request) []*planningv1.Finding {
 	}
 	var all []*planningv1.Finding
 	for contract, with := range having {
-		latest := min(len(with), latestRequests)
 		for _, m := range measures {
-			if f := m.compare(m.side(with[:latest]), m.side(with[latest:])); f != nil {
-				f.What = shortName(contract) + " " + m.worse
+			what := shortName(contract) + " " + m.worse
+			var latest, before []Request
+			for _, request := range with {
+				if len(latest) < latestRequests && counts(what, request.ID) {
+					latest = append(latest, request)
+				} else {
+					before = append(before, request)
+				}
+			}
+			if f := m.compare(m.side(latest), m.side(before)); f != nil {
+				f.What = what
 				all = append(all, f)
 			}
 		}

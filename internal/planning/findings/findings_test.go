@@ -90,6 +90,8 @@ func TestFind(t *testing.T) {
 	tests := []struct {
 		name     string
 		requests []findings.Request
+		// repaired are the first requests that began with a repair of what is dearer.
+		repaired int
 		want     []found
 	}{
 		{name: "nothing ended"},
@@ -182,6 +184,30 @@ func TestFind(t *testing.T) {
 				"Median cost of the latest 8 requests: $1.00. Of the 5 before them: $0.50."}},
 		},
 		{
+			name:     "too few began with the repair",
+			requests: numbered(some(3, dear), some(5, dear), some(9, cheap)),
+			repaired: 3,
+		},
+		{
+			name:     "a repair that helped",
+			requests: numbered(some(5, cheap), some(3, dear), some(9, cheap)),
+			repaired: 5,
+		},
+		{
+			name:     "a repair that did not help",
+			requests: numbered(some(5, dear), some(3, dear), some(9, cheap)),
+			repaired: 5,
+			want: []found{{dearer, "r0 r1 r2 r3 r4",
+				"Median cost of the latest 5 requests: $1.00. Of the 12 before them: $0.50."}},
+		},
+		{
+			name:     "a repair of something else",
+			requests: numbered(some(8, slow), some(5, quick)),
+			repaired: 1,
+			want: []found{{slower, all,
+				"Median time of the latest 8 requests: 10m0s. Of the 5 before them: 5m0s."}},
+		},
+		{
 			name:     "postponed attempts count in the time",
 			requests: numbered(some(8, task(defects, postponed, later)), some(5, quick)),
 			want: []found{{slower, all,
@@ -219,10 +245,14 @@ func TestFind(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
+			counts := func(what, request string) bool {
+				return test.repaired == 0 || what != dearer ||
+					slices.ContainsFunc(test.requests[:test.repaired], func(r findings.Request) bool { return r.ID == request })
+			}
 			// Maps are read in another order each time.
 			for range 20 {
 				var got []found
-				for _, f := range findings.Find(test.requests) {
+				for _, f := range findings.Find(test.requests, counts) {
 					if f.Id != "" {
 						t.Fatalf("the ID is for the caller to set, not %q", f.Id)
 					}

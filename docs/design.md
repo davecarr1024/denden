@@ -1756,7 +1756,8 @@ built from, and a program that was built from no commit starts nothing:
    requests share the reason, and it is not so on purpose, such as a wait for an approval. The
    choice is shown the five findings of all kinds that have the most requests, with what was
    said last. Once a repair is on `main`, only requests that began with it count, and a finding
-   needs three of them.
+   needs three of them. For the second kind they alone are the latest requests, so 5 of them need
+   a known number.
 
    A test that failed GitHub's check on a commit that then passed it, within one request, fails
    by chance. Once is enough for that, and such findings come first. The program looks for them in

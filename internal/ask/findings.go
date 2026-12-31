@@ -112,22 +112,28 @@ func (d Desk) findings(ctx context.Context, main string, requests []*taskv1.Task
 		}
 		add(f, c.request)
 	}
-	// These name each request by its ID, and count the ones from before a repair too.
-	for _, f := range append(findings.Find(studied), findings.LeftToOthers(requests)...) {
+	var unknown error
+	counts := func(what, request string) bool {
+		before, err := d.without(ctx, repaired[findingID(what)], bases[request])
+		unknown = errors.Join(unknown, err)
+		return !before
+	}
+	// These name each request by its ID. What was left to others counts the ones from before
+	// a repair too.
+	for _, f := range append(findings.Find(studied, counts), findings.LeftToOthers(requests)...) {
 		f.Id = findingID(f.What)
 		var names []string
 		for _, request := range f.Requests {
-			before, err := d.without(ctx, repaired[f.Id], bases[request])
-			if err != nil {
-				return nil, nil, err
-			}
-			if name := shownName(request); !before && !slices.Contains(names, name) {
+			if name := shownName(request); counts(f.What, request) && !slices.Contains(names, name) {
 				names = append(names, name)
 			}
 		}
 		if f.Requests = names; len(names) >= often {
 			all[f.Id] = f
 		}
+	}
+	if unknown != nil {
+		return nil, nil, unknown
 	}
 	rank := func(f *planningv1.Finding) int {
 		if certain[f.Id] {
