@@ -72,7 +72,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to [a private repository](hosting.md#keep-knowledge-off-the-machine), set up on December 31. Restoring from that repository itself is not tried yet | A version of a contract that [only adds something](design.md#versions-that-only-add) no longer needs an empty Den (#386). The first, with #414, went out on 31 December while five requests went on, and all ended well. The old version still finished its own tasks then, so a new one that finishes an older task has not been seen yet | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), three changes a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
-| 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
+| 7. One owner for each kind of state | A test that each table has one owner, a drill without Knowledge, and a test that the core uses no application (#447) | Two [rules on trial](design.md#rules-on-trial) in reviews: what passes by itself does not end work, and nothing says more than is known. After about ten changes I decide whether each one blocks. #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
 
@@ -91,19 +91,19 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
    and need a reading from outside until 5 January. The other two, #346 and #347, had also stopped at one test each,
    which a session repaired. On 31 December, with Codex at its stop, #399, #405 and the
-   commit `dc1a87d` landed by themselves after a review by Claude. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to then,
+   commit `dc1a87d` landed by themselves after a review by Claude. In the evening came #426, with my signed yes, and #445. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to then,
    7 touched only files that a rule may land, and were short enough. 22 touched the scripts and styles of the pages, 14 the design, and
    20 were longer than the 400 lines that a rule may land. A script acts with my
    rights in my browser, so it waits for the trial of a model's judgment and not for a looser rule. Until then
    a request is cut so that its part without scripts goes alone, where that costs nothing. So first more of what reviews say should be fixed is
    repaired before a judge reads it. Before it came the end of a paid task that
-   its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready).
+   its cap cannot pay for (#259). A request to close its gaps is under way.
    Codex had 8 percent of its week left on 30 December, until 5 January, and reviews use most of it. So each
    request is weighed by the readings of Codex that it needs. First comes what makes a review cost less: Claude
    does the search for simplifications, and questions begin alike for the cache. For Claude the opposite helped more:
    its program wrote every review to a cache that nobody read, at twice the price, which made some fail at their limit.
-   A request to stop that is under way. Then the view that is under way,
-   what is happening now, and the map that fills the window, which are on `main`. The further round of repairs waits, because it needs more readings. A change whose check
+   Since #439 it writes none for a question, which should halve the price. That is calculated and not measured yet. Then the view that is under way,
+   what is happening now, and the map that fills the window, which are on `main`. A finding that should be fixed also gets a round after the second review (#445). A change whose check
    fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Since #335 it repairs such a change first, because
    12 of 13 that were only brought up on 30 December failed again. Then the [trial](#the-trial-of-a-models-judgment)
    ends, and then #228. A conflict with `main` kept #417 from landing
@@ -151,7 +151,8 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. They are on `main` with #293, and a second Claude writer with #304 | A session | Both have done real work on Den |
 | How fast the plans are used, how fast development moves, and what holds it up, in a small first version | A session | It is on `main` |
 | Every change of the world's page | Sent by a session, one after the other | The world's [direction](world.md) is built, or I end it |
-| The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed. The first changes what guards a review, so it waits for Codex's next week, from 6 January |
+| Questions of reviews that begin alike, the one ready request | A session | It has landed. It changes what guards a review, so it waits for Codex's next week, from 6 January |
+| The gaps left by the end of a used-up cap (`ask-8262089741`) | A session | They have landed, which needs my yes |
 
 ### Pull Requests And Branches That Are Not On Main
 
@@ -216,40 +217,6 @@ Today question in internal/review/review.go begins with the task of that one sea
 - What is asked, what is shown, the answers, the contracts and what is stored stay the same. The implementations of the questions get a new version.
 
 Prefer the smallest change. Test that two kinds of question for one change, and one kind for two changes, begin with the same text up to the end of the shared rule files. Say it in one or two sentences under "Reviews" in docs/design.md. No contract changes. internal/testkit is closed to you, also for a new file. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>One more round of repairs</summary>
-
-```text
-/denden change -cap 12 -may-change internal/develop/develop_test.go -may-change internal/develop/owner_test.go -may-change internal/develop/behind_test.go -may-change internal/develop/guarded_test.go -may-change internal/develop/judge_integration_test.go -may-change internal/develop/fallback_integration_test.go -may-change internal/develop/owner_open_question_integration_test.go -may-change docs/developing.md
-Let more of what the reviews say should be fixed be repaired before a change is judged or opened, so that fewer changes wait for a person.
-
-Today, in internal/develop/develop.go, worthARound starts a round for findings ranked "should fix" only after the first review. What the review of that repair finds stays unrepaired if nothing blocks. Then the model that judges the change reads those findings and says no, and a session repairs them by hand. On 30 December it said no to two good changes for that reason.
-
-- Allow one more such round: also after the second review, if something ranked "should fix" is left in a file of the change, and a round is left. The end stays certain, and a blocking finding is treated as now.
-- Without a contract change, the count can be taken from the rounds: the first review as today, or else only if finished rounds and updates together are at most 1 and no owner's approval is in the input. It may skip some second reviews, and never allows a round after a third.
-- A head that passed is never lost by it. If the further round fails, cannot be paid or repairs nothing, the head before it goes on to the judge and to its pull request, as after the first. A paid task that the cap cannot pay for ends by itself after a while, as docs/design.md says under Money. If a round repairs nothing, the head before it still gets its judgment, which it loses today because the unchanged head is not assessed again. That is outside the paths with a question to the owner. The fixer that changed nothing did not write the change.
-- What is reviewed, judged and required for landing stays the same. No contract changes, and no limit gets looser.
-
-Prefer the smallest change. Test it with the fake models that are there: a second review that finds something, a third that does too, a further round that fails, one that repairs nothing, and a cap that is used up. internal/testkit is closed to you, also for a new file. Its scheduler does not end a paid task that the rest of a cap cannot pay for, so for that case let the round's paid task fail in the test, as the present tests do, and change nothing for it. Correct docs/developing.md. Do not change docs/design.md, docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
-<details><summary>A paid task that its cap cannot pay for never waits for good</summary>
-
-```text
-/denden change -cap 12 -may-change internal/task/apply.go -may-change internal/task/tree.go -may-change internal/task/attempt_test.go -may-change internal/task/monthly_test.go -may-change internal/scheduler/service.go -may-change internal/scheduler/store.go -may-change internal/scheduler/stop.go -may-change internal/scheduler/service_integration_test.go -may-change internal/scheduler/monthly_integration_test.go -may-change docs/design.md
-Close the gaps through which a paid task that the rest of its cap cannot pay for still waits for good, or ends too early. #259 brought the end after 15 minutes; its review found these, all in internal/task and internal/scheduler.
-
-- A claim that succeeds returns before the scheduler looks at the tasks that were refused for their price. So with a steady supply of other work an overdue one never ends. Look at them in that case too. A failure to end one does not take the successful claim away.
-- A hold by the month's budget that is over still keeps a task waiting, because the stored one is only left out of what readers see. Decide in GiveUp from what the month has left now, as withinMonth does, or clear the stored one when it is over. If the month cannot be read, the task waits.
-- A Stop can commit between the refusal of a price and the end of the task, which are two transactions. A task is never ended while Denden is stopped, and the 15 minutes begin again with the start: read both under the lock under which Stop is written.
-- With nothing left of the cap, the end needs no look at the history of stops, and a failure to read that does not prevent it.
-
-No cap, limit or budget gets looser, no attempt is paid for that would not be today, and nothing ends that could still be paid for. No contract, message or migration changes. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test each of the four with the real scheduler where it takes two transactions. Correct "Money" in docs/design.md if it says otherwise. Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
 ```
 
 </details>
