@@ -39,6 +39,8 @@ func TestTheWorldDrawsOnlySoMuchKnowledgeInEachRequest(t *testing.T) {
 	s.takeUnder("bob", report)
 	s.takeUnder("cat", report)
 	w := watch(t, s.URL+"/world")
+	// What has ended is drawn only where there is room left for it.
+	w.Resize(1440, 2600)
 
 	// Each request has its own limit, and no line leads to what is not drawn.
 	for root, leftOut := range map[string]string{
