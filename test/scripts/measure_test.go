@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A stand-in for Docker with a container of Den, one of the collecting, one without a
@@ -71,8 +72,22 @@ container_oom_events_total{project="den",container="writer",copy="1"} 2
 container_spec_memory_limit_bytes{project="den",container="writer",copy="1"} 1572864000
 container_spec_memory_limit_bytes{project="den-measure",container="prometheus",copy="1"} 0
 `
+	write("times", "build 24s\nbackup 61s\nrestore 48s\nhalf a li")
+	write("backups/20261231T023800Z-e12a7e3999e4/dump", "")
+	write("backups/20261230T060000Z-e12a7e3999e4/dump", "")
+	write("backups/partial.x/dump", "")
+	ended := time.Date(2026, 12, 31, 2, 42, 0, 0, time.UTC)
+	if err := os.Chtimes(filepath.Join(dir, "times"), ended, ended); err != nil {
+		t.Fatal(err)
+	}
 	up()
 	expect("readings/containers.prom", noted)
+	expect("readings/releases.prom", `den_release_part_seconds{part="build"} 24
+den_release_part_seconds{part="backup"} 61
+den_release_part_seconds{part="restore"} 48
+den_release_timestamp_seconds 1798684920
+den_backup_timestamp_seconds 1798684680
+`)
 
 	// Docker that does not answer leaves the last readings, whose age shows, and stops nothing.
 	write("away", "")
