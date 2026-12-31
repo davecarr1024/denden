@@ -875,6 +875,7 @@ func TestATaskThatMayStillBeDoneOutlivesItsWait(t *testing.T) {
 		"a cheaper worker takes it": func(s *tt.Scheduler) { s.ClaimCosting("job", 40) },
 		"the month's budget holds it": func(s *tt.Scheduler) {
 			s.Rewrite("job", func(stored *taskv1.Task) { stored.MonthlyHeldMicrodollars = 30 })
+			s.MonthlyBudget(89) // The attempt spent 60 of it, so 29 are left.
 		},
 		"an older server refused it": func(s *tt.Scheduler) {
 			s.Rewrite("job", func(stored *taskv1.Task) { stored.UnaffordableSince = nil })
@@ -931,7 +932,7 @@ func TestTheWaitForACheaperWorkerCountsFromTheLastStart(t *testing.T) {
 	tree := task.NewTree(s.Tasks()...)
 	started := s.Now().Add(time.Hour)
 	giveUp := func(after time.Duration) error {
-		_, err := task.Apply(tree, task.GiveUp{Task: "job"}, task.Env{Now: started.Add(after), Started: started})
+		_, err := task.Apply(tree, task.GiveUp{Task: "job"}, task.Env{Now: started.Add(after), Started: func() time.Time { return started }})
 		return err
 	}
 	if err := giveUp(priceWait - time.Nanosecond); err == nil {

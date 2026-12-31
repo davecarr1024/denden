@@ -403,9 +403,13 @@ view, if there was one.
   work was last started again if that is later, so that a cheaper worker that was busy has
   its chance. The failure says
   what was left and what the lowest price was. The server's clock counts, and a lower
-  price does not begin the wait anew. A task held by the month's budget keeps waiting
-  while something is left of its cap. The server looks only when a worker is refused
-  for the price, so a task that no worker asks about waits on. A task whose contract can
+  price does not begin the wait anew. While something is left of its cap, a task also
+  keeps waiting as long as what is left of the month's budget holds it. If that hold is
+  over when the task would fail, and the cap still covers the price that the month refused,
+  the 15 minutes begin once more, so that a worker with that price has its chance. No task
+  fails so while work is stopped. The server looks only when a worker is refused
+  for the price, also if that worker then gets other work, so a task that no worker asks
+  about waits on. A task whose contract can
   be done for nothing, such as a comparison by rules, keeps waiting instead. The server
   is told which contracts always cost.
 - **What was used.** A report also counts tokens: all input and all output, and as parts

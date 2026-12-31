@@ -961,7 +961,7 @@ func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing
 func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
-	left.spendCap("job")
+	left.spendCap()
 
 	// An offer that costs nothing, later in the same request, still takes it.
 	left.finish(left.claim("job", costing(study, 1), offer(study)), postpone(time.Nanosecond))
@@ -980,8 +980,100 @@ func TestAClaimEndsATaskThatNothingIsLeftToPayFor(t *testing.T) {
 		t.Errorf("it was given up all the same: %v", tried)
 	}
 
+	// With nothing left, when work was last started does not matter.
+	broken = serve(t, dbtest.Breaking(t, left.pool, "SELECT max(at) FROM stop_changes"), lease)
+	broken.claim("", costing(study, 1))
+	left.expectState("job", tt.Failed)
+}
+
+func TestAClaimThatFindsOtherWorkStillEndsATaskThatWaitedEnough(t *testing.T) {
+	t.Parallel()
+	left, right := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	left.claim("", costing(study, 300))
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) {
+		job.UnaffordableSince = timestamppb.New(job.UnaffordableSince.AsTime().Add(-15 * time.Minute))
+	})
+	left.submit("first", tt.Look("rail"))
+	left.submit("second", tt.Look("sea"))
+
+	// A failure to end it is logged, and does not take the claim away.
+	broken := serve(t, dbtest.Breaking(t, left.pool, "SELECT max(at) FROM stop_changes"), lease)
+	broken.claim("first", costing(study, 300), offer(look))
+	if tried := broken.logs.Find("storage failed", servertest.Fields{"action": "give up"}); len(tried) == 0 {
+		t.Error("the failure to give it up was not logged")
+	}
+	left.expectState("job", tt.Ready)
+
+	right.claim("second", costing(study, 300), offer(look))
+	right.expectState("job", tt.Failed)
+}
+
+func TestAClaimOfOtherWorkLeavesATaskThatAnUntriedOfferMayTake(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.spendCap()
+	left.submit("other", tt.Look("rail"))
+	left.Service = scheduler.NewService(left.pool, left.logs.Logger(), scheduler.Options{
+		Lease: lease, MonthlyBudget: math.MaxInt64, Paid: []string{study}, Routes: map[string][]string{study: {"plan"}},
+		Human: func(string) bool { return false },
+	})
+	free := offer(study)
+	free.Quota = "plan"
+
+	// Registrations come after all ordinary work, so this one is not reached.
+	claimed, err := left.Claim(t.Context(), connect.NewRequest(&taskv1.ClaimRequest{
+		Worker: "ann", Offers: []*taskv1.Offer{costing(study, 1), offer(look)}, Registrations: []*taskv1.Offer{free},
+	}))
+	if err != nil || claimed.Msg.Task.GetId() != "other" {
+		t.Fatalf("claimed {%v}, %v; want other", claimed, err)
+	}
+	left.expectState("job", tt.Ready)
+}
+
+func TestATaskIsNotGivenUpOnceWorkIsStoppedAfterItsPriceWasRefused(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.spendCap()
+	pool, pause := dbtest.Pausing(t, left.pool, "commit")
+	slow := serve(t, pool, lease)
+
+	claimed := background(t, func() error { _, err := slow.tryClaim("ann", costing(study, 1)); return err })
+	pause.Wait() // The refusal is saved.
+	left.stop(true)
+	pause.End()
+
+	if err := claimed(); err != nil {
+		t.Fatal(err)
+	}
+	left.expectState("job", tt.Ready)
+	left.stop(false)
 	left.claim("", costing(study, 1))
 	left.expectState("job", tt.Failed)
+}
+
+func TestAStartAfterAPriceWasRefusedBeginsTheWaitAnew(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	left.claim("", costing(study, 300))
+	rewrite(t, left.pool, "job", func(job *taskv1.Task) {
+		job.UnaffordableSince = timestamppb.New(job.UnaffordableSince.AsTime().Add(-15 * time.Minute))
+	})
+	pool, pause := dbtest.Pausing(t, left.pool, "commit")
+	slow := serve(t, pool, lease)
+
+	// A lower price, so that the refusal has something to save.
+	claimed := background(t, func() error { _, err := slow.tryClaim("ann", costing(study, 200)); return err })
+	pause.Wait()
+	left.stop(true)
+	left.stop(false)
+	pause.End()
+
+	if err := claimed(); err != nil {
+		t.Fatal(err)
+	}
+	left.expectState("job", tt.Ready)
 }
 
 // A contract that can be done for nothing, such as a comparison by rules, waits
@@ -992,18 +1084,18 @@ func TestATaskThatCanBeDoneForFreeIsNotGivenUp(t *testing.T) {
 	left.Service = scheduler.NewService(left.pool, left.logs.Logger(), scheduler.Options{
 		Lease: lease, MonthlyBudget: math.MaxInt64, Human: func(string) bool { return false },
 	})
-	left.spendCap("job")
+	left.spendCap()
 
 	left.claim("", costing(study, 1))
 	left.claim("job", costing(study, 1), offer(study))
 }
 
-// spendCap submits a task, has one attempt use all of its cap, and leaves it
-// ready for another.
-func (s server) spendCap(id string) {
+// spendCap submits the task "job", has one attempt use all of its cap, and
+// leaves it ready for another.
+func (s server) spendCap() {
 	s.t.Helper()
-	s.submit(id, tt.Study("rail").Cap(100))
-	first := s.claim(id, costing(study, 100))
+	s.submit("job", tt.Study("rail").Cap(100))
+	first := s.claim("job", costing(study, 100))
 	if err := s.tryReportUsage(first, 100); err != nil {
 		s.t.Fatal(err)
 	}
