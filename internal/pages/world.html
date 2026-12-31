@@ -120,6 +120,8 @@
     {{with .Went}}<div class="story">{{template "went" .}}</div>{{end}}
     <h3>{{text .Id}}</h3>
     <p>{{text .Name}}</p>
+    {{with .Told}}{{range .Lines}}<p>{{text .}}</p>
+    {{end}}{{if or .Given .Documents}}<p class="why">{{text .Given}}{{if .Documents}}{{if .Given}} · {{end}}Documents: {{range $i, $d := .Documents}}{{if $i}}, {{end}}{{if $d.Link}}<a href="{{$d.Link}}">{{text $d.Name}}</a>{{else}}{{text $d.Name}}{{end}}{{end}}{{with .More}} and {{.}} more{{end}}{{end}}</p>{{end}}{{end}}
     {{with .Hold}}<p class="held-by">Held by {{text .By}} since {{template "time" .Since}}.</p>{{end}}
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
     <p>{{template "why" .Unnamed}}</p>
