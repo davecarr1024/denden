@@ -130,6 +130,7 @@ func TestAWorkerThatWritesDoesNothingElse(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{
 		"AvailableOpinion by claude-code/haiku for 4000000", "AvailableProjectDefects by claude-code/haiku for 1000000",
+		"ChooseParts by claude-code/haiku for 1000000",
 		"DraftProposal by claude-code/haiku for 1000000",
 		"ExplainChange by claude-code/judge for 1000000",
 		"FindSimplifications by claude-code/haiku for 1000000",

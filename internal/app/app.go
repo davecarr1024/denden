@@ -255,7 +255,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		disabled = nil
 	}
 	routes := map[string][]string{
-		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers,
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers, propose.ChooseParts.Name: writers,
 		planning.PickNext.Name: writers, planning.WordChange.Name: writers,
 	}
 	var standIns []string
@@ -273,7 +273,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		// A comparison and its judge are left out: rules do them for nothing.
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
-			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
+			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name, judge.ExplainChange.Name, review.AvailableProjectDefects.Name,
 			planning.PickNext.Name, planning.WordChange.Name,
 		},
@@ -450,7 +450,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
-			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
+			propose.ChooseBy(drafts, cfg.ClaudeQuota), propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
 			// A review asks for this search beside the one for defects, which stays with Codex.
 			// With a price like Codex's it also fits a review's small cap.
 			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),

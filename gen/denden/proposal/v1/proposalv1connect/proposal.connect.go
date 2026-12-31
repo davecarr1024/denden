@@ -39,6 +39,12 @@ const (
 	// ProposalServiceGatherProjectProcedure is the fully-qualified name of the ProposalService's
 	// GatherProject RPC.
 	ProposalServiceGatherProjectProcedure = "/denden.proposal.v1.ProposalService/GatherProject"
+	// ProposalServiceChoosePartsProcedure is the fully-qualified name of the ProposalService's
+	// ChooseParts RPC.
+	ProposalServiceChoosePartsProcedure = "/denden.proposal.v1.ProposalService/ChooseParts"
+	// ProposalServiceCutProjectProcedure is the fully-qualified name of the ProposalService's
+	// CutProject RPC.
+	ProposalServiceCutProjectProcedure = "/denden.proposal.v1.ProposalService/CutProject"
 	// ProposalServiceDraftProposalProcedure is the fully-qualified name of the ProposalService's
 	// DraftProposal RPC.
 	ProposalServiceDraftProposalProcedure = "/denden.proposal.v1.ProposalService/DraftProposal"
@@ -60,7 +66,17 @@ type ProposalServiceClient interface {
 	// GatherProject reads what is asked for of a project at one commit. It prepares
 	// nothing, so that whoever needs it for another reader can use it as well.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	GatherProject(context.Context, *connect.Request[v1.GatherProjectRequest]) (*connect.Response[v1.Project], error)
+	// ChooseParts chooses what a draft of a proposal needs to read of the long documents of a
+	// project. The most needed part comes first.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ChooseParts(context.Context, *connect.Request[v1.ChoosePartsRequest]) (*connect.Response[v1.Parts], error)
+	// CutProject leaves in the long documents of a project only the chosen parts, as many as
+	// have room, and names those that it leaves out.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	CutProject(context.Context, *connect.Request[v1.CutProjectRequest]) (*connect.Response[v1.Project], error)
 	// DraftProposal writes a proposal for a project, or another one after what the
 	// person said to the last. It may ask what a request means instead.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -98,6 +114,18 @@ func NewProposalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 			connect.WithSchema(proposalServiceMethods.ByName("GatherProject")),
 			connect.WithClientOptions(opts...),
 		),
+		chooseParts: connect.NewClient[v1.ChoosePartsRequest, v1.Parts](
+			httpClient,
+			baseURL+ProposalServiceChoosePartsProcedure,
+			connect.WithSchema(proposalServiceMethods.ByName("ChooseParts")),
+			connect.WithClientOptions(opts...),
+		),
+		cutProject: connect.NewClient[v1.CutProjectRequest, v1.Project](
+			httpClient,
+			baseURL+ProposalServiceCutProjectProcedure,
+			connect.WithSchema(proposalServiceMethods.ByName("CutProject")),
+			connect.WithClientOptions(opts...),
+		),
 		draftProposal: connect.NewClient[v1.DraftProposalRequest, v1.Proposal](
 			httpClient,
 			baseURL+ProposalServiceDraftProposalProcedure,
@@ -123,6 +151,8 @@ func NewProposalServiceClient(httpClient connect.HTTPClient, baseURL string, opt
 type proposalServiceClient struct {
 	propose       *connect.Client[v1.ProposeRequest, v1.Decided]
 	gatherProject *connect.Client[v1.GatherProjectRequest, v1.Project]
+	chooseParts   *connect.Client[v1.ChoosePartsRequest, v1.Parts]
+	cutProject    *connect.Client[v1.CutProjectRequest, v1.Project]
 	draftProposal *connect.Client[v1.DraftProposalRequest, v1.Proposal]
 	briefProposal *connect.Client[v1.BriefProposalRequest, v11.Brief]
 	followUp      *connect.Client[v1.FollowUpRequest, v1.Decided]
@@ -136,6 +166,16 @@ func (c *proposalServiceClient) Propose(ctx context.Context, req *connect.Reques
 // GatherProject calls denden.proposal.v1.ProposalService.GatherProject.
 func (c *proposalServiceClient) GatherProject(ctx context.Context, req *connect.Request[v1.GatherProjectRequest]) (*connect.Response[v1.Project], error) {
 	return c.gatherProject.CallUnary(ctx, req)
+}
+
+// ChooseParts calls denden.proposal.v1.ProposalService.ChooseParts.
+func (c *proposalServiceClient) ChooseParts(ctx context.Context, req *connect.Request[v1.ChoosePartsRequest]) (*connect.Response[v1.Parts], error) {
+	return c.chooseParts.CallUnary(ctx, req)
+}
+
+// CutProject calls denden.proposal.v1.ProposalService.CutProject.
+func (c *proposalServiceClient) CutProject(ctx context.Context, req *connect.Request[v1.CutProjectRequest]) (*connect.Response[v1.Project], error) {
+	return c.cutProject.CallUnary(ctx, req)
 }
 
 // DraftProposal calls denden.proposal.v1.ProposalService.DraftProposal.
@@ -163,7 +203,17 @@ type ProposalServiceHandler interface {
 	// GatherProject reads what is asked for of a project at one commit. It prepares
 	// nothing, so that whoever needs it for another reader can use it as well.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	GatherProject(context.Context, *connect.Request[v1.GatherProjectRequest]) (*connect.Response[v1.Project], error)
+	// ChooseParts chooses what a draft of a proposal needs to read of the long documents of a
+	// project. The most needed part comes first.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	ChooseParts(context.Context, *connect.Request[v1.ChoosePartsRequest]) (*connect.Response[v1.Parts], error)
+	// CutProject leaves in the long documents of a project only the chosen parts, as many as
+	// have room, and names those that it leaves out.
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	CutProject(context.Context, *connect.Request[v1.CutProjectRequest]) (*connect.Response[v1.Project], error)
 	// DraftProposal writes a proposal for a project, or another one after what the
 	// person said to the last. It may ask what a request means instead.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -197,6 +247,18 @@ func NewProposalServiceHandler(svc ProposalServiceHandler, opts ...connect.Handl
 		connect.WithSchema(proposalServiceMethods.ByName("GatherProject")),
 		connect.WithHandlerOptions(opts...),
 	)
+	proposalServiceChoosePartsHandler := connect.NewUnaryHandler(
+		ProposalServiceChoosePartsProcedure,
+		svc.ChooseParts,
+		connect.WithSchema(proposalServiceMethods.ByName("ChooseParts")),
+		connect.WithHandlerOptions(opts...),
+	)
+	proposalServiceCutProjectHandler := connect.NewUnaryHandler(
+		ProposalServiceCutProjectProcedure,
+		svc.CutProject,
+		connect.WithSchema(proposalServiceMethods.ByName("CutProject")),
+		connect.WithHandlerOptions(opts...),
+	)
 	proposalServiceDraftProposalHandler := connect.NewUnaryHandler(
 		ProposalServiceDraftProposalProcedure,
 		svc.DraftProposal,
@@ -221,6 +283,10 @@ func NewProposalServiceHandler(svc ProposalServiceHandler, opts ...connect.Handl
 			proposalServiceProposeHandler.ServeHTTP(w, r)
 		case ProposalServiceGatherProjectProcedure:
 			proposalServiceGatherProjectHandler.ServeHTTP(w, r)
+		case ProposalServiceChoosePartsProcedure:
+			proposalServiceChoosePartsHandler.ServeHTTP(w, r)
+		case ProposalServiceCutProjectProcedure:
+			proposalServiceCutProjectHandler.ServeHTTP(w, r)
 		case ProposalServiceDraftProposalProcedure:
 			proposalServiceDraftProposalHandler.ServeHTTP(w, r)
 		case ProposalServiceBriefProposalProcedure:
@@ -242,6 +308,14 @@ func (UnimplementedProposalServiceHandler) Propose(context.Context, *connect.Req
 
 func (UnimplementedProposalServiceHandler) GatherProject(context.Context, *connect.Request[v1.GatherProjectRequest]) (*connect.Response[v1.Project], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.proposal.v1.ProposalService.GatherProject is not implemented"))
+}
+
+func (UnimplementedProposalServiceHandler) ChooseParts(context.Context, *connect.Request[v1.ChoosePartsRequest]) (*connect.Response[v1.Parts], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.proposal.v1.ProposalService.ChooseParts is not implemented"))
+}
+
+func (UnimplementedProposalServiceHandler) CutProject(context.Context, *connect.Request[v1.CutProjectRequest]) (*connect.Response[v1.Project], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.proposal.v1.ProposalService.CutProject is not implemented"))
 }
 
 func (UnimplementedProposalServiceHandler) DraftProposal(context.Context, *connect.Request[v1.DraftProposalRequest]) (*connect.Response[v1.Proposal], error) {
