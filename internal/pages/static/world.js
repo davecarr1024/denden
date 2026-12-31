@@ -727,44 +727,62 @@ function stepWords(text) {
 }
 
 // Finds room for names beside their shapes: below, right, left or above. With
-// cut, a name that has no room for all of it has a word too long broken, or is
-// cut after a whole word.
-function nameSteps(steps, taken, clear, wide, cut) {
+// cut, a name that has no room for all of it is cut after a whole word, and a
+// word that is longer than the window is broken. The steps get the room in
+// their order. On a map that is looked at so closely, a name that keeps its
+// size on the screen takes so much less of the map.
+function nameSteps(steps, taken, clear, wide, cut, closeness = 1) {
   const found = new Map();
   const find = (point, text, broken) => {
     const {count, one, two, line} = stepWords(text);
     const boxes = [];
     if (one <= wide && (count === 1 || one <= 96)) boxes.push({w: one, h: line});
     if (count > 1 && two <= wide) boxes.push({w: two, h: 2 * line});
-    // A single word may be broken, in less room the less there is.
-    for (const room of count === 1 && broken ? [wide, 96, 48] : []) {
+    // A word that no line of the window holds may be broken, in less room the
+    // less there is.
+    for (const room of count === 1 && broken && one > wide ? [wide, 96, 48] : []) {
       const w = Math.min(two, wide, room);
       boxes.push({w, h: 2 * line, clipped: w < two});
     }
     const {x, y, radius: r} = point;
-    for (const size of boxes) {
-      // From the middle of the shape, and by so much of its own size.
-      for (const [px, py, kx, ky] of [[0, r + 1, -.5, 0], [r + 2, 0, 0, -.5], [-r - 2, 0, -1, -.5], [0, -r - 6, -.5, -1]]) {
-        const [left, top] = [x + px + kx * size.w, y + py + ky * size.h];
-        const box = {left, top, right: left + size.w, bottom: top + size.h};
-        if (!clear(box) || taken.some(other =>
-          box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)) continue;
-        taken.push(box);
-        found.set(point, {...size, px, py, kx, ky, text, box});
-        return true;
+    // A name that is shown only from nearby keeps its size on the screen. So
+    // does another that has no place in its own size.
+    const nameless = point.node.classList.contains("nameless");
+    for (const per of nameless ? [1 / closeness] : [1, 1 / closeness]) {
+      for (const size of boxes) {
+        const [w, h] = [size.w * per, size.h * per];
+        // From the middle of the shape, and by so much of its own size.
+        for (const [px, py, kx, ky] of [[0, r + 1, -.5, 0], [r + 2, 0, 0, -.5], [-r - 2, 0, -1, -.5], [0, -r - 6, -.5, -1]]) {
+          const [left, top] = [x + px + kx * w, y + py + ky * h];
+          const box = {left, top, right: left + w, bottom: top + h};
+          if (!clear(box) || taken.some(other =>
+            box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom)) continue;
+          taken.push(box);
+          found.set(point, {...size, px, py, kx, ky, text, box, kept: nameless || per < 1});
+          return true;
+        }
       }
     }
     return false;
   };
-  const rest = steps.filter(point => !find(point, point.full, false));
-  for (const point of cut ? rest : []) {
-    if (find(point, point.full, true)) continue;
-    const words = point.full.split(/\s+/);
-    for (let count = words.length - 1; count > 0; count--) {
-      if (find(point, cutAfter(words, count).join(" "), true)) break;
+  const rest = steps.filter(point => {
+    if (find(point, point.full, false)) return false;
+    if (cut && !find(point, point.full, true)) {
+      const words = point.full.split(/\s+/);
+      for (let count = words.length - 1; count > 0; count--) {
+        if (find(point, cutAfter(words, count).join(" "), true)) break;
+      }
     }
-  }
+    return true;
+  });
   return {found, missing: rest.length};
+}
+
+// Which names get room first: that of what is selected, then of what runs, waits
+// for a person or failed, then of the others, and of each the newest first.
+function ranked(steps) {
+  const rank = ({task, look}) => task === selected ? 0 : ["lit", "asks", "failed"].includes(look) ? 1 : 2;
+  return [...steps].sort((a, b) => rank(a) - rank(b) || b.order - a.order);
 }
 
 // Puts every step back in its place, with its name as it was.
@@ -773,8 +791,8 @@ function goHome() {
     const {root, own} = one;
     one.stepped = []; // What its outline has to hold, and its things stay off.
     for (const {node} of own) {
-      if (!node.classList.contains("stepped")) continue;
-      node.classList.remove("stepped");
+      if (!node.matches(".stepped, .unroomed")) continue;
+      node.classList.remove("stepped", "unroomed");
       const link = node.querySelector(".select");
       const strong = link.querySelector("strong");
       strong.textContent = fullName(strong);
@@ -788,7 +806,8 @@ function goHome() {
 
 // Gives the steps of the request that is looked at closely room for their whole
 // names, and moves them apart where there is none, as far as the window is wide
-// and on nothing of another request. Then all are put where they now stand.
+// and on nothing of another request. A name that still has no place is not seen.
+// Then all are put where they now stand.
 function makeRoom(titles) {
   for (const one of scene.regions) {
     const {region, root, own} = one;
@@ -817,9 +836,9 @@ function makeRoom(titles) {
       const from = home.x - centre.x;
       return from ? (low + (from > 0 ? wide - radius : radius) - centre.x) / from : 4;
     })));
-    const lay = ([sideways, down], cut) => {
+    const lay = ([sideways, down], cut, order = steps, closeness = 1) => {
       stand(own, centre, sideways, down);
-      return nameSteps(steps, [...covered(one, true), ...own.map(square)], clear, wide, cut);
+      return nameSteps(order, [...covered(one, true), ...own.map(square)], clear, wide, cut, closeness);
     };
     // Both ways apart, and only downwards and upwards, the least first.
     let best;
@@ -831,19 +850,25 @@ function makeRoom(titles) {
         if (!missing) break;
       }
     }
-    const {found} = lay(best.apart, true);
+    // How far the steps move apart does not depend on how closely the map is
+    // looked at, and the places of their names do. Where not all have room for
+    // their whole names, the more important come first.
+    const closeness = Math.max(1, view.scale);
+    let named = lay(best.apart, false, steps, closeness);
+    if (named.missing) named = lay(best.apart, true, ranked(steps), closeness);
     for (const point of steps) {
       const {node} = point;
-      const spot = found.get(point);
+      const spot = named.found.get(point);
+      const link = node.querySelector(".select");
       if (!spot) {
-        node.classList.remove("stepped");
+        node.classList.replace("stepped", "unroomed");
+        link.title = point.full;
         continue;
       }
-      const {w, h, px, py, kx, ky, text, clipped, box} = spot;
-      const link = node.querySelector(".select");
+      const {w, h, px, py, kx, ky, text, clipped, box, kept} = spot;
       const strong = link.querySelector("strong");
-      // A name that is shown only from nearby keeps its size on the screen.
-      const per = node.classList.contains("nameless") ? " / var(--scale)" : "";
+      const per = kept ? " / var(--scale)" : "";
+      point.box = box;
       const ring = point.look === "asks" ? 6 : 0;
       Object.assign(strong.style, {
         left: `calc(${node.offsetWidth / 2 + px}px + ${kx * w}px${per})`,
@@ -968,8 +993,12 @@ function covered({region, own, things = []}, bare) {
     }
     for (const words of node.querySelectorAll("strong, .sign")) {
       if (words.offsetWidth <= 1) continue; // Not seen.
-      // A name for which room is looked for is in nobody's way yet.
-      if (bare && words.matches("strong") && node.classList.contains("stepped")) continue;
+      // A name for which room is looked for is in nobody's way yet. One that
+      // has its place counts as large as it is when the zoom rests.
+      if (words.matches("strong") && node.classList.contains("stepped")) {
+        if (!bare) boxes.push(point.box);
+        continue;
+      }
       add(point.x - node.offsetWidth / 2 + words.offsetLeft, point.y - point.radius - ring + words.offsetTop,
         words.offsetWidth, words.offsetHeight);
     }
@@ -1047,7 +1076,7 @@ let labelled; // What the names were last placed for.
 function label() {
   // A map that is only moved keeps its names, and the search for their lines is
   // not made anew.
-  const now = [scene, arranged, view.scale, closer(), view.near ?? view.root];
+  const now = [scene, arranged, view.scale, closer(), view.near ?? view.root, closer() ? selected : undefined];
   if (labelled?.every((was, i) => was === now[i])) return;
   labelled = now;
   // What surround() added before goes, so that the names are placed as if there
@@ -1753,6 +1782,8 @@ function draw(live) {
   function render() {
     const into = element("div");
     write(into);
+    // What is selected gets the room for its name first.
+    if (scene && !unplaced) label();
     const made = [...into.querySelectorAll("a")];
     const shown = [...inspect.querySelectorAll("a")];
     if (inspect.written === into.innerHTML) {
