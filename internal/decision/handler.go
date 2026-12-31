@@ -19,9 +19,9 @@ const (
 	Path = "/decide"
 	// next is the page that a person sees afterwards.
 	next = "/for-you"
-	// decider is who a response from a page is recorded as. Records can become public, so
+	// Decider is who a response from a page is recorded as. Records can become public, so
 	// it does not say who it was.
-	decider = "a person on the pages"
+	Decider = "a person on the pages"
 )
 
 // signatureIn reads what the browser returned for a passkey, or nil if none was used for a
@@ -74,7 +74,7 @@ func Handler(tasks taskv1connect.TaskServiceClient, log *slog.Logger) http.Handl
 		}
 		if err == nil {
 			_, err = tasks.Answer(r.Context(), connect.NewRequest(&taskv1.AnswerRequest{
-				Id: r.PostFormValue("id"), By: decider, ContractVersion: version, Value: value,
+				Id: r.PostFormValue("id"), By: Decider, ContractVersion: version, Value: value,
 			}))
 		}
 		if err != nil {

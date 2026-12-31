@@ -115,6 +115,7 @@
     <span class="things-said">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden</span>{{end}}
   </a>
   <template>
+    {{with .Went}}<div class="story">{{template "went" .}}</div>{{end}}
     <h3>{{text .Id}}</h3>
     <p>{{text .Name}}</p>
     <p class="{{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}}</p>
