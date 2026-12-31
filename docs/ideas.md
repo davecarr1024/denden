@@ -120,8 +120,13 @@ and two later concept texts, which the history of this directory keeps.
 - **Approximate reuse,** or fuzzy matching, without slow drift along a chain of near matches.
   A view only says how close a match is, and what differs. Each contract says whether near
   matches are allowed. What is close enough may belong to the policy, for a review to the
-  [review policy](v2.md#ready). A first case is being measured and is not decided: a
-  review that still counts after `main` moved, if the change itself is identical.
+  [review policy](v2.md#ready). A first case was measured: a review that
+  still counts after `main` moved, if the change itself is identical. Of about 91 versions reviewed
+  on 30 and 31 December, 4 were reviewed again for that reason, and one of these
+  repeats found a real point that the first had missed. So it is not worth building now, unless I
+  decide otherwise. It is counted again when signed changes are common, since they wait while
+  `main` moves. The smallest rule would be: the text of the change is identical, and `main`
+  touched neither the rules of reviews nor a folder that holds a changed code file.
   *Proposed, not decided: a near match is first a hint. It goes into the new task as an input,
   with a link to its view. It becomes the answer itself only where the contract allows near
   matches, the policy calls this one close enough, and that was measured to be safe for
