@@ -78,6 +78,8 @@ nav a:hover, nav [aria-current] { box-shadow: inset 0 -3px #b43922; }
 #pace p { margin: 0; }
 #pace .first, #pace .first > p { font-size: 1.15rem; font-weight: 650; }
 #pace .cause { margin-top: .4rem; }
+#pace .lost { margin-top: .8rem; overflow-wrap: anywhere; }
+#pace .advice { color: var(--quiet); }
 #pace .cause:not(.first) > p { color: var(--quiet); }
 #pace ul { display: flex; flex-wrap: wrap; gap: 0 1rem; list-style: none; margin: 0; padding: 0; font-size: .9rem; }
 /* A long name is cut off, so that the causes stay on a phone's screen. */

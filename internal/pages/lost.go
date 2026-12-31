@@ -1,0 +1,241 @@
+package pages
+
+// Below what holds work back now, Bootstrap says what cost time over the last
+// day and what would help. internal/pace counts it, and pace.html shows it.
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect"
+
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/pace"
+	"github.com/davecarr1024/denden/internal/plans"
+	"github.com/davecarr1024/denden/internal/plans/readingage"
+	"github.com/davecarr1024/denden/internal/story"
+	"github.com/davecarr1024/denden/internal/task"
+)
+
+const (
+	// lostReads is how many ended requests one view of the page reads at most,
+	// and lostListed how many it lists.
+	lostReads  = 10
+	lostListed = 200
+)
+
+// lostCache keeps the ended requests that were read. Their stories do not
+// change.
+type lostCache struct {
+	// Held only while kept is used, so views that come together may read the
+	// same request.
+	mu   sync.Mutex
+	kept map[string]lostKept
+}
+
+// lostKept is what is kept of an ended request. latest is its latest transition.
+type lostKept struct {
+	request pace.Request
+	latest  time.Time
+}
+
+func (c *lostCache) get(id string) (lostKept, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	kept, ok := c.kept[id]
+	return kept, ok
+}
+
+func (c *lostCache) keep(id string, kept lostKept) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.kept[id] = kept
+}
+
+// drop forgets what changed last before the day.
+func (c *lostCache) drop(from time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	maps.DeleteFunc(c.kept, func(_ string, kept lostKept) bool { return kept.latest.Before(from) })
+}
+
+// lostPart is what the section says of the last day.
+type lostPart struct {
+	// Lines are the causes, the one that cost the most first.
+	Lines []string
+	// Partial says that not all of the day is read.
+	Partial bool
+	// Advice stands beside the first line, with the numbers that it rests on.
+	Advice    pace.Advice
+	Saved     string
+	Unused    int32
+	Questions string
+}
+
+// lost reads the requests that were open in the last day, and says what cost
+// time.
+func (o *onceReader) lost(ctx context.Context) *lostPart {
+	ctx, cancel := context.WithTimeout(ctx, paceWait)
+	defer cancel()
+	unread := &lostPart{Partial: true}
+	open, err := o.unfinished(ctx)
+	if err != nil {
+		return unread
+	}
+	// Asked last, so that it has every request that ended meanwhile.
+	ended, err := o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: lostListed})
+	if err != nil {
+		o.p.log.ErrorContext(ctx, "the ended requests could not be read", "code", connect.CodeOf(err))
+		return unread
+	}
+	// In whole minutes, so that the page does not change at each reading.
+	now := ended.ReadAt.AsTime().Truncate(time.Minute)
+	requests, done, complete := o.endedDay(ctx, ended.Tasks, now.Add(-pace.Day))
+	var questions, unfinished int
+	for _, root := range open.Tasks {
+		if task.Final(root.State) || done[root.Id] {
+			continue
+		}
+		unfinished++
+		r, ok := o.request(ctx, root, open.ReadAt.AsTime())
+		changes, err := o.history(ctx, root.Id)
+		if !ok || err != nil {
+			complete = false
+			continue
+		}
+		one := pace.Request{ID: root.Id}
+		for _, n := range r.All {
+			one.Tasks = append(one.Tasks, n.Task)
+			if n.Human && n.State == taskv1.State_STATE_READY {
+				questions++
+			}
+		}
+		one.Tasks = pace.WithoutLooks(one.Tasks, open.ReadAt.AsTime())
+		one.Story = story.Tell(one.Tasks, changes)
+		requests = append(requests, one)
+	}
+	made := &lostPart{Partial: !complete}
+	losses := pace.Lost(requests, now)
+	for _, loss := range losses {
+		switch {
+		case loss.Cause != pace.Unasked:
+			made.Lines = append(made.Lines, fmt.Sprintf("%s: %s, in %d %s", causeWords[loss.Cause], waited(loss.For), loss.Requests, plural(loss.Requests, "request")))
+		case complete: // What is not read may have been asked for then.
+			made.Lines = append(made.Lines, fmt.Sprintf("%s: %s", causeWords[loss.Cause], waited(loss.For)))
+		}
+	}
+	if !complete || len(losses) == 0 {
+		return made
+	}
+	made.Advice = pace.Advise(losses[0], pace.Facts{Questions: questions, Open: unfinished, Unused: func() int32 {
+		made.Unused = o.unused(ctx, pace.WriterPlan(requests))
+		return made.Unused
+	}})
+	made.Saved = waited(losses[0].For)
+	made.Questions = "1 question waits for you"
+	if questions != 1 {
+		made.Questions = fmt.Sprintf("%d questions wait for you", questions)
+	}
+	return made
+}
+
+// endedDay returns the ended requests that changed since from, as far as they
+// are kept or can be read now, which of the listed ones have ended, and whether
+// these are all of them.
+func (o *onceReader) endedDay(ctx context.Context, listed []*taskv1.Task, from time.Time) ([]pace.Request, map[string]bool, bool) {
+	done := map[string]bool{}
+	for _, root := range listed {
+		if task.Final(root.State) {
+			done[root.Id] = true
+		}
+	}
+	o.p.ends.drop(from)
+	var requests []pace.Request
+	// Past a full list there may be more of the day.
+	complete, reached := true, len(listed) < lostListed
+	reads := 0
+	for _, root := range listed {
+		if !done[root.Id] {
+			continue
+		}
+		kept, ok := o.p.ends.get(root.Id)
+		if !ok {
+			if reads == lostReads {
+				complete = false
+				continue
+			}
+			reads++
+			if kept, ok = o.readEnded(ctx, root); !ok {
+				complete = false
+				continue
+			}
+		}
+		// A request has no transition after its latest one, so those behind this
+		// one in the list changed before the day too.
+		if kept.latest.Before(from) {
+			reached = true
+			break
+		}
+		// Nothing is kept from what a reader gets, which lacks its texts.
+		if !authority.Reader(ctx) {
+			o.p.ends.keep(root.Id, kept)
+		}
+		requests = append(requests, kept.request)
+	}
+	return requests, done, complete && reached
+}
+
+// readEnded reads an ended request, and keeps of its tasks only what counting
+// needs. One whose end is not recorded counts as not read.
+func (o *onceReader) readEnded(ctx context.Context, root *taskv1.Task) (lostKept, bool) {
+	r, ok := o.request(ctx, root, time.Time{})
+	changes, err := o.history(ctx, root.Id)
+	if !ok || err != nil {
+		return lostKept{}, false
+	}
+	var tasks []*taskv1.Task
+	for _, n := range r.All {
+		tasks = append(tasks, n.Task)
+	}
+	kept := lostKept{request: pace.Request{ID: root.Id, Story: story.Tell(tasks, changes)}}
+	for _, t := range tasks {
+		kept.request.Tasks = append(kept.request.Tasks, &taskv1.Task{Id: t.Id, Contract: t.Contract, State: t.State})
+	}
+	for _, change := range changes {
+		if at := change.At.AsTime(); task.Root(change.Task) == root.Id && at.After(kept.latest) {
+			kept.latest = at
+		}
+	}
+	return kept, kept.request.Story[0].Ended != nil
+}
+
+// unused is the percent of a plan that will be left when the first of its
+// windows resets with the least, or zero if a recent reading does not say.
+func (o *onceReader) unused(ctx context.Context, plan string) int32 {
+	response, err := o.p.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
+	if err != nil {
+		o.p.log.ErrorContext(ctx, "the plans' readings could not be read", "code", connect.CodeOf(err))
+		return 0
+	}
+	now := response.Msg.ReadAt.AsTime()
+	for _, r := range response.Msg.Readings {
+		if r.Plan != plan || len(r.Windows) == 0 || now.Sub(r.ReadAt.AsTime()) > readingage.Limit {
+			continue
+		}
+		least := r.StopPercent
+		for _, w := range r.Windows {
+			left, known := plans.AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
+			if !known {
+				return 0
+			}
+			least = min(least, left)
+		}
+		return least
+	}
+	return 0
+}
