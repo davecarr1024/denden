@@ -223,8 +223,9 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 #goal .unknown { stroke: var(--text); }
 #goal .ink { fill: var(--text); }
 #goal .other { fill: var(--wall); stroke: var(--text); }
-#goal ul.key { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: 0; list-style: none; }
-.key svg { vertical-align: -.15rem; }
+/* Not "key", which the map's style sheet places over its picture. */
+#goal .bars-key { display: flex; flex-wrap: wrap; gap: 0 1rem; padding: 0; list-style: none; }
+.bars-key svg { vertical-align: -.15rem; }
 
 details + button { margin-top: .75rem; }
 button:disabled { cursor: wait; opacity: .65; }
