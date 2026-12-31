@@ -665,153 +665,105 @@ its own.
 
 ## How Are We Doing?
 
-The tab *Bootstrap*, which links to *Changes* and to the overview, is a read-only view of the bootstrap goal, narrow enough
-for a phone. It asks whether Denden can develop itself without a session: with its owner, and
-without a development agent. From top to bottom it has the plans, as on the overview; a picture
-of what the [record of who helped](#who-helped) says, with the strict count; the rest of what
-this section describes, folded; and then what improved, the weekly pace and the list of
-changes, as on *Changes*. What a reader opened stays open when the page is read again.
-*Changes* itself reads none of the plans, the record, the principles, what happens now, what
-comes next or the goal. No sign of the roadmap is marked as met, and each still reads *Not
-measured yet*.
+The tab *Bootstrap*, which links to *Changes* and to the overview, is a read-only view of the
+bootstrap goal, narrow enough for a phone. It asks whether Denden can develop itself without a
+session: with its owner, and without a development agent. From top to bottom it has the plans,
+as on the overview; a picture of the [record of who helped](#who-helped), with the strict
+count; the rest of what is described here, folded; and then what improved, the weekly pace and
+the list of changes, as on *Changes*. What a reader opened stays open when the page is read
+again. No sign of the roadmap is marked as met, and each still reads *Not measured yet*.
+
 After the time until a window resets, the plans say about how much of the whole plan will be
 unused or short of where Denden stops by then, or *just enough*, unless that is not known or the
 reading is too old to choose by. A window that has reached the percent where Denden stops says
-*used up until then* in place of that.
+*used up until then* instead. The page is not shown if the plans cannot be read.
 
-- **The picture** has three rows over the same days, **Worded**, **Written** and **Landed**: the
-  last 14 days up to the latest recorded landing, the latest at the right, and none before the
-  record's first change. Each day has a bar in each row, as high as the changes that landed on
-  it, on one scale for all rows. Its parts are **filled** for the changes whose step was done
-  without a development session, **hatched** where the record does not know, and **outlined**
-  where a session did it, or a person did a step that the row asks of Denden. *Worded* means
-  that a person or Denden worded the request, and no session did; *Written*, that Denden wrote
-  every commit; *Landed*, that Denden landed it. Each is judged by itself. A recorded landing by
-  an actor not known is outlined under *Landed*, because Denden lands only with a task of its own,
-  which the record would have found. A change for which the record names no request, with at least
-  one commit and every one by a development agent, is outlined under *Worded*, because a session
-  made it of its own accord. Each row is headed by its share of the last 7 days and the number of
-  changes behind it. Who reviewed a change is not in the record. A screen reader is told each
-  bar's day, row and three numbers. The server draws it, and it needs no script.
+### The Picture And The Count
 
-- **The measure** is strict. A landed change needed no development agent only if the record
-  shows that Denden wrote every commit and landed it, and that a person worded the request.
-  A step of a proposal is worded by Denden, and then whoever asked for the proposal counts too.
-  Unknown counts as help by an agent, also what the record leaves out. Who answered a
-  proposal does not count.
-- **Numbers.** Of the changes recorded as landed in the last 7 days, how many Denden wrote and
-  landed by itself, for a request in a person's words, which is the strict measure, with the
-  share, and how many of the others count so only because something is unknown. What held
-  those back (the wording, a commit or the landing) has each of its pull requests behind it.
-  A change can count in several. Beside them are the requests that a person worded, and the
-  proposals that a person answered where the record says so.
-- **Days without an agent's help on a landed change:** the whole days between the last change that did not meet the strict measure and the latest recorded landing, and the longest such interval since the first recorded landing. Time after the latest landing is unknown, not evidence of inactivity.
-  This is not the roadmap's stretch of seven days with five releases, which also ends when an
-  agent helps a request that never lands. Releases are not counted here.
-- **Below the picture** stands the strict count of the last 7 days in one line, and the days
-  without an agent's help in another. How the count works, what held changes back, what a person
-  did and how far the record reaches are each folded under one line. Nothing after the day of
-  the reading is counted.
-- **The record** is read from Knowledge only, at most 100 versions that are new to the server
-  for each page, within a second. Each landing is judged once, when its version is read, and
-  kept in memory; of one older than a week, only its time, the judgement and how each of its
-  three steps stands. While older ones
-  are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
-  record reaches and when it was last brought up to date. Without a record, or if one of the
-  versions to be read cannot be, it says so, and the rest of the page is still shown.
-- **Five principles of operation** stand below the record, in the order of the
-  [table of design reviews](design-reviews.md#principles-of-operation). The page says that they
-  are signs beside the main count, seven days and five releases without a development agent,
-  and that none is a condition for it. Each line has one number of the last 7 days and what it
-  means, and opens for how it is counted. A number is only counted from records.
-  - Only *Scalability* can be counted. For each attempt that drew on a plan and began in the
-    last 7 days it takes the time since its task last became ready, and the time that it ran,
-    and shows the median of each with the number of attempts. One that still runs counts with
-    the time until the reading. A wait for a plan or a budget after the task became ready
-    counts as waiting too.
-  - An attempt that went on after a pause or a retry is left out, and the opened line says how
-    many. The history makes such a task ready when the pause begins, and does not say when it
-    ended.
-  - It reads nothing more for this: it counts the requests whose tasks and history the page
-    has read for its other parts. If not all requests of the 7 days were among them, the line
-    says that it is counted from a part. Below 5 attempts it says *Too few to say*.
-  - The other four say *Not measured yet*.
-  - In the opened line stands, apart and marked as such, a **judgment by a model**, with its
-    date and who made it. The page asks no model. It is read, as the goal is, from the section
-    *Judgment Of The Principles* of `docs/design-reviews.md`: one line in italics with the
-    date, and below it a list whose entries begin with each principle in bold. If it is missing
-    or in another form, one line says so and the numbers stay. A test reads the real document.
-- **What is happening now** stands below the principles, with the names and states of the world.
-  - A line for each open request says that it waits for you and what it asks, that it is
-    running and at what, or which task it waits at and why, such as *postponed* or *held up*.
-    Those that wait for you come first, then those that run. At most seven have a line, and
-    the page says how many more there are. If nothing runs, one sentence says so.
-  - Below are those that **ended in the last 24 hours**, the latest first: landed, left for a
-    person to land, a proposal answered with yes, ended well without a change, or ended
-    without a result, with the reason. Only the ten ended requests that changed last are read,
-    as on the world, so the page says when that may not reach back 24 hours.
-  - A line leads to its request in the list of changes below, or else to its task's page.
-  - It has a second of its own. A tree or history that cannot be read takes away only what it
-    would have said, here and in the list, and each is read once for both. The rows of the list
-    share a second for their trees and histories, so a scheduler that does not answer is
-    waited for once, not once for each row.
-  - All parts of the page together wait at most 4 seconds, as an open page calls its facts
-    old after 5. The plans, the rows, the record, this and the project documents each have a
-    second at most. As on the overview, the page is not shown if the plans cannot be read.
-- **What comes next, and why** stands below that. It is read from the section *What Comes First*
-  of `docs/standing.md`, and the page keeps no list of its own.
-  - The section holds one numbered list, among any other text. Each entry begins with a short
-    title in bold, goes on with the reason, and continues in indented lines.
-  - The titles are shown in their order, and each opens on a tap for its reason, also without
-    JavaScript. Links are plain text. Under them stand the revision of main and the time when
-    that was read.
-  - The document is read as the goal is: only a checked edition, kept until there is a newer
-    one, and they share one wait of a second with the judgment. If the section is missing or in another form, the
-    page says so, shows nothing of it, and keeps the rest.
-  - A test reads the real document and fails if the section is missing or in another form.
-- **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
-  project documents, and the page names the source revision and the version. The page keeps
-  no list of goals of its own, calls no model, and fetches nothing from outside Den.
-- **Checked editions.** The latest version is shown only if a
+The picture has the rows **Worded**, **Written** and **Landed**, over 14 days up to the latest
+recorded landing, and none before the record's first change. Filled is done without a development
+session, hatched is not known, and outlined is done by a session, or by a person where the row
+asks for Denden.
+
+- *Worded* means that a person or Denden worded the request, and no session did; *Written*, that
+  Denden wrote every commit; *Landed*, that Denden landed it. A landing by an actor not known is
+  outlined under *Landed*, and so is, under *Worded*, a change with no request in the record and
+  every commit, at least one, by a development agent.
+- For the strict count, a landed change needed no development agent only if Denden wrote every
+  commit and landed it, and a person worded the request. A step of a proposal is worded by
+  Denden, and then whoever asked for the proposal counts too. Unknown counts as help by an
+  agent, also what the record leaves out. Who answered a proposal does not count.
+- Days without an agent's help are counted from the last change that did not meet the strict
+  measure to the latest recorded landing. Time after that is unknown, not evidence of inactivity.
+- Without a record, or if one of its versions cannot be read, the page says so and still shows
+  the rest.
+
+### Principles Of Operation
+
+The five stand below the record, in the order of the
+[table of design reviews](design-reviews.md#principles-of-operation). Only *Scalability* can be
+counted, and below 5 attempts it says *Too few to say*.
+
+An opened line may hold a **judgment by a model**. The page asks no model. It is read, as the
+goal is, from the section *Judgment Of The Principles* of `docs/design-reviews.md`: one line in
+italics with the date, and below it a list whose entries begin with each principle in bold. If
+it is missing or in another form, one line says so and the numbers stay.
+
+### What Is Happening Now
+
+Each open request has a line with what it asks of you, what runs, or why it waits. Those that
+wait for you come first, then those that run. At most seven have a line, and the page says how
+many more there are.
+
+Below are those that ended in the last 24 hours, the latest first. Only the ten ended requests
+that changed last are read, so the page says when that may not reach back 24 hours. A line leads
+to its request in the list of changes, or else to its task's page. A tree or history that cannot
+be read takes away only what it would have said, here and in the list.
+
+### What Comes Next
+
+*What comes next, and why* is read from the section *What Comes First* of `docs/standing.md`, as
+the goal is, from a checked edition. It holds one numbered list, among any other text. Each entry
+begins with a short title in bold, goes on with the reason, and continues in indented lines. A
+title opens on a tap for its reason. If the section is missing or in another form, the page says
+so, shows nothing of it, and keeps the rest.
+
+### The Goal
+
+It is read from `docs/roadmap.md` in the synced project documents: *The Goal*, up to its first
+subsection, *What Stays Firm*, and *Days Without A Session*. The page calls no model and fetches
+nothing from outside Den.
+
+- The latest version is shown only if a
   [reconciliation](knowledge-sync.md#reconcile-a-change) at its source revision recorded or
   confirmed it. Otherwise, as after an edit by hand, the section says so and shows nothing
   of it.
-- **Sections.** *The Goal*, up to its first subsection, *What Stays Firm*, and *Days Without
-  A Session* are shown as plain text. A section that the roadmap lacks is named as missing.
-  Each item of a list and each row of a table is a sign. A measure stays beside its
-  threshold, and other long entries open on a tap.
-- **Failures.** If the documents are not synced, cannot be read within a second, or
-  hold a roadmap over 256 KiB, the section says so, and the list of changes is still shown.
-  A version that was read is kept in memory and used again until there is a newer one.
+- If the documents are not synced, cannot be read within a second, or hold a roadmap over
+  256 KiB, the section says so, and the list of changes is still shown.
 
 ### Who Helped
 
-Denden records who helped with each change on `main`, to show how much of its work it
-does without a development agent, [on the tab *Bootstrap*](#how-are-we-doing). The publisher looks every
-15 minutes and, if `main` has moved, asks for a `RecordHelp` task.
+Denden records who helped with each change on `main`, to show how much of its work it does
+without a development agent, [on the tab *Bootstrap*](#how-are-we-doing). Every 15 minutes, if
+`main` has moved, a `RecordHelp` task is asked for.
 
-- **The record.** `project/davecarr1024/denden/help` in Knowledge. Each version holds what one
-  task added: for each pull request that landed, its number, its commit on `main`, when
-  GitHub says it was merged, and its helps. It holds no text of a request, comment or commit.
-- **Progress.** The first record begins after a fixed commit, the one on `main` before the first
-  change that Denden wrote, on 28 December 2026. Each later one goes on from there, about 50
-  commits of `main`'s first-parent line at a time, so a long backlog takes one look for each 50. It goes on past 50 until the commit where it ends
-  contains the one where the last record ended, so that nothing is recorded twice. If two
-  tasks go on from the same version, the first one records, and the other ends well without.
+- **The record** is `project/davecarr1024/denden/help` in Knowledge. It holds no text of a
+  request, comment or commit.
+- **Progress.** The record begins with the first change that Denden wrote, on 28 December 2026.
+  Each task adds about 50 commits of `main`'s first-parent line, so a long backlog takes several.
 - **Landed** is Denden if a `LandChange` task succeeded with that commit, and otherwise
   unknown: GitHub shows the same account for the owner and for an agent.
 - **Wrote** is Denden for a commit that was published for a `DevelopChange` of that pull
   request. A commit that Denden did not publish is a development agent's if it has a
   `Claude-Session` line or a `Co-Authored-By` line that names a model. Any other is unknown,
-  also one in Denden's name whose request is too old to be read. A commit that is in several
-  pull requests of one look counts for the smallest, so that one which only merges others
-  does not count their commits again.
+  also one in Denden's name whose request is too old to be read. A commit in several pull
+  requests of one look counts only for the smallest.
 - **Worded** is a person for a request from the box (`wish-`). For one from GitHub (`ask-`)
   it is an agent if the comment, never edited, ends with "Generated by [Claude Code]". A
   step of a proposal is worded by Denden, and the request for the proposal is judged the same
   way. Anything else is unknown, such as a task whose name a person chose. This goes by the
   name alone, and anyone who may submit a task can submit under such a name.
-- **Answered a proposal** is always unknown. Nothing that the record may go by says who did.
+- **Answered a proposal** is always unknown.
 - **How far it looks.** Only tasks of requests that changed within the 14 days before the
   landing, or since, and were made before it, are read. What they do not show is unknown.
 - **Waiting.** While a `LandChange` task for the pull request has not ended, or GitHub does
