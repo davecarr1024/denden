@@ -114,7 +114,7 @@ func TestTheMenuAndTheBoxOpenAndCloseOnAPhone(t *testing.T) {
 	// The menu opens under the bar, over the page, and marks the page.
 	tap(tab, menuButton)
 	tab.Wait(menuOpen + ` && document.getElementById("menu").getBoundingClientRect().top === 48 &&
-		document.querySelector("nav [aria-current]").textContent === "Overview" &&
+		document.querySelector("nav [aria-current]").textContent === "Bootstrap" &&
 		document.getElementById("read").innerText.startsWith("as of") &&
 		[...document.querySelectorAll("nav a")].every((a) => a.getBoundingClientRect().height >= 44)`)
 	// Only one is open at a time.
@@ -128,8 +128,8 @@ func TestTheMenuAndTheBoxOpenAndCloseOnAPhone(t *testing.T) {
 	tab.Wait(shut + " && " + some)
 	tap(tab, menuButton)
 	tab.Wait(menuOpen + ` && history.state?.panel`)
-	tab.Follow(`nav [href="/tasks"]`)
-	tab.Wait(`location.pathname === "/tasks" && ` + some)
+	tab.Follow(`nav [href="/execution"]`)
+	tab.Wait(`location.pathname === "/execution" && ` + some)
 	// The link took the place of the menu's entry, so one step goes back.
 	load(tab, `history.back()`)
 	tab.Wait(`location.pathname === "/overview" && ` + some + " && " + shut)
@@ -185,8 +185,8 @@ func TestThePanelsOfAPhoneWorkWithoutScripts(t *testing.T) {
 
 	tap(tab, menuButton)
 	tab.Wait(menuOpen)
-	tab.Follow(`nav [href="/tasks"]`)
-	tab.Wait(`location.pathname === "/tasks" && ` + slim)
+	tab.Follow(`nav [href="/execution"]`)
+	tab.Wait(`location.pathname === "/execution" && ` + slim)
 	tap(tab, requestButton)
 	tab.Wait(boxOpen)
 	writeRequest(tab, "A quieter ring.")
@@ -299,7 +299,7 @@ func TestTheBarSaysWhatNeedsTheOwner(t *testing.T) {
 	tab := browser.Open(t, url+"/overview")
 	tab.Resize(360, 640)
 	tab.Wait(slim + ` && document.querySelector('#needs a[href="/for-you"]').textContent.includes("1 waiting for you") &&
-		document.querySelector('#needs a[href="/trouble"]').textContent.includes("2 open in Trouble")`)
+		document.querySelector('#needs a[href="/for-you#wrong"]').textContent.includes("2 need you")`)
 
 	expect := func(url string, parts, lacks []string) {
 		t.Helper()
@@ -319,17 +319,17 @@ func TestTheBarSaysWhatNeedsTheOwner(t *testing.T) {
 		}
 	}
 	report.Store(trouble.Report{})
-	expect(url, []string{"waiting for you"}, []string{"open in Trouble", "Trouble: not known"})
+	expect(url, []string{"waiting for you"}, []string{" need you<", "Trouble: not known"})
 	report.Store(trouble.Report{Stale: true})
 	expect(url, []string{"Trouble: not known"}, nil)
 	report.Store(trouble.Report{Stale: true, Cases: []trouble.Open{{NeedsOwner: true}, {}}})
-	expect(url, []string{`>!</span>1<span aria-hidden="true">?</span>`, "open in Trouble, which may be out of date"},
+	expect(url, []string{`>!</span>1<span aria-hidden="true">?</span>`, "need you, which may be out of date"},
 		[]string{"Trouble: not known"})
 	// Cases that are Denden's to handle say nothing of what needs the owner.
 	report.Store(trouble.Report{Stale: true, Cases: []trouble.Open{{}}})
-	expect(url, []string{"Trouble: not known"}, []string{"open in Trouble"})
+	expect(url, []string{"Trouble: not known"}, []string{" need you<"})
 	report.Store(trouble.Report{Cases: []trouble.Open{{}}})
-	expect(url, []string{"waiting for you"}, []string{"open in Trouble", "Trouble: not known"})
+	expect(url, []string{"waiting for you"}, []string{" need you<", "Trouble: not known"})
 	broken.Store(true)
 	expect(needing(s, waitingFails{s.tasks}, noticed), []string{"Questions for you: not known", "Trouble: not known"}, nil)
 	// Nobody who notices is not the same as nothing noticed.
@@ -346,7 +346,7 @@ func TestAWideWindowHasNoBar(t *testing.T) {
 	tab.Resize(1200, 800)
 	tab.Wait(`document.querySelector("nav").checkVisibility() && document.getElementById("request").checkVisibility() &&
 		document.getElementById("read").checkVisibility() &&
-		![...document.querySelectorAll("header .tool, .here, #needs")].some((c) => c.checkVisibility())`)
+		![...document.querySelectorAll("header button.tool, .here")].some((c) => c.checkVisibility())`)
 	browser.Eval[bool](tab, `(document.querySelector("main").style.minHeight = "3000px", scrollTo(0, 1000), true)`)
 	tab.Wait(`scrollY > 500 && ` + there)
 	// A phone held sideways has the bar.

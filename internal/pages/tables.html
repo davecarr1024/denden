@@ -21,6 +21,8 @@
 {{template "improved" .Improved}}
 {{template "weekly" .Weekly}}
 {{template "list" .}}
+<p><a href="/changes">The changes on a page of their own</a></p>
+<p><a href="/overview">Every open request in full, on Overview</a></p>
 {{end}}
 
 {{define "changes"}}
@@ -81,6 +83,7 @@
 {{range .Runs}}<tr data-task="{{text .Task.Id}}" data-attempt="{{.Number}}"><td><a href="{{link .Task.Id}}">{{text .Task.Id}}</a></td><td>{{.Number}}</td><td class="{{.Look}}"><i class="lamp" aria-hidden="true"></i><span class="sign">{{.Words}}</span>{{with .Explanation}} <span class="why">{{text .}}</span>{{end}}</td><td>{{text .Worker}}</td><td>{{text .Implementation}} {{text .ImplementationVersion}}</td><td>{{text (commit .Attempt)}}</td><td>{{text (models .Attempt)}}</td><td>{{with .StartedAt}}{{template "time" .}}{{end}}</td><td>{{with .EndedAt}}{{template "time" .}}{{end}}</td></tr>
 {{end}}</tbody></table>{{else}}<p class="none">No attempts yet.</p>{{end}}
 {{template "more" .More}}
+<p><a href="/tasks">Every task, one by one</a></p>
 {{end}}
 
 {{define "source"}}{{with .}}{{text .Uri}}{{with .Revision}} at {{text .}}{{end}}{{end}}{{end}}
@@ -103,6 +106,7 @@
 {{end}}</tbody></table>{{else}}<p class="none">Nothing is known yet.</p>{{end}}
 {{if lt (len .Items) .Total}}<p class="none">Only the first {{len .Items}} of {{.Total}} by name are shown.</p>{{end}}
 </details>
+<p><a href="/views">The views that workers made</a></p>
 </section>
 {{end}}
 

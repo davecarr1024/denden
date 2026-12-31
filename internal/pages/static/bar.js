@@ -133,22 +133,30 @@
 
   // The control in the corner. Only an answer of "true" or "false" says how Denden
   // is, and none does while the facts of the page are old. The panel is left as it is.
-  if (stopPanel) {
+  if (den?.hasAttribute("data-live")) {
     const link = den.querySelector("a.den-control");
-    const button = den.querySelector("button.den-control");
+    const button = den.querySelector("button.den-control"); // None for who may only read.
     let stopped; // What the server last said, if that is known.
     let request, timer;
     const show = () => {
       const state = document.body.classList.contains("old") || stopped === undefined ? "unknown" : stopped ? "stopped" : "working";
       if (den.dataset.state === state) return;
-      const held = document.activeElement === link || document.activeElement === button;
+      const held = document.activeElement === link || (button && document.activeElement === button);
       den.dataset.state = state;
-      link.firstElementChild.textContent = state === "stopped" ? "■" : "?";
-      link.querySelector(".den-word").textContent = state === "stopped" ? "Stopped" : "Not known";
-      link.hidden = state === "working";
-      button.hidden = state !== "working";
+      link.firstElementChild.textContent = { stopped: "■", working: "▶", unknown: "?" }[state];
+      link.querySelector(".den-word").textContent = { stopped: "Stopped", working: "Working", unknown: "Not known" }[state];
+      link.hidden = !!button && state === "working";
+      if (button) button.hidden = state !== "working";
       if (held) (link.hidden ? button : link).focus({ preventScroll: true });
     };
+    // The browser gives the keyboard back to the button that opened the panel,
+    // which it cannot if the state has hidden that meanwhile.
+    stopPanel?.addEventListener("toggle", (event) => {
+      const at = document.activeElement;
+      if (event.newState === "closed" && button.hidden && (at === document.body || at === button || stopPanel.contains(at))) {
+        link.focus({ preventScroll: true });
+      }
+    });
     // Not with fetch, which on these pages stands for reading the page itself.
     const read = () => {
       clearTimeout(timer);
