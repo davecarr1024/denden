@@ -93,6 +93,13 @@ tbody + tbody { border-top: 2px solid var(--edge); }
 main > table { display: block; overflow-x: auto; }
 main > table :is(th, td) { overflow-wrap: break-word; }
 main > table :is(th, time) { white-space: nowrap; }
+/* So does one in a fold. In a narrow window its rows are blocks, which this leaves
+   as they are. */
+@media (min-width: 50rem) {
+  main details > table { display: block; overflow-x: auto; }
+  main details > table :is(th, td) { overflow-wrap: break-word; }
+  main details > table :is(th, time) { white-space: nowrap; }
+}
 /* In a narrow window, each row of a stacked table is a block: its first cell and
    the one marked lead on top, then the others, each after its name, which is in
    data-label. A cell without a name is not shown. */
