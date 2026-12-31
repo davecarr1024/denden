@@ -19,19 +19,59 @@ import (
 // change: a later program trusts them to say what an unfinished task was asked for.
 func TestEveryContractHasItsShapeListed(t *testing.T) {
 	t.Parallel()
-	listed := shapeLines(t, readShapes(t))
+	listed := contract.ReadShapes(readShapes(t))
 	for key := range contractsInCode(t) {
-		name, _, _ := strings.Cut(key, " ")
+		name, version, _ := strings.Cut(key, " ")
 		parts, err := contract.Shape(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if want := strings.Join(parts, " "); listed[key] != want {
-			t.Errorf("shapes.txt needs this line, and never another for %s:\n%s %s", key, key, want)
+		if !slices.Equal(listed[key], parts) {
+			t.Errorf("add this line at the end of shapes.txt, and never change another of %s:\n%s",
+				key, shapeLine(listed, name, version, parts))
 		}
 	}
 }
 
+// shapeLine is what a list needs to say that a version has these parts.
+func shapeLine(listed map[string][]string, name, version string, parts []string) string {
+	number, _ := strconv.Atoi(version)
+	var before []string
+	for earlier := range number {
+		if found, ok := listed[name+" "+strconv.Itoa(earlier)]; ok {
+			before = found
+		}
+	}
+	entries := parts
+	if before != nil {
+		entries = nil
+		for _, part := range before {
+			if !slices.Contains(parts, part) {
+				entries = append(entries, "-"+part)
+			}
+		}
+		for _, part := range parts {
+			if !slices.Contains(before, part) {
+				entries = append(entries, "+"+part)
+			}
+		}
+	}
+	return strings.Join(append([]string{name, version}, entries...), " ")
+}
+
+func TestALaterLineSaysOnlyWhatDiffers(t *testing.T) {
+	t.Parallel()
+	const first = "# a list\na.B 1 x y\n"
+	line := shapeLine(contract.ReadShapes(first), "a.B", "2", []string{"y", "z"})
+	if line != "a.B 2 -x +z" {
+		t.Errorf("the line is %q", line)
+	}
+	if got := contract.ReadShapes(first + line + "\n")["a.B 2"]; !slices.Equal(got, []string{"y", "z"}) {
+		t.Errorf("version 2 has %v", got)
+	}
+}
+
+// What is on main stays at the start of the list, so that no line says something else.
 func TestNoShapeOnMainIsChanged(t *testing.T) {
 	t.Parallel()
 	found, err := git(".", "ls-tree", "--full-tree", "--name-only", mainRef, "--", shapesPath)
@@ -45,10 +85,10 @@ func TestNoShapeOnMainIsChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	listed := shapeLines(t, readShapes(t))
-	for key, parts := range shapeLines(t, onMain) {
-		if listed[key] != parts {
-			t.Errorf("the line of %s in shapes.txt is not as on main: restore it", key)
+	now := contract.ReadShapes(readShapes(t))
+	for key, parts := range contract.ReadShapes(onMain) {
+		if !slices.Equal(now[key], parts) {
+			t.Errorf("shapes.txt no longer says of %s what it says on main: restore that line", key)
 		}
 	}
 }
@@ -62,19 +102,6 @@ func readShapes(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(text)
-}
-
-func shapeLines(t *testing.T, text string) map[string]string {
-	t.Helper()
-	lines := map[string]string{}
-	for line := range strings.Lines(text) {
-		name, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
-		version, parts, _ := strings.Cut(rest, " ")
-		if _, err := strconv.Atoi(version); err == nil {
-			lines[name+" "+version] = parts
-		}
-	}
-	return lines
 }
 
 func TestAProgramTakesAnOlderVersionOnlyIfOptionalThingsWereAdded(t *testing.T) {
@@ -137,5 +164,10 @@ func TestDeprecationIsNoChange(t *testing.T) {
 	}
 	if _, ok := value.(map[string]any)["options"]; ok {
 		t.Errorf("options remain in %v", value)
+	}
+	// A message that is no option is looked through, and kept.
+	file := &descriptorpb.FileDescriptorProto{SourceCodeInfo: &descriptorpb.SourceCodeInfo{}}
+	if value, err = contract.CanonicalJSON(file, protojson.MarshalOptions{}); err != nil || len(value.(map[string]any)) != 1 {
+		t.Errorf("a file with no options became %v, %v", value, err)
 	}
 }

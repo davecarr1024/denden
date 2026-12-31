@@ -49,7 +49,9 @@ while writing.
 - **Mixed versions.** During an upgrade, old and new servers and workers run
   together. One that does not know a version leaves the work alone.
 - **Stricter contracts.** A contract whose rule or meaning changes gets a new
-  version, because old values may still be stored.
+  version, because old values may still be stored. If it only gains optional
+  things, unfinished tasks of the old version go on under the new one, so a
+  missing field must mean what its absence meant before.
 - **Stand-ins hide the real place.** What was tested only against a stand-in has not
   run. Try it once where it will live, such as a bare server without Go, or say in the
   pull request that nobody has.

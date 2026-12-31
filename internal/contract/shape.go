@@ -29,7 +29,9 @@ import (
 // adds the field sees to that.
 //
 // A shape is a set of parts, each a short hash: the method, every message and enum
-// that the input and output reach, and every field.
+// that the input and output reach, and every field. A line of shapes.txt is
+// "name version part...". The first line of a contract holds its whole shape, and each
+// later one only what differs from the line before: +part and -part.
 
 //go:embed shapes.txt
 var shapesList string
@@ -37,13 +39,36 @@ var shapesList string
 // shapes are keyed by "name version". Tests add to it.
 var shapes = sync.OnceValue(func() *sync.Map {
 	found := &sync.Map{}
-	for line := range strings.Lines(shapesList) {
-		if fields := strings.Fields(line); len(fields) > 2 && !strings.HasPrefix(fields[0], "#") {
-			found.Store(fields[0]+" "+fields[1], fields[2:])
-		}
+	for key, parts := range ReadShapes(shapesList) {
+		found.Store(key, parts)
 	}
 	return found
 })
+
+// ReadShapes returns the parts of each version that a list holds, in order and
+// keyed by "name version".
+func ReadShapes(list string) map[string][]string {
+	found := map[string][]string{}
+	last := map[string][]string{}
+	for line := range strings.Lines(list) {
+		fields := strings.Fields(line)
+		if len(fields) < 3 || strings.HasPrefix(fields[0], "#") {
+			continue
+		}
+		name := fields[0]
+		parts := slices.Clone(last[name])
+		for _, entry := range fields[2:] {
+			if gone, ok := strings.CutPrefix(entry, "-"); ok {
+				parts = slices.DeleteFunc(parts, func(p string) bool { return p == gone })
+			} else {
+				parts = append(parts, strings.TrimPrefix(entry, "+"))
+			}
+		}
+		slices.Sort(parts)
+		last[name], found[name+" "+fields[1]] = parts, parts
+	}
+	return found
+}
 
 // AddShape tells what an older version of a contract looked like. Tests of what
 // becomes of its tasks use it, and nothing else does.
@@ -137,7 +162,7 @@ func partsOf(name string) ([]part, error) {
 		value, err := CanonicalJSON(shape, protojson.MarshalOptions{UseEnumNumbers: true})
 		text, encoding := json.Marshal([]any{kind, of, value})
 		failed = errors.Join(failed, err, encoding)
-		parts = append(parts, part{hash: fmt.Sprintf("%x", sha256.Sum256(text))[:16], addable: addable})
+		parts = append(parts, part{hash: fmt.Sprintf("%x", sha256.Sum256(text))[:12], addable: addable})
 	}
 	var reach func(protoreflect.MessageDescriptor)
 	reach = func(m protoreflect.MessageDescriptor) {
