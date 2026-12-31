@@ -535,6 +535,9 @@ changes, as on *Changes*. What a reader opened stays open when the page is read 
 *Changes* itself reads none of the plans, the record, the principles, what happens now, what
 comes next or the goal. No sign of the roadmap is marked as met, and each still reads *Not
 measured yet*.
+After the time until a window resets, the plans say about how much of the whole plan will be
+unused or short of where Denden stops by then, or *just enough*, unless that is not known or the
+reading is too old to choose by.
 
 - **The picture** has three rows over the same days, **Worded**, **Written** and **Landed**: the
   last 14 days up to the latest recorded landing, the latest at the right, and none before the

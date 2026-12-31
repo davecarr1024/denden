@@ -6,12 +6,13 @@ import (
 	"time"
 
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/plans/readingage"
 )
 
-// plans are the ones that Denden knows to draw on, each shown also before it has
-// a reading.
-var plans = []string{"claude-plan", "codex-plan"}
+// subscriptions are the plans that Denden knows to draw on, each shown also
+// before it has a reading.
+var subscriptions = []string{"claude-plan", "codex-plan"}
 
 // PlanRow is one window of a plan, in words.
 type PlanRow struct{ Plan, Window, Used, Stops, Resets, Read string }
@@ -21,7 +22,7 @@ type PlanRow struct{ Plan, Window, Used, Stops, Resets, Read string }
 func Plans(listed *planv1.ListReadingsResponse) []PlanRow {
 	now := listed.GetReadAt().AsTime()
 	read := map[string]*planv1.Reading{}
-	names := slices.Clone(plans)
+	names := slices.Clone(subscriptions)
 	for _, r := range listed.GetReadings() {
 		read[r.Plan] = r
 		names = append(names, r.Plan)
@@ -47,6 +48,9 @@ func Plans(listed *planv1.ListReadingsResponse) []PlanRow {
 			if w.ResetsAt != nil {
 				if left := w.ResetsAt.AsTime().Sub(now); left > 0 {
 					row.Resets = "in " + span(left)
+					if age <= readingage.Limit {
+						row.Resets += forecast(w, r, now)
+					}
 				} else {
 					row.Used, row.Resets = "not known", "since it was read"
 				}
@@ -55,6 +59,23 @@ func Plans(listed *planv1.ListReadingsResponse) []PlanRow {
 		}
 	}
 	return rows
+}
+
+// forecast says what a window that has not reset is expected to have left when
+// it does, or nothing where its pace is not known.
+func forecast(w *planv1.Window, r *planv1.Reading, now time.Time) string {
+	left, known := plans.AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
+	switch {
+	case !known:
+		return ""
+	case left > 0:
+		return fmt.Sprintf(", about %d%% unused by then", left)
+	// AtReset rounds down, so -1 is what is short by less than 1 percent.
+	case left < -1:
+		return fmt.Sprintf(", about %d%% short by then", -left)
+	default:
+		return ", just enough"
+	}
 }
 
 func ago(d time.Duration) string {
