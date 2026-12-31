@@ -232,6 +232,7 @@ name a task, as in `/world?id=…`.
 ### Lines And The Inspector
 
   Lines differ for a submitted child, an input from a sibling, a handoff, a reused
+<<<<<<< main
   view, and knowledge that a task stored or was given. A pulse runs along a line once, only for
   a change seen between two fresh readings: a new child, a handoff, an input that became
   complete, a reused view, or knowledge stored or given.
@@ -246,6 +247,28 @@ name a task, as in `/world?id=…`.
 
 ### Looking Closer
 
+=======
+  view, and knowledge that a task stored or was given. A pulse runs along a line once, only for a change seen between two fresh
+  readings: a new child, a handoff, an input that became complete, a reused view, or knowledge
+  stored or given.
+  With less motion, what changed is marked instead. **The inspector** opens only after a click
+  or tap on a shape or line: at the right of a window of at least 50rem, at most a third of
+  it, and else from the bottom, at most half of its height. The map moves what was selected,
+  a shape with the name below it, to where it is seen beside it. It says which
+  implementation works or worked on a task, and leaves out the worker's ID; a person is named. Its button, Escape, going back, a click on empty space, and
+  on a phone a pull downwards on its head close it, and then nothing is selected. A new
+  reading leaves it, its scrolling and the text selected in it alone while what it says
+  stays the same. The legend opens from a button in a corner of the map. Selecting a shape or line shows its
+  record, except that the shape of a question leads to For you. The map selects a question by
+  itself when the address names nothing else, and a line or the inspector can lead to one. The
+  inspector then says what it holds up, also what is not on the map. When what is
+  selected leaves the map, the inspector is cleared.
+  The map arranges itself for the room that it has, and all of it is in the window without
+  any zoom by the reader. On a map that is drawn smaller, a request's name keeps its size on the
+  screen: the shapes of a request stand lower to make room for it. Where that is not enough for
+  a name, the requests are made larger for their names if the map is then drawn no smaller. A
+  name without room is cut after a whole word. Looked at closely, the request has its shapes and outline as at full size.
+>>>>>>> change
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it.
