@@ -64,7 +64,7 @@ func TestAnOpenTableFollowsTheWork(t *testing.T) {
 	tab.Wait(`document.body.innerText.includes("No attempts yet") && document.querySelector("nav [aria-current]").innerText === "Execution"`)
 	s.submit(nil, "plan", tt.Look("rail"))
 	s.claim("ann")
-	tab.Wait(`document.querySelector('#workers [data-worker="ann"]')?.innerText.includes("plan") && !!document.querySelector("#runs .lit")`)
+	tab.Wait(`document.querySelector('#workers [data-worker="ann"]')?.textContent.includes("plan") && !!document.querySelector("#runs .lit")`)
 	s.broken.Store(true)
 	tab.Wait(`document.body.classList.contains("old")`)
 }
