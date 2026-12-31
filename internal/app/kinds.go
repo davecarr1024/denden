@@ -45,7 +45,7 @@ var (
 	byPublisher = []string{
 		publish.UpdateChange.Name, publish.PublishChange.Name, publish.CheckChange.Name, publish.OpenChange.Name,
 		publish.AskOwner.Name, publish.AssessChange.Name, publish.LandChange.Name, project.ReconcileDocuments.Name,
-		project.RecordHelp.Name,
+		project.RecordHelp.Name, publish.KeepLessons.Name,
 	}
 )
 

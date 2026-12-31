@@ -121,7 +121,7 @@ func text(p *changev1.Patch) string {
 }
 
 func (s *team) implementations() []work.Implementation {
-	return append(develop.Implementations(),
+	return append(develop.Implementations(develop.Lessons{}),
 		work.Implement(develop.WriteChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
 			s.writes.Add(1)
 			first := patch("d1")
