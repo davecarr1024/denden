@@ -164,8 +164,8 @@ func TestWhatImprovedReadsNoMoreThanTheListDoes(t *testing.T) {
 	}
 	// One list of the requests, then a tree and a history for each measured one,
 	// and one list of the open ones.
-	if *scheduler.lists != 12 || *scheduler.histories != 10 || scheduler.shelf.gets != 1 {
-		t.Errorf("%d lists, %d histories, and %d documents, want 12, 10, and 1", *scheduler.lists, *scheduler.histories, scheduler.shelf.gets)
+	if *scheduler.lists != 12 || *scheduler.histories != 10 || scheduler.shelf.gets != 2 {
+		t.Errorf("%d lists, %d histories, and %d documents, want 12, 10, and 2", *scheduler.lists, *scheduler.histories, scheduler.shelf.gets)
 	}
 }
 

@@ -18,39 +18,40 @@ const (
 
 var boldTitle = regexp.MustCompile(`^\*\*(.+?)\*\*(.*)$`)
 
-// outsideReading is what one version of the project documents says waits.
-type outsideReading struct {
+// titledReading is a list with titles in bold, as one version of the project
+// documents holds it.
+type titledReading struct {
 	// Problem says why no entry is shown.
 	Problem  string
-	Entries  []outsideEntry
+	Entries  []titledEntry
 	Revision string
 	ReadAt   *timestamppb.Timestamp
 }
 
-type outsideEntry struct{ Title, Rest string }
+type titledEntry struct{ Title, Rest string }
 
-func (p pages) outside(ctx context.Context) outsideReading {
+func (p pages) outside(ctx context.Context) titledReading {
 	read := p.document(ctx, outsidePath)
 	if read.Problem != "" {
-		return outsideReading{Problem: read.Problem}
+		return titledReading{Problem: read.Problem}
 	}
 	lines, found := sectionOf(strings.Split(read.Text, "\n"), outsideSection, true)
 	if !found {
-		return outsideReading{Problem: outsidePath + " has no “" + outsideSection + "” section."}
+		return titledReading{Problem: outsidePath + " has no “" + outsideSection + "” section."}
 	}
 	entries, listed := titledList(lines)
 	switch {
 	case !listed:
-		return outsideReading{Problem: "The “" + outsideSection + "” section of " + outsidePath + " is not a list whose entries begin with a title in bold."}
+		return titledReading{Problem: "The “" + outsideSection + "” section of " + outsidePath + " is not a list whose entries begin with a title in bold."}
 	case len(entries) == 0:
-		return outsideReading{Problem: "The “" + outsideSection + "” section of " + outsidePath + " is empty."}
+		return titledReading{Problem: "The “" + outsideSection + "” section of " + outsidePath + " is empty."}
 	}
-	return outsideReading{Entries: entries, Revision: read.Revision, ReadAt: read.RecordedAt}
+	return titledReading{Entries: entries, Revision: read.Revision, ReadAt: read.RecordedAt}
 }
 
 // titledList reads a list whose entries begin with a title in bold, and reports
 // whether the lines are nothing but that. An entry goes on in indented lines.
-func titledList(lines []string) ([]outsideEntry, bool) {
+func titledList(lines []string) ([]titledEntry, bool) {
 	var items []string
 	for _, line := range lines {
 		said := strings.TrimSpace(line)
@@ -66,13 +67,13 @@ func titledList(lines []string) ([]outsideEntry, bool) {
 			return nil, false
 		}
 	}
-	var entries []outsideEntry
+	var entries []titledEntry
 	for _, item := range items {
 		parts := boldTitle.FindStringSubmatch(item)
 		if parts == nil || strings.TrimSpace(parts[1]) == "" {
 			return nil, false
 		}
-		entries = append(entries, outsideEntry{Title: plain(strings.TrimSpace(parts[1])), Rest: plain(strings.TrimSpace(parts[2]))})
+		entries = append(entries, titledEntry{Title: plain(strings.TrimSpace(parts[1])), Rest: plain(strings.TrimSpace(parts[2]))})
 	}
 	return entries, true
 }
