@@ -1706,6 +1706,15 @@ built from, and a program that was built from no commit starts nothing:
    finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
    tests failed at once, one broken change explains that, so it is left out. Once a repair is
    on `main`, only requests that began with it count.
+
+   A test that failed GitHub's check on a commit that then passed it, within one request, fails
+   by chance. Once is enough for that, and such findings come first. The program looks for them in
+   the public finished requests among the 200 that changed last, and keeps them for three days
+   from the passing check, by the database's clock. It is such a finding only while the request's
+   last version is on `main`, the package that the log names still has the test there in a
+   `_test.go` file, that file is as it was in the version that failed, and no repair of it is on
+   `main` since. Repairs older than the 25 changes then count too, and are told to the choice.
+   What the program found in the tasks of a finished request it remembers until it restarts.
 3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
