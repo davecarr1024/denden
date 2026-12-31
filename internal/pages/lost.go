@@ -168,7 +168,7 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 		made.Partial = unreadOf(missing, short)
 	}
 	if complete && recorded {
-		made.Took = o.changeTime(ended.Tasks, over, now.Add(-pace.Day))
+		made.Took = o.changeTime(ctx, ended.Tasks, over, now.Add(-pace.Day))
 	}
 	// The time in which nothing was asked is of the day and not of requests, so
 	// it is not one of the causes.
@@ -245,14 +245,16 @@ func lostLine(loss pace.Loss) string {
 // changeTime says the middle of how long the changes took that landed since
 // from, from their requests to main, and how that divides at the end of the
 // request. over are the ended requests of the day. A request may have ended
-// before it and landed in it: its end is known only if this view has read its
-// history already, and without every end the time is not divided.
-func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from time.Time) string {
+// before it and landed in it: its end is read from its history, of at most
+// lostReads such requests that this view has not read yet, and without every end
+// the time is not divided.
+func (o *onceReader) changeTime(ctx context.Context, listed []*taskv1.Task, over []pace.Request, from time.Time) string {
 	ends := map[string]time.Time{}
 	for _, r := range over {
 		ends[r.ID] = r.Story[0].Ended.AsTime()
 	}
 	var whole, asked, waiting []time.Duration
+	reads := 0
 	for _, root := range listed {
 		if root.Contract != develop.DevelopChange.Name {
 			continue
@@ -266,9 +268,16 @@ func (o *onceReader) changeTime(listed []*taskv1.Task, over []pace.Request, from
 		whole = append(whole, landed.at.Sub(submitted))
 		end, ok := ends[root.Id]
 		if !ok {
-			for _, change := range o.histories[root.Id].changes {
-				if change.Task == root.Id && task.Final(change.To) {
-					end, ok = change.At.AsTime(), true
+			if _, read := o.histories[root.Id]; read || reads < lostReads {
+				if !read {
+					reads++
+				}
+				// One that cannot be read has no transitions, and so no end.
+				changes, _ := o.history(ctx, root.Id)
+				for _, change := range changes {
+					if change.Task == root.Id && task.Final(change.To) {
+						end, ok = change.At.AsTime(), true
+					}
 				}
 			}
 		}
