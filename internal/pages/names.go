@@ -51,6 +51,8 @@ var mapWords = map[string]string{
 	planning.WordChange.Name:            "Wording the request",
 	propose.Propose.Name:                "Planning the proposal",
 	propose.GatherProject.Name:          "Reading the project",
+	propose.ChooseParts.Name:            "Choosing what to read",
+	propose.CutProject.Name:             "Leaving out the rest",
 	propose.DraftProposal.Name:          "Drafting the proposal",
 	propose.BriefProposal.Name:          "Writing the brief",
 	propose.FollowUp.Name:               "Following up on your answer",

@@ -59,6 +59,10 @@ var (
 			}
 			return answers(in, out)
 		})
+	ChooseParts = contract.Must[*proposalv1.ChoosePartsRequest, *proposalv1.Parts]("denden.proposal.v1.ProposalService.ChooseParts").
+			Promising(there)
+	CutProject = contract.Must[*proposalv1.CutProjectRequest, *proposalv1.Project]("denden.proposal.v1.ProposalService.CutProject").
+			Promising(fits)
 	BriefProposal = contract.Must[*proposalv1.BriefProposalRequest, *decisionv1.Brief]("denden.proposal.v1.ProposalService.BriefProposal").
 			Promising(func(in *proposalv1.BriefProposalRequest, out *decisionv1.Brief) error {
 			// FollowUp knows only these.
@@ -163,6 +167,8 @@ func Implementations(m model.Model, plan string, repositories Repositories) []wo
 		work.Implement(FollowUp, "plan", version, followUp),
 		work.Implement(BriefProposal, "layout", version, brief),
 		work.Implement(GatherProject, "git", version, repositories.gather),
+		work.Implement(CutProject, "headings", version, cut),
+		ChooseBy(m, plan),
 		DraftBy(m, plan),
 	}
 }
@@ -183,8 +189,11 @@ func propose(ctx context.Context, t *work.Task, in *proposalv1.ProposeRequest) (
 // discuss has a proposal written, after what was said so far, and asks about it.
 func discuss(p *work.Plan, so *proposalv1.FollowUpRequest) (work.Result[*proposalv1.Decided], error) {
 	project := work.Step(p, "gather", GatherProject, &proposalv1.GatherProjectRequest{Repository: so.Request.GetRepository(), Documents: documents})
-	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
+	parts := work.Step(p, "choose", ChooseParts, &proposalv1.ChoosePartsRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
 		work.Bind("project", project))
+	short := work.Step(p, "cut", CutProject, &proposalv1.CutProjectRequest{}, work.Bind("project", project), work.Bind("parts", parts))
+	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
+		work.Bind("project", short))
 	return askAbout(p, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1}, work.Bind("proposal", drafted))
 }
 

@@ -1531,14 +1531,18 @@ only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps a
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
-2. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
+2. **Choose what to read.** A document of more than 16 KiB is not read whole, because the
+   documents grow and what an answer may cost does not. A model sees their headings and names the parts that this
+   proposal needs, and a program keeps those in their places, up to 100 KiB, and names the
+   ones that it leaves out.
+3. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
    Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
    risk, what is left for a person, and one to five changes in order, each worded so that
    the writer can start from it. A program sets what each change may count, at most 12
    dollars. The model reads what an earlier proposal was answered.
-3. **Brief.** A program lays that out for a person, as above.
-4. **Decide,** which a person does.
-5. **Follow up.** Yes or no ends it. Asking to be told more, or a text, goes back to the
+4. **Brief.** A program lays that out for a person, as above.
+5. **Decide,** which a person does.
+6. **Follow up.** Yes or no ends it. Asking to be told more, or a text, goes back to the
    model with all that was said. Putting it off asks the same again as a new question, which
    comes last in the list. After twelve questions without a decision it ends as not approved.
 

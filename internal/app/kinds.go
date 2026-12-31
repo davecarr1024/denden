@@ -20,21 +20,21 @@ import (
 var (
 	byClaude = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name, judge.ExplainChange.Name,
-		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name, review.FindSimplifications.Name,
+		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.FindSimplifications.Name,
 		review.AvailableProjectDefects.Name,
 		planning.PickNext.Name, planning.WordChange.Name,
 	}
 	byCodex = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name, judge.ExplainChange.Name,
 		review.FindDefects.Name, review.FindProjectDefects.Name,
-		review.FindSimplifications.Name, propose.DraftProposal.Name, review.AvailableProjectDefects.Name,
+		review.FindSimplifications.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.AvailableProjectDefects.Name,
 		planning.PickNext.Name, planning.WordChange.Name,
 	}
 	// besideCodex is what programs do in the worker that holds Codex's login.
 	besideCodex = []string{
 		review.ReviewChange.Name, review.Prepare.Name, review.ReadInvariant.Name,
 		review.ProjectFindings.Name, review.Combine.Name,
-		propose.Propose.Name, propose.FollowUp.Name, propose.BriefProposal.Name, propose.GatherProject.Name,
+		propose.Propose.Name, propose.FollowUp.Name, propose.BriefProposal.Name, propose.GatherProject.Name, propose.CutProject.Name,
 	}
 	// byWorker needs no login.
 	byWorker = []string{
