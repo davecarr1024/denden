@@ -5,7 +5,6 @@
 package contract_test
 
 import (
-	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -67,12 +66,12 @@ func hashContract(method protoreflect.MethodDescriptor) (string, error) {
 	parts := map[string]any{}
 	var errs []error
 	include := func(name string, message proto.Message) {
-		value, err := canonicalJSON(message, protojson.MarshalOptions{})
+		value, err := contract.CanonicalJSON(message, protojson.MarshalOptions{})
 		parts[name], errs = value, append(errs, err)
 	}
 	include("method", shape)
 	// Above, the enum values in options are written as names only.
-	numbered, err := canonicalJSON(shape, protojson.MarshalOptions{UseEnumNumbers: true})
+	numbered, err := contract.CanonicalJSON(shape, protojson.MarshalOptions{UseEnumNumbers: true})
 	parts["method, numbered"], errs = numbered, append(errs, err)
 	var add func(protoreflect.Descriptor)
 	add = func(d protoreflect.Descriptor) {
@@ -89,9 +88,9 @@ func hashContract(method protoreflect.MethodDescriptor) (string, error) {
 			if d.Options().(*descriptorpb.EnumOptions).GetAllowAlias() {
 				errs = append(errs, fmt.Errorf("%s has allow_alias, which a contract's types may not", name))
 			}
-			include(name, enumShape(d))
+			include(name, contract.EnumShape(d))
 		case protoreflect.MessageDescriptor:
-			include(name, messageShape(d))
+			include(name, contract.MessageShape(d))
 			for i := range d.Fields().Len() {
 				field := d.Fields().Get(i)
 				if m := field.Message(); m != nil {
@@ -112,90 +111,6 @@ func hashContract(method protoreflect.MethodDescriptor) (string, error) {
 	// encoding/json writes the keys of a map in order.
 	all, err := json.Marshal(parts)
 	return fmt.Sprintf("%x", sha256.Sum256(all)), errors.Join(append(errs, err)...)
-}
-
-// canonicalJSON leaves out deprecation, and reads protojson back, because
-// protojson varies its spacing on purpose.
-func canonicalJSON(message proto.Message, as protojson.MarshalOptions) (any, error) {
-	message = proto.Clone(message)
-	forgetDeprecation(message.ProtoReflect())
-	text, err := as.Marshal(message)
-	if err != nil {
-		return nil, err
-	}
-	var value any
-	err = json.Unmarshal(text, &value)
-	return value, err
-}
-
-// forgetDeprecation clears "deprecated" from the options of a descriptor and of
-// everything in it, and drops options that then say nothing.
-func forgetDeprecation(descriptor protoreflect.Message) {
-	descriptor.Range(func(field protoreflect.FieldDescriptor, value protoreflect.Value) bool {
-		switch {
-		case field.IsExtension() || field.Message() == nil:
-		case field.IsList():
-			for i := range value.List().Len() {
-				forgetDeprecation(value.List().Get(i).Message())
-			}
-		case field.Name() == "options":
-			options := value.Message()
-			// Not every kind of options has it.
-			if deprecated := options.Descriptor().Fields().ByName("deprecated"); deprecated != nil {
-				options.Clear(deprecated)
-			}
-			if proto.Size(options.Interface()) == 0 {
-				descriptor.Clear(field)
-			}
-		default:
-			forgetDeprecation(value.Message())
-		}
-		return true
-	})
-}
-
-// messageShape is a message without its nested declarations, which count only
-// if a field reaches them, and with fields and oneofs in the order of their
-// numbers.
-func messageShape(message protoreflect.MessageDescriptor) *descriptorpb.DescriptorProto {
-	shape := protodesc.ToDescriptorProto(message)
-	shape.NestedType, shape.EnumType, shape.Extension = nil, nil, nil
-	shape.ReservedRange, shape.ReservedName = nil, nil
-	for i, field := range shape.Field {
-		// Proto3 packs by default, so saying so changes nothing.
-		if field.GetOptions().GetPacked() {
-			field.Options.Packed = nil
-		}
-		// Set it always, whether or not the generator wrote it down.
-		field.JsonName = proto.String(message.Fields().Get(i).JSONName())
-	}
-	slices.SortFunc(shape.Field, func(a, b *descriptorpb.FieldDescriptorProto) int {
-		return cmp.Compare(a.GetNumber(), b.GetNumber())
-	})
-	var oneofs []*descriptorpb.OneofDescriptorProto
-	moved := map[int32]int32{}
-	for _, field := range shape.Field {
-		if field.OneofIndex == nil {
-			continue
-		}
-		from := field.GetOneofIndex()
-		if _, ok := moved[from]; !ok {
-			moved[from] = int32(len(oneofs))
-			oneofs = append(oneofs, shape.OneofDecl[from])
-		}
-		field.OneofIndex = proto.Int32(moved[from])
-	}
-	shape.OneofDecl = oneofs
-	return shape
-}
-
-func enumShape(enum protoreflect.EnumDescriptor) *descriptorpb.EnumDescriptorProto {
-	shape := protodesc.ToEnumDescriptorProto(enum)
-	shape.ReservedRange, shape.ReservedName = nil, nil
-	slices.SortFunc(shape.Value, func(a, b *descriptorpb.EnumValueDescriptorProto) int {
-		return cmp.Compare(a.GetNumber(), b.GetNumber())
-	})
-	return shape
 }
 
 // parseList reads lines of "name version hash". Each entry is keyed by the name
@@ -698,7 +613,7 @@ func TestOptionEnumsHaveNumbers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := canonicalJSON(study.Options(), protojson.MarshalOptions{UseEnumNumbers: true})
+	got, err := contract.CanonicalJSON(study.Options(), protojson.MarshalOptions{UseEnumNumbers: true})
 	want := map[string]any{"[denden.contract.v1.contract]": map[string]any{
 		"version": 1.0, "effects": []any{1.0, 2.0},
 	}}

@@ -333,7 +333,7 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	if review1 != nil {
 		first = opinionOf(defects, review1)
 		first.standsFor = replaced(defects)
-		first.passed = passed && review1.ContractVersion == review.ReviewChange.Version
+		first.passed = passed && review.ReviewChange.Takes(review1.ContractVersion)
 	}
 	if material != nil {
 		second = opinionOf(review2, review2)

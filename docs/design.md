@@ -175,7 +175,9 @@ code around it. The scheduler needs no knowledge of those patterns.
   the same key and request, it gets the existing task back. The same key with a
   different request is rejected. The contract's version is part of the request,
   so a parent that is retried after an upgrade cannot adopt a child that was
-  submitted under the old version; it fails instead of mixing the two.
+  submitted under an old version; it fails instead of mixing the two. The one
+  exception is a version whose tasks the new program
+  [still takes](#versions-that-only-add).
 - **Nondeterministic plans.** If a model decides what to submit, planning is its
   own task. Its stored value then drives submission, so a retry repeats the
   same plan.
@@ -263,6 +265,23 @@ only a server with another contract version can go on with says so when it is
 read. A dependent task's inputs are complete only when its dependencies
 succeed, so it looks for a matching view then. Every task is recorded as Blocked
 first, even if it is Ready in the same transaction.
+
+<a name="versions-that-only-add"></a>
+### Versions that only add
+
+A program also takes the unfinished tasks of an older version of a contract when
+all that changed since is that fields, messages or enums were added: its workers
+are given them, people can answer them, and their parents can ask for them again.
+An upgrade then does not wait for them. The program proves this itself, from the
+shape it keeps of each published version (`internal/contract/shapes.txt`) and
+from its own types. A changed or removed field, a new field in a oneof or with
+options, a changed enum or method, and a version raised only because something
+means something else are all refused, and the upgrade waits as before. So does
+one from a version published before the shapes were kept.
+
+The shapes say nothing about code. Whoever adds a field sees to it that a task
+without it means what it meant before. Views are not carried: a value is reused
+only under the version that made it.
 
 When a task succeeds, directly or through a handoff, and its contract allows
 reuse, its value is stored as a view. The rules only say which tasks succeeded;
