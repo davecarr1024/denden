@@ -1,6 +1,6 @@
 {{define "more"}}{{if .}}<p class="none">Only the latest are shown. Older ones may have been left out.</p>{{end}}{{end}}
 
-{{define "names"}}{{range $i, $n := .}}{{if $i}}, {{end}}<a href="{{link $n.Id}}">{{text $n.Id}}</a>{{end}}{{end}}
+{{define "names"}}{{range $i, $r := .}}{{if $i}}, {{end}}<a href="{{link $r.Task.Id}}">{{text $r.Task.Id}}</a>{{end}}{{end}}
 
 {{define "statecell"}}<td class="{{.Look}}"><i class="lamp" aria-hidden="true"></i>{{template "sign" .}} {{template "why" .}}</td>{{end}}
 
@@ -77,21 +77,21 @@
 first fold in #input and in #timeline. */}}{{define "execution"}}
 <section id="outside">
 <h1>Now</h1>
-{{with .Summary}}{{range .Busy}}<details data-fold="{{.Key}}"><summary>{{text .Name}}: {{range $i, $a := .Held}}{{if $i}}; {{end}}{{text $a.Task.Name}} for “{{text $a.Title}}”, {{$a.For}} so far{{end}}</summary>
-{{range .Held}}<p>{{text .Task.Name}}: attempt {{.Number}}, by {{text .Implementation}} {{text .ImplementationVersion}}. Models: {{text (models .Attempt)}}. Began {{template "time" .StartedAt}}.</p>
+{{with .Summary}}{{range .Busy}}<details data-fold="{{.Key}}"><summary>{{text .Worker}}: {{text .Task.Name}} for “{{text .Title}}”, {{.For}} so far</summary>
+<p>{{text .Task.Name}}: attempt {{.Number}}, by {{text .Implementation}} {{text .ImplementationVersion}}. Models: {{text (models .Attempt)}}. Began {{template "time" .StartedAt}}.</p>
 <p><a href="{{link .Task.Id}}">The task</a> · <a href="/world?id={{.Task.Id}}">Its place on World</a></p>
-{{end}}</details>
-{{else}}<p>Nobody was at work when this was read.</p>
+</details>
+{{else}}<p>{{if $.More}}No step was seen running in this reading, which was cut short.{{else}}Nobody was at work when this was read.{{end}}</p>
 {{end}}{{if and .Reader $.Runs}}<p class="why">Who made each attempt is not shown to you, so workers are not counted.</p>
-{{else if .Idle}}<p>{{.Idle}} {{if .Busy}}other {{end}}{{if eq .Idle 1}}worker was{{else}}workers were{{end}} seen, and did nothing when this was read.</p>
+{{else if .Idle}}<p>{{if $.More}}At least {{end}}{{.Idle}} {{if .Busy}}other {{end}}{{if eq .Idle 1}}worker was{{else}}workers were{{end}} seen in this reading{{if not $.More}}, and did nothing then{{end}}. {{if eq .Idle 1}}It{{else}}Some{{end}} may have been replaced.</p>
 {{end}}<h2>Lately</h2>
-<p>{{with .Since}}Since {{template "time" .}}, which is as far as this reading reaches and not a whole day{{else}}In the last 24 hours{{end}}: {{.Ended}} attempt{{if ne .Ended 1}}s{{end}} ended. {{.Gave}} gave a result, {{.Again}} {{if eq .Again 1}}was{{else}}were{{end}} put off or tried again, and {{.Failed}} failed.{{with .Cancelled}} {{.}} {{if eq . 1}}was{{else}}were{{end}} cancelled.{{end}}</p>
+<p>{{with .Since}}Since {{template "time" .}}, which is as far as this reading reaches and not a whole day{{else}}In the last 24 hours{{end}}: {{if $.More}}at least {{end}}{{.Ended}} attempt{{if ne .Ended 1}}s{{end}} ended. {{if $.More}}At least {{end}}{{.Gave}} gave a result, {{if $.More}}at least {{end}}{{.Again}} {{if eq .Again 1}}was{{else}}were{{end}} put off or tried again, and {{if $.More}}at least {{end}}{{.Failed}} failed.{{with .Cancelled}} {{if $.More}}At least {{end}}{{.}} {{if eq . 1}}was{{else}}were{{end}} cancelled.{{end}}</p>
 {{range .Failing}}<p>The latest three attempts of {{text .Name}} all failed. The last: {{text .Why}}</p>
 {{end}}{{end}}</section>
 {{if .Workers}}<div id="input"><details><summary><h2>Every worker</h2></summary>
 <p class="none">Everyone who made one of the attempts below. Denden keeps no other list of workers.</p>
 <table id="workers" class="stacked changes"><thead><tr><th>Worker</th><th>Works on</th><th>Attempts</th><th>Latest started</th></tr></thead><tbody>
-{{range .Workers}}<tr data-worker="{{text .Name}}"><td class="lead" data-label="Worker">{{text .Name}}</td><td data-label="Works on">{{if .Now}}{{template "names" .Now}}{{else}}<span class="none">nothing</span>{{end}}</td><td data-label="Attempts">{{.Attempts}}</td><td{{if .Latest}} data-label="Latest started"{{end}}>{{with .Latest}}{{template "time" .}}{{end}}</td></tr>
+{{range .Workers}}<tr data-worker="{{text .Name}}"><td class="lead" data-label="Worker">{{text .Name}}</td><td data-label="Works on">{{if .Now}}{{template "names" .Now}}{{else}}<span class="none">{{if $.More}}none seen running{{else}}nothing{{end}}</span>{{end}}</td><td data-label="Attempts">{{if $.More}}at least {{end}}{{len .Made}}</td><td{{if .Latest}} data-label="Latest started"{{end}}>{{with .Latest}}{{template "time" .}}{{end}}</td></tr>
 {{end}}</tbody></table>
 </details></div>
 <div id="timeline"><details><summary><h2>Every attempt</h2></summary>
