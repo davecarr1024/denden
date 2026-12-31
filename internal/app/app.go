@@ -481,7 +481,8 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		if err != nil {
 			return err
 		}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(), []work.Implementation{planning.Choose()},
+		lessons := develop.Lessons{Items: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)}
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(lessons), []work.Implementation{planning.Choose()},
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -512,6 +513,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	offers := publish.Publisher{
 		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
 	}.Implementations()
+	offers = append(offers, publish.Keeper(items, tasks, log))
 	if project.Composition(hub.Repository) != nil {
 		offers = append(offers, project.Reconciler(items, hub, log), project.Recorder(items, tasks, hub, log))
 	}
@@ -525,6 +527,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
+	asked.Go(func() { publish.WatchLessons(ctx, tasks, log, askWait) })
 	worker.Run(ctx)
 	asked.Wait()
 	log.InfoContext(ctx, "stopped")

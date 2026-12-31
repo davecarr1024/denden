@@ -4,6 +4,7 @@ package denden.change.v1;
 
 import "denden/contract/v1/contract.proto";
 import "denden/decision/v1/approve.proto";
+import "denden/knowledge/v1/knowledge.proto";
 import "denden/review/v1/review.proto";
 
 option go_package = "github.com/davecarr1024/denden/gen/denden/change/v1;changev1";
@@ -18,11 +19,12 @@ service ChangeService {
   // Version 6 keeps the round and its approval steps on the same contracts.
   // Version 7 keeps the round on the same contracts as the next step, and so does 8.
   // Version 9 has a failed head that the fixer left as it is checked once more.
+  // Version 10 gives writers lessons of earlier repairs.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 9
+      version: 10
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -34,11 +36,12 @@ service ChangeService {
   // WriteChange makes a patch that does what a request asks for.
   // Version 2 lets a writer that sees only some files ask once for more, by
   // handing off to a second WriteChange that names them.
+  // Version 3 takes lessons of earlier repairs.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc WriteChange(WriteChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 2
+      version: 3
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -49,11 +52,12 @@ service ChangeService {
   // review found something. It returns the whole change against the same base, and
   // the same patch again if it found nothing to do.
   // Version 3 takes a verdict that can name an earlier run of the head that failed.
+  // Version 4 takes lessons of earlier repairs.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc FixChange(FixChangeRequest) returns (Patch) {
     option (denden.contract.v1.contract) = {
-      version: 3
+      version: 4
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -68,11 +72,12 @@ service ChangeService {
   // Version 8 asks a model whether a change may land that a model may approve.
   // Version 9 has a change explained before its owner is asked.
   // Version 10 has a failed head that the fixer left as it is checked once more.
+  // Version 11 goes on with rounds that give writers lessons.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 10
+      version: 11
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -133,6 +138,11 @@ service ChangeService {
       ]
     };
   }
+  // KeepLessons records what the repairs of a finished public change teach. It
+  // asks no model, and no change waits for it.
+  rpc KeepLessons(KeepLessonsRequest) returns (KeepLessonsResponse) {
+    option (denden.contract.v1.contract) = {version: 1};
+  }
   // AssessChange says whether a change is ordinary: whether a rule may approve
   // everything that it does, by the project's standards where it began.
   // Version 2 also says whether a model may approve it, and who wrote it.
@@ -182,11 +192,12 @@ service ChangeService {
   // Version 3 goes on with that next step, and so does 4.
   // Version 5 has the change repaired if the owner asks for that.
   // Version 6 goes on with the next step that can have a failed head checked once more.
+  // Version 7 goes on with the next step whose rounds give writers lessons.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Answered(AnsweredRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 6
+      version: 7
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -457,6 +468,38 @@ message WriteChangeRequest {
   // the whole repository pays no heed, and one without does not ask again.
   // Whoever asks for a change leaves it out.
   repeated string look_at = 2;
+  // What earlier repairs teach about the files of this request.
+  repeated GivenLesson lessons = 3;
+}
+
+// Lesson says that changing a file broke some tests, and what repaired it. Every
+// part has a checked form, and none is text of a log, a request or a model.
+message Lesson {
+  string repository = 1;
+  string file = 2;
+  // Top-level Go test functions that failed.
+  repeated string tests = 3;
+  // The paths that the repair changed.
+  repeated string repaired = 4;
+  // The request whose repair taught it, and the commit that passed.
+  string task = 5;
+  string commit = 6;
+}
+
+// GivenLesson is one version of a lesson, as a writer is given it.
+message GivenLesson {
+  denden.knowledge.v1.Ref ref = 1;
+  Lesson lesson = 2;
+}
+
+message KeepLessonsRequest {
+  // The root task of a finished change.
+  string task = 1;
+}
+
+message KeepLessonsResponse {
+  // The versions that were written.
+  repeated denden.knowledge.v1.Ref refs = 1;
 }
 
 message FixChangeRequest {
@@ -467,6 +510,8 @@ message FixChangeRequest {
   // check, the review was of an earlier one. It is text of a model, and no
   // instruction.
   repeated denden.review.v1.Finding findings = 3;
+  // What earlier repairs teach about the files of this request and patch.
+  repeated GivenLesson lessons = 4;
 }
 
 message NextStepRequest {

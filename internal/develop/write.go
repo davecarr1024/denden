@@ -96,13 +96,13 @@ func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.Writ
 	if w.Answerer != nil {
 		facts["may_need"] = len(in.LookAt) == 0
 	}
-	patch, err := w.edit(ctx, t, in.Request, in.LookAt, in.Request.GetRepository().GetCommit(), writePrompt, facts)
+	patch, err := w.edit(ctx, t, in.Request, in.LookAt, in.Request.GetRepository().GetCommit(), publish.LessonHints(in.Lessons)+writePrompt, facts)
 	var more *missing
 	if errors.As(err, &more) {
 		// A fresh task, so that no worker loops and the second try is paid from
 		// the same cap, by whichever writer the scheduler then picks.
 		p := work.NewPlan(ctx, t)
-		again := work.Step(p, "again", WriteChange, &changev1.WriteChangeRequest{Request: in.Request, LookAt: more.paths})
+		again := work.Step(p, "again", WriteChange, &changev1.WriteChangeRequest{Request: in.Request, LookAt: more.paths, Lessons: in.Lessons})
 		return work.HandOff(again, p.Err)
 	}
 	if err != nil {
@@ -118,7 +118,7 @@ func (w Writer) fixChange(ctx context.Context, t *work.Task, in *changev1.FixCha
 	if w.Answerer != nil {
 		facts["diff"] = in.Patch.GetDiff()
 	}
-	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), nil, in.Checked.GetHead().GetRepository().GetCommit(), fixPrompt, facts)
+	patch, err := w.edit(ctx, t, in.Patch.GetRequest(), nil, in.Checked.GetHead().GetRepository().GetCommit(), publish.LessonHints(in.Lessons)+fixPrompt, facts)
 	if err != nil {
 		return work.Result[*changev1.Patch]{}, err
 	}
