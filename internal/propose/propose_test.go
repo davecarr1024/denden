@@ -106,6 +106,16 @@ func (s system) at(commit string) *changev1.Repository {
 // answer waits for a question, answers it, and returns its brief.
 func (s system) answer(response *decisionv1.Response) *decisionv1.Brief {
 	s.t.Helper()
+	brief, err := s.try(response)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	return brief
+}
+
+// try is answer for a response that may be refused.
+func (s system) try(response *decisionv1.Response) (*decisionv1.Brief, error) {
+	s.t.Helper()
 	var waiting *taskv1.Task
 	eventually.Within(s.t, limit, "a question", func() error {
 		listed, err := s.server.Tasks.List(s.t.Context(), connect.NewRequest(&taskv1.ListRequest{WaitingForPerson: true}))
@@ -122,10 +132,85 @@ func (s system) answer(response *decisionv1.Response) *decisionv1.Brief {
 	if err := errors.Join(waiting.CompleteInput.UnmarshalTo(asked), value.MarshalFrom(response)); err != nil {
 		s.t.Fatal(err)
 	}
-	if _, err := s.server.Tasks.Answer(s.t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: waiting.Id, By: "dave", ContractVersion: 1, Value: value})); err != nil {
-		s.t.Fatal(err)
+	_, err := s.server.Tasks.Answer(s.t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: waiting.Id, By: "dave", ContractVersion: 1, Value: value}))
+	return asked.Brief, err
+}
+
+// unsure is a model's answer to a request that it cannot tell the meaning of.
+const unsure = `{"question": "Which bell should ring?", "reply": "", "title": "", "gain": "", "reason": "", "drawback": "",
+	"risk": "", "by_hand": "", "stages": [], "sources": [], "steps": []}`
+
+func TestARequestThatIsNotUnderstoodIsAskedAbout(t *testing.T) {
+	t.Parallel()
+	s := start(t, unsure, nil)
+	h := submit(s, propose.Propose, &proposalv1.ProposeRequest{Repository: s.at(s.hub.Base), Wish: "bell thing"})
+
+	brief := s.answer(&decisionv1.Response{Text: "The one at the door."})
+	if brief.Title != "Denden does not understand this request" || brief.Summary != "Which bell should ring?" ||
+		len(brief.Sections) != 1 || brief.Sections[0].Text != "bell thing" || len(brief.Facts) != 0 ||
+		len(brief.Options) != 1 || brief.Options[0].Key != "no" {
+		t.Errorf("got the brief %v", brief)
 	}
-	return asked.Brief
+	if _, err := s.try(&decisionv1.Response{Choice: "yes"}); err == nil {
+		t.Error("a yes to a question was taken")
+	}
+	s.answer(&decisionv1.Response{Choice: "no"})
+
+	got, err := await(s, h)
+	if err != nil || got.Approved || got.Proposal.GetQuestion() != "Which bell should ring?" || len(got.Proposal.GetSteps()) != 0 {
+		t.Errorf("got %v, %v", got, err)
+	}
+	if len(s.asked) != 2 {
+		t.Fatalf("the model was asked %d times", len(s.asked))
+	}
+	<-s.asked
+	second := <-s.asked
+	for _, shown := range []string{"bell thing", "Which bell should ring?", "The one at the door."} {
+		if !strings.Contains(second, shown) {
+			t.Errorf("the model was not shown %q", shown)
+		}
+	}
+}
+
+func TestAQuestionIsNeverApproved(t *testing.T) {
+	t.Parallel()
+	s := start(t, good, nil)
+	question := &proposalv1.Proposal{Question: "Which bell?"}
+	yes := &decisionv1.Response{Choice: "yes"}
+	got, err := await(s, submit(s, propose.FollowUp, &proposalv1.FollowUpRequest{Proposal: question, Response: yes}))
+	if err != nil || got.Approved {
+		t.Errorf("got %v, %v", got, err)
+	}
+	decided := &proposalv1.Decided{Approved: true, Proposal: question}
+	for name, err := range map[string]error{
+		"Propose":  refusal(t, propose.Propose, &proposalv1.ProposeRequest{}, decided),
+		"FollowUp": refusal(t, propose.FollowUp, &proposalv1.FollowUpRequest{}, decided),
+	} {
+		if err == nil || !strings.Contains(err.Error(), "never approved") {
+			t.Errorf("%s gave %v", name, err)
+		}
+	}
+}
+
+func TestADraftThatAsksIsJustTheQuestion(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		wish     string
+		proposal *proposalv1.Proposal
+		want     string
+	}{
+		"just the question": {"bell thing", &proposalv1.Proposal{Question: "Which bell?"}, ""},
+		"with steps": {"bell thing", &proposalv1.Proposal{Question: "Which bell?", Steps: []*proposalv1.Step{{Title: "Ring", Text: "Make it ring."}}},
+			"nothing of a proposal"},
+		"without a request": {"", &proposalv1.Proposal{Question: "Which bell?"}, "no request"},
+		"blank":             {"bell thing", &proposalv1.Proposal{Question: " "}, "is empty"},
+		"too long":          {"bell thing", &proposalv1.Proposal{Question: strings.Repeat("x", 701)}, "more than 700 bytes"},
+	} {
+		err := refusal(t, propose.DraftProposal, &proposalv1.DraftProposalRequest{Wish: test.wish}, test.proposal)
+		if (err == nil) != (test.want == "") || err != nil && !strings.Contains(err.Error(), test.want) {
+			t.Errorf("%s: got %v, want %q", name, err, test.want)
+		}
+	}
 }
 
 func TestAPersonTalksAboutAProposalUntilTheyDecide(t *testing.T) {
@@ -240,6 +325,11 @@ func TestAProposalIsAnsweredWithYesOrNo(t *testing.T) {
 	if err := refusal(t, propose.BriefProposal, &proposalv1.BriefProposalRequest{}, brief); err == nil || !strings.Contains(err.Error(), `"yes" or "no"`) {
 		t.Errorf("got %v", err)
 	}
+	asks := &proposalv1.BriefProposalRequest{Proposal: &proposalv1.Proposal{Question: "Which bell?"}}
+	brief.Options[0].Key = "yes"
+	if err := refusal(t, propose.BriefProposal, asks, brief); err == nil || !strings.Contains(err.Error(), `the one option "no"`) {
+		t.Errorf("got %v", err)
+	}
 }
 
 // refusal says why a value does not keep a contract, or nothing.
@@ -263,6 +353,8 @@ func TestWhatCannotBeProposedFails(t *testing.T) {
 	}{
 		"a bad proposal": {strings.Replace(good, "You wait less.", " ", 1), nil, "is empty"},
 		"no answer":      {good, errors.New("the model is away"), "the model is away"},
+		// The draft below is asked for without a request.
+		"unasked": {unsure, nil, "no request to ask"},
 	} {
 		s := start(t, test.output, test.err)
 		if _, err := await(s, submit(s, propose.DraftProposal, &proposalv1.DraftProposalRequest{Project: &proposalv1.Project{}})); err == nil || !strings.Contains(err.Error(), test.want) {

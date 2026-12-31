@@ -1525,6 +1525,13 @@ only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps a
    model with all that was said. Putting it off asks the same again as a new question, which
    comes last in the list. After twelve questions without a decision it ends as not approved.
 
+**Denden may ask instead of guessing.** If there is a request and the model cannot tell what
+is meant, because two readings would lead to different work or none makes sense, the draft is
+one short question and nothing else. The page shows it with the words of the request, and the
+one option is to drop it. An answer in words goes back to the model with the question, and
+dropping it ends the request as not approved. A question is never approved, so it starts
+nothing.
+
 **A yes starts the changes,** however long ago the proposal was asked for, and wherever.
 The publisher starts each as a request of its own once the last is on `main`, and stops at
 the first that does not get there. The key of each follows from the proposal's, so none

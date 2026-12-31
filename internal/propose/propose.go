@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -45,7 +47,8 @@ const (
 
 // The contracts of a proposal.
 var (
-	Propose       = contract.Must[*proposalv1.ProposeRequest, *proposalv1.Decided]("denden.proposal.v1.ProposalService.Propose")
+	Propose = contract.Must[*proposalv1.ProposeRequest, *proposalv1.Decided]("denden.proposal.v1.ProposalService.Propose").
+		Promising(func(_ *proposalv1.ProposeRequest, out *proposalv1.Decided) error { return neverAQuestion(out) })
 	GatherProject = contract.Must[*proposalv1.GatherProjectRequest, *proposalv1.Project]("denden.proposal.v1.ProposalService.GatherProject")
 	DraftProposal = contract.Must[*proposalv1.DraftProposalRequest, *proposalv1.Proposal]("denden.proposal.v1.ProposalService.DraftProposal").
 			Promising(func(in *proposalv1.DraftProposalRequest, out *proposalv1.Proposal) error {
@@ -54,25 +57,56 @@ var (
 					return fmt.Errorf("the project has no file %q", path)
 				}
 			}
-			return Complete(out)
+			return answers(in, out)
 		})
 	BriefProposal = contract.Must[*proposalv1.BriefProposalRequest, *decisionv1.Brief]("denden.proposal.v1.ProposalService.BriefProposal").
-			Promising(func(_ *proposalv1.BriefProposalRequest, out *decisionv1.Brief) error {
+			Promising(func(in *proposalv1.BriefProposalRequest, out *decisionv1.Brief) error {
 			// FollowUp knows only these.
-			if len(out.Options) != 2 || out.Options[0].Key != yes || out.Options[1].Key != no {
+			switch {
+			case in.Proposal.GetQuestion() != "":
+				if len(out.Options) != 1 || out.Options[0].Key != no {
+					return fmt.Errorf("a question has the one option %q", no)
+				}
+			case len(out.Options) != 2 || out.Options[0].Key != yes || out.Options[1].Key != no:
 				return fmt.Errorf("a proposal is answered with %q or %q", yes, no)
 			}
 			return decision.Complete(out)
 		})
-	FollowUp = contract.Must[*proposalv1.FollowUpRequest, *proposalv1.Decided]("denden.proposal.v1.ProposalService.FollowUp")
+	FollowUp = contract.Must[*proposalv1.FollowUpRequest, *proposalv1.Decided]("denden.proposal.v1.ProposalService.FollowUp").
+			Promising(func(_ *proposalv1.FollowUpRequest, out *proposalv1.Decided) error { return neverAQuestion(out) })
 )
 
+// neverAQuestion refuses a yes to a question, which proposes nothing.
+func neverAQuestion(d *proposalv1.Decided) error {
+	if d.Approved && d.Proposal.GetQuestion() != "" {
+		return errors.New("a question is never approved")
+	}
+	return nil
+}
+
+// answers checks that a draft can answer what was asked for. Without a request
+// there is nothing to misunderstand.
+func answers(in *proposalv1.DraftProposalRequest, out *proposalv1.Proposal) error {
+	if out.Question != "" && strings.TrimSpace(in.Wish) == "" {
+		return errors.New("there is no request to ask a question about")
+	}
+	return Complete(out)
+}
+
 // Complete checks that a person can decide on a proposal, and that every step can be
-// asked for.
+// asked for. One with a question is just that.
 func Complete(p *proposalv1.Proposal) error {
 	switch {
 	case p == nil:
 		return errors.New("there is no proposal")
+	case p.Question != "":
+		if !proto.Equal(p, &proposalv1.Proposal{Question: p.Question}) {
+			return errors.New("a question comes with nothing of a proposal")
+		}
+		if strings.TrimSpace(p.Question) == "" || len(p.Question) > maxPart {
+			return fmt.Errorf("a question is empty or has more than %d bytes", maxPart)
+		}
+		return nil
 	case len(p.Steps) == 0 || len(p.Steps) > maxSteps:
 		return fmt.Errorf("a proposal has from 1 to %d steps, not %d", maxSteps, len(p.Steps))
 	case len(p.Stages) > maxStages || len(p.Sources) > maxSources:
@@ -157,7 +191,9 @@ func discuss(p *work.Plan, so *proposalv1.FollowUpRequest) (work.Result[*proposa
 // askAbout prepares a proposal for a person, asks, and hands off to what follows, which
 // is about the same proposal. That is in the input, or else bound to it.
 func askAbout(p *work.Plan, next *proposalv1.FollowUpRequest, bound ...work.Binding) (work.Result[*proposalv1.Decided], error) {
-	brief := work.Step(p, "brief", BriefProposal, &proposalv1.BriefProposalRequest{Repository: next.Request.GetRepository(), Proposal: next.Proposal}, bound...)
+	brief := work.Step(p, "brief", BriefProposal, &proposalv1.BriefProposalRequest{
+		Repository: next.Request.GetRepository(), Proposal: next.Proposal, Wish: next.Request.GetWish(),
+	}, bound...)
 	response := work.Step(p, "decide", decision.Decide, &decisionv1.DecideRequest{}, work.Bind("brief", brief))
 	followed := work.Step(p, "follow-up", FollowUp, next, append(bound, work.Bind("response", response))...)
 	return work.HandOff(followed, p.Err)
@@ -173,7 +209,9 @@ func followUp(ctx context.Context, t *work.Task, in *proposalv1.FollowUpRequest)
 		return work.Result[*proposalv1.Decided]{}, invalid(errors.Join(errors.New("nobody was asked about a proposal"), err))
 	}
 	if r.Choice != "" {
-		return work.Return(&proposalv1.Decided{Approved: r.Choice == yes, Note: r.Text, Proposal: in.Proposal})
+		// Whatever comes back, a question starts nothing.
+		approved := r.Choice == yes && in.Proposal.Question == ""
+		return work.Return(&proposalv1.Decided{Approved: approved, Note: r.Text, Proposal: in.Proposal})
 	}
 	if in.Asked >= maxAsked {
 		return work.Return(&proposalv1.Decided{Proposal: in.Proposal, Note: strings.TrimSpace(fmt.Sprintf("It was asked %d times without a yes or no.\n%s", in.Asked, r.Text))})
@@ -204,11 +242,14 @@ func draft(ctx context.Context, t *work.Task, m model.Model, in *proposalv1.Draf
 		return none, err
 	}
 	drafted := a.proposal()
-	drafted.StepCap = stepCap
+	// A question has no steps to set it for.
+	if drafted.Question == "" {
+		drafted.StepCap = stepCap
+	}
 	// A name that it made up would be a dead link.
 	drafted.Sources = slices.DeleteFunc(drafted.Sources, func(path string) bool { return !slices.Contains(in.Project.GetFiles(), path) })
 	// Caught here, so that the failure says which model it was.
-	if err := Complete(drafted); err != nil {
+	if err := answers(in, drafted); err != nil {
 		return none, fmt.Errorf("%s: %w", m.Name(), err)
 	}
 	return work.Return(drafted)

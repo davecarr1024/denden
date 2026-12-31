@@ -16,7 +16,7 @@
 {{range .}}<article class="card"><p><a href="{{link .ID}}">{{text (or .Start .ID)}}</a></p><p>{{template "sign" .Sign}} {{template "why" .Sign}}</p></article>
 {{end}}</section>{{end}}
 <section id="decided"><h1>Decided</h1>
-{{range .Decided}}<article class="card"><h2><a href="{{link .Request}}">{{text .Proposal.GetTitle}}</a></h2><p>{{if .Approved}}Approved.{{else}}Not approved.{{end}} <span class="why">{{text .Note}}</span></p>
+{{range .Decided}}<article class="card"><h2><a href="{{link .Request}}">{{if .Proposal.GetQuestion}}A request that Denden did not understand{{else}}{{text .Proposal.GetTitle}}{{end}}</a></h2>{{with .Proposal.GetQuestion}}<p>Denden asked: {{text .}}</p>{{end}}<p>{{if .Approved}}Approved.{{else}}Not approved.{{end}} <span class="why">{{text .Note}}</span></p>
 {{if .Approved}}<ol class="steps">{{range .Steps}}<li>{{text .Title}}{{if .Task}}<br><span class="node {{.Sign.Look}}"><i class="lamp" aria-hidden="true"></i><a href="{{link .Task}}">{{template "sign" .Sign}}</a></span>{{end}}</li>{{end}}</ol>{{end}}</article>
 {{else}}<p class="none">Nothing yet.</p>{{end}}</section>
 {{end}}
