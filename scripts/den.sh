@@ -16,6 +16,14 @@
 #                                    or print who may
 #   scripts/den.sh stop             let no work start, without the pages
 #   scripts/den.sh start-again      let work start after a stop, without your passkey
+#   scripts/den.sh knowledge-backup [OWNER/NAME]
+#                                   send a copy of Knowledge to a private repository on
+#                                    GitHub. With its name, set that up first
+#   scripts/den.sh knowledge-backup start-over
+#                                   the same, although Knowledge lacks something that the
+#                                    last copy holds, which its history keeps
+#   scripts/den.sh knowledge-restore [OWNER/NAME]
+#                                   fill the Knowledge of a new, empty Den from there
 #   scripts/den.sh thaw             take writes again, after an upgrade that was cut off
 #
 # Den shares nothing with development copies, and runs only what is committed.
@@ -60,6 +68,7 @@ go_back=""
 #   unfinished   a volume that was never Den's, and can be removed
 #   times        how long each part of the last upgrade took
 #   versions/    the Compose file of each commit
+#   knowledge/   where copies of Knowledge go, with the key to that and the last copy
 #   backups/     each with the database, its contents in short, and settings
 umask 077 # A backup holds everything that Denden knows.
 mkdir -p "$dir/versions" "$dir/backups" "$dir/logins"
@@ -137,6 +146,9 @@ rm -rf "$dir"/partial.* # Backups that were cut short.
 declare -A private=([claude]=writer [codex]=reviewer [publisher]=publisher)
 # Codex renews its login where it keeps it, so it lives in a volume and not here.
 codex_volume="$project-codex-login"
+# What Den says outlives its containers where the machine keeps a journal on its disk.
+log_driver=json-file
+[ ! -S /run/systemd/journal/socket ] || [ ! -d /var/log/journal ] || log_driver=journald
 copy_commit="" copy_volume=""
 prepared="" # What the copy holds once it is up to date, in short.
 
@@ -156,7 +168,7 @@ publisher_login() {
 # volume is made ready. Den starts again with the machine, even if it was stopped.
 # The copy has no public name, so it sends no alerts, and no heartbeat.
 home() {
-  DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
+  DENDEN_LOG_DRIVER="$log_driver" DENDEN_HOME_VOLUME="$home_volume" DENDEN_IMAGE="denden:home-$home_commit" DENDEN_COMMAND=denden \
     DENDEN_PORT="$port" DENDEN_RESTART=always DENDEN_INSTANCE='' DENDEN_PUBLIC_NAME="$public_name" \
     DENDEN_HEARTBEAT_URL="$heartbeat_url" DENDEN_PEOPLE="$people" \
     DENDEN_WENT_BACK="$(cat "$dir/went-back" 2>/dev/null)" \
@@ -734,6 +746,29 @@ expect_none() {
   [ -z "$containers" ] || fail "there is a Den, but $dir/current does not say which volume holds its data"
 }
 
+# free_mb PATH prints how much is free on the disk that holds it, or nothing.
+free_mb() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { print int($4 / 1024) }'; }
+
+# make_room fails unless the disk has room to build a version, back Den up and try it on
+# a copy. It first gives up most of what builds have kept, which only makes them slower.
+make_room() {
+  local root newest size=0 need free
+  root="$(docker info --format '{{.DockerRootDir}}')" || return 1
+  newest="$(find "$dir/backups" -mindepth 1 -maxdepth 1 2>/dev/null | sort | tail -n 1)"
+  [ -z "$newest" ] || size="$(du -sm "$newest" | cut -f1)"
+  # The new backup, and the copy of the data, which takes more than its backup.
+  need=$((${DENDEN_HOME_ROOM_MB:-3072} + 6 * ${size:-0}))
+  free="$(free_mb "$root")"
+  [ -n "$free" ] && [ "$free" -lt "$need" ] || return 0
+  docker builder prune --force --max-used-space 1gb >/dev/null 2>&1 ||
+    docker builder prune --force --keep-storage 1gb >/dev/null 2>&1 || true
+  docker image prune --force >/dev/null 2>&1 || true
+  free="$(free_mb "$root")"
+  [ -n "$free" ] && [ "$free" -lt "$need" ] || return 0
+  say "not enough room on the disk for a release: $free MB free, $need MB wanted"
+  return 1
+}
+
 up() {
   local commit wanted="${1:-origin/main}"
   name_the_owner || exit 1
@@ -758,6 +793,7 @@ up() {
     git merge-base --is-ancestor "$home_commit" "$commit" ||
       fail "${commit:0:12} does not follow ${home_commit:0:12}, which Den runs. To start Den as it is: scripts/den.sh up $home_commit. To go back: scripts/den.sh restore BACKUP"
     need_volume
+    make_room || exit 1
     rm -f "$dir/went-back"
     failed_before=""
     ! answers 2>/dev/null || failed_before="$(failing "http://localhost:$port")"
@@ -969,6 +1005,226 @@ thaw-den() {
   thaw
 }
 
+# The copy of Knowledge that leaves this machine. knowledge/ keeps the name of the repository
+# that it goes to, and for each repository in places/ its only key, a Git directory, the copy
+# itself, and which commit was sent last. What went wrong is one of the words that
+# internal/knowledge/sent.go lists, for the Trouble page.
+#
+# Nothing that waits for a person or for GitHub holds Den's lock, so that a stop and a release
+# never wait for it. A lock of its own keeps two of these apart.
+knowledge="$dir/knowledge"
+place="" problem=""
+
+let_go_of_den() { flock --unlock 8; }
+
+# hold_den takes Den's lock again. Den may have changed meanwhile.
+hold_den() {
+  flock --wait "${DENDEN_HOME_WAIT:-600}" 8 || { say "another den.sh is at work"; return 1; }
+  read_current && has_volume "$home_volume" && build "$home_commit" && start_database home
+}
+
+# copies ARGS... runs Git on the copy, for 15 minutes at most and without the settings of
+# whoever runs this. It trusts only GitHub's own key, as published at
+# https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints
+copies() {
+  GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 \
+    GIT_SSH_COMMAND="ssh -F /dev/null -i $(printf %q "$place/key") -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=4 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$(printf %q "$place/known_hosts")" \
+    timeout --foreground --kill-after=30 900 git -C "$place/copy" --git-dir="$place/git" --work-tree="$place/copy" -c user.name=Den -c user.email=den@localhost \
+    -c core.autocrlf=false -c core.hooksPath=/dev/null -c gc.autoDetach=false "$@" 7>&- 8>&-
+}
+has_commit() { copies rev-parse --verify --quiet "$1^{commit}" >/dev/null; }
+
+# is_private OWNER/NAME asks GitHub, where the copy goes, as a stranger would. Unless the
+# repository is plainly hidden from them, nothing is sent.
+is_private() {
+  local answer
+  problem=failed
+  answer="$(curl -q -sS --max-time 30 --output /dev/null --write-out '%{http_code}' "https://api.github.com/repos/$1" 7>&- 8>&-)" ||
+    { say "GitHub cannot be asked whether the repository is private, so nothing is sent"; return 1; }
+  case "$answer" in
+    404) ;;
+    2* | 3*) problem=public; say "everybody can see that repository: make it private first"; return 1 ;;
+    *) say "GitHub does not say whether the repository is private ($answer), so nothing is sent"; return 1 ;;
+  esac
+}
+
+# read_copies OWNER/NAME gets what the repository holds now.
+read_copies() {
+  problem=failed
+  mkdir -p "$place/copy" &&
+    echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >"$place/known_hosts" || return 1
+  [ -e "$place/git/HEAD" ] || copies init --quiet --initial-branch=main || return 1
+  # Nobody else is at work here, so these are of a run that was cut off.
+  find "$place/git" -name '*.lock' -delete || return 1
+  copies fetch --quiet --prune "git@github.com:$1.git" '+refs/heads/*:refs/remotes/github/*' ||
+    { say "the repository cannot be read: is its name right, and is the key among its deploy keys?"; return 1; }
+  if [ -n "$(copies for-each-ref refs/remotes/github)" ] && ! copies cat-file -e refs/remotes/github/main:@contents 2>/dev/null; then
+    problem=changed
+    say "the repository holds something other than copies of Knowledge: use one that is empty"
+    return 1
+  fi
+}
+
+# holds_last tells whether the repository still holds the last copy that was sent.
+holds_last() {
+  [ ! -e "$place/sent" ] || copies merge-base --is-ancestor "$(cat "$place/sent")" refs/remotes/github/main 2>/dev/null
+}
+
+clear_copy() { find "$place/copy" -mindepth 1 -delete; }
+
+# take_theirs makes the copy here what the repository holds, whatever a run that was cut off
+# left. So what was sent last can always be restored.
+take_theirs() {
+  if has_commit refs/remotes/github/main; then
+    copies update-ref refs/heads/main refs/remotes/github/main &&
+      copies reset --quiet --hard refs/heads/main && copies clean --quiet -ffdx
+  else
+    copies update-ref -d refs/heads/main && copies read-tree --empty && clear_copy
+  fi
+}
+
+# in_knowledge COMMAND runs it on the copy, as the user who owns the files. It says why it
+# refuses in a word, which goes to the caller, and in its log, which goes to whoever watches.
+in_knowledge() {
+  local out status=0
+  hold_den &&
+    out="$(home run --rm --no-deps --no-TTY --user "$(id -u):$(id -g)" --volume "$place/copy:/copy" server "$1" /copy 2>&1)" || status=1
+  let_go_of_den
+  [ "$status" = 0 ] || echo "${out:-}" >&2
+  case "${out:-}" in *'"outcome":"'*) problem="$(sed -n 's/.*"outcome":"\([a-z]*\)".*/\1/p' <<<"$out" | tail -1)" ;; esac
+  return "$status"
+}
+
+# send_copy OWNER/NAME [start-over] brings the copy up to date and sends it. A copy only ever
+# gains files. So if Knowledge has lost something, that fails, and what was sent stays.
+send_copy() {
+  local strange
+  is_private "$1" && read_copies "$1" || return 1
+  if [ -z "${2:-}" ] && ! holds_last; then
+    problem=changed
+    say "the repository no longer holds the last copy. If that is right: scripts/den.sh knowledge-backup start-over"
+    return 1
+  fi
+  take_theirs || return 1
+  if [ -n "${2:-}" ] && has_commit refs/heads/main; then
+    # Only a copy that this version understands is replaced by another.
+    in_knowledge knowledge-check || { say "the repository does not hold a whole copy that this version knows: use an empty one"; return 1; }
+    clear_copy || return 1
+  fi
+  if ! in_knowledge knowledge-copy; then
+    [ "$problem" != lost ] ||
+      say "Knowledge lacks something that the last copy holds, so that copy stays. If this is right: scripts/den.sh knowledge-backup start-over"
+    say "Knowledge was not copied"
+    return 1
+  fi
+  copies add --all --force . || return 1
+  # Nothing but what the copy consists of.
+  strange="$(copies ls-files --stage | grep -vE $'^100644 [0-9a-f]+ 0\t(@contents|.+/@[0-9]+\\.(json|value))$' || true)"
+  if [ -n "$strange" ]; then
+    problem=changed
+    say "there are files beside the copy, so nothing is sent"
+    return 1
+  fi
+  copies diff --cached --quiet || copies commit --quiet --message "Den's Knowledge" || return 1
+  # Copying took a while.
+  is_private "$1" || return 1
+  copies push --quiet "git@github.com:$1.git" refs/heads/main:refs/heads/main ||
+    { say "GitHub did not take the copy: does the deploy key allow write access?"; return 1; }
+  write "${place#"$dir/"}/sent" "$(copies rev-parse refs/heads/main)" || return 1
+  say "GitHub has a copy of Knowledge, with $(sed -n 's/.*"versions": *\([0-9]*\).*/\1/p' "$place/copy/@contents") versions"
+}
+
+# tell_den OUTCOME has the Trouble page know.
+tell_den() {
+  local status=0
+  hold_den && quietly home run --rm --no-deps --no-TTY server knowledge-sent "$1" || status=1
+  let_go_of_den
+  [ "$status" = 0 ] || say "Den could not note how this went"
+  return "$status"
+}
+
+# make_key OWNER/NAME makes a key for the repository, unless it has one, and waits until its
+# owner has added it there.
+make_key() {
+  if [ ! -s "$place/key.pub" ]; then
+    rm -f "$place/key"
+    quietly ssh-keygen -q -t ed25519 -N "" -C den -f "$place/key" || fail "cannot make a key"
+  fi
+  cat >&2 <<END
+
+Open https://github.com/$1/settings/keys/new and give the key any title.
+Paste this line, tick "Allow write access", and add the key:
+
+$(cat "$place/key.pub")
+
+END
+  read -r -p "Press Enter when that is done: " || true
+  echo >&2
+}
+
+# go_to OWNER/NAME gets ready to work with that repository, without Den's lock.
+go_to() {
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$ && "$1" != */. && "$1" != */.. ]] || fail "say which repository on GitHub: OWNER/NAME"
+  let_go_of_den
+  place="$knowledge/places/$1"
+  mkdir -p "$place"
+  exec 7>"$knowledge/lock"
+  flock --nonblock 7 || fail "copies of Knowledge are at work already"
+}
+
+copies_go_to() { [ ! -e "$knowledge/repository" ] || cat "$knowledge/repository"; }
+
+# keep_sending OWNER/NAME [start-over] sends a copy, has Den know, and if it arrived makes this
+# the repository for the next ones.
+keep_sending() {
+  if ! send_copy "$1" "${2:-}"; then
+    # What was never set up is not missed.
+    [ "$1" != "$(copies_go_to)" ] || tell_den "$problem" || true
+    return 1
+  fi
+  write knowledge/repository "$1" && tell_den arrived
+}
+
+knowledge-backup() {
+  local to over=""
+  to="$(copies_go_to)"
+  case "${1:-}" in
+    "" | start-over)
+      if [ -z "$to" ]; then
+        say "copies of Knowledge go nowhere yet: scripts/den.sh knowledge-backup OWNER/NAME"
+        [ -z "${1:-}" ] || exit 1
+        return 0
+      fi
+      over="${1:-}"
+      go_to "$to"
+      ;;
+    *)
+      go_to "$1"
+      is_private "$1" || exit 1
+      [ "$1" = "$to" ] && [ -s "$place/key" ] || make_key "$1"
+      to="$1"
+      ;;
+  esac
+  keep_sending "$to" "$over" || exit 1
+}
+
+knowledge-restore() {
+  local to
+  to="${1:-$(copies_go_to)}"
+  go_to "$to"
+  is_private "$to" || exit 1
+  [ -z "${1:-}" ] && [ -s "$place/key" ] || make_key "$to"
+  read_copies "$to" || exit 1
+  has_commit refs/remotes/github/main || fail "the repository is empty"
+  holds_last || fail "the repository no longer holds the last copy that was sent. To restore what it holds now, remove $place/sent first"
+  take_theirs || exit 1
+  in_knowledge knowledge-restore || fail "Knowledge was not restored"
+  say "Knowledge holds again what the repository does"
+  # So that the next copies go there, and the key can write.
+  keep_sending "$to" || exit 1
+}
+
 stop() {
   [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
   quietly home exec --no-TTY --env DENDEN_PERSON="${USER:-someone}" server /denden stop || fail "Den did not take this"
@@ -983,6 +1239,6 @@ start-again() {
 
 case "${1:-}" in
   thaw) thaw-den ;;
-  up | backup | check | restore | login | logout | budget | heartbeat | people | stop | start-again) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,19s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget | heartbeat | people | stop | start-again | knowledge-backup | knowledge-restore) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,27s/^# *//p' "$0"; exit 2 ;;
 esac

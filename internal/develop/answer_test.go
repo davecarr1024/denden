@@ -73,12 +73,15 @@ func TestAQuestionProducesACompletePatchEvenForARepair(t *testing.T) {
 	}
 	in := &changev1.FixChangeRequest{Patch: first, Checked: &changev1.Checked{
 		Head: &changev1.Head{Repository: &changev1.Repository{Name: "o/r", Commit: head}, Base: base}, Result: failed, Log: "missing text",
-	}, Findings: []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "not enough detail")}}
+	}, Findings: []*reviewv1.Finding{
+		finding(reviewv1.Rank_RANK_BLOCKING, "not enough detail"),
+		{Rank: reviewv1.Rank_RANK_BLOCKING, Problem: "Say it shorter.", Source: "the person who decides"},
+	}}
 	_, got, err := run(t, w, develop.FixChange, in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{head, `"docs/new.md":"broken\n"`, "missing text", "not enough detail", "Add a page", "It was needed.", "diff --git"} {
+	for _, want := range []string{head, `"docs/new.md":"broken\n"`, "missing text", "not enough detail", `"problem":"Say it shorter.","from":"the person who decides"`, "Add a page", "It was needed.", "diff --git"} {
 		if !strings.Contains(a.question, want) {
 			t.Errorf("missing %q in %s", want, a.question)
 		}

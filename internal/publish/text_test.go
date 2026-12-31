@@ -44,8 +44,11 @@ func TestWhatReviewersFoundIsMadeSafe(t *testing.T) {
 	}
 	for want, got := range map[string]string{
 		heading + "It was opened without a review.\n": reviews(&changev1.OpenChangeRequest{}, opinion{}, opinion{}),
-		heading + "codex, in task a/review, found:\n\n- **should fix**, a.go: ask @\u200bowner ## about [removed]\n- **minor**, b.go: long\n" +
+		heading + "**One of two reviews.**\n\ncodex, in task a/review, found:\n\n- **should fix**, a.go: ask @\u200bowner ## about [removed]\n- **minor**, b.go: long\n" +
 			"\nTask a/second@\u200b gave no review of this head.\n": reviews(in, opinion{provider: "codex", findings: found}, opinion{}),
+		heading + "**One of two reviews.** Codex was out\n\n**" + ReadAgain + ":** only claude-code has seen this change, because codex-plan was used up.\n" +
+			"\nThe next one stood in for codex-plan, which was used up.\n\nclaude-code, in task a/review, found nothing.\n": reviews(
+			&changev1.OpenChangeRequest{Review: "a/review"}, opinion{provider: "claude-code", standsFor: "codex-plan"}, opinion{}),
 		heading + "codex, in task a/review, found nothing.\n\nclaude-code, in task a/second@\u200b, found nothing.\n": reviews(in, opinion{provider: "codex"}, opinion{provider: "claude-code"}),
 	} {
 		if got != want {

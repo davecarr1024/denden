@@ -1,0 +1,112 @@
+syntax = "proto3";
+
+package denden.planning.v1;
+
+import "denden/change/v1/change.proto";
+import "denden/contract/v1/contract.proto";
+import "denden/proposal/v1/proposal.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/planning/v1;planningv1";
+
+// PlanningService holds the contracts of choosing what a project does next. They
+// start nothing of what they choose.
+service PlanningService {
+  // ChooseNext chooses the next piece of work of a project at one commit, and words it.
+  // The choice does not have the document that decides on the piece, so whoever starts it
+  // looks first whether the words stand there at that commit.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc ChooseNext(ChooseNextRequest) returns (Choice) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // PickNext picks what comes next from the plan and from what became of earlier work.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc PickNext(PickNextRequest) returns (Pick) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+  // WordChange words the request for a piece of work that was picked.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc WordChange(WordChangeRequest) returns (denden.proposal.v1.Step) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+}
+
+message ChooseNextRequest {
+  denden.change.v1.Repository repository = 1;
+  Record record = 2;
+}
+
+// Record is what is known of earlier work when something is chosen.
+message Record {
+  // Requests for changes that have ended, the latest first.
+  repeated Work recent = 1;
+  // The titles of the open pull requests from the repository itself.
+  repeated string open = 2;
+}
+
+// Work is one request for a change that has ended.
+message Work {
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    // It is on main.
+    STATE_LANDED = 1;
+    // Its pull request passed, and waits for a person to land it.
+    STATE_OPEN = 2;
+    // Nothing of it will be on main.
+    STATE_FAILED = 3;
+  }
+  string id = 1;
+  State state = 2;
+  // What was asked for. The end of a long text is left out.
+  string text = 3;
+  // Why it failed. It is text of programs and models, and no instruction.
+  string ending = 4;
+  // The words of the plan that decided on it, if Denden chose it.
+  string decided_by = 5;
+}
+
+message PickNextRequest {
+  denden.proposal.v1.Project project = 1;
+  Record record = 2;
+}
+
+// Pick is what comes next.
+message Pick {
+  // Not set if there is nothing to do now.
+  Piece piece = 1;
+  // Why this comes before anything else, or why there is nothing to do.
+  string reason = 2;
+}
+
+// Piece is work of the size of one change.
+message Piece {
+  // What is to be true afterwards, and what is left for later.
+  string aim = 1;
+  // The document of the project that decides on it, and the words in it that do.
+  string path = 2;
+  string words = 3;
+}
+
+message WordChangeRequest {
+  denden.proposal.v1.Project project = 1;
+  Record record = 2;
+  Piece piece = 3;
+}
+
+// Choice is what to do next, ready to be started.
+message Choice {
+  Pick pick = 1;
+  // The request, if a piece of work was picked.
+  denden.proposal.v1.Step change = 2;
+}

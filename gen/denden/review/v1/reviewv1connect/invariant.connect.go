@@ -48,6 +48,7 @@ const (
 type InvariantServiceClient interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ReadInvariant(context.Context, *connect.Request[v1.ReadInvariantRequest]) (*connect.Response[v1.ProjectInvariant], error)
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FindProjectDefects(context.Context, *connect.Request[v1.FindProjectDefectsRequest]) (*connect.Response[v1.ProjectReport], error)
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
@@ -113,6 +114,7 @@ func (c *invariantServiceClient) ProjectFindings(ctx context.Context, req *conne
 type InvariantServiceHandler interface {
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	ReadInvariant(context.Context, *connect.Request[v1.ReadInvariantRequest]) (*connect.Response[v1.ProjectInvariant], error)
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	FindProjectDefects(context.Context, *connect.Request[v1.FindProjectDefectsRequest]) (*connect.Response[v1.ProjectReport], error)
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE

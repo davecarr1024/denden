@@ -54,7 +54,47 @@ type helpCache struct {
 	latest   int32
 	day      time.Time
 	board    helpBoard
-	versions map[int32]*reviewv1.HelpRecords
+	versions map[int32]*helpKept
+}
+
+// helpKept is what is kept of a version of the record.
+type helpKept struct {
+	through  string
+	landings []helpLanding
+}
+
+// helpLanding is a recorded landing, judged once, when its version was read.
+type helpLanding struct {
+	at      time.Time
+	without bool
+	// detail is dropped once no week of a reading can count the landing.
+	detail *helpDetail
+}
+
+type helpDetail struct {
+	number int32
+	held   [heldKinds]bool
+	shown  bool
+	// requests were worded, and answered are the proposals that were answered,
+	// by a person.
+	requests, answered []string
+}
+
+func judged(change *reviewv1.LandedChange) helpLanding {
+	held, shown := heldBy(change)
+	detail := &helpDetail{number: change.Number, held: held, shown: shown}
+	for _, help := range change.Helps {
+		if help.Actor != reviewv1.HelpActor_HELP_ACTOR_PERSON {
+			continue
+		}
+		switch help.Kind {
+		case reviewv1.HelpKind_HELP_KIND_WORDED_REQUEST:
+			detail.requests = append(detail.requests, help.Task)
+		case reviewv1.HelpKind_HELP_KIND_ANSWERED_PROPOSAL:
+			detail.answered = append(detail.answered, help.Task)
+		}
+	}
+	return helpLanding{at: change.LandedAt.AsTime(), without: held == [heldKinds]bool{}, detail: detail}
 }
 
 // helpBoard is what the record says.
@@ -147,13 +187,20 @@ func (p pages) helped(ctx context.Context, now time.Time) helpBoard {
 	if !ok || len(versions) == 0 {
 		return unreadable
 	}
-	var changes []*reviewv1.LandedChange
+	// A day more than the week, for a reading from before midnight that comes late.
+	old := day.Add(-helpWeek * helpDay)
+	var landings []helpLanding
 	for _, version := range versions {
-		changes = append(changes, version.Changes...)
+		for i := range version.landings {
+			if version.landings[i].at.Before(old) {
+				version.landings[i].detail = nil
+			}
+		}
+		landings = append(landings, version.landings...)
 	}
-	board := boardOf(changes, now)
+	board := boardOf(landings, now)
 	board.Partial = len(versions) < int(latest)
-	board.Through = fmt.Sprintf("%.12s", versions[0].Through)
+	board.Through = fmt.Sprintf("%.12s", versions[0].through)
 	board.Updated = items[0].RecordedAt
 	board.Repository = project.Repository
 	p.help.latest, p.help.day, p.help.board = latest, day, board
@@ -162,12 +209,12 @@ func (p pages) helped(ctx context.Context, now time.Time) helpBoard {
 
 // helpVersions returns the versions of the record from the latest one down,
 // reading at most helpReads that are not kept. The next page reads on.
-func (p pages) helpVersions(ctx context.Context, latest int32) ([]*reviewv1.HelpRecords, bool) {
-	var all []*reviewv1.HelpRecords
+func (p pages) helpVersions(ctx context.Context, latest int32) ([]*helpKept, bool) {
+	var all []*helpKept
 	reads := 0
 	for version := latest; version > 0; version-- {
-		records := p.help.versions[version]
-		if records == nil {
+		kept := p.help.versions[version]
+		if kept == nil {
 			if reads == helpReads {
 				break
 			}
@@ -179,14 +226,18 @@ func (p pages) helpVersions(ctx context.Context, latest int32) ([]*reviewv1.Help
 				}
 				return nil, false
 			}
-			records = &reviewv1.HelpRecords{}
+			records := &reviewv1.HelpRecords{}
 			if got.Msg.GetVersion().GetValue().UnmarshalTo(records) != nil ||
 				slices.ContainsFunc(records.Changes, func(c *reviewv1.LandedChange) bool { return !c.LandedAt.IsValid() }) {
 				return nil, false
 			}
-			p.help.versions[version] = records
+			kept = &helpKept{through: records.Through}
+			for _, change := range records.Changes {
+				kept.landings = append(kept.landings, judged(change))
+			}
+			p.help.versions[version] = kept
 		}
-		all = append(all, records)
+		all = append(all, kept)
 	}
 	return all, true
 }
@@ -227,17 +278,17 @@ func heldBy(change *reviewv1.LandedChange) (held [heldKinds]bool, shown bool) {
 	return held, shown
 }
 
-func boardOf(changes []*reviewv1.LandedChange, now time.Time) helpBoard {
+func boardOf(changes []helpLanding, now time.Time) helpBoard {
 	board := helpBoard{}
+	today := now.UTC().Truncate(helpDay)
+	// Nothing after the day of the reading counts.
+	changes = slices.DeleteFunc(changes, func(c helpLanding) bool { return !c.at.Before(today.Add(helpDay)) })
 	if len(changes) == 0 {
 		return board
 	}
-	slices.SortStableFunc(changes, func(a, b *reviewv1.LandedChange) int {
-		return a.LandedAt.AsTime().Compare(b.LandedAt.AsTime())
-	})
-	today := now.UTC().Truncate(helpDay)
+	slices.SortStableFunc(changes, func(a, b helpLanding) int { return a.at.Compare(b.at) })
 	week := today.Add(-(helpWeek - 1) * helpDay).Format(time.DateOnly)
-	since := changes[0].LandedAt.AsTime()
+	since := changes[0].at.UTC()
 	board.Since = since.Format(time.DateOnly)
 	days := map[string]*helpTally{}
 	pulls := [heldKinds][]int32{}
@@ -245,9 +296,7 @@ func boardOf(changes []*reviewv1.LandedChange, now time.Time) helpBoard {
 	mark := since
 	var longest time.Duration
 	for _, change := range changes {
-		at := change.LandedAt.AsTime()
-		held, shown := heldBy(change)
-		without := held == [heldKinds]bool{}
+		at, without := change.at.UTC(), change.without
 		if !without {
 			longest = max(longest, at.Sub(mark))
 			mark, board.Needed = at, true
@@ -257,31 +306,27 @@ func boardOf(changes []*reviewv1.LandedChange, now time.Time) helpBoard {
 			days[date] = &helpTally{}
 		}
 		days[date].add(without)
-		if date < week {
+		detail := change.detail
+		if date < week || detail == nil {
 			continue
 		}
 		board.Week.add(without)
-		if !without && !shown {
+		if !without && !detail.shown {
 			board.UnknownOnly++
 		}
-		for kind, is := range held {
+		for kind, is := range detail.held {
 			if is {
-				pulls[kind] = append(pulls[kind], change.Number)
+				pulls[kind] = append(pulls[kind], detail.number)
 			}
 		}
-		for _, help := range change.Helps {
-			if help.Actor != reviewv1.HelpActor_HELP_ACTOR_PERSON {
-				continue
-			}
-			switch help.Kind {
-			case reviewv1.HelpKind_HELP_KIND_WORDED_REQUEST:
-				requests[help.Task] = true
-			case reviewv1.HelpKind_HELP_KIND_ANSWERED_PROPOSAL:
-				answered[help.Task] = true
-			}
+		for _, id := range detail.requests {
+			requests[id] = true
+		}
+		for _, id := range detail.answered {
+			answered[id] = true
 		}
 	}
-	last := changes[len(changes)-1].LandedAt.AsTime()
+	last := changes[len(changes)-1].at.UTC()
 	current := last.Sub(mark)
 	board.Stretch, board.Longest = int(current/helpDay), int(max(longest, current)/helpDay)
 	board.Requests, board.Answered = len(requests), len(answered)

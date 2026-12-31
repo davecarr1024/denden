@@ -26,17 +26,18 @@ func TestTheWorldHoldsAndNamesWhatIsInACrowdedPhone(t *testing.T) {
 	}
 	w := watch(t, s.URL+"/world")
 	w.Resize(390, 800)
-	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
+	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").getBoundingClientRect().width < 390 && ` + rested)
 
 	// How many shapes have a corner outside the outline of their request.
 	const loose = `(() => {
 		const canvas = document.querySelector(".canvas").getBoundingClientRect();
+		const drawn = ` + scale + `;
 		return [...document.querySelectorAll(".point .shape")].filter((n) => {
 			const root = n.closest(".region").dataset.root;
 			const outline = [...document.querySelectorAll(".outlines path")].find((p) => p.dataset.of === root);
 			const b = n.getBoundingClientRect();
 			return [[b.left, b.top], [b.right, b.top], [b.left, b.bottom], [b.right, b.bottom]].some(([x, y]) =>
-				!outline.isPointInFill(new DOMPoint(x - canvas.left, y - canvas.top)));
+				!outline.isPointInFill(new DOMPoint((x - canvas.left) / drawn, (y - canvas.top) / drawn)));
 		}).length;
 	})()`
 	if got := browser.Eval[int](w.Tab, loose); got != 0 {

@@ -203,7 +203,11 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 	}
 	about := subject{happened: c.Title}
 	if c.Task == "" {
+<<<<<<< HEAD
 		return about, nil // It is not about any work.
+=======
+		return about, nil
+>>>>>>> origin/main
 	}
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Task}))
 	if err != nil {
@@ -311,6 +315,9 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Title, b.Summary = "A sign-in no longer works", "Only you can renew it, on the server."
 			b.Options = []*decisionv1.Option{leave}
 		}
+	case "copy":
+		b.Title, b.Summary = c.Title, unsents[strings.TrimPrefix(c.Key, sending)].remedy
+		b.Options = []*decisionv1.Option{leave}
 	}
 	if strings.HasPrefix(c.Key, back) {
 		b.Title, b.Summary = c.Title, "It did not start, or one of its pages did not load, so Den stays on the version "+

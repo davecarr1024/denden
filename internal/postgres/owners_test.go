@@ -24,6 +24,7 @@ var owners = map[string]string{
 	"acts":               "authority",
 	"versions":           "knowledge",
 	"links":              "knowledge",
+	"knowledge_sent":     "knowledge",
 	"views":              "view",
 	"trees":              "scheduler",
 	"tasks":              "scheduler",

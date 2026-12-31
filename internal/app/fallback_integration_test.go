@@ -19,8 +19,8 @@ import (
 	"github.com/davecarr1024/denden/internal/codex"
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/propose"
-	reviews "github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/testkit/worktest"
@@ -105,10 +105,10 @@ func TestReviewerRegistersWritesIndependentlyOfServerPolicy(t *testing.T) {
 					t.Fatalf("ordinary write offer %v", offer)
 				}
 			}
-			if len(claim.Registrations) != 4 {
+			if len(claim.Registrations) != 5 {
 				t.Fatalf("wrong number of registrations: %v", claim)
 			}
-			for i, contract := range []string{propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, reviews.AvailableOpinion.Name} {
+			for i, contract := range []string{propose.DraftProposal.Name, develop.WriteChange.Name, develop.FixChange.Name, planning.PickNext.Name, planning.WordChange.Name} {
 				offer := claim.Registrations[i]
 				if offer.Contract != contract || offer.Quota != codex.PlanName || offer.MaxMicrodollars != 500000 {
 					t.Fatalf("wrong registration: %v", offer)

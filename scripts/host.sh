@@ -4,7 +4,8 @@
 #
 #   scripts/host.sh setup     install what Den needs, join Tailscale, and start Den
 #   scripts/host.sh deploy    bring Den to main, if main is new (a timer runs this)
-#   scripts/host.sh nightly   back up Den, and remove old backups (a timer runs this)
+#   scripts/host.sh nightly   back up Den, remove old backups, and send a copy of its
+#                             Knowledge away if that is set up (a timer runs this)
 #
 # docs/hosting.md says how to get the server.
 #
@@ -252,7 +253,9 @@ tidy() {
     esac
   done || failed=1
   docker image prune --force >/dev/null || failed=1
-  docker builder prune --force --filter until=24h >/dev/null || failed=1
+  # What builds keep grows with every release, so it is held to a size, not an age.
+  docker builder prune --force --max-used-space 3gb >/dev/null 2>&1 ||
+    docker builder prune --force --keep-storage 3gb >/dev/null || failed=1
   prune_backups || failed=1
   return "$failed"
 }
@@ -276,12 +279,23 @@ prune_backups() {
 }
 
 nightly() {
+  local failed=0
   # A deployment may be at work, and the next backup is a day away.
-  DENDEN_HOME_WAIT=3600 scripts/den.sh backup
-  prune_backups
+  { DENDEN_HOME_WAIT=3600 scripts/den.sh backup && prune_backups; } || failed=1
+  # Either is worth having without the other.
+  DENDEN_HOME_WAIT=3600 scripts/den.sh knowledge-backup || failed=1
+  return "$failed"
+}
+
+# measure keeps the collecting of measurements going, which Den does not depend on. It has
+# a time limit, because it may have to download what it runs.
+measure() {
+  timeout 300 scripts/measure.sh up >/dev/null 2>&1 || echo "host: no measurements are collected: see scripts/measure.sh up" >&2
 }
 
 case "${1:-}" in
-  setup | deploy | nightly) "$1" ;;
-  *) sed -n '4,8s/^# *//p' "$0"; exit 2 ;;
+  # Last, and whatever became of the deployment, so that it holds up none.
+  deploy) trap measure EXIT; deploy ;;
+  setup | nightly) "$1" ;;
+  *) sed -n '4,9s/^# *//p' "$0"; exit 2 ;;
 esac

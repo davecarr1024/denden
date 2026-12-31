@@ -412,13 +412,19 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 	case path == "/pulls" && r.Method == http.MethodGet:
 		open := []github.Pull{}
 		for _, pull := range g.pulls {
-			if "owner:"+g.heads[pull.Number] == r.URL.Query().Get("head") {
+			if head := r.URL.Query().Get("head"); head == "" && pull.State == "open" || "owner:"+g.heads[pull.Number] == head {
 				open = append(open, pull)
 			}
 		}
+		slices.Reverse(open)
+		if size, _ := strconv.Atoi(r.URL.Query().Get("per_page")); size > 0 {
+			number, _ := strconv.Atoi(r.URL.Query().Get("page"))
+			from := min((max(number, 1)-1)*size, len(open))
+			open = open[from:min(from+size, len(open))]
+		}
 		answer(http.StatusOK, open)
 	case path == "/pulls":
-		var asked struct{ Head, Base, Body string }
+		var asked struct{ Head, Base, Title, Body string }
 		_ = json.NewDecoder(r.Body).Decode(&asked)
 		for _, head := range g.heads {
 			if head == asked.Head {
@@ -426,8 +432,9 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
-		pull := github.Pull{Number: len(g.pulls) + 1, State: "open"}
+		pull := github.Pull{Number: len(g.pulls) + 1, Title: asked.Title, State: "open"}
 		pull.URL = "https://github.test/pull/" + strconv.Itoa(pull.Number)
+		pull.Head.Repo.Name = Name
 		pull.Head.SHA, pull.Base.Ref = g.Branches()[asked.Head], asked.Base
 		g.pulls = append(g.pulls, pull)
 		g.heads[pull.Number], g.bodies[pull.Number] = asked.Head, asked.Body

@@ -112,6 +112,8 @@ func TestStatusListsRequestsNewestFirstByWhatTheyWaitFor(t *testing.T) {
 		{Id: "ask-2-step-3/blocked", State: blocked},
 		{Id: "ask-2-step-3/check", State: ready, NotBefore: timestamppb.New(now.Add(time.Hour)), WaitingFor: "GitHub's check"},
 		{Id: wish + "-step-1", State: blocked, SubmittedAt: ago(4 * time.Hour)},
+		{Id: "next-2026123020", State: ready, SubmittedAt: ago(5 * time.Hour)},
+		{Id: "next-2026123020-change", State: ready, SubmittedAt: ago(6 * time.Hour)},
 		{Id: "ask-private", State: ready, SubmittedAt: ago(90*time.Second + time.Millisecond)},
 	}}
 	want := "Unfinished requests, newest first:\n" +
@@ -119,7 +121,9 @@ func TestStatusListsRequestsNewestFirstByWhatTheyWaitFor(t *testing.T) {
 		wish + ", submitted 1h0m0s ago: running\n" +
 		"ask-2-step-3, submitted 2h0m0s ago: postponed\n" +
 		"ask-1, submitted 3h0m0s ago: waiting for person\n" +
-		wish + "-step-1, submitted 4h0m0s ago: blocked\n"
+		wish + "-step-1, submitted 4h0m0s ago: blocked\n" +
+		"next-2026123020, submitted 5h0m0s ago: ready\n" +
+		"next-2026123020-change, submitted 6h0m0s ago: ready\n"
 	got := statusText(list, nil)
 	if !strings.HasSuffix(got, "\n"+want) {
 		t.Errorf("status = %q, want it to end with %q", got, want)

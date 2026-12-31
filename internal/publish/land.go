@@ -225,14 +225,13 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 	if project.Composition(p.Hub.Repository) != nil && !first.passed {
 		reasons = append(reasons, "no passing assessment of the pinned project invariant for this commit")
 	}
-	diverse := first.provider != second.provider
-	if !diverse && second.standsFor != "" {
-		assessed, _, assessErr := p.assessed(ctx, made, in.GetPatch())
-		err = errors.Join(err, assessErr)
-		diverse = assessed.GetOrdinary()
-	}
-	if first.provider == "" || second.provider == "" || !diverse {
-		reasons = append(reasons, "no reviews of this commit by two providers are recorded for the work that asks")
+	_, needed := project.Reviews(p.Hub.Repository)
+	if counted(first, second) < needed {
+		missing := "no review of this commit is recorded for the work that asks"
+		if needed > 1 {
+			missing = "no reviews of this commit by two providers are recorded for the work that asks"
+		}
+		reasons = append(reasons, missing)
 	}
 	if slices.ContainsFunc(append(first.findings, second.findings...), func(f *reviewv1.Finding) bool {
 		return f.Rank <= reviewv1.Rank_RANK_BLOCKING // The most serious rank is the lowest number.
@@ -240,15 +239,35 @@ func (p Publisher) unreviewed(ctx context.Context, t *work.Task, made commit, in
 		reasons = append(reasons, "a reviewer found something that is blocking")
 	}
 	tasks, tasksErr := p.tree(ctx, t)
-	if again := reviewsOf(made.id, tasks); again > 2 {
-		reasons = append(reasons, fmt.Sprintf("this commit was reviewed %d times, and not twice", again))
+	of := reviewsOf(made.id, tasks)
+	if len(of) > 2 {
+		reasons = append(reasons, fmt.Sprintf("this commit was reviewed %d times, and not twice", len(of)))
+	}
+	// One review may be enough, but what a second one found is not left out.
+	if slices.ContainsFunc(of, func(one *taskv1.Task) bool {
+		return one.Contract != review.ReviewChange.Name && one.State == taskv1.State_STATE_SUCCEEDED &&
+			one.Id != in.GetSecondOpinion() && path.Dir(one.Id) == path.Dir(in.GetReview())
+	}) {
+		reasons = append(reasons, "a second opinion was given, and is not named")
 	}
 	return reasons, errors.Join(err, tasksErr)
 }
 
-// reviewsOf counts the tasks that were to review a commit, whatever became of them.
+// counted is how many reviews there are. The first one has to be there, and a further one
+// counts only if it is of another provider.
+func counted(first, second opinion) int {
+	switch {
+	case first.provider == "":
+		return 0
+	case second.provider == "" || second.provider == first.provider:
+		return 1
+	}
+	return 2
+}
+
+// reviewsOf returns the tasks that were to review a commit, whatever became of them.
 // Whoever has one reviewed until nobody finds anything leaves more than two.
-func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
+func reviewsOf(commit string, tasks []*taskv1.Task) (of []*taskv1.Task) {
 	for _, one := range tasks {
 		var change *reviewv1.Change
 		var err error
@@ -268,10 +287,10 @@ func reviewsOf(commit string, tasks []*taskv1.Task) (count int) {
 		}
 		// One that cannot be read may be of this commit.
 		if err != nil || change.GetHead() == commit {
-			count++
+			of = append(of, one)
 		}
 	}
-	return count
+	return of
 }
 
 // opinion is what a reviewer found. Without a provider there is no review.
@@ -281,9 +300,11 @@ type opinion struct {
 	findings []*reviewv1.Finding
 	// standsFor is the plan that was used up when this one took its place.
 	standsFor string
+	// out is why a review that was asked for was not given.
+	out string
 }
 
-// opinions looks up the two reviews of a commit. Only the work that asked for both
+// opinions looks up the reviews of a commit. Only the work that asked for both
 // can use them, so nobody can pick the best ones.
 func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in interface {
 	GetReview() string
@@ -291,21 +312,27 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 },
 ) (first, second opinion, err error) {
 	round := path.Dir(in.GetReview())
-	if path.Dir(in.GetSecondOpinion()) != round || !strings.HasPrefix(t.ID, round+"/") {
+	if asked := in.GetSecondOpinion(); asked != "" && path.Dir(asked) != round || !strings.HasPrefix(t.ID, round+"/") {
 		return first, second, nil
 	}
 	change := &reviewv1.Change{Repository: p.Hub.Repository, Base: made.source.Base, Head: made.id}
 	look := lookup{ctx: ctx, tasks: p.Tasks}
-	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, &reviewv1.ReviewChangeRequest{Change: change})
+	review1 := look.succeeded(in.GetReview(), review.ReviewChange.Name, nil)
+	// Whether it was asked for as ordinary does not say which commit it read.
+	if asked := (&reviewv1.ReviewChangeRequest{}); review1.GetInput().UnmarshalTo(asked) != nil || !proto.Equal(asked.Change, change) {
+		review1 = nil
+	}
 	defects, passed := look.defects(in.GetReview()+"/defects", change)
 	review2 := look.task(in.GetSecondOpinion(), review.SecondOpinion.Name, review.AvailableOpinion.Name)
 	if review2.GetState() != taskv1.State_STATE_SUCCEEDED {
+		second.out = review2.GetOutcome().GetFailure().GetExplanation()
 		review2 = nil
 	}
 	// It was given material and no commit, so whoever gathered that says which.
 	material := look.succeeded(boundTo(review2), review.Prepare.Name, &reviewv1.PrepareReviewRequest{Change: change})
 	if review1 != nil {
 		first = opinionOf(defects, review1)
+		first.standsFor = replaced(defects)
 		first.passed = passed && review1.ContractVersion == review.ReviewChange.Version
 	}
 	if material != nil {
@@ -315,8 +342,8 @@ func (p Publisher) opinions(ctx context.Context, t *work.Task, made commit, in i
 	return first, second, look.err
 }
 
-// replaced returns the plan in whose place the scheduler asked for an available opinion,
-// or nothing if the first plan gave it.
+// replaced returns the plan in whose place the scheduler asked for a review, or nothing if
+// the first plan gave it.
 func replaced(task *taskv1.Task) (plan string) {
 	for _, attempt := range task.GetAttempts() {
 		plan = attempt.StandsInFor
@@ -394,7 +421,7 @@ func (l *lookup) defects(id string, change *reviewv1.Change) (*taskv1.Task, bool
 	if ref == nil {
 		return l.succeeded(id, review.FindDefects.Name, nil), false
 	}
-	task := l.task(id, review.FindProjectDefects.Name, review.FindDefects.Name)
+	task := l.task(id, review.FindProjectDefects.Name, review.AvailableProjectDefects.Name, review.FindDefects.Name)
 	if task.GetState() != taskv1.State_STATE_SUCCEEDED {
 		return nil, false
 	}
@@ -495,11 +522,7 @@ func (p Publisher) standards(ctx context.Context, made commit, patch *changev1.P
 	}
 	forOwner := slices.ContainsFunc(needs, func(need approval.Need) bool { return need.Step == approval.Owner })
 	if forOwner && len(standards.Owner.Keys) > 0 {
-		for _, c := range made.changes {
-			if !standards.Signable(c.Path) {
-				reasons = append(reasons, "no signed yes may cover "+c.Path)
-			}
-		}
+		reasons = append(reasons, uncovered(standards, made)...)
 	}
 	return standards, needs, reasons, nil
 }
@@ -516,10 +539,16 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 		switch {
 		case err != nil:
 			return nil, err
-		case refusal == "":
+		case refusal != "":
+			reasons = append(reasons, refusal)
+		case signable(standards, made):
 			approved = approval.Owner
 		default:
-			reasons = append(reasons, refusal)
+			for _, reason := range uncovered(standards, made) {
+				if !slices.Contains(reasons, reason) {
+					reasons = append(reasons, reason)
+				}
+			}
 		}
 	}
 	for _, need := range needs {

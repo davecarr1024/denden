@@ -1,4 +1,5 @@
 {
+  "reviews": {"wanted": 2, "needed": 1},
   "invariants": [
     {
       "name": "atomic-workers",

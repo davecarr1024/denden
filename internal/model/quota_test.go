@@ -41,7 +41,8 @@ func TestAPlanHasRoomOnlyUnderItsCeiling(t *testing.T) {
 				if err != nil {
 					t.Errorf("error = %v, want room", err)
 				}
-			} else if !errors.As(err, &postponement) || postponement.Delay != test.delay || postponement.WaitingFor != test.waiting {
+			} else if !errors.As(err, &postponement) || postponement.Delay != test.delay || postponement.WaitingFor != test.waiting ||
+				postponement.QuotaLimited != (test.waiting == full) {
 				t.Errorf("error = %v, want %s for %q", err, test.delay, test.waiting)
 			}
 		})

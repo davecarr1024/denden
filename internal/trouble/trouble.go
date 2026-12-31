@@ -16,6 +16,7 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
+	"github.com/davecarr1024/denden/internal/knowledge"
 )
 
 const (
@@ -111,6 +112,13 @@ func (s *Service) Look(ctx context.Context) error {
 			}
 		}
 	}
+	copied := []Case{unsentCase(unknown)}
+	if last, err := knowledge.LastSent(ctx, s.pool); err == nil {
+		copied = Unsent(last, now)
+	} else {
+		// This alone does not stop the look at everything else, nor the signal that Den is alive.
+		s.log.WarnContext(ctx, "trouble: how the last copy of Knowledge was sent could not be read")
+	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// A plan runs out by its readings, also while Denden is stopped.
@@ -123,6 +131,7 @@ func (s *Service) Look(ctx context.Context) error {
 			found = append(found, Case{Key: back + s.WentBack, Phone: true,
 				Title: "The release of " + s.WentBack + " was not kept"})
 		}
+		found = append(found, copied...)
 		for _, r := range running {
 			found = append(found, r.Case)
 		}

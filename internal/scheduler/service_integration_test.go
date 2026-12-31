@@ -387,6 +387,8 @@ func TestListingFilters(t *testing.T) {
 		{"waiting for a person", &taskv1.ListRequest{WaitingForPerson: true}, []string{"b/review"}},
 		{"only roots", &taskv1.ListRequest{Roots: true}, []string{"b", "a", "c"}},
 		{"every filter must match", &taskv1.ListRequest{Roots: true, State: tt.Ready}, []string{"a"}},
+		{"names that start alike", &taskv1.ListRequest{IdPrefix: "b/f"}, []string{"b/facts"}},
+		{"a name is no pattern", &taskv1.ListRequest{IdPrefix: "%"}, []string{}},
 		{"no match", &taskv1.ListRequest{Root: "b/facts"}, []string{}},
 		{"unfinished", &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED}, []string{"b", "b/review", "b/facts", "a", "b/more"}},
 		{"ended", &taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_ENDED}, []string{"c"}},
@@ -429,6 +431,8 @@ func TestAListRefusesWhatItCannotDo(t *testing.T) {
 	expectError(t, err, connect.CodeInvalidArgument, "the limit must not be negative")
 	_, err = left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: 9}))
 	expectError(t, err, connect.CodeInvalidArgument, "this server does not know progress 9")
+	_, err = left.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{IdPrefix: "a\x00"}))
+	expectError(t, err, connect.CodeInvalidArgument, "the start of an ID")
 }
 
 func TestRefusalsSayWhatIsWrong(t *testing.T) {

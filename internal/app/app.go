@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -47,13 +48,16 @@ import (
 	"github.com/davecarr1024/denden/internal/httpserver"
 	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/knowledge"
+	"github.com/davecarr1024/denden/internal/measure"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/postgres"
 	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/publish/credential"
 	"github.com/davecarr1024/denden/internal/push"
 	"github.com/davecarr1024/denden/internal/review"
 	"github.com/davecarr1024/denden/internal/runas"
@@ -79,12 +83,21 @@ commands:
   stop         let no work start, on Den's own machine
   start        let work start again after a stop, on Den's own machine
   version      print the commit this program was built from
+  knowledge-copy DIRECTORY
+               copy all that Knowledge holds into a directory, or add what is new
+  knowledge-restore DIRECTORY
+               fill an empty Knowledge from such a copy
+  knowledge-check DIRECTORY
+               tell whether such a copy is whole
+  knowledge-sent OUTCOME
+               note how sending a copy away went, for scripts/den.sh
 
 commands for people:
 ` + cli.Usage
 
 const (
-	// maxShortAnswer caps a Claude draft, judgment or search for simplifications, in
+	// maxShortAnswer caps a Claude draft, judgment, search for simplifications or search
+	// for defects under the invariant, in
 	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
 	maxShortAnswer     = 1_000_000
 	healthcheckTimeout = 3 * time.Second
@@ -143,11 +156,22 @@ func Run(ctx context.Context, args []string, getenv func(string) string, out, no
 	if len(args) > 0 && cli.Has(args[0]) {
 		return runForPerson(ctx, args[0], args[1:], getenv, out, notes)
 	}
+	if len(args) == 2 && aboutKnowledge[args[0]] != nil {
+		do, about := aboutKnowledge[args[0]], args[1]
+		commands[args[0]] = func(ctx context.Context, getenv func(string) string, log *slog.Logger) error {
+			return withKnowledge(ctx, getenv, log, do, about)
+		}
+		args = args[:1]
+	}
 	if len(args) != 1 || commands[args[0]] == nil {
 		_, _ = io.WriteString(out, usage)
 		return 2
 	}
-	log := slog.New(slog.NewJSONHandler(out, nil)).With("command", args[0])
+	level := slog.LevelInfo
+	if getenv(config.LogAll) != "" {
+		level = slog.LevelDebug
+	}
+	log := slog.New(slog.NewJSONHandler(out, &slog.HandlerOptions{Level: level})).With("command", args[0])
 	if err := commands[args[0]](ctx, getenv, log); err != nil {
 		log.ErrorContext(ctx, "failed", "error", err)
 		return 1
@@ -227,15 +251,18 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		disabled = nil
 	}
 	routes := map[string][]string{
-		develop.WriteChange.Name: writers, develop.FixChange.Name: writers,
-		propose.DraftProposal.Name: writers, review.AvailableOpinion.Name: writers,
+		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers,
+		planning.PickNext.Name: writers, planning.WordChange.Name: writers,
 	}
-	standIns := []string{review.AvailableOpinion.Name}
+	var standIns []string
 	if cfg.RouteWrites {
 		// Claude does this, and Codex only while Claude's plan is used up. Otherwise
 		// whoever reviews does it too, so that a review never lacks a reviewer.
 		routes[review.FindSimplifications.Name] = writers
-		standIns = append(standIns, review.FindSimplifications.Name)
+		// Codex's first, the other way round. Unrouted, only its offer counts, and it is
+		// not turned off with its writing.
+		routes[review.AvailableProjectDefects.Name] = []string{codex.PlanName, "claude-plan"}
+		standIns = []string{review.FindSimplifications.Name, review.AvailableProjectDefects.Name}
 	}
 	tasks := scheduler.NewService(pool, log, scheduler.Options{
 		Disabled: disabled,
@@ -243,7 +270,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 		Paid: []string{
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, review.AvailableOpinion.Name,
-			judge.JudgeChange.Name,
+			judge.JudgeChange.Name, judge.ExplainChange.Name, review.AvailableProjectDefects.Name,
+			planning.PickNext.Name, planning.WordChange.Name,
 		},
 		Routes:        routes,
 		StandIns:      standIns,
@@ -255,16 +283,26 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	acts := authority.Acts{Pool: pool, Log: log, Updating: tasks.Updating}
 	server := httpserver.New(log, func(ctx context.Context) error { return postgres.Ready(ctx, pool) })
 	server.Names = cfg.ServerNames
+	ofPlans := plans.NewService(pool, log)
+	workers := authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}
+	measures := measure.New(build.Commit(), workers.KindOf(), measure.Sources{
+		Plans:  knownPlans(),
+		Counts: tasks.Counts, Seen: tasks.SeenOffers, Readings: ofPlans.Latest,
+		Size:  func(ctx context.Context) (int64, error) { return postgres.Size(ctx, pool) },
+		Pools: map[string]*pgxpool.Pool{"general": pool, "knowledge": ofKnowledge},
+	}, log)
+	server.Answered = measures.Request
+	server.Handle("GET "+measure.Path, measures.Handler())
 	// Compressing a small answer, such as that there is no work, costs more than it
 	// saves, and workers ask often.
-	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), authority.Require(authority.Workers{Secret: secret, Kinds: kinds, Tasks: tasks}, acts.Record))
+	options := connect.WithHandlerOptions(connect.WithReadMaxBytes(maxRequestBytes), connect.WithCompressMinBytes(1024), strictjson.Handler(), measures.Calls(), authority.Require(workers, acts.Record))
 	items, views := knowledge.NewService(ofKnowledge, log), view.NewService(pool, log)
 	// Whoever may only read gets these without what somebody wrote, by a call or on a page.
 	shown := pages.API{Tasks: authority.ReadTasks{TaskServiceClient: tasks}, Knowledge: authority.ReadKnowledge{KnowledgeServiceClient: items}, Views: authority.ReadViews{ViewServiceClient: views}}
 	server.Handle(knowledgev1connect.NewKnowledgeServiceHandler(shown.Knowledge, options))
 	server.Handle(viewv1connect.NewViewServiceHandler(shown.Views, options))
 	server.Handle(taskv1connect.NewTaskServiceHandler(shown.Tasks, options))
-	readings := authority.ReadPlans{PlanServiceClient: plans.NewService(pool, log)}
+	readings := authority.ReadPlans{PlanServiceClient: ofPlans}
 	server.Handle(planv1connect.NewPlanServiceHandler(readings, options))
 	// What people send while an update holds Den still comes back to them.
 	held := func(h http.Handler, subject string) http.Handler {
@@ -399,7 +437,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
 		drafts := model
 		drafts.Budget = min(model.Budget, maxShortAnswer)
-		// A judgment may need a stronger model than the writing, and is asked for seldom.
+		// A judgment, also of what comes next, may need a stronger model than the writing, and is asked for seldom.
 		judges := drafts
 		judges.Model = cfg.JudgeModel
 		// A second opinion is a question of its own, which knows nothing of the writing.
@@ -408,7 +446,11 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
 			// A review asks for this search beside the one for defects, which stays with Codex.
 			// With a price like Codex's it also fits a review's small cap.
-			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota))...)
+			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),
+			// One answer too, so that it fits the same cap.
+			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
+			judge.ExplainedBy(judges, cfg.ClaudeQuota),
+			planning.Pick(judges, cfg.ClaudeQuota), planning.Word(drafts, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -426,7 +468,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		if err != nil {
 			return err
 		}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(),
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(), []work.Implementation{planning.Choose()},
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -463,7 +505,10 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	worker := work.NewWorker(cfg.Name, tasks, log, offers...)
 	log.InfoContext(ctx, "publishing", "worker", cfg.Name, "repository", cfg.Repository, "commit", build.Commit())
 	readings := planv1connect.NewPlanServiceClient(client, cfg.ServerURL)
-	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now}
+	desk := ask.Desk{Hub: hub, Login: app.Login, Tasks: tasks, Plans: readings, Log: log, Every: askWait, Now: time.Now, Commit: build.Commit()}
+	if hub.Repository == project.Repository {
+		desk.Daily = approval.Daily(denden.Project)
+	}
 	var asked sync.WaitGroup
 	asked.Go(func() { project.Watch(ctx, items, tasks, hub, log) })
 	asked.Go(func() { desk.Run(ctx) })
@@ -589,7 +634,8 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), review.Available(asked, plan), judge.By(asked, plan))
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan), judge.ExplainedBy(asked, plan),
+			planning.Pick(asked, plan), planning.Word(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
@@ -629,6 +675,42 @@ func migrate(ctx context.Context, getenv func(string) string, log *slog.Logger) 
 		log.InfoContext(ctx, "applied migration", "name", m.Name)
 	}
 	log.InfoContext(ctx, "schema is up to date")
+	return nil
+}
+
+// keyOrToken recognizes what must not leave Den's machine.
+var keyOrToken = regexp.MustCompile(credential.Pattern)
+
+// aboutKnowledge are the commands beside the database about its Knowledge. Each takes a directory
+// or, to note how sending one went, a word, and returns how many versions it was about.
+var aboutKnowledge = map[string]func(ctx context.Context, pool *pgxpool.Pool, about string) (int, error){
+	"knowledge-copy": func(ctx context.Context, pool *pgxpool.Pool, dir string) (int, error) {
+		return knowledge.Copy(ctx, pool, dir, keyOrToken.Match)
+	},
+	"knowledge-check":   func(_ context.Context, _ *pgxpool.Pool, dir string) (int, error) { return knowledge.Check(dir) },
+	"knowledge-restore": knowledge.Restore,
+	"knowledge-sent": func(ctx context.Context, pool *pgxpool.Pool, outcome string) (int, error) {
+		return 0, knowledge.RecordSent(ctx, pool, outcome)
+	},
+}
+
+func withKnowledge(ctx context.Context, getenv func(string) string, log *slog.Logger, do func(context.Context, *pgxpool.Pool, string) (int, error), about string) error {
+	cfg, err := config.Load(getenv)
+	if err != nil {
+		return err
+	}
+	pool, err := postgres.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	versions, err := do(ctx, pool, about)
+	if err != nil {
+		// scripts/den.sh reads the outcome, and people the error.
+		log.WarnContext(ctx, "refused", "outcome", knowledge.ProblemOf(err))
+		return err
+	}
+	log.InfoContext(ctx, "done", "versions", versions)
 	return nil
 }
 

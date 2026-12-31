@@ -130,7 +130,7 @@ func onePlanThatFills(t *testing.T) (s *site, w watched, plan *taskv1.Lease) {
 	w = watch(t, s.URL+"/world")
 	w.Resize(390, 800)
 	browser.Eval[any](w.Tab, touching)
-	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").clientWidth < 390 && ` + rested)
+	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && document.querySelector(".canvas").getBoundingClientRect().width < 390 && ` + rested)
 	return s, w, plan
 }
 
@@ -222,15 +222,15 @@ func TestACrowdedWorldNamesTheTasksOfTheRequestThatIsGoneTo(t *testing.T) {
 	browser.Eval[any](w.Tab, touching)
 	w.Wait(`document.querySelector(".canvas").dataset.size === "3" && ` + rested)
 	const named = `[...document.querySelectorAll('.region[data-root="work-0"] .point strong')].filter((n) => n.getBoundingClientRect().width > 1).length`
-	w.Wait(named + ` === 1`)
-	// A crowded map may have grown past its window.
+	// The one that runs is named, unless the map is drawn smaller.
+	w.Wait(named + ` <= 1`)
 	w.do(`const name = '.region[data-root="work-0"] h2 a';
 		document.querySelector(name).scrollIntoView({block: "center"});
 		tap(middle(name));`)
 	w.Wait(closerMap + ` && ` + named + ` === 7`)
 }
 
-func TestATapOnARequestThatFillsTheWorldNamesItsTasks(t *testing.T) {
+func TestATapOnARequestThatOverfillsTheWorldNamesItsTasks(t *testing.T) {
 	t.Parallel()
 	_, w, _ := onePlanThatFills(t)
 
@@ -238,13 +238,15 @@ func TestATapOnARequestThatFillsTheWorldNamesItsTasks(t *testing.T) {
 	w.do(`const name = '.region[data-root="plan"] h2 a';
 		document.querySelector(name).scrollIntoView({block: "center"});
 		tap(middle(name));`)
-	w.Wait(near + ` && ` + wholeMap)
+	w.Wait(near + ` && ` + scale + ` === 1 && ` + rested)
 
-	// Outside the round corner of its outline is empty space.
-	w.do(`document.querySelector(".viewport").scrollTop = 0;
-		const b = box('.outlines path[data-of="plan"]');
+	// Back on the smaller map, nothing is near, also after a tap outside the outline.
+	const smaller = scale + ` < 1 && ` + rested
+	w.Press("\u001b")
+	w.Wait(`!` + near + ` && ` + smaller)
+	w.do(`const b = box('.outlines path[data-of="plan"]');
 		tap([b.left + 2, b.top + 2]);`)
-	w.Wait(`!` + near + ` && ` + wholeMap)
+	w.Wait(`!` + near + ` && ` + smaller)
 }
 
 func TestTheWorldGoesBackToTheWholeMap(t *testing.T) {

@@ -46,11 +46,17 @@ func TestAVersionOfTheInvariantKeepsItsWords(t *testing.T) {
 func TestAProgramDoesNotStartWithoutItsInvariant(t *testing.T) {
 	t.Parallel()
 	whole := denden.Invariants
-	one := strings.TrimSuffix(strings.TrimPrefix(strings.Join(strings.Fields(whole), " "), `{ "invariants": [ `), " ] }")
+	const reviews = `"reviews": {"wanted": 2, "needed": 1}`
+	_, one, _ := strings.Cut(strings.Join(strings.Fields(whole), " "), `"invariants": [ `)
+	one = strings.TrimSuffix(one, " ] }")
 	for name, text := range map[string]string{
 		"nothing":           "",
-		"no rule":           `{"invariants": []}`,
-		"a second rule":     `{"invariants": [` + one + "," + strings.Replace(one, atomicWorkers, "other", 1) + `]}`,
+		"no rule":           `{` + reviews + `, "invariants": []}`,
+		"a second rule":     `{` + reviews + `, "invariants": [` + one + "," + strings.Replace(one, atomicWorkers, "other", 1) + `]}`,
+		"no reviews":        `{"invariants": [` + one + `]}`,
+		"none needed":       strings.Replace(whole, `"needed": 1`, `"needed": 0`, 1),
+		"more than wanted":  strings.Replace(whole, `"wanted": 2`, `"wanted": 0`, 1),
+		"three wanted":      strings.Replace(whole, `"wanted": 2`, `"wanted": 3`, 1),
 		"another rule":      strings.Replace(whole, atomicWorkers, "other", 1),
 		"no version":        strings.Replace(whole, `"version": 1`, `"version": 0`, 1),
 		"an unknown member": strings.Replace(whole, `"version"`, `"off": true, "version"`, 1),
@@ -70,7 +76,17 @@ func TestAProgramDoesNotStartWithoutItsInvariant(t *testing.T) {
 			must(parse(text))
 		})
 	}
-	if got, err := parse(`{"invariants": [` + one + `]}`); err != nil || got != rule {
+	if got, err := parse(`{` + reviews + `, "invariants": [` + one + `]}`); err != nil || got.Invariants[0] != rule {
 		t.Errorf("the rule on one line is %v, %v", got, err)
+	}
+}
+
+func TestOnlyThisProjectLandsWithOneReview(t *testing.T) {
+	t.Parallel()
+	if wanted, needed := Reviews("DaveCarr1024/Denden"); wanted != 2 || needed != 1 {
+		t.Errorf("this project wants %d and needs %d", wanted, needed)
+	}
+	if wanted, needed := Reviews("elsewhere/denden"); wanted != 2 || needed != 2 {
+		t.Errorf("another project wants %d and needs %d", wanted, needed)
 	}
 }

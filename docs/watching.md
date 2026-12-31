@@ -107,7 +107,8 @@ name a task, as in `/world?id=…`.
   and where two names are the same, a screen reader is told them too, also in the label of a
   line.
   **What goes on comes first.** Requests that have not ended have the top of the map, and
-  alone decide how large it is drawn. Those that ended stand below, at the smallest size.
+  decide how large it is drawn. Those that ended stand below, at the smallest size, and the
+  map takes a smaller size if they have no room there.
   **What waits for a person** in an open request stands above the map, also when nothing
   runs: what is asked, and which task of which request asks, the oldest first. Of more than
   three, the three oldest are shown, with how many more For you has. In the map, a question is larger than any
@@ -144,7 +145,8 @@ name a task, as in `/world?id=…`.
   itself when the address names nothing else, and a line or the inspector can lead to one. The
   inspector then says what it holds up, also what is not on the map. When what is
   selected leaves the map, the inspector is cleared.
-  The map arranges itself for the room that it has, and fits it without any zoom.
+  The map arranges itself for the room that it has, and all of it is in the window without
+  any zoom by the reader.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it. At the whole map, turning the wheel to zoom out scrolls the page.
@@ -152,7 +154,8 @@ name a task, as in `/world?id=…`.
   mouse that drags the background does, as far as what is drawn reaches, and the pointer shows
   that it can. A drag opens nothing. A tap or click on a request, or its name, goes to it, so
   that it fills the map and names all its tasks, also those of a crowded map; a request that
-  fills the map already is brought to its middle and not made larger. A zoom or a drag goes to
+  fills the map already is brought to its middle and not made larger, unless the map is drawn
+  smaller than it is. A zoom or a drag goes to
   no request, but names all tasks of the request nearest the middle of the window. A tap or click on a task or a line does what it always does, and one on empty
   space, Escape, or the link *Show everything* in the corner of a closer map goes back to the
   whole map. By keyboard, Enter on the name of a request goes to it. The map glides there, or
@@ -172,8 +175,12 @@ name a task, as in `/world?id=…`.
   near the one that submitted it. The clusters share the width and height that the inspector
   leaves free. With little work the shapes are large, with more they are smaller. In the most
   crowded map only tasks that run or wait for a person are named, and the words for the states
-  are not drawn; the inspector has both. If even that is too much, the map grows downwards,
-  never sideways. A cluster too wide to be round takes the map's width, and its outline then
+  are not drawn; the inspector has both. If even that is too much, the map is arranged at
+  that size in a larger room of the window's proportions and drawn smaller, so that all of it
+  is in the window. There a question keeps its size on the screen, the names of tasks and the
+  counts are not drawn, and the name of a request is one line, or is left out where it has no
+  room; a screen reader still finds them all. A tap or click on a shape other than a question
+  goes to its request first, at a size at which everything has its name. A cluster too wide to be round takes the map's width, and its outline then
   has straight sides and round corners.
   It is arranged again when shapes arrive or leave, when a task comes to ask or no longer
   does, and when its room changes, such as when a phone is turned or the inspector is closed,
@@ -226,6 +233,27 @@ name a task, as in `/world?id=…`.
   light until it has new ones.
 
 What keeps the pages safe is [in the design](design.md#watching).
+
+<a name="how-it-went"></a>
+## How It Went
+
+The page of a request, which is a task that no other task asked for, says right below its
+state how it went. There is one line for each step that did something, oldest first, and
+each leads to its task:
+
+- what it did, in the words of the world view, and the models that answered, or else the
+  worker;
+- how many tries it needed, if more than one, and how long they took;
+- how long it waited and for what, for each sort of wait that added up to more than a
+  minute: other tasks, a worker, a time or something outside such as GitHub's check, a plan
+  or money, or a person. Looking again at the same thing is waiting, not another try;
+- for a question, what was answered and by whom, if that is recorded;
+- that it failed or was cancelled, and why in a word.
+
+What still goes on is said in whole minutes. Steps that only plan or hand on are left out,
+and one line says how many. What is not recorded is left out too, and a reader who sees no
+texts sees none here. **What happened,** with every change of state, is folded below. The
+page of any other task has no such section.
 
 ## Watching From A Session
 
@@ -378,7 +406,8 @@ still reads *Not measured yet*.
   A step of a proposal is worded by Denden, and then whoever asked for the proposal counts too.
   Unknown counts as help by an agent, also what the record leaves out. Who answered a
   proposal does not count.
-- **Numbers.** Of the changes that landed in the last 7 days, how many needed none, with the
+- **Numbers.** Of the changes recorded as landed in the last 7 days, how many Denden wrote and
+  landed by itself, for a request in a person's words, which is the strict measure, with the
   share, and how many of the others count so only because something is unknown. What held
   those back (the wording, a commit or the landing) has each of its pull requests behind it.
   A change can count in several. Beside them are the requests that a person worded, and the
@@ -388,12 +417,27 @@ still reads *Not measured yet*.
   agent helps a request that never lands. Releases are not counted here.
 - **By day,** for at most 28 days and none before the record's first change, a bar shows the
   changes without an agent filled and the others outlined, with the numbers in words. It needs
-  no script. The window includes today in UTC, but the bars stop at the latest recorded landing.
+  no script. The window includes today in UTC, but the bars stop at the latest recorded landing,
+  and there is no graph if none of those days has one. Nothing after the day of the reading is
+  counted.
 - **The record** is read from Knowledge only, at most 100 versions that are new to the server
-  for each page, within a second. Versions that were read are kept in memory. While older ones
+  for each page, within a second. Each landing is judged once, when its version is read, and
+  kept in memory; of one older than a week, only its time and the judgement. While older ones
   are missing, including when the read deadline cuts a batch short, all figures are marked partial and a reload reads on. Once complete, the board is reused until the version or UTC day changes. It also says how far on main the
   record reaches and when it was last brought up to date. Without a record, or if one of the
   versions to be read cannot be, it says so, and the rest of the page is still shown.
+- **What is happening now** stands below the record, with the names and states of the world.
+  - A line for each open request says that it waits for you and what it asks, that it is
+    running and at what, or which task it waits at and why, such as *postponed* or *held up*.
+    Those that wait for you come first, then those that run. At most seven have a line, and
+    the page says how many more there are. If nothing runs, one sentence says so.
+  - Below are those that **ended in the last 24 hours**, the latest first: landed, left for a
+    person to land, a proposal answered with yes, ended well without a change, or ended
+    without a result, with the reason. Only the ten ended requests that changed last are read,
+    as on the world, so the page says when that may not reach back 24 hours.
+  - A line leads to its request in the list of changes below, or else to its task's page.
+  - It has a second of its own. A tree or history that cannot be read takes away only what it
+    would have said, here and in the list, and each is read once for both.
 - **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
   project documents, and the page names the source revision and the version. The page keeps
   no list of goals of its own, calls no model, and fetches nothing from outside Den.
