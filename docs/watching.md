@@ -212,6 +212,10 @@ name a task, as in `/world?id=…`.
   **Looking closer** is by touch or mouse. Two fingers zoom around the point between them,
   and the wheel over the map zooms towards the pointer, from the whole map to a size at which
   one task fills much of it.
+  While the map is zoomed, all that is on it is only drawn larger or smaller with it, also
+  what else keeps its size on the screen. Names are placed once the zoom rests: when a finger
+  of the two is lifted, or when they or the wheel stop for a short moment. A new reading
+  that comes meanwhile is shown then.
   A finger, or a mouse that drags the background, moves a closer map, as far as what is drawn
   reaches, also the things around a request and the outline that holds them, and the pointer
   shows that it can. The whole map gives a little under a drag and
