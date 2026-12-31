@@ -193,7 +193,7 @@ func (d Desk) look(ctx context.Context) error {
 		}
 	}
 	// After the steps of a proposal, which are as good as begun.
-	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx))...)
+	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx), d.reviewAlignment(ctx))...)
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
