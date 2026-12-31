@@ -36,11 +36,14 @@ var (
 )
 
 // findings says what went wrong in several of these requests, which come with the latest
-// first. Repaired holds, for each finding that a change on main was to repair, when that
-// was asked for. What was asked for earlier says nothing about the repair.
-func (d Desk) findings(ctx context.Context, requests []*taskv1.Task, repaired map[string]*taskv1.Task) ([]*planningv1.Finding, error) {
+// first. Repaired holds the commit of the last repair of each finding that is on main. A
+// request that began without it says nothing about the repair.
+func (d Desk) findings(ctx context.Context, requests []*taskv1.Task, repaired map[string]string) ([]*planningv1.Finding, error) {
 	found := map[string]*planningv1.Finding{}
 	for _, request := range requests {
+		asked := &changev1.DevelopChangeRequest{}
+		_ = request.Input.UnmarshalTo(asked) // mine has read it already.
+		base := asked.Request.Repository.GetCommit()
 		listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: request.Id}))
 		if err != nil {
 			return nil, err
@@ -48,8 +51,14 @@ func (d Desk) findings(ctx context.Context, requests []*taskv1.Task, repaired ma
 		for _, t := range listed.Msg.Tasks {
 			for what, said := range wrong(t) {
 				id := findingID(what)
-				if fix := repaired[id]; fix != nil && !request.SubmittedAt.AsTime().After(fix.SubmittedAt.AsTime()) {
-					continue
+				if fix := repaired[id]; fix != "" {
+					common, err := d.Hub.MergeBase(ctx, fix, base)
+					if err != nil {
+						return nil, err
+					}
+					if common != fix {
+						continue
+					}
 				}
 				f := found[id]
 				if f == nil {

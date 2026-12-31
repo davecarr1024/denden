@@ -27,14 +27,18 @@ const (
 	maxPart = 1000
 	// minWords is the fewest bytes that can say what is decided.
 	minWords = 20
-	// maxFailures is how often work may fail that the same words or finding decide on.
+	// maxFailures is how often work may fail that the same words decide on, and how many
+	// repairs of one finding may not help.
 	maxFailures = 2
 )
 
 // The documents that decide what is built, and those that say how.
 var (
-	plans     = []string{"docs/standing.md", "docs/roadmap.md"}
-	pickFrom  = append([]string{"docs/decisions.md", ".denden/project.json"}, plans...)
+	plans    = []string{"docs/standing.md", "docs/roadmap.md"}
+	pickFrom = append([]string{"docs/decisions.md", ".denden/project.json"}, plans...)
+	// rulesHeld are the tests that hold a patch to the files that its request names. They
+	// stand in no guarded folder.
+	rulesHeld = []string{"internal/develop/develop_test.go", "internal/develop/answer_test.go", "internal/develop/permitted_test.go"}
 	wordAfter = []string{"AGENTS.md", ".denden/project.json", "docs/standing.md", "docs/design.md", "docs/developing.md", "docs/watching.md"}
 )
 
@@ -119,7 +123,8 @@ func decided(record *planningv1.Record, out *planningv1.Pick) error {
 	return nil
 }
 
-// repairable checks that a piece repairs a finding, and that this did not fail too often.
+// repairable checks that a piece repairs a finding, and that not too many repairs of it did
+// not help. One on main did not either, if the finding is still there.
 func repairable(record *planningv1.Record, piece *planningv1.Piece) error {
 	if piece.Path != "" || piece.Words != "" {
 		return errors.New("a piece of work that repairs a finding quotes no document")
@@ -127,14 +132,14 @@ func repairable(record *planningv1.Record, piece *planningv1.Piece) error {
 	if !slices.ContainsFunc(record.GetFindings(), func(f *planningv1.Finding) bool { return f.Id == piece.Finding }) {
 		return fmt.Errorf("there is no finding %q", piece.Finding)
 	}
-	failed := 0
+	tried := 0
 	for _, w := range record.GetRecent() {
-		if w.State == planningv1.Work_STATE_FAILED && w.Finding == piece.Finding {
-			failed++
+		if w.Finding == piece.Finding {
+			tried++
 		}
 	}
-	if failed >= maxFailures {
-		return fmt.Errorf("repairs of this finding failed %d times", failed)
+	if tried >= maxFailures {
+		return fmt.Errorf("%d repairs of this finding did not help", tried)
 	}
 	return nil
 }
@@ -158,7 +163,7 @@ func startable(record *planningv1.Record, out *proposalv1.Step) error {
 		return err
 	}
 	for _, path := range out.MayChange {
-		if slices.ContainsFunc(workspace.Guarded(), func(folder string) bool { return strings.HasPrefix(path, folder) }) {
+		if slices.Contains(rulesHeld, path) || slices.ContainsFunc(workspace.Guarded(), func(folder string) bool { return strings.HasPrefix(path, folder) }) {
 			return fmt.Errorf("%q is guarded, so Denden does not ask by itself to change it", path)
 		}
 	}

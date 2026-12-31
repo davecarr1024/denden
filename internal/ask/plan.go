@@ -214,7 +214,7 @@ func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv
 		}
 	}
 	var study []*taskv1.Task
-	repaired := map[string]*taskv1.Task{}
+	repaired := map[string]string{}
 	for _, t := range tasks {
 		if isChoice(t) || !task.Final(t.State) || len(record.Recent) == remembered {
 			continue
@@ -235,8 +235,8 @@ func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv
 		}
 		w := remember(t, how, onMain)
 		w.DecidedBy, w.Finding = pieces[t.Id].GetWords(), pieces[t.Id].GetFinding()
-		if w.Finding != "" && w.State == planningv1.Work_STATE_LANDED && repaired[w.Finding] == nil {
-			repaired[w.Finding] = t
+		if w.Finding != "" && w.State == planningv1.Work_STATE_LANDED && repaired[w.Finding] == "" {
+			repaired[w.Finding] = lastHead(t)
 		}
 		record.Recent = append(record.Recent, w)
 	}
@@ -247,11 +247,7 @@ func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv
 // landedLater reports whether a person landed the last version of a change that ended
 // without a pull request, such as one that was right and met a test that was not.
 func (d Desk) landedLater(ctx context.Context, t *taskv1.Task) (bool, error) {
-	end := &changev1.Developed{}
-	head := ""
-	if returned(t, end) {
-		head = end.GetChecked().GetHead().GetRepository().GetCommit()
-	}
+	head := lastHead(t)
 	if head == "" || d.landed[head] {
 		return head != "", nil
 	}
@@ -264,6 +260,13 @@ func (d Desk) landedLater(ctx context.Context, t *taskv1.Task) (bool, error) {
 		d.landed[head] = true
 	}
 	return d.landed[head], err
+}
+
+// lastHead returns the last version of a change that was checked, if there is one.
+func lastHead(t *taskv1.Task) string {
+	end := &changev1.Developed{}
+	returned(t, end)
+	return end.GetChecked().GetHead().GetRepository().GetCommit()
 }
 
 // byDenden is the origin of what Denden starts of its own accord.

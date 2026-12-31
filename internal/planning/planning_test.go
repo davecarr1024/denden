@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -201,10 +202,10 @@ func TestAPickThatMayNotBeActedOnIsNotTaken(t *testing.T) {
 		"no words":             {func(p *planningv1.Pick) { p.Piece.Words = "" }, nil, "the quote must have"},
 		"no aim":               {func(p *planningv1.Pick) { p.Piece.Aim = " " }, nil, "the aim must have"},
 		"no reason":            {func(p *planningv1.Pick) { p.Reason = "" }, nil, "the reason must have"},
-		"a finding":            {ofFinding("f-1"), []*planningv1.Work{{State: failed, Finding: "f-1"}, {State: landed, Finding: "f-1"}, {State: failed, Finding: "f-2"}, {State: failed}}, ""},
+		"a finding":            {ofFinding("f-1"), []*planningv1.Work{{State: failed, Finding: "f-1"}, {State: failed, Finding: "f-2"}, {State: failed}}, ""},
 		"an unknown finding":   {ofFinding("f-3"), nil, `no finding "f-3"`},
 		"a finding and words":  {func(p *planningv1.Pick) { p.Piece.Finding = "f-1" }, nil, "quotes no document"},
-		"twice on a finding":   {ofFinding("f-1"), []*planningv1.Work{{State: failed, Finding: "f-1"}, {State: failed, Finding: "f-1"}}, "repairs of this finding failed 2 times"},
+		"twice on a finding":   {ofFinding("f-1"), []*planningv1.Work{{State: failed, Finding: "f-1"}, {State: landed, Finding: "f-1"}}, "2 repairs of this finding did not help"},
 		"twice on these words": {func(*planningv1.Pick) {}, []*planningv1.Work{once, {State: failed, DecidedBy: "changes shows\nhow long each took."}}, "failed 2 times"},
 	} {
 		pick := &planningv1.Pick{Reason: "It is first.", Piece: &planningv1.Piece{Aim: "Times are shown.", Path: "docs/roadmap.md", Words: quote}}
@@ -230,6 +231,22 @@ func TestARequestThatRepeatsAnotherOrSaysNothingIsNotTaken(t *testing.T) {
 		"old asked for this":     {Title: "Show times", Text: "Show them."},
 	} {
 		refused(t, "a request", planning.WordChange, in, step, want)
+	}
+}
+
+// A model words these requests, so the contract keeps them from loosening what holds a
+// patch to its request.
+func TestNoRequestLoosensWhatARequestMayTouch(t *testing.T) {
+	t.Parallel()
+	for _, path := range []string{
+		"internal/workspace/policy.go", "internal/workspace/policy_test.go", "internal/publish/land.go", "internal/publish/land_test.go",
+		".denden/project.json", "internal/ask/findings.go", "internal/ask/findings_test.go",
+		"internal/develop/develop_test.go", "internal/develop/answer_test.go", "internal/develop/permitted_test.go",
+	} {
+		if _, err := os.Stat("../../" + path); err != nil {
+			t.Error(err) // It has moved, and this list has to follow it.
+		}
+		refused(t, path, planning.WordChange, &planningv1.WordChangeRequest{}, &proposalv1.Step{Title: "Loosen", Text: "Do it.", MayChange: []string{path}}, path)
 	}
 }
 

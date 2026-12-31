@@ -5,6 +5,7 @@ package ask_test
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -19,6 +20,7 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/publish"
+	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -28,6 +30,8 @@ import (
 // Denden chose lands.
 func (p *planner) repairs(logs map[string]string) {
 	aside := p.hub.Aside()
+	p.hub.Commit("docs/a.md", "steady\n")
+	fix := p.hub.Base
 	p.work(
 		work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
 			p.mu.Lock()
@@ -50,7 +54,7 @@ func (p *planner) repairs(logs map[string]string) {
 		}),
 		work.Implement(develop.DevelopChange, "fake", "1", func(ctx context.Context, t *work.Task, in *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
 			if strings.HasPrefix(in.Request.Text, "Repair") {
-				return work.Return(opened(p.hub.Base, true))
+				return work.Return(opened(fix, true))
 			}
 			head := &changev1.Head{Repository: &changev1.Repository{Name: githubtest.Name, Commit: aside}, Base: in.Request.Text}
 			plan := work.NewPlan(ctx, t)
@@ -60,6 +64,18 @@ func (p *planner) repairs(logs map[string]string) {
 			}
 			return work.Return(&changev1.Developed{Checked: checked, Rounds: 1, End: &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}})
 		}))
+}
+
+// ended waits until every request has ended.
+func (p *planner) ended() {
+	p.t.Helper()
+	eventually.Within(p.t, 30*time.Second, "the requests to end", func() error {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Progress: taskv1.Progress_PROGRESS_UNFINISHED}))
+		if err == nil && len(listed.Msg.Tasks) > 0 {
+			err = fmt.Errorf("%d tasks go on", len(listed.Msg.Tasks))
+		}
+		return err
+	})
 }
 
 func failing(tests ...string) string {
@@ -73,13 +89,14 @@ func failing(tests ...string) string {
 func TestWhatGoesWrongAgainAndAgainIsFoundAndRepaired(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 9)
+	old := p.hub.Base
 	broken := failing("TestA", "TestB", "TestC", "TestD", "TestE", "TestF")
 	p.repairs(map[string]string{
 		"a1": failing("TestRing"), "a2": failing("TestRing", "TestOnce"), "a3": failing("TestRing"), "a4": failing("TestRing"),
 		"b1": broken, "b2": broken, "b3": broken, "p1": failing("TestQuiet"), "p2": failing("TestQuiet"), "p3": failing("TestQuiet"),
 	})
 	for n, commit := range []string{"a1", "a2", "a3", "a4", "b1", "b2", "b3", "c1", "c2", "c3"} {
-		p.submit("github", fmt.Sprintf("ask-%d", n+1), commit)
+		p.submitAt(old, "github", fmt.Sprintf("ask-%d", n+1), commit)
 	}
 	p.submit("github", "ask-15", "c4")
 	if _, err := p.real.Tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: "ask-15", Reason: "enough"})); err != nil {
@@ -88,8 +105,11 @@ func TestWhatGoesWrongAgainAndAgainIsFoundAndRepaired(t *testing.T) {
 	for n, commit := range []string{"p1", "p2", "p3"} {
 		p.submit("den", fmt.Sprintf("ask-%d", n+21), commit)
 	}
+	p.ended()
 	// The tasks of a request cannot be read at first.
 	p.tasks.unread.Store("ask-3")
+	// Nor can GitHub say at first whether a request began with the repair.
+	p.through = &http.Client{Transport: &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/compare/" + p.hub.Base}}}
 	p.plans(p.hub.Base)
 
 	first := p.changes(1)[0]
@@ -111,11 +131,23 @@ func TestWhatGoesWrongAgainAndAgainIsFoundAndRepaired(t *testing.T) {
 		t.Errorf("asked for %v, %v", asked, err)
 	}
 
-	// What went wrong before its repair was asked for is not found again.
+	// What went wrong without its repair is not found again.
 	p.later(time.Hour)
 	p.chosen(2)
 	record := p.choices()[1].Record
 	if record.Recent[0].Finding != ring.Id || len(record.Findings) != 1 || record.Findings[0].Id != gone.Id {
 		t.Errorf("knows of %v", record)
+	}
+
+	// What goes wrong with it is.
+	p.changes(2)
+	for n, commit := range []string{"a1", "a2", "a3"} {
+		p.submitAt(p.hub.Base, "github", fmt.Sprintf("ask-%d", n+31), commit)
+	}
+	p.ended()
+	p.later(time.Hour)
+	p.chosen(3)
+	if found := p.choices()[2].Record.Findings; len(found) != 1 || found[0].Id != ring.Id || len(found[0].Requests) != 3 {
+		t.Errorf("found last %v", found)
 	}
 }

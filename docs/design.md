@@ -1575,13 +1575,14 @@ built from:
    without what differs from one time to the next. What went wrong in three requests is a
    finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
    tests failed at once, one broken change explains that, so it is left out. Once a repair is
-   on `main`, only requests from after it was asked for count.
+   on `main`, only requests that began with it count.
 3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
    which work failed twice among those changes. Instead of a piece of the plan it can pick the
    repair of a finding, which it has to name. That comes before the plan if it still wastes
-   work, adds no feature, and makes no test check less. Two failed repairs end it too.
+   work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
+   same finding is not taken again.
 4. **Word.** A model words the request, with the documents that say how things are built. A title
    that an earlier request had is refused. The request also asks to take a piece of the plan out of
    [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a
