@@ -42,6 +42,16 @@ type Request struct {
 	Tasks []*taskv1.Task
 	// Story is how it went so far. A request that runs needs none.
 	Story []story.Part
+	// Holds are the times for which it was held: no new step of it started.
+	Holds []Span
+}
+
+// Span is a time for which a request was held. To is zero while it still is.
+type Span struct{ From, To time.Time }
+
+// onHold reports whether a request is held now.
+func (r Request) onHold() bool {
+	return slices.ContainsFunc(r.Holds, func(s Span) bool { return s.To.IsZero() })
 }
 
 // Held is a request that waits.
@@ -63,6 +73,9 @@ type Wait struct {
 type Pace struct {
 	// Working counts the requests in which a task runs.
 	Working int
+	// OnHold counts the requests that are held, also those in which a task still
+	// runs. They wait for nothing.
+	OnHold int
 	// Waits are the causes, the one that holds the most requests first, and of
 	// two that hold as many the one that has waited longest.
 	Waits []Wait
@@ -81,8 +94,14 @@ func Of(requests []Request, now time.Time) Pace {
 	var found Pace
 	held := map[Cause][]Held{}
 	for _, r := range requests {
+		if r.onHold() {
+			found.OnHold++
+		}
 		if Runs(r.Tasks, now) {
 			found.Working++
+			continue
+		}
+		if r.onHold() {
 			continue
 		}
 		if cause, one, ok := waitOf(r, now); ok {

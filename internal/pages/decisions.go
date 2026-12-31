@@ -89,7 +89,9 @@ func textOf(t *taskv1.Task) string {
 type forYou struct {
 	Open []question
 	// Others are questions of other kinds, which are answered at a terminal.
-	Others  []*taskv1.Task
+	Others []*taskv1.Task
+	// Held are the requests that have been held for long.
+	Held    []heldRequest
 	Pending []undecided
 	// Unprepared are the requests from the box that failed or were cancelled.
 	Unprepared []undecided
@@ -157,7 +159,10 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 		}
 	}
 	title := "For you"
-	if n := len(waiting.Tasks); n > 0 {
+	if content.Held, err = longHolds(ctx, p.Tasks, p.Holdings); err != nil {
+		return page{}, err
+	}
+	if n := len(waiting.Tasks) + len(content.Held); n > 0 {
 		title = fmt.Sprintf("(%d) %s", n, title)
 	}
 	content.Outside = p.outside(ctx)

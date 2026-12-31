@@ -215,6 +215,12 @@ func (w world) Glance() string {
 	case w.Idle > 1:
 		said += fmt.Sprintf(" %d requests wait, and nothing of them runs.", w.Idle)
 	}
+	switch {
+	case w.OnHold == 1:
+		said += " 1 request is held."
+	case w.OnHold > 1:
+		said += fmt.Sprintf(" %d requests are held.", w.OnHold)
+	}
 	if w.Failed > 0 {
 		said += fmt.Sprintf(" Something has failed in %d %s.", w.Failed, plural(w.Failed, "request"))
 		well = false

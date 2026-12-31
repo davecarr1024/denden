@@ -129,6 +129,11 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 			return whole
 		}
 	}
+	holds, err := o.p.Holdings.read(ctx)
+	if err != nil {
+		o.p.log.ErrorContext(ctx, "which requests are held could not be read", "code", connect.CodeOf(err))
+		return unread
+	}
 	// Asked after the open ones, so that it has every request that ended meanwhile.
 	ended, err := o.p.list(ctx, &taskv1.ListRequest{Roots: true, Progress: taskv1.Progress_PROGRESS_ENDED, LastChangedFirst: true, Limit: lostListed})
 	if err != nil {
@@ -155,7 +160,8 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 		one := pace.Request{ID: root.Id}
 		for _, n := range r.All {
 			one.Tasks = append(one.Tasks, n.Task)
-			if n.Human && n.State == taskv1.State_STATE_READY {
+			// A question of a held request is no reason to suggest an answer.
+			if _, held := currentHold(holds[root.Id]); !held && n.Human && n.State == taskv1.State_STATE_READY {
 				questions++
 			}
 		}
@@ -171,6 +177,9 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 	// it is not one of the causes.
 	var causes []pace.Loss
 	var unasked pace.Loss
+	for i := range requests {
+		requests[i].Holds = holdSpans(holds[requests[i].ID])
+	}
 	for _, loss := range pace.Lost(requests, now) {
 		if loss.Cause == pace.Unasked {
 			unasked = loss

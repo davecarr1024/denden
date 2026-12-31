@@ -102,11 +102,16 @@ func (o *onceReader) pace(ctx context.Context, open []request) *paceSection {
 			now = r.ReadAt
 		}
 	}
+	holds, err := p.Holdings.read(ctx)
+	if err != nil {
+		p.log.ErrorContext(ctx, "which requests are held could not be read", "code", connect.CodeOf(err))
+		return &paceSection{Unread: true}
+	}
 	asked := make([]pace.Request, 0, len(open))
 	byID := map[string]*request{}
 	for i, r := range open {
 		byID[r.ID] = &open[i]
-		one := pace.Request{ID: r.ID}
+		one := pace.Request{ID: r.ID, Holds: holdSpans(holds[r.ID])}
 		for _, n := range r.All {
 			one.Tasks = append(one.Tasks, n.Task)
 		}
@@ -173,10 +178,14 @@ func paceOf(found pace.Pace, byID map[string]*request, now time.Time) *paceSecti
 		cause.More = count - len(cause.Links)
 		made.Causes = append(made.Causes, cause)
 	}
-	switch found.Working {
-	case 0:
+	switch {
+	case found.OnHold == 1 && len(byID) == 1:
+		made.Quiet = "Only held requests are open: 1 request is held."
+	case found.OnHold > 1 && found.OnHold == len(byID):
+		made.Quiet = fmt.Sprintf("Only held requests are open: %d requests are held.", found.OnHold)
+	case found.Working == 0:
 		made.Quiet = "No request is at work right now, and none has a wait to name."
-	case 1:
+	case found.Working == 1:
 		made.Quiet = "Nothing holds work back. 1 request is at work."
 	default:
 		made.Quiet = fmt.Sprintf("Nothing holds work back. %d requests are at work.", found.Working)

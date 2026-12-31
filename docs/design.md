@@ -771,6 +771,8 @@ pages to call. No page or button calls them yet. While a request is held:
 - The times that a step waits for, such as a plan's reset, are not moved.
 - Claims of other requests go on as if it were not there.
 - [Trouble](#noticing-trouble) does not take its ready tasks for work that does not move.
+- The pages [say that it is held](watching.md), count it as waiting for nothing,
+  and after 24 hours list it on *For you*.
 
 One thing does not yet know of holds. Den does not start a change of its own while an earlier
 one that it chose is unfinished, also if that one is held.
@@ -800,6 +802,11 @@ with one sentence on what they can do, which its card says too. A phone with [al
 on is told once of such a case. The rules are plain programs, so they use no model and work when
 both plans are used up. They read the 2000 tasks that changed last, all that are ready, and the
 plans' readings.
+
+**A [held](#holding-a-request) request is no trouble.** No task of it counts as work that is owed
+and does not move, and the hold alone makes no case, card or alert. When it goes on, the ten
+minutes of each of its tasks count anew from then, also if the hold was too short for any look to
+see it. What failed before the hold counts as it did.
 
 | A case | When | One for each |
 | --- | --- | --- |

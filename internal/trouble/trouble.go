@@ -44,6 +44,9 @@ type Service struct {
 	// Held reports whether the request with this root task is held, so that nobody
 	// expects its work to move. Without it, none is.
 	Held func(ctx context.Context, root string) (bool, error)
+	// LetGoOn says when a request that is not held was last let go on, or zero if
+	// it never was. Without it, a wait counts on across a hold that no look saw.
+	LetGoOn func(ctx context.Context, root string) (time.Time, error)
 	// Alive is told after each look that succeeded, if it is set.
 	Alive func(context.Context) error
 	// Ask starts a request as the box would. With it, cases get cards.
@@ -169,6 +172,7 @@ func (s *Service) withoutHeld(ctx context.Context, cases []Case) ([]Case, error)
 		return cases, nil
 	}
 	asked := map[string]bool{}
+	wentOn := map[string]time.Time{}
 	var kept []Case
 	for _, c := range cases {
 		if strings.HasPrefix(c.Key, stuckPrefix) {
@@ -180,10 +184,16 @@ func (s *Service) withoutHeld(ctx context.Context, cases []Case) ([]Case, error)
 					return nil, err
 				}
 				asked[root] = held
+				if !held && s.LetGoOn != nil {
+					if wentOn[root], err = s.LetGoOn(ctx, root); err != nil {
+						return nil, err
+					}
+				}
 			}
 			if held {
 				continue
 			}
+			c.after = wentOn[root]
 		}
 		kept = append(kept, c)
 	}
@@ -267,6 +277,9 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, sized b
 					since = CASE WHEN excluded.seen_at - w.seen_at > make_interval(secs => $3) THEN excluded.since ELSE w.since END
 				RETURNING since`, waiting, now, gap.Seconds()).Scan(&since); err != nil {
 				return fmt.Errorf("keep a wait: %w", err)
+			}
+			if since.Before(c.after) {
+				since = c.after // It was held until then.
 			}
 			if now.Sub(since) < long {
 				// A disk that the last look saw as a case stays one until there is room.
