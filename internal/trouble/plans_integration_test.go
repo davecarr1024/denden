@@ -57,7 +57,7 @@ func TestOnlyAPlanThatWillNotLastIsACase(t *testing.T) {
 
 func TestAPlanThatWillNotLastIsToldOnceInItsWindow(t *testing.T) {
 	d := newDen(t)
-	d.s = trouble.New(d.pool, d.tasks, func(context.Context) (bool, error) { return true, nil }, slog.New(slog.DiscardHandler))
+	d.s = without(trouble.New(d.pool, d.tasks, func(context.Context) (bool, error) { return true, nil }, slog.New(slog.DiscardHandler)))
 	d.s.Ask, d.s.Settle, d.s.NoRequests = d.service(d.pool).Ask, 0, true
 	d.s.StopPage = "https://den.example/stop"
 	d.read("codex-plan", "weekly", 80, 0, 72*time.Hour)
@@ -110,7 +110,7 @@ func TestReadingsThatCannotBeReadFailTheLook(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), "DROP TABLE plan_readings"); err != nil {
 		t.Fatal(err)
 	}
-	s := trouble.New(pool, &lister{}, running, slog.New(slog.DiscardHandler))
+	s := without(trouble.New(pool, &lister{}, running, slog.New(slog.DiscardHandler)))
 	if err := s.Look(t.Context()); err == nil || !strings.Contains(err.Error(), "readings") {
 		t.Fatal(err)
 	}
