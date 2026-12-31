@@ -1,0 +1,9 @@
+{{define "pace"}}{{with .}}<section id="pace" aria-label="What holds work back">
+{{if .Unread}}<p class="first">What holds work back is not known now.</p>
+{{else if .Stopped}}<p class="first"><a href="/stop">Denden is stopped</a>, since {{template "time" .Since}}.</p>
+{{else if .Idle}}<p class="first">Nothing is asked of Denden.{{with .Last}} The last request ended {{with $.Ended}}{{template "time" .}}{{else}}at a time that is not recorded{{end}}: <a href="/world?id={{.ID}}">{{text .Name}}</a>{{end}}</p>
+{{else}}{{range $i, $cause := .Causes}}<div class="cause{{if not $i}} first{{end}}"><p>{{.Words}}{{with .GoesOn}}{{$cause.Next}} {{template "time" .}}{{end}}</p>
+<ul>{{range .Links}}<li><a href="/world?id={{.ID}}">{{text .Name}}</a></li>{{end}}{{if .More}}<li class="why">and {{.More}} more</li>{{end}}</ul></div>
+{{else}}<p class="first">{{.Quiet}}</p>
+{{end}}{{end}}</section>
+{{end}}{{end}}
