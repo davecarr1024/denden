@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 31 December 2026, 12:40 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 31 December 2026, 12:50 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -64,7 +64,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to [a private repository](hosting.md#keep-knowledge-off-the-machine), set up on December 31. Restoring from that repository itself is not tried yet | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
-| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), one change a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
+| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), one change a day, and soon three | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
@@ -160,14 +160,6 @@ open security gaps, and what I said in my own words. The [copy of Knowledge](hos
 goes to a private repository of its own. Passwords, tokens and keys are in neither place.
 
 ## What Waits For Me
-
-- **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
-- **A suggestion** that is not built until I say yes: the sessions leave the last fifth of Claude's plan
-  to Denden.
-- **Questions that hold nothing up:** which promise of Denden's matters most to me; which number
-  should be the first to start work by itself (suggested: how often a request needs a second try);
-  whether finished parts of a large request fold together in the world (suggested: yes); whether
-  signing on the phone is quick or a chore; how long an alert takes to arrive on a locked phone.
 
 ## The Trial Of A Model's Judgment
 
@@ -299,8 +291,8 @@ if it changes neither `scripts/` nor a guarded folder:
 
 The [first slice](design.md#choosing-what-comes-next) picks one piece of the plan, words it and
 starts it. Its setting allows one change a day, for at most 16 dollars of what the plans
-allow. I said yes to that on 30 December, and more a day needs another yes. What
-follows, in this order. The first comes once the first slice has done real work on Den:
+allow. On 31 December [I left the number](decisions.md) to who develops Denden, and it becomes three. After about
+ten good ones, the plans may set the pace instead. What follows, in this order. The first comes once the first slice has done real work on Den:
 
 1. **Denden learns from its own record.** A program finds what failed or was tried twice, what it
    cost, what waited, and what needed a session. Each finding is a candidate for the same desk. What

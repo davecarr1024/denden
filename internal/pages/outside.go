@@ -1,7 +1,8 @@
 package pages
 
 // For you also shows what waits for the owner outside Den. It is read from one
-// section of one project document: there is no second list here.
+// section of one project document: there is no second list here. With nothing to do,
+// it shows nothing.
 
 import (
 	"context"
@@ -40,11 +41,8 @@ func (p pages) outside(ctx context.Context) titledReading {
 		return titledReading{Problem: outsidePath + " has no “" + outsideSection + "” section."}
 	}
 	entries, listed := titledList(lines)
-	switch {
-	case !listed:
+	if !listed {
 		return titledReading{Problem: "The “" + outsideSection + "” section of " + outsidePath + " is not a list whose entries begin with a title in bold."}
-	case len(entries) == 0:
-		return titledReading{Problem: "The “" + outsideSection + "” section of " + outsidePath + " is empty."}
 	}
 	return titledReading{Entries: entries, Revision: read.Revision, ReadAt: read.RecordedAt}
 }
