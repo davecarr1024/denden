@@ -1215,10 +1215,15 @@ Its publishing contracts are listed below.
   task is postponed and holds no worker. A run that could not judge the change is
   started again on another check branch, three times at most. A failed check is a
   value, with the end of the failed jobs' logs, cleaned and at most 16 KiB.
+  [`NextStep`](developing.md) can name that failed run and ask for one more, which starts on
+  the next check branch within the same three. If none is left, the verdict stands. Asking
+  again starts no further run. A head that passed after a failure says which run failed.
 - `OpenChange` opens the pull request from `denden/<commit>`. It asks GitHub
   whether the head passed, and does not believe its input. It fails if the pull
   request, found or just made, is at another commit. The pull request says who reviewed
-  the head and what they found, as the server has it on record, or that nobody did.
+  the head and what they found, as the server has it on record, or that nobody did. If a
+  run of the check failed on the change before it passed, it says so and links to that run,
+  as GitHub lists it.
 - `AskOwner` makes the question that [the owner](#the-owners-approval) has to answer before a
   change may land, if there is one.
 - `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
@@ -1253,7 +1258,8 @@ all of this holds for exactly the opened head:
   change.
 - **GitHub agrees.** Every run of the check for that commit passed, a ruleset still
   restricts updates of `main`, and the pull request proposes that commit for `main`, is
-  open, and is no draft.
+  open, and is no draft. So a head that passed only when it was checked again waits for a
+  person.
 - **`main` is still at its base,** because the check and the reviews are about that. Then
   `main` moves to that very commit, never by force. GitHub refuses if `main` moved at the
   last moment, or if a rule keeps the App out.
