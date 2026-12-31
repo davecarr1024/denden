@@ -1333,8 +1333,11 @@ Its publishing contracts are listed below.
 
 An outage of GitHub makes each of these tasks wait, and uses up no attempt. GitHub is away
 if a request gets no whole answer, or the answer is 408, 429, a 5xx, or a 403 that speaks
-of a rate limit. Git says only in words why it failed, so after any other error that would
-break an attempt, the publisher asks where `main` is, and waits if that too gets no answer.
+of a rate limit. It is away for git if a fetch or a push cannot connect, loses the
+connection, or gets 408, 429 or a 5xx, and if a fetch runs into its time limit. Git says
+why only in words, so the end of its error output of these two commands is compared with
+fixed patterns, and goes into no error or log. After any other error that would break an
+attempt, the publisher asks where `main` is, and waits if that gets no answer.
 The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes. How
 long they have lasted is read from the task's attempts. Any other postponement, such as a
 look at a check that still runs, starts that time again. After 24 hours, or if the task
