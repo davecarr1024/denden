@@ -1348,7 +1348,6 @@ A publisher is a worker of its own, started with `denden publisher`. It alone ho
 the private key of a GitHub App, serves one repository, and asks the App for tokens
 limited to that repository and to writing contents and pull requests and reading
 workflow runs. For Denden it also offers [document reconciliation](knowledge-sync.md).
-Its publishing contracts are listed below.
 
 - `UpdateChange` returns a patch against the newest `main`, in the form that git writes
   there. If that has not moved, the patch stays as it is. The task fails if `main` has all
@@ -1380,6 +1379,14 @@ Its publishing contracts are listed below.
 - `LandChange` moves `main` to the head of an [ordinary change](#landing-ordinary-changes), or
   of one that the owner approved.
 
+It refuses a patch whose added lines or words, as they came or as they would be
+published, look like a key or token. It pushes
+and opens nothing until a ruleset restricts updates of `main`, but it cannot see
+who may bypass that rule. Check branches are kept.
+
+<a name="when-github-is-away"></a>
+### When GitHub Is Away
+
 An outage of GitHub makes each of these tasks wait, and uses up no attempt. GitHub is away
 if a request gets no whole answer, or the answer is 408, 429, a 5xx, or a 403 that speaks
 of a rate limit. It is away for git if a fetch or a push cannot connect, loses the
@@ -1387,17 +1394,12 @@ connection, or gets 408, 429 or a 5xx, and if a fetch runs into its time limit. 
 why only in words, so the end of its error output of these two commands is compared with
 fixed patterns, and goes into no error or log. After any other error that would break an
 attempt, the publisher asks where `main` is, and waits if that gets no answer.
-The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes. How
-long they have lasted is read from the task's attempts. Any other postponement, such as a
-look at a check that still runs, starts that time again. After 24 hours, or if the task
-cannot be read, the error breaks the attempt, so a lasting fault still ends the work. If
+The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes.
+After 24 hours of them, or if the task cannot be read, the error breaks the attempt, so a
+lasting fault still ends the work. Any other postponement, such as a look at a check that
+still runs, starts that time again. If
 GitHub refuses to move `main` with a 403 or a 422, `LandChange` returns that as its
 reason. A 403 that speaks of a rate limit is no refusal, and the landing waits.
-
-It refuses a patch whose added lines or words, as they came or as they would be
-published, look like a key or token. It pushes
-and opens nothing until a ruleset restricts updates of `main`, but it cannot see
-who may bypass that rule. Check branches are kept.
 
 <a name="landing-ordinary-changes"></a>
 ### Landing Ordinary Changes
@@ -1479,8 +1481,7 @@ request shows it, so that it can be compared with what became of the change.
   something was worth asking for is not its question.
 - **Another provider than the writer's does it.** `Submit` can name ended tasks of the same
   tree in `unlike`, and the scheduler then refuses the task to the provider whose attempt made
-  the value of one of them. An attempt that was refused, failed, or handed off made none. The
-  provider is what stands before the slash in the name of an implementation.
+  the value of one of them. An attempt that was refused, failed, or handed off made none.
 - **The judge is the stronger model.** Claude judges with Opus by default, also where Sonnet writes
   and reviews. `DENDEN_CLAUDE_JUDGE_MODEL` names another, and one judgment may cost 1 dollar of
   the plan. Codex has one model here. So one judge serves both steps.
@@ -1501,31 +1502,27 @@ could not be brought up to a `main` that moved is judged all the same.
 #### The Owner's Approval
 
 Some changes only the project's owner may approve, and others need a person, who is the owner
-where the standards list the files for that. `NextStep` gives a head that passed the
-check and its reviews to `AskOwner`, which reads the standards and returns a question if
-the owner's yes is all that is missing: `main` has not moved away, and GitHub's check passed
-each time that it ran. `Approve` puts it on [the page for
-decisions](#decisions), and `Answered` goes on from the answer. Nothing stays alive in between,
-and there is no pull request yet.
+where the standards list the files for that. `AskOwner` asks about a head that passed the
+check and its reviews if the owner's yes is all that is missing: `main` has not moved away,
+and GitHub's check passed each time that it ran. `Approve` puts the question on [the page for
+decisions](#decisions). Nothing stays alive in between, and there is no pull request yet.
 
-- **The owner decides by what a change means, and not by its code.** `AskOwner` first returns
-  what has to be explained. `ExplainChange` has a model read the difference, in a question of
-  its own, and compare it with what the writer says. It can be the provider that also wrote the
-  change, and the page names it. It tells
+- **The owner decides by what a change means, and not by its code.** `ExplainChange` has a
+  model read the difference, in a question of its own, and compare it with what the writer
+  says. It can be the provider that also wrote the change, and the page names it. It tells
   what is different once the change is live, what could go wrong, how to go back, and what the
-  writer left out. Then `AskOwner` puts exactly that into the question. The page shows no code,
+  writer left out, and exactly that goes into the question. The page shows no code,
   only a link to it. For the rare change that is critical, it says why, and links to the few
   lines that matter. If no model can explain a change, nothing is asked, and the pull request
   waits for a person.
-- **One open question per head.** `NextStep` gives `AskOwner` the full commit ID
-  of the checked head. The contract accepts a question only if it names that
-  commit and the patch’s repository. Together they are its exclusive key, even across
-  requests or different findings. A competing submission receives an
-  `OpenQuestionConflict` detail, and cannot borrow the first answer. Then a `NextStep`
-  without a question takes its place among the children, also if the owner had put this
-  question off. It opens the checked pull request, which waits for a person. A step that
-  starts over finds it there, even if the other question has closed since. A new head has a
-  different key, while the rules for carrying an approval across a rebase still apply.
+- **One open question per head.** A question is accepted only if it names the full commit
+  ID of the checked head and the patch's repository. Together they are its exclusive key,
+  even across requests or different findings. A competing submission receives an
+  `OpenQuestionConflict` detail, and cannot borrow the first answer. Its `NextStep` then
+  opens the checked pull request, which waits for a person, also if the owner had put this
+  question off. A step that starts over finds it there, even if the other question has
+  closed since. A new head has a different key, while the rules for carrying an approval
+  across a rebase still apply.
 - **A yes is signed.** The standards hold the address of the pages and the public keys of
   the owner's passkeys. The browser asks for the fingerprint, face, or PIN and signs a text
   that includes the title, summary, hash of the whole question and task ID.
@@ -1624,7 +1621,7 @@ Say here, in as many lines as it takes, what to change.
   time includes the earliest plan retry. A plan wait may still permit another
   implementation to take the task.
   After the counts it lists at most 20 unfinished requests, the tasks without a parent,
-  newest first: the name, how long ago it was submitted, and what it waits for, by the
+  newest first, with what each waits for, by the
   same labels. The label is that of the task of the request that it waits on most directly:
   running, then waiting for a person, then a plan wait, quota or postponement, which
   includes a wait for GitHub, then ready, an expired lease, budget, an unavailable contract
@@ -1632,18 +1629,17 @@ Say here, in as many lines as it takes, what to change.
   Denden makes: `ask-NUMBER`, `wish-` and its 26 characters, or either with `-step-NUMBER`.
   Every other request is `other`. The answer says how many requests it does not show. When
   it is partial, that number is a minimum, and a label may miss tasks that were not read.
-  Below them it lists at most 20 requests that ended in the last 24 hours, newest first:
-  the name in the same forms, whether it succeeded, failed or was cancelled, how long ago,
-  and for a failure the fixed name of its reason. No explanation or other text of a task is
-  shown. It reads the history of up to 100 ended requests, those that changed last first,
-  to learn when each ended. If that does not reach back 24 hours, the answer says so, and
+  Below them it lists at most 20 requests that ended in the last 24 hours, newest first,
+  with names in the same forms, and for a failure the fixed name of its reason. No
+  explanation or other text of a task is
+  shown. It reads the history of up to 100 ended requests, those that changed last first.
+  If that does not reach back 24 hours, the answer says so, and
   its number of requests not shown is a minimum. A request that ends while the answer is
   read is listed as ended and not as unfinished, though the counts may still have its tasks.
-  Last it says how much of each model plan is used, so that work can be planned to stay
-  clear of the limits, from the latest [readings](#plan-readings) that the server keeps. For the
-  Claude and Codex plans it gives a line for each 5-hour or weekly window: the percentage used,
-  the percentage at which Denden stops, when it resets, in UTC, and how many minutes ago it was
-  read. A reading that is too old to choose by says so. The use of a window that has reset
+  Last it says how much of each model plan is used, from the latest
+  [readings](#plan-readings) that the server keeps: for each 5-hour or weekly window of the
+  Claude and Codex plans, also the percentage at which Denden stops.
+  A reading that is too old to choose by says so. The use of a window that has reset
   since is not known, and neither is a plan without a window to show. Nothing is
   said of other plans and windows. If the readings cannot be had within 5 seconds, one line says so. These
   values are public with the rest of the answer, and the percentage used counts everything that
@@ -1651,9 +1647,7 @@ Say here, in as many lines as it takes, what to change.
   No model is asked and no task is started.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
-Status reads the tasks, their histories and the plans' readings directly. The other commands run through the
-[command line](#services). A line of
-three dashes ends the text, so that a signature can follow.
+A line of three dashes ends the text, so that a signature can follow.
 
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
