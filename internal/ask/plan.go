@@ -198,8 +198,8 @@ func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals i
 	return found, proposals, nil
 }
 
-// record says what became of earlier changes, what is open and under way, and what goes
-// wrong again and again.
+// record says what became of earlier changes, what is open and under way, and what was
+// found in them.
 func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv1.Record, error) {
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
