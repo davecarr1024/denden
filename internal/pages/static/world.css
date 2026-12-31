@@ -229,6 +229,8 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 /* Where there is room beside a shape, the script puts the whole name there, and
    gives it its place, width and size. */
 .canvas .region.near .point.stepped .select strong { position: absolute; max-width: none; height: auto; margin: 0; box-sizing: border-box; clip-path: none; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+/* A name for which there is no such place is not seen, but is still read aloud. */
+.canvas .region.near .point.unroomed .select strong { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .probe.step-name { width: max-content; white-space: nowrap; font-size: 11px; line-height: 1.15; }
 /* The name of a thing beside them is no larger. */
 [data-size="3"] .thing strong, .region[data-things="3"] .thing strong { font-size: min(11px, calc(11px / var(--scale))); }

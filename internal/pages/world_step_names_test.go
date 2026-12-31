@@ -132,6 +132,101 @@ func TestEveryStepThatIsLookedAtCloselyHasItsWholeName(t *testing.T) {
 	}
 }
 
+// pinchesTo zooms with two fingers until a shape of the request that is looked
+// at is about so many pixels wide.
+func (w watched) pinchesTo(pixels float64) {
+	w.t.Helper()
+	const width = `document.querySelector(".region.near .point .shape").getBoundingClientRect().width`
+	factor := pixels / browser.Eval[float64](w.Tab, width)
+	from, to := 300.0, 300*factor
+	if factor > 1 {
+		from, to = 300/factor, 300
+	}
+	w.Pinch(w.Middle(".viewport"), from, to)
+	w.Wait(fmt.Sprintf(`!!document.querySelector('.region.near[data-root="%s"]') && Math.abs(%s - %f) < %f && `,
+		boxed, width, pixels, pixels*.15) + rested)
+}
+
+// unheard is JavaScript for the steps whose names are not seen and would not be
+// read aloud, or are not told to a mouse that rests on the shape.
+const unheard = `[...document.querySelectorAll(".region.near .point:not(.known)")].flatMap((point) => {
+	const link = point.querySelector(".select"), name = link.querySelector("strong");
+	if (name.getBoundingClientRect().width > 2) return [];
+	const style = getComputedStyle(name);
+	const read = style.display !== "none" && style.visibility === "visible" && name.textContent === name.dataset.name;
+	return read && link.title === name.textContent ? [] : [point.dataset.task];
+})`
+
+func TestAStepNameWithoutRoomIsLeftOut(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, boxed, tt.Draft("big"))
+	root := s.take("ann")
+	// Three steps run, three newer ones have ended, and eight wait.
+	for i, key := range []string{"open", "run-1", "run-2", "done-0", "done-1", "done-2"} {
+		s.submit(root, key, tt.Draft(key))
+		lease := s.take("bob")
+		if i >= 3 {
+			s.returns(lease, "done")
+		}
+	}
+	for i := range 8 {
+		s.submit(root, fmt.Sprint("wait-", i), tt.Any(publish.CheckChange.Name, &changev1.CheckChangeRequest{}))
+	}
+	s.crowds(10, 9)
+	w := watch(t, s.URL+"/overview")
+	onAPhone(w.Tab)
+	load(w.Tab, `location.assign("/world")`)
+	w.Wait(`!!document.querySelector(".point.nameless") && ` + rested)
+	w.looksAt(func(w watched, selector string) { w.Tap(w.Middle(selector)) })
+
+	// wrong is what is wrong with the names that are seen. One may be cut after
+	// a whole word.
+	wrong := func() (got []string) {
+		t.Helper()
+		for _, each := range browser.Eval[[]string](w.Tab, fmt.Sprintf(wronglyNamed, "")) {
+			if !strings.HasPrefix(each, "not seen: ") && !(strings.HasPrefix(each, "cut: ") && strings.HasSuffix(each, "…")) {
+				got = append(got, each)
+			}
+		}
+		return got
+	}
+	check := func(when string) {
+		t.Helper()
+		if got := wrong(); len(got) > 0 {
+			t.Errorf("%s: %q", when, got)
+		}
+		if got := browser.Eval[[]string](w.Tab, unheard); len(got) > 0 {
+			t.Errorf("%s, not read aloud: %q", when, got)
+		}
+		if got := browser.Eval[[]string](w.Tab, fmt.Sprintf(`["open", "run-1", "run-2"].filter((key) =>
+			document.querySelector('[data-task="%s/' + key + '"] strong').getBoundingClientRect().width <= 2)`, boxed)); len(got) > 0 {
+			t.Errorf("%s, running and not named: %q", when, got)
+		}
+	}
+	w.pinchesTo(30)
+	check("halfway")
+	w.pinchesTo(75)
+	if got := browser.Eval[[]string](w.Tab, fmt.Sprintf(wronglyNamed, "")); len(got) > 0 {
+		t.Errorf("closer: %q", got)
+	}
+
+	// Long words, for which there cannot be room beside all the shapes. No
+	// contract has such a name, so the page is given them.
+	browser.Eval[bool](w.Tab, fmt.Sprintf(`(() => {
+		for (let i = 0; i < 8; i++) {
+			const name = document.querySelector('[data-task="%s/wait-' + i + '"] strong');
+			name.textContent = name.dataset.name = "Reconsideration".repeat(3) + i;
+		}
+		document.dispatchEvent(new Event("pagechange"));
+		return true;
+	})()`, boxed))
+	w.Wait(rested)
+	w.pinchesTo(30)
+	w.Wait(`!!document.querySelector(".region.near .point.unroomed")`)
+	check("with long words")
+}
+
 func TestAStepNamedByOneVeryLongWordStaysInTwoLines(t *testing.T) {
 	t.Parallel()
 	word := "Pneumono" + strings.Repeat("ultramicroscopic", 10)
