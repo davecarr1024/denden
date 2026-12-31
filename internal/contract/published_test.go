@@ -38,6 +38,7 @@ import (
 	_ "github.com/davecarr1024/denden/gen/denden/review/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/task/v1"
 	testingv1 "github.com/davecarr1024/denden/gen/denden/testing/v1"
+	_ "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
 	_ "github.com/davecarr1024/denden/gen/denden/view/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 )

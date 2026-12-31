@@ -33,6 +33,7 @@ var parts = map[string]string{
 	"gen/denden/proposal":  application,
 	"gen/denden/review":    application,
 	"gen/denden/task":      core,
+	"gen/denden/upkeep":    application,
 	"gen/denden/view":      core,
 	"internal/app":         application, // It puts the parts together, so it knows them all.
 	"internal/approval":    application,
@@ -75,6 +76,7 @@ var parts = map[string]string{
 	"internal/strictjson":  core,
 	"internal/task":        core,
 	"internal/trouble":     application,
+	"internal/upkeep":      application,
 	"internal/value":       core,
 	"internal/view":        core,
 	"internal/work":        core,

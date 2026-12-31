@@ -1741,6 +1741,27 @@ publisher did not find the quote, the same commit is not weighed again for a day
 moved, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
 
+<a name="asking-whether-the-design-still-holds"></a>
+### Asking Whether The Design Still Holds
+
+A task can ask the [questions of alignment](design-reviews.md) about what landed. **Nothing starts it
+yet:** neither the publisher nor a command or a page asks for it, and nothing acts on its answer.
+
+`ReviewAlignment` takes a repository, a base and a head, which are full commit IDs on `main`. Whoever
+asks sees to that, and nothing checks that they are on `main`. It composes two tasks:
+
+1. **Gather.** A program reads the subjects of the commits from the base to the head, the table of
+   questions as it is at the head, and how the `.proto` and Go files differ: contracts first, then
+   new Go files, then changed ones. It leaves out tests, `gen/` and documents. All of it takes at
+   most 300 KB. A file that does not fit is left out whole and named, and if the names get too
+   long, the rest is counted. Without the table, or if the base is no ancestor of the head, the task
+   fails. So it does for more than 200 commits, or for text that is not UTF-8.
+2. **Judge.** A model answers each question of the table, in its order: it holds, something is only
+   missing, the idea is broken, or it cannot be told from what was shown. The contract wants every
+   question once, and at most three answers that find something wrong, each with one or two
+   sentences of evidence, a file that was shown, and the smallest repair. Nothing wrong is a good
+   result. Either provider can judge, and the scheduler says which one does.
+
 <a name="decisions"></a>
 ### Decisions
 
