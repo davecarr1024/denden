@@ -430,9 +430,10 @@ request ended, 15 min until it was on main.* The middle is the median.
   landed it itself, the first ends at the landing and the second is nothing, shown as *under
   1 min*. Each part is the median of its own times, so the two need not add up.
 - **An end that is not read.** A request may have ended more than a day before its change
-  landed. It counts in the whole time. Its end is known only if the page has read its history
-  anyway, and Denden reads no more for it. If an end is missing, the page does not divide the
-  time, since leaving out the longest waits would make the second part look short.
+  landed. It counts in the whole time. For its end the page reads its history, of at most ten
+  such requests that it has not read already. If there are more, or one cannot be read, an end is
+  missing. The page then does not divide the time, since leaving out the longest waits would make
+  the second part look short.
 - **Not known.** With fewer than three such changes it says how many there were and no middle.
   While the record of who helped or the requests of the day are not all read, it says nothing
   about how long a change took.
