@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
@@ -207,11 +209,38 @@ func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
 		if err != nil {
 			return nil, err
 		}
+		if how != "" && !onMain {
+			if onMain, err = d.landedLater(ctx, t); err != nil {
+				return nil, err
+			}
+		}
 		w := remember(t, how, onMain)
 		w.DecidedBy = words[t.Id]
 		record.Recent = append(record.Recent, w)
 	}
 	return record, nil
+}
+
+// landedLater reports whether a person landed the last version of a change that ended
+// without a pull request, such as one that was right and met a test that was not.
+func (d Desk) landedLater(ctx context.Context, t *taskv1.Task) (bool, error) {
+	end := &changev1.Developed{}
+	head := ""
+	if returned(t, end) {
+		head = end.GetChecked().GetHead().GetRepository().GetCommit()
+	}
+	if head == "" || d.landed[head] {
+		return head != "", nil
+	}
+	common, err := d.Hub.MergeBase(ctx, mainBranch, head)
+	var status *github.StatusError
+	if errors.As(err, &status) && status.Status == http.StatusNotFound {
+		return false, nil // Its branch is gone, so nobody landed it.
+	}
+	if err == nil && common == head {
+		d.landed[head] = true
+	}
+	return d.landed[head], err
 }
 
 // byDenden is the origin of what Denden starts of its own accord.
@@ -242,11 +271,24 @@ func remember(t *taskv1.Task, how string, onMain bool) *planningv1.Work {
 	case public:
 		returned(t, end)
 		w.State = planningv1.Work_STATE_FAILED
-		w.Ending = short(strings.TrimSpace(how + "\n" + t.Outcome.GetFailure().GetExplanation() + "\n" + end.Checked.GetLog()))
+		w.Ending = short(strings.TrimSpace(how+"\n"+t.Outcome.GetFailure().GetExplanation())) + lastOf(end.Checked.GetLog())
 	default: // Without a pull request, not even the title was public.
 		w.State, w.Text = planningv1.Work_STATE_FAILED, "A private request."
 	}
 	return w
+}
+
+// lastOf returns the end of a check's log, which says what failed. It begins with what
+// every check does.
+func lastOf(log string) string {
+	log = strings.TrimSpace(publish.Public(log))
+	if len(log) > maxRemembered {
+		log = "[...] " + strings.ToValidUTF8(log[len(log)-maxRemembered:], "")
+	}
+	if log == "" {
+		return ""
+	}
+	return "\n" + log
 }
 
 // short cuts a text at its end, and takes out what looks like a secret.

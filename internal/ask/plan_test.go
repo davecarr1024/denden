@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -496,4 +497,52 @@ func TestADeskThatCannotListTheTasksStartsNothing(t *testing.T) {
 	p.chosen(0)
 	p.tasks.unlisted.Store(false)
 	p.changes(1)
+}
+
+// gone answers for a commit that GitHub does not have, after one failed call.
+type gone struct {
+	http.RoundTripper
+	commit string
+	failed atomic.Bool
+}
+
+func (g *gone) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !strings.Contains(r.URL.Path, g.commit) {
+		return g.RoundTripper.RoundTrip(r)
+	}
+	if !g.failed.Swap(true) {
+		return nil, errors.New("no way there")
+	}
+	return &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader("{}")), Request: r}, nil
+}
+
+func TestAChoiceKnowsWhatWasLandedByHand(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 1)
+	for _, text := range []string{"Landed", "Left", "Gone"} {
+		p.submit("github", map[string]string{"Landed": "ask-1", "Left": "ask-2", "Gone": "ask-3"}[text], text)
+	}
+	missing := strings.Repeat("d", 40)
+	heads := map[string]string{"Landed": p.hub.Base, "Left": p.hub.Aside(), "Gone": missing}
+	p.chooses(func(text string) *changev1.Developed {
+		end := opened(heads[text], false)
+		end.Checked.Result, end.Checked.Log = changev1.Checked_RESULT_FAILED, "Set up"+strings.Repeat(".", 2000)+"FAIL: TestRing"
+		end.End, end.Reviewed, end.Landing = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}, nil, nil
+		return end
+	})
+	p.through = &http.Client{Transport: &gone{RoundTripper: http.DefaultTransport, commit: missing}}
+	p.plans(p.hub.Base)
+	p.chosen(1)
+	for _, w := range p.choices()[0].Record.Recent {
+		want := planningv1.Work_STATE_FAILED
+		if w.Text == "Landed" {
+			want = planningv1.Work_STATE_LANDED
+		}
+		if w.State != want {
+			t.Errorf("knows of %v, want %v", w, want)
+		}
+		if ending := w.Ending; want == planningv1.Work_STATE_FAILED && (!strings.HasPrefix(ending, "did not end with a pull request\n[...] ..") || !strings.HasSuffix(ending, "..FAIL: TestRing")) {
+			t.Errorf("knows that it ended with %q", ending)
+		}
+	}
 }
