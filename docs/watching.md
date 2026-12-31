@@ -465,17 +465,18 @@ task chose. Den's history of the task stays the record of what happened.
 Den. It reads the section *What Waits For Me* of `docs/standing.md` and keeps no list of
 its own.
 
-- **Form.** The section is a list and nothing else. Each entry begins with a short title in
-  bold, and goes on in indented lines. A test reads the real file, so GitHub's check fails
+- **Form.** The section is empty, or a list and nothing else. It holds only what needs the owner
+  now, and an entry leaves it as soon as that is done or answered. Each begins with a short title in
+  bold that says what to do, and goes on in indented lines. A test reads the real file, so GitHub's check fails
   if the section is missing or in another form.
-- **What is shown.** The titles in their order. Each opens for the rest, with links as plain
+- **What is shown.** Nothing, if the section is empty. Otherwise the titles in their order. Each opens for the rest, with links as plain
   text, also without JavaScript. Below stand the revision of `main` and when it was recorded.
 - **Quiet.** These are no decisions. They are not counted in the tab's title, in the world or
   in an alert, and have no color of a warning.
 - **Source.** It is read as the [goal](#how-are-we-doing) is: from a checked edition of the
   synced project documents, kept in memory until there is a newer one, and not shown to who
   only reads.
-- **Failures.** If the section is missing, empty or in another form, or the documents cannot
+- **Failures.** If the section is missing or in another form, or the documents cannot
   be read within two seconds, one line says so, and the decisions are shown as usual.
 
 ## How Are We Doing?

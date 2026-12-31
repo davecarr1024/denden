@@ -51,6 +51,12 @@ type team struct {
 	// late is a patch whose head passes the check only the second time.
 	late   string
 	checks atomic.Int32
+	// flaky is a patch whose head passes only when its failed run is run once more.
+	flaky string
+	// rechecks counts the attempts that were asked for such a run.
+	rechecks atomic.Int32
+	// checkedAgain runs before the verdict of such a run is given.
+	checkedAgain func() error
 	// review says what the reviewers find in a patch. By default they find nothing.
 	review func(diff string) ([]*reviewv1.Finding, error)
 	// opinion is the same for the second opinion.
@@ -167,10 +173,24 @@ func (s *team) implementations() []work.Implementation {
 				}
 			}
 			name := in.Head.Repository.Commit[:2]
+			if in.FailedRunUrl != "" {
+				if in.FailedRunUrl != "run/"+name {
+					return work.Result[*changev1.Checked]{}, fmt.Errorf("the run %q is not of %s", in.FailedRunUrl, name)
+				}
+				s.rechecks.Add(1)
+				if s.checkedAgain != nil {
+					if err := s.checkedAgain(); err != nil {
+						return work.Result[*changev1.Checked]{}, err
+					}
+				}
+				if name == s.flaky {
+					return work.Return(&changev1.Checked{Head: in.Head, Result: passed, FailedBeforeUrl: in.FailedRunUrl})
+				}
+			}
 			if strings.Contains(s.good, name) && (name != s.late || s.checks.Add(1) > 1) {
 				return work.Return(&changev1.Checked{Head: in.Head, Result: passed})
 			}
-			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + in.Head.Repository.Commit[:2]})
+			return work.Return(&changev1.Checked{Head: in.Head, Result: failed, Log: "broken " + name, RunUrl: "run/" + name})
 		}),
 		work.Implement(review.ReviewChange, "fake", "1", func(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeRequest) (work.Result[*reviewv1.Findings], error) {
 			s.reviews.Add(1)
@@ -315,6 +335,84 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestAFailedHeadThatNothingChangedIsCheckedOnceMore(t *testing.T) {
+	same := func(diff string) string { return diff }
+	// Main moves while the second check runs.
+	var moved atomic.Bool
+	meanwhile := func(old *changev1.Patch) (*changev1.Patch, error) {
+		if !moved.Load() || text(old) != "d1" {
+			return old, nil
+		}
+		next := patch("c1")
+		next.Request.Repository.Commit = full("b1")
+		return next, nil
+	}
+	blocks := func(diff string) ([]*reviewv1.Finding, error) {
+		if diff == "d1" {
+			return []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "wrong")}, nil
+		}
+		return nil, nil
+	}
+	// The fixer leaves d1 as it is, then repairs what blocks, and leaves that too.
+	var asked atomic.Int32
+	between := func(diff string) string {
+		if asked.Add(1) == 1 {
+			return diff
+		}
+		return "d2"
+	}
+	for name, test := range map[string]struct {
+		team                      *team
+		head                      string
+		rounds, rechecks, reviews int32
+		stopped                   changev1.Developed_Stopped
+	}{
+		"it passes": {team: &team{flaky: "d1", fix: same}, head: "d1", rounds: 2, rechecks: 1, reviews: 1},
+		"it fails":  {team: &team{fix: same}, head: "d1", rounds: 2, rechecks: 1, stopped: nothingChanged},
+		"main moves meanwhile": {
+			team: &team{flaky: "d1", good: "c1", fix: same, newer: meanwhile, checkedAgain: func() error { moved.Store(true); return nil }},
+			head: "c1", rounds: 2, rechecks: 1, reviews: 1,
+		},
+		"a repair gets none": {team: &team{good: "d2"}, head: "d2", rounds: 2, reviews: 1},
+		"only once for a change": {
+			team: &team{flaky: "d1", fix: between, review: blocks},
+			head: "d1", rounds: 4, rechecks: 1, reviews: 1,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				s := test.team
+				o.Worker("w", s.implementations()...).Start()
+				got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request(), MaxRounds: 4}))
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got.Rounds != test.rounds || got.Checked.Head.Repository.Commit != full(test.head) || got.GetStopped() != test.stopped {
+					t.Errorf("it ended with %v, want head %s after %d rounds and %s", got, test.head, test.rounds, test.stopped)
+				}
+				if s.writes.Load() != 1 || s.rechecks.Load() != test.rechecks || s.reviews.Load() != test.reviews {
+					t.Errorf("there were %d writes, %d second checks, and %d reviews, want 1, %d, and %d",
+						s.writes.Load(), s.rechecks.Load(), s.reviews.Load(), test.rechecks, test.reviews)
+				}
+			})
+		})
+	}
+}
+
+// As with any check, a second one that gives no verdict ends the change.
+func TestASecondCheckWithoutAVerdictFailsTheChange(t *testing.T) {
+	simulate(t, func(t *testing.T, o *worktest.Office) {
+		s := &team{fix: func(diff string) string { return diff }, checkedAgain: func() error {
+			return &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no run"}
+		}}
+		o.Worker("w", s.implementations()...).Start()
+		got, err := worktest.Await(o, ask(t, o, &changev1.DevelopChangeRequest{Request: request()}))
+		if err == nil || !strings.Contains(err.Error(), "no run") || s.opens.Load() != 0 {
+			t.Errorf("it ended with %v, %v, want the failure of the second check", got, err)
+		}
+	})
 }
 
 func finding(rank reviewv1.Rank, problem string) *reviewv1.Finding {

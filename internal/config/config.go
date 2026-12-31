@@ -45,6 +45,8 @@ const (
 	// Heartbeat holds the address, which is a secret, that hears after each look for
 	// trouble that this copy is alive. Only the copy that is relied on has one.
 	Heartbeat = "DENDEN_HEARTBEAT_URL"
+	// WentBack is the commit of a version that was tried and not kept.
+	WentBack = "DENDEN_WENT_BACK"
 	// HumanContracts names the contracts that a person fulfils, separated by
 	// commas.
 	HumanContracts = "DENDEN_HUMAN_CONTRACTS"
@@ -158,6 +160,7 @@ type Config struct {
 	PublicName  string
 	// Heartbeat is secret.
 	Heartbeat      string
+	WentBack       string
 	Command        string
 	HumanContracts []string
 	Lease          time.Duration
@@ -375,7 +378,7 @@ func Load(getenv func(string) string) (Config, error) {
 		People:        list(getenv(People)),
 		DatabaseURL:   databaseURL, ListenAddr: LoadListenAddr(getenv), Lease: lease, Command: loadCommand(getenv),
 		ServerNames: list(getenv(ServerNames)), PublicName: getenv(PublicName), HumanContracts: list(getenv(HumanContracts)),
-		Heartbeat: getenv(Heartbeat),
+		Heartbeat: getenv(Heartbeat), WentBack: getenv(WentBack),
 	}, nil
 }
 

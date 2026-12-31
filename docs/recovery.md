@@ -7,7 +7,7 @@ is. It needs this repository, the account at the cloud provider, and the Tailsca
 
 | Left | Holds | Lost since then |
 | --- | --- | --- |
-| The provider's daily disk snapshot | everything: data, backups, logins, settings | up to a day |
+| The provider's [disk snapshots](hosting.md#the-server): hourly, kept 2 days, and daily | everything: data, backups, logins, settings | about an hour, or up to a day if only a daily one is left |
 | A backup that somebody [copied off the machine](hosting.md#keep-it) | tasks, answers and Knowledge | since that copy |
 | The nightly [copy of Knowledge](hosting.md#keep-knowledge-off-the-machine), if set up | Knowledge only | up to a day of Knowledge, and every task and answer |
 
@@ -15,7 +15,7 @@ The backups on the machine are lost with its disk. Check now that the snapshots 
 provider's Cloud Shell:
 
 ```sh
-gcloud compute snapshots list --sort-by=~creationTimestamp --limit=3
+gcloud compute snapshots list --sort-by=~creationTimestamp --limit=5
 ```
 
 ## From A Disk Snapshot
@@ -42,7 +42,7 @@ Use this whenever there is one. On Google Cloud, in Cloud Shell:
 3. Wait a few minutes, then open Den and its **Stop** page on your phone. The machine joins
    your network as the old one did, and Den starts by itself. If it does not, sign in with
    `ssh USER@den` and run `denden/scripts/den.sh up`.
-4. Attach the daily snapshot schedule to the new disk, as in [the server](hosting.md#the-server).
+4. Attach both snapshot schedules to the new disk, as in [the server](hosting.md#the-server).
 
 Den is now as it was when the snapshot was taken:
 

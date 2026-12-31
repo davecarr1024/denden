@@ -20,7 +20,8 @@ check, and was reviewed. It works in rounds, and each step is a task:
 attempt that starts over decides the same. No worker is held while a check runs
 elsewhere in the tree, and a worker that stops loses no patch that was paid for.
 
-**It stops** at the last round, or when a fix changed nothing. Its value says why, unless a
+**It stops** at the last round, or when a fix changed nothing, after the second check
+described below. Its value says why, unless a
 head passed the check: the latest one that did is opened, whatever became of the repairs
 after it, because the `NextStep` that saw it pass waits for them. If a repair failed
 outright, the value says why in `repair_failed`. Its `rounds` then go up to the first one
@@ -43,6 +44,14 @@ left, because that costs no paid work and is the last chance. A repair can also 
 and uses one of the two updates. If neither remains, `main` has not moved, or the patch does
 not fit, the usual stopping rules apply. A failed head has nothing to fall back on, so if the
 new one ends without a value, so does the change.
+
+**A check can fail by chance.** If the fixer changed nothing and there is no newer `main` to
+bring the head up to, `NextStep` has [the same head checked once more](design.md#publishing),
+and goes on from that verdict. A head that then passes goes the way of any other: it is
+reviewed, opened, and offered for landing, and its pull request links to the run that failed.
+[Landing](design.md#landing-ordinary-changes) wants every run to have passed, so a person
+lands it. If it fails again, the change stops as above. This happens once for a change, counts
+as no round, and costs no paid work. A head that the fixer changed is not checked twice.
 
 **Findings are advice.** The fixer judges each of them, and says in its explanation which
 it did not follow, and why. If it follows none, the change is opened as it is, and the same
