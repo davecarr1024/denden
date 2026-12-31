@@ -3,7 +3,8 @@
 {{end}}<section id="open"><h1>Waits for you</h1>
 {{range .Open}}<article class="card"><h2><a href="{{decisionlink .Task.Id}}">{{text .Brief.GetTitle}}</a></h2><p>{{text .Brief.GetSummary}}</p>{{template "facts" .Brief}}<p><a class="button" href="{{decisionlink .Task.Id}}">Open</a></p></article>
 {{end}}{{range .Others}}<article class="card" id="ask-{{.Id}}"><a href="{{link .Id}}">{{text .Id}}</a> asks for {{text (short .Contract)}}. It is answered at a terminal.</article>
-{{end}}{{if not (or .Open .Others)}}<p class="none">Nothing.</p>{{end}}</section>
+{{end}}{{range .Held}}<article class="card held"><p><a href="/world?id={{.ID}}">{{text (or .Start .ID)}}</a></p><p>Held for {{.For}}.</p></article>
+{{end}}{{if not (or .Open .Others .Held)}}<p class="none">Nothing.</p>{{end}}</section>
 {{template "wrong" .Wrong}}
 {{with .Outside}}{{if or .Problem .Entries}}<section id="outside"><h1>For you to do outside Den</h1>
 {{with .Problem}}<p class="why">{{.}}</p>

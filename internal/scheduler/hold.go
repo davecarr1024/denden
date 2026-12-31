@@ -43,6 +43,36 @@ func (s *Service) Holding(ctx context.Context, root string) (Holding, error) {
 	return holding(ctx, s.pool, root)
 }
 
+// Holdings returns, by request, the holds that have not been lifted and those lifted in
+// the last two days, the oldest first. A request can have ended with its hold not lifted.
+func (s *Service) Holdings(ctx context.Context) (map[string][]Holding, error) {
+	// Query reports its own failure through the rows it returns.
+	rows, _ := s.pool.Query(ctx, `SELECT root, number, by_whom, at, coalesce(lifted_by, ''), lifted_at
+		FROM request_holds WHERE lifted_at IS NULL OR lifted_at > clock_timestamp() - interval '2 days' ORDER BY number`)
+	var root string
+	var one Holding
+	found := map[string][]Holding{}
+	_, err := pgx.ForEachRow(rows, []any{&root, &one.Number, &one.By, &one.At, &one.LiftedBy, &one.LiftedAt}, func() error {
+		found[root] = append(found[root], one)
+		one.LiftedAt = nil // The next row gets a time of its own.
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the holds: %w", err)
+	}
+	return found, nil
+}
+
+// LetGoOn returns when a request that is not held was last let go on, or zero if it
+// never was, or is held.
+func (s *Service) LetGoOn(ctx context.Context, root string) (time.Time, error) {
+	last, err := holding(ctx, s.pool, root)
+	if err != nil || last.LiftedAt == nil {
+		return time.Time{}, err
+	}
+	return *last.LiftedAt, nil
+}
+
 // Held reports whether no new step of a request starts.
 func (s *Service) Held(ctx context.Context, root string) (bool, error) {
 	last, err := holding(ctx, s.pool, root)

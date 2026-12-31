@@ -159,7 +159,7 @@ function lettering(name) {
   const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
   const size = parseFloat(style.fontSize);
   const column = getComputedStyle(name).flexDirection === "column";
-  const others = [...name.querySelectorAll(".counts, .left-out, .more")]
+  const others = [...name.querySelectorAll(".held, .counts, .left-out, .more")]
     .filter(other => other.offsetWidth > 1)
     .map(other => ({width: other.offsetWidth, height: other.offsetHeight}));
   // Beside a short name stand the counts, on its line.
@@ -176,7 +176,7 @@ function lettering(name) {
 function heading({region, long}) {
   const name = region.querySelector("h2");
   const full = fullName(name.querySelector("a")).trim();
-  const others = [...name.querySelectorAll(".counts, .left-out, .more")].map(other => other.textContent);
+  const others = [...name.querySelectorAll(".held, .counts, .left-out, .more")].map(other => other.textContent);
   return measure(JSON.stringify([long, full, others]), () => {
     const probe = element("div", undefined, long ? "region long" : "region");
     const copy = name.cloneNode(true);
@@ -1097,7 +1097,7 @@ function label() {
     const name = region.querySelector("h2");
     const link = name.querySelector("a");
     const {rx, ry} = arranged.radii.get(root);
-    name.classList.remove("unnamed");
+    name.classList.remove("unnamed", "nameless");
     name.style.maxWidth = 2 * rx - 8 + "px";
     link.firstChild.textContent = fullName(link);
     link.removeAttribute("title");
@@ -1146,7 +1146,10 @@ function label() {
       }
     }
     if (!found) {
-      name.classList.toggle("unnamed", view.scale < 1);
+      // A held request keeps its word where its name has no room.
+      const held = !!name.querySelector(".held");
+      name.classList.toggle("unnamed", view.scale < 1 && !held);
+      name.classList.toggle("nameless", view.scale < 1 && held);
       return;
     }
     name.style.top = found.y + "px";
@@ -1632,8 +1635,10 @@ function draw(live) {
   const links = new Map();
   const regions = [...canvas.querySelectorAll(".region")].map(region => ({region, root: region.dataset.root,
     ended: !!region.dataset.ended,
-    long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10),
-    notes: region.querySelectorAll("h2 :is(.left-out, .more)").length,
+    // The word of a held request stands below its name, as part of a long one.
+    long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10 ||
+      !!region.querySelector("h2 .held")),
+    notes: region.querySelectorAll("h2 :is(.held, .left-out, .more)").length,
     own: [...region.querySelectorAll(".point")].map(read).sort((a, b) => a.order - b.order),
     things: [...region.querySelectorAll(".thing")].map(node => ({node, task: node.dataset.thing,
       beside: node.dataset.beside, made: node.dataset.made,

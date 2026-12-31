@@ -17,8 +17,13 @@ import (
 const needLimit = time.Second
 
 // Needs reads what needs the owner: what For you lists as waiting, and the cases
-// of the Trouble page. Without noticed, nothing is noticed.
-func Needs(tasks taskv1connect.TaskServiceClient, noticed func(context.Context) (trouble.Report, error)) show.ReadNeeds {
+// of the Trouble page. Without noticed, nothing is noticed. Requests held for long
+// are among what waits, if holdings says which are held.
+func Needs(tasks taskv1connect.TaskServiceClient, noticed func(context.Context) (trouble.Report, error), holdings ...ReadHoldings) show.ReadNeeds {
+	var read ReadHoldings
+	if len(holdings) > 0 {
+		read = holdings[0]
+	}
 	return func(ctx context.Context) show.Needs {
 		needs := show.Needs{CasesUnknown: noticed == nil}
 		limited, cancel := context.WithTimeout(ctx, needLimit)
@@ -46,6 +51,11 @@ func Needs(tasks taskv1connect.TaskServiceClient, noticed func(context.Context) 
 		} else {
 			needs.Questions = len(waiting.Msg.Tasks)
 		}
+		held, err := longHolds(limited, tasks, read)
+		if err != nil {
+			needs.QuestionsUnknown = true
+		}
+		needs.Questions += len(held)
 		noticing.Wait()
 		return needs
 	}

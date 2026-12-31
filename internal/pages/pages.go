@@ -68,6 +68,8 @@ type API struct {
 	// Needs reads what needs the owner. Without it, the bar of a narrow window
 	// says nothing of it.
 	Needs show.ReadNeeds
+	// Holdings says which requests are and were held. Without it, none is.
+	Holdings ReadHoldings
 }
 
 // Handler serves the world at / and /world, the overview, what waits for a person, a table for each part of Denden, and a page
@@ -243,6 +245,8 @@ type node struct {
 	Answered bool
 	// Went is how the request went, on its first task on the map.
 	Went *went
+	// Hold says that its request is held. Only the map asks for it.
+	Hold *heldMark
 }
 
 // ForYou is where For you shows what a task asks: the decision by itself, or its
@@ -306,6 +310,8 @@ type request struct {
 	// Name says on the map what it is about, and Twin that another has the name.
 	Name string
 	Twin bool
+	// Hold says that it is held. Only the map asks for it.
+	Hold *heldMark
 	// Awaited is what it waits for if nothing of it runs, and AlsoAwaited counts
 	// the other tasks that it waits for.
 	Awaited     *node
@@ -407,8 +413,9 @@ type world struct {
 	Unread bool
 	// Working counts the requests that have not ended and have a task at work,
 	// Idle those that have none and ask nothing, and Failed those on the map in
-	// which a task failed.
-	Working, Idle, Failed int
+	// which a task failed. OnHold counts the held ones with no task at work, which
+	// are not among the idle.
+	Working, Idle, Failed, OnHold int
 	counts
 }
 
@@ -447,6 +454,10 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		}
 		selected.Selected = true
 	}
+	holds, err := p.Holdings.read(ctx)
+	if err != nil {
+		return page{}, err
+	}
 	for i := range content.Regions {
 		region := &content.Regions[i]
 		if !p.timeEnds(ctx, region) {
@@ -454,6 +465,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		}
 		region.keepLive()
 		region.findKnown()
+		region.markHeld(ctx, holds[region.ID])
 		content.add(region.counts)
 		content.Live = content.Live || region.Live
 		if region.Live && slices.ContainsFunc(region.All, func(n *node) bool { return n.Sign.Look == "failed" }) {
@@ -466,6 +478,8 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 			switch {
 			case region.Running > 0:
 				content.Working++
+			case region.Hold != nil:
+				content.OnHold++
 			case region.Asking == 0:
 				content.Idle++
 			}
