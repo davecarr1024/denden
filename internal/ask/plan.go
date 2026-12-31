@@ -209,7 +209,8 @@ func (d Desk) record(ctx context.Context) (*planningv1.Record, error) {
 		if err != nil {
 			return nil, err
 		}
-		if how != "" && !onMain {
+		// Without a pull request, the words of a private request never became public.
+		if how != "" && !onMain && published(t) {
 			if onMain, err = d.landedLater(ctx, t); err != nil {
 				return nil, err
 			}

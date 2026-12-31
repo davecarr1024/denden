@@ -522,8 +522,9 @@ func TestAChoiceKnowsWhatWasLandedByHand(t *testing.T) {
 	for _, text := range []string{"Landed", "Left", "Gone"} {
 		p.submit("github", map[string]string{"Landed": "ask-1", "Left": "ask-2", "Gone": "ask-3"}[text], text)
 	}
+	p.submit("den", "ask-4", "Quiet") // Asked in the box, so its words are not public.
 	missing := strings.Repeat("d", 40)
-	heads := map[string]string{"Landed": p.hub.Base, "Left": p.hub.Aside(), "Gone": missing}
+	heads := map[string]string{"Landed": p.hub.Base, "Quiet": p.hub.Base, "Left": p.hub.Aside(), "Gone": missing}
 	p.chooses(func(text string) *changev1.Developed {
 		end := opened(heads[text], false)
 		end.Checked.Result, end.Checked.Log = changev1.Checked_RESULT_FAILED, "Set up"+strings.Repeat(".", 2000)+"FAIL: TestRing"
@@ -533,8 +534,15 @@ func TestAChoiceKnowsWhatWasLandedByHand(t *testing.T) {
 	p.through = &http.Client{Transport: &gone{RoundTripper: http.DefaultTransport, commit: missing}}
 	p.plans(p.hub.Base)
 	p.chosen(1)
-	for _, w := range p.choices()[0].Record.Recent {
+	recent := p.choices()[0].Record.Recent
+	if len(recent) != 4 || !slices.ContainsFunc(recent, func(w *planningv1.Work) bool { return w.Text == "A private request." }) {
+		t.Errorf("knows of %v", recent)
+	}
+	for _, w := range recent {
 		want := planningv1.Work_STATE_FAILED
+		if w.Text == "A private request." {
+			continue
+		}
 		if w.Text == "Landed" {
 			want = planningv1.Work_STATE_LANDED
 		}

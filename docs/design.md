@@ -1559,8 +1559,9 @@ built from:
    The choice becomes public. So it is shown the words only of requests whose recorded origin is a
    comment on GitHub, or Denden itself. Of any other, such as one from the box, it is told the
    title once there is a pull request, and otherwise only that it failed. If three changes
-   that Denden chose wait for a person, it asks for nothing. A change that ended without a pull
-   request counts as done if its last version is on `main` all the same, because a person landed it.
+   that Denden chose wait for a person, it asks for nothing. A public request that ended without
+   a pull request counts as done if its last version is on `main` all the same, because a person
+   landed it.
 2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
