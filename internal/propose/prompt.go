@@ -42,6 +42,9 @@ func (a answer) proposal() *proposalv1.Proposal {
 		Risk: levels[a.Risk], ByHand: a.ByHand, Sources: a.Sources, Reply: a.Reply,
 		Question: strings.TrimSpace(a.Question),
 	}
+	if p.Question != "" {
+		p.Risk = decisionv1.Level_LEVEL_UNSPECIFIED // The schema wants one all the same.
+	}
 	for _, stage := range a.Stages {
 		p.Stages = append(p.Stages, &decisionv1.Stage{Label: stage.Label, New: stage.New})
 	}
@@ -62,7 +65,7 @@ const answerSchema = `{
     "gain": {"type": "string"},
     "reason": {"type": "string"},
     "drawback": {"type": "string"},
-    "risk": {"type": "string", "enum": ["", "low", "medium", "high"]},
+    "risk": {"type": "string", "enum": ["low", "medium", "high"]},
     "by_hand": {"type": "string"},
     "stages": {
       "type": "array",
@@ -135,7 +138,8 @@ question: usually empty. Only if the owner has asked below for something and you
 tell what is meant, ask one short question instead of proposing: one or two plain sentences
 that say what is missing. Ask only if two readings would lead to different work, or none
 makes sense, and never for a detail that you can settle and name in the proposal. With a
-question, leave every other part empty, also reply and risk: "" or [].
+question, leave every other part empty, also reply: "" or []. Only risk has no empty value:
+then say low, which nobody reads.
 `, maxStages, maxSources, maxSteps, MaxText, StepRules, maxPart)
 
 // question writes out everything that the model is shown.

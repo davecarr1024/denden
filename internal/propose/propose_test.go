@@ -138,7 +138,7 @@ func (s system) try(response *decisionv1.Response) (*decisionv1.Brief, error) {
 
 // unsure is a model's answer to a request that it cannot tell the meaning of.
 const unsure = `{"question": "Which bell should ring?", "reply": "", "title": "", "gain": "", "reason": "", "drawback": "",
-	"risk": "", "by_hand": "", "stages": [], "sources": [], "steps": []}`
+	"risk": "low", "by_hand": "", "stages": [], "sources": [], "steps": []}`
 
 func TestARequestThatIsNotUnderstoodIsAskedAbout(t *testing.T) {
 	t.Parallel()
