@@ -6,12 +6,13 @@
 <ul>{{range .Links}}<li><a href="/world?id={{.ID}}">{{text .Name}}</a></li>{{end}}{{if .More}}<li class="why">and {{.More}} more</li>{{end}}</ul></div>
 {{else}}<p class="first">{{.Quiet}}</p>
 {{end}}{{end}}{{with .Lost}}{{$lost := .}}<div class="lost">
-{{if .Lines}}<h2>Time lost in the last 24 hours</h2>
+{{if .Lines}}<h2>Time lost in the last 24 hours, added up over all requests</h2>
 {{end}}{{range $i, $line := .Lines}}<p>{{$line}}</p>
-{{if not $i}}{{if eq $lost.Advice "one more writer"}}<p class="advice">One more writer could have saved up to {{$lost.Saved}}. About {{$lost.Unused}}% of the plan goes unused. The server needs room for it.</p>
+{{if not $i}}{{if eq $lost.Advice "one more writer"}}<p class="advice">One more writer could have shortened these waits. About {{$lost.Unused}}% of the plan goes unused. The server needs room for it.</p>
 {{else if eq $lost.Advice "answer"}}<p class="advice"><a href="/for-you">{{$lost.Questions}}</a></p>
-{{else if eq $lost.Advice "ask for something"}}<p class="advice">Ask for something. <a href="#next">What comes next is below</a></p>
 {{end}}{{end}}{{else}}{{if not .Partial}}<p>No cause cost ten minutes in the last 24 hours.</p>
+{{end}}{{end}}{{with .Unasked}}<p>Nothing was asked for {{.}} of these 24 hours.</p>
+{{if $lost.Ask}}<p class="advice">Ask for something. <a href="#next">What comes next is below</a></p>
 {{end}}{{end}}{{with .Took}}<p>{{.}}</p>
 {{end}}{{if .Partial}}<p>Not all of the last 24 hours is read yet.</p>
 {{end}}</div>{{end}}</section>
