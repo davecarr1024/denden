@@ -345,6 +345,11 @@ function display(next, asked, confirmed = false, stale = false) {
     document.querySelector("header").append(box);
     restoreRequest();
   }
+  // So is what goes along with a request, which changes with the address, such as
+  // after a decision that was answered in place.
+  const along = box?.querySelector(".along");
+  const shownAlong = document.querySelector("#request .along");
+  if (along && shownAlong && along.innerHTML !== shownAlong.innerHTML) shownAlong.innerHTML = along.innerHTML;
   // What needs the owner is outside main too, and says so when it changes.
   const needs = next.getElementById("needs");
   const needed = document.getElementById("needs");

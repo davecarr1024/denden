@@ -1619,7 +1619,9 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 takes a repository at a commit, and a request or none. A request written at the top of
 [a page](watching.md) becomes one for this project at the commit that the server was built
 from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
-only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps are tasks:
+only, and [photos](ideas.md#projects-that-are-not-code) are an idea. A request from the box
+also carries [the page it was written on](watching.md), which whoever drafts the proposal is
+shown as data: it is context, and gives no permission. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
