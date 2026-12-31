@@ -1736,6 +1736,11 @@ belongs to an open milestone, is free, costs no money, and needs nothing from th
 of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
 can also fail because several changes broke it on purpose.
 
+A program can also say why changes were left to somebody else: each reason why a change stopped
+without a pull request, why Denden did not land one, or why a last repair came to nothing, if three
+requests share it, but not what is so on purpose, such as a wait for an approval. The choice does
+not use this yet.
+
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
 made for an older `main` is started only if it is less than 24 hours old, and one that waited for
