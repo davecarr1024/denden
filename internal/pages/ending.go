@@ -42,8 +42,11 @@ func (r *request) result() string {
 		}
 		return "It failed: " + reasonWords(failure.GetReason()) + "."
 	}
-	// A result of an unknown type says nothing.
-	message, _ := r.Root.Outcome.GetValue().UnmarshalNew()
+	// A result of an unknown type, or a damaged one, says nothing.
+	message, err := r.Root.Outcome.GetValue().UnmarshalNew()
+	if err != nil {
+		message = nil
+	}
 	said := cameOf(r.Root.Task)
 	var reasons []string // Why it did not land by itself.
 	switch m := message.(type) {

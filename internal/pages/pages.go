@@ -72,7 +72,7 @@ type API struct {
 // for each task, item, and view. The command is how people call this program. The
 // instance names the running copy.
 func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
-	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))
@@ -446,6 +446,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	for _, region := range content.Regions {
 		if region.Live && region.Root.Visible {
 			region.Root.Went = howItWent(region, nil)
+			region.Root.Went.Result += p.later(ctx, region)
 		}
 	}
 	// Only so many ended requests are read. If the list is full, there may be
@@ -583,6 +584,7 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 	}
 	if id == root {
 		content.Went = howItWent(whole, content.Events)
+		content.Went.Result += p.later(ctx, whole)
 		content.Went.Repair = whole.toRepair()
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil

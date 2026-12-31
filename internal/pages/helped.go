@@ -9,11 +9,14 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	"github.com/davecarr1024/denden/internal/authority"
@@ -76,6 +79,89 @@ type helpCache struct {
 	day      time.Time
 	board    helpBoard
 	versions map[int32]*helpKept
+	// requests are the landings of the versions read, by the name of the request
+	// that the record names. Only mu guards them, not busy, so that asking about
+	// one never waits for a reading of the record.
+	mu       sync.Mutex
+	requests map[string]laterLanding
+	// filling says that a reading of the record runs that no page waits for.
+	filling atomic.Bool
+}
+
+// laterLanding is what the record says of where a pull request landed.
+type laterLanding struct {
+	number     int32
+	commit, by string
+}
+
+// landedBy says who landed a change, if the record does.
+var landedBy = map[reviewv1.HelpActor]string{
+	reviewv1.HelpActor_HELP_ACTOR_DENDEN:            ", by Denden",
+	reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT: ", by a development agent",
+	reviewv1.HelpActor_HELP_ACTOR_PERSON:            ", by a person",
+}
+
+// name keeps a landing under the requests that the record names for it.
+func (c *helpCache) name(change *reviewv1.LandedChange) {
+	if change.Commit == "" {
+		return
+	}
+	landed := laterLanding{number: change.Number, commit: change.Commit}
+	for _, help := range change.Helps {
+		if help.Kind == reviewv1.HelpKind_HELP_KIND_LANDED {
+			landed.by = landedBy[help.Actor]
+		}
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, help := range change.Helps {
+		if help.Kind == reviewv1.HelpKind_HELP_KIND_WORDED_REQUEST && help.Task != "" {
+			c.requests[help.Task] = landed
+		}
+	}
+}
+
+func (c *helpCache) named(request string) (laterLanding, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	landed, ok := c.requests[request]
+	return landed, ok
+}
+
+// later is a second sentence for a request that ended with a pull request left
+// for a person to land, if the record knows that it landed. It goes by what is
+// kept of the record. If that does not name the request, the record is read on
+// for a later page, and this one does not wait.
+func (p pages) later(ctx context.Context, r request) string {
+	developed := &changev1.Developed{}
+	if authority.Reader(ctx) || !r.Ended || r.Root.Outcome.GetValue().UnmarshalTo(developed) != nil ||
+		developed.GetPullRequest() == nil || developed.GetLanding().GetCommit() != "" {
+		return ""
+	}
+	landed, ok := p.help.named(r.ID)
+	if !ok {
+		p.readAhead(ctx, r.ReadAt)
+		return ""
+	}
+	if landed.number != developed.GetPullRequest().GetNumber() {
+		return ""
+	}
+	return fmt.Sprintf(" Later the change landed as %.12s%s.", landed.commit, landed.by)
+}
+
+// readAhead reads the record as Bootstrap does, unless that already runs for
+// another page.
+func (p pages) readAhead(ctx context.Context, now time.Time) {
+	if !p.help.filling.CompareAndSwap(false, true) {
+		return
+	}
+	// The page is answered, and its context ends, before this does. The reading
+	// has its own limit.
+	ctx = context.WithoutCancel(ctx)
+	go func() {
+		defer p.help.filling.Store(false)
+		p.helped(ctx, now)
+	}()
 }
 
 // helpKept is what is kept of a version of the record.
@@ -274,6 +360,7 @@ func (p pages) helpVersions(ctx context.Context, latest int32) ([]*helpKept, boo
 			kept = &helpKept{through: records.Through}
 			for _, change := range records.Changes {
 				kept.landings = append(kept.landings, judged(change))
+				p.help.name(change)
 			}
 			p.help.versions[version] = kept
 		}
