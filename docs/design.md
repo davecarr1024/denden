@@ -1656,8 +1656,8 @@ program then refuses to edit or write them while the model still works, which ca
 choose another way. A path with a character that means something in such a rule
 is left out, and so are the last rules if all do not fit into one argument. A new
 file in a guarded folder is not in the list. So this only warns early, and the
-check of the patch decides, as before. That version of the program was tried with
-this against a made-up model, and the container tests do not try it.
+check of the patch decides, as before. The container tests try it with the real
+program too.
 
 What the program prints is limited, and what it says went wrong is cut short and
 stripped of the login before it is stored or logged.
