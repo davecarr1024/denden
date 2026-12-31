@@ -110,7 +110,7 @@ func (s *shelf) GetVersion(context.Context, *connect.Request[knowledgev1.GetVers
 	return connect.NewResponse(&knowledgev1.GetVersionResponse{Version: &knowledgev1.Version{Value: s.value}}), nil
 }
 
-// changesWith returns a reader of the page of changes, which lists one change.
+// changesWith returns a reader of the page Bootstrap, which lists one change.
 func changesWith(t *testing.T, knowledge *shelf) func() string {
 	t.Helper()
 	api := around(checked{changing{tree: []*taskv1.Task{{Id: "job", Contract: develop.DevelopChange.Name, State: taskv1.State_STATE_SUCCEEDED}}}, knowledge})
@@ -119,7 +119,7 @@ func changesWith(t *testing.T, knowledge *shelf) func() string {
 	return func() string {
 		t.Helper()
 		answer := httptest.NewRecorder()
-		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
 		body := answer.Body.String()
 		if answer.Code != http.StatusOK || !strings.Contains(body, `<h1 id="list">Changes</h1>`) || !strings.Contains(body, `<tr data-task="job"`) {
 			t.Fatalf("status = %d, want the list of changes:\n%s", answer.Code, body)

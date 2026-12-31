@@ -114,7 +114,7 @@ func checking() *taskv1.Task {
 
 func nowSection(t *testing.T, f filtering) string {
 	t.Helper()
-	answer, _ := open(f, "/changes")
+	answer, _ := open(f, "/bootstrap")
 	_, after, found := strings.Cut(answer.Body.String(), `<section id="now">`)
 	part, _, ends := strings.Cut(after, "</section>")
 	if answer.Code != http.StatusOK || !found || !ends || strings.Contains(answer.Body.String(), "secret") {
@@ -316,14 +316,14 @@ func TestTheBoardCountsNothingAfterTheDayOfItsReading(t *testing.T) {
 	read := func(at time.Time) string {
 		today = at
 		answer := httptest.NewRecorder()
-		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+		handler.ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
 		return answer.Body.String()
 	}
 	shows(t, read(midnight.Add(2*time.Second)), "1 of 1 (100%)", "requests that a person worded: 1.")
 	// An older reading that comes later still has its own seven days.
 	body := read(midnight.Add(-time.Second))
-	shows(t, body, "1 of 1 (100%)", "requests that a person worded: 1.", "<li>2026-12-21: Denden wrote and landed by itself, for a request in a person's words: 1 of 1")
-	if strings.Contains(body, "<li>2026-12-28") {
+	shows(t, body, "1 of 1 (100%)", "requests that a person worded: 1.", `aria-label="2026-12-21, Landed: 1 without a session`)
+	if strings.Contains(body, `aria-label="2026-12-28`) {
 		t.Errorf("a day after the reading is drawn:\n%s", body)
 	}
 }
@@ -338,11 +338,11 @@ func (d dated) List(context.Context, *connect.Request[taskv1.ListRequest]) (*con
 	return connect.NewResponse(&taskv1.ListResponse{ReadAt: timestamppb.New(*d.today)}), nil
 }
 
-func TestNoGraphIsShownWithoutALandingInItsDays(t *testing.T) {
+func TestThePictureShowsTheLastDaysThatTheRecordHas(t *testing.T) {
 	t.Parallel()
 	body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, alone(1, daysAgo(40), "wish-a"))}})()
-	shows(t, body, "No landing recorded for the last 7 days.")
-	if strings.Contains(body, "By day, in UTC") || strings.Contains(body, "<svg width=") {
-		t.Errorf("a graph with no landing:\n%s", body)
-	}
+	shows(t, body, "No landing recorded for the last 7 days.", `<strong class="share">–</strong> written by Denden`,
+		// The one day of the record, at the right.
+		`<svg x="92.857%" width="7.142%" height="60" role="img" aria-label="2026-11-17, Worded: 1 without a session`,
+		"from 2026-11-17 to 2026-11-17 at the right")
 }

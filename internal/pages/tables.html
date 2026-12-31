@@ -14,10 +14,22 @@
 {{template "more" .More}}
 {{end}}
 
-{{define "changes"}}
+{{define "bootstrap"}}
+{{template "plans" .Plans}}
 {{template "goals" .}}
 {{template "improved" .Improved}}
 {{template "weekly" .Weekly}}
+{{template "list" .}}
+{{end}}
+
+{{define "changes"}}
+<p><a href="/bootstrap">How are we doing? See Bootstrap</a></p>
+{{template "improved" .Improved}}
+{{template "weekly" .Weekly}}
+{{template "list" .}}
+{{end}}
+
+{{define "list"}}
 <h1 id="list">Changes</h1>
 {{if .Rows}}<table class="stacked changes"><thead><tr><th>Asked for</th><th>State</th><th>What came of it</th><th>Rounds</th><th>Reviewers' findings</th><th>Submitted</th><th>Took</th><th>Cost</th></tr></thead><tbody>
 {{range .Latest}}{{template "changerow" .}}{{end}}</tbody>{{with .Older}}

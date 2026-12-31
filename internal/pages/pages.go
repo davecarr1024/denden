@@ -77,6 +77,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	mux.HandleFunc("GET /for-you", p.show("page", p.forYou))
 	mux.HandleFunc("GET /decision", p.show("decision", p.decision))
 	mux.HandleFunc("GET /passkey", p.show("page", p.passkey))
+	mux.HandleFunc("GET /bootstrap", p.show("page", p.bootstrap))
 	mux.HandleFunc("GET /changes", p.show("page", p.changes))
 	mux.HandleFunc("GET /tasks", p.show("page", p.taskTable))
 	mux.HandleFunc("GET /execution", p.show("page", p.execution))

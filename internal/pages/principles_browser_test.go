@@ -38,8 +38,9 @@ func TestAPrincipleIsOpenedOnAPhone(t *testing.T) {
 	server := httptest.NewServer(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
 	t.Cleanup(server.Close)
 
-	tab := browser.Open(t, server.URL+"/changes")
+	tab := browser.Open(t, server.URL+"/bootstrap")
 	tab.Phone(360, 640)
+	reach(tab, tab.Tap, "#principles > details > summary")
 	const (
 		line   = `#principles details[data-principle="Scalability"]`
 		shown  = `document.querySelector('` + line + ` .judgment').checkVisibility()`

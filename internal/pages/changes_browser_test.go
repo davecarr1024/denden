@@ -191,11 +191,14 @@ func clickOn(tab *browser.Tab, selector string) {
 func TestTheKeyboardStaysOnASummary(t *testing.T) {
 	t.Parallel()
 	url, changes := arrivingChanges(t)
-	tab := browser.Open(t, url+"/changes")
+	tab := browser.Open(t, url+"/bootstrap")
 	tab.Resize(1280, 800)
 	has := func(selector string) string {
 		return `document.activeElement === document.querySelector('` + selector + `')`
 	}
+	// The parts that hold the lines are folded, and stay open through each reading.
+	clickOn(tab, `#principles > details > summary`)
+	clickOn(tab, `#next > details > summary`)
 	// By the principle, by the words of an entry, and by the id around it.
 	for i, summary := range []string{
 		`#principles details[data-principle="Scalability"] summary`,

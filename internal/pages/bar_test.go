@@ -66,7 +66,7 @@ func TestEveryPageHasOneSlimBarOnAPhone(t *testing.T) {
 	tab := browser.Open(t, url)
 	tab.Resize(360, 640)
 	for path, name := range map[string]string{
-		"/": "World", "/overview": "Overview", "/for-you": "For you", "/changes": "Changes", "/tasks": "Tasks",
+		"/": "World", "/overview": "Overview", "/for-you": "For you", "/bootstrap": "Bootstrap", "/changes": "Changes", "/tasks": "Tasks",
 		"/execution": "Execution", "/knowledge": "Knowledge", "/views": "Views", "/trouble": "Trouble",
 		"/passkey": "Passkey", "/task?id=job": "Task", "/acts": "Who did what",
 	} {
