@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io/fs"
 	"log/slog"
 	"maps"
+	"os"
 	"strings"
 	"testing"
 
@@ -162,7 +164,7 @@ func TestNoPartialPublication(t *testing.T) {
 		"credential":    func(f map[string]string) { f["README.md"] = "ghp_abcdefghijklmnopqrstuvwx" },
 		"configuration": func(f map[string]string) { f[".denden/project.json"] = `{"password":"private"}` },
 		"binary":        func(f map[string]string) { f["docs/file.md"] = "before\x00after" },
-		"large":         func(f map[string]string) { f["docs/file.md"] = strings.Repeat("z", 512<<10) },
+		"large":         func(f map[string]string) { f["docs/file.md"] = strings.Repeat("z", most) },
 		"pattern":       func(f map[string]string) { f["docs/unsafe*.md"] = "ambiguous" },
 		"collision":     func(f map[string]string) { f["Docs/other.md"] = "ambiguous" },
 	} {
@@ -178,6 +180,52 @@ func TestNoPartialPublication(t *testing.T) {
 				t.Errorf("unsafe update: %v", err)
 			}
 		})
+	}
+}
+
+// What stands in this repository must make an edition too. Otherwise Den's pages
+// go on with the last one, and only a failed task says so.
+func TestTheDocumentsOfThisRepositoryFit(t *testing.T) {
+	t.Parallel()
+	const room = 32 << 10 // For what lands at the same time.
+	root, err := os.OpenRoot("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	files, size := map[string]string{}, 0
+	add := func(name string) {
+		text, err := root.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[name] = string(text)
+		if !document.MatchString(name) {
+			return
+		}
+		size += len(text)
+		if secret.Match(text) {
+			t.Errorf("%s has a line that looks like a password or a key: %q", name, secret.Find(text))
+		}
+	}
+	for _, name := range []string{"AGENTS.md", "README.md", ".denden/project.json"} {
+		add(name)
+	}
+	err = fs.WalkDir(root.FS(), "docs", func(name string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			add(name)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size > most-room {
+		t.Errorf("the documents have %d bytes, and at most %d leave room for others. Move what Denden need not read to files that are not Markdown, or shorten", size, most-room)
+	}
+	hub := githubtest.New(t, files)
+	if _, err := (reconciler{&answers{}, hub.Client(), slog.New(slog.DiscardHandler), hub.Repositories}).reconcile(t.Context(), hub.Base); err != nil {
+		t.Errorf("Den would keep the last edition: %v", err)
 	}
 }
 

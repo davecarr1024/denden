@@ -22,8 +22,8 @@ The documents item holds a single map of paths to complete text from one
 commit of `main`. It includes [AGENTS.md](../AGENTS.md), the
 [README](../README.md), [project settings](../.denden/project.json) and
 Markdown under `docs/`. The design and roadmap and the three top-level
-inputs must all be present and nonempty. At most 64 documents and 512 KiB
-of text fit. Unsafe paths, unreadable files, excess size or a recognized
+inputs must all be present and nonempty. At most 64 documents and 640 KiB
+of text fit, and a test in GitHub's check fails before they do not. Unsafe paths, unreadable files, excess size or a recognized
 credential stop the whole update. The publisher does not copy environment
 settings, images, local files or credentials from its GitHub client.
 

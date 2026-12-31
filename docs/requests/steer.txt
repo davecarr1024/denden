@@ -1,0 +1,15 @@
+/denden propose -cap 2
+The direction of the world view is in docs/world.md. Read it first.
+
+On each cell of the world view, the owner wants a small control bubble for that request alone: hold it, go on, stop it, and a text box. The use: they watch the view beside other work, see that a request goes the wrong way, stop it from going on, and say what they meant. The text becomes a recorded event, appears as a new piece in the cell, and changes what the work does next, so that the effect of a comment can be seen.
+
+Say in the proposal:
+- How a comment reaches work that has begun, although the inputs of finished steps are fixed and stay so. Which step reads it, and what happens to a step that runs now.
+- Whether starting to type offers to hold the request, and whether holding ends the step that runs, with what that costs. The suggestion is yes to both.
+- Who may do it: a named person at the entrance for people, and never a worker. Each act is recorded with the name.
+- That caps, reviews, checks and approvals hold as before. A comment skips none of them and raises no cap.
+- That it counts as the owner's own steering, apart from a development agent's help, in the record of who helped.
+- What becomes public. The box warns today that its text can become public on GitHub. Say for a comment what stays in Den alone, what a pull request, a commit or a public answer may show, how a model that writes public text is kept from quoting it, and what the bubble tells the owner about that before they send.
+- What a lost or repeated click does.
+
+Start with the smallest step that is of use alone. Do not build a second way beside Stop, cancel and the decisions that are there. Nothing on the map may move without something recorded.

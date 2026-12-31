@@ -38,6 +38,9 @@ const (
 	prefix     = "project/" + repository + "/"
 	documents  = prefix + "documents"
 	origin     = "https://github.com/" + repository
+	// most is how large one edition may be. A test in GitHub's check stops documents
+	// that come near it, because a refused edition leaves Denden with the last one.
+	most = 640 << 10
 )
 
 var (
@@ -289,7 +292,7 @@ func read(ctx context.Context, files *workspace.Workspace, revision string) (*an
 		return nil, readError(err)
 	}
 	snapshot := &structpb.Struct{Fields: map[string]*structpb.Value{}}
-	left := 512 << 10
+	left := most
 	for _, name := range paths {
 		if !document.MatchString(name) {
 			if strings.HasPrefix(name, "docs/") && strings.HasSuffix(name, ".md") {
