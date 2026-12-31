@@ -142,6 +142,9 @@ The check turns green within a minute. It sends email unless you add another way
 the signal, run the command again and paste nothing. A backup does not hold the address, so
 after a move to another machine, set it anew there and stop it on the old one.
 
+While Den still runs, it [tells you before the disk of its machine is full](design.md#noticing-trouble),
+on a phone with [alerts](design.md#alerts) on.
+
 ## Deployments
 
 Every five minutes the server looks at `main`. It deploys the newest commit there if

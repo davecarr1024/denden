@@ -29,7 +29,8 @@ const (
 // One that is about no task has none.
 type Case struct {
 	Key, Title, Task string
-	// Waits says that it counts only once its task has waited for long.
+	// Waits says that it counts only once its task has waited for long, or for the
+	// case of the disk, once the room has been low for long.
 	Waits bool
 	// Phone says that the owner can do something about it, or loses something, so
 	// their phone is told. Every other case is listed only.
