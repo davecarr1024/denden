@@ -93,7 +93,7 @@ function replace(html, compared) {
   // its result and its input. And those of the page of changes.
   noteFound();
   const fold = (id) => main.querySelector(`#${id} details`);
-  const ids = ["timeline", "value", "input", "improved", "weekly", "more-rows"];
+  const ids = ["timeline", "value", "input", "improved", "weekly", "lessons", "more-rows"];
   const unfolded = ids.filter((id) => fold(id)?.open);
   // A summary with the keyboard is found again as its fold is.
   const focused = document.activeElement;
