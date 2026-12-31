@@ -14,6 +14,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/model"
+	"github.com/davecarr1024/denden/internal/project"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -116,11 +117,13 @@ func shown(why string, in interface {
 	}
 	fmt.Fprintf(&b, "\n# The request\n\n%s\n\n# What the writer says\n\n%s\n\n%s\n\n# What the reviewers found\n\n",
 		in.GetPatch().GetRequest().GetText(), in.GetPatch().GetTitle(), in.GetPatch().GetExplanation())
-	for _, f := range in.GetFindings() {
+	// A rule on trial holds nothing up, so a judge does not hear of it.
+	findings := slices.DeleteFunc(slices.Clone(in.GetFindings()), func(f *reviewv1.Finding) bool { return project.OnTrial(f.Problem) })
+	for _, f := range findings {
 		rank := strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(f.Rank.String(), "RANK_")), "_", " ")
 		fmt.Fprintf(&b, "- %s, %s: %s\n", rank, f.File, f.Problem)
 	}
-	if len(in.GetFindings()) == 0 {
+	if len(findings) == 0 {
 		b.WriteString("Nothing.\n")
 	}
 	fmt.Fprintf(&b, "\n# The difference\n\n%s\n", in.GetPatch().GetDiff())

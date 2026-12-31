@@ -28,6 +28,9 @@ Use them where this repository is silent, and promote reusable lessons there.
   again against the code that actually ran.
 - **Layers point down.** Platform, Knowledge, Views, Tasks: a layer never
   imports, names, or assumes anything about a layer above it.
+- **The core knows no application.** What runs, records and pays for work does
+  not know what a pull request, a review or a recipe is. A new package says in
+  `internal/scheduler/parts_test.go` which of the two it is.
 - **PostgreSQL is the authority.** Services keep no authoritative state in
   memory, and correctness never depends on only one copy running.
 - **Containers are disposable.** Nothing may rely on a clean stop, a shared
@@ -121,7 +124,9 @@ cover, today none. Denden cannot change that file.
 4. Stage the change and get two independent reviews of it: a fresh Claude that did not
    write it, and `make review`, which asks Codex with the Astra model. Both cover the
    whole pull request: every commit since `main` with its message, and the full
-   difference from the merge base to the staged tree. **Reviewers of a change that
+   difference from the merge base to the staged tree. Both give a verdict on each rule of
+   `.denden/invariants.json` as it is on `main`: pass, fail or unknown, with a line that shows
+   it. The pull request lists the verdicts. A rule under `trial` holds nothing up. **Reviewers of a change that
    Denden wrote only read it,** and the request for the review says so. A reviewer whose
    quota is used up is recorded as *skipped*, never as completed, and is not asked again
    to get around the limit.

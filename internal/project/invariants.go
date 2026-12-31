@@ -2,6 +2,8 @@ package project
 
 import (
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/go-json-experiment/json"
@@ -34,6 +36,8 @@ type reviews struct {
 type configuration struct {
 	Reviews    reviews     `json:"reviews"`
 	Invariants []invariant `json:"invariants"`
+	// Trial are rules that reviews try out. A break of one is noted and holds nothing up.
+	Trial []invariant `json:"trial"`
 }
 
 // The settings come from the commit that this program was built from, so a proposed change
@@ -71,9 +75,15 @@ func parse(text string) (configuration, error) {
 	if len(file.Invariants) != 1 || file.Invariants[0].Name != atomicWorkers {
 		return configuration{}, errors.New("reviews know one invariant, " + atomicWorkers)
 	}
-	only := file.Invariants[0]
-	if only.Version < 1 || strings.TrimSpace(only.Statement) == "" || strings.TrimSpace(only.Test) == "" {
-		return configuration{}, errors.New("an invariant needs a version, a statement and a test")
+	names := map[string]bool{}
+	for _, one := range slices.Concat(file.Invariants, file.Trial) {
+		if one.Version < 1 || strings.TrimSpace(one.Name) == "" || strings.TrimSpace(one.Statement) == "" || strings.TrimSpace(one.Test) == "" {
+			return configuration{}, errors.New("an invariant needs a name, a version, a statement and a test")
+		}
+		if names[one.Name] {
+			return configuration{}, errors.New("two invariants have one name")
+		}
+		names[one.Name] = true
 	}
 	if n := file.Reviews; n.Needed < 1 || n.Needed > n.Wanted || n.Wanted > 2 {
 		return configuration{}, errors.New("a change needs one or two reviews, and no more than are wanted")
@@ -94,6 +104,30 @@ func Composition(name string) *knowledgev1.Ref {
 // Definition is what that version says.
 func Definition() *reviewv1.ProjectInvariant {
 	return &reviewv1.ProjectInvariant{Statement: rule.Statement, Test: rule.Test}
+}
+
+// onTrial begins the mark of every rule on trial.
+const onTrial = "[on trial: "
+
+// OnTrial reports whether a finding is about a rule on trial, by the mark that begins it.
+func OnTrial(problem string) bool { return strings.HasPrefix(problem, onTrial) }
+
+// Trial is a rule that reviews try out before it is in force.
+type Trial struct {
+	// Mark begins each finding about the rule, and names its version.
+	Mark, Statement, Test string
+}
+
+// Trials returns the rules that a repository's reviews try out.
+func Trials(name string) []Trial {
+	if !strings.EqualFold(name, repository) {
+		return nil
+	}
+	var on []Trial
+	for _, one := range configured.Trial {
+		on = append(on, Trial{fmt.Sprintf("%s%s@%d]", onTrial, one.Name, one.Version), one.Statement, one.Test})
+	}
+	return on
 }
 
 // Newer reports whether a version of the invariant is one that only a later program knows.

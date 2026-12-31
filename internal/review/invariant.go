@@ -58,6 +58,10 @@ func submitDefects(ctx context.Context, t *work.Task, in *reviewv1.ReviewChangeR
 	return work.Submit(ctx, t, "findings", ProjectFindings, &reviewv1.ProjectFindingsRequest{}, work.Bind("report", report))
 }
 
+// projectVersion is that of the search for defects under the project's rules. v2 also
+// tries out rules.
+const projectVersion = "v2"
+
 // upgradeDelay is how long ReadInvariant waits for a newer program before it looks again.
 const upgradeDelay = 30 * time.Second
 
@@ -102,6 +106,32 @@ func invariantQuestion(rule *reviewv1.ProjectInvariant) string {
 		"Give unknown only if the change bears on the invariant and you cannot tell, and explain what is missing. Keep reporting all other defects."
 }
 
+// trialQuestion asks about rules that are not in force yet, in the same call.
+func trialQuestion(trials []project.Trial) string {
+	if len(trials) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\nThese rules are on trial, and no change is held up for them. If the change breaks one, add a finding " +
+		"of rank minor whose problem begins with the mark of the rule, exactly as it stands here, and then shows the break. " +
+		"If the same thing is also a defect by itself, report that as another finding, without the mark and with its own rank. " +
+		"Say nothing about a rule that the change keeps or does not concern.")
+	for _, one := range trials {
+		b.WriteString("\n" + one.Mark + " " + one.Statement + " " + one.Test)
+	}
+	return b.String()
+}
+
+// onTrial makes findings about rules on trial minor, whatever rank the model gave, so
+// that they can neither stop a landing nor start a repair.
+func onTrial(found *reviewv1.Findings) {
+	for _, f := range found.Findings {
+		if project.OnTrial(f.Problem) {
+			f.Rank = reviewv1.Rank_RANK_MINOR
+		}
+	}
+}
+
 func trusted(in *reviewv1.FindProjectDefectsRequest) bool {
 	change := in.Material.GetChange()
 	return len(in.Material.GetCommits()) > 0 && change.GetBase() != change.GetHead() &&
@@ -110,7 +140,7 @@ func trusted(in *reviewv1.FindProjectDefectsRequest) bool {
 }
 
 func projectReviewer(m model.Model, plan string) work.Implementation {
-	return work.Implement(FindProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
+	return work.Implement(FindProjectDefects, m.Name(), projectVersion, func(ctx context.Context, t *work.Task,
 		in *reviewv1.FindProjectDefectsRequest,
 	) (work.Result[*reviewv1.ProjectReport], error) {
 		return assess(ctx, t, m, defects, in)
@@ -128,7 +158,7 @@ func AvailableProject(m model.Model, plan string) work.Implementation {
 }
 
 func available(m model.Model, plan string, k kind) work.Implementation {
-	return work.Implement(AvailableProjectDefects, m.Name(), version, func(ctx context.Context, t *work.Task,
+	return work.Implement(AvailableProjectDefects, m.Name(), projectVersion, func(ctx context.Context, t *work.Task,
 		in *reviewv1.AvailableProjectDefectsRequest,
 	) (work.Result[*reviewv1.ProjectReport], error) {
 		return assess(ctx, t, m, k, plain(in))

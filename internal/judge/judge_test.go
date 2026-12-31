@@ -68,10 +68,11 @@ func TestAModelIsShownAllThatItJudges(t *testing.T) {
 	}
 	var asked string
 	in := change("+a")
-	in.Findings = nil
+	// A rule on trial holds nothing up, so what is found about it is as if it were not there.
+	in.Findings[0].Problem = "[on trial: a-rule@1] It ends the work."
 	long := strings.Repeat("ü", 1500)
 	got, err := judged(t, says{answer: `{"reason": "x` + long + `", "answer": "no"}`, asked: &asked}, in)
-	if err != nil || len(got.Reason) != 1999 || !strings.Contains(asked, "found\n\nNothing.\n") {
+	if err != nil || len(got.Reason) != 1999 || !strings.Contains(asked, "found\n\nNothing.\n") || strings.Contains(asked, "a-rule") {
 		t.Errorf("got a reason of %d bytes, %v, for %s", len(got.GetReason()), err, asked)
 	}
 }
