@@ -164,6 +164,7 @@ func (h handler) show(w http.ResponseWriter, r *http.Request) {
 	// As on the other pages: a proposal is about the commit that the server was built from.
 	if build.Commit() != build.Unknown {
 		shown.Header.RequestKey = propose.NewWishKey()
+		shown.Header.From = propose.PageAt(Path)
 	}
 	_ = page.Execute(w, shown)
 }

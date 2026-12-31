@@ -185,6 +185,7 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 #request .write { margin: 0; }
 #request textarea { resize: none; field-sizing: content; min-height: 2.8rem; max-height: 7.5rem; }
 #request .why { margin: .25rem 0 0; font-size: .8rem; }
+#request .along { overflow-wrap: anywhere; }
 #request:not(:focus-within):has(textarea:placeholder-shown) .why { display: none; }
 /* A browser that cannot size a box by its text gives it a few lines while it is in use. */
 @supports not (field-sizing: content) {

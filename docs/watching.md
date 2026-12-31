@@ -52,7 +52,14 @@ while the page scrolls. It is one line at rest and grows to a few lines while it
 use, it says that what is written can become public on GitHub, and that sending it lets its
 proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
 that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer
-paste without a word. Once it is taken, For you says so and links to
+paste without a word. **The page goes along** with a request, and the box says so before it is
+sent, also without scripts: which page of Den it is, the task, decision or item that the
+page's address names, and the short name of a task or decision, if that can be read. Over the
+map of the world it is the page alone, not what is selected there. The server keeps nothing
+else of the address, and leaves out one that is not a page of Den. It is context for whoever
+drafts the proposal, and gives no permission. It is as private as the request's own words.
+The same text sent again from another page starts no second proposal, and the first page
+stands. Once it is taken, For you says so and links to
 where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
 cancelled, also after its proposal was drafted, For you shows it under Failed or cancelled
 requests, with its outcome, as long as it is among the requests that the page reads. Sending needs no script, and going back in the browser
