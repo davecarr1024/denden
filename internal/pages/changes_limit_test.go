@@ -3,15 +3,19 @@ package pages_test
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/pages"
 )
 
 // noting notes the requests whose history or tree is read.
@@ -30,6 +34,46 @@ func (n noting) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]
 func (n noting) History(ctx context.Context, r *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
 	*n.histories = append(*n.histories, r.Msg.Root)
 	return n.underWay.History(ctx, r)
+}
+
+// unanswering is a scheduler that gives no tree and no history until the caller
+// gives up.
+type unanswering struct{ filtering }
+
+func (u unanswering) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	if r.Msg.Root != "" {
+		<-ctx.Done()
+		return nil, connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+	}
+	return u.filtering.List(ctx, r)
+}
+
+func (u unanswering) History(ctx context.Context, _ *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	<-ctx.Done()
+	return nil, connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+}
+
+func TestTheRowsShareOneWaitForTheScheduler(t *testing.T) {
+	t.Parallel()
+	f := newFiltering()
+	for i := range 8 {
+		id := fmt.Sprintf("open-%d", i)
+		f.tasks = append(f.tasks, asking(t, id, id, taskv1.State_STATE_READY))
+	}
+	// An open page gives up on its next reading after this long, which a wait for
+	// each row would pass.
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	answer := httptest.NewRecorder()
+	// Each tree that cannot be read is logged.
+	log := slog.New(slog.DiscardHandler)
+	pages.Handler(around(unanswering{f}), "denden", "", log).ServeHTTP(answer, httptest.NewRequestWithContext(ctx, http.MethodGet, "/changes", nil))
+	if ctx.Err() != nil || answer.Code != http.StatusOK {
+		t.Fatalf("status = %d, the reader gave up: %v", answer.Code, ctx.Err())
+	}
+	if rows := strings.Count(answer.Body.String(), `<tr data-task="`); rows != 8 {
+		t.Errorf("%d rows, want 8:\n%s", rows, answer.Body)
+	}
 }
 
 func TestTheChangesMeasureOnlyThoseThatEndedLast(t *testing.T) {
