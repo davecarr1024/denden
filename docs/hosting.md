@@ -165,6 +165,9 @@ tried again after an hour. Deployments start at least 30 minutes apart, because 
 keeps Den from taking anything for some minutes, and after one only the images of the new and the previous
 version stay.
 
+A version that could not finish what Den has unfinished waits for that work. Nothing is
+touched, the deployment shows as queued, and every pass looks again.
+
 This also undoes a restore of an older version by hand. To stay on that version, stop
 the timer first with `sudo systemctl stop denden-deploy.timer`, and `start` it again
 when Den may follow `main`. A restart of the server starts it too.
