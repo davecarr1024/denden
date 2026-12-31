@@ -19,6 +19,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/knowledge"
+	"github.com/davecarr1024/denden/internal/task"
 )
 
 const (
@@ -40,6 +41,9 @@ type Service struct {
 	tasks   taskv1connect.TaskServiceClient
 	stopped func(context.Context) (bool, error)
 	log     *slog.Logger
+	// Held reports whether the request with this root task is held, so that nobody
+	// expects its work to move. Without it, none is.
+	Held func(ctx context.Context, root string) (bool, error)
 	// Alive is told after each look that succeeded, if it is set.
 	Alive func(context.Context) error
 	// Ask starts a request as the box would. With it, cases get cards.
@@ -126,13 +130,17 @@ func (s *Service) Look(ctx context.Context) error {
 	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
 	disk, sized := s.room(ctx)
+	wrong, err := s.withoutHeld(ctx, Find(tasks, ended, now, stopped))
+	if err != nil {
+		return err
+	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// A plan runs out by its readings, also while Denden is stopped.
 		running, err := shortfalls(ctx, tx, now)
 		if err != nil {
 			return err
 		}
-		found := Release{s.Commit, s.started}.Released(Find(tasks, ended, now, stopped), tasks, now)
+		found := Release{s.Commit, s.started}.Released(wrong, tasks, now)
 		if s.WentBack != "" {
 			commit, page, _ := strings.Cut(s.WentBack, " ")
 			why := "it did not start"
@@ -152,6 +160,34 @@ func (s *Service) Look(ctx context.Context) error {
 		s.cards(ctx)
 	}
 	return err
+}
+
+// withoutHeld leaves out the cases of work that does not move because its request is
+// held. Somebody wants that.
+func (s *Service) withoutHeld(ctx context.Context, cases []Case) ([]Case, error) {
+	if s.Held == nil {
+		return cases, nil
+	}
+	asked := map[string]bool{}
+	var kept []Case
+	for _, c := range cases {
+		if strings.HasPrefix(c.Key, stuckPrefix) {
+			root := task.Root(c.Task)
+			held, known := asked[root]
+			if !known {
+				var err error
+				if held, err = s.Held(ctx, root); err != nil {
+					return nil, err
+				}
+				asked[root] = held
+			}
+			if held {
+				continue
+			}
+		}
+		kept = append(kept, c)
+	}
+	return kept, nil
 }
 
 // endings returns when each of these requests ended, and those it could not read.

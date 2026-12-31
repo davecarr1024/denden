@@ -751,6 +751,39 @@ is signed names one stop, by its number and time, so a start that is sent again,
 comes after another stop, does nothing. Whoever runs the server can do without the passkey,
 with `scripts/den.sh start-again` on its machine, and the record says so.
 
+<a name="holding-a-request"></a>
+## Holding A Request
+
+A request is a root task with everything below it. The server can hold one unfinished request,
+so that no new step of it starts, and let it go on. These are functions of the scheduler for
+pages to call. No page or button calls them yet. While a request is held:
+
+- No server hands out a task of it, also not one made after the hold, one chosen by a fallback
+  or a plan, or a new try after a failure. A claim reads this in its own transaction, so a hold
+  and a claim at the same moment cannot both win.
+- Running attempts go on. Their results, renewals and usage are taken as before. Answering and
+  cancelling work as before.
+- A landing that was claimed before the hold asks about it where it asks about
+  [Stop](#stopping-den), and waits in the same way. One that is already past that question
+  finishes.
+- A task does not fail because the cap cannot pay its price. The 15 minutes that it waits for a
+  cheaper worker begin anew when the request goes on.
+- The times that a step waits for, such as a plan's reset, are not moved.
+- Claims of other requests go on as if it were not there.
+- [Trouble](#noticing-trouble) does not take its ready tasks for work that does not move.
+
+One thing does not yet know of holds. Den does not start a change of its own while an earlier
+one that it chose is unfinished, also if that one is held.
+
+Each hold has a number and is stored in the database with who placed and lifted it, and when.
+A call that comes twice, or late, does nothing: a hold names the latest one that its sender
+saw, and going on names the hold that it lifts. A hold no longer matters once its request has
+ended.
+
+A hold survives an update, because it is in the database. A server from before this change
+ignores holds, so going back to it lets held work start. A publisher that knows holds lands
+nothing while the server that it asks does not.
+
 <a name="noticing-trouble"></a>
 ## Noticing Trouble
 
@@ -772,7 +805,7 @@ plans' readings.
 | --- | --- | --- |
 | A request from Den ended without a result | In the last day its root failed, or ended with a fix of a failed check that changed nothing. A cancelled request is not one. A root's history says when it ended. It was started in the box or by a card, and its failed attempts add no other case | Request |
 | Something went wrong | In the last day any other request was lost in this way, or at least twice, an attempt failed, ran out of time, or handed back work that it could not do | Cause |
-| Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
+| Work is owed and does not move | A task that is not for a person has been ready for 10 minutes. Waits for a plan or a budget count. A wait for GitHub's running check does not, nor one for a worker that is at other work. A task of a [held](#holding-a-request) request does not count. While Den is [stopped](#stopping-den), nothing is expected to move | What it waits for |
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
 | The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, the monthly try to restore from there did, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
