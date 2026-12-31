@@ -49,3 +49,6 @@ denden.proposal.v1.ProposalService.CutProject 1 17815b772855 1ed358246623 1fcae9
 denden.planning.v1.PlanningService.ChooseNext 2 +18655652eb79 +190ae21e9915 +7161fb61ed45 +91c1e1710f1c +9ad0952ae98a +ad3bee6bfc73 +d1e74885a1f4 +d5bc3f2c09b7 +ecfd788c7aba
 denden.planning.v1.PlanningService.PickNext 2 +18655652eb79 +190ae21e9915 +7161fb61ed45 +91c1e1710f1c +9ad0952ae98a +ad3bee6bfc73 +d1e74885a1f4 +d5bc3f2c09b7 +ecfd788c7aba
 denden.planning.v1.PlanningService.WordChange 2 +18655652eb79 +190ae21e9915 +7161fb61ed45 +91c1e1710f1c +9ad0952ae98a +ad3bee6bfc73 +d1e74885a1f4 +d5bc3f2c09b7 +ecfd788c7aba
+denden.change.v1.ChangeService.FixChange 4 +0a22d46df9a4 +26f2139ebf41 +5560e9dd2932 +5fb9d8c98aff +6499f0f7f49d +9657c02aa902 +a51a653c01da +a58c0e0999d7 +af4143ef2aa5 +b448de3004a1 +f00b329d5f1e +f1b035634ff4 +f22f924ab687 +f70e477a7b34
+denden.change.v1.ChangeService.WriteChange 3 +0a22d46df9a4 +26f2139ebf41 +5560e9dd2932 +5fb9d8c98aff +6499f0f7f49d +9657c02aa902 +a51a653c01da +a58c0e0999d7 +af4143ef2aa5 +ed110323052a +f00b329d5f1e +f1b035634ff4 +f22f924ab687 +f70e477a7b34
+denden.change.v1.ChangeService.KeepLessons 1 1aeffcf3bc92 2b525b874459 3213bc8e82f0 57b0883be219 5fb9d8c98aff 6499f0f7f49d 82a63e5558ac f70e477a7b34

@@ -79,7 +79,7 @@ func TestTheProviderThatOnlyBeganAChangeMayJudgeIt(t *testing.T) {
 			})
 			hub.LetIn()
 			o := worktest.Real(t, time.Minute, map[string]string{config.RouteWrites: "1"})
-			o.Worker("planner", develop.Implementations()...).Start()
+			o.Worker("planner", develop.Implementations(develop.Lessons{})...).Start()
 			o.Worker("publisher", publish.Publisher{
 				Hub: hub.Client(), Tasks: o.Tasks, Wait: 100 * time.Millisecond, LocalRepositories: hub.Repositories, Now: time.Now,
 				Stopped: func(context.Context) (bool, error) { return false, nil },
