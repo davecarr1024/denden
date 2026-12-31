@@ -51,6 +51,9 @@ const (
 	// ReviewServiceAvailableOpinionProcedure is the fully-qualified name of the ReviewService's
 	// AvailableOpinion RPC.
 	ReviewServiceAvailableOpinionProcedure = "/denden.review.v1.ReviewService/AvailableOpinion"
+	// ReviewServiceAvailableProjectDefectsProcedure is the fully-qualified name of the ReviewService's
+	// AvailableProjectDefects RPC.
+	ReviewServiceAvailableProjectDefectsProcedure = "/denden.review.v1.ReviewService/AvailableProjectDefects"
 	// ReviewServiceCombineFindingsProcedure is the fully-qualified name of the ReviewService's
 	// CombineFindings RPC.
 	ReviewServiceCombineFindingsProcedure = "/denden.review.v1.ReviewService/CombineFindings"
@@ -83,14 +86,18 @@ type ReviewServiceClient interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
-	// AvailableOpinion is a second opinion for a change that a rule may approve. It
-	// is given by another provider than FindDefects, like SecondOpinion. Only while
-	// that one's plan is verifiably used up may the provider of FindDefects stand in,
-	// with a fresh judgment that knows nothing of the first. The attempts say which
-	// it was. Every finding names a file of the material.
+	// AvailableOpinion is a second opinion that is not waited for. If its reviewer's
+	// provider does not answer now, such as because its plan is used up, it fails.
+	// Every finding names a file of the material.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error)
+	// AvailableProjectDefects is InvariantService.FindProjectDefects, as reviews ask for
+	// it. Only while the plan of the provider that does that search is
+	// verifiably used up may another provider stand in. The attempts say which it was.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	AvailableProjectDefects(context.Context, *connect.Request[v1.AvailableProjectDefectsRequest]) (*connect.Response[v1.ProjectReport], error)
 	// CombineFindings puts two lists together and leaves out nothing.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -144,6 +151,12 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(reviewServiceMethods.ByName("AvailableOpinion")),
 			connect.WithClientOptions(opts...),
 		),
+		availableProjectDefects: connect.NewClient[v1.AvailableProjectDefectsRequest, v1.ProjectReport](
+			httpClient,
+			baseURL+ReviewServiceAvailableProjectDefectsProcedure,
+			connect.WithSchema(reviewServiceMethods.ByName("AvailableProjectDefects")),
+			connect.WithClientOptions(opts...),
+		),
 		combineFindings: connect.NewClient[v1.CombineFindingsRequest, v1.Findings](
 			httpClient,
 			baseURL+ReviewServiceCombineFindingsProcedure,
@@ -155,13 +168,14 @@ func NewReviewServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // reviewServiceClient implements ReviewServiceClient.
 type reviewServiceClient struct {
-	reviewChange        *connect.Client[v1.ReviewChangeRequest, v1.Findings]
-	prepareReview       *connect.Client[v1.PrepareReviewRequest, v1.Material]
-	findDefects         *connect.Client[v1.FindDefectsRequest, v1.Findings]
-	findSimplifications *connect.Client[v1.FindSimplificationsRequest, v1.Findings]
-	secondOpinion       *connect.Client[v1.SecondOpinionRequest, v1.Findings]
-	availableOpinion    *connect.Client[v1.AvailableOpinionRequest, v1.Findings]
-	combineFindings     *connect.Client[v1.CombineFindingsRequest, v1.Findings]
+	reviewChange            *connect.Client[v1.ReviewChangeRequest, v1.Findings]
+	prepareReview           *connect.Client[v1.PrepareReviewRequest, v1.Material]
+	findDefects             *connect.Client[v1.FindDefectsRequest, v1.Findings]
+	findSimplifications     *connect.Client[v1.FindSimplificationsRequest, v1.Findings]
+	secondOpinion           *connect.Client[v1.SecondOpinionRequest, v1.Findings]
+	availableOpinion        *connect.Client[v1.AvailableOpinionRequest, v1.Findings]
+	availableProjectDefects *connect.Client[v1.AvailableProjectDefectsRequest, v1.ProjectReport]
+	combineFindings         *connect.Client[v1.CombineFindingsRequest, v1.Findings]
 }
 
 // ReviewChange calls denden.review.v1.ReviewService.ReviewChange.
@@ -192,6 +206,11 @@ func (c *reviewServiceClient) SecondOpinion(ctx context.Context, req *connect.Re
 // AvailableOpinion calls denden.review.v1.ReviewService.AvailableOpinion.
 func (c *reviewServiceClient) AvailableOpinion(ctx context.Context, req *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error) {
 	return c.availableOpinion.CallUnary(ctx, req)
+}
+
+// AvailableProjectDefects calls denden.review.v1.ReviewService.AvailableProjectDefects.
+func (c *reviewServiceClient) AvailableProjectDefects(ctx context.Context, req *connect.Request[v1.AvailableProjectDefectsRequest]) (*connect.Response[v1.ProjectReport], error) {
+	return c.availableProjectDefects.CallUnary(ctx, req)
 }
 
 // CombineFindings calls denden.review.v1.ReviewService.CombineFindings.
@@ -226,14 +245,18 @@ type ReviewServiceHandler interface {
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	SecondOpinion(context.Context, *connect.Request[v1.SecondOpinionRequest]) (*connect.Response[v1.Findings], error)
-	// AvailableOpinion is a second opinion for a change that a rule may approve. It
-	// is given by another provider than FindDefects, like SecondOpinion. Only while
-	// that one's plan is verifiably used up may the provider of FindDefects stand in,
-	// with a fresh judgment that knows nothing of the first. The attempts say which
-	// it was. Every finding names a file of the material.
+	// AvailableOpinion is a second opinion that is not waited for. If its reviewer's
+	// provider does not answer now, such as because its plan is used up, it fails.
+	// Every finding names a file of the material.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error)
+	// AvailableProjectDefects is InvariantService.FindProjectDefects, as reviews ask for
+	// it. Only while the plan of the provider that does that search is
+	// verifiably used up may another provider stand in. The attempts say which it was.
+	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+	AvailableProjectDefects(context.Context, *connect.Request[v1.AvailableProjectDefectsRequest]) (*connect.Response[v1.ProjectReport], error)
 	// CombineFindings puts two lists together and leaves out nothing.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
@@ -283,6 +306,12 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(reviewServiceMethods.ByName("AvailableOpinion")),
 		connect.WithHandlerOptions(opts...),
 	)
+	reviewServiceAvailableProjectDefectsHandler := connect.NewUnaryHandler(
+		ReviewServiceAvailableProjectDefectsProcedure,
+		svc.AvailableProjectDefects,
+		connect.WithSchema(reviewServiceMethods.ByName("AvailableProjectDefects")),
+		connect.WithHandlerOptions(opts...),
+	)
 	reviewServiceCombineFindingsHandler := connect.NewUnaryHandler(
 		ReviewServiceCombineFindingsProcedure,
 		svc.CombineFindings,
@@ -303,6 +332,8 @@ func NewReviewServiceHandler(svc ReviewServiceHandler, opts ...connect.HandlerOp
 			reviewServiceSecondOpinionHandler.ServeHTTP(w, r)
 		case ReviewServiceAvailableOpinionProcedure:
 			reviewServiceAvailableOpinionHandler.ServeHTTP(w, r)
+		case ReviewServiceAvailableProjectDefectsProcedure:
+			reviewServiceAvailableProjectDefectsHandler.ServeHTTP(w, r)
 		case ReviewServiceCombineFindingsProcedure:
 			reviewServiceCombineFindingsHandler.ServeHTTP(w, r)
 		default:
@@ -336,6 +367,10 @@ func (UnimplementedReviewServiceHandler) SecondOpinion(context.Context, *connect
 
 func (UnimplementedReviewServiceHandler) AvailableOpinion(context.Context, *connect.Request[v1.AvailableOpinionRequest]) (*connect.Response[v1.Findings], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ReviewService.AvailableOpinion is not implemented"))
+}
+
+func (UnimplementedReviewServiceHandler) AvailableProjectDefects(context.Context, *connect.Request[v1.AvailableProjectDefectsRequest]) (*connect.Response[v1.ProjectReport], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("denden.review.v1.ReviewService.AvailableProjectDefects is not implemented"))
 }
 
 func (UnimplementedReviewServiceHandler) CombineFindings(context.Context, *connect.Request[v1.CombineFindingsRequest]) (*connect.Response[v1.Findings], error) {
