@@ -147,6 +147,7 @@ func (p pages) changes(ctx context.Context, _ *http.Request) (page, error) {
 	// Last, so that it counts all that was read.
 	content.Principles = p.principlesOf(documents, read, listed)
 	content.Improved = improvedBy(content.Rows)
+	content.Improved.Older = content.More
 	content.Weekly = paceBy(content.Improved, content.Rows, content.More, listed.ReadAt.AsTime())
 	return page{Title: "Changes", ReadAt: listed.ReadAt, Name: "changes", Content: content}, nil
 }

@@ -59,8 +59,22 @@ main.addEventListener("toggle", (event) => {
   if (event.target === olderFold() && !event.target.open) older().setAttribute("hidden", "until-found");
 }, true);
 
-// Shows new content, and keeps the keyboard on the link where it was. The second
-// argument is the content as it is compared with later readings.
+// The row of the list of changes that the address names, if any.
+function named() {
+  let fragment = location.hash.slice(1);
+  try {
+    fragment = decodeURIComponent(fragment);
+  } catch {
+    // Not encoded, so taken as it is.
+  }
+  return [...main.querySelectorAll("tr[id]")].find((row) => row.id === fragment);
+}
+// The addresses for which the fold was opened. A person who closes it again is
+// not overruled.
+const broughtBack = new Set();
+
+// Shows new content, and keeps the keyboard on the link or the summary where it
+// was. The second argument is the content as it is compared with later readings.
 function replace(html, compared) {
   const href = main.contains(document.activeElement) && document.activeElement.getAttribute("href");
   const same = () => [...main.querySelectorAll("a")].filter((a) => a.getAttribute("href") === href);
@@ -79,13 +93,27 @@ function replace(html, compared) {
   // its result and its input. And those of the page of changes.
   noteFound();
   const fold = (id) => main.querySelector(`#${id} details`);
-  const unfolded = ["timeline", "value", "input", "improved", "weekly", "more-rows"].filter((id) => fold(id)?.open);
+  const ids = ["timeline", "value", "input", "improved", "weekly", "more-rows"];
+  const unfolded = ids.filter((id) => fold(id)?.open);
+  // A summary with the keyboard is found again as its fold is.
+  const focused = document.activeElement;
+  const held = main.contains(focused) && focused.matches("summary") && focused.parentElement;
+  const words = read().includes(held) && known(held);
+  const around = held && ids.find((id) => fold(id) === held);
+  const latest = named() && !named().closest("#older");
   main.innerHTML = html;
   unfolded.forEach((id) => fold(id) && (fold(id).open = true));
   shown = compared;
   read().forEach((part) => opened.has(known(part)) && (part.open = true));
+  // Newer rows may have pushed the row that the address names out of the latest.
+  if (latest && named()?.closest("#older") && !broughtBack.has(location.hash)) {
+    olderFold().open = true;
+    broughtBack.add(location.hash);
+  }
   document.dispatchEvent(new Event("pagechange"));
   panes().forEach((pane, i) => scrolled[i] && pane.scrollTo(...scrolled[i]));
+  const again = words ? read().find((part) => known(part) === words) : around && fold(around);
+  again?.querySelector("summary").focus({ preventScroll: true });
   if (index < 0) return;
   // An answered question leaves one of the two places where it was.
   (same()[index] ?? same()[0])?.focus({ preventScroll: true });

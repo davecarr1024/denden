@@ -39,7 +39,7 @@
 <ul>{{range .}}{{template "improvement" .}}{{end}}</ul>
 {{end}}{{if not (or .Days .Undated)}}<p class="none">No change among the latest requests ended with a pull request.</p>
 {{end}}<p class="why">Only what Denden wrote, among the latest requests. The work of sessions alone is missing. A landing on main is not a verified deployment.</p>
-</details></section>
+</details>{{if .Older}}<p class="why">Older changes are not listed.</p>{{end}}</section>
 {{end}}
 
 {{define "weekly"}}
