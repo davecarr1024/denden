@@ -98,6 +98,8 @@ type forYou struct {
 	Sent string
 	// Outside is what waits outside Den. It counts as no decision.
 	Outside titledReading
+	// Wrong is what is wrong.
+	Wrong troubles
 }
 
 // forYou shows what waits for a person, what Denden prepares for one, and what became
@@ -159,6 +161,13 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 		title = fmt.Sprintf("(%d) %s", n, title)
 	}
 	content.Outside = p.outside(ctx)
+	// The rest of the page is shown also if this cannot be read, or not soon.
+	limited, cancel := context.WithTimeout(ctx, needLimit)
+	defer cancel()
+	if content.Wrong, err = p.noticed(limited); err != nil {
+		p.log.WarnContext(ctx, "for you: what is wrong could not be read", "error", err)
+		content.Wrong = troubles{Unread: true}
+	}
 	return page{Title: title, ReadAt: roots.ReadAt, Name: "for-you", Content: content}, nil
 }
 

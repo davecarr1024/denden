@@ -34,15 +34,12 @@ func TestTheOwnerStartsWithAPasskeyInABrowser(t *testing.T) {
 	}
 	mux.Handle(stop.Path, authority.Entrance(authority.Anyone)(stop.Handler(d, stop.Owner{Origin: origin, Keys: [][]byte{key}}, "denden start", nil, logs.Logger())))
 
-	// The tabs are in the menu of the bar.
-	browser.Eval[any](tab, `document.querySelector('[popovertarget="menu"]').click()`)
-	// The open menu gets its entry of the history a moment later. Following before
-	// that can take the entry for the arrival of the next page.
-	tab.Wait(`history.state?.panel`)
-	tab.Follow(`a[href="/stop"]`)
+	// The control in the corner is a link while it cannot tell how Denden is, as here,
+	// where this page was served before there was anything to ask.
+	tab.Follow(`#den a.den-control`)
 	tab.Follow(`[value="stop"]`) // No passkey is asked for.
-	if tabs := browser.Eval[string](tab, `document.querySelector("nav [aria-current]").textContent`); tabs != "Stop" {
-		t.Errorf("the page marks the tab %q", tabs)
+	if marked := browser.Eval[int](tab, `document.querySelectorAll("nav [aria-current]").length`); marked != 0 {
+		t.Errorf("the page marks %d tabs, and Stop has none", marked)
 	}
 	// The page has the bar, and no row of tabs.
 	tab.Wait(`document.querySelector("header").offsetHeight <= 48 && !document.querySelector("nav").checkVisibility() &&

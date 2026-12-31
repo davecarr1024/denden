@@ -14,7 +14,7 @@ func TestTheWorldIsTheFirstPage(t *testing.T) {
 		for _, want := range []string{
 			"· World · Den</title>",
 			`<a class="name" href="/" aria-label="Denden world · Den">`,
-			`<a href="/overview">Overview</a>`,
+			`<a href="/bootstrap">Bootstrap</a>`,
 			`<a href="/world" aria-current="page">World</a>`,
 		} {
 			if answer.Code != http.StatusOK || !strings.Contains(body, want) {
@@ -23,7 +23,7 @@ func TestTheWorldIsTheFirstPage(t *testing.T) {
 		}
 	}
 	answer, _ := open(&flaky{}, "/overview")
-	for _, want := range []string{`<a href="/overview" aria-current="page">Overview</a>`, `href="/overview#unfinished"`} {
+	for _, want := range []string{`<a href="/bootstrap" aria-current="page">Bootstrap</a>`, `href="/overview#unfinished"`} {
 		if body := answer.Body.String(); !strings.Contains(body, want) {
 			t.Errorf("the overview does not show %s:\n%s", want, body)
 		}
