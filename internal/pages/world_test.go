@@ -253,7 +253,8 @@ func TestTheWorldPutsWhatRunsFirstAndNamesItInWords(t *testing.T) {
 	for _, size := range [][2]int64{{390, 844}, {1440, 900}} {
 		w.Resize(size[0], size[1])
 		w.Wait(`document.querySelectorAll(".point.placed").length === 14 && ` + rested)
-		// The running request is above the ended one, and its name can be read.
+		// The running request is above the ended one, and its name can be read. A
+		// phone may have no room left for what has ended, which is then counted.
 		w.Wait(`(() => {
 			const box = (of) => of.getBoundingClientRect();
 			const name = document.querySelector('.region[data-root="sync"] h2 a');
@@ -261,7 +262,9 @@ func TestTheWorldPutsWhatRunsFirstAndNamesItInWords(t *testing.T) {
 			const ended = [...document.querySelectorAll('.region[data-root="big"] .shape')];
 			return name.innerText === "Reading the documents into Knowledge" &&
 				box(name).width > 100 && box(name).height > 20 && box(name).left >= 0 && box(name).right <= innerWidth &&
-				ended.length === 13 && ended.every((n) => box(n).top > running.bottom && box(n).top > box(name).bottom);
+				ended.length === 13 && (innerWidth < 800 && document.querySelector('.region[data-root="big"]').matches(".beyond")
+					? document.querySelector(".unshown").textContent === "1 ended request not drawn"
+					: ended.every((n) => box(n).top > running.bottom && box(n).top > box(name).bottom));
 		})()`)
 		// No identifier is seen on the map.
 		w.Wait(`[...document.querySelectorAll(".canvas h2 a, .canvas .point strong, .canvas .point .sign")]
