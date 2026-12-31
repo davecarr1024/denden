@@ -175,7 +175,9 @@ code around it. The scheduler needs no knowledge of those patterns.
   the same key and request, it gets the existing task back. The same key with a
   different request is rejected. The contract's version is part of the request,
   so a parent that is retried after an upgrade cannot adopt a child that was
-  submitted under the old version; it fails instead of mixing the two.
+  submitted under an old version; it fails instead of mixing the two. The one
+  exception is a version whose tasks the new program
+  [still takes](#versions-that-only-add).
 - **Nondeterministic plans.** If a model decides what to submit, planning is its
   own task. Its stored value then drives submission, so a retry repeats the
   same plan.
@@ -263,6 +265,23 @@ only a server with another contract version can go on with says so when it is
 read. A dependent task's inputs are complete only when its dependencies
 succeed, so it looks for a matching view then. Every task is recorded as Blocked
 first, even if it is Ready in the same transaction.
+
+<a name="versions-that-only-add"></a>
+### Versions that only add
+
+A program also takes the unfinished tasks of an older version of a contract when
+all that changed since is that fields, messages or enums were added: its workers
+are given them, people can answer them, and their parents can ask for them again.
+An upgrade then does not wait for them. The program proves this itself, from the
+shape it keeps of each published version (`internal/contract/shapes.txt`) and
+from its own types. A changed or removed field, a new field in a oneof or with
+options, a changed enum or method, and a version raised only because something
+means something else are all refused, and the upgrade waits as before. So does
+one from a version published before the shapes were kept.
+
+The shapes say nothing about code. Whoever adds a field sees to it that a task
+without it means what it meant before. Views are not carried: a value is reused
+only under the version that made it.
 
 When a task succeeds, directly or through a handoff, and its contract allows
 reuse, its value is stored as a view. The rules only say which tasks succeeded;
@@ -420,7 +439,8 @@ view, if there was one.
 <a name="choosing-an-implementation"></a>
 ### Choosing An Implementation
 
-Both writers register the same version of `WriteChange`, `FixChange`, and `DraftProposal`.
+Both writers register the same version of `WriteChange`, `FixChange`, `DraftProposal`, and
+`ExplainChange`, so that a question for the owner does not wait for a plan that is used up.
 Each tells the server its implementation, plan and maximum cost. A worker
 neither selects its replacement nor needs to know what else can do the work.
 Only the scheduler chooses. The two reviews stay separate contracts. `AvailableProjectDefects` is
@@ -1563,7 +1583,7 @@ only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps a
 2. **Choose what to read.** A document of more than 16 KiB is not read whole, because the
    documents grow and what an answer may cost does not. A model sees their headings and names the parts that this
    proposal needs, and a program keeps those in their places, up to 100 KiB, and names the
-   ones that it leaves out.
+   ones that it leaves out. Claude reserves at most 1 dollar for the choice.
 3. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
    Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
    risk, what is left for a person, and one to five changes in order, each worded so that
@@ -1604,7 +1624,8 @@ If the project allows it, the publisher also starts work of its own accord, so t
 on with the plan while nobody asks for anything. `.denden/project.json` says how much:
 `"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
 
-It looks for work only when no change goes on and Den runs exactly what is on `main`. So a
+It looks for work only when at most one other change goes on, so that a writer is free, when
+nothing that it chose goes on, and when Den runs exactly what is on `main`. So a
 release is not held up by something that starts just before it. A proposal that waits does not
 count, but a change that waits for the owner's answer does. Then it asks for a choice, at most
 once in an hour, and in a day at most once more than it may start changes. A day is the
@@ -1618,24 +1639,37 @@ built from:
    title once there is a pull request, and otherwise only that it failed. If three changes
    that Denden chose wait for a person, it asks for nothing. A public request that ended without
    a pull request counts as done if its last version is on `main` all the same, because a person
-   landed it.
-2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
+   landed it. The same rules hold for what it is told of a change that goes on.
+2. **Findings.** From the tasks of those of the 25 whose words were public, a program collects
+   what went wrong: each test that failed GitHub's check, and each way in which a task failed,
+   without what differs from one time to the next. What went wrong in three requests is a
+   finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
+   tests failed at once, one broken change explains that, so it is left out. Once a repair is
+   on `main`, only requests that began with it count.
+3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
-   which work failed twice among those changes.
-3. **Word.** A model words the request, with the documents that say how things are built. A title
-   that an earlier request had is refused. The request also asks to take the piece out of
+   which work failed twice among those changes. Instead of a piece of the plan it can pick the
+   repair of a finding, which it has to name. That comes before the plan if it still wastes
+   work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
+   same finding is not taken again. If it is still there, the publisher asks once for a
+   [proposal](#proposals) on it with a cap of 5 dollars, so that the owner hears of it and decides.
+   It does that at most once a day, and not while another
+   proposal goes on or one of the repairs still waits to be landed.
+4. **Word.** A model words the request, with the documents that say how things are built. A title
+   that an earlier request had is refused. The request also asks to take a piece of the plan out of
    [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a
    folder that holds the rules for writing, publishing and asking.
 
 The contract of the whole choice promises the same as those of the two answers, but for the
 quote, because a choice does not have the document. So the publisher looks up the quote at that
 commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
-10 dollars. A choice has a cap of 3 dollars, so with three changes a day all of it counts at most 42
-dollars. An approval of anything is not part of it. Either provider can pick and word, and
+10 dollars. A choice has a cap of 3 dollars, and the proposal that may come once a day has one of 5. So with
+three changes a day all of it counts at most 47 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
-of the model, and nothing else checks it.
+of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
+can also fail because several changes broke it on purpose.
 
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was

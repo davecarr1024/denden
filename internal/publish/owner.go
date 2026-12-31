@@ -165,7 +165,7 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 func (p Publisher) explanation(ctx context.Context, t *work.Task, id string, asked *changev1.ExplainChangeRequest) (*changev1.Consequences, string, error) {
 	look, said := lookup{ctx: ctx, tasks: p.Tasks}, &changev1.Consequences{}
 	explained := look.succeeded(id, judge.ExplainChange.Name, asked)
-	if !strings.HasPrefix(id, task.Root(t.ID)+"/") || explained.GetContractVersion() != judge.ExplainChange.Version || !succeeded(explained, said) {
+	if !strings.HasPrefix(id, task.Root(t.ID)+"/") || !judge.ExplainChange.Takes(explained.GetContractVersion()) || !succeeded(explained, said) {
 		return nil, "", look.err
 	}
 	return said, provider(explained), nil
@@ -292,7 +292,7 @@ func (p Publisher) disapproved(ctx context.Context, t *work.Task, owner *decisio
 	switch {
 	case look.err != nil:
 		return "", look.err
-	case !asked || asking.ContractVersion != decision.Approve.Version || !strings.HasPrefix(in.Approved, root+"/") || !succeeded(asking, answer):
+	case !asked || !decision.Approve.Takes(asking.ContractVersion) || !strings.HasPrefix(in.Approved, root+"/") || !succeeded(asking, answer):
 		return none, nil
 	case answer.Response.GetChoice() != decision.Yes:
 		return strings.TrimSpace("the owner did not say yes. " + quiet(strings.Join(strings.Fields(answer.Response.GetText()), " "))), nil
@@ -320,7 +320,7 @@ func (p Publisher) wasAsked(ctx context.Context, t *work.Task, question *decisio
 	tasks, err := p.tree(ctx, t)
 	for _, one := range tasks {
 		in := &changev1.AskOwnerRequest{}
-		if one.Contract != AskOwner.Name || one.ContractVersion != AskOwner.Version || one.CompleteInput.UnmarshalTo(in) != nil || in.Head != question.Head {
+		if one.Contract != AskOwner.Name || !AskOwner.Takes(one.ContractVersion) || one.CompleteInput.UnmarshalTo(in) != nil || in.Head != question.Head {
 			continue
 		}
 		again, failed := p.question(ctx, t, in, nil)

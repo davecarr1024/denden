@@ -174,14 +174,17 @@ func (p *planner) awaited() {
 	})
 }
 
-func (p *planner) submit(origin, key, text string) {
+func (p *planner) submit(origin, key, text string) { p.submitAt("", origin, key, text) }
+
+// submitAt is like submit, for a change of this commit.
+func (p *planner) submitAt(base, origin, key, text string) {
 	p.t.Helper()
 	client := work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}
 	if origin != "" {
 		client.Origin = &taskv1.Origin{Kind: origin}
 	}
 	_, err := work.Submit(p.t.Context(), client, key, develop.DevelopChange,
-		&changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text, Repository: &changev1.Repository{Name: githubtest.Name}}})
+		&changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text, Repository: &changev1.Repository{Name: githubtest.Name, Commit: base}}})
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -268,15 +271,33 @@ func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
 	p.chosen(2)
 }
 
-func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
+func TestNothingIsChosenWhileNoWriterIsFree(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
 	p.chooses(nil)
 	p.submit("github", "ask-1", "Sing.")
+	p.submit("den", "ask-2", "Sing for Tim.")
 	p.plans(p.hub.Base)
 	p.chosen(0)
 	p.decide(approved("Ring"), func(string) *changev1.Developed { return opened(p.hub.Base, true) })
 	p.chosen(1)
+}
+
+func TestAChoiceIsMadeBesideAnotherChangeAndKnowsOfIt(t *testing.T) {
+	t.Parallel()
+	for origin, want := range map[string]string{"github": "Sing.", "den": "A private request."} {
+		p := plan(t, 3)
+		p.chooses(nil, "Ring", "Shine")
+		p.submit(origin, "ask-1", "Sing.")
+		p.plans(p.hub.Base)
+		p.changes(1)
+		if got := p.choices()[0].Record.UnderWay; !slices.Equal(got, []string{want}) {
+			t.Errorf("knows that %q is under way, want %q", got, want)
+		}
+		// Its own change goes on, so it chooses nothing else.
+		p.later(time.Hour)
+		p.chosen(1)
+	}
 }
 
 func TestTheDeskPlansOnlyWhereItMayAndWhereItIsCurrent(t *testing.T) {

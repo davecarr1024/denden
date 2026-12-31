@@ -171,7 +171,7 @@ func MayStore(t *taskv1.Task) bool { return permits(t, contractv1.Effect_EFFECT_
 
 func permits(t *taskv1.Task, effect contractv1.Effect) bool {
 	d, err := contract.Find(t.Contract)
-	return err == nil && d.Version == t.ContractVersion && slices.Contains(d.Effects, effect)
+	return err == nil && d.Takes(t.ContractVersion) && slices.Contains(d.Effects, effect)
 }
 
 // Dollars writes an amount of money, exactly.

@@ -257,6 +257,8 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	routes := map[string][]string{
 		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers, propose.ChooseParts.Name: writers,
 		planning.PickNext.Name: writers, planning.WordChange.Name: writers,
+		// The owner is not kept waiting for one plan. Any model may explain a change.
+		judge.ExplainChange.Name: writers,
 	}
 	var standIns []string
 	if cfg.RouteWrites {
@@ -460,7 +462,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),
 			// One answer too, so that it fits the same cap.
 			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
-			judge.ExplainedBy(judges, cfg.ClaudeQuota),
+			judge.ExplainedBy(judges, cfg.ClaudeQuota).Registered(),
 			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
@@ -645,7 +647,7 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		plan = codex.PlanName
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
-		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan), judge.ExplainedBy(asked, plan),
+		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan), judge.ExplainedBy(asked, plan).Registered(),
 			planning.Pick(asked, plan), planning.Word(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)

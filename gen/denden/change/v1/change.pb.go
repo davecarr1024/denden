@@ -1658,7 +1658,7 @@ func (x *Landing) GetReasons() []string {
 type DevelopChangeRequest struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Request *ChangeRequest         `protobuf:"bytes,1,opt,name=request,proto3" json:"request,omitempty"`
-	// The most rounds there may be. Zero means three.
+	// The most rounds there may be. Zero means five.
 	MaxRounds int32 `protobuf:"varint,2,opt,name=max_rounds,json=maxRounds,proto3" json:"max_rounds,omitempty"`
 	// How many rounds have ended, and what the last of them came to. Whoever asks
 	// for a change leaves these out.

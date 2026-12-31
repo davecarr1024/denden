@@ -38,7 +38,7 @@ func Preflight(ctx context.Context, pool *pgxpool.Pool) error {
 	}
 	var stuck []string
 	for _, t := range tasks {
-		if known, err := contract.Find(t.Contract); err != nil || known.Version != t.Version {
+		if !contract.Takes(t.Contract, t.Version) {
 			stuck = append(stuck, fmt.Sprintf("%s needs version %d of %s", t.ID, t.Version, t.Contract))
 		}
 	}

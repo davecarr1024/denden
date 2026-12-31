@@ -36,6 +36,8 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
 - internal/contract/published-contracts.txt can only be added to, and only if may_change
   names it. It holds a hash for each version of a contract, which you cannot compute. The
   check fails and its log says which lines to add, and only then add exactly those.
+  The same holds for internal/contract/shapes.txt, which needs no naming: add the
+  lines that the log gives at its end.
 `
 
 // compileRule names mistakes that cost a round each, because the model cannot

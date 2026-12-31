@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 
+	"google.golang.org/protobuf/proto"
+
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	"github.com/davecarr1024/denden/internal/model"
 	"github.com/davecarr1024/denden/internal/work"
@@ -29,15 +31,18 @@ var heading = regexp.MustCompile(`^#{1,6} \S`)
 // sections cuts a document at its headings. Joined again, they are the document.
 func sections(document string) []section {
 	all := []section{{}}
-	fenced := false
+	// The last section goes from start to at.
+	start, at, fenced := 0, 0, false
 	for line := range strings.Lines(document) {
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {
 			fenced = !fenced
 		}
 		if !fenced && heading.MatchString(line) {
 			all = append(all, section{heading: strings.TrimSpace(line)})
+			start = at
 		}
-		all[len(all)-1].text += line
+		at += len(line)
+		all[len(all)-1].text = document[start:at]
 	}
 	return all
 }
@@ -49,31 +54,63 @@ func long(p *proposalv1.Project) []*proposalv1.Document {
 
 // there checks that the chosen parts are there.
 func there(in *proposalv1.ChoosePartsRequest, out *proposalv1.Parts) error {
+	known := places(in.Project)
 	for _, part := range out.Parts {
-		if !has(in.Project, part) {
+		if !known[place{part.Path, part.Heading}] {
 			return fmt.Errorf("no long document %q has the heading %q", part.Path, part.Heading)
 		}
 	}
 	return nil
 }
 
-func has(p *proposalv1.Project, part *proposalv1.Part) bool {
-	return slices.ContainsFunc(long(p), func(d *proposalv1.Document) bool {
-		return d.Path == part.Path && part.Heading != "" &&
-			slices.ContainsFunc(sections(d.Text), func(s section) bool { return s.heading == part.Heading })
-	})
+// place says where a part stands.
+type place struct{ path, heading string }
+
+// places returns all parts of the long documents that have a heading.
+func places(p *proposalv1.Project) map[place]bool {
+	known := map[place]bool{}
+	for _, d := range long(p) {
+		for _, s := range sections(d.Text) {
+			if s.heading != "" {
+				known[place{d.Path, s.heading}] = true
+			}
+		}
+	}
+	return known
 }
 
-// fits checks that a cut project is still the same one, without a long document that
-// was left whole.
+// leftOut begins the line that names what a cut document leaves out.
+const leftOut = "\n[Left out: "
+
+// fits checks that a cut project is still the same one, and that its long documents hold
+// nothing but parts of the originals, in their order and with room for all.
 func fits(in *proposalv1.CutProjectRequest, out *proposalv1.Project) error {
-	if !slices.Equal(in.Project.GetFiles(), out.Files) || len(in.Project.GetDocuments()) != len(out.Documents) {
-		return errors.New("a cut project keeps its files and documents")
+	if !proto.Equal(in.Project.GetRepository(), out.Repository) || !slices.Equal(in.Project.GetFiles(), out.Files) || len(in.Project.GetDocuments()) != len(out.Documents) {
+		return errors.New("a cut project keeps its repository, files and documents")
 	}
+	size := 0
 	for i, d := range in.Project.GetDocuments() {
-		if cut := out.Documents[i]; cut.Path != d.Path || len(d.Text) <= maxWhole && cut.Text != d.Text {
+		cut := out.Documents[i]
+		if cut.Path != d.Path || len(d.Text) <= maxWhole && cut.Text != d.Text {
 			return fmt.Errorf("%q was not to be cut", d.Path)
 		}
+		if len(d.Text) <= maxWhole {
+			continue
+		}
+		rest := cut.Text
+		if at := strings.LastIndex(rest, leftOut); at >= 0 && rest != d.Text {
+			rest = rest[:at]
+		}
+		size += len(rest)
+		for _, s := range sections(d.Text) {
+			rest = strings.TrimPrefix(rest, s.text)
+		}
+		if rest != "" {
+			return fmt.Errorf("%q holds what is no part of the original", d.Path)
+		}
+	}
+	if size > maxChosen {
+		return fmt.Errorf("the parts have %d bytes, and only %d have room", size, maxChosen)
 	}
 	return nil
 }
@@ -128,11 +165,15 @@ func ChooseBy(m model.Model, plan string) work.Implementation {
 		if err != nil {
 			return work.Result[*proposalv1.Parts]{}, err
 		}
+		known := places(in.Project)
 		for _, chosen := range a.Parts {
 			// A heading that it made up is no reason to go without the others.
-			if part := (&proposalv1.Part{Path: chosen.Path, Heading: strings.TrimSpace(chosen.Heading)}); has(in.Project, part) {
+			if part := (&proposalv1.Part{Path: chosen.Path, Heading: strings.TrimSpace(chosen.Heading)}); known[place{part.Path, part.Heading}] {
 				out.Parts = append(out.Parts, part)
 			}
+		}
+		if len(out.Parts) == 0 && len(a.Parts) > 0 {
+			return work.Result[*proposalv1.Parts]{}, errors.New("the model named no heading that is there")
 		}
 		return work.Return(out)
 	}).Costing(m.MaxMicrodollars()).OnQuota(plan).Registered()
@@ -155,7 +196,6 @@ func partsQuestion(in *proposalv1.ChoosePartsRequest) string {
 // cut keeps the chosen parts that have room, the most needed first, where they stand in
 // their document.
 func cut(_ context.Context, _ *work.Task, in *proposalv1.CutProjectRequest) (work.Result[*proposalv1.Project], error) {
-	type place struct{ path, heading string }
 	size, keep := map[place]int{}, map[place]bool{}
 	for _, d := range long(in.Project) {
 		for _, s := range sections(d.Text) {
@@ -189,7 +229,7 @@ func cut(_ context.Context, _ *work.Task, in *proposalv1.CutProjectRequest) (wor
 			}
 		}
 		if len(missing) > 0 {
-			fmt.Fprintf(&text, "\n[Left out: %s]\n", strings.Join(missing, "; "))
+			text.WriteString(leftOut + strings.Join(missing, "; ") + "]\n")
 		}
 		out.Documents = append(out.Documents, &proposalv1.Document{Path: d.Path, Text: text.String()})
 	}

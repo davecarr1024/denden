@@ -228,8 +228,7 @@ func explain(tasks []*taskv1.Task, stalled []string, monthLeft int64) {
 			t.MonthlyHeldMicrodollars = 0 // A new month, or a higher budget.
 		}
 		// This server can neither hand out such a task nor accept an answer to it.
-		known, err := contract.Find(t.Contract)
-		t.Stalled = err != nil || known.Version != t.ContractVersion
+		t.Stalled = !contract.Takes(t.Contract, t.ContractVersion)
 	}
 }
 
@@ -283,10 +282,20 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	}
 	var routed []bool
 	var quotas []string
-	for _, offer := range offers {
-		contracts, versions = append(contracts, offer.Contract), append(versions, offer.ContractVersion)
-		quotas = append(quotas, offer.Quota)
-		routed = append(routed, s.routed(offer.Contract, offer.Quota))
+	var numbers []int32
+	for i, offer := range offers {
+		// A worker of the current version also looks for tasks of older ones that
+		// this program still takes.
+		taken := []int32{offer.ContractVersion}
+		if d, err := contract.Find(offer.Contract); err == nil && d.Version == offer.ContractVersion {
+			taken = append(taken, d.Older()...)
+		}
+		for _, version := range taken {
+			contracts, versions = append(contracts, offer.Contract), append(versions, version)
+			quotas = append(quotas, offer.Quota)
+			routed = append(routed, s.routed(offer.Contract, offer.Quota))
+			numbers = append(numbers, int32(i+1)) // #nosec G115 -- a request holds few offers.
+		}
 		// A view of the value will name the implementation.
 		texts = append(texts, offer.Contract, offer.Implementation, offer.ImplementationVersion, offer.Quota)
 	}
@@ -297,14 +306,14 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	// may be held by its budget, which the rules decide under the tree's lock.
 	// Query reports its own failure through the rows it returns.
 	rows, _ := s.pool.Query(ctx, `
-		SELECT id, number FROM tasks JOIN unnest($2::text[], $3::integer[], $4::boolean[], $5::text[])
-		WITH ORDINALITY AS offers (contract, contract_version, routed, quota, number) USING (contract, contract_version)
+		SELECT id, number FROM tasks JOIN unnest($2::text[], $3::integer[], $4::boolean[], $5::text[], $7::integer[])
+		AS offers (contract, contract_version, routed, quota, number) USING (contract, contract_version)
 		-- Only to spare the work. Each claim asks again, in its own transaction.
 		WHERE state=$1 AND NOT human AND (SELECT stopped FROM stop) IS NOT TRUE AND CASE WHEN routed AND plan_wait IS NOT NULL
             THEN coalesce((plan_wait ->> quota)::timestamptz <= clock_timestamp(), true)
             ELSE coalesce(not_before <= clock_timestamp(), true) END
 		ORDER BY (number > $6), position, number`,
-		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas, ordinary)
+		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas, ordinary, numbers)
 	type candidate struct {
 		ID    string
 		Offer int // Counted from 1.
@@ -413,7 +422,7 @@ func (s *Service) ExpireLeases(ctx context.Context) error {
 	}
 	roots := map[string]bool{}
 	for _, w := range found {
-		if known, err := contract.Find(w.Stalled); w.Stalled == "" || err == nil && known.Version == w.Version {
+		if w.Stalled == "" || contract.Takes(w.Stalled, w.Version) {
 			roots[w.Root] = true
 		}
 	}

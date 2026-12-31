@@ -88,7 +88,7 @@ func wished(ctx context.Context, tasks taskv1connect.TaskServiceClient, key, wis
 	}
 	task := found.Msg.Task
 	asked := &proposalv1.ProposeRequest{}
-	return task.GetContract() == Propose.Name && task.GetContractVersion() == Propose.Version &&
+	return task.GetContract() == Propose.Name && Propose.Takes(task.GetContractVersion()) &&
 		task.GetCapMicrodollars() == wishCap && task.GetInput().UnmarshalTo(asked) == nil &&
 		asked.Wish == wish && asked.Repository.GetName() == project.Repository, nil
 }
