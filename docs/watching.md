@@ -820,8 +820,40 @@ opens in place, with the other headings, the start of the new text, and links to
 version and its commit. A page compares only a few pairs of versions that are new to the
 server, so older lines arrive over some readings, and the page says so until then. A version
 that cannot be read, or that Denden has no record of checking, is left out. Lessons from single
-repairs are not kept yet, and it is not recorded which work used a version. A reader sees none
-of this. The table of all items is below, folded under *The stored record*.
+repairs are not among these lines, and [Bootstrap shows them](#lessons-from-repairs). A reader
+sees none of this. The table of all items is below, folded under *The stored record*.
+
+## Lessons From Repairs
+
+*Bootstrap* folds under one line, below *Weekly pace*, what was learned from repaired check
+failures, who used it, and whether repairs became rarer. It is read from the lessons in
+Knowledge and the recorded tasks. No model is asked, and looking changes nothing.
+
+**The list** has each lesson, the one learned last first: the file, the tests, the commit that
+passed after the repair with a link to its task, how often it was learned, and the requests
+whose writers were given any version of it. A lesson is no longer given if it was not learned
+again for 90 days, or its file is gone. The server has no list of the files on `main`, so it
+knows a file is gone only from a change that Denden landed itself and that deleted or renamed
+it.
+
+**Two numbers** count requests for a change, each once, as a share with its count: those that
+needed a repair round after a failed check, and those that ended without a pull request.
+Cancelled and running requests are left out.
+
+- **Before** is the last 30 such requests that ended before the first lesson was kept.
+- **After** is those that started after it. Under 30 of them, the page says *Too few to say*,
+  with the count. It also says how many of them got a lesson. Requests with a lesson are never
+  compared with those without, because they touch different files.
+- One request is about 3 points at 30. Look again at 60. The lessons should be taken out if at
+  60 the repair share is not at least 10 points lower, or the share without a pull request is
+  higher. Other changes to Den in the same time can move these numbers.
+
+A view reads only so many requests that the server has not read before, among the 1,000 that
+ended and changed last, within a second. Until all that is needed is read, or if something
+cannot be read, the page says that the figures are partial. If the first lesson's time or the
+requests cannot be read, it gives no numbers. If Knowledge cannot be reached, this part says
+so and the rest of the page shows. A reader gets the counts, shares, states and item names,
+and no file paths, test names or words of requests. For them a file that is gone is not told.
 
 ## Phone Alerts
 
