@@ -17,10 +17,10 @@ map of the world, which fills its window below this bar.
   the page beside it does nothing else. The request button shows that the box holds text.
   Sending closes the box.
 - **What needs you** shows in the closed bar: how many questions wait for a person, which
-  leads to For you, and how many cases [Trouble](#trouble) has open, which leads there. Each
-  is read for at most a second, and one that cannot be read says that it is not known, as
-  Trouble does if Denden did not look lately and has no case. Cases from a look that is not
-  recent are marked as perhaps out of date. On the page that stops Denden
+  leads to For you, and how many open cases of [Trouble](#trouble) need the owner, which leads
+  there. Each is read for at most a second, and one that cannot be read says that it is not
+  known, as Trouble does if Denden did not look lately and has no case that needs them. Cases
+  from a look that is not recent are marked as perhaps out of date. On the page that stops Denden
   and **Who did what**, it is as it was when the page was loaded. Old facts show in the bar
   too.
 - **While Den is updating,** every page but **Who did what** says so under the bar.
@@ -769,9 +769,13 @@ Record the date, the phone's Android and Chrome versions, and what was seen.
 ## Trouble
 
 The **Trouble** page lists what Denden [notices to be wrong](design.md#noticing-trouble),
-each case with a link to a task that shows it, if it is about one. Only what is still wrong is
-listed and counted. Below, **Over since, from the last day** is closed until you open it, and
-holds what has been made up for since, with a link to each task and no button. If Denden could
-not look lately, it says since when. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
+each case with a link to a task that shows it, if it is about one. It is the detailed view of
+everything. First, under **Needs you**, are the cases that
+[need the owner](design.md#noticing-trouble), each with what you can do. Then come those that are
+**Denden's to handle**. A heading with nothing under it is left out. Only what is still wrong is
+listed there, and only what needs you is counted in the bar. Below, **Over since, from the last
+day** is closed until you open it, and holds what has been made up for since, with a link to each
+task and no button. If Denden could not look lately, it says since when, and never that nothing is
+wrong. Who only reads sees neither the titles nor what to do. A phone with [alerts](#phone-alerts) on shows *Something is wrong in Den* once
 for each case [that you can act on](design.md#noticing-trouble). It is the alert of the case's
 card under **For you**, where you answer it. Press **Give me a card** on a case that has none.

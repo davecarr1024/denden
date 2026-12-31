@@ -33,7 +33,7 @@ type Case struct {
 	// case of the disk, once the room has been low for long.
 	Waits bool
 	// Phone says that the owner can do something about it, or loses something, so
-	// their phone is told. Every other case is listed only.
+	// their phone is told. Every other case is listed only. It is needsOwner of the key.
 	Phone bool
 }
 
@@ -171,16 +171,15 @@ func stuck(t *taskv1.Task, now time.Time) Case {
 	c := Case{Task: t.Id, Waits: true}
 	switch {
 	case t.MonthlyHeldMicrodollars > 0:
-		c.Key, c.Title, c.Phone = "stuck|month", "Work is held by the monthly budget", true
+		c.Key, c.Title = "stuck|month", "Work is held by the monthly budget"
 	case t.UnaffordableMicrodollars > 0:
 		c.Key = "stuck|cap|" + task.Root(t.Id)
 		c.Title = fmt.Sprintf("Request %s is held by its cap", task.Root(t.Id))
-		c.Phone = owners(t.Id)
 	// A refused sign-in can be a routed task's plan wait too, and only the owner
 	// repairs it, so it is looked at first.
 	case t.NotBefore != nil && t.NotBefore.AsTime().After(now) && strings.Contains(t.WaitingFor, signIn):
 		why := steady(t.WaitingFor)
-		c.Key, c.Title, c.Phone = "stuck|wait|"+why, "Work is postponed because of "+why, true
+		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why
 	case task.PlanWindow(t):
 		plan := t.Attempts[len(t.Attempts)-1].Quota
 		c.Key, c.Title = "stuck|plan|"+plan, "Work waits for the plan "+plan
@@ -188,7 +187,8 @@ func stuck(t *taskv1.Task, now time.Time) Case {
 		why := steady(t.WaitingFor)
 		c.Key, c.Title = "stuck|wait|"+why, "Work is postponed because of "+why // Limits and other services pass.
 	default:
-		c.Key, c.Title, c.Phone = untaken+t.Contract, "No worker takes "+t.Contract, true
+		c.Key, c.Title = untaken+t.Contract, "No worker takes "+t.Contract
 	}
+	c.Phone = needsOwner(c.Key)
 	return c
 }

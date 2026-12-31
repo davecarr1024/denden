@@ -281,49 +281,45 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	repair := &decisionv1.Option{Key: fix, Label: "Let Denden fix it"}
 	leave := &decisionv1.Option{Key: dismiss, Label: "Not a problem"}
 	b := &decisionv1.Brief{Title: c.Title, Summary: "Denden saw this and cannot tell whether it matters. " +
-		"I suggest letting it propose a repair.", Options: []*decisionv1.Option{repair, leave}}
+		suggestRepair, Options: []*decisionv1.Option{repair, leave}}
 	kind, _, _ := strings.Cut(strings.TrimPrefix(c.Key, "stuck|"), "|")
 	switch kind {
 	case "ended":
-		b.Title, b.Summary = "A request gave nothing", "It ended without a result. I suggest letting Denden propose a repair."
+		b.Title, b.Summary = "A request gave nothing", "It ended without a result. "+suggestRepair
 		if about.wish != "" {
 			b.Title = "Your request gave nothing"
-			b.Summary = "You asked: “" + cut(about.wish, 200) + "”. It ended without a result. " +
-				"Try again, or let Denden propose a repair if it would only fail the same way."
+			b.Summary = "You asked: “" + cut(about.wish, 200) + "”. It ended without a result. " + tryOrRepair
 			b.Options = []*decisionv1.Option{tryAgain, repair, leave}
 		}
 	case "month":
 		b.Title, b.Summary = "The month's budget holds work back", "Some paid work does not fit in what is left of the "+
-			"month's budget, so it waits until the budget is raised on the server or the month ends. Only you can raise it."
+			"month's budget, so it waits until the budget is raised or the month ends. "+raiseBudget
 		b.Options = []*decisionv1.Option{leave}
 	case "cap":
 		b.Title, b.Summary = "A request is held by its spending cap", "Part of it needs more than is left of its cap, so that part "+
-			"waits. You can ask it again as a new request, which starts beside this one, or leave it."
+			"waits. "+askAgain
 		if about.wish != "" {
 			b.Options = []*decisionv1.Option{tryAgain, leave}
 		}
 	case "untaken":
-		b.Title, b.Summary = "Part of Den is not running", "Some work has no worker to do it, so it waits. "+
-			"I suggest letting Denden propose a repair."
+		b.Title, b.Summary = "Part of Den is not running", "Some work has no worker to do it, so it waits. "+suggestRepair
 	case "wait":
 		b.Title, b.Summary = "Work is waiting on something outside Den", "It goes on by itself once that is back."
 		if strings.Contains(c.Key, signIn) {
-			b.Title, b.Summary = "A sign-in no longer works", "Only you can renew it, on the server."
+			b.Title, b.Summary = "A sign-in no longer works", renewSignIn
 			b.Options = []*decisionv1.Option{leave}
 		}
 	case "copy":
-		b.Title, b.Summary = c.Title, unsents[strings.TrimPrefix(c.Key, sending)].remedy
+		b.Title, b.Summary = c.Title, unsents[strings.TrimPrefix(c.Key, sending)].remedy()
 		b.Options = []*decisionv1.Option{leave}
 	case "disk":
 		b.Title, b.Summary = c.Title, "If nothing is done and the disk fills up, the database stops, and an upgrade "+
 			"cannot build or back up. To see what takes the space, run on the server “docker system df” and "+
-			"“sudo du -xh --max-depth=2 / | sort -h | tail -20”. To make room, make the disk larger at your provider, "+
-			"which adds a little to the monthly bill."
+			"“sudo du -xh --max-depth=2 / | sort -h | tail -20”. "+makeRoom
 		b.Options = []*decisionv1.Option{leave}
 	}
 	if strings.HasPrefix(c.Key, back) {
-		b.Title, b.Summary = c.Title, "Den stays on the version before, and does not try this one again. "+
-			"I suggest letting Denden propose a repair."
+		b.Title, b.Summary = c.Title, "Den stays on the version before, and does not try this one again. "+suggestRepair
 	}
 	b.Sections = []*decisionv1.Section{{Heading: whatHappened, Text: cut(about.happened, 4000)}}
 	if about.wish != "" {
@@ -343,7 +339,7 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	if strings.HasPrefix(c.Key, short) {
 		b.Title, b.Sections = c.Title, nil
 		b.Summary = about.happened + " Work moves to the other plan where it can, and otherwise waits. " +
-			"To make it last, ask for less. The Stop page stops everything, not only this plan."
+			askForLess + " The Stop page stops everything, not only this plan."
 		if s.StopPage != "" {
 			b.Links = []*decisionv1.Link{{Label: "Stop everything", Target: &decisionv1.Link_Url{Url: s.StopPage}}}
 		}

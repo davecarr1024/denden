@@ -105,12 +105,13 @@ func byCause(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time) []
 		over := newer || signs.reviewed(t, at) || signs.askedAgain(t.Id, at)
 		if owners(t.Id) {
 			own[t.Id] = true
-			c := Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id, Phone: true}
+			c := Case{Key: "ended|" + t.Id, Title: fmt.Sprintf("Request %s ended without a result: %s", t.Id, why), Task: t.Id}
 			if over {
-				c.Key, c.Phone = overPrefix+c.Key, false
+				c.Key = overPrefix + c.Key
 			} else {
 				c.Title += unasked
 			}
+			c.Phone = needsOwner(c.Key)
 			cases = append(cases, c)
 			continue
 		}
@@ -186,6 +187,7 @@ func byCause(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time) []
 		case g.unsigned:
 			c.Title += unasked
 		}
+		c.Phone = needsOwner(c.Key)
 		cases = append(cases, c)
 	}
 	return cases
