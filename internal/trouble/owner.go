@@ -61,7 +61,9 @@ func ownerDo(key string) string {
 			return ""
 		}
 	case "copy":
-		return unsents[rest].do
+		if known, listed := unsents[rest]; listed {
+			return known.do
+		}
 	}
 	return suggestRepair
 }

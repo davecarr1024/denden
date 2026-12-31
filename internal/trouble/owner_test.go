@@ -1,6 +1,9 @@
 package trouble
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestWhetherACaseNeedsTheOwnerComesFromItsKey(t *testing.T) {
 	// A key as the box makes it.
@@ -33,6 +36,7 @@ func TestWhetherACaseNeedsTheOwnerComesFromItsKey(t *testing.T) {
 		{"copy|failed", ""},
 		{"copy|unrestored", ""},
 		{"copy|unknown", ""},
+		{"copy|a-new-problem", suggestRepair},
 		{"over|ended|" + wish, ""},
 		{"over|cause|ask-1|broke", ""},
 		{"a-new-kind|of case", suggestRepair},
@@ -47,5 +51,22 @@ func TestWhetherACaseNeedsTheOwnerComesFromItsKey(t *testing.T) {
 		if unsents[problem].do == "" {
 			t.Errorf("%s has nothing to do", problem)
 		}
+	}
+}
+
+func TestAProblemOfTheCopyThatIsNotListedIsToldToTheOwner(t *testing.T) {
+	const title = "Something is wrong with the copy of Den's knowledge that this version does not know"
+	c := unsentCase("a-new-problem")
+	if c.Key != "copy|a-new-problem" || c.Title != title || !c.Phone {
+		t.Errorf("got %+v", c)
+	}
+	// Its card says what that of any unknown case does.
+	card := (&Service{}).brief(row{Key: c.Key, Title: c.Title}, subject{happened: c.Title}, false)
+	if card.Title != title || !strings.Contains(card.Summary, suggestRepair) || len(card.Options) != 2 {
+		t.Errorf("got %v", card)
+	}
+	// One that is listed without a sentence for the owner stays Denden's to handle.
+	if listed := unsentCase("failed"); listed.Title != unsents["failed"].title || listed.Phone {
+		t.Errorf("got %+v", listed)
 	}
 }

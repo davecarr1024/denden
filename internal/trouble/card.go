@@ -310,8 +310,10 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 			b.Options = []*decisionv1.Option{leave}
 		}
 	case "copy":
-		b.Title, b.Summary = c.Title, unsents[strings.TrimPrefix(c.Key, sending)].remedy()
-		b.Options = []*decisionv1.Option{leave}
+		b.Title = c.Title // A problem that is not listed keeps what any unknown case says.
+		if known, listed := unsents[strings.TrimPrefix(c.Key, sending)]; listed {
+			b.Summary, b.Options = known.remedy(), []*decisionv1.Option{leave}
+		}
 	case "disk":
 		b.Title, b.Summary = c.Title, "If nothing is done and the disk fills up, the database stops, and an upgrade "+
 			"cannot build or back up. To see what takes the space, run on the server “docker system df” and "+
