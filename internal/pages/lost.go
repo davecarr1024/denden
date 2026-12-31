@@ -33,7 +33,7 @@ const (
 	// fewestTimed is the fewest changes of which a middle is said.
 	fewestTimed = 3
 	// notAllRead is said of a day that is not whole if no number says more.
-	notAllRead = "Not all of the last 24 hours is read yet."
+	notAllRead = "Not all of the last 24 hours is read yet"
 )
 
 // lostCache keeps the ended requests that were read, whose stories do not
@@ -97,7 +97,8 @@ func (c *lostCache) drop(from time.Time) {
 type lostPart struct {
 	// Lines are the causes, the one that cost the most first.
 	Lines []string
-	// Partial says how much of the day is not read, or is "" if all of it is.
+	// Partial says how much of the day is not read, without a full stop, or is ""
+	// if all of it is.
 	Partial string
 	// Advice stands beside the first line, with the numbers that it rests on.
 	Advice    pace.Advice
@@ -222,11 +223,11 @@ func (o *onceReader) lost(ctx context.Context, recorded bool) *lostPart {
 func unreadOf(missing int, short bool) string {
 	switch {
 	case short:
-		return fmt.Sprintf("More than %d requests ended in the last 24 hours, and not all are read.", lostListed)
+		return fmt.Sprintf("More than %d requests ended in the last 24 hours, and not all are read", lostListed)
 	case missing == 1:
-		return "1 request of the last 24 hours is not read yet."
+		return "1 request of the last 24 hours is not read yet"
 	case missing > 1:
-		return fmt.Sprintf("%d requests of the last 24 hours are not read yet.", missing)
+		return fmt.Sprintf("%d requests of the last 24 hours are not read yet", missing)
 	}
 	return notAllRead
 }
@@ -250,6 +251,14 @@ func lostLine(loss pace.Loss) string {
 		return line + ", under 1 min each"
 	}
 	return line + ", about " + waited(mean) + " each"
+}
+
+// about says a time as a rough one. "under 1 min" is one already.
+func about(d time.Duration) string {
+	if d < time.Minute {
+		return waited(d)
+	}
+	return "about " + waited(d)
 }
 
 // changeTime says the middle of how long the changes took that landed since
@@ -313,11 +322,11 @@ func (o *onceReader) changeTime(ctx context.Context, listed []*taskv1.Task, over
 		asked = append(asked, end.Sub(one.submitted))
 		waiting = append(waiting, one.landed.Sub(end))
 	}
-	said := fmt.Sprintf("A change took %s from its request to main, the middle of %d.", waited(middleOf(whole)), len(whole))
+	said := fmt.Sprintf("Typically %s from request to main (%d changes)", waited(middleOf(whole)), len(whole))
 	if len(asked) < len(whole) {
-		return said + " How that divides is not said, as not every end of a request is read."
+		return said + ". How that divides is not said, as not every end of a request is read."
 	}
-	return said + fmt.Sprintf(" The middle until a request ended is %s, and from then until main %s. Middles need not add up.", waited(middleOf(asked)), waited(middleOf(waiting)))
+	return said + fmt.Sprintf(": %s until the request ended, and %s from then until main.", about(middleOf(asked)), about(middleOf(waiting)))
 }
 
 // endedDay returns the ended requests that changed since from, as far as they

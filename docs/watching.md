@@ -433,16 +433,15 @@ beside the first line, for the cause that cost the most, and one beside *Nothing
 | nothing was asked | no request is open | to ask for something, with a link to what comes next |
 
 A view reads at most ten ended requests that it has not kept, of the 1000 that changed last.
-While some are missing, the section says that not all is read, gives no suggestion, and leaves
-out how long nothing was asked.
+While some are missing, it says above any times that they are too low, gives no suggestion, and
+leaves out how long nothing was asked.
 
 Once the day is whole, the section can be up to a minute behind, also in the questions that wait.
 Someone who may only read is shown nothing that was kept so.
 
 **How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
-as *A change took 1 h 5 min from its request to main, the middle of 14. The middle until a
-request ended is 50 min, and from then until main 15 min. Middles need not add up.* The middle is
-the median.
+as *Typically 1 h 5 min from request to main (14 changes): about 50 min until the request ended,
+and about 15 min from then until main.* Each time is a median.
 
 - **Which changes.** Requests for a change that the [record of who helped](#who-helped), which
   holds only this project, names for a landing in the last 24 hours. Not counted is a request
