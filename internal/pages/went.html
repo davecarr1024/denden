@@ -1,0 +1,7 @@
+{{/* This "went" takes the place of the one in pages.html, as this file is read
+after it. It differs only in what is left to repair, and a test holds the two
+together. */}}{{define "went"}}<p class="result">{{text .Result}}</p>{{with .Repair}}{{template "repair" .}}{{end}}{{with .Steps}}<ol class="timeline">
+{{range .}}<li><a href="{{link .Task}}" data-go="{{.Task}}">{{text .Words}}</a>{{with .By}} · by {{text .}}{{end}}{{if gt .Tries 1}} · {{.Tries}} tries{{end}}{{with .Took}} · took {{.}}{{end}}{{with .Running}} · running for {{.}}{{end}}{{range .Waited}} · waited {{.}}{{end}}{{with .Said}} · answered: {{text .}}{{end}}{{with .Ended}} · <b>{{.}}</b>{{end}}</li>
+{{end}}</ol>{{else}}<p class="none">Nothing yet.</p>{{end}}{{if eq .LeftOut 1}}<p class="why">1 step that only plans or hands on is left out.</p>{{else if .LeftOut}}<p class="why">{{.LeftOut}} steps that only plan or hand on are left out.</p>{{end}}{{end}}
+
+{{define "repair"}}{{if .Named}}<p>The log of the failed check names:</p><ul>{{range .Named}}<li>{{text .}}</li>{{end}}{{if .More}}<li>and {{.More}} more</li>{{end}}</ul>{{else}}<p>The log of the failed check names no test and no place in a file.</p>{{end}}{{with .Run}}<p><a href="{{.}}">The run of the check at GitHub</a></p>{{end}}{{end}}

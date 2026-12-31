@@ -58,6 +58,8 @@ type changeRow struct {
 	URL                  string
 	Reasons              []string
 	Stopped, Explanation string
+	// Failed says how many tests failed in the check of a change that stopped.
+	Failed string
 	// RepairFailed says why a repair failed. Rounds after it are not counted.
 	RepairFailed string
 	Rounds       int32
@@ -267,6 +269,7 @@ func (c *changeRow) read(developed *changev1.Developed) {
 		}
 	case *changev1.Developed_Stopped_:
 		c.Stopped = cmp.Or(stoppedWords[end.Stopped], "for a reason that this program does not know")
+		c.Failed = repairOf(developed).InWords()
 	}
 }
 
