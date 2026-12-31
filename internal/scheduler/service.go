@@ -280,10 +280,12 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 			offers = append(offers, offer)
 		}
 	}
-	var routed []bool
+	// Whether each offer is routed, and the same again for each version that it takes.
+	var routed, routedVersions []bool
 	var quotas []string
 	var numbers []int32
 	for i, offer := range offers {
+		routed = append(routed, s.routed(offer.Contract, offer.Quota))
 		// A worker of the current version also looks for tasks of older ones that
 		// this program still takes.
 		taken := []int32{offer.ContractVersion}
@@ -293,7 +295,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 		for _, version := range taken {
 			contracts, versions = append(contracts, offer.Contract), append(versions, version)
 			quotas = append(quotas, offer.Quota)
-			routed = append(routed, s.routed(offer.Contract, offer.Quota))
+			routedVersions = append(routedVersions, routed[i])
 			numbers = append(numbers, int32(i+1)) // #nosec G115 -- a request holds few offers.
 		}
 		// A view of the value will name the implementation.
@@ -313,7 +315,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
             THEN coalesce((plan_wait ->> quota)::timestamptz <= clock_timestamp(), true)
             ELSE coalesce(not_before <= clock_timestamp(), true) END
 		ORDER BY (number > $6), position, number`,
-		int32(taskv1.State_STATE_READY), contracts, versions, routed, quotas, ordinary, numbers)
+		int32(taskv1.State_STATE_READY), contracts, versions, routedVersions, quotas, ordinary, numbers)
 	type candidate struct {
 		ID    string
 		Offer int // Counted from 1.

@@ -77,6 +77,16 @@ func TestRoutingSurvivesRestartAndKeepsOneLease(t *testing.T) {
 	}
 }
 
+func TestAnOlderVersionOfOtherWorkDoesNotKeepAPlanFromSteppingIn(t *testing.T) {
+	t.Parallel()
+	takesOlder(t, look)
+	s := writing(t, dbtest.New(t))
+	s.submit("a", tt.Study("first").Cap(1000))
+	s.finish(s.registered("a", writer("claude-plan")), quotaPause())
+	// The other work comes first in the offer, with two versions that it takes.
+	s.registered("a", writer("codex-plan"), offer(look))
+}
+
 func TestRoutingUsesCostAvailabilityAndAttemptHistory(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.New(t)
