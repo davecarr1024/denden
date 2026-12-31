@@ -203,11 +203,7 @@ func (s *Service) about(ctx context.Context, c row) (subject, error) {
 	}
 	about := subject{happened: c.Title}
 	if c.Task == "" {
-<<<<<<< HEAD
 		return about, nil // It is not about any work.
-=======
-		return about, nil
->>>>>>> origin/main
 	}
 	got, err := s.tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: c.Task}))
 	if err != nil {

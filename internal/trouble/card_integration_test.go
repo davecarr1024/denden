@@ -669,7 +669,6 @@ func TestALongRequestWithALongNoteStillStarts(t *testing.T) {
 	}
 }
 
-<<<<<<< HEAD
 func TestAReleaseThatWasNotKeptGetsACard(t *testing.T) {
 	d := newDen(t)
 	d.look() // The very first look tells nothing.
@@ -678,7 +677,9 @@ func TestAReleaseThatWasNotKeptGetsACard(t *testing.T) {
 	_, brief := d.card()
 	if !strings.Contains(brief.Title, "abcdef012345 was not kept") {
 		t.Error(brief.Title)
-=======
+	}
+}
+
 // The copy of Knowledge is about no task, and only the owner can repair it.
 func TestACopyThatDoesNotArriveHasACardThatSaysWhatToDo(t *testing.T) {
 	d := newDen(t)
@@ -718,6 +719,5 @@ func TestWhatIsNotKnownOfTheCopyHidesNoOtherTrouble(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{"copy|unknown", "ended|wish-other"}; !slices.Equal(got, want) {
 		t.Errorf("cases %q, want %q", got, want)
->>>>>>> origin/main
 	}
 }
