@@ -48,9 +48,9 @@ type doer struct{ contract, implementation string }
 type failures struct {
 	tasks map[string]bool
 	last  time.Time
-	// unfinished says that one of the tasks is still to be done. What works for others
-	// does not show that it will work for that one.
-	unfinished bool
+	// undone says that one of the tasks came to nothing and nothing shows that it was
+	// made up for. What works for others does not show that it works for that one.
+	undone bool
 }
 
 // gathered is what is known of one cause.
@@ -93,8 +93,12 @@ func byCause(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time) []
 		if !ok {
 			continue
 		}
-		at, ok := ended[t.Id]
-		if !ok || now.Sub(at) >= recent {
+		at, known := ended[t.Id]
+		if !known && !owners(t.Id) {
+			// Its history cannot be read, so nothing shows that its cause is over.
+			of(why).unsigned = true
+		}
+		if !known || now.Sub(at) >= recent {
 			continue
 		}
 		newer := signs.replaced(t, at)
@@ -142,7 +146,8 @@ func byCause(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time) []
 				g.open[d] = f
 			}
 			f.tasks[t.Id] = true
-			f.unfinished = f.unfinished || unfinished(t)
+			_, isLost := lost[request] // Then the signs for the request count for its steps.
+			f.undone = f.undone || unfinished(t) || t.State == taskv1.State_STATE_FAILED && !isLost
 			if at.After(f.last) {
 				f.last = at
 			}
@@ -252,22 +257,24 @@ func (s signs) askedAgain(id string, failed time.Time) bool { return s.again[id]
 
 // reviewed reports whether a lost review was made up for by a later one.
 func (s signs) reviewed(lost *taskv1.Task, failed time.Time) bool {
-	of := func(t *taskv1.Task) (string, string) {
+	// The base counts too: a review of only the last part of a change has the same head.
+	type change struct{ repository, base, head string }
+	of := func(t *taskv1.Task) change {
 		in := &reviewv1.ReviewChangeRequest{}
 		if t.Contract != review.ReviewChange.Name || t.GetInput().UnmarshalTo(in) != nil {
-			return "", ""
+			return change{}
 		}
-		return in.GetChange().GetRepository(), in.GetChange().GetHead()
+		return change{in.GetChange().GetRepository(), in.GetChange().GetBase(), in.GetChange().GetHead()}
 	}
-	repository, head := of(lost)
-	if repository == "" || head == "" {
+	wanted := of(lost)
+	if wanted.repository == "" || wanted.base == "" || wanted.head == "" {
 		return false
 	}
 	for _, t := range s.tasks {
 		if t.State != taskv1.State_STATE_SUCCEEDED || !s.finished[t.Id].After(failed) {
 			continue
 		}
-		if r, h := of(t); r == repository && h == head {
+		if of(t) == wanted {
 			return true
 		}
 	}
@@ -314,7 +321,7 @@ func unfinished(t *taskv1.Task) bool {
 }
 
 // workedSince reports whether a doer finished, after its last failure, at least as
-// many tasks as had failed, and none of those is still to be done.
+// many tasks as had failed, and none of those was left undone.
 func (s signs) workedSince(d doer, f *failures) bool {
 	n := 0
 	for _, at := range s.done[d] {
@@ -322,5 +329,5 @@ func (s signs) workedSince(d doer, f *failures) bool {
 			n++
 		}
 	}
-	return n >= len(f.tasks) && !f.unfinished
+	return n >= len(f.tasks) && !f.undone
 }

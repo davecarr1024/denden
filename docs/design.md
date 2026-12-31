@@ -741,15 +741,16 @@ A case of these two rules is over once one of these signs shows it, by the tasks
 read. Later means after the failure ended, and a time, input, or outcome that is missing is
 no sign:
 
-- A lost review: a later review of the same repository and head succeeded.
+- A lost review: a later review of the same repository, base and head succeeded. One of
+  only the last part of the change is no sign.
 - A lost reading of documents, record of help, or choice: a newer one of its kind succeeded,
   which also ends what its own attempts did.
 - Any lost request: a later change or proposal has a line that is exactly `Again: <the lost
   request>`. If that one is lost too, it is a case itself.
 - Failed attempts: after the last of them, the same implementation finished at least as many
   different tasks of the same contract, in any version, as had failed, and none of the tasks
-  that had failed is still to be done. This holds for each contract and implementation that
-  had the cause.
+  that had failed is still to be done or, in a request that went on, ended as failed. This
+  holds for each contract and implementation that had the cause.
 
 A cause is over only when every lost request and all failed attempts in it are. A lost request
 with no sign says that Den can't tell whether somebody asked again. What is over is listed

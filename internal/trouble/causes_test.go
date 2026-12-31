@@ -16,6 +16,7 @@ import (
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/review"
+	"github.com/davecarr1024/denden/internal/trouble"
 )
 
 func packed(t *testing.T, m proto.Message) *anypb.Any {
@@ -52,8 +53,8 @@ func gone(id, contract string, input *anypb.Any) *taskv1.Task {
 }
 
 func TestALostRequestIsOverOnlyWithASign(t *testing.T) {
-	reviewOf := func(repository, head string) *anypb.Any {
-		return packed(t, &reviewv1.ReviewChangeRequest{Change: &reviewv1.Change{Repository: repository, Head: head}})
+	reviewOf := func(repository, base, head string) *anypb.Any {
+		return packed(t, &reviewv1.ReviewChangeRequest{Change: &reviewv1.Change{Repository: repository, Base: base, Head: head}})
 	}
 	later := func(id, contract string, input *anypb.Any, when time.Duration) *taskv1.Task {
 		task := worked(id, contract, "i", when)
@@ -74,10 +75,11 @@ func TestALostRequestIsOverOnlyWithASign(t *testing.T) {
 		after              *taskv1.Task
 		over               bool
 	}{
-		"the same head reviewed": {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "h"), minute), over: true},
-		"reviewed before":        {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "h"), 3*time.Hour)},
-		"another head":           {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "other"), minute)},
-		"another repository":     {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/s", "h"), minute)},
+		"the same head reviewed": {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "b", "h"), minute), over: true},
+		"reviewed before":        {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "b", "h"), 3*time.Hour)},
+		"another head":           {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "b", "other"), minute)},
+		"only its last part":     {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/r", "later", "h"), minute)},
+		"another repository":     {lost: "ask-1", contract: reviewed, after: later("ask-2", reviewed, reviewOf("o/s", "b", "h"), minute)},
 		"newer documents":        {lost: "docs-a-1", contract: read, after: later("docs-b-1", read, nil, minute), over: true},
 		"a newer record of help": {lost: "help-a-1", contract: read, after: later("help-b-1", read, nil, minute), over: true},
 		"a newer choice":         {lost: "next-1", contract: read, after: later("next-2", read, nil, minute), over: true},
@@ -94,7 +96,7 @@ func TestALostRequestIsOverOnlyWithASign(t *testing.T) {
 		"no time of asking":      {lost: "ask-1", after: &taskv1.Task{Id: "ask-9", Contract: develop.DevelopChange.Name}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			input := reviewOf("o/r", "h")
+			input := reviewOf("o/r", "b", "h")
 			lost := gone(test.lost, test.contract, input)
 			lost.Attempts = nil // Only the sign for the request is looked at here.
 			key := "cause|" + test.lost + "|broke"
@@ -155,6 +157,10 @@ func TestFailedAttemptsAreOverOnceAsMuchWorkWasFinished(t *testing.T) {
 		}
 		expect(t, []*taskv1.Task{hard, fine("ask-2", "i", time.Minute), fine("ask-3", "i", time.Minute)}, want)
 	}
+	// Nor does it for a step that failed for good while its request went on.
+	step := tried("ask-1/opinion", "i", "broke", 2*time.Hour, time.Hour)
+	step.State = taskv1.State_STATE_FAILED
+	expect(t, []*taskv1.Task{step, fine("ask-2", "i", time.Minute), fine("ask-3", "i", time.Minute)}, "cause|ask-1|broke")
 	// Each implementation that had the cause has to work again.
 	two := []*taskv1.Task{broke("ask-1", "i"), broke("ask-2", "j"), fine("ask-3", "i", time.Minute)}
 	expect(t, two, "cause|ask-2|broke")
@@ -168,6 +174,20 @@ func TestACauseIsOverOnlyWhenAllOfItIs(t *testing.T) {
 	expect(t, []*taskv1.Task{read("docs-a-1"), read("docs-b-1"), newer}, "over|cause|docs-b-1|broke")
 	// Only one of two lost requests is over.
 	expect(t, []*taskv1.Task{read("docs-a-1"), read("ask-1"), newer}, "cause|docs-a-1|broke")
+}
+
+func TestACauseIsNotOverWhileALostRequestCannotBeRead(t *testing.T) {
+	read, unread := gone("docs-a-1", "read", nil), gone("ask-1", "c", nil)
+	unread.Attempts = nil
+	tasks := []*taskv1.Task{read, unread, worked("docs-b-1", "read", "i", time.Minute)}
+	ended := map[string]time.Time{"docs-a-1": now.Add(-time.Hour)}
+	if got := keys(trouble.Find(tasks, ended, now, false)); !slices.Equal(got, []string{"cause|docs-a-1|broke"}) {
+		t.Errorf("found %q", got)
+	}
+	// By itself it makes no case, since nobody knows when it ended.
+	if got := keys(trouble.Find([]*taskv1.Task{unread}, nil, now, false)); len(got) != 0 {
+		t.Errorf("found %q", got)
+	}
 }
 
 func TestACauseIsCountedOverItsRequests(t *testing.T) {
