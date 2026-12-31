@@ -7,6 +7,9 @@
   const bar = document.querySelector("header");
   const open = () => bar.querySelector("[popover]:popover-open");
   const close = () => open()?.hidePopover();
+  // The map has panels of its own, and the bar at every size.
+  const sheet = () => document.querySelector(".mapped body > aside:not(.closed), .mapped .key[open]");
+  const mapped = () => document.documentElement.classList.contains("mapped");
   const away = (is) => bar.classList.toggle("away", is);
 
   // An open panel has an entry of the history, which going back leaves.
@@ -15,11 +18,12 @@
   let going = false; // Whether another page is on its way.
   function settle() {
     if (leaving || going) return;
-    if (open() && !marked()) {
+    const shown = open() || sheet();
+    if (shown && !marked()) {
       // Going back over the entry must leave the page scrolled where it is then.
       history.scrollRestoration = "manual";
       history.pushState({ panel: true }, "");
-    } else if (!open() && marked()) {
+    } else if (!shown && marked()) {
       leaving = true;
       history.back();
     }
@@ -32,8 +36,10 @@
       settle(); // A panel may have been opened meanwhile.
     } else if (!marked()) {
       close();
+      document.dispatchEvent(new Event("shut"));
     }
   });
+  document.addEventListener("panel", settle);
   addEventListener("hashchange", () => going = false);
   // A page that was kept whole is shown again.
   addEventListener("pageshow", (event) => {
@@ -72,8 +78,8 @@
   }, true);
   document.addEventListener("click", (event) => {
     const panel = open();
-    // Only of the header: the links of the page are left to the browser.
-    const link = bar.contains(event.target) && event.target.closest("a[href]");
+    // Only of the header and the inspector: the links of the page are left to the browser.
+    const link = (bar.contains(event.target) || event.target.closest("body > aside")) && event.target.closest("a[href]");
     // A link takes the place of the entry of a panel, so that going back from where
     // it leads comes to this page once.
     if (link && marked() && !event.defaultPrevented && event.button === 0 &&
@@ -91,7 +97,7 @@
     going = true;
     close();
   });
-  narrow.addEventListener("change", () => narrow.matches || close()); // A wide window has no panels.
+  narrow.addEventListener("change", () => narrow.matches || mapped() || close()); // A wide window has no panels.
 
   let last = scrollY;
   addEventListener("scroll", () => {
