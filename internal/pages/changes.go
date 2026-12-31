@@ -303,6 +303,26 @@ func asked(t *taskv1.Task) (string, string) {
 	return text, repository
 }
 
+// ranks are the weights of a finding in words, the heaviest first.
+var ranks = []struct {
+	rank  reviewv1.Rank
+	words string
+}{
+	{reviewv1.Rank_RANK_BLOCKING, "blocking"},
+	{reviewv1.Rank_RANK_SHOULD_FIX, "should fix"},
+	{reviewv1.Rank_RANK_MINOR, "minor"},
+}
+
+// rankWord is the weight of one finding.
+func rankWord(rank reviewv1.Rank) string {
+	for _, known := range ranks {
+		if known.rank == rank {
+			return known.words
+		}
+	}
+	return "unknown rank"
+}
+
 // findingsOf counts the findings of a review by their rank, and says what was
 // skipped of it.
 func findingsOf(reviewed *changev1.Reviewed) string {
@@ -315,14 +335,7 @@ func findingsOf(reviewed *changev1.Reviewed) string {
 	}
 	var said []string
 	others := len(reviewed.Findings)
-	for _, rank := range []struct {
-		rank  reviewv1.Rank
-		words string
-	}{
-		{reviewv1.Rank_RANK_BLOCKING, "blocking"},
-		{reviewv1.Rank_RANK_SHOULD_FIX, "should fix"},
-		{reviewv1.Rank_RANK_MINOR, "minor"},
-	} {
+	for _, rank := range ranks {
 		if n := count[rank.rank]; n > 0 {
 			said = append(said, fmt.Sprintf("%d %s", n, rank.words))
 			others -= n
