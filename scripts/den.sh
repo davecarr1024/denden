@@ -11,6 +11,7 @@
 #   scripts/den.sh login publisher  let Den publish changes with a GitHub App's key
 #   scripts/den.sh logout NAME      stop one of these, and forget the login
 #   scripts/den.sh budget DOLLARS   what Den may spend in a month, plans aside
+#   scripts/den.sh writers NUMBER   how many changes Claude writes at once (default: 2)
 #   scripts/den.sh heartbeat        tell a watcher outside that Den is alive
 #   scripts/den.sh people [NAMES]   say who may act on Den's pages, with commas between them,
 #                                    or print who may
@@ -65,6 +66,7 @@ go_back=""
 #                show. It is made here, and may be removed: the next up makes another and
 #                starts Den again with it
 #   monthly-budget  the dollars that Den may spend in a month, if any
+#   writers      how many writers Den has, if that is not as its version says
 #   unfinished   a volume that was never Den's, and can be removed
 #   times        how long each part of the last upgrade took
 #   versions/    the Compose file of each commit
@@ -123,6 +125,8 @@ heartbeat_url=""
 [ ! -e "$dir/heartbeat" ] || heartbeat_url="$(cat "$dir/heartbeat")"
 monthly_budget=""
 [ ! -e "$dir/monthly-budget" ] || monthly_budget="$(cat "$dir/monthly-budget")"
+writers=""
+[ ! -e "$dir/writers" ] || writers="$(cat "$dir/writers")"
 worker_secret=""
 [ ! -e "$dir/worker-secret" ] || worker_secret="$(cat "$dir/worker-secret")"
 if ! [[ "$worker_secret" =~ ^[0-9a-f]{64}$ ]]; then
@@ -176,7 +180,7 @@ home() {
     DENDEN_WORKER_SECRET="$worker_secret" DENDEN_PROGRAMS_SECRET="$programs_secret" \
     DENDEN_WRITER_SECRET="$writer_secret" DENDEN_REVIEWER_SECRET="$reviewer_secret" \
     DENDEN_PUBLISHER_SECRET="$publisher_secret" \
-    DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
+    DENDEN_MONTHLY_BUDGET="$monthly_budget" DENDEN_WRITERS="$writers" DENDEN_CLAUDE_IMAGE="denden:home-$home_commit-claude" \
     DENDEN_CODEX_IMAGE="denden:home-$home_commit-codex" DENDEN_CODEX_VOLUME="$codex_volume" \
     DENDEN_PUBLISHER_IMAGE="denden:home-$home_commit-publisher" \
     DENDEN_GITHUB_APP_ID="$(publisher_login app)" DENDEN_GITHUB_INSTALLATION_ID="$(publisher_login installation)" \
@@ -987,6 +991,19 @@ budget() {
   start
 }
 
+# Each writer may take memory of the machine as compose.yaml says, and draws on the
+# same plan. One that is taken away finishes its patch first.
+writers() {
+  [[ "${1:-}" =~ ^[1-3]$ ]] || fail "say how many writers, from 1 to 3: scripts/den.sh writers NUMBER"
+  [ -n "$home_commit" ] || fail "there is no Den yet: scripts/den.sh up"
+  need_volume
+  write writers "$1"
+  writers="$1"
+  grep -q 'DENDEN_WRITERS' "$dir/versions/$home_commit.yaml" ||
+    fail "the number is kept, but the version that Den runs does not know it: scripts/den.sh up"
+  start
+}
+
 # The address is a secret, so it is asked for and never an argument. An empty one
 # ends the heartbeat.
 heartbeat() {
@@ -1253,6 +1270,6 @@ start-again() {
 
 case "${1:-}" in
   thaw) thaw-den ;;
-  up | backup | check | restore | login | logout | budget | heartbeat | people | stop | start-again | knowledge-backup | knowledge-restore) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
-  *) sed -n '3,27s/^# *//p' "$0"; exit 2 ;;
+  up | backup | check | restore | login | logout | budget | writers | heartbeat | people | stop | start-again | knowledge-backup | knowledge-restore) [ $# -le 2 ] || fail "too many arguments"; "$@" ;;
+  *) sed -n '3,28s/^# *//p' "$0"; exit 2 ;;
 esac

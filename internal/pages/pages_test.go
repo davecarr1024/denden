@@ -305,13 +305,17 @@ func TestATaskPageSaysHowLongEachAttemptTook(t *testing.T) {
 		return row
 	}
 	for i, want := range []string{"5m12s", "under 1s", "", "", "", "1s"} {
-		if row := rowOf(i + 1); !strings.HasSuffix(row, "<td>"+want+"</td>") {
+		cell := "<td></td>"
+		if want != "" {
+			cell = `<td data-label="Took">` + want + "</td>"
+		}
+		if row := rowOf(i + 1); !strings.HasSuffix(row, cell) {
 			t.Errorf("attempt %d took %q, want %q", i+1, row, want)
 		}
 	}
 	// The cells under Started, Ended and Took of the attempt without a start.
 	ended := `<time datetime="2026-12-27T12:00:00Z">2026-12-27T12:00:00Z</time>`
-	if row, want := rowOf(5), "<td></td><td>"+ended+"</td><td></td>"; !strings.HasSuffix(row, want) {
+	if row, want := rowOf(5), `<td></td><td data-label="Ended">`+ended+"</td><td></td>"; !strings.HasSuffix(row, want) {
 		t.Errorf("the attempt without a start shows %q, want it to end in %q", row, want)
 	}
 }
@@ -327,7 +331,7 @@ func TestSpendingShowsEvenWithoutACap(t *testing.T) {
 	if want := "Cost: $0.0300"; !strings.Contains(answer.Body.String(), want) {
 		t.Errorf("the page does not say %q:\n%s", want, answer.Body)
 	}
-	if want := "<td>0123456789ab</td><td>&lt;claude&gt;[U&#43;001B]</td>"; !strings.Contains(answer.Body.String(), want) {
+	if want := `<td data-label="Commit">0123456789ab</td><td data-label="Models">&lt;claude&gt;[U&#43;001B]</td>`; !strings.Contains(answer.Body.String(), want) {
 		t.Errorf("the page does not say %q:\n%s", want, answer.Body)
 	}
 }

@@ -314,6 +314,12 @@ func (s *Service) brief(c row, about subject, more bool) *decisionv1.Brief {
 	case "copy":
 		b.Title, b.Summary = c.Title, unsents[strings.TrimPrefix(c.Key, sending)].remedy
 		b.Options = []*decisionv1.Option{leave}
+	case "disk":
+		b.Title, b.Summary = c.Title, "If nothing is done and the disk fills up, the database stops, and an upgrade "+
+			"cannot build or back up. To see what takes the space, run on the server “docker system df” and "+
+			"“sudo du -xh --max-depth=2 / | sort -h | tail -20”. To make room, make the disk larger at your provider, "+
+			"which adds a little to the monthly bill."
+		b.Options = []*decisionv1.Option{leave}
 	}
 	if strings.HasPrefix(c.Key, back) {
 		b.Title, b.Summary = c.Title, "Den stays on the version before, and does not try this one again. "+

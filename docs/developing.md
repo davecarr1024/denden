@@ -53,7 +53,8 @@ reviewer runs or its plan is at its limit, makes the change wait. `-no-review` d
 writer cannot widen what it may change.
 
 **Writing.** A worker with `DENDEN_WRITE=claude` offers `WriteChange`, `FixChange`, and a
-[second opinion](design.md#reviews), one task at a time. To write, it opens a workspace of its
+[second opinion](design.md#reviews), one task at a time. Den runs
+[two of them](design.md#den-and-backup). To write, it opens a workspace of its
 own and has Claude Code [change the files](design.md#first-model-provider), from the base or from the head
 that failed. The patch is the whole difference from the base, judged by the write rules
 of `internal/workspace`. Before that, each `.go` file outside `gen/` that the model changed

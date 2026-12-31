@@ -475,7 +475,8 @@ offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan
   other worker because histories are posted on GitHub. Either plan can go
   first when alone.
   Only the polling worker can take a lease. Different tasks can run in
-  parallel, and each signed-in worker still has one slot.
+  parallel, and each signed-in worker still has one slot. A plan can have
+  [several workers](#den-and-backup). It is busy, above, only once none of them advertises.
 - A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
   verified refusal. A bare 429 or text about a limit alone does not, but it
   too holds only that plan, for that task. So do a plan ceiling, a login that
@@ -710,7 +711,7 @@ Every minute each server looks at the tasks for states that are wrong. Its
 of a case only if its owner can act on it or is losing something: a request from Den's box
 that ended with nothing or is held by its cap, work held by the month's budget, work that no
 worker takes, a sign-in that no longer works, a
-plan that will not last until its weekly reset, and a copy of Knowledge that is too old or that only a
+plan that will not last until its weekly reset, a disk that gets full, and a copy of Knowledge that is too old or that only a
 person can get going again. What was asked on GitHub is answered there. The rules are plain programs, so they use no model and work when both plans
 are used up. They read the 2000 tasks that changed last, all that are ready, and the plans'
 readings.
@@ -723,6 +724,7 @@ readings.
 | The last release did not reach a worker | More than 30 minutes after the server started, a worker of another commit took a task, and none of its kind with the server's commit did later | Implementation |
 | A plan will not last until its reset | By a plan's reading of the last hour, a window that has not reset is expected, at its pace so far, to run out more than 10 percent of the allowance before it does. Using a plan up just as it resets is the aim. It holds while Den is stopped, and is about no task | Plan, window, and reset time |
 | The [copy of Knowledge](#den-and-backup) does not leave the machine | The last sending failed, or none has arrived for 50 hours, also because nothing tried. Without a repository, none is expected | Reason |
+| The disk of Den's machine gets full | Less than 20 percent of the disk that holds the server's root directory has been left to programs at every look for 30 minutes, counted as for work that does not move, or less than 10 percent is left now. It lasts until 20 percent or more is left. An upgrade takes up to a quarter of the disk for some minutes, which does not count. A size that cannot be read is logged, makes no case, and ends none. It holds while Den is stopped, and is about no task | The disk |
 
 If the same trouble comes up twice in a program of the server's own commit, and no older attempt among
 those tasks had it, the case says that it is new since the last release. One failure alone says too
@@ -739,7 +741,7 @@ alerts.
 Each case that the phone would be told of gets a card: a [decision](#decisions) like any other,
 with what happened, what Denden suggests, and *Try again*, *Let Denden fix it*, and *Not a
 problem* as far as each applies. What only a person can do on the server, as for a used-up
-budget or a sign-in, gets no button that starts work. The card of a plan that will not last
+budget, a sign-in, or a full disk, gets no button that starts work. The card of a plan that will not last
 says how much is used, when it resets, and what happens to work, and has one button, *Keep
 going*. A case that is only listed gets a card
 when a person asks on the Trouble page. The card's text is made by rules, without a model, since
@@ -1003,6 +1005,16 @@ the [reviewer](#reviews). A backup holds neither. An upgrade first lets these
 workers finish what they were paid for while Den goes on, for up to 36 minutes. Each upgrade and restore builds
 that worker's image and starts it again, if the version has one. Whoever may use Docker on
 the machine can read the token there. `den.sh budget` keeps the monthly budget in the same way.
+
+**Den has two writers,** so that one request need not wait for another's patch. Each is a
+container of the same service, with its own home, workspaces and memory limit of 768 MiB,
+and each takes one task at a time. They share the login, and so the plan, which two use up
+faster. `den.sh writers 3` keeps another number, from 1 to 3, and mind that the limits add
+up. A writer that is taken away, or stopped by an upgrade, first finishes its patch. Nothing
+adds writers as work waits, and there is only ever one reviewer, because one Codex login
+serves one worker. Two writers can change the same lines, as any two requests can. The one
+that lands second is then [brought up to `main`](developing.md) or, if that does not fit,
+left for a person.
 
 `den.sh` makes [the workers' secret](#the-workers-secrets) by itself and keeps it in Den's data
 directory too. It is in no backup. If the file is removed, the next `den.sh up` makes another

@@ -16,6 +16,9 @@ import (
 // longWait is the most that a step may wait without its line saying so.
 const longWait = time.Minute
 
+// implementationWords names the implementations that a person knows by name.
+var implementationWords = map[string]string{"github": "GitHub", "knowledge": "Knowledge"}
+
 // wentStep is the line of one step in "How it went".
 type wentStep struct {
 	Task, Words, By string
@@ -61,6 +64,11 @@ func howItWent(r request, transitions []*taskv1.Transition) *went {
 		}
 		seen[p.Task] = true
 		line := wentStep{Task: p.Task, Words: n.Name, By: p.By}
+		// A person is named. A worker's ID tells nobody anything, so a program
+		// is named by what it is, if there are words for that.
+		if !n.Human && len(n.Attempts) > 0 {
+			line.By = implementationWords[n.Attempts[len(n.Attempts)-1].Implementation]
+		}
 		var took time.Duration
 		var models []string
 		var handedOn, worked, looked, timed bool

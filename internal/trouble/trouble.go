@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -52,6 +53,8 @@ type Service struct {
 	WentBack string
 	// StopPage is the https address of the page that stops Den, or "" if Den has none.
 	StopPage string
+	// Root is a path on the disk whose room is looked at.
+	Root string
 	// Settle is how long the service runs before it asks or cancels a card by itself.
 	Settle  time.Duration
 	started time.Time
@@ -63,7 +66,7 @@ type Service struct {
 // New returns a service that looks at the tasks.
 func New(pool *pgxpool.Pool, tasks taskv1connect.TaskServiceClient, stopped func(context.Context) (bool, error), log *slog.Logger) *Service {
 	return &Service{pool: pool, tasks: tasks, stopped: stopped, log: log, ended: map[string]time.Time{},
-		Settle: settle, started: time.Now()}
+		Root: "/", Settle: settle, started: time.Now()}
 }
 
 // Watch looks again and again until ctx ends. A failure stops nothing else.
@@ -122,6 +125,7 @@ func (s *Service) Look(ctx context.Context) error {
 		s.log.WarnContext(ctx, "trouble: how the last copy of Knowledge was sent could not be read")
 	}
 	ended, unread := s.endings(ctx, EndedWithout(tasks))
+	disk, sized := s.room(ctx)
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// A plan runs out by its readings, also while Denden is stopped.
 		running, err := shortfalls(ctx, tx, now)
@@ -138,11 +142,11 @@ func (s *Service) Look(ctx context.Context) error {
 			found = append(found, Case{Key: back + commit, Phone: true,
 				Title: "The release of " + commit + " was not kept: " + why})
 		}
-		found = append(found, copied...)
+		found = append(append(found, copied...), disk...)
 		for _, r := range running {
 			found = append(found, r.Case)
 		}
-		return keep(ctx, tx, found, unread, now)
+		return keep(ctx, tx, found, unread, sized, now)
 	})
 	if err == nil && s.Ask != nil {
 		s.cards(ctx)
@@ -180,8 +184,9 @@ func (s *Service) endings(ctx context.Context, roots []string) (map[string]time.
 	return found, unread
 }
 
-// keep records what a look at a time found.
-func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, now time.Time) error {
+// keep records what a look at a time found. Sized says that it read the size of
+// the disk.
+func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, sized bool, now time.Time) error {
 	var looked bool
 	if err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT FROM trouble_looks)").Scan(&looked); err != nil {
 		return fmt.Errorf("read whether there was a look: %w", err)
@@ -201,18 +206,44 @@ func keep(ctx context.Context, tx pgx.Tx, cases []Case, unread []string, now tim
 			return fmt.Errorf("keep an unread case: %w", err)
 		}
 	}
+	if !sized {
+		// Nor is a disk whose size cannot be read one that has room again.
+		if _, err := tx.Exec(ctx, `UPDATE troubles SET seen_at = $2 WHERE key = $1
+			AND seen_at = (SELECT at FROM trouble_looks) AND seen_at <= $2`, diskKey, now); err != nil {
+			return fmt.Errorf("keep the case of the disk: %w", err)
+		}
+	} else if !slices.ContainsFunc(cases, func(c Case) bool { return c.Key == diskKey }) {
+		// There is room, so the next time that there is none is counted anew.
+		if _, err := tx.Exec(ctx, "DELETE FROM trouble_waits WHERE task = $1", diskKey); err != nil {
+			return fmt.Errorf("forget the wait of the disk: %w", err)
+		}
+	}
 	for _, c := range cases {
 		if c.Waits {
+			waiting, long := c.Task, unmoved
+			if c.Key == diskKey {
+				waiting, long = diskKey, diskLasting
+			}
 			var since time.Time
 			if err := tx.QueryRow(ctx, `
 				INSERT INTO trouble_waits AS w (task, since, seen_at) VALUES ($1, $2, $2)
 				ON CONFLICT (task) DO UPDATE SET seen_at = greatest(w.seen_at, excluded.seen_at),
 					since = CASE WHEN excluded.seen_at - w.seen_at > make_interval(secs => $3) THEN excluded.since ELSE w.since END
-				RETURNING since`, c.Task, now, gap.Seconds()).Scan(&since); err != nil {
+				RETURNING since`, waiting, now, gap.Seconds()).Scan(&since); err != nil {
 				return fmt.Errorf("keep a wait: %w", err)
 			}
-			if now.Sub(since) < unmoved {
-				continue
+			if now.Sub(since) < long {
+				// A disk that the last look saw as a case stays one until there is room.
+				var there bool
+				if c.Key == diskKey {
+					if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT FROM troubles WHERE key = $1
+						AND seen_at = (SELECT at FROM trouble_looks))`, diskKey).Scan(&there); err != nil {
+						return fmt.Errorf("read the case of the disk: %w", err)
+					}
+				}
+				if !there {
+					continue
+				}
 			}
 		}
 		if _, err := tx.Exec(ctx, `

@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 )
@@ -52,6 +53,10 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 	failure := func(reason taskv1.Reason) *taskv1.Outcome {
 		return &taskv1.Outcome{Kind: &taskv1.Outcome_Failure{Failure: &taskv1.Failure{Reason: reason}}}
 	}
+	// A program that the page has words for is named so, and no worker by its ID.
+	const worker = "48248b61f2d7"
+	checked := tried(taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, worker, -44, -44)
+	checked.Implementation = "github"
 	quick := tried(ok, "", -5, -5)
 	quick.EndedAt = timestamppb.New(noon.Add(-5*time.Minute + 10*time.Millisecond))
 	tasks := []*taskv1.Task{
@@ -61,7 +66,7 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 			tried(taskv1.AttemptState_ATTEMPT_STATE_FAILED, "a", -58, -57, "sol"), tried(ok, "b", -50, -45, "sol"),
 		}},
 		{Id: "job/check", Contract: "x.CheckChange", State: taskv1.State_STATE_READY,
-			Attempts: []*taskv1.Attempt{tried(taskv1.AttemptState_ATTEMPT_STATE_POSTPONED, "bot", -44, -44)}},
+			Attempts: []*taskv1.Attempt{checked}},
 		question("job/ask", "dave", "yes", "Yes, go", -44, -40),
 		question("job/hidden", "…", "…", "…", -30, -30),
 		{Id: "job/running", Contract: "x.Judge", State: taskv1.State_STATE_RUNNING, Attempts: []*taskv1.Attempt{running}},
@@ -79,11 +84,11 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 	}
 	for _, want := range []string{
 		">Write</a> · by sol · 2 tries · took 6m0s · waited 8m0s for a worker</li>",
-		">Check change</a> · by bot · waited 44m0s for a time or something outside</li>",
+		">Check change</a> · by GitHub · waited 44m0s for a time or something outside</li>",
 		">Ask</a> · by dave · waited 4m0s for a person · answered: Yes, go</li>",
 		">Choose</a> · by … · answered: …</li>",
-		">Judge</a> · by w · running for 2m0s</li>",
-		">Review</a> · by w · took 1m0s · <b>cancelled</b></li>",
+		">Judge</a> · running for 2m0s</li>",
+		">Review</a> · took 1m0s · <b>cancelled</b></li>",
 		">Fix</a> · <b>failed: attempts exhausted</b></li>",
 		">Look</a> · took under 1s</li>",
 		"1 step that only plans or hands on is left out.",
@@ -91,6 +96,9 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 		if !strings.Contains(section, want) {
 			t.Errorf("how it went does not say %q:\n%s", want, section)
 		}
+	}
+	if strings.Contains(section, worker) {
+		t.Errorf("how it went names a worker by its ID:\n%s", section)
 	}
 	if got := strings.Count(section, "<li>"); got != 8 {
 		t.Errorf("%d lines, want 8:\n%s", got, section)
@@ -103,5 +111,39 @@ func TestHowItWentHasALineForEachStepThatDidSomething(t *testing.T) {
 	body := answer.Body.String()
 	if strings.Contains(body, `id="went"`) || strings.Contains(body, "<details><summary>What happened") || !strings.Contains(body, "<h2>What happened</h2>") {
 		t.Errorf("the page of a step has changed:\n%s", body)
+	}
+}
+
+func TestTheResultAndInputOfATaskAreFolded(t *testing.T) {
+	t.Parallel()
+	const address = "https://github.com/o/r/pull/7"
+	link := `<a href="` + address + `">Pull request #7</a></p><details><summary>The raw result, `
+	pull := &changev1.PullRequest{Number: 7, Url: address}
+	for name, test := range map[string]struct {
+		result proto.Message
+		linked bool
+	}{
+		"a pull request":            {pull, true},
+		"a change that opened one":  {&changev1.Developed{End: &changev1.Developed_PullRequest{PullRequest: pull}}, true},
+		"an address kept back":      {&changev1.PullRequest{Number: 7, Url: "…"}, false},
+		"a change that opened none": {&changev1.Developed{}, false},
+	} {
+		value, err := anypb.New(test.result)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, _ := open(changing{tree: []*taskv1.Task{{
+			Id: "job", State: taskv1.State_STATE_SUCCEEDED, Input: value,
+			Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: value}},
+		}}}, "/task?id=job")
+		body := answer.Body.String()
+		for _, want := range []string{"<details><summary>The raw result, ", "<details><summary>The raw input, ", " characters</summary><pre>"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s: the page does not say %q:\n%s", name, want, body)
+			}
+		}
+		if strings.Contains(body, link) != test.linked || strings.Contains(body, ">Pull request #7</a>") != test.linked {
+			t.Errorf("%s: want a link above the fold: %t\n%s", name, test.linked, body)
+		}
 	}
 }
