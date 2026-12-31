@@ -313,6 +313,11 @@ and the page *Changes* both say of a success is in the same words. While it goes
 sentence names what runs now, or says that nothing does. Where the records do not say what
 came of it, the sentence says that this is not known.
 
+Of a change that stopped without passing its check, the page then names at most five failed
+tests and places in files from the log of that check, and how many more, or says that the log
+names none, and links to the run if it is one of this project's at GitHub. *Changes* says only
+how many failed tests the log names, and whoever may not see texts is told neither.
+
 Below it there is one line for each step that did something, oldest first, and each leads to
 its task:
 

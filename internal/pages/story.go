@@ -36,6 +36,8 @@ type wentStep struct {
 type went struct {
 	// Result says what came of the request, or what runs now.
 	Result string
+	// Repair is what is left to repair, only on the page of a request.
+	Repair *leftToRepair
 	Steps  []wentStep
 
 	// LeftOut counts the steps that only plan or hand on.
