@@ -11,6 +11,8 @@ import (
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/build"
+	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/pages"
 )
 
@@ -20,6 +22,7 @@ func ran(number int32, worker string, state taskv1.AttemptState, started, ended 
 	a := &taskv1.Attempt{
 		Number: number, Worker: worker, State: state,
 		StartedAt: timestamppb.New(noon.Add(-started)), Deadline: timestamppb.New(noon.Add(time.Minute)),
+		Build: "0123456789ab",
 	}
 	if state != taskv1.AttemptState_ATTEMPT_STATE_ACTIVE {
 		a.EndedAt = timestamppb.New(noon.Add(-ended))
@@ -173,7 +176,26 @@ func TestExecutionSaysThatItDoesNotReachBackADay(t *testing.T) {
 
 func TestExecutionKeepsFromAReaderWhoDidWhat(t *testing.T) {
 	t.Parallel()
-	tasks := long{tasks: busyDay(t)}
+	body := readerSees(t, busyDay(t))
+	for _, want := range []string{
+		`data-fold="now bell Planning the change"`, `data-fold="now ring Planning the change"`,
+		"Who made each attempt is not shown to you, so workers are not counted.", "11 attempts ended.",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("a reader is not shown %s:\n%s", want, body)
+		}
+	}
+	for _, unwanted := range []string{"ann:", ">ann<", ">cid<", "“Bell”", "disk", "other workers", "all failed"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("a reader is shown %s:\n%s", unwanted, body)
+		}
+	}
+}
+
+// readerSees is the page Execution as somebody gets it who may only read.
+func readerSees(t *testing.T, stored []*taskv1.Task) string {
+	t.Helper()
+	tasks := long{tasks: stored}
 	api := around(tasks)
 	api.Tasks = authority.ReadTasks{TaskServiceClient: tasks}
 	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
@@ -184,17 +206,128 @@ func TestExecutionKeepsFromAReaderWhoDidWhat(t *testing.T) {
 	if answer.Code != http.StatusOK {
 		t.Fatalf("status = %d:\n%s", answer.Code, body)
 	}
+	return body
+}
+
+// runningStep is a step that a worker has run for so long.
+func runningStep(id, contract, worker string, started time.Duration) *taskv1.Task {
+	return &taskv1.Task{
+		Id: id, Contract: contract, State: taskv1.State_STATE_RUNNING,
+		Attempts: []*taskv1.Attempt{ran(1, worker, taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, started, 0)},
+	}
+}
+
+// nested is a request whose steps that decide what comes next run inside one
+// another.
+func nested(t *testing.T) []*taskv1.Task {
+	t.Helper()
+	next := develop.NextStep.Name
+	round := func(id string) *taskv1.Task {
+		return &taskv1.Task{Id: id, Contract: develop.DevelopChange.Name, State: taskv1.State_STATE_BLOCKED}
+	}
+	return []*taskv1.Task{ // An owner comes before its steps.
+		attempted(t, "job", "Job", taskv1.State_STATE_BLOCKED),
+		runningStep("job/next", next, "cat", 30*time.Minute),
+		round("job/next/round"),
+		runningStep("job/next/round/next", next, "ben", 20*time.Minute),
+		round("job/next/round/next/round"),
+		runningStep("job/next/round/next/round/next", next, "ann", 10*time.Minute),
+	}
+}
+
+func TestExecutionJoinsStepsOfOneRequestWithTheSameWords(t *testing.T) {
+	t.Parallel()
+	answer, _ := open(long{tasks: nested(t)}, "/execution")
+	body := flat(answer.Body.String())
+	rest := body
+	// The joined line, and then its steps, the longest running first.
 	for _, want := range []string{
-		`data-fold="now bell 1"`, `data-fold="now ring 1"`,
-		"Who made each attempt is not shown to you, so workers are not counted.", "11 attempts ended.",
+		`data-fold="now job Deciding what comes next"`,
+		`<summary>Deciding what comes next for “Job”: 3 such steps, the longest 30m0s so far</summary>`,
+		`<p>cat, 30m0s so far, depth 1</p>`, `href="/world?id=job%2fnext"`,
+		`<p>ben, 20m0s so far, repair round 1, depth 3</p>`,
+		`<p>ann, 10m0s so far, repair round 2, depth 5</p>`,
 	} {
-		if !strings.Contains(body, want) {
-			t.Errorf("a reader is not shown %s:\n%s", want, body)
+		_, after, found := strings.Cut(rest, want)
+		if !found {
+			t.Fatalf("the page does not show %s in its place:\n%s", want, body)
+		}
+		rest = after
+	}
+	if got := strings.Count(body, `<details data-fold="now `); got != 1 {
+		t.Errorf("%d lines, want 1:\n%s", got, body)
+	}
+}
+
+func TestExecutionKeepsApartOtherWordsAndOtherRequests(t *testing.T) {
+	t.Parallel()
+	next, write := develop.NextStep.Name, develop.WriteChange.Name
+	for name, tasks := range map[string][]*taskv1.Task{
+		"other words": {
+			attempted(t, "job", "Job", taskv1.State_STATE_BLOCKED),
+			runningStep("job/next", next, "ann", time.Minute),
+			runningStep("job/write", write, "ben", time.Minute),
+		},
+		"other requests": {
+			attempted(t, "job", "Job", taskv1.State_STATE_BLOCKED),
+			runningStep("job/next", next, "ann", time.Minute),
+			attempted(t, "twin", "Job", taskv1.State_STATE_BLOCKED),
+			runningStep("twin/next", next, "ben", time.Minute),
+		},
+	} {
+		answer, _ := open(long{tasks: tasks}, "/execution")
+		body := flat(answer.Body.String())
+		if strings.Count(body, `<details data-fold="now `) != 2 || strings.Contains(body, "such steps") ||
+			!strings.Contains(body, "<summary>ann: ") || !strings.Contains(body, "<summary>ben: ") {
+			t.Errorf("%s: want a line for each step:\n%s", name, body)
 		}
 	}
-	for _, unwanted := range []string{"ann:", ">ann<", ">cid<", "“Bell”", "disk", "other workers", "all failed"} {
+}
+
+func TestExecutionJoinsStepsForAReaderWithoutTellingWorkersApart(t *testing.T) {
+	t.Parallel()
+	body := readerSees(t, nested(t))
+	if !strings.Contains(body, "3 such steps, the longest 30m0s so far") {
+		t.Errorf("a reader is not shown the joined line:\n%s", body)
+	}
+	for _, unwanted := range []string{"<p>ann,", "<p>ben,", "<p>cat,"} {
 		if strings.Contains(body, unwanted) {
 			t.Errorf("a reader is shown %s:\n%s", unwanted, body)
+		}
+	}
+}
+
+func TestExecutionCountsOnlyWorkersOfTheLatestVersion(t *testing.T) {
+	t.Parallel()
+	done := func(id, worker, commit string, ago time.Duration) *taskv1.Task {
+		a := ran(1, worker, taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, ago+time.Minute, ago)
+		a.Build = commit
+		return attempted(t, id, id, taskv1.State_STATE_SUCCEEDED, a)
+	}
+	for name, test := range map[string]struct {
+		tasks []*taskv1.Task
+		want  string
+	}{
+		"two versions": {[]*taskv1.Task{
+			// A person records no commit, and so names no version.
+			done("asked", "owner", "", time.Minute),
+			done("one", "ann", "new", 2*time.Minute),
+			done("two", "ben", "new", 3*time.Minute),
+			done("three", "cat", "old", 4*time.Minute),
+		}, "2 workers were seen in this reading"},
+		"no recorded commit": {[]*taskv1.Task{
+			done("one", "ann", "", time.Minute),
+			done("two", "cat", build.Unknown, 2*time.Minute),
+		}, ""},
+	} {
+		answer, _ := open(long{tasks: test.tasks}, "/execution")
+		body := flat(answer.Body.String())
+		if test.want == "" && strings.Contains(body, "seen in this reading") || !strings.Contains(body, test.want) {
+			t.Errorf("%s: want %q as the number of workers:\n%s", name, test.want, body)
+		}
+		// The tables keep all workers.
+		if !strings.Contains(body, `<tr data-worker="cat">`) {
+			t.Errorf("%s: the table of workers leaves one out:\n%s", name, body)
 		}
 	}
 }
