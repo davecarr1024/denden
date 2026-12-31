@@ -71,7 +71,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to [a private repository](hosting.md#keep-knowledge-off-the-machine), set up on December 31. Restoring from that repository itself is not tried yet | A version of a contract that [only adds something](design.md#versions-that-only-add) no longer needs an empty Den (#386). The first, with #414, went out on 31 December while five requests went on, and all ended well. The old version still finished its own tasks then, so a new one that finishes an older task has not been seen yet | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
-| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), three changes a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
+| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), three changes a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). The second, the box that says from which page a request was sent (#458), met a fault in the scheduler that was on `main` already, so a session repaired that (#457) and landed both. It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, a drill without Knowledge, and a test that the core uses no application (#447) | Two [rules on trial](design.md#rules-on-trial) in reviews: what passes by itself does not end work, and nothing says more than is known. After about ten changes I decide whether each one blocks. #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
@@ -91,7 +91,7 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
    and need a reading from outside until 5 January. The other two, #346 and #347, had also stopped at one test each,
    which a session repaired. On 31 December, with Codex at its stop, #399, #405 and the
-   commit `dc1a87d` landed by themselves after a review by Claude. Later came #426, with my signed yes, #440 and #445. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to the afternoon of 31 December,
+   commit `dc1a87d` landed by themselves after a review by Claude. Later came #426, with my signed yes, #440, #445 and, by 19:30 UTC, #456 and `ed51986`. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to the afternoon of 31 December,
    7 touched only files that a rule may land, and were short enough. 22 touched the scripts and styles of the pages, 14 the design, and
    20 were longer than the 400 lines that a rule may land. A script acts with my
    rights in my browser, so it waits for the trial of a model's judgment and not for a looser rule. Until then
@@ -102,7 +102,7 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    request is weighed by the readings of Codex that it needs. First comes what makes a review cost less: Claude
    does the search for simplifications, and questions begin alike for the cache. For Claude the opposite helped more:
    its program wrote every review to a cache that nobody read, at twice the price, which made some fail at their limit.
-   Since #439 it writes none for a question, which should halve the price. That is calculated and not measured yet. Then the view that is under way,
+   Since #439 it writes none for a question. The first reviews after it show that reading costs exactly half as before. Then the view that is under way,
    what is happening now, and the map that fills the window, which are on `main`. A finding that should be fixed also gets a round after the second review (#445). A change whose check
    fails only because `main` has moved is now brought up instead of given up. Denden wrote that and landed it itself (#251). Since #335 it repairs such a change first, because
    12 of 13 that were only brought up on 30 December failed again. Then the [trial](#the-trial-of-a-models-judgment)
@@ -263,6 +263,8 @@ if it changes neither `scripts/` nor a guarded folder:
   plan of the evening before. A test now stops that in GitHub's check, and there is room again. An item for each document
   belongs to row 7.
 - `den.sh heartbeat` accepts an address with a bad port.
+- Giving up a task that the month's budget held adds up the month once for each such task, under the lock of
+  paid claims (#455). It matters only under a budget for a paid API, and there is none.
 - The second question of a writer: the version of the contract of the task that it finds again is not
   checked, and the room for that question is an estimate. A guide is kept read-only when a writer asks
   for it, and not when a task names it, and the prompt does not say that guides cannot be asked for.
