@@ -317,9 +317,8 @@ ten good ones, the plans may set the pace instead. What follows, in this order:
 4. **Findings** of reviews, upkeep, alerts and measurements go to the same desk.
 
 Known limits of the first slice: only the number for a day holds it back when several changes in a
-row fail, a change of its own that waits for my answer keeps its next one from
-starting, and it starts work only while Den runs exactly what is on `main`. That has to change once
-a release no longer happens for [every change](roadmap.md#den-stays-reachable).
+row fail, and a change of its own that waits for my answer keeps its next one from
+starting. A repair that it chose less than a day ago starts even if somebody has repaired the fault since.
 
 ## Notes For The Next Retrospective
 
