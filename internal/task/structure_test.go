@@ -3,6 +3,7 @@ package task_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -919,4 +920,50 @@ func TestAQuestionThatIsNotAskedYetCannotBeAnswered(t *testing.T) {
 	job.Submit("draft", tt.Draft("plain").Fill("sources", "look"))
 	s.Rewrite("job/draft", func(t *taskv1.Task) { t.Human = true })
 	s.Refused(task.Conflict, "cannot be answered now").Answer("job/draft", "dave", tt.Note("early"))
+}
+
+// An upgrade that only adds optional things carries unfinished tasks over: the
+// new program hands them out, takes their answers, and lets their parents ask
+// for them again.
+func TestATaskOfAVersionThatIsStillTakenGoesOn(t *testing.T) {
+	t.Parallel()
+	takeVersion0(t, writing+"Look")
+	takeVersion0(t, writing+"Review")
+	s := tt.New(t)
+	job := startJob(s)
+	job.Submit("look", tt.Look("rail"))
+	job.Submit("person", tt.Review("ok?"))
+	old := func(t *taskv1.Task) { t.ContractVersion = 0 }
+	s.Rewrite("job/look", old)
+	s.Rewrite("job/person", old)
+
+	job.Submit("look", tt.Look("rail"))
+	job.Refused(task.Conflict, "asks for something else").Submit("look", tt.Look("road"))
+	s.Do(task.Claim{Task: "job/look", Worker: "w", Offer: &taskv1.Offer{
+		Contract: writing + "Look", ContractVersion: 1, Implementation: "test", ImplementationVersion: "1",
+	}})
+	s.ExpectState(tt.Running, "job/look")
+	s.Answer("job/person", "dave", tt.Yes)
+	s.ExpectState(tt.Succeeded, "job/person")
+}
+
+// takeVersion0 makes the program take a version 0 of a contract, as if it had
+// since gained one optional thing.
+func takeVersion0(t *testing.T, name string) {
+	t.Helper()
+	d, err := contract.Find(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, err := contract.Shape(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range parts {
+		contract.AddShape(name, 0, slices.Delete(slices.Clone(parts), i, i+1))
+		if d.Takes(0) {
+			return
+		}
+	}
+	t.Fatalf("%s has nothing that may be added", name)
 }

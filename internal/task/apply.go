@@ -389,8 +389,10 @@ func madeBy(task *taskv1.Task) string {
 	return ""
 }
 
+// sameRequest compares what is stored, a, with what is asked now, b. What was asked
+// before an upgrade is asked again after it under a newer version.
 func sameRequest(a, b *taskv1.Task) bool {
-	return a.Contract == b.Contract && a.ContractVersion == b.ContractVersion &&
+	return a.Contract == b.Contract && (a.ContractVersion == b.ContractVersion || contract.Takes(a.Contract, a.ContractVersion)) &&
 		proto.Equal(a.Input, b.Input) && a.CapMicrodollars == b.CapMicrodollars && slices.Equal(a.Unlike, b.Unlike) &&
 		slices.EqualFunc(a.Bindings, b.Bindings, func(x, y *taskv1.Binding) bool { return proto.Equal(x, y) })
 }
@@ -457,7 +459,7 @@ func (t *Tree) claimable(task *taskv1.Task, offer *taskv1.Offer, now time.Time, 
 		return refuse(Invalid, "an offer needs the name and version of an implementation")
 	case task.State != taskv1.State_STATE_READY || task.Human:
 		return refuse(Conflict, "%s is not waiting for a worker", task.Id)
-	case task.Contract != offer.Contract || task.ContractVersion != offer.ContractVersion:
+	case task.Contract != offer.Contract || task.ContractVersion != offer.ContractVersion && !currentFor(task, offer.ContractVersion):
 		return refuse(Conflict, "%s needs %s version %d", task.Id, task.Contract, task.ContractVersion)
 	case waiting && (!routed || offer.Quota == "" || !PlanWindow(task) || now.Before(task.Attempts[len(task.Attempts)-1].PauseUntil.AsTime())):
 		return refuse(Conflict, "%s is waiting for %s", task.Id, task.WaitingFor)
@@ -878,12 +880,19 @@ func boundedNames(names []string) []string {
 	return kept
 }
 
+// currentFor reports whether a worker with this version of the task's contract
+// has the current one, which takes the task's older one.
+func currentFor(task *taskv1.Task, version int32) bool {
+	d, err := contractOf(task)
+	return err == nil && d.Version == version
+}
+
 // contractOf returns the contract a stored task was submitted under. This
 // program may be older or newer than the one that stored the task, so the
 // contract may be missing or have moved on to another version.
 func contractOf(task *taskv1.Task) (contract.Definition, error) {
 	d, err := contract.Find(task.Contract)
-	if err == nil && d.Version != task.ContractVersion {
+	if err == nil && !d.Takes(task.ContractVersion) {
 		err = fmt.Errorf("%s needs version %d of %s, but this program has version %d",
 			task.Id, task.ContractVersion, task.Contract, d.Version)
 	}

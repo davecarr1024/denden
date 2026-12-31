@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/davecarr1024/denden/internal/contract"
+
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -906,6 +908,29 @@ func TestPreflightNamesUnfinishedTasksThatThisProgramCannotFinish(t *testing.T) 
 	if want := "finish or cancel these first: old needs version 7 of " + look; err == nil || err.Error() != want {
 		t.Errorf("preflight = %v, want %q", err, want)
 	}
+}
+
+func TestAWorkerGetsATaskOfAVersionThatIsStillTaken(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	parts, err := contract.Shape(study)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := contract.Find(study)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As if the contract had since gained one optional thing.
+	for i := 0; i < len(parts) && !d.Takes(0); i++ {
+		contract.AddShape(study, 0, slices.Delete(slices.Clone(parts), i, i+1))
+	}
+	left.submit("old", tt.Study("rail"))
+	rewrite(t, left.pool, "old", func(t *taskv1.Task) { t.ContractVersion = 0 })
+	if err := scheduler.Preflight(t.Context(), left.pool); err != nil {
+		t.Errorf("preflight = %v", err)
+	}
+	left.claim("old", offer(study))
 }
 
 func TestPreflightChecksFinishedChildrenOnlyWhileTheirParentCanReplay(t *testing.T) {

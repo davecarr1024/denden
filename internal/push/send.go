@@ -126,10 +126,10 @@ func answerable(t *taskv1.Task) bool {
 func briefOf(t *taskv1.Task) *decisionv1.Brief {
 	asked, ofOwner := &decisionv1.DecideRequest{}, &decisionv1.ApproveRequest{}
 	switch {
-	case t.Contract == decision.Decide.Name && t.ContractVersion == decision.Decide.Version &&
+	case t.Contract == decision.Decide.Name && decision.Decide.Takes(t.ContractVersion) &&
 		t.CompleteInput.UnmarshalTo(asked) == nil:
 		return asked.Brief
-	case t.Contract == decision.Approve.Name && t.ContractVersion == decision.Approve.Version &&
+	case t.Contract == decision.Approve.Name && decision.Approve.Takes(t.ContractVersion) &&
 		t.CompleteInput.UnmarshalTo(ofOwner) == nil:
 		return ofOwner.Brief
 	}
