@@ -25,8 +25,9 @@ described below. Its value says why, unless a
 head passed the check: the latest one that did is opened, whatever became of the repairs
 after it, because the `NextStep` that saw it pass waits for them. If a repair failed
 outright, the value says why in `repair_failed`. Its `rounds` then go up to the first one
-after the opened head, although later ones may have been tried. There are three rounds
-unless I ask for up to six, which is what a tree has room for.
+after the opened head, although later ones may have been tried. There are five rounds
+unless I ask for another number, up to six, which is what a tree has room for. A request that
+began with three by default keeps three.
 
 **It keeps up with `main`.** If `main` has moved, `NextStep` has the patch brought up to it
 before a head is reviewed, and again before a head without a blocking finding is opened.
