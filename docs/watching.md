@@ -253,7 +253,9 @@ name a task, as in `/world?id=…`.
   - **The latest first.** The 15 requests that changed last show at once. The others are
     folded below them, under a line that says how many there are. A link to one of them, or a
     search in the page by a browser that can do it, opens the fold. What a reader opened stays
-    open when the page is read again.
+    open when the page is read again, and the keyboard stays on the link or the line that opens
+    a fold. If the address names a request and newer ones push it below the 15, the fold opens,
+    once for that address.
   - **On a narrow screen,** below 50rem, each request is a block: what was asked for as its
     title, then its state and what came of it, then the other facts in small print, each after
     its name. An empty fact is left out, and nothing scrolls sideways. In a wider window the
@@ -598,7 +600,8 @@ failed requests are in the list of changes only.
 - **Coverage.** The day and the title are read only of the ten requests that ended last, with
   what the list reads for their time and cost. Others stand under *Without a day*. Only
   requests among the 200 that changed last are read, and work that a session did outside
-  Den's records is missing. Landing on `main` is no verified deployment.
+  Den's records is missing. If there are more requests than those 200, a line below the part
+  says that older changes are not listed. Landing on `main` is no verified deployment.
 - **Weekly pace.** Below the days, the last eight weeks, Monday to Sunday in UTC, the newest
   first, count the same changes: landed by Denden, and left for a person to land. A change
   with no day of landing counts in the week its request ended, if that is among the ten that

@@ -169,6 +169,27 @@ func TestWhatImprovedReadsNoMoreThanTheListDoes(t *testing.T) {
 	}
 }
 
+func TestOlderChangesThanThoseReadAreSaidToBeMissing(t *testing.T) {
+	t.Parallel()
+	for size, older := range map[int]bool{200: false, 201: true} {
+		tasks := make([]*taskv1.Task, size)
+		for i := range tasks {
+			tasks[i] = askedOf(t, project.Repository, fmt.Sprintf("job%d", i), "c", int32(i+1))
+		}
+		answer, _ := open(long{tasks: tasks}, "/changes")
+		_, after, found := strings.Cut(answer.Body.String(), `<section id="improved">`)
+		part, _, ends := strings.Cut(after, "</section>")
+		if !found || !ends {
+			t.Fatalf("status = %d, want what improved:\n%s", answer.Code, answer.Body)
+		}
+		// The line stands below the fold, so it is seen while that is closed.
+		_, below, _ := strings.Cut(part, "</details>")
+		if strings.Contains(below, "Older changes are not listed.") != older {
+			t.Errorf("with %d requests, want older ones said to be missing: %t\n%s", size, older, below)
+		}
+	}
+}
+
 func TestNothingImprovedIsSaidSo(t *testing.T) {
 	t.Parallel()
 	s := underWay{tasks: []*taskv1.Task{askedOf(t, project.Repository, "open", "", 0)}}
