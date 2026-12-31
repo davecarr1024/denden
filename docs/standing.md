@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 31 December 2026, 03:55 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 31 December 2026, 09:55 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -58,8 +58,8 @@ The numbers are those of [the order](roadmap.md#the-order).
 | | On `main` | Under way | Next |
 | --- | --- | --- | --- |
 | 1. In review | The end of a used-up cap, pauses for one plan only, the second review that stands in, my signature and its trial | The [trial of a model's judgment](#the-trial-of-a-models-judgment) | After the trial, and my word on it, a model's yes lands pages and documents. That change is #228. It lacks the limit to the judge that passed, and both reviews. Then a live proof of the stand-in, with one ordinary change and one that must be refused. Then the [rules of a project as a program](v2.md#resolving-policy) |
-| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open | Five principles of operation, each with a number, on the page Changes. [Helpers for tests](decisions.md#what-i-see) with the real mouse and touch of a browser | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
-| 2. After them | | | Say *I do not know*. Send a conflict with `main` to the fixer |
+| 2. My five requests | The live world, which fits without a zoom, opens what it shows, and is zoomed and moved by touch; how Denden is doing; the box on every page; the title that stays; plain words in the world, with a line that says how things are; the world as first page; `/denden status` also lists what ended in the last day; a [record of who helped](watching.md#who-helped) with each change, and how close Denden is to being bootstrapped; the mouse in the world; `/denden status` says how much of the plans is used; a tap on a notification goes to a page that is open; the [five principles of operation](design-reviews.md#principles-of-operation) on the page Changes, of which one can be counted so far; things outside Denden, such as pull requests, as shapes in the world | [Helpers for tests](decisions.md#what-i-see) with the real mouse and touch of a browser | [In this order](#what-comes-first), with the texts under [requests that are ready](#requests-that-are-ready) |
+| 2. After them | | Denden asks one question about a request that it does not understand, instead of guessing a proposal: written, being read (#359). A failed check runs once more if the fixer finds nothing to repair: written and read, waits for my yes (#352) | A stronger model is asked before I am, and a question that I leave expires. Send a conflict with `main` to the fixer, once #352 is on `main`, because both change the same file |
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
@@ -79,7 +79,9 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    happening now (#309), and what comes next and why, read from this very list (#325). What the plans have
    left is in Den already.
 2. **Changes land without a session.** On the night to 30 December 2 of 16 did. Eight lacked a model's yes
-   that counts, and six touched guarded files. So first more of what reviews say should be fixed is
+   that counts, and six touched guarded files. On the night to 31 December none did:
+   Denden wrote eleven of the changes that landed, and all went through a session, because requests with `-no-review`
+   need a reading from outside until 5 January. So first more of what reviews say should be fixed is
    repaired before a judge reads it. Before it came the end of a paid task that
    its cap cannot pay for (#259), which has [gaps left](#requests-that-are-ready).
    Codex had 8 percent of its week left on 30 December, until 5 January, and reviews use most of it. So each
@@ -129,7 +131,6 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Which plan does what, and how much of it is used | A session | 5 January |
 | The numbers of reviews as settings of the project: two wanted, one needed, the second only from another provider. They are on `main` with #293, and a second Claude writer with #304 | A session | Both have done real work on Den |
 | Every change of the world's page | Sent by a session, one after the other | The map fills the window |
-| Five principles, each with a number, on the page Changes; the leftovers of #325 | A session, once #338 is on `main` | It has landed |
 | The first three of the ready requests: reviews that cost less, and the further round | A session | They have landed. The first changes what guards a review, so it waits for Codex's next week, from 6 January |
 
 ### Pull Requests And Branches That Are Not On Main
@@ -137,6 +138,10 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | Where | What it is |
 | --- | --- |
 | #228, draft | The switch that lets a judge's yes land pages and documents. Not before the trial has ended, I was told, and Den is without open work |
+| #312 | After an update Den loads its main pages and goes back by itself if one that worked fails. Waits for my yes |
+| #344, #350 | A writer is told at once that it may not touch a file. Wait for my yes |
+| #352, #359 | See row 2, After them. Both change contracts, so they land on a Den without open work |
+| #290 | Replaced by #309. Can be closed |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | #8 | Mockups of the world, for reference. Never lands |
@@ -241,30 +246,6 @@ No cap, limit or budget gets looser, no attempt is paid for that would not be to
 
 </details>
 
-<details><summary>Five principles, each with a number</summary>
-
-```text
-/denden change -cap 12 -no-review -may-change internal/pages/helped_test.go -may-change internal/pages/improved_test.go -may-change internal/pages/weekly_test.go -may-change internal/pages/changes_test.go -may-change internal/pages/changes_limit_test.go -may-change internal/pages/goals_test.go -may-change internal/pages/doing_test.go -may-change internal/pages/pages_test.go -may-change internal/pages/pages_integration_test.go -may-change internal/pages/browser_test.go -may-change internal/pages/away_test.go -may-change internal/pages/now_test.go -may-change internal/pages/now_integration_test.go -may-change internal/pages/next_test.go -may-change internal/pages/outside_test.go
-On the page Changes, under How are we doing?, show below what says how close Denden is to developing itself how it stands on five principles of operation. docs/design-reviews.md, "Principles Of Operation", names them.
-
-- Five lines in the order of that table, each with the principle, one measured number of the last 7 days, and what the number means. A line opens for how it is counted. A number is always counted from records. A model gives no number.
-  1. Observability: of the things that went wrong, how many Den noticed before a person or a session did.
-  2. Controllability: of the interventions, how many could be done in Den, and how many needed a terminal or a session.
-  3. Graceful degradation: for how much of the time during releases, full plans and outages the pages could be read and other work went on.
-  4. Scalability: how long work waited for a free worker, against how long it ran.
-  5. Replication: how long the last real drill of a restore took, and how much would have been lost.
-- Only the fourth can be counted today. Count it from the attempts and the history of the requests that this page reads already, with no further reading of tasks: for each attempt that drew on a plan and began in the last 7 days, the time since its task last became ready, and the time that it ran. The history also becomes ready again after a wait for a limit or for GitHub: a time that was postponed is not waiting for a worker. Show the median of each and how many attempts were counted. If not all requests of the 7 days were read, say that it is counted from a part. Below 5 attempts say "Too few to say".
-- Each of the other four says "Not measured yet" and nothing else that could look like a number. Do not count them in another way.
-- In the opened line, below how it is counted and clearly apart from it, stands a judgment by a model, marked as a judgment, with its date and who made it. The page asks no model for it. It reads the section "Judgment Of The Principles" of docs/design-reviews.md, a list whose entries begin with the principle in bold, above it one line in italics with the date. Read it with the code and the kept copy that the page already uses for docs/roadmap.md and docs/standing.md. If it is missing or in another form, say so in one line and keep the numbers. A test that runs in GitHub's check reads the real file and fails if one of the five is missing there.
-- Say above them that they are signs beside the main count, seven days and five releases without a development agent, and that none of them is a condition for it.
-
-Repair with it what was left over in #325, on the same page: the deadlines of its parts add up to 6 seconds, and an open page calls its facts old after 5, so all parts together take at most 4; TestTheRowsShareOneWaitForTheScheduler must not fail because a check is busy; and the bars of the graph say what they count in the words of the legend, not "without an agent".
-
-It is quiet, with no color of a warning, and works without JavaScript and on a narrow phone. No contract, no migration, no write, no call of a model, no new dependency. internal/testkit is closed to you, also for a new file. Prefer the smallest change. Test the count with a task that waited, one that was postponed and went on, one that still runs, an attempt before the 7 days, too few, and a part. Describe it in docs/watching.md under "How Are We Doing?". Do not change docs/decisions.md, docs/roadmap.md or docs/standing.md.
-```
-
-</details>
-
 The requests for the page of the world lie [in files of their own](requests/), because sessions send them
 and what Denden reads of the documents has a limit:
 
@@ -360,6 +341,10 @@ Since [the last one](retrospective-first-landings.md), in the order in which the
 - While my first signature waited, all other landings waited too. A signed change has to survive a
   `main` that moves.
 - Two requests for the same thing were sent by two sessions. Look at the open ones first.
+- A test that fails now and then stopped the first change that Denden chose. Another failed on one word, after all
+  three rounds were used, and nothing said how near it was. The end of a request should say what is left to do.
+- Requests that named their files, their tests and what must stay the same were mostly written in one round.
+  Those that named too few test files were refused, and a request should be checked for that before it is sent.
 - The session that reviews said yes to a new contract, and Codex twice found faults in it that would
   have been permanent. New contracts need the second reader too.
 - A request of a session failed because it did not name a file that it plainly needed.
