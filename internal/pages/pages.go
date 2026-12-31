@@ -546,7 +546,8 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 }
 
 // pullRequestOf is the pull request that a result names, or nil if it names none
-// with an address that may be a link. A reader, who sees no texts, gets none.
+// with an address that may be a link. A reader, who sees no texts, is shown the
+// address of a pull request on github.com too.
 func pullRequestOf(value *anypb.Any) *changev1.PullRequest {
 	var pull *changev1.PullRequest
 	message, _ := value.UnmarshalNew() // A result of an unknown type names none.

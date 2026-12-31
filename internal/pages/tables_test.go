@@ -221,34 +221,39 @@ func TestTheChangesShowWhatCameOfEachRequest(t *testing.T) {
 	if len(rows) != 14 || rows["other"] != "" {
 		t.Fatalf("%d rows, want the 14 requests for a change:\n%s", len(rows), body)
 	}
+	// A cell that holds something has its name, and an empty one has none.
 	cell := func(text string) string { return "<td>" + text + "</td>" }
+	named := func(name, text string) string { return `<td data-label="` + name + `">` + text + "</td>" }
+	came := func(text string) string { return `<td class="told" data-label="What came of it">` + text + "</td>" }
+	rounds := func(text string) string { return named("Rounds", text) }
+	found := func(text string) string { return named("Reviewers' findings", text) }
 	for id, wants := range map[string][]string{
 		"landed": {
 			`<a href="/task?id=landed">Land this</a>`, `<span class="sign succeeded">succeeded</span>`,
-			cell(`landed as 0123456789ab, pull request <a href="https://github.com/a/b/pull/7">#7</a>`),
-			cell("2"), cell("none"), `datetime="2026-12-27T12:00:00Z"`,
+			came(`landed as 0123456789ab, pull request <a href="https://github.com/a/b/pull/7">#7</a>`),
+			rounds("2"), found("none"), `datetime="2026-12-27T12:00:00Z"`,
 		},
 		"mended": {
-			cell(`landed as 0123456789ab, pull request <a href="https://github.com/a/b/pull/11">#11</a><br>a repair failed: no luck`),
-			cell("at least 2"),
+			came(`landed as 0123456789ab, pull request <a href="https://github.com/a/b/pull/11">#11</a><br>a repair failed: no luck`),
+			rounds("at least 2"),
 		},
-		"elsewhere": {cell("landed as 0123456789ab, pull request #12")},
-		"bare":      {cell("landed as 0123456789ab")},
+		"elsewhere": {came("landed as 0123456789ab, pull request #12")},
+		"bare":      {came("landed as 0123456789ab")},
 		"open": {
 			">" + strings.Repeat("é", 100) + "…</a>",
-			cell(`pull request <a href="https://github.com/a/b/pull/8">#8</a><br>a guarded file<br>main moved`), cell("3"),
-			cell("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; review skipped: no quota; review skipped: too large"),
+			came(`pull request <a href="https://github.com/a/b/pull/8">#8</a><br>a guarded file<br>main moved`), rounds("3"),
+			found("1 blocking, 1 should fix, 3 minor, 1 of an unknown rank; review skipped: no quota; review skipped: too large"),
 		},
 		"repair": {
-			cell(`pull request <a href="https://github.com/a/b/pull/10">#10</a><br>held<br>a repair failed: no &lt;fix&gt;[U&#43;001B]`),
-			cell("at least 2"),
+			came(`pull request <a href="https://github.com/a/b/pull/10">#10</a><br>held<br>a repair failed: no &lt;fix&gt;[U&#43;001B]`),
+			rounds("at least 2"),
 		},
-		"unseen":  {cell("review skipped: no &lt;review&gt;[U&#43;001B]")},
-		"limit":   {cell("stopped: the last round that was allowed still failed the check"), cell("4"), cell("not reviewed")},
-		"same":    {cell("stopped: the fix of a failed check changed nothing")},
-		"newer":   {cell("stopped: for a reason that this program does not know")},
-		"hostile": {"&lt;script&gt;[U&#43;001B][U&#43;202E]</a>", cell("pull request #9")},
-		"broke":   {`<span class="sign failed">failed</span>`, cell("no &lt;luck&gt;[U&#43;001B]")},
+		"unseen":  {found("review skipped: no &lt;review&gt;[U&#43;001B]")},
+		"limit":   {came("stopped: the last round that was allowed still failed the check"), rounds("4"), found("not reviewed")},
+		"same":    {came("stopped: the fix of a failed check changed nothing")},
+		"newer":   {came("stopped: for a reason that this program does not know")},
+		"hostile": {"&lt;script&gt;[U&#43;001B][U&#43;202E]</a>", came("pull request #9")},
+		"broke":   {`<span class="sign failed">failed</span>`, came("no &lt;luck&gt;[U&#43;001B]")},
 		"unread":  {">unread</a>", `<span class="sign succeeded">succeeded</span>`, cell("") + cell("") + cell("") + cell("")},
 		"runs":    {">runs</a>", `<span class="sign lit">running</span>`, cell("") + cell("") + cell("")},
 	} {

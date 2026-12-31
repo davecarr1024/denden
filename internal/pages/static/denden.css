@@ -92,9 +92,28 @@ main > table :is(th, time) { white-space: nowrap; }
   .stacked td:first-child { flex: none; }
   .stacked td:first-child::before { content: attr(data-label) " "; color: inherit; }
   .stacked td.lead { flex: 1; }
+  /* A lead that is not the title has only its first words in bold. */
+  .stacked td.lead:not(:first-child) { font-weight: 400; }
+  .stacked .ended { font-weight: 700; }
   /* Its name is said to a screen reader, and not seen. */
-  .stacked td.lead::before { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .stacked td:is(.lead, .told)::before { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* A request for a change: its title, what became of it, and the rest in small. */
+  .changes td { font-size: .85rem; overflow-wrap: anywhere; }
+  .changes td:is(.lead, .told, .fold) { font-size: 1rem; }
+  .changes td a { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+  .stacked td.fold { display: block; flex: 1; order: 0; font-weight: 400; }
+  .stacked td.fold::before { content: none; }
 }
+/* The list of changes folds away all but the latest. Closed, those rows are hidden
+   so that a link or a search in the page still finds them, which takes a box of
+   their own. The line above opens them, also without scripts. */
+.changes > tbody[hidden] { display: block; }
+.changes:has(details[open]) > tbody[hidden] { content-visibility: visible; }
+@media (min-width: 50rem) {
+  .changes:has(details[open]) > tbody[hidden] { display: table-row-group; }
+}
+/* A part that is folded away is opened by its heading. */
+summary h2 { display: inline; margin: 0; }
 
 /* What waits for a person is read on a phone too: a glance first, then the rest. */
 .card h2 { margin: 0; color: inherit; font-size: 1.1rem; }
