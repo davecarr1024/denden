@@ -2538,13 +2538,13 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x03end2\xfa\n" +
 	"\n" +
 	"\rChangeService\x12b\n" +
-	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\n" +
-	"\x1a\x04\x01\x02\x04\x05\x12X\n" +
+	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\t\x1a\x04\x01\x02\x04\x05\x12X\n" +
 	"\vWriteChange\x12$.denden.change.v1.WriteChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x02\x12T\n" +
 	"\tFixChange\x12\".denden.change.v1.FixChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x04\x1a\x02\x01\x02\x12X\n" +
-	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\v\x1a\x04\x01\x02\x04\x05\x12Y\n" +
+	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\n" +
+	"\x1a\x04\x01\x02\x04\x05\x12Y\n" +
 	"\fUpdateChange\x12%.denden.change.v1.UpdateChangeRequest\x1a\x17.denden.change.v1.Patch\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x01\x12[\n" +
 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
@@ -2558,7 +2558,7 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\vJudgeChange\x12$.denden.change.v1.JudgeChangeRequest\x1a\x1a.denden.change.v1.Judgment\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12b\n" +
 	"\rExplainChange\x12&.denden.change.v1.ExplainChangeRequest\x1a\x1e.denden.change.v1.Consequences\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12Q\n" +
 	"\bAskOwner\x12!.denden.change.v1.AskOwnerRequest\x1a\x17.denden.change.v1.Asked\"\t\xa2\xbb\x18\x05\b\x03\x1a\x01\x01\x12X\n" +
-	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\a\x1a\x04\x01\x02\x04\x05\x12X\n" +
+	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12X\n" +
 	"\n" +
 	"LandChange\x12#.denden.change.v1.LandChangeRequest\x1a\x19.denden.change.v1.Landing\"\n" +
 	"\xa2\xbb\x18\x06\b\x06\x1a\x02\x01\x05B>Z<github.com/davecarr1024/denden/gen/denden/change/v1;changev1b\x06proto3"
