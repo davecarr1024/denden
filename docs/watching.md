@@ -380,8 +380,8 @@ yes*, here and on the map, in place of the name and of who and what in its line.
 answer given on Den's pages. One given in another way names who was recorded, such as *ann
 said: yes*. A request that is itself a question is then named by what it asks.
 
-**The map's inspector** of the first task shows the same sentence and lines, above what it
-says of that task. A line whose task is on the map selects it there and brings it into sight,
+**The map's inspector** of the first task shows the same sentence, failures of the check and
+lines, above what it says of that task. A line whose task is on the map selects it there and brings it into sight,
 and any other leads to the page of its task. The map reads no history, so its lines leave out
 each wait and time that only the history records, such as how long a question waited.
 
