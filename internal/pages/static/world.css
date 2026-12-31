@@ -144,7 +144,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .canvas.far .point.chosen .tried { scale: calc(1 / var(--scale)); transform-origin: right center; }
 .things-said, .tries-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .thing { display: none; }
-.region.near .thing { display: block; position: absolute; z-index: 1; width: 92px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.region.near .thing { display: block; position: absolute; z-index: 1; width: min-content; min-width: 92px; max-width: 200px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .thing .select > * { pointer-events: auto; }
 /* No larger than the shapes of the tasks of its request, whose size the script
    gives the request. */
@@ -166,6 +166,9 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .point strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .point:not(.known) strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 .point .sign { font-size: .7rem; margin-top: 0; }
+/* A name breaks between words and after a hyphen, never within a word. A part
+   that is wider than its room is cut. */
+.point strong, .point .sign, .thing strong { overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; }
 .lit .select .sign { color: var(--lit); }
 .asks .select .sign { color: var(--asks); }
 /* The halo is around the shape, because a clipped shape would clip its own. */
@@ -236,7 +239,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .canvas .region.near .point.nameless .select strong { position: static; width: calc(var(--shape) + 4px); max-width: none; height: auto; margin: 1px -2px 0; clip-path: none; font-size: calc(11px / var(--scale)); white-space: normal; }
 /* Where there is room beside a shape, the script puts the whole name there, and
    gives it its place, width and size. */
-.canvas .region.near .point.stepped .select strong { position: absolute; max-width: none; height: auto; margin: 0; box-sizing: border-box; clip-path: none; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
+.canvas .region.near .point.stepped .select strong { position: absolute; max-width: none; height: auto; margin: 0; box-sizing: border-box; clip-path: none; white-space: normal; line-height: 1.15; }
 /* A name for which there is no such place is not seen, but is still read aloud. */
 .canvas .region.near .point.unroomed .select strong { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .probe.step-name { width: max-content; white-space: nowrap; font-size: 11px; line-height: 1.15; }
