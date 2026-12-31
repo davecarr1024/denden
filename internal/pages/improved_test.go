@@ -80,7 +80,7 @@ func improvedPart(t *testing.T, scheduler landings) string {
 	api := around(scheduler)
 	api.Knowledge = scheduler.shelf
 	answer := httptest.NewRecorder()
-	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+	pages.Handler(api, "denden", "", nil).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
 	_, after, found := strings.Cut(answer.Body.String(), `<section id="improved">`)
 	part, list, ends := strings.Cut(after, "</section>")
 	if answer.Code != http.StatusOK || !found || !ends || !strings.Contains(list, `<h1 id="list">Changes</h1>`) {

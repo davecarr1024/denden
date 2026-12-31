@@ -43,7 +43,7 @@ func principlesPage(t *testing.T, scheduler filtering, document string) string {
 	api.Knowledge = knowledge
 	answer := httptest.NewRecorder()
 	log := slog.New(slog.DiscardHandler)
-	pages.Handler(api, "denden", "", log).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/changes", nil))
+	pages.Handler(api, "denden", "", log).ServeHTTP(answer, httptest.NewRequest(http.MethodGet, "/bootstrap", nil))
 	_, after, found := strings.Cut(answer.Body.String(), `<div id="principles">`)
 	part, _, ended := strings.Cut(after, "</ol>")
 	if answer.Code != http.StatusOK || !found || !ended {

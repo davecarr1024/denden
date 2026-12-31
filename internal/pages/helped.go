@@ -1,6 +1,6 @@
 package pages
 
-// Above the goal, the page of changes says how close Denden is to developing
+// Above the goal, the page Bootstrap says how close Denden is to developing
 // itself without a development agent. All of it is read from the record of who
 // helped, as Knowledge holds it.
 
@@ -26,11 +26,32 @@ const (
 	helpWait = time.Second
 	// helpReads is how many versions of the record one page reads at most.
 	helpReads = 100
-	// helpWeek is how many days the numbers are counted over, and helpGraph how
-	// many the graph draws at most. Both are days in UTC, today included.
+	// helpWeek is how many days the numbers are counted over, today included, and
+	// helpGraph how many the picture draws at most, up to the latest recorded
+	// landing. Both are days in UTC.
 	helpWeek  = 7
-	helpGraph = 28
+	helpGraph = 14
 	helpDay   = 24 * time.Hour
+	// helpHeight is that of a row of the picture, in pixels.
+	helpHeight = 60
+)
+
+// How a step of a change stands in its row of the picture. Of all that the
+// record says of the step, the greatest counts.
+const (
+	// stepAlone was done without a development session.
+	stepAlone uint8 = iota
+	stepUnknown
+	// stepOther was done with a session, or by a person where the row asks for
+	// Denden.
+	stepOther
+	stepStates
+)
+
+var (
+	stepClasses = [stepStates]string{"alone", "unknown", "other"}
+	rowNames    = [heldKinds]string{heldWorded: "Worded", heldWrote: "Written", heldLanded: "Landed"}
+	rowWords    = [heldKinds]string{heldWorded: "worded without a session", heldWrote: "written by Denden", heldLanded: "landed by Denden"}
 )
 
 // What can keep a change from counting as without a development agent.
@@ -67,6 +88,8 @@ type helpKept struct {
 type helpLanding struct {
 	at      time.Time
 	without bool
+	// steps is kept of every landing, for the picture.
+	steps [heldKinds]uint8
 	// detail is dropped once no week of a reading can count the landing.
 	detail *helpDetail
 }
@@ -81,7 +104,7 @@ type helpDetail struct {
 }
 
 func judged(change *reviewv1.LandedChange) helpLanding {
-	held, shown := heldBy(change)
+	held, shown, steps := heldBy(change)
 	detail := &helpDetail{number: change.Number, held: held, shown: shown}
 	for _, help := range change.Helps {
 		if help.Actor != reviewv1.HelpActor_HELP_ACTOR_PERSON {
@@ -94,7 +117,7 @@ func judged(change *reviewv1.LandedChange) helpLanding {
 			detail.answered = append(detail.answered, help.Task)
 		}
 	}
-	return helpLanding{at: change.LandedAt.AsTime(), without: held == [heldKinds]bool{}, detail: detail}
+	return helpLanding{at: change.LandedAt.AsTime(), without: held == [heldKinds]bool{}, steps: steps, detail: detail}
 }
 
 // helpBoard is what the record says.
@@ -121,8 +144,12 @@ type helpBoard struct {
 	// and Longest the longest such time. Needed says that there was such a change.
 	Stretch, Longest int
 	Needed           bool
-	Days             []helpBar
-	Repository       string
+	// Rows are the picture, over the days from First to Last, and Most is the
+	// most changes that landed on one of them.
+	Rows        []helpRow
+	First, Last string
+	Most        int
+	Repository  string
 }
 
 // helpTally counts landed changes, and those without a development agent.
@@ -143,12 +170,25 @@ func (t *helpTally) add(without bool) {
 	}
 }
 
-// helpBar is a day of the graph. Filled and Rest are the widths of its two
-// parts, in percent of the day with the most changes.
-type helpBar struct {
-	Day string
-	helpTally
-	Filled, Rest int
+// helpRow is a row of the picture. Week counts the changes of the last days,
+// and those whose step was done without a session.
+type helpRow struct {
+	Name, Words string
+	Week        helpTally
+	Columns     []helpColumn
+}
+
+// helpColumn is a day of a row. Left is where its place begins in the row.
+type helpColumn struct {
+	Day, Left             string
+	Alone, Unknown, Other int
+	Parts                 []helpPart
+}
+
+// helpPart is a part of the bar of a day, in pixels from the top of the row.
+type helpPart struct {
+	Class     string
+	Y, Height int
 }
 
 type helpReason struct {
@@ -246,36 +286,45 @@ func (p pages) helpVersions(ctx context.Context, latest int32) ([]*helpKept, boo
 // and whether the record shows any of it, rather than only not knowing. It is
 // strict: Denden has to have written every commit and landed the change, and a
 // person has to have worded the request. Who answered a proposal does not count.
-func heldBy(change *reviewv1.LandedChange) (held [heldKinds]bool, shown bool) {
-	var person, wrote, landed bool
+// It also says how each step stands by itself, for the picture, where a request
+// that Denden alone worded was worded without a session.
+func heldBy(change *reviewv1.LandedChange) (held [heldKinds]bool, shown bool, steps [heldKinds]uint8) {
+	var person bool
+	var said [heldKinds]bool
 	for _, help := range change.Helps {
-		agent := help.Actor == reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT
-		denden := help.Actor == reviewv1.HelpActor_HELP_ACTOR_DENDEN
-		human := help.Actor == reviewv1.HelpActor_HELP_ACTOR_PERSON
+		var kind int
 		switch help.Kind {
 		case reviewv1.HelpKind_HELP_KIND_WORDED_REQUEST:
-			person = person || human
-			// Denden words the steps of a proposal that someone else asked for.
-			if !human && !denden {
-				held[heldWorded], shown = true, shown || agent
-			}
+			kind = heldWorded
 		case reviewv1.HelpKind_HELP_KIND_WROTE_COMMIT:
-			wrote = true
-			if !denden {
-				held[heldWrote], shown = true, shown || agent || human
-			}
+			kind = heldWrote
 		case reviewv1.HelpKind_HELP_KIND_LANDED:
-			landed = true
-			if !denden {
-				held[heldLanded], shown = true, shown || agent || human
-			}
+			kind = heldLanded
+		default:
+			continue
+		}
+		said[kind] = true
+		human := help.Actor == reviewv1.HelpActor_HELP_ACTOR_PERSON
+		person = person || human && kind == heldWorded
+		switch {
+		case help.Actor == reviewv1.HelpActor_HELP_ACTOR_DENDEN, human && kind == heldWorded:
+		case human, help.Actor == reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT:
+			steps[kind] = stepOther
+		default:
+			steps[kind] = max(steps[kind], stepUnknown)
 		}
 	}
-	// What the record does not say at all is unknown too.
+	for kind := range steps {
+		// What the record does not say at all is unknown too.
+		if !said[kind] {
+			steps[kind] = stepUnknown
+		}
+		held[kind] = steps[kind] != stepAlone
+		shown = shown || steps[kind] == stepOther
+	}
+	// Denden words the steps of a proposal that someone else asked for.
 	held[heldWorded] = held[heldWorded] || !person
-	held[heldWrote] = held[heldWrote] || !wrote
-	held[heldLanded] = held[heldLanded] || !landed
-	return held, shown
+	return held, shown, steps
 }
 
 func boardOf(changes []helpLanding, now time.Time) helpBoard {
@@ -290,7 +339,8 @@ func boardOf(changes []helpLanding, now time.Time) helpBoard {
 	week := today.Add(-(helpWeek - 1) * helpDay).Format(time.DateOnly)
 	since := changes[0].at.UTC()
 	board.Since = since.Format(time.DateOnly)
-	days := map[string]*helpTally{}
+	days := map[string]*[heldKinds][stepStates]int{}
+	var alone [heldKinds]int
 	pulls := [heldKinds][]int32{}
 	requests, answered := map[string]bool{}, map[string]bool{}
 	mark := since
@@ -303,14 +353,21 @@ func boardOf(changes []helpLanding, now time.Time) helpBoard {
 		}
 		date := at.Format(time.DateOnly)
 		if days[date] == nil {
-			days[date] = &helpTally{}
+			days[date] = &[heldKinds][stepStates]int{}
 		}
-		days[date].add(without)
+		for kind, step := range change.steps {
+			days[date][kind][step]++
+		}
 		detail := change.detail
 		if date < week || detail == nil {
 			continue
 		}
 		board.Week.add(without)
+		for kind, step := range change.steps {
+			if step == stepAlone {
+				alone[kind]++
+			}
+		}
 		if !without && !detail.shown {
 			board.UnknownOnly++
 		}
@@ -336,22 +393,47 @@ func boardOf(changes []helpLanding, now time.Time) helpBoard {
 		}
 	}
 	slices.SortStableFunc(board.Reasons, func(a, b helpReason) int { return cmp.Compare(len(b.Pulls), len(a.Pulls)) })
-	most := 1
-	first := today.Add(-(helpGraph - 1) * helpDay).Format(time.DateOnly)
-	for date := last.Truncate(helpDay); ; date = date.Add(-helpDay) {
-		bar := helpBar{Day: date.Format(time.DateOnly)}
-		if bar.Day < first || bar.Day < board.Since {
-			break
-		}
-		if tally := days[bar.Day]; tally != nil {
-			bar.helpTally = *tally
-		}
-		most = max(most, bar.Total)
-		board.Days = append(board.Days, bar)
-	}
-	for i := range board.Days {
-		bar := &board.Days[i]
-		bar.Filled, bar.Rest = 100*bar.Without/most, 100*bar.Others()/most
-	}
+	board.draw(days, last.Truncate(helpDay), alone)
 	return board
+}
+
+// draw makes the rows of the picture, over the days up to the latest recorded
+// landing, the latest at the right.
+func (b *helpBoard) draw(days map[string]*[heldKinds][stepStates]int, last time.Time, alone [heldKinds]int) {
+	var dates []string
+	for i := helpGraph - 1; i >= 0; i-- {
+		if date := last.Add(-time.Duration(i) * helpDay).Format(time.DateOnly); date >= b.Since {
+			dates = append(dates, date)
+		}
+	}
+	b.First, b.Last = dates[0], dates[len(dates)-1]
+	for _, date := range dates {
+		if day := days[date]; day != nil {
+			// Every row has each change of the day.
+			b.Most = max(b.Most, day[0][stepAlone]+day[0][stepUnknown]+day[0][stepOther])
+		}
+	}
+	for kind := range heldKinds {
+		row := helpRow{Name: rowNames[kind], Words: rowWords[kind], Week: helpTally{Without: alone[kind], Total: b.Week.Total}}
+		for i, date := range dates {
+			// A record of few days has its bars as wide as one of many.
+			column := helpColumn{Day: date, Left: fmt.Sprintf("%.3f%%", float64(helpGraph-len(dates)+i)*100/helpGraph)}
+			if day := days[date]; day != nil {
+				column.Alone, column.Unknown, column.Other = day[kind][stepAlone], day[kind][stepUnknown], day[kind][stepOther]
+				below, top := 0, helpHeight
+				for step, n := range day[kind] {
+					if n == 0 {
+						continue
+					}
+					below += n
+					// Rounded up, so that a single change can be seen.
+					y := helpHeight - (helpHeight*below+b.Most-1)/b.Most
+					column.Parts = append(column.Parts, helpPart{Class: stepClasses[step], Y: y, Height: top - y})
+					top = y
+				}
+			}
+			row.Columns = append(row.Columns, column)
+		}
+		b.Rows = append(b.Rows, row)
+	}
 }

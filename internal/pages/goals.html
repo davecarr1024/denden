@@ -3,12 +3,12 @@
 
 {{define "next"}}
 <section id="next">
-<h2>What comes next, and why</h2>
+<details data-fold="next"><summary><h2>What comes next, and why</h2></summary>
 {{with .Problem}}<p class="flag">{{.}}</p>
 {{else}}<ol>{{range .Entries}}<li><details><summary>{{text .Title}}</summary><p>{{text .Rest}}</p></details></li>
 {{end}}</ol>
 <p class="why">From main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
-{{end}}</section>
+{{end}}</details></section>
 {{end}}
 
 {{define "goals"}}
@@ -17,17 +17,18 @@
 <p><a href="#list">Jump to the list of changes</a></p>
 <h2>Can Denden develop itself without a session?</h2>
 {{template "helped" .Help}}
+{{template "counted" .Help}}
 {{template "principles" .Principles}}
 {{template "now" .Now}}
 {{template "next" .Next}}
 {{with .Goals}}{{with .Problem}}<p class="flag">{{.}}</p>
 {{else}}{{range .Missing}}<p class="flag">The roadmap has no “{{.}}” section, so nothing is shown from it.</p>
-{{end}}{{with .Goal}}<h2>The Goal</h2>
-<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
-{{end}}{{with .Firm}}<h2>What Stays Firm</h2>
-<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
-{{end}}{{with .Run}}<h2>Days Without A Session</h2>
-<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul>
+{{end}}{{with .Goal}}<details data-fold="goal"><summary><h2>The Goal</h2></summary>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul></details>
+{{end}}{{with .Firm}}<details data-fold="firm"><summary><h2>What Stays Firm</h2></summary>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul></details>
+{{end}}{{with .Run}}<details data-fold="run"><summary><h2>Days Without A Session</h2></summary>
+<ul>{{range .}}{{template "goalentry" .}}{{end}}</ul></details>
 {{end}}{{end}}{{if .Version}}<p class="why">From docs/roadmap.md at revision {{with .Revision}}{{text .}}{{else}}unknown{{end}}, version {{.Version}} of the project documents.</p>{{end}}{{end}}
 </section>
 {{end}}
