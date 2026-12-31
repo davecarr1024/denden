@@ -74,7 +74,7 @@ func TestEveryPageHasTheBoxOfARequest(t *testing.T) {
 	s := newSite(t, time.Hour)
 	s.submit(nil, "job", tt.Look("rail"))
 	for _, path := range []string{"/overview", "/for-you", "/world", "/changes", "/tasks", "/execution", "/knowledge", "/views", "/passkey", "/task?id=job"} {
-		s.expect(path, http.StatusOK, `action="/wish"`, "What you write can become public on GitHub.", "count up to 2 dollars", "takes 1333 characters", "Send request")
+		s.expect(path, http.StatusOK, `action="/wish"`, "What you write can become public on GitHub.", "count up to 5 dollars", "takes 1333 characters", "Send request")
 	}
 	s.expect("/task?id=missing", http.StatusNotFound, "There is no such task.", `action="/wish"`)
 	unread, _ := open(&flaky{failAt: 1}, "/tasks")

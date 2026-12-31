@@ -73,7 +73,7 @@ func TestAWishStartsOneProposal(t *testing.T) {
 	if err := got.Input.UnmarshalTo(asked); err != nil {
 		t.Fatal(err)
 	}
-	if got.Id != key || got.Contract != propose.Propose.Name || got.CapMicrodollars != 2_000_000 ||
+	if got.Id != key || got.Contract != propose.Propose.Name || got.CapMicrodollars != 5_000_000 ||
 		asked.Wish != "A quieter ring,\nby night." || asked.Repository.GetName() != project.Repository || asked.Repository.GetCommit() != wishedAt {
 		t.Errorf("got the request %v with %v", got, asked)
 	}

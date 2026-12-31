@@ -1520,13 +1520,13 @@ looks again. An answer can appear twice if GitHub shows the first one late.
 [The plan](roadmap.md#who-decides-what-is-built) says what needs a proposal. `Propose`
 takes a repository at a commit, and a request or none. A request written at the top of
 [a page](watching.md) becomes one for this project at the commit that the server was built
-from, with a cap of 2 dollars; a server that does not know its commit takes none. Requests are text
+from, with a cap of 5 dollars; a server that does not know its commit takes none. Requests are text
 only, and [photos](ideas.md#projects-that-are-not-code) are an idea. Its steps are tasks:
 
 1. **Gather** the documents that say what the project is for and what is decided, and the
    names of all files.
 2. **Draft.** The scheduler [chooses the plan as for writing a change](#choosing-an-implementation).
-   Claude reserves at most 1 dollar for a draft. The model writes what a person would gain, why now, what speaks against it, the
+   Claude reserves at most 2 dollars for a draft, of which the answer gets half, and one was seen to need more than 0.60. The model writes what a person would gain, why now, what speaks against it, the
    risk, what is left for a person, and one to five changes in order, each worded so that
    the writer can start from it. A program sets what each change may count, at most 12
    dollars. The model reads what an earlier proposal was answered.

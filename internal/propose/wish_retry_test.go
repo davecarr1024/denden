@@ -47,7 +47,7 @@ func TestWishRetryChecksTheEarlierTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	logs := &servertest.Logs{}
-	prior := &earlierWish{task: &taskv1.Task{Id: key, Input: input, Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, CapMicrodollars: 2_000_000}}
+	prior := &earlierWish{task: &taskv1.Task{Id: key, Input: input, Contract: propose.Propose.Name, ContractVersion: propose.Propose.Version, CapMicrodollars: 5_000_000}}
 	handler := propose.WishHandler(prior, strings.Repeat("f", 40), logs.Logger())
 	form := wishForm(key, wish)
 	prior.readErr = connect.NewError(connect.CodeUnavailable, errors.New("read interrupted"))
@@ -64,7 +64,7 @@ func TestWishRetryChecksTheEarlierTask(t *testing.T) {
 		"contract": func() { prior.task.Contract = "another" },
 		"version":  func() { prior.task.ContractVersion++ },
 	} {
-		prior.task.CapMicrodollars = 2_000_000
+		prior.task.CapMicrodollars = 5_000_000
 		prior.task.Contract = propose.Propose.Name
 		prior.task.ContractVersion = propose.Propose.Version
 		change()

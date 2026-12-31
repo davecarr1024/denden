@@ -25,10 +25,11 @@ const (
 	WishPath = "/wish"
 	// maxWish is the most bytes of a wish.
 	maxWish = 4000
-	// wishCap is the most that the proposal of a wish may count: 2 dollars.
-	wishCap = 2_000_000
+	// wishCap is the most that the proposal of a wish may count: 5 dollars. A draft
+	// reserves 2, and each answer of the owner in words needs another.
+	wishCap = 5_000_000
 	// BoxWarning is what to say beside a button that starts a request.
-	BoxWarning = "A button that starts a request lets its proposal count up to 2 dollars, " +
+	BoxWarning = "A button that starts a request lets its proposal count up to 5 dollars, " +
 		"and what it says can become public on GitHub."
 )
 
@@ -51,7 +52,7 @@ const BoxTemplate = `{{define "request-box"}}
 <form id="request" method="post" action="/wish" popover aria-label="Request">
 <input type="hidden" name="key" value="{{.}}">
 <div class="write"><textarea name="wish" rows="1" maxlength="1333" required aria-label="Your request" placeholder="Your request"></textarea><button>Send request</button></div>
-<p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 2 dollars. The box takes 1333 characters: check the end of what you paste.</p>
+<p class="why">What you write can become public on GitHub. Sending it lets its proposal count up to 5 dollars. The box takes 1333 characters: check the end of what you paste.</p>
 </form>
 {{end}}`
 

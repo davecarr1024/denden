@@ -96,13 +96,13 @@ commands for people:
 ` + cli.Usage
 
 const (
-	// maxShortAnswer caps a Claude draft, judgment, search for simplifications or search
+	// maxShortAnswer caps a Claude judgment, search for simplifications or search
 	// for defects under the invariant, in
 	// millionths of a dollar. Each is one answer without tools; a patch may cost more.
 	maxShortAnswer = 1_000_000
-	// maxPlanning is the same for choosing what comes next. The documents of the plan
-	// alone cost Claude's stronger model 0.60 dollars, and half of this is what an answer
-	// is given.
+	// maxPlanning is the same for drafting a proposal and for choosing what comes next. The
+	// documents of the plan alone cost Claude's stronger model 0.60 dollars, a draft stopped
+	// at 0.69, and half of this is what an answer is given.
 	maxPlanning        = 2_000_000
 	healthcheckTimeout = 3 * time.Second
 	// requestTimeout is how long a worker waits for a server's answer.
@@ -439,25 +439,24 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 		// Apart from everything else, because its model reads hostile text.
 		model := claudeCode(cfg)
 		model.Report = readings.of(cfg.ClaudeQuota, claudeStop)
-		drafts := model
-		drafts.Budget = min(model.Budget, maxShortAnswer)
+		short, long := model, model
+		short.Budget, long.Budget = min(model.Budget, maxShortAnswer), min(model.Budget, maxPlanning)
 		// A judgment, also of what comes next, may need a stronger model than the writing, and is asked for seldom.
-		judges := drafts
+		judges := short
 		judges.Model = cfg.JudgeModel
-		picks, words := judges, drafts
-		picks.Budget = min(model.Budget, maxPlanning)
-		words.Budget = picks.Budget
+		picks := long
+		picks.Model = cfg.JudgeModel
 		// A second opinion is a question of its own, which knows nothing of the writing.
 		writer := develop.Writer{Editor: model, Login: model.Login(), Quota: cfg.ClaudeQuota, Generator: "buf"}
 		worker = work.NewWorker(cfg.Name, tasks, log, append(registered(writer),
-			propose.DraftBy(drafts, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
+			propose.DraftBy(long, cfg.ClaudeQuota), review.Second(model, cfg.ClaudeQuota), review.Available(model, cfg.ClaudeQuota),
 			// A review asks for this search beside the one for defects, which stays with Codex.
 			// With a price like Codex's it also fits a review's small cap.
-			review.Simplifications(drafts, cfg.ClaudeQuota).Registered(),
+			review.Simplifications(short, cfg.ClaudeQuota).Registered(),
 			// One answer too, so that it fits the same cap.
-			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
+			review.AvailableProject(short, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
 			judge.ExplainedBy(judges, cfg.ClaudeQuota),
-			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota))...)
+			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(long, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {

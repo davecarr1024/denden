@@ -37,8 +37,8 @@ func TestClaudeCanClaimADraftUnderTheProposalCap(t *testing.T) {
 	if claim.Lease.GetTask() != "draft" {
 		t.Fatalf("Claude's registrations did not claim the draft: %v", poll.Registrations)
 	}
-	if a := claim.Task.Attempts[0]; a.Quota != "claude-plan" || a.ReservedMicrodollars != 1_000_000 {
-		t.Errorf("draft attempt = %v, want $1 reserved on Claude's plan", a)
+	if a := claim.Task.Attempts[0]; a.Quota != "claude-plan" || a.ReservedMicrodollars != 2_000_000 {
+		t.Errorf("draft attempt = %v, want $2 reserved on Claude's plan", a)
 	}
 }
 

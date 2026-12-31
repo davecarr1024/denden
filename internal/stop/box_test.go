@@ -20,7 +20,7 @@ func TestThePageThatStopsHasTheBoxOfARequest(t *testing.T) {
 
 	commit = "0123456789abcdef0123456789abcdef01234567"
 	status, body := send(t, http.MethodGet, url+stop.Path, "", "")
-	expect(t, status, body, http.StatusOK, `action="/wish"`, `name="key" value="wish-`, "count up to 2 dollars", `value="stop"`)
+	expect(t, status, body, http.StatusOK, `action="/wish"`, `name="key" value="wish-`, "count up to 5 dollars", `value="stop"`)
 
 	commit = before
 	status, body = send(t, http.MethodGet, url+stop.Path, "", "")

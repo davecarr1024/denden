@@ -34,7 +34,7 @@ Without JavaScript the menu and the box still open, and the bar stays.
 [proposal](design.md#proposals) from it. In a wide window the box stays in view with the tabs
 while the page scrolls. It is one line at rest and grows to a few lines while it is written in. Once it is in
 use, it says that what is written can become public on GitHub, and that sending it lets its
-proposal count up to 2 dollars. It takes 1333 characters, so that a text in any common language
+proposal count up to 5 dollars. It takes 1333 characters, so that a text in any common language
 that fits is within the 4000 bytes of a request. It says so too, because a browser cuts a longer
 paste without a word. Once it is taken, For you says so and links to
 where it is prepared. While it is prepared, For you shows how it begins. If that fails or is
