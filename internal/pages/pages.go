@@ -27,6 +27,7 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
 	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
+	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
@@ -139,6 +140,8 @@ type page struct {
 	Problem string
 	// RequestKey is the key of the form of a request, or "" if none can be taken.
 	RequestKey string
+	// From is this page, as it goes along with a request.
+	From *proposalv1.Page
 	// Updating says that nothing sent is taken now, and Overdue that this has
 	// lasted longer than an update should.
 	Updating, Overdue bool
@@ -175,6 +178,14 @@ func (p pages) show(kind string, makePage func(context.Context, *http.Request) (
 		// A proposal is about the commit that the server was built from.
 		if build.Commit() != build.Unknown {
 			made.RequestKey = propose.NewWishKey()
+		}
+		made.From = propose.PageAt(r.URL.RequestURI())
+		// Named from what the page has read, so that the box costs no other read.
+		switch content := made.Content.(type) {
+		case taskPage:
+			propose.NamePage(made.From, content.Shown.Task)
+		case question:
+			propose.NamePage(made.From, content.Task)
 		}
 		var b bytes.Buffer
 		if err := templates.ExecuteTemplate(&b, "page", made); err != nil {
