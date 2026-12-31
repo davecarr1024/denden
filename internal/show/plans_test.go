@@ -58,6 +58,10 @@ func TestPlansSayWhetherAWindowLastsUntilItResets(t *testing.T) {
 		{62, 42 * time.Hour, "in 1 d 18 h, just enough"},             // -0.4
 		{44, 84 * time.Hour, "in 3 d 12 h, about 2% short by then"},  // -1.1
 		{60, 84 * time.Hour, "in 3 d 12 h, about 29% short by then"}, // -28.6
+		{79, 84 * time.Hour, "in 3 d 12 h, about 62% short by then"}, // -61.1
+		// At and above where Denden stops, there is no forecast.
+		{80, 84 * time.Hour, "in 3 d 12 h, used up until then"},
+		{95, 84 * time.Hour, "in 3 d 12 h, used up until then"},
 	} {
 		got := show.Plans(&planv1.ListReadingsResponse{ReadAt: timestamppb.New(now), Readings: []*planv1.Reading{{
 			Plan: "codex-plan", ReadAt: timestamppb.New(now), StopPercent: 80,

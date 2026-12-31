@@ -641,7 +641,8 @@ comes next or the goal. No sign of the roadmap is marked as met, and each still 
 measured yet*.
 After the time until a window resets, the plans say about how much of the whole plan will be
 unused or short of where Denden stops by then, or *just enough*, unless that is not known or the
-reading is too old to choose by.
+reading is too old to choose by. A window that has reached the percent where Denden stops says
+*used up until then* in place of that.
 
 - **The picture** has three rows over the same days, **Worded**, **Written** and **Landed**: the
   last 14 days up to the latest recorded landing, the latest at the right, and none before the

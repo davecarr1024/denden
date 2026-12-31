@@ -48,7 +48,12 @@ func Plans(listed *planv1.ListReadingsResponse) []PlanRow {
 			if w.ResetsAt != nil {
 				if left := w.ResetsAt.AsTime().Sub(now); left > 0 {
 					row.Resets = "in " + span(left)
-					if age <= readingage.Limit {
+					switch {
+					case age > readingage.Limit:
+					// Nothing more is spent from it, so there is no pace to go by.
+					case w.UsedPercent >= r.StopPercent:
+						row.Resets += ", used up until then"
+					default:
 						row.Resets += forecast(w, r, now)
 					}
 				} else {
