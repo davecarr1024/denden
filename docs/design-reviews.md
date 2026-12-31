@@ -53,23 +53,22 @@ The daily review writes this anew, with its date: for each principle what the nu
 point, what would improve it most, and what has changed since the last judgment. It links what it rests on. It
 is an opinion and no measurement.
 
-*30 December 2026, by a session of Claude. The first one, so there is nothing to compare it with.*
+*31 December 2026, by a session of Claude, at 44187e4.*
 
-- **Observability:** one request can be followed well, and the whole over time hardly at all. The weakest point is
-  that only the latest reading of each plan is kept, so no choice of tuning can be checked afterwards. Measurements
-  with a history would improve it most. It rests on the [plan readings](../internal/plans/service.go).
-- **Controllability:** stopping is good and steering is coarse. The weakest point is that nothing lies between one
-  request and everything. A pause for one plan would improve it most. It rests on
-  [who may do what](design.md#who-may-do-what).
-- **Graceful degradation:** writing goes on when one plan is used up, and landing does not. The weakest point is
-  the first review, which waits for its own provider for days. Going on with the one review that there is,
-  for ordinary changes, would improve it most. It rests on [the rule for a second opinion](design.md#a-second-opinion-while-a-plan-is-used-up).
-- **Scalability:** the scheduler is ready for more workers, and the workers are not. The weakest point is the one
-  writer, which several requests waited for today while most of Claude's week was unused. A second writer would
-  improve it most. It rests on [how work is assigned](design.md#choosing-an-implementation).
-- **Replication:** several servers can share the database, and everything still stands on one machine. The weakest
-  point is that Den's own backups lie on that machine too, and only daily copies of its disk are elsewhere. Versions side by side would improve releases most,
-  and a tried restore elsewhere would improve safety most. It rests on [how Den is run](hosting.md).
+- **Observability:** much better. Measurements have [a history](measuring.md), and *Bootstrap* says how fast the
+  plans are used, what cost time, and how long a change takes. The weakest point is that nothing records who noticed
+  a fault first, so the number above cannot be counted. Several faults of that very page were found by looking at it.
+  Recording each fault with who saw it first would improve it most.
+- **Controllability:** a request can be [held](design.md#holding-a-request) by the server, and the buttons for it are
+  under way. The weakest point is still that one plan cannot be paused alone.
+- **Graceful degradation:** much better. With Codex at its stop since midday, Claude stood in as reviewer and ordinary
+  changes went on landing without a session. The weakest point is that both plans used up at once has never been
+  tried on purpose. That exercise would improve it most.
+- **Scalability:** the second writer moved the limit. In the 24 hours before 19:15 UTC, waiting for GitHub's check
+  cost 26 h 33 min in 93 requests, and waiting for a writer 1 h 19 min in 19. The weakest point is the check, and
+  [a shorter one](#to-act-on) would improve it most.
+- **Replication:** an update now leaves pages away for seconds, and Knowledge is copied each night to a private
+  repository. The weakest point is that nothing was ever restored from that copy. Doing it once would improve it most.
 
 ### Questions Of Alignment
 
@@ -100,40 +99,31 @@ not act on those two. A second application would show which general effects shou
 `TestTheCoreKnowsNoApplication`. It says of every package whether it is core or application, and lists the
 six places where the core still uses an application.
 
-## 30 December 2026
+## 31 December 2026
 
-*Reviewed: `769c4d4` to `8c563e8`, about 70 landings. Codex read a part of #201 (`ask-8229121413`) and
-the plan (`ask-8229121719`).*
+*Reviewed: `8c563e8` to `44187e4`, 119 landings. Claude alone and only in part, because Codex is at its stop:
+the scheduler's changes #455 and #457, holding a request (#473), the parts of upkeep (#471, #485), what no
+code uses, and how the documents grew. Nothing wrong was found in the first three. What is hard to undo still
+waits for a reading by Codex.*
 
 ### Acted On
 
-- **Codex hardly thought when it reviewed.** Denden did not say how much effort a model shall make, and the
-  program's own choice for `gpt-6.2-astra` is the lowest, `low`. In the records of #134, 81 reviews for defects
-  used 8.2 million tokens to read and 278 in all to think, and 81 for simplifications none. Since #250 Denden
-  asks for `high`, and the [trial of a model's judgment](standing.md#the-trial-of-a-models-judgment) starts again.
-  To see at the next review: do the findings get better, and what does one cost? Codex as a writer mostly
-  handed back, which may have had the same cause.
-- **The roadmap opened with an old first step.** It now leads to [what comes first](standing.md#what-comes-first).
+- **The search for simplifications no longer reads all rule documents** (#390), as the last review asked.
+- **The review of alignment would have failed at its first run** (#485): it went back over 100 landings, which hold
+  267 commits, and its task refuses more than 200. It was asked for again.
+- **Codex's effort is `high` since #250.** Whether its findings got better was not measured, and waits until it
+  reviews again.
 
 ### To Act On
 
-- **Each review reads the same documents in full, at full price.** The rules that go with every review
-  are 150 KB. That is most of a small one, which takes about 54,000 tokens. The search for
-  simplifications needs far less than the design and the guides. The request waits until a review with
-  the new effort can be compared.
-
-<details><summary>The request, ready to send</summary>
-
-```text
-/denden change -cap 10 -may-change internal/review/review_test.go
-Every question of a review carries all rule files in full, about 150 KB, and that is most of what a small review costs. The search for simplifications does not need them all.
-
-In internal/review/review.go, let the question of FindSimplifications show only these rules of the material: AGENTS.md, CLAUDE.md and docs/decisions.md. A line in the question names the rule files that were left out, so that the model does not take them for missing. The search for defects, the review of the project's invariant and the second opinions still get everything, because they find where a change and the documents part. The material, its contract and what is stored stay as they are.
-
-Test that the search for simplifications gets those three and names the others, and that the search for defects gets all. Describe it in one or two sentences under "Reviews" in docs/design.md. Prefer the smallest change. Do not change docs/roadmap.md, docs/standing.md or docs/design-reviews.md.
-```
-
-</details>
+- **The test of a whole Den decides how long the check takes.** On #485 it took 7 min 41 s, and everything else had
+  ended after 4 min 40 s. A request waits for about two or three checks. Splitting that test into two parts on two
+  machines could save up to three minutes of each. Both parts have to fill and copy a Den first, so measure before
+  keeping it.
+- **The documents grow quickly.** In a day the [design](design.md) grew from 85 to 129 KB
+  and [watching](watching.md) from 28 to 76 KB, because each request adds its paragraph and none takes one away.
+  What a test already says could go, and so could how a page counts what it shows. A request may say that a document
+  is not to grow.
 
 ### Put Off
 
@@ -150,8 +140,6 @@ Test that the search for simplifications gets those three and names the others, 
   No fault was shown today. One way would do.
 - **The rule of `JudgeChange` became stricter without a new version.** What was stored under the old rule stays, and
   may break what its version promises. A stricter rule needs a new version.
-- **[Upkeep](roadmap.md#upkeep) need not wait for all five requests.** Parts that no request touches could be looked at now.
-- **The fourth request sends what I was looking at.** Its proposal should say how long that is kept and who sees it.
 - **A review of more than 768 KiB fails,** so none of Denden's own reviews has read #201 in one piece.
 
 ### Which Model
@@ -205,7 +193,7 @@ Test the limits, a file that is no WebP, a folder that is missing, a finding tha
 
 | Part | What it does | What there is |
 | --- | --- | --- |
-| Start | Begins once ten changes have landed since the last one, and at most once a day. The end of the last review is where the next begins | Nothing. It is the [common part that starts work](ideas.md#measurements-that-start-work), shared with alerts and measurements |
+| Start | Begins once ten changes have landed since the last one, and at most once a day. The end of the last review is where the next begins | For the [questions of alignment](#questions-of-alignment) it is asked for. For the rest nothing. It is the [common part that starts work](ideas.md#measurements-that-start-work), shared with alerts and measurements |
 | Gather | A program lists what landed, the decisions since then, what no code uses, and how the documents grew | `PrepareReview` gathers what landed in one range of at most 768 KiB, so a day has to be cut into parts. Missing: decisions, unused code, and the growth of the documents |
 | Simplify, attack | Two questions to a model, side by side. The attack goes to a model that wrote none of what it reads | `/denden review` asks about a change, and not about the design. #155 has reviews of the design and the goals, not on `main` |
 | Check | Another model tries to refute each finding against `main` | Nothing. A session does it, and it is most of the work |
