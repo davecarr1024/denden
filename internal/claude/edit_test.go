@@ -3,9 +3,11 @@ package claude_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -36,6 +38,49 @@ for a in "$@"; do echo "[$a]"; done >$OUT/args; echo '{"structured_output":{"tit
 		if !strings.Contains(args, want) {
 			t.Errorf("arguments %s do not have %s", args, want)
 		}
+	}
+	if strings.Contains(args, "--disallowedTools") {
+		t.Errorf("arguments %s forbid something, and nothing was denied", args)
+	}
+}
+
+// forbidden returns what the program is told to refuse when an editor is denied
+// something.
+func forbidden(t *testing.T, denied ...string) string {
+	t.Helper()
+	cli, out := program(t, `cat >/dev/null; printf '%s\n' "$@" >$OUT/args; echo '{"structured_output":{},"total_cost_usd":0.5}'`)
+	if _, err := cli.Edit(t.Context(), "?", "{}", in(t.TempDir()), denied...); err != nil {
+		t.Fatal(err)
+	}
+	args := strings.Split(read(t, out, "args"), "\n")
+	at := slices.Index(args, "--disallowedTools")
+	if at < 0 {
+		t.Fatalf("arguments %q forbid nothing", args)
+	}
+	return args[at+1]
+}
+
+func TestAnEditorIsRefusedWhatIsDenied(t *testing.T) {
+	t.Parallel()
+	got := forbidden(t, "docs/a.md", "internal/testkit/", "Makefile")
+	if want := "Edit(/internal/testkit/**),Edit(/docs/a.md),Edit(/Makefile)"; got != want {
+		t.Errorf("the rules are %s, want %s", got, want)
+	}
+}
+
+func TestTooManyRulesAreCutFromTheEnd(t *testing.T) {
+	t.Parallel()
+	var denied []string
+	for i := range 10_000 {
+		denied = append(denied, fmt.Sprintf("docs/%05d.md", i))
+	}
+
+	got := forbidden(t, append(denied, "f/")...)
+
+	// One more rule would be one byte more than an argument can hold.
+	rules := strings.Split(got, ",")
+	if len(got) != 131_051 || rules[0] != "Edit(/f/**)" || rules[len(rules)-1] != "Edit(/docs/06239.md)" {
+		t.Errorf("%d bytes of rules, from %s to %s", len(got), rules[0], rules[len(rules)-1])
 	}
 }
 
