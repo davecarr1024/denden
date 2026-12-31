@@ -143,7 +143,7 @@ const (
 func TestTheWorldIsZoomedAndMovedByFingers(t *testing.T) {
 	t.Parallel()
 	_, w, _, _ := phone(t)
-	w.Wait(`getComputedStyle(document.querySelector(".viewport")).touchAction === "pan-x pan-y"`)
+	w.Wait(`getComputedStyle(document.querySelector(".viewport")).touchAction === "none"`)
 	// One finger leaves the whole map where it is.
 	w.do(`const [x, y] = middle(".viewport"); finger("down", 1, [x, y]); finger("move", 1, [x - 60, y - 60]); finger("up", 1, [x - 60, y - 60]);`)
 	w.Wait(wholeMap)
@@ -200,6 +200,9 @@ func TestATapGoesToAPartOfTheWorld(t *testing.T) {
 	w.inspects("plan/part")
 	w.Wait(closerMap)
 
+	// The first tap on empty space closes the inspector, and the next goes back.
+	w.do(`tap(empty());`)
+	w.Wait(`!!document.querySelector("body > aside.closed") && ` + closerMap)
 	w.do(`tap(empty());`)
 	w.Wait(wholeMap)
 }
@@ -258,12 +261,14 @@ func TestTheWorldGoesBackToTheWholeMap(t *testing.T) {
 	browser.Eval[any](w.Tab, `pass(11000)`)
 	w.Wait(wholeMap)
 
-	// Not while something is selected. Escape goes back all the same.
+	// Not while something is selected. Escape closes it, and then goes back.
 	w.do(`tap(` + blank + `);`)
 	w.Wait(closerMap)
 	w.do(`tap(middle('[data-task="plan/part"] .shape'));`)
 	w.inspects("plan/part")
 	w.staysCloser(121000)
+	w.Press("\u001b")
+	w.Wait(`!!document.querySelector("body > aside.closed")`)
 	w.Press("\u001b")
 	w.Wait(wholeMap)
 
