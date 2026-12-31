@@ -45,6 +45,8 @@ const (
 	editLimit = 30 * time.Minute
 	// exitDelay is how long the program has to exit once it is told to stop.
 	exitDelay = 5 * time.Second
+	// argumentLimit is how long Linux lets one argument of a program be.
+	argumentLimit = 128<<10 - 1
 )
 
 // CLI is a model reached through the Claude Code program.
@@ -105,7 +107,7 @@ func (o output) models() []string {
 func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, answerLimit)
 	defer cancel()
-	answer, _, err := c.run(ctx, request{askPrompt, "", question, schema}, func(prepare func(string) *exec.Cmd) error {
+	answer, _, err := c.run(ctx, request{askPrompt, "", question, schema, nil}, func(prepare func(string) *exec.Cmd) error {
 		empty, err := os.MkdirTemp("", "denden-claude-")
 		if err != nil {
 			return err
@@ -119,18 +121,20 @@ func (c CLI) Ask(ctx context.Context, question, schema string) (model.Answer, er
 // Edit has the files of a directory changed as asked, and returns an answer about
 // it that has the given JSON schema. The program can read, search, and write
 // files in that directory and has no other tools. It ignores the settings that it
-// finds there.
+// finds there. It is told to refuse a change to what is denied: files, and folders
+// that end with a slash, by their paths from the directory. A path must not hold
+// what means something in a rule of the program.
 //
 // The caller runs the program, because it knows the directory and what becomes
 // of the changes. It gets a function that makes the command for a directory, and
 // calls it once at most. An error of the caller comes back, unless the program
 // says itself why it failed.
 func (c CLI) Edit(ctx context.Context, question, schema string,
-	run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error,
+	run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error, denied ...string,
 ) (model.Answer, error) {
 	ctx, cancel := context.WithTimeout(ctx, editLimit)
 	defer cancel()
-	answer, runErr, err := c.run(ctx, request{editPrompt, editTools, question, schema}, func(prepare func(string) *exec.Cmd) error {
+	answer, runErr, err := c.run(ctx, request{editPrompt, editTools, question, schema, denied}, func(prepare func(string) *exec.Cmd) error {
 		return run(ctx, prepare)
 	})
 	if err == nil {
@@ -139,7 +143,29 @@ func (c CLI) Edit(ctx context.Context, question, schema string,
 	return answer, err
 }
 
-type request struct{ system, tools, question, schema string }
+type request struct {
+	system, tools, question, schema string
+	denied                          []string
+}
+
+// forbidding returns the rules that keep the program from changing what is
+// denied, folders first, as many as one argument holds.
+func forbidding(denied []string) string {
+	var folders, files []string
+	for _, name := range denied {
+		if strings.HasSuffix(name, "/") {
+			folders = append(folders, "Edit(/"+name+"**)")
+		} else {
+			files = append(files, "Edit(/"+name+")")
+		}
+	}
+	rules := strings.Join(append(folders, files...), ",")
+	if len(rules) <= argumentLimit {
+		return rules
+	}
+	// Whole rules only.
+	return rules[:max(strings.LastIndexByte(rules[:argumentLimit+1], ','), 0)]
+}
 
 // run returns what the program answered, how running it went, and what the task
 // should do about it.
@@ -154,6 +180,9 @@ func (c CLI) run(ctx context.Context, r request, start func(prepare func(dir str
 	if r.tools != "" {
 		// Restricted, the tools stay inside the directory.
 		arguments = append(arguments, "--restricted", "--permission-mode", "acceptEdits")
+	}
+	if rules := forbidding(r.denied); rules != "" {
+		arguments = append(arguments, "--disallowedTools", rules)
 	}
 	var command *exec.Cmd
 	var stdout events

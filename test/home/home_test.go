@@ -550,6 +550,27 @@ PATH="${PATH#*:}" exec docker "$@"
 	h.refused("goes back to", "up", broken)
 	h.expectVersion(old)
 
+	// So does one whose pages fail, on the copy or once it has taken over.
+	for where, url := range map[string]string{
+		"on the copy": "*//127.0.0.1:*/trouble", "in place": `*"//localhost:$DENDEN_HOME_PORT/trouble"`,
+	} {
+		bad := change("pages fail " + where)
+		h.stub("curl", "BAD="+bad+`
+case "$*" in `+url+`)
+	# Only the new version fails, not the one that Den ran before.
+	case "$*$(docker inspect --format '{{.Config.Image}}' "$DENDEN_HOME_PROJECT-server-1")" in
+	*//127.0.0.1:*|*"$BAD") printf 503; exit 0 ;;
+	esac ;;
+esac
+PATH="${PATH#*:}" exec curl "$@"
+`)
+		h.refused("its page /trouble does not load", "up", bad)
+		h.expectVersion(old)
+		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, "DENDEN_WENT_BACK="+bad[:12]+" /trouble") {
+			h.t.Errorf("Den is not told what it did not keep %s: %s", where, env)
+		}
+	}
+
 	// Work that the version cannot do, and that comes after the trial and the first
 	// look, is still seen before it takes over.
 	late := change("late")
@@ -584,7 +605,15 @@ PATH="${PATH#*:}" exec docker "$@"
 	if got := h.volumes(); !slices.Equal(got, volumes) {
 		h.t.Errorf("the data moved: %q, was %q", got, volumes)
 	}
-	return next
+
+	// A page that failed already does not hold up an unrelated repair.
+	repair := change("three")
+	h.stub("curl", `case "$*" in */trouble) printf 503; exit 0 ;; esac
+PATH="${PATH#*:}" exec curl "$@"
+`)
+	h.script("up", repair)
+	h.expectVersion(repair)
+	return repair
 }
 
 // stopped returns the services of each call that stops some, in their order.

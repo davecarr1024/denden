@@ -203,12 +203,18 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 	if w.Answerer != nil {
 		answer, diff, err = w.ask(ctx, t, files, head, request, lookAt, prompt, facts, generator, rules)
 	} else {
-		answer, err = model.Edit[said](ctx, t, w.Editor, question(prompt, facts), saidSchema,
-			func(ctx context.Context, prepare func(string) *exec.Cmd) error {
-				var editErr error
-				diff, editErr = files.EditAndGenerate(ctx, prepare, generator, rules)
-				return editErr
-			})
+		var denied []string
+		denied, err = closedTo(ctx, files, request.GetRepository().GetCommit(), head, request.GetMayChange())
+		if err != nil {
+			err = errors.Join(err, t.ReportUsage(ctx, &taskv1.Usage{}))
+		} else {
+			answer, err = model.Edit[said](ctx, t, w.Editor, question(prompt, facts), saidSchema,
+				func(ctx context.Context, prepare func(string) *exec.Cmd) error {
+					var editErr error
+					diff, editErr = files.EditAndGenerate(ctx, prepare, generator, rules)
+					return editErr
+				}, denied...)
+		}
 	}
 	// The same model would most likely do the same again, for the same price.
 	var refusal *workspace.Refusal
@@ -232,6 +238,29 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 		}
 	}
 	return patch, nil
+}
+
+// ruleSyntax are the characters that mean something in a rule of what an editor
+// may not change.
+const ruleSyntax = "*?[]{}!\\,() \t\r\n"
+
+// closedTo returns what an editor is to be refused while it works: the files of
+// the head that workspace.Allowed refuses to have changed, and the test harness,
+// where it refuses new files too. A path that no rule can name is left to the
+// check of the patch, which has the last word on all of them.
+func closedTo(ctx context.Context, files *workspace.Workspace, base, head string, named []string) ([]string, error) {
+	before, baseErr := files.Files(ctx, base)
+	now, headErr := files.Files(ctx, head)
+	allow := workspace.Allowed(named)
+	closed := []string{"internal/testkit/"}
+	for _, name := range now {
+		_, existed := slices.BinarySearch(before, name)
+		// Without contents, so that only the path is judged.
+		if allow(workspace.Changed{Path: name, Added: !existed}) != nil && !strings.ContainsAny(name, ruleSyntax) {
+			closed = append(closed, name)
+		}
+	}
+	return closed, errors.Join(baseErr, headErr)
 }
 
 // Permitted refuses a request that permits a file that Denden never writes, such as

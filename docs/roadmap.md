@@ -932,8 +932,10 @@ files that the standards list for it.
 #### The First Signed Change
 
 I [decided](decisions.md#who-decides) to try this on Den before the rehearsal below. *Done* on
-30 December 2026 with #203, one small change to `docs/decisions.md`. The list of files is empty
-again, so no signature lands anything until step 2 of the rollout below allows it.
+30 December 2026 with #203, one small change to `docs/decisions.md`. The list of files was
+empty again after it. Since 31 December it holds the three areas that I
+[chose](decisions.md#who-decides), which are small and easy to undo. Everything else that is
+protected waits for step 2 of the rollout below.
 
 - **What it showed:** I can sign at Den's own address. Two reviews by models and GitHub's check
   came first, then the question, and nothing ran while it waited for an hour and three quarters.
@@ -968,6 +970,8 @@ approval before landing, and [safe upgrades](v2.md#upgrading-den).
    The owner decides that transition. With the owner's explicit approval,
    the coordinator lands the reviewed standards and delivery rules under
    the existing process. No change can enable its own landing.
+   Alerts, the use of the plans and the commands on GitHub went ahead of this, by the
+   owner's decision.
 3. Verify the first two real signed landings on Den, in order, with a way
    to stop them. Compare the approved, checked, landed and running commits.
    Stop on a mismatch. Only the live evidence closes the rollout. Keep

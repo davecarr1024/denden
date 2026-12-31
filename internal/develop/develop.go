@@ -28,7 +28,7 @@ import (
 )
 
 const (
-	version = "v13"
+	version = "v14"
 
 	defaultRounds = 3
 	// MaxRounds is how many rounds fit into a tree of tasks, which each round
@@ -251,10 +251,25 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 			return work.HandOff(next, err)
 		}
 	}
+	// look is the key under which main is looked at for a head that passed. After a
+	// second check it has to be looked at anew.
+	look := "update"
+	// A check can fail by chance. If neither the fixer nor a newer main changes the
+	// head, it is checked once more, and this step goes on from that verdict. A step
+	// of its own for that would make the deepest tree too deep.
+	if !passed && unchanged && last != nil && !in.Develop.GetCheckedAgain() {
+		look = "update-passed"
+		var err error
+		if in, err = checkAgain(p, in); err != nil {
+			return none, err
+		}
+		end.Checked, passed = in.Checked, in.Checked.GetResult() == changev1.Checked_RESULT_PASSED
+		unchanged = !passed
+	}
 	if passed && !unchanged && !in.Develop.GetWithoutReview() {
 		// A review of a head that main has left behind would be wasted.
 		var err error
-		if behind, err = keepUp(p, "update", in, reviewed, end); err != nil {
+		if behind, err = keepUp(p, look, in, reviewed, end); err != nil {
 			return none, err
 		}
 		if behind.GetPullRequest() != nil {
@@ -270,6 +285,7 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		round := work.Step(p, "round", DevelopChange, &changev1.DevelopChangeRequest{
 			Request: in.Develop.GetRequest(), MaxRounds: in.Develop.GetMaxRounds(), WithoutReview: in.Develop.GetWithoutReview(),
 			FinishedRounds: end.Rounds, LastPatch: in.Patch, LastChecked: in.Checked, LastReviewed: reviewed, Updates: in.Develop.GetUpdates(),
+			CheckedAgain: in.Develop.GetCheckedAgain(),
 		})
 		if !passed {
 			return work.HandOff(round, p.Err)
@@ -347,6 +363,20 @@ func nextStep(ctx context.Context, t *work.Task, in *changev1.NextStepRequest) (
 		end.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
 	}
 	return work.Return(end)
+}
+
+// checkAgain has the failed head of a step checked once more. It returns the step
+// with the new verdict, which records that the change has had its second check.
+func checkAgain(p *work.Plan, in *changev1.NextStepRequest) (*changev1.NextStepRequest, error) {
+	checked, err := work.Outcome(p, work.Step(p, "check-again", publish.CheckChange, &changev1.CheckChangeRequest{
+		Head: in.Checked.GetHead(), FailedRunUrl: in.Checked.GetRunUrl(),
+	}))
+	if err != nil {
+		return nil, err
+	}
+	in = proto.CloneOf(in)
+	in.Checked, in.Develop.CheckedAgain = checked, true
+	return in, nil
 }
 
 // judged has a model that wrote none of a change say whether it may land. It returns the task

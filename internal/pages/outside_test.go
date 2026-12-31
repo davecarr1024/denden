@@ -117,7 +117,6 @@ func TestWhatWaitsOutsideIsSaidInOneLine(t *testing.T) {
 		want      string
 	}{
 		"no section":        {standingOf(t, "## The Trial\n\n- **Title** rest.\n"), "has no “What Waits For Me” section."},
-		"empty":             {standingOf(t, heading+"## The Trial\n"), "section of docs/standing.md is empty."},
 		"a paragraph":       {standingOf(t, heading+"Nothing now.\n"), otherForm},
 		"no title":          {standingOf(t, heading+"- **Title** rest.\n- No title here.\n"), otherForm},
 		"a title of spaces": {standingOf(t, heading+"- **  ** rest.\n"), otherForm},
@@ -131,6 +130,13 @@ func TestWhatWaitsOutsideIsSaidInOneLine(t *testing.T) {
 		if !strings.Contains(part, test.want) || strings.Count(part, "<p") != 1 || strings.Contains(part, "<li") || strings.Contains(part, "secret") {
 			t.Errorf("%s: want one line that says %q:\n%s", name, test.want, part)
 		}
+	}
+}
+
+func TestNothingToDoOutsideShowsNothing(t *testing.T) {
+	t.Parallel()
+	if body := outsidePage(t, standingOf(t, "## What Waits For Me\n\n## The Trial\n"))(); strings.Contains(body, "outside Den") {
+		t.Errorf("want nothing of what waits outside:\n%s", body)
 	}
 }
 
@@ -179,10 +185,10 @@ func TestTheRealStandingSaysWhatWaits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	part := outsideOf(t, outsidePage(t, standingOf(t, string(text)))())
-	if !strings.Contains(part, "<li>") {
-		t.Errorf("For you shows nothing of docs/standing.md. It wants a section \"What Waits For Me\" that holds "+
+	body := outsidePage(t, standingOf(t, string(text)))()
+	if strings.Contains(body, "docs/standing.md") {
+		t.Errorf("For you cannot read docs/standing.md. It wants a section \"What Waits For Me\" that is empty or holds "+
 			"only a list, each entry with a short title in bold, as in \"- **Title** and the rest\", "+
-			"and going on in indented lines. The page says:\n%s", part)
+			"and going on in indented lines. The page says:\n%s", outsideOf(t, body))
 	}
 }

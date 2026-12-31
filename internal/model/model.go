@@ -46,8 +46,12 @@ type Editor interface {
 	// about it. The caller runs the program that does it: run gets a function that
 	// makes the command for a directory. Errors are as for Ask, and an error of the
 	// caller comes back unless the model says itself why it failed.
+	//
+	// denied are what the model may not change: files, and folders that end with a
+	// slash, by their paths from the directory. The model is refused while it works,
+	// as far as it can be, so the caller still has to check what was changed.
 	Edit(ctx context.Context, question, schema string,
-		run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error) (Answer, error)
+		run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error, denied ...string) (Answer, error)
 }
 
 // Answer is what came of asking a model.
@@ -70,9 +74,9 @@ func Ask[T any](ctx context.Context, t *work.Task, m Model, question, schema str
 
 // Edit has files changed for a running task, and otherwise does what Ask does.
 func Edit[T any](ctx context.Context, t *work.Task, e Editor, question, schema string,
-	run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error,
+	run func(ctx context.Context, prepare func(dir string) *exec.Cmd) error, denied ...string,
 ) (T, error) {
-	answer, err := e.Edit(ctx, question, schema, run)
+	answer, err := e.Edit(ctx, question, schema, run, denied...)
 	return read[T](ctx, t, e, answer, err)
 }
 

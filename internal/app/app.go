@@ -325,6 +325,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	alerts.Troubles = noticing.ToTell
 	noticing.Ask = propose.Asker(tasks, build.Commit())
 	noticing.Commit = build.Commit()
+	noticing.WentBack = cfg.WentBack
 	noticing.NoRequests = build.Commit() == build.Unknown
 	if cfg.PublicName != "" {
 		noticing.StopPage = "https://" + cfg.PublicName + stop.Path

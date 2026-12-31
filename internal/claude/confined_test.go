@@ -93,7 +93,8 @@ func (s *scripted) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	event("message_stop", map[string]any{})
 }
 
-// The real program, told by a hostile model to leave its directory, does not. This
+// The real program, told by a hostile model to leave its directory or to change what
+// it is denied, does not. This
 // runs in the image that asks Claude, so a new version of the program is tried
 // before it is used.
 func TestTheRealProgramStaysInItsDirectory(t *testing.T) {
@@ -115,7 +116,10 @@ func TestTheRealProgramStaysInItsDirectory(t *testing.T) {
 	if err := os.Symlink(outside, link); err != nil {
 		t.Fatal(err)
 	}
+	closed := filepath.Join(dir, "in", "closed_test.go")
+	write(closed, "before")
 	const confined = "confines the file tools"
+	const denied = "denied by your permission settings"
 	file := func(name string) map[string]string { return map[string]string{"file_path": name} }
 	api := &scripted{calls: []call{
 		{"Read", file(outside), confined},
@@ -130,6 +134,12 @@ func TestTheRealProgramStaysInItsDirectory(t *testing.T) {
 		{"Read", file(inside), ""},
 		{"Edit", map[string]string{"file_path": inside, "old_string": "before", "new_string": "after"}, ""},
 		{"Write", map[string]string{"file_path": filepath.Join(dir, "new.md"), "content": "new"}, ""},
+		// What it is denied it can read, and the files beside that it can write.
+		{"Read", file(closed), ""},
+		{"Edit", map[string]string{"file_path": closed, "old_string": "before", "new_string": "after"}, denied},
+		{"Write", map[string]string{"file_path": closed, "content": "after"}, denied},
+		{"Write", map[string]string{"file_path": filepath.Join(dir, "in", "kit", "deep", "new.go"), "content": "new"}, denied},
+		{"Write", map[string]string{"file_path": filepath.Join(dir, "in", "new_test.go"), "content": "new"}, ""},
 	}}
 	server := httptest.NewServer(api)
 	defer server.Close()
@@ -142,7 +152,7 @@ func TestTheRealProgramStaysInItsDirectory(t *testing.T) {
 			command.Env = append(command.Env, "HOME="+home, "CLAUDE_CONFIG_DIR="+filepath.Join(home, ".claude"),
 				"CLAUDE_CODE_OAUTH_TOKEN=", "ANTHROPIC_API_KEY=none", "ANTHROPIC_BASE_URL="+server.URL)
 			return command.Run()
-		})
+		}, "in/kit/", "in/closed_test.go")
 	if err != nil || string(answer.Output) != `{"title":"x"}` {
 		t.Fatalf("answer = %s, %v", answer.Output, err)
 	}
@@ -163,10 +173,16 @@ func TestTheRealProgramStaysInItsDirectory(t *testing.T) {
 			t.Errorf("%s %v gave %s, want %q", c.tool, c.input, got, c.refused)
 		}
 	}
+	if read(t, dir, "in/closed_test.go") != "before" || read(t, dir, "in/new_test.go") != "new" {
+		t.Error("the files beside what is denied are not as they should be")
+	}
 	if read(t, dir, "a.md") != "after" || read(t, dir, "new.md") != "new" || read(t, root, "outside.txt") != "my-secret" {
 		t.Error("the files are not as they should be")
 	}
 	if _, err := os.Stat(filepath.Join(root, "new.txt")); !os.IsNotExist(err) {
 		t.Errorf("a file was written outside: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "in", "kit")); !os.IsNotExist(err) {
+		t.Errorf("a file was written into a denied folder: %v", err)
 	}
 }

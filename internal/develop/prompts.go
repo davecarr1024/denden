@@ -29,7 +29,9 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
   explicitly permits. Call a helper from each test that needs setup and register teardown
   with t.Cleanup. If that cannot test the requested behavior, explain the obstacle rather
   than move startup code into production or skip a test.
-` + guardedRule + harnessRule + `- Leave gen/ alone. It is made again from the contract files after you finish, so write
+` + guardedRule + harnessRule + `- If a tool refuses a file, the request does not let you change it, so leave it, do what you
+  can without it, and say in the explanation what is missing.
+- Leave gen/ alone. It is made again from the contract files after you finish, so write
   the code that uses it as if that had happened.
 - internal/contract/published-contracts.txt can only be added to, and only if may_change
   names it. It holds a hash for each version of a contract, which you cannot compute. The

@@ -30,7 +30,7 @@ func (u unpriced) Ask(context.Context, string, string) (model.Answer, error) {
 	return model.Answer{Output: []byte(u.output)}, u.err
 }
 
-func (u unpriced) Edit(ctx context.Context, _, _ string, run func(context.Context, func(string) *exec.Cmd) error) (model.Answer, error) {
+func (u unpriced) Edit(ctx context.Context, _, _ string, run func(context.Context, func(string) *exec.Cmd) error, _ ...string) (model.Answer, error) {
 	return model.Answer{Output: []byte(u.output)}, errors.Join(u.err, run(ctx, nil))
 }
 
