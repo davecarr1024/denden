@@ -112,10 +112,11 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 	for n := range 2 {
 		p.changes(n + 1)
 		p.ended()
-		p.fails(n+2, "a")
 		if n == 1 {
+			// Before the failures, since Denden may ask as soon as they have ended.
 			proposal("wait")
 		}
+		p.fails(n+2, "a")
 		p.later(time.Hour)
 	}
 	cancel := func(id string) {

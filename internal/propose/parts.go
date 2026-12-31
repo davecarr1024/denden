@@ -31,15 +31,18 @@ var heading = regexp.MustCompile(`^#{1,6} \S`)
 // sections cuts a document at its headings. Joined again, they are the document.
 func sections(document string) []section {
 	all := []section{{}}
-	fenced := false
+	// The last section goes from start to at.
+	start, at, fenced := 0, 0, false
 	for line := range strings.Lines(document) {
 		if strings.HasPrefix(strings.TrimSpace(line), "```") {
 			fenced = !fenced
 		}
 		if !fenced && heading.MatchString(line) {
 			all = append(all, section{heading: strings.TrimSpace(line)})
+			start = at
 		}
-		all[len(all)-1].text += line
+		at += len(line)
+		all[len(all)-1].text = document[start:at]
 	}
 	return all
 }
@@ -51,19 +54,29 @@ func long(p *proposalv1.Project) []*proposalv1.Document {
 
 // there checks that the chosen parts are there.
 func there(in *proposalv1.ChoosePartsRequest, out *proposalv1.Parts) error {
+	known := places(in.Project)
 	for _, part := range out.Parts {
-		if !has(in.Project, part) {
+		if !known[place{part.Path, part.Heading}] {
 			return fmt.Errorf("no long document %q has the heading %q", part.Path, part.Heading)
 		}
 	}
 	return nil
 }
 
-func has(p *proposalv1.Project, part *proposalv1.Part) bool {
-	return slices.ContainsFunc(long(p), func(d *proposalv1.Document) bool {
-		return d.Path == part.Path && part.Heading != "" &&
-			slices.ContainsFunc(sections(d.Text), func(s section) bool { return s.heading == part.Heading })
-	})
+// place says where a part stands.
+type place struct{ path, heading string }
+
+// places returns all parts of the long documents that have a heading.
+func places(p *proposalv1.Project) map[place]bool {
+	known := map[place]bool{}
+	for _, d := range long(p) {
+		for _, s := range sections(d.Text) {
+			if s.heading != "" {
+				known[place{d.Path, s.heading}] = true
+			}
+		}
+	}
+	return known
 }
 
 // leftOut begins the line that names what a cut document leaves out.
@@ -152,9 +165,10 @@ func ChooseBy(m model.Model, plan string) work.Implementation {
 		if err != nil {
 			return work.Result[*proposalv1.Parts]{}, err
 		}
+		known := places(in.Project)
 		for _, chosen := range a.Parts {
 			// A heading that it made up is no reason to go without the others.
-			if part := (&proposalv1.Part{Path: chosen.Path, Heading: strings.TrimSpace(chosen.Heading)}); has(in.Project, part) {
+			if part := (&proposalv1.Part{Path: chosen.Path, Heading: strings.TrimSpace(chosen.Heading)}); known[place{part.Path, part.Heading}] {
 				out.Parts = append(out.Parts, part)
 			}
 		}
@@ -182,7 +196,6 @@ func partsQuestion(in *proposalv1.ChoosePartsRequest) string {
 // cut keeps the chosen parts that have room, the most needed first, where they stand in
 // their document.
 func cut(_ context.Context, _ *work.Task, in *proposalv1.CutProjectRequest) (work.Result[*proposalv1.Project], error) {
-	type place struct{ path, heading string }
 	size, keep := map[place]int{}, map[place]bool{}
 	for _, d := range long(in.Project) {
 		for _, s := range sections(d.Text) {
