@@ -85,7 +85,13 @@
 
 {{define "trouble"}}<h1>What is wrong</h1>
 {{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so this may be out of date.</p>{{end}}
-{{range .Cases}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}</p>
-{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
-{{else}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}
+{{with .Needing}}<h2>Needs you</h2>
+{{range .}}{{template "trouble-case" .}}{{end}}{{end}}
+{{with .Others}}<h2>Denden's to handle</h2>
+{{range .}}{{template "trouble-case" .}}{{end}}{{end}}
+{{if not .Cases}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}
 {{if .Over}}<details id="over"><summary>Over since, from the last day</summary>{{range .Over}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}</p>{{end}}</details>{{end}}{{end}}
+
+{{define "trouble-case"}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}{{with .Do}}<br>{{text .}}{{end}}</p>
+{{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
+{{end}}

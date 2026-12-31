@@ -59,7 +59,8 @@ func (r Release) Released(cases []Case, tasks []*taskv1.Task, now time.Time) []C
 		// Without a build it was a person's, or a program that nobody released.
 		if a.Build != r.Commit && a.Build != "" && a.Build != build.Unknown &&
 			now.Sub(a.StartedAt.AsTime()) < recent && a.StartedAt.AsTime().After(r.Since.Add(taken)) {
-			cases = append(cases, Case{Key: "release|old|" + name, Title: "The last release did not reach " + name, Task: task[name]})
+			key := "release|old|" + name
+			cases = append(cases, Case{Key: key, Title: "The last release did not reach " + name, Task: task[name], Phone: needsOwner(key)})
 		}
 	}
 	slices.SortFunc(cases, func(a, b Case) int { return cmp.Or(cmp.Compare(a.Key, b.Key), cmp.Compare(a.Task, b.Task)) })

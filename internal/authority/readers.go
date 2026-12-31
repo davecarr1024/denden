@@ -223,7 +223,8 @@ func (p ReadPlans) ListReadings(ctx context.Context, r *connect.Request[planv1.L
 	return hide(ctx, response, err)
 }
 
-// ReadTrouble gives what is wrong to whoever asks, and a reader no titles, which quote tasks.
+// ReadTrouble gives what is wrong to whoever asks, and a reader no titles, which quote tasks,
+// nor what to do about them.
 func ReadTrouble(report func(context.Context) (trouble.Report, error)) func(context.Context) (trouble.Report, error) {
 	return func(ctx context.Context) (trouble.Report, error) {
 		found, err := report(ctx)
@@ -233,7 +234,7 @@ func ReadTrouble(report func(context.Context) (trouble.Report, error)) func(cont
 			}
 			for _, cases := range [][]trouble.Open{found.Cases, found.Over} {
 				for i := range cases {
-					cases[i].Key, cases[i].Title = "", Hidden
+					cases[i].Key, cases[i].Title, cases[i].Do = "", Hidden, ""
 				}
 			}
 		}

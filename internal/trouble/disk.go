@@ -29,7 +29,7 @@ func Disk(size, free uint64) []Case {
 		return nil
 	}
 	return []Case{{Key: diskKey, Title: fmt.Sprintf("Only %d%% of the disk of Den's machine is left", left),
-		Waits: left >= diskFull, Phone: true}}
+		Waits: left >= diskFull, Phone: needsOwner(diskKey)}}
 }
 
 // room returns what is wrong with the disk that holds Root, and whether its size

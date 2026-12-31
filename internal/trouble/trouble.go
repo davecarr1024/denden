@@ -139,7 +139,7 @@ func (s *Service) Look(ctx context.Context) error {
 			if page != "" {
 				why = "its page " + page + " did not load"
 			}
-			found = append(found, Case{Key: back + commit, Phone: true,
+			found = append(found, Case{Key: back + commit, Phone: needsOwner(back + commit),
 				Title: "The release of " + commit + " was not kept: " + why})
 		}
 		found = append(append(found, copied...), disk...)
@@ -275,6 +275,10 @@ type Open struct {
 	Card string
 	// Rounds is how many cards it has had.
 	Rounds int
+	// NeedsOwner says that the owner has to know or act, also of a quiet case.
+	NeedsOwner bool `db:"-"`
+	// Do is what they can do about it, and "" if the case does not need them.
+	Do string `db:"-"`
 }
 
 // Report is what is wrong, as far as the last look that succeeded saw.
@@ -305,6 +309,7 @@ func (s *Service) Report(ctx context.Context) (Report, error) {
 			return fmt.Errorf("read the cases: %w", err)
 		}
 		for _, c := range all {
+			c.NeedsOwner, c.Do = needsOwner(c.Key), ownerDo(c.Key)
 			if strings.HasPrefix(c.Key, overPrefix) {
 				report.Over = append(report.Over, c)
 			} else {

@@ -16,6 +16,22 @@ type troubles struct {
 	Since *timestamppb.Timestamp
 }
 
+// Needing returns the open cases that need the owner.
+func (t troubles) Needing() []trouble.Open { return t.open(true) }
+
+// Others returns the open cases that are Denden's to handle.
+func (t troubles) Others() []trouble.Open { return t.open(false) }
+
+func (t troubles) open(needsOwner bool) []trouble.Open {
+	var cases []trouble.Open
+	for _, c := range t.Cases {
+		if c.NeedsOwner == needsOwner {
+			cases = append(cases, c)
+		}
+	}
+	return cases
+}
+
 func (p pages) trouble(ctx context.Context, _ *http.Request) (page, error) {
 	content := troubles{Report: trouble.Report{Stale: true}}
 	if p.Trouble != nil {
