@@ -64,7 +64,8 @@ func TestBootstrapIsReadOnAPhoneAndADesktop(t *testing.T) {
 	first := helpVersion(t,
 		alone(1, daysAgo(2), "wish-a"),
 		landedChange(2, daysAgo(2), wording(byAgent, "ask-2"), writing(byAgent), landing(byAgent)),
-		landedChange(3, daysAgo(2)),
+		// A session's own change, which Denden did not land.
+		landedChange(3, daysAgo(2), wording(byUnknown, ""), writing(byAgent), landing(byUnknown)),
 		landedChange(4, noon, wording(byPerson, "wish-d"), writing(byPerson), landing(byPerson)),
 	)
 	second := helpVersion(t, landedChange(5, noon, wording(byAgent, "ask-5"), writing(byAgent), landing(byAgent)))
@@ -98,6 +99,9 @@ func TestBootstrapIsReadOnAPhoneAndADesktop(t *testing.T) {
 			document.documentElement.scrollWidth <= innerWidth &&
 			[...document.querySelectorAll("main *")].every((n) => !n.checkVisibility() || n.getBoundingClientRect().right <= innerWidth)`)
 		tab.Wait(keyInItsPlace)
+		// All of that is known, so no bar is hatched.
+		tab.Wait(`document.querySelectorAll(".row .other").length > 0 && !document.querySelector(".row .unknown") &&
+			!!document.querySelector('[data-fold="held: Not landed by Denden, as far as recorded"]')`)
 		if screen == "finger" {
 			// The rows and the strict count fit into one screen, below the bar.
 			tab.Wait(`document.querySelector("#helped > .answer + p").getBoundingClientRect().bottom -

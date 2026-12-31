@@ -3,6 +3,7 @@ package pages_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -150,20 +151,20 @@ func TestTheChangesCountStrictlyWhatNeededNoAgent(t *testing.T) {
 		"This is not yet the stretch of seven days with five releases",
 		"<summary>Request not traced to a person without agent help: 3</summary><p>Pull requests "+pull("4")+" "+pull("7")+" "+pull("9"),
 		"<summary>Not every commit is known to be Denden&#39;s: 2</summary><p>Pull requests "+pull("5")+" "+pull("9"),
-		"<summary>Landing not known to be Denden&#39;s: 2</summary><p>Pull requests "+pull("6")+" "+pull("9"),
-		"Of the 5 that did not qualify, 2 count so only because something is unknown.",
+		"<summary>Not landed by Denden, as far as recorded: 2</summary><p>Pull requests "+pull("6")+" "+pull("9"),
+		"Of the 5 that did not qualify, 1 count so only because something is unknown.",
 		"requests that a person worded: 4. Proposals that a person answered: 1.",
 		// Changes 4 and 7 were worded with a session, and 9 is not known.
 		`<strong class="share">62%</strong> worded without a session<br><span class="why">5 of 8 changes`,
 		// Change 5 was written with a session, and 9 is not known.
 		`<strong class="share">75%</strong> written by Denden`,
-		// Neither the landing of 6 nor that of 9 is known.
+		// Denden did not land 6, and of the landing of 9 nothing is recorded.
 		`<strong class="share">75%</strong> landed by Denden`,
 		`aria-label="2026-12-27, Landed: 1 without a session, 0 not known, 0 otherwise"`,
 		`aria-label="2026-12-26, Worded: 0 without a session, 0 not known, 0 otherwise"><rect class="slot" width="100%" height="60"/></svg>`,
 		`aria-label="2026-12-25, Worded: 4 without a session, 1 not known, 2 otherwise"`,
 		`aria-label="2026-12-25, Written: 5 without a session, 1 not known, 1 otherwise"`,
-		`aria-label="2026-12-25, Landed: 5 without a session, 2 not known, 0 otherwise"`,
+		`aria-label="2026-12-25, Landed: 5 without a session, 1 not known, 1 otherwise"`,
 		// Of 60 pixels for the 7 changes of the fullest day.
 		`<rect class="alone" x="12%" y="25" width="76%" height="35"/><rect class="unknown" fill="url(#hatch)" x="12%" y="17" width="76%" height="8"/><rect class="other" x="12%" y="0" width="76%" height="17"/>`,
 		"from 2026-12-14 to 2026-12-27 at the right",
@@ -223,6 +224,53 @@ func TestEachStepOfAChangeIsJudgedByItself(t *testing.T) {
 		body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, test.change)}})()
 		for i, words := range []string{"worded without a session", "written by Denden", "landed by Denden"} {
 			if want := `<strong class="share">` + test.shares[i] + "</strong> " + words; !strings.Contains(body, want) {
+				t.Errorf("%s: the page does not show %q:\n%s", name, want, body)
+			}
+		}
+	}
+}
+
+func TestWhatIsKnownOfALandingAndOfASessionsOwnChange(t *testing.T) {
+	t.Parallel()
+	const (
+		without = "1 without a session, 0 not known, 0 otherwise"
+		unknown = "0 without a session, 1 not known, 0 otherwise"
+		other   = "0 without a session, 0 not known, 1 otherwise"
+	)
+	for name, test := range map[string]struct {
+		helps          []*reviewv1.Help
+		worded, landed string
+		// unknownOnly is whether the change counts against only for what is unknown.
+		unknownOnly int
+	}{
+		"a landing by somebody not known": {
+			[]*reviewv1.Help{wording(byPerson, "wish-a"), writing(byDenden), landing(byUnknown)}, without, other, 0},
+		"no word of the landing": {
+			[]*reviewv1.Help{wording(byPerson, "wish-a"), writing(byDenden)}, without, unknown, 1},
+		"a session of its own accord": {
+			[]*reviewv1.Help{wording(byUnknown, ""), writing(byAgent), writing(byAgent), landing(byDenden)}, other, without, 0},
+		"one commit is Denden's": {
+			[]*reviewv1.Help{wording(byUnknown, ""), writing(byAgent), writing(byDenden), landing(byDenden)}, unknown, without, 0},
+		"one commit is a person's": {
+			[]*reviewv1.Help{wording(byUnknown, ""), writing(byPerson), writing(byAgent), landing(byDenden)}, unknown, without, 0},
+		"one commit is not known": {
+			[]*reviewv1.Help{wording(byUnknown, ""), writing(byAgent), writing(byUnknown), landing(byDenden)}, unknown, without, 0},
+		"no commit": {
+			[]*reviewv1.Help{wording(byUnknown, ""), landing(byDenden)}, unknown, without, 1},
+		"a request is named": {
+			[]*reviewv1.Help{wording(byUnknown, "ask-1"), writing(byAgent), landing(byDenden)}, unknown, without, 0},
+		"one of two requests is named": {
+			[]*reviewv1.Help{wording(byUnknown, "ask-1"), wording(byUnknown, ""), writing(byAgent), landing(byDenden)}, unknown, without, 0},
+		"no word of the wording": {
+			[]*reviewv1.Help{writing(byAgent), landing(byDenden)}, unknown, without, 0},
+	} {
+		body := ledgerPage(t, &ledger{versions: []*anypb.Any{helpVersion(t, landedChange(1, noon, test.helps...))}})()
+		for _, want := range []string{
+			`aria-label="2026-12-27, Worded: ` + test.worded + `"`,
+			`aria-label="2026-12-27, Landed: ` + test.landed + `"`,
+			fmt.Sprintf("Of the 1 that did not qualify, %d count so only", test.unknownOnly),
+		} {
+			if !strings.Contains(body, want) {
 				t.Errorf("%s: the page does not show %q:\n%s", name, want, body)
 			}
 		}

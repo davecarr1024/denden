@@ -68,7 +68,7 @@ const (
 var heldWords = [heldKinds]string{
 	heldWorded: "Request not traced to a person without agent help",
 	heldWrote:  "Not every commit is known to be Denden's",
-	heldLanded: "Landing not known to be Denden's",
+	heldLanded: "Not landed by Denden, as far as recorded",
 }
 
 // helpCache keeps the versions of the record that were read. A version never
@@ -376,8 +376,14 @@ func (p pages) helpVersions(ctx context.Context, latest int32) ([]*helpKept, boo
 // person has to have worded the request. Who answered a proposal does not count.
 // It also says how each step stands by itself, for the picture, where a request
 // that Denden alone worded was worded without a session.
+//
+// Two things that no help says outright are known from the rest. Denden lands
+// only with a task of its own, which the record would have found, so a landing
+// by an actor not known was not Denden's. And a change for which the record
+// names no request, and whose every commit a development agent wrote, was made
+// by a session of its own accord, which worded it.
 func heldBy(change *reviewv1.LandedChange) (held [heldKinds]bool, shown bool, steps [heldKinds]uint8) {
-	var person bool
+	var person, named, notAgents bool
 	var said [heldKinds]bool
 	for _, help := range change.Helps {
 		var kind int
@@ -394,13 +400,19 @@ func heldBy(change *reviewv1.LandedChange) (held [heldKinds]bool, shown bool, st
 		said[kind] = true
 		human := help.Actor == reviewv1.HelpActor_HELP_ACTOR_PERSON
 		person = person || human && kind == heldWorded
+		unknown := help.Actor == reviewv1.HelpActor_HELP_ACTOR_UNKNOWN
+		named = named || kind == heldWorded && (!unknown || help.Task != "")
+		notAgents = notAgents || kind == heldWrote && help.Actor != reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT
 		switch {
 		case help.Actor == reviewv1.HelpActor_HELP_ACTOR_DENDEN, human && kind == heldWorded:
-		case human, help.Actor == reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT:
+		case human, help.Actor == reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT, unknown && kind == heldLanded:
 			steps[kind] = stepOther
 		default:
 			steps[kind] = max(steps[kind], stepUnknown)
 		}
+	}
+	if said[heldWorded] && !named && said[heldWrote] && !notAgents {
+		steps[heldWorded] = stepOther
 	}
 	for kind := range steps {
 		// What the record does not say at all is unknown too.
