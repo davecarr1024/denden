@@ -118,7 +118,23 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .shape[data-look="view"], .hex { clip-path: polygon(25% 3%, 75% 3%, 100% 50%, 75% 97%, 25% 97%, 0 50%); }
 .shape[data-look="view"] { --line: var(--view); --fill: #e7e0ff; }
 .shape[data-look="known"] { --line: var(--known); --fill: #dbe8fb; clip-path: polygon(12% 0, 66% 0, 90% 24%, 90% 100%, 12% 100%); }
-.old .point .shape { --line: var(--quiet); --fill: var(--wall); color: var(--quiet); }
+.old :is(.point, .thing) .shape { --line: var(--quiet); --fill: var(--wall); color: var(--quiet); }
+/* Something outside Denden. Its task has a mark that counts them, and it is
+   drawn only by the request that is looked at closely. */
+.shape[data-look="outside"] { --line: #7a5c14; --fill: #fbf0cf; clip-path: polygon(0 0, 100% 0, 100% 65%, 50% 100%, 0 65%); }
+.halo { position: relative; }
+.halo .mark { position: absolute; top: -5px; right: -9px; min-width: 15px; padding: 0 2px; border: 1px solid #7a5c14; border-radius: 3px; background: #fbf0cf; color: var(--ink); font: bold 10px/14px system-ui; }
+.canvas.far .halo .mark { scale: calc(1 / var(--scale)); }
+.things-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.thing { display: none; }
+.region.near .thing { display: block; position: absolute; z-index: 1; width: 92px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
+.thing .select > * { pointer-events: auto; }
+.thing .shape { width: 30px; height: 30px; font-size: 15px; }
+.thing strong { display: block; width: fit-content; max-width: 100%; margin: 2px auto 0; background: #f8f9eedd; font-size: 11px; line-height: 1.15; }
+.thing.chosen .shape, .thing .select:hover .shape { --line: var(--ink); }
+.region[data-age] .thing { opacity: var(--fade, 1); }
+.wires .tie { color: #7a5c14; stroke-width: 1.5; }
+.wires .tie.given { stroke-dasharray: 5 4; }
 .hex { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; place-items: center; width: 34px; height: 30px; background: var(--view); color: white; font: bold 11px system-ui; text-decoration: none; }
 .old .hex { background: var(--quiet); }
 
