@@ -1219,15 +1219,46 @@ go_to() {
 
 copies_go_to() { [ ! -e "$knowledge/repository" ] || cat "$knowledge/repository"; }
 
+# try_restore OWNER/NAME gets the copy from GitHub anew and restores it into an empty
+# database, which it then removes. Copying that again must find every version. Den goes on.
+try_restore() {
+  local main="$place" place="$place/try" began="$SECONDS" tried=0
+  say "trying to restore from the repository, into a database of its own"
+  rm -rf "$place" && mkdir "$place" && ln -s ../key "$place/key" &&
+    read_copies "$1" && take_theirs || return 1
+  if hold_den; then
+    restore_copy || tried=1
+    discard_copy || say "a copy is left behind"
+  else
+    tried=1
+  fi
+  let_go_of_den
+  [ "$tried" = 0 ] && [ -z "$(copies status --porcelain)" ] || return 1
+  rm -rf "$place"
+  write "${main#"$dir/"}/tried" "" || return 1
+  say "it can be restored, which took $((SECONDS - began)) seconds"
+}
+restore_copy() {
+  local command
+  discard_copy && new_volume "$home_commit" && start_database copy && quietly copy run --rm --no-deps migrate || return 1
+  for command in knowledge-restore knowledge-copy; do
+    quietly copy run --rm --no-deps --no-TTY --user "$(id -u):$(id -g)" --volume "$place/copy:/copy" server "$command" /copy || return 1
+  done
+}
+tried_lately() { [ -n "$(find "$place/tried" -mtime -30 2>/dev/null)" ]; }
+
 # keep_sending OWNER/NAME [start-over] sends a copy, has Den know, and if it arrived makes this
-# the repository for the next ones.
+# the repository for the next ones. Once a month it also tries to restore from there.
 keep_sending() {
+  local outcome=arrived
   if ! send_copy "$1" "${2:-}"; then
     # What was never set up is not missed.
     [ "$1" != "$(copies_go_to)" ] || tell_den "$problem" || true
     return 1
   fi
-  write knowledge/repository "$1" && tell_den arrived
+  write knowledge/repository "$1" || return 1
+  tried_lately || try_restore "$1" || { say "Knowledge could not be restored from the repository"; outcome=unrestored; }
+  tell_den "$outcome" && [ "$outcome" = arrived ]
 }
 
 knowledge-backup() {
