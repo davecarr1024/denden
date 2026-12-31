@@ -12,7 +12,7 @@ body { margin: 0 auto; max-width: 72rem; padding: 0 1.25rem 4rem; background: va
 header { position: sticky; top: 0; z-index: 10; background: var(--paper); display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.5rem; padding: .75rem 0; border-bottom: 1px solid var(--edge); }
 /* What is jumped to stands below the header. Padding on the page's scrolling would
    instead make it move while the box in the header is written in. */
-#list, [id^="ask-"] { scroll-margin-top: 10rem; }
+#list, #wrong, [id^="ask-"] { scroll-margin-top: 10rem; }
 header p { margin: 0; color: var(--quiet); }
 header #read { margin-left: auto; font-size: .875rem; }
 header #old { color: var(--bad); font-weight: 700; }
@@ -184,7 +184,14 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
 }
 /* A wide window has no bar: the panels of the tabs and of the box are parts of
    the header like any other. */
-.here, #needs, header .tool, header .instance { display: none; }
+.here, header .instance { display: none; }
+/* The signs for what needs the owner stand in the header at every size. */
+#needs { display: flex; }
+#needs:empty { display: none; }
+header .tool { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .15rem; min-width: 44px; min-height: 44px; padding: 0 .2rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; }
+header .tool.waits { color: var(--asks); }
+header .tool.wrong { color: var(--bad); }
+header button.tool { display: none; }
 #menu { display: contents; }
 #request { display: block; position: static; inset: auto; width: auto; height: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; }
 /* Said to a screen reader, and not seen. */
@@ -195,16 +202,13 @@ textarea { flex: 1; min-width: 0; padding: .6rem .9rem; border: 1px solid var(--
   header { flex-wrap: nowrap; gap: .25rem; height: 3rem; padding: 0; }
   header.away { transform: translateY(-100%); }
   @media (prefers-reduced-motion: no-preference) { header { transition: transform .2s; } }
-  main [id], #list, [id^="ask-"] { scroll-margin-top: 3.5rem; }
+  main [id], #list, #wrong, [id^="ask-"] { scroll-margin-top: 3.5rem; }
   .name { flex: none; justify-content: center; width: 44px; height: 44px; gap: 0; font-size: 0; }
   .name strong { display: none; }
   .name svg { width: 28px; height: 28px; }
   .here { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
   header #old { min-width: 0; max-height: 100%; overflow: hidden; font-size: .7rem; line-height: 1.15; }
-  #needs { display: flex; }
-  header .tool { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .15rem; min-width: 44px; min-height: 44px; padding: 0 .2rem; border: 0; border-radius: .5rem; background: none; color: inherit; font-weight: 700; text-decoration: none; }
-  header .tool.waits { color: var(--asks); }
-  header .tool.wrong { color: var(--bad); }
+  header button.tool { display: inline-flex; }
   header:not(:has(#request)) [popovertarget="request"] { display: none; }
   .some { display: none; color: var(--lit); font-size: .7rem; }
   header:has(#request textarea:not(:placeholder-shown)) .some { display: inline; }

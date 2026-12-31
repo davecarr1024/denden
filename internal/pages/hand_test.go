@@ -155,11 +155,9 @@ func TestEveryPageFitsItsScreen(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := inHand(t, screen)
-			for _, page := range browser.Eval[[]string](w.Tab, `[...document.querySelectorAll('nav a[href^="/"]')].map((a) => a.getAttribute("href"))`) {
-				// The stop has a server of its own.
-				if page == "/stop" {
-					continue
-				}
+			// The stop has a server of its own.
+			tabs := browser.Eval[[]string](w.Tab, `[...document.querySelectorAll('nav a[href^="/"]')].map((a) => a.getAttribute("href"))`)
+			for _, page := range append(tabs, "/overview", "/changes", "/tasks", "/views", "/trouble") {
 				load(w.Tab, fmt.Sprintf(`location.assign(%q)`, page))
 				w.fits(page)
 			}

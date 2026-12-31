@@ -30,6 +30,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/gen/denden/view/v1/viewv1connect"
+	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/build"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/show"
@@ -138,6 +139,8 @@ type page struct {
 	Updating, Overdue bool
 	// Needs is what needs the owner, or nil if nothing reads it.
 	Needs *show.Needs
+	// Reader says that whoever asked for the page may only read.
+	Reader bool
 }
 
 // overdue is longer than an update holds Den still, which takes about 7 minutes.
@@ -163,6 +166,7 @@ func (p pages) show(kind string, makePage func(context.Context, *http.Request) (
 			}
 		}
 		made.Needs = p.Needs.Now(r.Context())
+		made.Reader = authority.Reader(r.Context())
 		// A proposal is about the commit that the server was built from.
 		if build.Commit() != build.Unknown {
 			made.RequestKey = propose.NewWishKey()

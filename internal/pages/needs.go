@@ -51,12 +51,20 @@ func Needs(tasks taskv1connect.TaskServiceClient, noticed func(context.Context) 
 	}
 }
 
-// pageNames are what the bar calls the pages that have no tab.
-var pageNames = map[string]string{"task": "Task", "item": "Item", "view": "View", "decision": "Decision", "passkey": "Passkey"}
+// untabbed are the pages that have no tab: what the bar calls each, and the tab
+// that it belongs to, if any.
+var untabbed = map[string]struct{ title, tab string }{
+	"overview": {"Overview", "bootstrap"}, "changes": {"Changes", "bootstrap"}, "tasks": {"Tasks", "execution"},
+	"views": {"Views", "knowledge"}, "trouble": {"Trouble", "for-you"},
+	"task": {title: "Task"}, "item": {title: "Item"}, "view": {title: "View"}, "decision": {title: "Decision"}, "passkey": {title: "Passkey"},
+}
 
 // Header is what the top of the page shows.
 func (p page) Header() show.Header {
-	here := pageNames[p.Name]
+	here, marked := p.Name, p.Name
+	if other, ok := untabbed[p.Name]; ok {
+		here, marked = other.title, other.tab
+	}
 	for _, tab := range show.Tabs {
 		if tab.Name == p.Name {
 			here = tab.Title
@@ -65,7 +73,7 @@ func (p page) Header() show.Header {
 	if p.Problem != "" {
 		here = p.Title
 	}
-	header := show.Header{Tab: p.Name, Here: here, Live: true, Instance: p.Instance, Needs: p.Needs, RequestKey: p.RequestKey}
+	header := show.Header{Tab: marked, Here: here, Reader: p.Reader, Live: true, Instance: p.Instance, Needs: p.Needs, RequestKey: p.RequestKey}
 	if p.ReadAt != nil {
 		header.ReadAt = clock(p.ReadAt)
 	}

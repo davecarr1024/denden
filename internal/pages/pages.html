@@ -94,6 +94,13 @@
 {{if not .Cases}}{{if not .Stale}}<p class="none">Nothing that Denden notices.</p>{{end}}{{end}}
 {{if .Over}}<details id="over"><summary>Over since, from the last day</summary>{{range .Over}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}</p>{{end}}</details>{{end}}{{end}}
 
+{{define "wrong"}}<section id="wrong"><h1>What is wrong and needs you</h1>
+{{if .Unread}}<p>Denden cannot read what is wrong, so it is not known whether anything needs you.</p>
+{{else}}{{if .Stale}}<p>Denden has not looked for trouble {{with .Since}}since {{template "time" .}}{{else}}yet{{end}}, so it is not known whether anything needs you now.</p>{{end}}
+{{range .Needing}}{{template "trouble-case" .}}{{end}}
+{{if not (or .Needing .Stale)}}<p class="none">Nothing that Denden notices needs you.</p>{{end}}{{end}}
+<p class="why">{{if or .Unread (and .Stale (not .Others))}}How many other cases Denden handles itself is not known.{{else}}{{with len .Others}}Denden handles {{.}} other {{if eq . 1}}case{{else}}cases{{end}} itself{{else}}Denden handles no other case itself{{end}}{{if .Stale}}, as far as it last saw{{end}}.{{end}} <a href="/trouble">Trouble</a></p></section>{{end}}
+
 {{define "trouble-case"}}<p>{{text .Title}}{{if .Task}}<br><a href="/task?id={{.Task}}">{{text .Task}}</a>{{end}}{{with .Do}}<br>{{text .}}{{end}}</p>
 {{if .Card}}<p><a href="{{decisionlink .Card}}">Answer its card</a></p>{{else}}<form method="post" action="/trouble/card"><input type="hidden" name="key" value="{{.Key}}"><input type="hidden" name="found" value="{{.FoundAt.UnixNano}}"><button>Give me a card</button></form>{{end}}
 {{end}}
