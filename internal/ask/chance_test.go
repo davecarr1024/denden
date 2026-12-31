@@ -85,6 +85,10 @@ func unsteady(t *testing.T) *planner {
 			if err != nil {
 				return work.Result[*changev1.Developed]{}, err
 			}
+			if in.Request.Text == "ordinary" {
+				// It ends as landed, so that the failed checks are all that there is to find.
+				return work.Return(opened(in.Request.Repository.Commit, true))
+			}
 			return work.Return(&changev1.Developed{
 				Checked: &changev1.Checked{Head: first, Result: changev1.Checked_RESULT_FAILED}, Rounds: 1,
 				End: &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED},
