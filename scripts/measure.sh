@@ -11,7 +11,8 @@ files="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/measure"
 
 DENDEN_CONFIG_SUM="$(sha256sum <"$files/prometheus.yml" | cut -d ' ' -f 1)"
 # As host.sh does.
-DENDEN_READINGS="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}/readings"
+home="${DENDEN_HOME_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/denden/home}"
+DENDEN_READINGS="$home/readings"
 DENDEN_MEASURED="${DENDEN_HOME_PROJECT:-denden-home-7373}"
 export DENDEN_CONFIG_SUM DENDEN_READINGS DENDEN_MEASURED
 own=den-measure
@@ -51,6 +52,26 @@ write_containers() {
   containers | LC_ALL=C sort >"$new" && [ -s "$new" ] && chmod 644 "$new" && mv "$new" "$DENDEN_READINGS/containers.prom"
 }
 
+# releases prints how long each part of the last upgrade took, one that went back included,
+# and when the newest backup was made. scripts/den.sh keeps both.
+releases() {
+  local newest at
+  if [ -s "$home/times" ]; then
+    sed -nE 's/^([a-z]+) ([0-9]+)s$/den_release_part_seconds{part="\1"} \2/p' "$home/times"
+    note den_release_timestamp_seconds "$(stat --format %Y "$home/times")"
+  fi
+  newest="$(find "$home/backups" -mindepth 1 -maxdepth 1 -name '[0-9]*T*Z-*' -printf '%f\n' 2>/dev/null | LC_ALL=C sort | tail -n 1)" || true
+  [ -z "$newest" ] || {
+    at="$(sed -E 's/^(....)(..)(..)T(..)(..)(..)Z.*/\1-\2-\3T\4:\5:\6Z/' <<<"$newest")"
+    note den_backup_timestamp_seconds "$(date --date "$at" +%s)"
+  }
+}
+
+write_releases() {
+  local new="$DENDEN_READINGS/releases.new"
+  releases >"$new" && chmod 644 "$new" && mv "$new" "$DENDEN_READINGS/releases.prom"
+}
+
 measure() { docker compose --project-name "$own" --file "$files/compose.yaml" "$@"; }
 case "$1" in
   up)
@@ -58,6 +79,7 @@ case "$1" in
     mkdir -p "$DENDEN_READINGS" && chmod 755 "$DENDEN_READINGS"
     measure up --detach --quiet-pull --remove-orphans
     write_containers || echo "measure: no control group of a container could be read" >&2
+    write_releases || echo "measure: the last release could not be read" >&2
     ;;
   down) measure down ;;
   *) usage ;;

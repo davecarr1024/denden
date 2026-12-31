@@ -30,6 +30,8 @@ choices about size and speed are to [start from what was measured](ideas.md).
 | Is the machine the limit | `node_memory_MemAvailable_bytes`, `node_pressure_*`, `node_filesystem_avail_bytes`, `node_cpu_seconds_total` |
 | What does each part of Den cost | `container_memory_usage_bytes`, `container_memory_max_usage_bytes` (its peak), `container_cpu_usage_seconds_total`, `container_oom_events_total`, by container, noted every 5 minutes |
 | Which version was it | `den_build_info` |
+| How long did a release take, and trying its backup | `den_release_part_seconds`, by part, with `den_release_timestamp_seconds`. `restore` is a real restore of the newest backup |
+| How much would be lost with the database | `time() - den_backup_timestamp_seconds` |
 | Could all of that be read | `den_read_success`, `up` |
 
 **Logs** name the request, the task and the attempt that a line is about. On Den's machine they go to
