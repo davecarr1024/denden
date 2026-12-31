@@ -201,6 +201,10 @@ type node struct {
 	Undrawn []string
 	// Things counts the things outside Denden that stand by it on the map.
 	Things int
+	// Tries counts its tries as "How it went" does, and tried are those
+	// attempts, in order. Both are set when that is told.
+	Tries int
+	tried []*taskv1.Attempt
 	// Visible says that the map shows it, and Age how many seconds ago its
 	// request ended, if it has. Only the map asks for them.
 	Visible bool
@@ -240,6 +244,15 @@ func (n *node) Unnamed() sign {
 			"lease of "+last.Worker, "lease of "+last.Implementation).Replace(s.Why)
 	}
 	return s
+}
+
+// Listed is what the inspector of the map lists: the tries of a task that was
+// tried more than once, which its mark counts, and else all of its attempts.
+func (n *node) Listed() []*taskv1.Attempt {
+	if n.Tries > 1 {
+		return n.tried
+	}
+	return n.Attempts
 }
 
 // request is a root task with everything below it.
@@ -445,7 +458,8 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	})
 	content.named()
 	for _, region := range content.Regions {
-		if region.Live && region.Root.Visible {
+		// Also of a root that is not drawn, since this counts the tries of the others.
+		if region.Live {
 			region.Root.Went = howItWent(region, nil)
 			region.Root.Went.Result += p.later(ctx, region)
 		}

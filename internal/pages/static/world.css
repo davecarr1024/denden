@@ -125,11 +125,18 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .halo { position: relative; }
 .halo .mark { position: absolute; top: -5px; right: -9px; min-width: 15px; padding: 0 2px; border: 1px solid #7a5c14; border-radius: 3px; background: #fbf0cf; color: var(--ink); font: bold 10px/14px system-ui; }
 .canvas.far .halo .mark { scale: calc(1 / var(--scale)); }
-.things-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Where the things themselves stand beside their task, their number says nothing more. */
+.region.near .halo .mark { display: none; }
+/* How often a task was tried stands at the other side, where the task has its name. */
+.halo .tried { position: absolute; top: -5px; right: calc(100% - 7px); padding: 0 2px; border: 1px solid var(--quiet); border-radius: 7px; background: var(--wall); color: var(--ink); font: bold 10px/12px system-ui; white-space: nowrap; }
+.point.nameless .tried, .canvas.far .tried { display: none; }
+.canvas .region.near .point.nameless .tried { display: block; }
+.things-said, .tries-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .thing { display: none; }
 .region.near .thing { display: block; position: absolute; z-index: 1; width: 92px; transform: translate(-50%, -50%); text-align: center; pointer-events: none; }
 .thing .select > * { pointer-events: auto; }
-/* No larger than the shapes of the tasks beside it. */
+/* No larger than the shapes of the tasks of its request, whose size the script
+   gives the request. */
 .thing .shape { width: min(30px, var(--shape)); height: min(30px, var(--shape)); font-size: min(15px, calc(var(--shape) * .48)); }
 .thing strong { display: block; width: fit-content; max-width: 100%; margin: 2px auto 0; background: #f8f9eedd; font-size: 11px; line-height: 1.15; }
 .thing.chosen .shape, .thing .select:hover .shape { --line: var(--ink); }
@@ -214,7 +221,7 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 /* The request that is looked at names every task, in words that stay of one size. */
 .canvas .region.near .point.nameless .select strong { position: static; width: calc(var(--shape) + 4px); max-width: none; height: auto; margin: 1px -2px 0; clip-path: none; font-size: calc(11px / var(--scale)); white-space: normal; }
 /* The name of a thing beside them is no larger. */
-[data-size="3"] .thing strong { font-size: min(11px, calc(11px / var(--scale))); }
+[data-size="3"] .thing strong, .region[data-things="3"] .thing strong { font-size: min(11px, calc(11px / var(--scale))); }
 
 /* A map that was arranged in a larger room than there is takes no room of its
    own, so that there is nothing to scroll to. */

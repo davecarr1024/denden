@@ -587,6 +587,9 @@ function place() {
     const made = plan.radii.get(root);
     const {rx, ry} = made;
     const low = region.classList.contains("long") ? lowering(plan, made, root) : 0;
+    // Its things are no larger than its tasks, which may be smaller than others.
+    region.style.setProperty("--shape", sizes[made.level].shape + "px");
+    region.dataset.things = made.level;
     for (const point of own) {
       const spot = plan.clusters.get(root).get(point.task);
       Object.assign(point, {radius: spot.shape / 2, x: Math.round(centre.x + spot.x),
@@ -642,6 +645,11 @@ function covered({region, own, things = []}) {
     const half = asks ? Math.max(point.radius + ring, view.scale < 1 ? 22 / view.scale : 0) : point.radius - 2;
     add(point.x - half, point.y - half, 2 * half, 2 * half);
     const {node} = point;
+    // The mark of its tries reaches past its shape, at the upper left.
+    const tried = node.querySelector(".tried");
+    if (tried?.offsetWidth) {
+      add(point.x - point.radius + 7 - tried.offsetWidth, point.y - point.radius - 5, tried.offsetWidth, tried.offsetHeight);
+    }
     for (const words of node.querySelectorAll("strong, .sign")) {
       if (words.offsetWidth <= 1) continue; // Not seen.
       add(point.x - node.offsetWidth / 2 + words.offsetLeft, point.y - point.radius - ring + words.offsetTop,
@@ -788,8 +796,18 @@ function label() {
         const wide = width => width <= 2 * rx - 8;
         const above = fit(words, block, 0, 1000, wide, wide);
         if (above) {
-          found = {...above, y: Math.min(top, highest - tall(above) - 4)};
-          raised.add(name);
+          // Higher up it must not lie on a task of another request. Where one
+          // is in the way, it stays below that, in as many words as have room.
+          const others = measured.filter(other => other.one !== one).flatMap(other => other.boxes);
+          const free = (width, y, high) => wide(width) && y + high <= highest && others.every(box =>
+            centre.x + width / 2 <= box.left || centre.x - width / 2 >= box.right || y + high <= box.top || y >= box.bottom);
+          const y = Math.min(top, highest - tall(above) - 4);
+          const lines = wrap(words, y, block, free);
+          const higher = lines ? {lines, y} : fit(words, block, y, highest, free, free);
+          if (higher) {
+            found = higher;
+            raised.add(name);
+          }
         }
       }
     }
@@ -862,6 +880,14 @@ function surround(titles) {
     // Things stand in a strip as wide as the window, so that all can be seen.
     const wide = arranged.width - 2 * edge;
     const low = Math.max(arranged.left + edge, Math.min(arranged.wide - edge - wide, centre.x - wide / 2));
+    // A title grows where its counts appear, in the same arrangement. A thing
+    // that it would then lie on is put anew.
+    for (const thing of things) {
+      const box = made.spots.get(key(thing))?.box;
+      if (box && box.left < title.right && title.left < box.right && box.top < title.bottom && title.top < box.bottom) {
+        made.spots.delete(key(thing));
+      }
+    }
     // What a thing must not lie on. It also stays off the edges of a shape's
     // square, which a name may use.
     const squares = [...points.values()].map(({x, y, radius}) =>
