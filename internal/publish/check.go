@@ -43,6 +43,9 @@ type Verdict struct {
 	// Log says why the check failed. It is empty if it passed.
 	Log string
 	URL string
+	// FailedBefore is the address of a run that failed, if the head passed all
+	// the same.
+	FailedBefore string
 }
 
 // checkRuns lists the runs of the check on a commit.
@@ -54,12 +57,31 @@ func checkRuns(ctx context.Context, hub github.Client, commit string) ([]github.
 	}), err
 }
 
+// failedRun returns the address of a run that failed on the change itself, and
+// not before anything could judge it. It returns "" if there is none.
+func failedRun(ctx context.Context, hub github.Client, runs []github.Run) (string, error) {
+	for _, run := range runs {
+		if run.Status != "completed" || run.Conclusion != "failure" {
+			continue
+		}
+		jobs, err := hub.Jobs(ctx, run.ID)
+		if err != nil {
+			return "", err
+		}
+		if !outside(failedJobs(jobs)) {
+			return run.URL, nil
+		}
+	}
+	return "", nil
+}
+
 // Check looks once at the check of a head that is on its first check branch. It
 // returns nothing while there is no verdict yet. A run that ended without
 // judging the change, such as a cancelled one, is started again a bounded number
-// of times, as is one that GitHub did not start in a while. Looking again is
-// always safe.
-func Check(ctx context.Context, hub github.Client, commit string, now time.Time) (*Verdict, error) {
+// of times, as is one that GitHub did not start in a while. So is the run at the
+// address failed, which the caller wants to have run once more, unless the head
+// has no runs left: then its verdict stands. Looking again is always safe.
+func Check(ctx context.Context, hub github.Client, commit, failed string, now time.Time) (*Verdict, error) {
 	runs, err := checkRuns(ctx, hub, commit)
 	if err != nil {
 		return nil, err
@@ -67,7 +89,11 @@ func Check(ctx context.Context, hub github.Client, commit string, now time.Time)
 	// A success counts, whichever branch started it.
 	for _, run := range runs {
 		if run.Status == "completed" && run.Conclusion == "success" {
-			return &Verdict{Passed: true, URL: run.URL}, nil
+			before, err := failedRun(ctx, hub, runs)
+			if err != nil {
+				return nil, err
+			}
+			return &Verdict{Passed: true, URL: run.URL, FailedBefore: before}, nil
 		}
 	}
 	// Find the newest check branch that exists.
@@ -97,16 +123,20 @@ func Check(ctx context.Context, hub github.Client, commit string, now time.Time)
 		return nil, nil
 	}
 	run := runs[at]
+	// Once the next branch exists, its run is the newest, so this starts only one.
+	if run.URL == failed && try < checks {
+		return nil, hub.CreateBranch(ctx, checkRef(commit, try+1), commit)
+	}
 	jobs, err := hub.Jobs(ctx, run.ID)
 	if err != nil {
 		return nil, err
 	}
-	failed := failedJobs(jobs)
+	broken := failedJobs(jobs)
 	// A run that was cancelled or never got going says nothing about the change.
-	if (run.Conclusion != "failure" || outside(failed)) && try < checks {
+	if (run.Conclusion != "failure" || outside(broken)) && try < checks {
 		return nil, hub.CreateBranch(ctx, checkRef(commit, try+1), commit)
 	}
-	log, err := failureLog(ctx, hub, run, failed)
+	log, err := failureLog(ctx, hub, run, broken)
 	if err != nil {
 		return nil, err
 	}

@@ -132,6 +132,42 @@ func TestAPatchBecomesACheckedPullRequest(t *testing.T) {
 	}
 }
 
+func TestAHeadThatFailedOnceSaysSoInItsPullRequest(t *testing.T) {
+	t.Parallel()
+	o := publishing(t)
+	patch := o.patch("echo b >> docs/a.md")
+	head, err := o.publish("publish", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.hub.Finish(head.Branch, "failure", githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
+	failed, err := worktest.Await(o.Office, worktest.Ask(o.Office, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head}))
+	if err != nil || failed.Result != changev1.Checked_RESULT_FAILED {
+		t.Fatalf("got %v, %v", failed, err)
+	}
+	checking := worktest.Ask(o.Office, "again", publish.CheckChange,
+		&changev1.CheckChangeRequest{Head: head, FailedRunUrl: failed.RunUrl})
+	o.Until(checking.ID, "postponed", func(task *taskv1.Task) bool { return len(task.Attempts) > 1 })
+	if runs := o.hub.Runs(); len(runs) != 2 {
+		t.Fatalf("got runs %v", runs)
+	}
+	o.hub.Finish(head.Branch+"-2", "success")
+	passed, err := worktest.Await(o.Office, checking)
+	if err != nil || passed.Result != changev1.Checked_RESULT_PASSED || passed.FailedBeforeUrl != failed.RunUrl {
+		t.Fatalf("got %v, %v", passed, err)
+	}
+	// What the input says of the earlier run is not believed: GitHub is asked.
+	passed.FailedBeforeUrl = ""
+	if _, err := worktest.Await(o.Office, worktest.Ask(o.Office, "open", publish.OpenChange,
+		&changev1.OpenChangeRequest{Patch: patch, Checked: passed})); err != nil {
+		t.Fatal(err)
+	}
+	_, bodies := o.hub.Pulls()
+	if want := "The check of this version failed once before it passed: " + failed.RunUrl + "\n"; !strings.Contains(bodies[1], want) {
+		t.Errorf("got body %q", bodies[1])
+	}
+}
+
 func TestAHeadThatHasNotPassedGetsNoPullRequest(t *testing.T) {
 	t.Parallel()
 	o := publishing(t)
