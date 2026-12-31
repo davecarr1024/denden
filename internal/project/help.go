@@ -43,6 +43,9 @@ const (
 	requestPage = 100
 	// dendenEmail is the author of the commits that Denden makes.
 	dendenEmail = "denden@example.invalid"
+	// sessionEmail is the author that Claude Code sets for the commits of its
+	// sessions. Merge commits often have no line that names a model.
+	sessionEmail = "noreply@anthropic.com"
 
 	// The contracts of packages that import this one.
 	developContract = "denden.change.v1.ChangeService.DevelopChange"
@@ -522,7 +525,8 @@ func (r recorder) helps(ctx context.Context, one *arrived, requests []asked, cla
 		help := &reviewv1.Help{Kind: reviewv1.HelpKind_HELP_KIND_WROTE_COMMIT, Actor: reviewv1.HelpActor_HELP_ACTOR_UNKNOWN, Commit: made.SHA}
 		if task, ok := wrote[made.SHA]; ok {
 			help.Actor, help.Task = reviewv1.HelpActor_HELP_ACTOR_DENDEN, madeName(task)
-		} else if !anywhere[made.SHA] && made.Commit.Author.Email != dendenEmail && modelLine.MatchString(made.Commit.Message) {
+		} else if author := made.Commit.Author.Email; !anywhere[made.SHA] && author != dendenEmail &&
+			(author == sessionEmail || modelLine.MatchString(made.Commit.Message)) {
 			// A commit in Denden's name may be from a request too old to be read.
 			help.Actor = reviewv1.HelpActor_HELP_ACTOR_DEVELOPMENT_AGENT
 		}

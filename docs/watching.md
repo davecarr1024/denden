@@ -755,7 +755,8 @@ without a development agent, [on the tab *Bootstrap*](#how-are-we-doing). Every 
   unknown: GitHub shows the same account for the owner and for an agent.
 - **Wrote** is Denden for a commit that was published for a `DevelopChange` of that pull
   request. A commit that Denden did not publish is a development agent's if it has a
-  `Claude-Session` line or a `Co-Authored-By` line that names a model. Any other is unknown,
+  `Claude-Session` line or a `Co-Authored-By` line that names a model, or if its author's email
+  is `noreply@anthropic.com`, which Claude Code sets for its sessions. Any other is unknown,
   also one in Denden's name whose request is too old to be read. A commit in several pull
   requests of one look counts only for the smallest.
 - **Worded** is a person for a request from the box (`wish-`). For one from GitHub (`ask-`)
