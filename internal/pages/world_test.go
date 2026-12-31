@@ -609,14 +609,28 @@ func TestTheWorldArrangesItselfForTheRoomThatThereIs(t *testing.T) {
 	w.inspects("plan/part-with-a-long-name-4", "running")
 	browser.Eval[any](w.Tab, `document.querySelector('`+chosen+`').focus()`)
 
-	// A phone upright: nothing scrolls sideways, and the inspector is below.
+	// A phone upright: nothing scrolls sideways, the inspector is below, and what
+	// is selected is seen above it.
 	before := browser.Eval[map[string]string](w.Tab, places)
 	w.Resize(390, 800)
 	w.Wait(`document.querySelector(".canvas").clientWidth < 390`)
-	w.fitted()
 	w.Wait(`document.documentElement.scrollWidth <= innerWidth`)
 	w.Wait(`(() => { const v = document.querySelector(".viewport"); return v.scrollWidth <= v.clientWidth })()`)
-	w.Wait(`document.querySelector("aside").getBoundingClientRect().top >= document.querySelector(".map").getBoundingClientRect().bottom`)
+	w.Wait(`(() => { const a = document.querySelector("aside"); a.getAnimations().forEach((m) => m.finish());
+		const b = a.getBoundingClientRect(); return b.top >= innerHeight / 2 - 1 && b.bottom >= innerHeight - 1 })()`)
+	w.Wait(rested + ` && (() => {
+		const b = document.querySelector('` + chosen + ` .shape').getBoundingClientRect();
+		return b.left >= 0 && b.right <= innerWidth && b.top >= document.querySelector(".viewport").getBoundingClientRect().top &&
+			b.bottom <= document.querySelector("aside").getBoundingClientRect().top;
+	})()`)
+	// The map may have moved for that. Once the inspector is closed, all of it is
+	// within the map.
+	w.Press("\u001b")
+	w.Wait(`!!document.querySelector("body > aside.closed") && !history.state?.panel`)
+	w.fitted()
+	w.click(chosen)
+	w.inspects("plan/part-with-a-long-name-4", "running")
+	browser.Eval[any](w.Tab, `document.querySelector('`+chosen+`').focus()`)
 
 	// Turned, it arranges anew. The focus and the inspector stay.
 	upright := browser.Eval[map[string]string](w.Tab, places)
@@ -733,11 +747,10 @@ func TestTheWorldHoldsMuchWork(t *testing.T) {
 	}
 
 	// The inspector can be put away, and comes back with a selection.
-	w.click(`[data-panel="close"]`)
-	w.Wait(`getComputedStyle(document.querySelector("aside")).display === "none"`)
-	w.click(`[data-panel="open"]`)
+	w.click(`[data-task="new"] .select`)
 	w.Wait(`getComputedStyle(document.querySelector("aside")).display !== "none"`)
 	w.click(`[data-panel="close"]`)
+	w.Wait(`getComputedStyle(document.querySelector("aside")).display === "none"`)
 	w.click(`[data-task="new"] .select`)
 	w.Wait(`getComputedStyle(document.querySelector("aside")).display !== "none"`)
 	browser.Eval[any](w.Tab, `document.querySelector(".key summary").click()`)
