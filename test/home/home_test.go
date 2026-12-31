@@ -333,10 +333,11 @@ func (h *home) expectPeople(want map[string]int) {
 	}
 }
 
-// Starting a Den takes long, so one does it, and then four go through
-// everything at once: that one is upgraded, and three are made from its backup.
-// The upgrades of one all fail on the copy, one goes back to the version before,
-// and one is upgraded without moving its data.
+// Starting a Den takes long, so one does it, and then five go through
+// everything at once: that one is set up and upgraded, and four are made from its
+// backup. The upgrades of one all fail on the copy, those of another only at home, one
+// goes back to the version before, and one is upgraded without moving its data. What
+// the others do not need stands in a part of its own, so that they do not wait for it.
 // They mostly wait for Docker, so side by side they take little more than one.
 func TestDenKeepsEverything(t *testing.T) {
 	t.Parallel()
@@ -344,6 +345,7 @@ func TestDenKeepsEverything(t *testing.T) {
 	first := strings.TrimSpace(run(t, source, nil, "git", "rev-parse", "HEAD"))
 	h, restored := newHome(t, source), newHome(t, copyRepository(t, source))
 	broken, inPlace := newHome(t, copyRepository(t, source)), newHome(t, copyRepository(t, source))
+	atHome := newHome(t, copyRepository(t, source))
 	h.refused("there is no Den yet", "backup")
 	h.behindProxy()
 	// Nobody could act there, so nothing starts before somebody is named.
@@ -356,49 +358,7 @@ func TestDenKeepsEverything(t *testing.T) {
 		t.Errorf("up does not say where Den is, or says who its owner is:\n%s", started)
 	}
 	h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "eve@example.com": http.StatusForbidden, "": http.StatusForbidden})
-	h.refused("say their logins", "people", "eve")
-	h.script("people", "owner@example.com,bob@github")
-	h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "bob@github": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
-	if out := h.script("people"); strings.TrimSpace(out) != "owner@example.com,bob@github" {
-		t.Errorf("the people are %q", out)
-	}
-	h.script("stop")
-	h.script("start-again")
-	h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
-	// Without it, Den would send no alerts.
-	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
-		// Not what it has instead, because the workers' secret is among it.
-		t.Error("the server does not know its public name")
-	}
-	// The address is asked for, kept on the machine, and given to the server alone.
-	if out, err := h.try("bash", "-c", `echo "https://127.0.0.1:1/ping?from=den" | scripts/den.sh heartbeat`); err != nil {
-		t.Fatalf("set the heartbeat: %v\n%s", err, out)
-	}
-	if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_HEARTBEAT_URL=https://127.0.0.1:1/ping?from=den"`) {
-		t.Error("the server does not have the heartbeat address")
-	}
-	if out, err := h.try("bash", "-c", `echo http://watcher.example | scripts/den.sh heartbeat`); err == nil || !strings.Contains(out, "not an https address") {
-		t.Errorf("an address that is not of https: %v\n%s", err, out)
-	}
-	// Input that ends with nothing to read erases nothing.
-	if out, err := h.try("bash", "-c", `scripts/den.sh heartbeat </dev/null`); err == nil || !strings.Contains(out, "stays as it was") {
-		t.Errorf("closed input: %v\n%s", err, out)
-	}
 	h.ask("asked")
-	// Restart the server while the database and worker keep running.
-	// The stored question must still be there when the server is ready.
-	h.docker("restart", h.project+"-server-1")
-	eventually.Within(t, time.Minute, "Den to answer after its server restarts", func() error {
-		if state := strings.TrimSpace(h.docker("inspect", "--format", "{{.State.Health.Status}}", h.project+"-server-1")); state != "healthy" {
-			return fmt.Errorf("server is %s", state)
-		}
-		return nil
-	})
-	h.expectVersion(first)
-	h.startsAWriter(first)
-	h.expectSecret()
-	h.hidesItsSecret()
-	h.replacesItsSecret()
 	// A backup scheduled under the old name must find the same installation.
 	out, err := h.try("scripts/home.sh", "backup")
 	if err != nil {
@@ -444,11 +404,60 @@ func TestDenKeepsEverything(t *testing.T) {
 		h.signsIn()
 		same := h.takesOverInPlace(first)
 		h.expectWriter(same)
-		h.failAtHome(same)
+	})
+	t.Run("at home", func(t *testing.T) {
+		t.Parallel()
+		h := atHome.in(t)
+		h.script("restore", backup)
+		// It has a writer, so that each of these upgrades has one to stop.
+		h.signsIn()
+		h.failAtHome(first)
 	})
 	t.Run("upgraded", func(t *testing.T) {
 		t.Parallel()
 		h := h.in(t)
+		h.refused("say their logins", "people", "eve")
+		h.script("people", "owner@example.com,bob@github")
+		h.expectPeople(map[string]int{"owner@example.com": http.StatusBadRequest, "bob@github": http.StatusBadRequest, "eve@example.com": http.StatusForbidden})
+		if out := h.script("people"); strings.TrimSpace(out) != "owner@example.com,bob@github" {
+			t.Errorf("the people are %q", out)
+		}
+		h.script("stop")
+		h.script("start-again")
+		h.expectNames(map[string]int{"den.example.ts.net": http.StatusOK, "other.example.ts.net": http.StatusMisdirectedRequest})
+		// Without it, Den would send no alerts.
+		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_PUBLIC_NAME=den.example.ts.net"`) {
+			// Not what it has instead, because the workers' secret is among it.
+			t.Error("the server does not know its public name")
+		}
+		// The address is asked for, kept on the machine, and given to the server alone.
+		if out, err := h.try("bash", "-c", `echo "https://127.0.0.1:1/ping?from=den" | scripts/den.sh heartbeat`); err != nil {
+			t.Fatalf("set the heartbeat: %v\n%s", err, out)
+		}
+		if env := h.docker("inspect", "--format", "{{json .Config.Env}}", h.project+"-server-1"); !strings.Contains(env, `"DENDEN_HEARTBEAT_URL=https://127.0.0.1:1/ping?from=den"`) {
+			t.Error("the server does not have the heartbeat address")
+		}
+		if out, err := h.try("bash", "-c", `echo http://watcher.example | scripts/den.sh heartbeat`); err == nil || !strings.Contains(out, "not an https address") {
+			t.Errorf("an address that is not of https: %v\n%s", err, out)
+		}
+		// Input that ends with nothing to read erases nothing.
+		if out, err := h.try("bash", "-c", `scripts/den.sh heartbeat </dev/null`); err == nil || !strings.Contains(out, "stays as it was") {
+			t.Errorf("closed input: %v\n%s", err, out)
+		}
+		// Restart the server while the database and worker keep running.
+		// The stored question must still be there when the server is ready.
+		h.docker("restart", h.project+"-server-1")
+		eventually.Within(t, time.Minute, "Den to answer after its server restarts", func() error {
+			if state := strings.TrimSpace(h.docker("inspect", "--format", "{{.State.Health.Status}}", h.project+"-server-1")); state != "healthy" {
+				return fmt.Errorf("server is %s", state)
+			}
+			return nil
+		})
+		h.expectVersion(first)
+		h.startsAWriter(first)
+		h.expectSecret()
+		h.hidesItsSecret()
+		h.replacesItsSecret()
 		addMigration(t, h.source, "CREATE TABLE more (a integer)")
 		next := commit(t, h.source)
 		// Den stays as it is while a private worker cannot finish.
@@ -931,7 +940,7 @@ func (h *home) stub(name, script string) {
 }
 
 // failAtHome tries upgrades that work on the copy, and fail only then, but after
-// which Den goes on. Den runs a version that follows the one of the backup.
+// which Den goes on.
 func (h *home) failAtHome(old string) {
 	h.t.Helper()
 	addMigration(h.t, h.source, "CREATE TABLE evenmore (a integer)")
