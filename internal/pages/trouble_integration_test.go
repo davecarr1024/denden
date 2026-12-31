@@ -46,6 +46,15 @@ func TestTheTroublePageSaysWhatIsWrongAndHowFreshThatIs(t *testing.T) {
 	if body := got.Body.String(); !strings.Contains(body, "A plan runs out</p>") || strings.Contains(body, "/task?id=") {
 		t.Error("a case without a task links to one:", body)
 	}
+	// What is over is listed below, with no button.
+	report = trouble.Report{Looked: time.Now(), Over: []trouble.Open{{Title: "It was broken", Task: "ask-2"}}}
+	expect(http.StatusOK, "Nothing that Denden notices", `<details id="over"><summary>Over since, from the last day</summary>`,
+		"It was broken", `href="/task?id=ask-2"`)
+	got = httptest.NewRecorder()
+	handler.ServeHTTP(got, httptest.NewRequest(http.MethodGet, "/trouble", nil))
+	if strings.Contains(got.Body.String(), "/trouble/card") {
+		t.Error("what is over has a button:", got.Body)
+	}
 	failure = errors.New("broken")
 	expect(http.StatusServiceUnavailable, "Not available")
 }

@@ -399,7 +399,8 @@ func (s *Service) CardHandler() http.Handler {
 			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
 			return
 		}
-		if err == nil && !c.Current {
+		// What is over gets no card.
+		if err == nil && (!c.Current || strings.HasPrefix(c.Key, overPrefix)) {
 			http.Error(w, "That trouble is gone. Go back and reload.", http.StatusNotFound)
 			return
 		}
