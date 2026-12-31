@@ -4,7 +4,11 @@ package ask_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -199,6 +203,89 @@ func TestAFailureByChanceIsNotTakenToBeOverWhileItsTestCannotBeRead(t *testing.T
 	p.plans(p.hub.Base)
 	if found := p.found(1); len(found) != 1 {
 		t.Errorf("found %v", found)
+	}
+}
+
+// failFetches puts a git before the real one until the test ends, which fails each fetch
+// that names this commit, and says this about it. After mend it fails no more. A test that
+// calls this cannot run beside others.
+func failFetches(t *testing.T, commit, said string) (mend func()) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	broken := filepath.Join(dir, "broken")
+	script := fmt.Sprintf(`#!/bin/sh
+case " $* " in
+*" fetch "*" %s "*)
+	if [ -e '%s' ]; then
+		echo "%s" >&2
+		exit 128
+	fi
+	;;
+esac
+exec '%s' "$@"
+`, commit, broken, said, git)
+	if err := errors.Join(os.WriteFile(broken, nil, 0o600), os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return func() {
+		if err := os.Remove(broken); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// movedOn is a planner with a failure by chance on a commit that main has moved on from.
+func movedOn(t *testing.T) (p *planner, failed string) {
+	t.Helper()
+	p = unsteady(t)
+	p.chooses(nil)
+	failed = p.hub.Base
+	p.submitAt(failed, "github", "ask-1", "flaky")
+	p.ended()
+	p.hub.Commit("docs/a.md", "b\n")
+	return p, failed
+}
+
+// Not parallel, because it changes where git is found.
+func TestAFailureByChanceWhoseVersionCannotBeFetchedIsNoFinding(t *testing.T) {
+	p, failed := movedOn(t)
+	failFetches(t, failed, "fatal: git upload-pack: not our ref "+failed)
+	p.plans(p.hub.Base)
+	if found := p.found(1); len(found) != 0 {
+		t.Errorf("found %v", found)
+	}
+	p.logged("the version that failed cannot be fetched")
+}
+
+// Not parallel, because it changes where git is found.
+func TestADeskTriesAgainIfItCannotTellWhetherAVersionIsGone(t *testing.T) {
+	for name, one := range map[string]struct {
+		// main says that the fetches of main fail, and not those of the version that failed.
+		main bool
+		said string
+	}{
+		"not reached":      {false, "fatal: unable to access 'x': Could not resolve host: github.com"},
+		"main is not read": {true, "fatal: git upload-pack: not our ref 0123"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p, commit := movedOn(t)
+			if one.main {
+				commit = p.hub.Base
+			}
+			mend := failFetches(t, commit, one.said)
+			p.plans(p.hub.Base)
+			p.logged("could not serve every request")
+			p.chosen(0)
+			mend()
+			if found := p.found(1); len(found) != 1 {
+				t.Errorf("found %v", found)
+			}
+		})
 	}
 }
 

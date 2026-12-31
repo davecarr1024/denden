@@ -133,10 +133,12 @@ func (d Desk) holds(ctx context.Context, main string, c chance, repair string) (
 }
 
 // unchanged reports whether main has the test in the same file as the version that failed.
+// It does not report so if that version cannot be had any more.
 func (d Desk) unchanged(ctx context.Context, main string, c chance) (bool, error) {
-	w, err := workspace.Open(ctx, workspace.Source{Repository: d.Hub.Repository, Base: main, Head: c.head, LocalRepositories: d.Local})
+	source := workspace.Source{Repository: d.Hub.Repository, Base: main, Head: c.head, LocalRepositories: d.Local}
+	w, err := workspace.Open(ctx, source)
 	if err != nil {
-		return false, err
+		return false, d.passOver(ctx, source, c, err)
 	}
 	goMod, _, err := w.File(ctx, main, "go.mod", maxPlan)
 	files, listErr := w.Files(ctx, main)
@@ -158,6 +160,24 @@ func (d Desk) unchanged(ctx context.Context, main string, c chance) (bool, error
 		}
 	}
 	return same, errors.Join(err, w.Close())
+}
+
+// passOver takes the failure to fetch main and the version that failed by chance. It
+// returns nil, and logs it, if main can be fetched alone, so that only the version is
+// missing. If the repository was not reached, or main cannot be read either, it returns an
+// error, so that the desk tries again.
+func (d Desk) passOver(ctx context.Context, source workspace.Source, c chance, failed error) error {
+	if errors.Is(failed, workspace.ErrUnreachable) {
+		return failed
+	}
+	source.Head = source.Base
+	w, err := workspace.Open(ctx, source)
+	if err != nil {
+		return errors.Join(failed, err)
+	}
+	d.Log.WarnContext(ctx, "takes a failure by chance for no finding, because the version that failed cannot be fetched",
+		"test", c.test, "commit", c.head, "error", failed)
+	return w.Close()
 }
 
 // beganAt returns the commit that a request that is mine was made on.
