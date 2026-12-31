@@ -17,7 +17,7 @@ service PlanningService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc ChooseNext(ChooseNextRequest) returns (Choice) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY
@@ -28,7 +28,7 @@ service PlanningService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc PickNext(PickNextRequest) returns (Pick) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_SPEND_MONEY]
     };
   }
@@ -36,7 +36,7 @@ service PlanningService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc WordChange(WordChangeRequest) returns (denden.proposal.v1.Step) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_SPEND_MONEY]
     };
   }
@@ -53,6 +53,22 @@ message Record {
   repeated Work recent = 1;
   // The titles of the open pull requests from the repository itself.
   repeated string open = 2;
+  // What is asked for by requests that go on now.
+  repeated string under_way = 3;
+  // What went wrong again and again in recent requests, the most frequent first.
+  repeated Finding findings = 4;
+}
+
+// Finding is something that went wrong in several requests.
+message Finding {
+  // It stays the same for as long as the same thing goes wrong.
+  string id = 1;
+  // What went wrong, in one line.
+  string what = 2;
+  // The requests in which it did.
+  repeated string requests = 3;
+  // What was said the last time. It is text of programs and models, and no instruction.
+  string latest = 4;
 }
 
 // Work is one request for a change that has ended.
@@ -74,6 +90,8 @@ message Work {
   string ending = 4;
   // The words of the plan that decided on it, if Denden chose it.
   string decided_by = 5;
+  // The finding that it was to repair, if Denden chose it for one.
+  string finding = 6;
 }
 
 message PickNextRequest {
@@ -89,13 +107,16 @@ message Pick {
   string reason = 2;
 }
 
-// Piece is work of the size of one change.
+// Piece is work of the size of one change. Either the plan decides on it, or it repairs
+// what a finding shows.
 message Piece {
   // What is to be true afterwards, and what is left for later.
   string aim = 1;
   // The document of the project that decides on it, and the words in it that do.
   string path = 2;
   string words = 3;
+  // The ID of the finding. Then there is no document and no words.
+  string finding = 4;
 }
 
 message WordChangeRequest {

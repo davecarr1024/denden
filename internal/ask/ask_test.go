@@ -44,12 +44,14 @@ type office struct {
 type tasks struct {
 	worktest.Faulty
 	unlisted atomic.Bool
+	// unread is a request whose tasks cannot be listed the first time.
+	unread atomic.Value
 	// ahead is how far the database's clock seems to be ahead.
 	ahead atomic.Int64
 }
 
 func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
-	if f.unlisted.Load() {
+	if f.unlisted.Load() || q.Msg.Root != "" && f.unread.CompareAndSwap(q.Msg.Root, "") {
 		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no list"))
 	}
 	listed, err := f.TaskServiceClient.List(ctx, q)

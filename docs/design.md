@@ -1605,7 +1605,8 @@ If the project allows it, the publisher also starts work of its own accord, so t
 on with the plan while nobody asks for anything. `.denden/project.json` says how much:
 `"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
 
-It looks for work only when no change goes on and Den runs exactly what is on `main`. So a
+It looks for work only when at most one other change goes on, so that a writer is free, when
+nothing that it chose goes on, and when Den runs exactly what is on `main`. So a
 release is not held up by something that starts just before it. A proposal that waits does not
 count, but a change that waits for the owner's answer does. Then it asks for a choice, at most
 once in an hour, and in a day at most once more than it may start changes. A day is the
@@ -1619,13 +1620,22 @@ built from:
    title once there is a pull request, and otherwise only that it failed. If three changes
    that Denden chose wait for a person, it asks for nothing. A public request that ended without
    a pull request counts as done if its last version is on `main` all the same, because a person
-   landed it.
-2. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
+   landed it. The same rules hold for what it is told of a change that goes on.
+2. **Findings.** From the tasks of those of the 25 whose words were public, a program collects
+   what went wrong: each test that failed GitHub's check, and each way in which a task failed,
+   without what differs from one time to the next. What went wrong in three requests is a
+   finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
+   tests failed at once, one broken change explains that, so it is left out. Once a repair is
+   on `main`, only requests that began with it count.
+3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
-   which work failed twice among those changes.
-3. **Word.** A model words the request, with the documents that say how things are built. A title
-   that an earlier request had is refused. The request also asks to take the piece out of
+   which work failed twice among those changes. Instead of a piece of the plan it can pick the
+   repair of a finding, which it has to name. That comes before the plan if it still wastes
+   work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
+   same finding is not taken again.
+4. **Word.** A model words the request, with the documents that say how things are built. A title
+   that an earlier request had is refused. The request also asks to take a piece of the plan out of
    [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a
    folder that holds the rules for writing, publishing and asking.
 
@@ -1636,7 +1646,8 @@ commit, and then starts the request as one [like any other](#developing-a-change
 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
-of the model, and nothing else checks it.
+of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
+can also fail because several changes broke it on purpose.
 
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
