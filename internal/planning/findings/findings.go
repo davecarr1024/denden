@@ -1,5 +1,5 @@
-// Package findings finds which kind of task has become much dearer or slower, from the
-// tasks of earlier requests.
+// Package findings says what goes wrong again and again in Denden's own record, and which
+// kind of task has become much dearer or slower.
 package findings
 
 import (
@@ -99,19 +99,23 @@ func shortName(contract string) string {
 	return parts[0] + "." + parts[len(parts)-1]
 }
 
-// side adds up the measure for each request. One of which no task says anything is left out.
+// side adds up the measure for each request. A task that never ran is nothing. A request is
+// left out if none of its tasks ran, or if the measure of one that ran is not known, because
+// its sum would be too low.
 func (m measure) side(requests []Request) side {
 	s := side{all: len(requests), models: map[string]bool{}, implementations: map[string]bool{}}
 	for _, request := range requests {
 		var sum int64
-		known := false
+		ran, known := false, true
 		for _, t := range request.Tasks {
-			if n, ok := m.of(t); ok {
-				sum += n
-				known = true
+			if len(t.Attempts) == 0 {
+				continue
 			}
+			n, ok := m.of(t)
+			sum += n
+			ran, known = true, known && ok
 		}
-		if !known {
+		if !ran || !known {
 			continue
 		}
 		s.requests = append(s.requests, request.ID)
@@ -180,16 +184,15 @@ func median(numbers []int64) int64 {
 }
 
 // cost is what the reported usage of all attempts of a task adds up to, however they ended.
-func cost(t *taskv1.Task) (int64, bool) {
-	var sum int64
-	known := false
+// It is not known if one of them reported none.
+func cost(t *taskv1.Task) (sum int64, known bool) {
 	for _, a := range t.Attempts {
-		if a.Usage != nil {
-			sum += a.Usage.Microdollars
-			known = true
+		if a.Usage == nil {
+			return 0, false
 		}
+		sum += a.Usage.Microdollars
 	}
-	return sum, known
+	return sum, true
 }
 
 // duration goes from the start of the first attempt of a task to the end of its last one,

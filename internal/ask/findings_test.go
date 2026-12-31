@@ -63,11 +63,11 @@ func (p *planner) repairs(logs map[string]string, lands bool) {
 			}
 			head := &changev1.Head{Repository: &changev1.Repository{Name: githubtest.Name, Commit: aside}, Base: in.Request.Text}
 			plan := work.NewPlan(ctx, t)
-			checked, err := work.Outcome(plan, work.Step(plan, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head}))
-			if err != nil {
+			if _, err := work.Outcome(plan, work.Step(plan, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head})); err != nil {
 				return work.Result[*changev1.Developed]{}, err
 			}
-			return work.Return(&changev1.Developed{Checked: checked, Rounds: 1, End: &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_NOTHING_CHANGED}})
+			// It ends as landed, so that the failed check is all that there is to find.
+			return work.Return(opened(aside, true))
 		}))
 }
 
@@ -161,7 +161,7 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 	if err := first.Input.UnmarshalTo(in); err != nil || first.Origin.GetKind() != "denden" || first.CapMicrodollars != 5e6 {
 		t.Errorf("asked for %v, %v", first, err)
 	}
-	for _, part := range []string{"What goes wrong: GitHub's check failed on Test", "ing, in ask-", "too late", "-change is on main, and it went wrong again after it\nIt was asked for with these words:\nRepair "} {
+	for _, part := range []string{"What was found: GitHub's check failed on Test", "ing, in ask-", "too late", "-change is on main, and it was found again after it\nIt was asked for with these words:\nRepair "} {
 		if !strings.Contains(in.Wish, part) {
 			t.Errorf("asked with %q, want %q in it", in.Wish, part)
 		}
@@ -205,6 +205,133 @@ func TestAFindingIsLeftAloneWhileItsRepairWaits(t *testing.T) {
 	in := &proposalv1.ProposeRequest{}
 	if len(listed.Msg.Tasks) != 1 || listed.Msg.Tasks[0].Input.UnmarshalTo(in) != nil || !strings.Contains(in.Wish, "-change failed: https://github.test/pull/1 was closed") {
 		t.Errorf("asked for %v", listed.Msg.Tasks)
+	}
+}
+
+// does has a worker do each change as its words say: "break" fails the check, "stop" leaves
+// the change to somebody else, and "dear" and "cheap" report what it cost. Another choose
+// the repair of what was left, once.
+func (p *planner) does(aside, fix string) {
+	p.work(
+		work.Implement(planning.ChooseNext, "fake", "1", func(_ context.Context, _ *work.Task, in *planningv1.ChooseNextRequest) (work.Result[*planningv1.Choice], error) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			p.asked = append(p.asked, in)
+			left := slices.IndexFunc(in.Record.Findings, func(f *planningv1.Finding) bool { return strings.HasPrefix(f.What, "stopped: ") })
+			if left < 0 || slices.ContainsFunc(in.Record.Recent, func(w *planningv1.Work) bool { return w.Finding != "" }) {
+				return work.Return(&planningv1.Choice{Pick: &planningv1.Pick{Reason: "All is well."}})
+			}
+			return work.Return(&planningv1.Choice{
+				Pick:   &planningv1.Pick{Reason: "It wastes work.", Piece: &planningv1.Piece{Aim: "It ends.", Finding: in.Record.Findings[left].Id}},
+				Change: &proposalv1.Step{Title: "Repair", Text: "Do it."},
+			})
+		}),
+		work.Implement(publish.CheckChange, "fake", "1", func(_ context.Context, _ *work.Task, in *changev1.CheckChangeRequest) (work.Result[*changev1.Checked], error) {
+			return work.Return(&changev1.Checked{Head: in.Head, Result: changev1.Checked_RESULT_FAILED, Log: failing("TestRing")})
+		}),
+		work.Implement(develop.DevelopChange, "fake", "1", func(ctx context.Context, t *work.Task, in *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
+			none, text := work.Result[*changev1.Developed]{}, in.Request.Text
+			if strings.HasPrefix(text, "Repair") {
+				return work.Return(opened(fix, true))
+			}
+			// Each attempt reports, or the cost of the request would not be known.
+			for word, cost := range map[string]int64{"dear": 250_000, "cheap": 10_000} {
+				if strings.Contains(text, word) {
+					if err := t.ReportUsage(ctx, &taskv1.Usage{Microdollars: cost}); err != nil {
+						return none, err
+					}
+				}
+			}
+			done := opened(aside, true)
+			if strings.Contains(text, "break") {
+				head := &changev1.Head{Repository: &changev1.Repository{Name: githubtest.Name, Commit: aside}, Base: text}
+				plan := work.NewPlan(ctx, t)
+				if _, err := work.Outcome(plan, work.Step(plan, "check", publish.CheckChange, &changev1.CheckChangeRequest{Head: head})); err != nil {
+					return none, err
+				}
+			}
+			if strings.Contains(text, "stop") {
+				done.Checked.Result, done.Reviewed, done.Landing = changev1.Checked_RESULT_FAILED, nil, nil
+				done.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
+			}
+			return work.Return(done)
+		}))
+}
+
+func TestAChoiceIsShownWhatWentWrongBecameDearerOrWasLeft(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	old, aside := p.hub.Base, p.hub.Aside()
+	p.hub.Commit("docs/a.md", "steady\n")
+	fix := p.hub.Base
+	p.does(aside, fix)
+	n := 0
+	submit := func(base, origin string, count int, text string) {
+		t.Helper()
+		for range count {
+			n++
+			p.submitAt(base, origin, fmt.Sprintf("ask-%d", n), text)
+		}
+	}
+	submit(old, "github", 5, "cheap")
+	submit(old, "github", 3, "dear break")
+	submit(old, "github", 5, "dear stop")
+	// What is private takes part in nothing.
+	submit(old, "den", 3, "dear break stop")
+	p.ended()
+	// Nor can GitHub say at first whether what was left began with the repair.
+	p.through = &http.Client{Transport: &flaky{RoundTripper: http.DefaultTransport, parts: []string{"/compare/" + fix}}}
+	p.plans(fix)
+	p.changes(1)
+
+	const (
+		costs = "change.DevelopChange costs much more than before"
+		ring  = "GitHub's check failed on TestRing"
+		left  = "stopped: the last round that was allowed still failed the check"
+	)
+	// shown says which requests each finding of a choice has.
+	shown := func(choice int) (order []string, requests map[string][]string) {
+		requests = map[string][]string{}
+		for _, f := range p.choices()[choice-1].Record.Findings {
+			order = append(order, f.What)
+			requests[f.What] = slices.Sorted(slices.Values(f.Requests))
+		}
+		return order, requests
+	}
+	named := func(numbers ...int) (names []string) {
+		for _, number := range numbers {
+			names = append(names, fmt.Sprintf("ask-%d", number))
+		}
+		slices.Sort(names)
+		return names
+	}
+	order, requests := shown(1)
+	if !slices.Equal(order, []string{costs, left, ring}) || !slices.Equal(requests[costs], named(6, 7, 8, 9, 10, 11, 12, 13)) ||
+		!slices.Equal(requests[left], named(9, 10, 11, 12, 13)) || !slices.Equal(requests[ring], named(6, 7, 8)) {
+		t.Errorf("shown %v with %v", order, requests)
+	}
+
+	p.later(time.Hour)
+	p.chosen(2)
+	if order, _ := shown(2); !slices.Equal(order, []string{costs, ring}) {
+		t.Errorf("after the repair shown %v", order)
+	}
+
+	submit(fix, "github", 2, "dear stop")
+	p.ended()
+	p.later(25 * time.Hour)
+	p.chosen(3)
+	if order, _ := shown(3); !slices.Equal(order, []string{costs, ring}) {
+		t.Errorf("after two requests with the repair shown %v", order)
+	}
+
+	submit(fix, "github", 1, "dear stop")
+	p.ended()
+	p.later(25 * time.Hour)
+	p.chosen(4)
+	// The private ones were asked as 14 to 16.
+	if _, requests := shown(4); len(requests) != 3 || !slices.Equal(requests[left], named(17, 18, 19)) {
+		t.Errorf("after three requests with the repair shown %v", requests)
 	}
 }
 

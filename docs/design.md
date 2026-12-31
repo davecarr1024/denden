@@ -1710,17 +1710,28 @@ built from, and a program that was built from no commit starts nothing:
    a pull request counts as done if its last version is on `main` all the same, because a person
    landed it. The same rules hold for what it is told of a change that goes on.
 2. **Findings.** From the tasks of those of the 25 whose words were public, a program collects
-   what went wrong: each test that failed GitHub's check, and each way in which a task failed,
-   without what differs from one time to the next. What went wrong in three requests is a
-   finding, and the choice is shown the five most frequent, with what was said the last time. If more than five
-   tests failed at once, one broken change explains that, so it is left out. Once a repair is
-   on `main`, only requests that began with it count.
+   three kinds of finding. The first is what went wrong: each test that failed GitHub's check,
+   and each way in which a task failed, without what differs from one time to the next. It is a
+   finding if it went wrong in three requests. If more than five tests failed at once, one broken
+   change explains that, so it is left out. The second is a kind of task that became much dearer
+   or slower: of the latest 8 requests with it, the median cost or time is at least half as much
+   again as that of those before them, and at least 20 cents or two minutes more, with 5 known
+   numbers on each side. A request is left out of the cost if an attempt of that kind reported no
+   usage, and out of the time if a task of that kind ran and its time is not known, as with a
+   cancelled one. The third is why changes were left to somebody else: why one stopped without a
+   pull request, why Denden did not land it, or why a last repair came to nothing, if three
+   requests share the reason, and it is not so on purpose, such as a wait for an approval. The
+   choice is shown the five findings of all kinds that have the most requests, with what was
+   said last. Once a repair is on `main`, only requests that began with it count, and a finding
+   needs three of them.
 3. **Pick.** A model reads [where things stand](standing.md), the roadmap, and the decisions, and
    picks one piece or says that nothing fits. It has to quote the words that decide on the piece,
    and the contract refuses a quote that the roadmap or that page does not hold, and words on
    which work failed twice among those changes. Instead of a piece of the plan it can pick the
    repair of a finding, which it has to name. That comes before the plan if it still wastes
-   work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
+   work, looks for the cause first, adds no feature, raises no limit, makes no test check less,
+   and leaves out no check or review. A rise that larger requests explain, or what a person has
+   to decide on purpose, is no fault and is not picked. After two repairs, on `main` or not, the
    same finding is not taken again. If it is still there, the publisher asks once for a
    [proposal](#proposals) on it with a cap of 5 dollars, so that the owner hears of it and decides.
    It does that at most once a day, and not while another
@@ -1740,11 +1751,6 @@ belongs to an open milestone, is free, costs no money, and needs nothing from th
 of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
 can also fail because several changes broke it on purpose.
 
-A program can also say why changes were left to somebody else: each reason why a change stopped
-without a pull request, why Denden did not land one, or why a last repair came to nothing, if three
-requests share it, but not what is so on purpose, such as a wait for an approval. The choice does
-not use this yet.
-
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
 made for an older `main` is started only if it is less than 24 hours old, and one that waited for
@@ -1752,10 +1758,6 @@ days while `main` stood still is started too. If nothing was picked, the choice 
 publisher did not find the quote, the same commit is not weighed again for a day. Once `main` has
 moved, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
-
-The package `internal/planning/findings` also finds for which contracts tasks have become much
-dearer or slower, by comparing the latest requests that ended with those before them. The choice
-does not use it yet.
 
 <a name="decisions"></a>
 ### Decisions
