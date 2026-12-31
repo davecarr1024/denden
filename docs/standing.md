@@ -64,7 +64,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01 | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
-| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), not switched on yet | Switching it on, with one change a day. It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
+| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), one change a day | Its first real pick on Den. It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
@@ -159,8 +159,6 @@ can go to the same place later. Passwords, tokens and keys are in neither place.
 
 - **A private repository for the nightly copy of Knowledge,** and a key that the server makes, once #276 runs
   on Den. A session gives me the steps then. Until I have done them, nothing is sent.
-- **Letting Denden start the next piece of its plan by itself,** at first one a day, once #283 runs on Den.
-  That uses the plans without a request of mine, so it needs my yes.
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
 - **A suggestion** that is not built until I say yes: the sessions leave the last fifth of Claude's plan
   to Denden.
@@ -547,8 +545,8 @@ None of them blocks anything. Each goes into the next change that touches its pl
 ## Sketch Of The Planner
 
 The [first slice](design.md#choosing-what-comes-next) picks one piece of the plan, words it and
-starts it. It waits for its setting, which allows one change a day until 5 January 2027 and then
-three. What follows, in this order. The first comes once the first slice has done real work on Den:
+starts it. Its setting allows one change a day, for at most 16 dollars of what the plans
+allow. I said yes to that on 30 December, and more a day needs another yes. What follows, in this order. The first comes once the first slice has done real work on Den:
 
 1. **Denden learns from its own record.** A program finds what failed or was tried twice, what it
    cost, what waited, and what needed a session. Each finding is a candidate for the same desk. What

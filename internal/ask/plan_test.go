@@ -242,7 +242,7 @@ func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
 	for n := range 5 {
 		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
 		stop := p.plans(p.hub.Base)
-		p.chosen(min(n+1, 4))
+		p.chosen(min(n+1, 2))
 		stop()
 		p.later(time.Hour)
 	}
@@ -251,12 +251,12 @@ func TestOnlySoManyChoicesComeToNothingInADay(t *testing.T) {
 func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 1)
-	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "", "", "Ring")
-	for n := range 4 {
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "", "Ring")
+	for n := range 2 {
 		p.hub.Commit("docs/a.md", strings.Repeat("b", n+2))
 		stop := p.plans(p.hub.Base)
 		p.chosen(n + 1)
-		if n == 3 {
+		if n == 1 {
 			p.changes(1)
 		}
 		stop()
@@ -264,7 +264,7 @@ func TestTheLastChoiceOfADayIsStillStarted(t *testing.T) {
 	}
 	p.hub.Commit("docs/a.md", "c\n")
 	p.plans(p.hub.Base)
-	p.chosen(4)
+	p.chosen(2)
 }
 
 func TestNothingIsChosenWhileAChangeGoesOn(t *testing.T) {
