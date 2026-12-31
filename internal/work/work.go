@@ -96,18 +96,28 @@ func childKey(owner, id string) (string, error) {
 }
 
 // Submitted returns the child of a running task with this key, if an earlier
-// attempt submitted it.
-func Submitted[Out proto.Message](ctx context.Context, t *Task, key string) (Handle[Out], bool, error) {
+// attempt submitted it. One whose contract has another version than c is refused,
+// because what it holds may not mean what c says. The error puts the task off and
+// does not end it, so that during an upgrade a program that reads that version
+// can still take it.
+func Submitted[In, Out proto.Message](ctx context.Context, t *Task, key string,
+	c contract.Contract[In, Out],
+) (Handle[Out], bool, error) {
 	if t.lease.Attempt < 2 { // There was no earlier one.
 		return Handle[Out]{}, false, nil
 	}
 	id := t.ID + "/" + key
-	_, err := t.worker.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
+	response, err := t.worker.Tasks.Get(ctx, connect.NewRequest(&taskv1.GetRequest{Id: id}))
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return Handle[Out]{}, false, nil
 	}
 	if err != nil {
 		return Handle[Out]{}, false, fmt.Errorf("look up %s: %w", key, err)
+	}
+	if found := response.Msg.Task.GetContractVersion(); found != c.Version {
+		return Handle[Out]{}, false, &Postponement{Delay: time.Hour, WaitingFor: fmt.Sprintf(
+			"a program that can read the earlier task, because the versions of %s differ: %s has version %d, and this program reads it as version %d",
+			c.Name, id, found, c.Version)}
 	}
 	return Handle[Out]{ID: id}, true, nil
 }

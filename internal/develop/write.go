@@ -86,7 +86,7 @@ func (w Writer) writeChange(ctx context.Context, t *work.Task, in *changev1.Writ
 	// handed off. Asking a model again would be paid again, and other names would
 	// not fit what was submitted.
 	if len(in.LookAt) == 0 {
-		again, found, err := work.Submitted[*changev1.Patch](ctx, t, "again")
+		again, found, err := work.Submitted(ctx, t, "again", WriteChange)
 		if err != nil || found {
 			// No model is asked, so what was reserved for this attempt is free.
 			return work.HandOff(again, errors.Join(err, t.ReportUsage(ctx, &taskv1.Usage{})))
@@ -331,6 +331,9 @@ If "may_need" is true and the only thing in your way is that files which "tree"
 lists are not in "files", set edits to null and name them in "need", at most 8.
 You are then asked once more, with them, so name all that you need to change or
 to read. Otherwise set need to null.
+When you may ask, know that the guides cannot be asked for: they are the
+documents that you are shown only to read, such as AGENTS.md, README.md,
+docs/decisions.md, docs/design.md and docs/roadmap.md.
 
 `
 	answerSchema = `{

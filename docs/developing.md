@@ -119,7 +119,10 @@ The patch that results is judged as any other.
 A first write that lacks files of the commit may ask for up to 8 of them, once. It hands
 off to a second write that is shown them as well and cannot ask again, under the same cap.
 Files that are not there, would not fit, or are among the guides, defer the attempt as before. A repair cannot
-ask.
+ask. The writer is told that guides cannot be asked for. A later attempt of the first write that
+finds the second one checks the version of its contract, and refuses one of another version,
+older or newer, without asking a model. The first write then waits, for a program that reads
+that version.
 
 A worker writes the contents as data and judges
 the whole patch by the same rules as for Claude, including formatting and generation. It

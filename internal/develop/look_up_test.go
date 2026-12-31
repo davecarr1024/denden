@@ -55,6 +55,9 @@ func TestAWriterAsksOnceForTheFilesThatItIsMissing(t *testing.T) {
 	if !strings.Contains(a.questions[0], `"may_need":true`) || !strings.Contains(a.questions[1], `"may_need":false`) {
 		t.Errorf("questions = %q", a.questions)
 	}
+	if !strings.Contains(a.questions[0], "the guides cannot be asked for") {
+		t.Errorf("the first question does not say that guides cannot be asked for: %s", a.questions[0])
+	}
 	if task.HandedOffTo == "" || task.Attempts[0].Usage.GetMicrodollars() != 25 {
 		t.Errorf("task = %v", task)
 	}
@@ -97,6 +100,83 @@ func TestAWriterWaitsWhereOneMoreFileWouldBeTooMany(t *testing.T) {
 	a := &asker{need: `["docs/more.md"]`}
 
 	waiting(t, develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}, req, 25)
+}
+
+// The version of the earlier task is checked before it is taken for the second
+// write. The second write waits all along, so any question would be the first's.
+func TestAnEarlierTaskIsReadOnlyIfItsContractHasTheSameVersion(t *testing.T) {
+	t.Parallel()
+	for name, shift := range map[string]int32{"older": -1, "the same": 0, "newer": 1} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n"})
+			req := namedRequest(hub.Base)
+			req.Repository.Name = githubtest.Name
+			a := &asker{need: `[]`}
+			w := develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}
+			o := worktest.Simulated(t, 5*time.Second)
+			var stopped atomic.Bool
+			stops := work.Implement(develop.WriteChange, "stops", "v1",
+				func(ctx context.Context, task *work.Task, in *changev1.WriteChangeRequest) (work.Result[*changev1.Patch], error) {
+					var none work.Result[*changev1.Patch]
+					if len(in.LookAt) > 0 {
+						return none, &work.Postponement{Delay: time.Hour, WaitingFor: "the writer"}
+					}
+					if stopped.Swap(true) {
+						return none, &work.Postponement{Delay: time.Second, WaitingFor: "the writer"}
+					}
+					p := work.NewPlan(ctx, task)
+					work.Step(p, "again", develop.WriteChange, &changev1.WriteChangeRequest{Request: in.Request, LookAt: []string{"docs/old.md"}})
+					return none, errors.Join(errors.New("the worker stopped"), p.Err)
+				})
+			first := o.Worker("first", stops).Start()
+			h, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, "change", develop.WriteChange,
+				&changev1.WriteChangeRequest{Request: req})
+			if err != nil {
+				t.Fatal(err)
+			}
+			o.Until(h.ID+"/again", "put off", func(task *taskv1.Task) bool { return task.WaitingFor != "" })
+			first.Stop()
+			first.Wait()
+			writer := o.Worker("writer", w.Implementations()...)
+			other := &worktest.Faulty{TaskServiceClient: o.Tasks}
+			other.Alter(func(response any) {
+				if got, ok := response.(*taskv1.GetResponse); ok {
+					got.Task.ContractVersion += shift
+				}
+			})
+			writer.Tasks = other
+			writer.Start()
+
+			task := o.Until(h.ID, "handed off, refused or over", func(task *taskv1.Task) bool {
+				return task.HandedOffTo != "" || task.Outcome != nil || strings.Contains(task.WaitingFor, "differ")
+			})
+			if shift == 0 {
+				if task.HandedOffTo != h.ID+"/again" {
+					t.Errorf("task = %v", task)
+				}
+			} else {
+				// A program that reads the other version can still take it.
+				if task.Outcome != nil || task.HandedOffTo != "" {
+					t.Errorf("task = %v", task)
+				}
+				why := task.WaitingFor
+				for _, part := range []string{
+					"the versions of " + develop.WriteChange.Name + " differ",
+					"has version " + strconv.Itoa(int(develop.WriteChange.Version+shift)) + ",",
+					"reads it as version " + strconv.Itoa(int(develop.WriteChange.Version)),
+				} {
+					if !strings.Contains(why, part) {
+						t.Errorf("it waits for %q, want %q in it", why, part)
+					}
+				}
+			}
+			last := task.Attempts[len(task.Attempts)-1]
+			if last.Usage == nil || last.Usage.Microdollars != 0 || len(a.questions) != 0 {
+				t.Errorf("after %d questions, the last attempt used %v", len(a.questions), last.Usage)
+			}
+		})
+	}
 }
 
 // An attempt that stopped after it asked for files hands off to what it
