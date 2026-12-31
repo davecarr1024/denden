@@ -63,7 +63,10 @@ func TestAnOpenProposalSaysWhoCanReadItsNote(t *testing.T) {
 	hold("other", "denden.test.v1.Other", nil)
 	ask("other/decide")
 	hold("first/approve", decision.Approve.Name, &decisionv1.ApproveRequest{Brief: brief})
+	// The tasks that ask these are not held, so reading them fails: a proposal, and the
+	// change of a proposal's first step.
 	ask("lost/decide")
+	ask("lost-step-1/decide")
 	// Nothing can be typed beside an answer, so who asked it is not read.
 	ask("gone/decide")
 	answer, err := anypb.New(&decisionv1.Response{Choice: "yes"})
@@ -83,8 +86,14 @@ func TestAnOpenProposalSaysWhoCanReadItsNote(t *testing.T) {
 		return got.Body.String()
 	}
 	// A phone alert opens /decision, and the map opens /for-you with the same ID.
-	for _, path := range []string{"/decision?id=first%2Fdecide", "/for-you?id=first%2Fdecide", "/decision?id=later%2Ffollow-up%2Fdecide"} {
+	for _, path := range []string{
+		"/decision?id=first%2Fdecide", "/for-you?id=first%2Fdecide", "/decision?id=later%2Ffollow-up%2Fdecide",
+		"/decision?id=lost%2Fdecide", "/decision?id=lost-step-1%2Fdecide",
+	} {
 		body := get(path, http.StatusOK)
+		if !strings.Contains(body, "<h1>Hear about decisions</h1>") || !strings.Contains(body, `value="yes">Yes, build it</button>`) {
+			t.Errorf("%s does not show the question and its form:\n%s", path, body)
+		}
 		at, text := strings.Index(body, note), strings.Index(body, `<textarea name="text"`)
 		if at < 0 || text < at || strings.Count(body[at:text], "<") != 3 {
 			t.Errorf("%s does not say it next to the optional text:\n%s", path, body)
@@ -95,7 +104,8 @@ func TestAnOpenProposalSaysWhoCanReadItsNote(t *testing.T) {
 			t.Errorf("%s is not an open question without the note:\n%s", path, body)
 		}
 	}
-	get("/decision?id=lost%2Fdecide", http.StatusServiceUnavailable)
+	// A question that cannot be read itself fails the page.
+	get("/decision?id=unread", http.StatusServiceUnavailable)
 	if body := get("/decision?id=gone%2Fdecide", http.StatusOK); !strings.Contains(body, `<p class="said">Yes, build it</p>`) {
 		t.Errorf("the recorded answer is not shown:\n%s", body)
 	}
