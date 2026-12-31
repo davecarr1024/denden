@@ -63,7 +63,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 2. Codex as writer | It looks up files that it is missing, and answers with replacements instead of whole files | | One real request for a page, compared with Claude. Then perhaps a look-up for repairs, and by symbol |
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
-| 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to a private repository, once I have [made that and added a key](hosting.md#keep-knowledge-off-the-machine) | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
+| 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to [a private repository](hosting.md#keep-knowledge-off-the-machine), set up on December 31. Restoring from that repository itself is not tried yet | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
 | 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), one change a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
@@ -145,7 +145,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 | #344, #350 | A writer is told at once that it may not touch a file. I said yes on 31 December, and they are landing |
 | #352 | See row 2, After them. It changes contracts, so it lands on a Den without open work |
 | #280, draft | Denden asks for a repair by itself when finished patches keep getting lost. Waits for the planner's first results |
-| #290, #358, #359 | Replaced by #309, #360 and #363. Can be closed |
+| #290 | Replaced by #309. Can be closed |
 | #233, draft | One program works out what the project's rules ask of a change. After the trial and #228. No review yet |
 | #155, branch `claude/project-thread-nkd03b` | Pieces of Knowledge and reviews of invariants, for row 7. Not to land as it is |
 | #8 | Mockups of the world, for reference. Never lands |
@@ -161,8 +161,6 @@ goes to a private repository of its own. Passwords, tokens and keys are in neith
 
 ## What Waits For Me
 
-- **A private repository for the nightly copy of Knowledge,** and a key that the server makes, which takes
-  about three minutes. [The steps](hosting.md#keep-knowledge-off-the-machine). Until I have done them, nothing is sent.
 - **After the trial:** whether a model's yes may land pages and documents. I am told the result first.
 - **A suggestion** that is not built until I say yes: the sessions leave the last fifth of Claude's plan
   to Denden.
