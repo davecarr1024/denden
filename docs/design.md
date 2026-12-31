@@ -747,8 +747,9 @@ no sign:
 - Any lost request: a later change or proposal has a line that is exactly `Again: <the lost
   request>`. If that one is lost too, it is a case itself.
 - Failed attempts: after the last of them, the same implementation finished at least as many
-  different tasks of the same contract and version as had failed. This holds for each
-  contract and implementation that had the cause.
+  different tasks of the same contract, in any version, as had failed, and none of the tasks
+  that had failed is still to be done. This holds for each contract and implementation that
+  had the cause.
 
 A cause is over only when every lost request and all failed attempts in it are. A lost request
 with no sign says that Den can't tell whether somebody asked again. What is over is listed

@@ -33,9 +33,9 @@ func worked(id, contract, implementation string, when time.Duration) *taskv1.Tas
 		Attempts: []*taskv1.Attempt{{State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED, Implementation: implementation, EndedAt: ago(when)}}}
 }
 
-// tried is a request that goes on, with attempts that broke so long ago.
+// tried is a request that came to its end after attempts that broke so long ago.
 func tried(id, implementation, why string, when ...time.Duration) *taskv1.Task {
-	t := &taskv1.Task{Id: id, Contract: "c", State: taskv1.State_STATE_RUNNING}
+	t := &taskv1.Task{Id: id, Contract: "c", State: taskv1.State_STATE_SUCCEEDED}
 	for _, w := range when {
 		t.Attempts = append(t.Attempts, &taskv1.Attempt{State: taskv1.AttemptState_ATTEMPT_STATE_FAILED,
 			Implementation: implementation, Explanation: why, EndedAt: ago(w)})
@@ -131,7 +131,7 @@ func TestFailedAttemptsAreOverOnceAsMuchWorkWasFinished(t *testing.T) {
 		"one for two":            {[]*taskv1.Task{fine("ask-3", "i", time.Minute)}, false},
 		"one before the failure": {[]*taskv1.Task{fine("ask-3", "i", time.Minute), fine("ask-4", "i", 2*time.Hour)}, false},
 		"another implementation": {[]*taskv1.Task{fine("ask-3", "i", time.Minute), fine("ask-4", "j", time.Minute)}, false},
-		"another version":        {[]*taskv1.Task{fine("ask-3", "i", time.Minute), version}, false},
+		"a newer version":        {[]*taskv1.Task{fine("ask-3", "i", time.Minute), version}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			want := "cause|ask-2|broke"
@@ -140,6 +140,20 @@ func TestFailedAttemptsAreOverOnceAsMuchWorkWasFinished(t *testing.T) {
 			}
 			expect(t, append(slices.Clone(both), test.after...), want)
 		})
+	}
+	// What works for others does not show that work which is still to be done will.
+	for state, over := range map[taskv1.State]bool{
+		taskv1.State_STATE_READY: false, taskv1.State_STATE_RUNNING: false, taskv1.State_STATE_BLOCKED: false,
+		taskv1.State_STATE_CANCELLED: true, taskv1.State_STATE_HANDED_OFF: true,
+	} {
+		// It is for a person, so it is no case of its own while it is ready.
+		hard := tried("ask-1", "i", "broke", 2*time.Hour, time.Hour)
+		hard.State, hard.Human = state, true
+		want := "cause|ask-1|broke"
+		if over {
+			want = "over|" + want
+		}
+		expect(t, []*taskv1.Task{hard, fine("ask-2", "i", time.Minute), fine("ask-3", "i", time.Minute)}, want)
 	}
 	// Each implementation that had the cause has to work again.
 	two := []*taskv1.Task{broke("ask-1", "i"), broke("ask-2", "j"), fine("ask-3", "i", time.Minute)}
@@ -175,13 +189,15 @@ func TestACauseIsCountedOverItsRequests(t *testing.T) {
 
 func TestTheCausesThatDendenWordsAreSaidPlainly(t *testing.T) {
 	for why, want := range map[string]string{
-		"the change is too large to review: it takes 9 bytes, over 8": "A change was too large to review",
-		`refused: "a_test.go" is protected`:                           "A change needed a file that the request does not name",
-		"the patch changes nothing":                                   "A patch changed nothing",
-		"the fix of a failed check changed nothing":                   "The fix of a failed check changed nothing",
-		"the answer would cost more than one attempt may spend":       "An answer would have cost too much",
-		"the project cannot be read: refused":                         "The project's documents could not be read",
-		"something else happened":                                     "something else happened",
+		"the change is too large to review: it takes 9 bytes, over 8":             "A change was too large to review",
+		`refused: "a_test.go" may only be changed if the request names it`:        "A change needed a file that the request does not name",
+		`refused: "internal/testkit/a.go" is part of the test harness`:            "A change needed the test harness, which is closed to it",
+		"project documents are incomplete, too large or may contain a credential": "The project's documents could not be read",
+		"the patch changes nothing":                                               "A patch changed nothing",
+		"the fix of a failed check changed nothing":                               "The fix of a failed check changed nothing",
+		"the answer would cost more than one attempt may spend":                   "An answer would have cost too much",
+		"the project cannot be read: refused":                                     "The project's documents could not be read",
+		"something else happened":                                                 "something else happened",
 	} {
 		got := find([]*taskv1.Task{tried("ask-1", "i", why, time.Hour, time.Hour)}, false)
 		if len(got) != 1 || got[0].Title != want+" (2 times in the last day, last in request ask-1)" {

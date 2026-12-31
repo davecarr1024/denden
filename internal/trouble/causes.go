@@ -30,21 +30,27 @@ const (
 // plainly are the causes that this repository words itself.
 var plainly = []struct{ says, title string }{
 	{"too large to review", "A change was too large to review"},
-	{"is protected", "A change needed a file that the request does not name"},
+	{"if the request names it", "A change needed a file that the request does not name"},
+	{"part of the test harness", "A change needed the test harness, which is closed to it"},
 	{"changes nothing", "A patch changed nothing"},
 	{"the fix of a failed check changed nothing", "The fix of a failed check changed nothing"},
 	{"would cost more than one attempt", "An answer would have cost too much"},
 	{"the project cannot be read", "The project's documents could not be read"},
 	{"cannot read project knowledge", "The project's documents could not be read"},
+	{"project documents are incomplete", "The project's documents could not be read"},
 }
 
-// doer is an implementation at work on one version of a contract.
-type doer struct{ kind, implementation string }
+// doer is an implementation at work on a contract. An upgrade can carry work to a new
+// version of it, so the version does not tell them apart.
+type doer struct{ contract, implementation string }
 
 // failures are the failed attempts of one doer with one cause.
 type failures struct {
 	tasks map[string]bool
 	last  time.Time
+	// unfinished says that one of the tasks is still to be done. What works for others
+	// does not show that it will work for that one.
+	unfinished bool
 }
 
 // gathered is what is known of one cause.
@@ -129,13 +135,14 @@ func byCause(tasks []*taskv1.Task, ended map[string]time.Time, now time.Time) []
 			if replaced[request] {
 				continue
 			}
-			d := doer{kind(t), a.Implementation}
+			d := doer{t.Contract, a.Implementation}
 			f := g.open[d]
 			if f == nil {
 				f = &failures{tasks: map[string]bool{}}
 				g.open[d] = f
 			}
 			f.tasks[t.Id] = true
+			f.unfinished = f.unfinished || unfinished(t)
 			if at.After(f.last) {
 				f.last = at
 			}
@@ -198,7 +205,7 @@ func readSigns(tasks []*taskv1.Task) signs {
 			if !succeeded || a.EndedAt == nil {
 				continue
 			}
-			at, d := a.EndedAt.AsTime(), doer{kind(t), a.Implementation}
+			at, d := a.EndedAt.AsTime(), doer{t.Contract, a.Implementation}
 			if s.done[d] == nil {
 				s.done[d] = map[string]time.Time{}
 			}
@@ -297,8 +304,17 @@ func (s signs) replaced(lost *taskv1.Task, failed time.Time) bool {
 	return false
 }
 
+// unfinished reports whether a task is still to be done, by one worker or another.
+func unfinished(t *taskv1.Task) bool {
+	switch t.State {
+	case taskv1.State_STATE_SUCCEEDED, taskv1.State_STATE_FAILED, taskv1.State_STATE_CANCELLED, taskv1.State_STATE_HANDED_OFF:
+		return false
+	}
+	return true
+}
+
 // workedSince reports whether a doer finished, after its last failure, at least as
-// many tasks as had failed.
+// many tasks as had failed, and none of those is still to be done.
 func (s signs) workedSince(d doer, f *failures) bool {
 	n := 0
 	for _, at := range s.done[d] {
@@ -306,5 +322,5 @@ func (s signs) workedSince(d doer, f *failures) bool {
 			n++
 		}
 	}
-	return n >= len(f.tasks)
+	return n >= len(f.tasks) && !f.unfinished
 }
