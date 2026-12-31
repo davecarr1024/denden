@@ -342,44 +342,48 @@ view, if there was one.
 <a name="tasks-execution-rules"></a>
 ## Tasks: Execution Rules
 
-- **Transitions are pure.** One function, `Apply(state, command, now)`, decides
-  every change. The scheduler saves the new state and its transitions in one
-  database transaction. Tests use the same function with a simulated clock.
-- **The database settles races.** A root task and its descendants form a tree,
-  and commands on one tree are serialized by a database lock on its root. Time
-  comes from the database clock. Correctness never depends on there being only
-  one scheduler process.
-- **Origin.** A root task records where it came from: a kind, of 1 to 20
-  lower-case letters, and a link, which is empty or an https address of at most
-  500 characters. It is set when the task is submitted and never changes. A child
-  has none, and neither has a request that was made before this was recorded, or
-  by an older program. It gives no permission and is no part of the request: the
-  same key and input return the first task, whatever origin is given. A server
-  from before it ignores it in a submission and keeps it in a stored task.
+A change of a task is saved with its transitions in one database transaction. A
+root task and its descendants form a tree. A database lock on the root serializes
+commands on a tree, and time comes from the database clock. Correctness never
+depends on there being only one scheduler process.
 
-  | What asked | Kind | Link |
-  | --- | --- | --- |
-  | A comment on GitHub | `github` | The comment's web address |
-  | The box of a request, or a button that starts one as the box does | `box` | |
-  | `denden` on the command line | `cli` | |
-  | Denden by itself, such as a check of documents or a card about trouble | `denden` | |
-  | A step of a proposal, whose name leads to the proposal | `proposal` | |
+<a name="task-origin"></a>
+### Origin
 
-  No page and no answer on GitHub shows it. Whoever
-  [only reads](#who-may-do-what) gets the kind and not the link.
+A root task records where it came from: a kind, of 1 to 20 lower-case letters,
+and a link, empty or an https address of at most 500 characters. It is set at
+submission and never changes. A child has none, nor has a request made before
+this was recorded, or by an older program. It gives no permission and is no part
+of the request: the same key and input return the first task, whatever origin is
+given. A server from before it ignores it in a submission and keeps it in a
+stored task.
+
+| What asked | Kind | Link |
+| --- | --- | --- |
+| A comment on GitHub | `github` | The comment's web address |
+| The box of a request, or a button that starts one as the box does | `box` | |
+| `denden` on the command line | `cli` | |
+| Denden by itself, such as a check of documents or a card about trouble | `denden` | |
+| A step of a proposal, whose name leads to the proposal | `proposal` | |
+
+No page and no answer on GitHub shows it. Whoever
+[only reads](#who-may-do-what) gets the kind and not the link.
+
+<a name="claims-and-leases"></a>
+### Claims And Leases
+
 - **Exclusive questions.** A contract can limit a question to one open task per
-  key. Only a worker can submit one, as a child for a person with the whole
-  input supplied. Bindings would defer the check until another task finishes.
-  PostgreSQL enforces uniqueness of the contract and key among ready human
-  tasks in all trees. An answer or cancellation releases the key in the same
-  transaction. Repeating the original submission still returns its task.
+  key, among ready human tasks in all trees. Only a worker can submit one, as a
+  child for a person with the whole input supplied, not bound to another task's
+  result. An answer or cancellation releases the key in the same transaction.
+  Repeating the original submission still returns its task.
 - **Order.** A claim takes the oldest of the ready tasks that match the worker's
   offers, and passes over one that is postponed or held back by its budget.
   Among the matching offers that fit the remaining budget, the first wins.
   [Registered plans](#choosing-an-implementation) come after ordinary work.
 - **Leases.** Only the active attempt can finish a task, submit children, or
-  renew, and only while `now < deadline`. Each attempt records which `Finish`
-  ended it, so that repeating that request changes nothing and is accepted.
+  renew, and only while `now < deadline`. Repeating the `Finish` that ended an
+  attempt changes nothing and is accepted.
 - **Upgrades.** Submitting, claiming, and answering name the version of the
   contract that the caller was built with, and another version is refused. A
   server that does not have the version of a stored task leaves that task alone:
@@ -387,158 +391,157 @@ view, if there was one.
   task that took over. A server that has the version goes on with it later. A
   worker whose result cannot be checked repeats it for a minute, in case another
   server can.
-- **Money.** Each root task has a spending cap shared by its descendants.
-  Claiming a paid task reserves its maximum cost. If the attempt expires or is
-  cancelled, the reservation stays charged as *unknown* until usage is
-  reported. Late outcomes are rejected; late usage reports are accepted. The cap
-  is only as firm as the bound that can be enforced on each call: if an attempt
-  reports that it spent more than it reserved, that is counted, because it is
-  true. Each attempt reports its total usage once, when it will spend no more.
-  Until the attempt ends, its whole reservation still counts.
-  A task that the rest of its cap cannot pay for waits, and says so. Once every attempt
-  that reserved money has ended and reported its cost, nothing can come back. If nothing
-  at all is left then, the task fails as *budget exhausted*, because no paid attempt could
-  ever fit. If something is left, but less than the lowest price that was refused, it
-  fails so only 15 minutes after a price was first refused, or after its pause ended or
-  work was last started again if that is later, so that a cheaper worker that was busy has
-  its chance. The failure says
-  what was left and what the lowest price was. The server's clock counts, and a lower
-  price does not begin the wait anew. While something is left of its cap, a task also
-  keeps waiting as long as what is left of the month's budget holds it. If that hold is
-  over when the task would fail, and the cap still covers the price that the month refused,
-  the 15 minutes begin once more, so that a worker with that price has its chance. No task
-  fails so while work is stopped. The server looks only when a worker is refused
-  for the price, also if that worker then gets other work, so a task that no worker asks
-  about waits on. A task whose contract can
-  be done for nothing, such as a comparison by rules, keeps waiting instead. The server
-  is told which contracts always cost.
-- **What was used.** A report also counts tokens: all input and all output, and as parts
-  of those, where the provider says them, what was read from a cache, what was written to
-  one, and the reasoning. A part that was not reported is stored as absent, not as zero.
-  That Anthropic and
-  OpenAI send all of these parts in live answers is unconfirmed.
+- **Human decisions.** They have no lease or timeout. An answer names the task,
+  whose question and pinned evidence never change, and is accepted once. "No" is
+  a value, not a failure.
+
+<a name="money-and-limits"></a>
+### Money And Limits
+
+- **The cap.** Each root task has a spending cap shared by its descendants. It is
+  zero unless I set one. Claiming a paid task reserves its maximum cost, and the
+  whole reservation counts until the attempt ends. If it expires or is
+  cancelled, the reservation stays charged as *unknown* until usage is reported.
+  Late outcomes are rejected; late usage reports are accepted. Each attempt
+  reports its total usage once, when it will spend no more. The cap is only as
+  firm as the bound that can be enforced on each call: a report of more than was
+  reserved is counted, because it is true.
 - **Uncertain spending.** When a worker dies after sending a paid call, a retry
-  is allowed only if its own reservation also fits under the cap. The first
-  reservation still counts, so uncertainty can waste money but not exceed the
-  cap.
+  is allowed only if its own reservation also fits under the cap. So uncertainty
+  can waste money but not exceed the cap.
+- **A spent cap.** A task that the rest of its cap cannot pay for waits, and says
+  so. Once every attempt that reserved money has ended and reported its cost,
+  nothing can come back. If nothing is left then, it fails as *budget exhausted*.
+  If something is left, but less than the lowest price that was refused, it fails
+  so only 15 minutes after a price was first refused, or after its pause ended or
+  work was last started again if that is later, so that a cheaper worker that was
+  busy has its chance. The failure says what was left and what the lowest price
+  was. The server's clock counts, and a lower price does not begin the wait anew.
+  While something is left of its cap, a task also keeps waiting as long as what
+  is left of the month's budget holds it. If that hold is over when the task
+  would fail, and the cap still covers the price that the month refused, the 15
+  minutes begin once more, so that a worker with that price has its chance. No
+  task fails so while work is stopped. The server looks only when a worker is
+  refused for the price, also if that worker then gets other work, so a task that
+  no worker asks about waits on. A task whose contract can be done for nothing,
+  such as a comparison by rules, keeps waiting instead.
+- **What was used.** A report also counts tokens: all input and all output, and
+  as parts of those, where the provider says them, what was read from a cache,
+  what was written to one, and the reasoning. A part that was not reported is
+  stored as absent, not as zero. That Anthropic and OpenAI send all of these
+  parts in live answers is unconfirmed.
 - **Monthly budget.** All root tasks also share a budget for each calendar month
   in UTC, set on the server with `DENDEN_MONTHLY_BUDGET`. A claim of a billed
-  attempt must fit under it too. It counts what running attempts reserved or
-  have already reported, costs reported this month, and the reservations of
-  attempts that ended this month without a report. Such claims take turns across
-  all servers, so two cannot both take the last of it. A task over the budget
-  stays Ready, held by the monthly budget. A server that does not know the
-  budget does not enforce it.
+  attempt must fit under it too, and without it none starts. It counts what
+  running attempts reserved or have already reported, costs reported this month,
+  and the reservations of attempts that ended this month without a report. Two
+  claims cannot both take the last of it, even on different servers. A task over
+  the budget stays Ready, held by the monthly budget. A server that does not know
+  the budget does not enforce it.
 - **Plan quotas.** An attempt that draws on a plan with a fixed price names it.
-  It bills no money, so the monthly budget leaves it out, although its
-  provider's estimate still counts against the request's cap, as a limit on
-  effort. The server cannot verify this: it believes what the worker says, so
-  the monthly budget is only as firm as the workers' settings.
-- **No spending by default.** The cap is zero unless I set one, and without a
-  monthly budget no billed attempt starts.
-- **Subscription limits.** A subscription has usage limits instead of a price
-  per call. Reaching one is not a failure of the task: the task waits and
-  records when to try again. Such an attempt does not count towards the limit on
-  attempts, so a task can wait like this for as long as it takes.
+  It bills no money, so the monthly budget leaves it out, although its provider's
+  estimate still counts against the request's cap, as a limit on effort. The
+  server cannot verify this: it believes what the worker says, so the monthly
+  budget is only as firm as the workers' settings.
+- **Subscription limits.** Reaching a subscription's usage limit is not a failure
+  of the task: the task waits and records when to try again. Such an attempt does
+  not count towards the limit on attempts, so a task can wait like this for as
+  long as it takes.
 - **Outages of Knowledge.** If a drift check cannot reach Knowledge to store its
   evidence, or the answer comes too late, the task waits 30 seconds and asks
   again. This too counts towards no limit. Any other error breaks the attempt.
-- **Human decisions.** They have no lease or timeout. An answer names the task,
-  whose question and pinned evidence never change, and is accepted once. "No" is a value, not
-  a failure.
-- **Authority.** Only the [publisher](#publishing) has Denden's GitHub
-  write credential. A [writer](developing.md) returns a patch. In the
-  drift check, model implementations see only the selected material.
-  A [person](#who-may-do-what) can also submit a comparison of other text.
-  The comparison prompt can be reconstructed from the task's pinned input
-  and implementation version. Keep [access to Den](hosting.md) restricted.
-  Denden allows only repositories that are already public.
-- **Files of a repository.** `internal/workspace`, which [writing](developing.md)
-  and [publishing](#publishing) use, fetches
-  exact commits without a credential and treats what they hold as hostile. An
-  editor starts from the files of a head commit and only ever yields a patch
-  against the base, which holds all that the head and the editor changed. The
-  caller's rules say which files it may change. That patch counts once it was checked again and
-  applied in a fresh workspace that no editor has reached, and only if it is byte
-  for byte what git writes for its result, so that a reader sees all it does. The
-  worker still has to confine the editor to its directory and end every process
-  it leaves.
+
+<a name="authority-and-files"></a>
+### Authority And Files
+
+- **Authority.** Only the [publisher](#publishing) has Denden's GitHub write
+  credential. A [writer](developing.md) returns a patch. In the drift check,
+  model implementations see only the selected material. A
+  [person](#who-may-do-what) can also submit a comparison of other text. The
+  comparison prompt can be reconstructed from the task's pinned input and
+  implementation version. Keep [access to Den](hosting.md) restricted. Denden
+  allows only repositories that are already public.
+- **Files of a repository.** [Writing](developing.md) and
+  [publishing](#publishing) fetch exact commits without a credential and treat
+  what they hold as hostile. An editor starts from the files of a head commit and
+  only ever yields a patch against the base, which holds all that the head and
+  the editor changed. The caller's rules say which files it may change. That
+  patch counts once it was checked again and applied in a fresh workspace that no
+  editor has reached, and only if it is byte for byte what git writes for its
+  result, so that a reader sees all it does. The worker still has to confine the
+  editor to its directory and end every process it leaves.
 
 <a name="choosing-an-implementation"></a>
 ### Choosing An Implementation
 
-Both writers register the same version of `WriteChange`, `FixChange`, `DraftProposal`, and
-`ExplainChange`, so that a question for the owner does not wait for a plan that is used up.
-Each tells the server its implementation, plan and maximum cost. A worker
-neither selects its replacement nor needs to know what else can do the work.
-Only the scheduler chooses. The two reviews stay separate contracts. `AvailableProjectDefects` is
-offered by both as well, but by [a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
+Both writers register the same version of `WriteChange`, `FixChange`,
+`DraftProposal`, and `ExplainChange`, so that a question for the owner does not
+wait for a plan that is used up. Each tells the server its implementation, plan
+and maximum cost. A worker neither selects its replacement nor needs to know
+what else can do the work. Only the scheduler chooses. The two reviews stay
+separate contracts. Both offer `AvailableProjectDefects` too, but by
+[a stricter rule](#a-second-opinion-while-a-plan-is-used-up).
 
-- The server admits both subscriptions if `DENDEN_ROUTE_WRITES` is 1, as
-  `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
+- **The setting.** The server admits both subscriptions if `DENDEN_ROUTE_WRITES`
+  is 1, as `compose.yaml` sets it, and otherwise only the Claude plan. Nothing in
   `scripts/den.sh` sets it, so on Den a change of `compose.yaml` turns it off.
-  Upgrade and migrate every server before replacing workers. Drain old
-  servers before enabling routing. They could overwrite a plan wait when
+  Turning it off stops new Codex writes and drafts. A deployment with only a
+  Codex reviewer therefore needs `DENDEN_ROUTE_WRITES=1` to draft proposals, and
+  0 for [reviews that end](#reviews), because with 1 half of each waits for a
+  Claude worker. Existing leases and ordinary review offers are unchanged.
+- **Rollout.** Upgrade and migrate every server before replacing workers. Drain
+  old servers before enabling routing: they could overwrite a plan wait when
   expiring a lease. Reverse that order and drain routed work on rollback. Old
   servers ignore registrations, and old workers can still offer work.
-  Turning the setting off stops new Codex writes and drafts. A deployment with only
-  a Codex reviewer therefore needs `DENDEN_ROUTE_WRITES=1` to draft proposals, and 0 for
-  [reviews that end](#reviews), because with 1 half of each waits for a Claude worker.
-  Existing leases and ordinary review offers are unchanged.
-- Workers ask for work while free. Ordinary work, including reviews, takes
-  priority. If nothing starts, the server records the available implementations
-  in PostgreSQL. It refreshes unchanged entries at most once a second and
-  ignores them after four seconds of silence. A registration reserves nothing.
-- Under the task tree lock the server checks contract, version, per-plan
-  retry times and remaining cap using database time. It counts earlier
-  attempts at this task against each plan, except those with a plan retry
-  time. Among eligible plans it prefers the lower count, then the one
-  heading to have more left, then the smaller reservation, and last the
-  configured order.
-- A busy worker makes no offer. So when the plan that asks is heading to run
-  out before its reset, and one with more left has a running task and last
-  offered something that could take this one, the task waits for it, for up to
-  a quarter of an hour from when it became ready. A plan that was refused, or
-  whose worker runs nothing, is not waited for.
-- What a plan is heading to have left comes from its
-  [reading](#plan-readings): for each window, the percent of the allowance
-  below where Denden stops that will remain when it resets, at its pace so
-  far. The window with the least counts. A negative value means that it runs
-  out before the reset. The share of the window that had passed at the
-  reading is `share`, and the pace is
-  `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use early in a
-  window says little. What is left is `stop - used - pace * (1 - share)`,
-  rounded down. A window's length is the last word of its name, `5-hour` or
-  `weekly`. Without that or a reset time, what was left at the reading
-  counts. A window that has reset since its reading counts as empty. A plan
-  with a window that is used up to where Denden stops, or without a reading
-  in the last hour, ranks below every plan with room.
-- The history of the attempt says how the chosen plan stood against the
-  other. It distinguishes a plan waiting to
-  retry, one unable to take this input, one with no recent offer and one
-  whose offers all exceeded the remaining cap. It reports other refusals
-  as no eligible offer. When several offers from one plan qualify, the
-  history explains the choice against its smallest reservation. It names
-  the rule that settled a tie. It leaves out amounts and details from the
-  other worker because histories are posted on GitHub. Either plan can go
-  first when alone.
-  Only the polling worker can take a lease. Different tasks can run in
-  parallel, and each signed-in worker still has one slot. A plan can have
-  [several workers](#den-and-backup). It is busy, above, only once none of them advertises.
-- A rejected five-hour or weekly Claude window plus HTTP 429 counts as a
-  verified refusal. A bare 429 or text about a limit alone does not, but it
-  too holds only that plan, for that task. So do a plan ceiling, a login that
-  is refused, a usage limit that Codex reports, and missing material.
-  These delays attach to the plan on its attempt. If the material cannot
-  support the work, the same plan cannot repeat that question on this task.
-  Older servers see the latest finite retry, so they cannot run a plan early.
-  A shorter pause after a broken attempt is also recorded on that attempt.
-  New schedulers may resume a different eligible plan once that pause ends. A different eligible
-  plan can take the same task with its original input, round and cap.
-  An old unclassified wait keeps its deadline. Each attempt keeps its own
-  reservation and usage. No new login or paid API is used.
-- A provider still checks its own limits before spending. A checked patch
-  written by Codex needs as [many reviews](#a-second-opinion-while-a-plan-is-used-up) as
+- **Offers.** Workers ask for work while free. Ordinary work, including reviews,
+  takes priority. If nothing starts, the server records the available
+  implementations. It refreshes unchanged entries at most once a second and
+  ignores them after four seconds of silence. A registration reserves nothing,
+  and only the polling worker can take a lease. Different tasks can run in
+  parallel, and each signed-in worker still has one slot.
+- **The choice.** The server checks contract, version, per-plan retry times and
+  remaining cap. It counts earlier attempts at this task against each plan,
+  except those with a plan retry time. Among eligible plans it prefers the lower
+  count, then the one heading to have more left, then the smaller reservation,
+  and last the configured order. Either plan can go first when alone.
+- **Waiting for a busy plan.** A busy worker makes no offer. So when the plan
+  that asks is heading to run out before its reset, and one with more left has a
+  running task and last offered something that could take this one, the task
+  waits for it, for up to a quarter of an hour from when it became ready. A plan
+  that was refused, or whose worker runs nothing, is not waited for. A plan can
+  have [several workers](#den-and-backup), and is busy only once none of them
+  advertises.
+- **What is left.** What a plan is heading to have left comes from its
+  [reading](#plan-readings): for each window, the percent of the allowance below
+  where Denden stops that will remain when it resets, at its pace so far. The
+  window with the least counts. A negative value means that it runs out before
+  the reset. The share of the window that had passed at the reading is `share`,
+  and the pace is `(used + 0.2 * stop / 2) / (share + 0.2)`, so that little use
+  early in a window says little. What is left is
+  `stop - used - pace * (1 - share)`, rounded down. A window's length is the last
+  word of its name, `5-hour` or `weekly`. Without that or a reset time, what was
+  left at the reading counts. A window that has reset since its reading counts as
+  empty. A plan with a window that is used up to where Denden stops, or without a
+  reading in the last hour, ranks below every plan with room.
+- **The history** of the attempt says how the chosen plan stood against the
+  other, and names the rule that settled a tie. When several offers from one plan
+  qualify, it explains the choice against its smallest reservation. It leaves out
+  amounts and details from the other worker because histories are posted on
+  GitHub.
+- **Refusals and pauses.** A rejected five-hour or weekly Claude window plus
+  HTTP 429 counts as a verified refusal. A bare 429 or text about a limit alone
+  does not, but it too holds only that plan, for that task. So do a plan ceiling,
+  a login that is refused, a usage limit that Codex reports, and missing
+  material. These delays attach to the plan on its attempt. If the material
+  cannot support the work, the same plan cannot repeat that question on this
+  task. Older servers see the latest finite retry, so they cannot run a plan
+  early. A shorter pause after a broken attempt is also recorded on that attempt.
+  New schedulers may resume a different eligible plan once that pause ends. A
+  different eligible plan can take the same task with its original input, round
+  and cap. An old unclassified wait keeps its deadline. Each attempt keeps its
+  own reservation and usage. No new login or paid API is used.
+- A provider still checks its own limits before spending. A checked patch written
+  by Codex needs as [many reviews](#a-second-opinion-while-a-plan-is-used-up) as
   any other.
 
 <a name="preparing-material"></a>
