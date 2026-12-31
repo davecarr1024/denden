@@ -417,8 +417,9 @@ still reads *Not measured yet*.
 - **Days without an agent's help on a landed change:** the whole days between the last change that did not meet the strict measure and the latest recorded landing, and the longest such interval since the first recorded landing. Time after the latest landing is unknown, not evidence of inactivity.
   This is not the roadmap's stretch of seven days with five releases, which also ends when an
   agent helps a request that never lands. Releases are not counted here.
-- **By day,** for at most 28 days and none before the record's first change, a bar shows the
-  changes without an agent filled and the others outlined, with the numbers in words. It needs
+- **By day,** for at most 28 days and none before the record's first change, a bar shows filled
+  the changes that Denden wrote and landed by itself, for a request in a person's words, and the
+  others outlined, with the numbers in words. It needs
   no script. The window includes today in UTC, but the bars stop at the latest recorded landing,
   and there is no graph if none of those days has one. Nothing after the day of the reading is
   counted.
@@ -439,7 +440,20 @@ still reads *Not measured yet*.
     as on the world, so the page says when that may not reach back 24 hours.
   - A line leads to its request in the list of changes below, or else to its task's page.
   - It has a second of its own. A tree or history that cannot be read takes away only what it
-    would have said, here and in the list, and each is read once for both.
+    would have said, here and in the list, and each is read once for both. The rows of the list
+    share two seconds for their trees and histories, so a scheduler that does not answer is
+    waited for once, not once for each row.
+- **What comes next, and why** stands below that. It is read from the section *What Comes First*
+  of `docs/standing.md`, and the page keeps no list of its own.
+  - The section holds one numbered list, among any other text. Each entry begins with a short
+    title in bold, goes on with the reason, and continues in indented lines.
+  - The titles are shown in their order, and each opens on a tap for its reason, also without
+    JavaScript. Links are plain text. Under them stand the revision of main and the time when
+    that was read.
+  - The document is read as the goal is: only a checked edition, kept until there is a newer
+    one, and the two share one wait of two seconds. If the section is missing or in another form, the
+    page says so, shows nothing of it, and keeps the rest.
+  - A test reads the real document and fails if the section is missing or in another form.
 - **Source.** Everything said about the goal is read from `docs/roadmap.md` in the synced
   project documents, and the page names the source revision and the version. The page keeps
   no list of goals of its own, calls no model, and fetches nothing from outside Den.
