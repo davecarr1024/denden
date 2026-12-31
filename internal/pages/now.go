@@ -316,8 +316,12 @@ func cameTo(t *taskv1.Task) string {
 // request and the sentence of How It Went say it in the same words. It is "" for
 // any other, which each of them says its own way.
 func cameOf(t *taskv1.Task) string {
-	// A result of an unknown type says nothing.
-	message, _ := t.Outcome.GetValue().UnmarshalNew()
+	// A result of an unknown type, or a damaged one, says nothing: what does not
+	// unpack is only half filled.
+	message, err := t.Outcome.GetValue().UnmarshalNew()
+	if err != nil {
+		return ""
+	}
 	switch m := message.(type) {
 	case *changev1.Developed:
 		if commit := m.Landing.GetCommit(); commit != "" {

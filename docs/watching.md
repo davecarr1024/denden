@@ -313,6 +313,12 @@ and the page *Changes* both say of a success is in the same words. While it goes
 sentence names what runs now, or says that nothing does. Where the records do not say what
 came of it, the sentence says that this is not known.
 
+If a pull request was left for a person and the [record of who helped](#who-helped) names the
+request and its commit on `main`, a second sentence says that the change landed later, as which
+commit, and by whom if the record says so. The page and the map go by what the server has kept of
+the record and never wait for it, so it can take another reading to appear, and whoever may not
+see texts is not told.
+
 Of a change that stopped without passing its check, the page then names at most five failed
 tests and places in files from the log of that check, and how many more, or says that the log
 names none, and links to the run if it is one of this project's at GitHub. *Changes* says only
