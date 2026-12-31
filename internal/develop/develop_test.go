@@ -301,8 +301,8 @@ func TestAChangeGoesThroughRoundsUntilItPassesOrStops(t *testing.T) {
 	}{
 		"it passes at once":             {team: &team{good: "d1"}, rounds: 1, head: "d1"},
 		"a failure is fixed":            {team: &team{good: "d2"}, rounds: 2, head: "d2"},
-		"the last round may pass":       {team: &team{good: "d3"}, rounds: 3, head: "d3"},
-		"three rounds are the default":  {team: &team{good: "d4"}, rounds: 3, head: "d3", stopped: roundLimit},
+		"the last round may pass":       {team: &team{good: "d5"}, rounds: 5, head: "d5"},
+		"five rounds are the default":   {team: &team{good: "d6"}, rounds: 5, head: "d5", stopped: roundLimit},
 		"one round is no fix":           {team: &team{good: "d2"}, maxRounds: 1, rounds: 1, head: "d1", stopped: roundLimit},
 		"the most rounds fit in a tree": {team: &team{good: "d6 c1 c2", newer: moving("", "", "", "", "c1", "c2")}, maxRounds: 6, rounds: 6, head: "c2"},
 		"a fix that changes nothing": {
@@ -464,7 +464,7 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			team: &team{good: "d1 d2", review: in("d1 d2", all[1:]...)}, rounds: 2, reviews: 2, head: "d2", open: "long, ugly", shown: "long",
 		},
 		"what should be fixed is only told after the last round": {
-			team: &team{good: "d3", review: in("d3", all[1])}, rounds: 3, reviews: 1, head: "d3", open: "long",
+			team: &team{good: "d5", review: in("d5", all[1])}, rounds: 5, reviews: 1, head: "d5", open: "long",
 		},
 		"what should be fixed elsewhere is only told": {
 			team: &team{good: "d1", review: in("d1", &reviewv1.Finding{Rank: shouldFix, File: "docs/b.md", Problem: "old"})}, rounds: 1, reviews: 1, head: "d1", open: "old",
@@ -473,7 +473,7 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			team: &team{good: "d1", review: in("d1", all[2])}, rounds: 1, reviews: 1, head: "d1", open: "ugly",
 		},
 		"what still blocks after the last round is told": {
-			team: &team{good: "d1 d2 d3", review: in("d1 d2 d3", all[0])}, rounds: 3, reviews: 3, head: "d3", open: "wrong", shown: "wrong",
+			team: &team{good: "d1 d2 d3 d4 d5", review: in("d1 d2 d3 d4 d5", all[0])}, rounds: 5, reviews: 5, head: "d5", open: "wrong", shown: "wrong",
 		},
 		"a dispute costs no second review": {
 			team: &team{good: "d1", fix: same, review: in("d1", all...)}, rounds: 2, reviews: 1, head: "d1", open: "wrong, long, ugly", shown: "wrong, long",
@@ -482,7 +482,7 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 			team: &team{good: "d1 d3", review: in("d1", all...)}, rounds: 3, reviews: 2, head: "d3", shown: "wrong, long",
 		},
 		"a head that passed is not lost to a repair that fails": {
-			team: &team{good: "d1", review: in("d1", all[0])}, rounds: 3, reviews: 1, head: "d1", open: "wrong", shown: "wrong",
+			team: &team{good: "d1", review: in("d1", all[0])}, rounds: 5, reviews: 1, head: "d1", open: "wrong", shown: "wrong",
 		},
 		"a head that passed is not lost to a repair that gives no patch": {
 			team:   &team{good: "d1", review: in("d1", all[0]), fix: func(string) string { return "" }},
@@ -820,7 +820,7 @@ func TestAnEndMustFitItsRequest(t *testing.T) {
 		"stopped":                    {func(d *changev1.Developed) { d.Checked.Result, d.End, d.Landing = failed, stop, nil }, ""},
 		"another repository":         {func(d *changev1.Developed) { d.Checked.Head.Repository.Name = "o/other" }, "not for this repository"},
 		"no more rounds than before": {func(d *changev1.Developed) { d.Rounds = 1 }, "cannot have taken 1 rounds"},
-		"more rounds than allowed":   {func(d *changev1.Developed) { d.Rounds = 4 }, "cannot have taken 4 rounds"},
+		"more rounds than allowed":   {func(d *changev1.Developed) { d.Rounds = 6 }, "cannot have taken 6 rounds"},
 		"opened for another head":    {func(d *changev1.Developed) { d.Checked.Head.Repository.Commit = "d3" }, "for another head"},
 		"passed and stopped":         {func(d *changev1.Developed) { d.End = stop }, "if, and only if"},
 		"failed and opened":          {func(d *changev1.Developed) { d.Checked.Result, d.End = failed, pull }, "if, and only if"},
