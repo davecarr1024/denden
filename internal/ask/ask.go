@@ -81,6 +81,8 @@ type Desk struct {
 	// landed holds the heads that were seen on main after they were left to a person.
 	// A commit stays there, so GitHub is not asked about it again. Run makes it.
 	landed map[string]bool
+	// looked holds what was found in the tasks of finished requests. Run makes it.
+	looked map[string]looked
 	// Commit is what this program was built from.
 	Commit string
 	// Daily is how many changes the project lets Denden start of its own accord in a day,
@@ -98,7 +100,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
-	d.landed, d.planned = map[string]bool{}, &planState{}
+	d.landed, d.looked, d.planned = map[string]bool{}, map[string]looked{}, &planState{}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {

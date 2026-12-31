@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -118,7 +119,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	if last.GetId() == key || choices >= d.Daily+spareChoices || d.planned.full == key {
 		return nil
 	}
-	record, err := d.record(ctx, unfinished)
+	record, err := d.record(ctx, base, unfinished)
 	waiting, waitingErr := d.waiting(ctx, made)
 	if err := errors.Join(err, waitingErr); err != nil {
 		return err
@@ -199,8 +200,8 @@ func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals i
 }
 
 // record says what became of earlier changes, what is open and under way, and what goes
-// wrong again and again.
-func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv1.Record, error) {
+// wrong again and again, or by chance. Main is the commit that main is at.
+func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task) (*planningv1.Record, error) {
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
 	if err := errors.Join(err, pullsErr); err != nil {
@@ -229,35 +230,85 @@ func (d Desk) record(ctx context.Context, unfinished []*taskv1.Task) (*planningv
 			pieces[t.Id+changeEnd] = choice.Pick.GetPiece()
 		}
 	}
-	var study []*taskv1.Task
+	// study are the recent requests to look through, and older those before them.
+	var study, older []*taskv1.Task
 	repaired := map[string]string{}
 	for _, t := range tasks {
-		if isChoice(t) || !task.Final(t.State) || len(record.Recent) == remembered {
+		if isChoice(t) || !task.Final(t.State) {
 			continue
 		}
+		recalled := len(record.Recent) < remembered
 		// What is found becomes public, so nothing private is looked through.
-		if published(t) {
+		if published(t) && recalled {
 			study = append(study, t)
+		} else if published(t) {
+			older = append(older, t)
 		}
-		how, onMain, err := d.became(ctx, t)
+		if !recalled {
+			continue
+		}
+		w, err := d.recall(ctx, t, pieces[t.Id])
 		if err != nil {
 			return nil, err
 		}
-		// Without a pull request, the words of a private request never became public.
-		if how != "" && !onMain && published(t) {
-			if onMain, err = d.landedLater(ctx, t); err != nil {
-				return nil, err
-			}
-		}
-		w := remember(t, how, onMain)
-		w.DecidedBy, w.Finding = pieces[t.Id].GetWords(), pieces[t.Id].GetFinding()
-		if w.Finding != "" && w.State == planningv1.Work_STATE_LANDED && repaired[w.Finding] == "" {
-			repaired[w.Finding] = lastHead(t)
-		}
+		noteRepair(repaired, t, w)
 		record.Recent = append(record.Recent, w)
 	}
-	record.Findings, err = d.findings(ctx, study, repaired)
-	return record, err
+	chances, err := d.chances(ctx, slices.Concat(study, older), listed.Msg.ReadAt.AsTime())
+	if err != nil {
+		return nil, err
+	}
+	// A repair of what failed by chance counts also if it is older than the recent work.
+	chanced := map[string]bool{}
+	for _, c := range chances {
+		chanced[findingID(c.what)] = true
+	}
+	var repairs []*planningv1.Work
+	fixed := maps.Clone(repaired)
+	for _, t := range older {
+		if !chanced[pieces[t.Id].GetFinding()] {
+			continue
+		}
+		w, recallErr := d.recall(ctx, t, pieces[t.Id])
+		err = errors.Join(err, recallErr)
+		noteRepair(fixed, t, w)
+		repairs = append(repairs, w)
+	}
+	findings, certain, findingsErr := d.findings(ctx, main, study, chances, repaired, fixed)
+	record.Findings = findings
+	for _, w := range repairs {
+		if certain[w.Finding] {
+			record.Recent = append(record.Recent, w)
+		}
+	}
+	return record, errors.Join(err, findingsErr)
+}
+
+// recall says what a choice may know of an earlier change that has ended, which the piece
+// decided on if Denden chose it. It is not to be used after an error.
+func (d Desk) recall(ctx context.Context, t *taskv1.Task, piece *planningv1.Piece) (*planningv1.Work, error) {
+	how, onMain, err := d.fate(ctx, t)
+	w := remember(t, how, onMain)
+	w.DecidedBy, w.Finding = piece.GetWords(), piece.GetFinding()
+	return w, err
+}
+
+// noteRepair keeps the commit of the latest repair of each finding that is on main. The
+// latest comes first.
+func noteRepair(repaired map[string]string, t *taskv1.Task, w *planningv1.Work) {
+	if w.Finding != "" && w.State == planningv1.Work_STATE_LANDED && repaired[w.Finding] == "" {
+		repaired[w.Finding] = lastHead(t)
+	}
+}
+
+// fate is as became, and also tells of what a person landed.
+func (d Desk) fate(ctx context.Context, t *taskv1.Task) (how string, onMain bool, err error) {
+	how, onMain, err = d.became(ctx, t)
+	// Without a pull request, the words of a private request never became public.
+	if err == nil && how != "" && !onMain && published(t) {
+		onMain, err = d.landedLater(ctx, t)
+	}
+	return how, onMain, err
 }
 
 // landedLater reports whether a person landed the last version of a change that ended
