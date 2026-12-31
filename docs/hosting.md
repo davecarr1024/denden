@@ -103,7 +103,8 @@ It prints a link. Open it on any device, sign in to Claude, and paste the code t
 get. Claude Code then prints a token, which you paste once more. Copy it without a line
 break. It stays on the server, readable by your user alone, and only the worker that
 writes gets it. That worker comes back after every deployment. To stop it, run
-`denden/scripts/den.sh logout claude`.
+`denden/scripts/den.sh logout claude`. Two changes are written at once, each in at most
+768 MiB; [`den.sh writers`](design.md#den-and-backup) says otherwise.
 
 Without a monthly budget, Den can use the plan and spend no money.
 
