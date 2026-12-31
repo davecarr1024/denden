@@ -49,6 +49,14 @@ func TestADraftWaitsForWhatItReads(t *testing.T) {
 	}
 }
 
+func TestAChoiceOfOnlyMadeUpHeadingsFails(t *testing.T) {
+	t.Parallel()
+	s := startOn(t, roadmap, writer{output: good, parts: `{"parts": [{"path": "docs/roadmap.md", "heading": "## Made up"}]}`})
+	if _, err := await(s, submit(s, propose.Propose, &proposalv1.ProposeRequest{Repository: s.at(s.hub.Base)})); err == nil || !strings.Contains(err.Error(), "no heading that is there") {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestOnlyPartsThatAreThereAreChosenAndOnlyLongDocumentsCut(t *testing.T) {
 	t.Parallel()
 	project := &proposalv1.Project{Files: []string{"a.md"}, Documents: []*proposalv1.Document{{Path: "long.md", Text: roadmap}, {Path: "a.md", Text: "# A\n"}}}
@@ -63,11 +71,16 @@ func TestOnlyPartsThatAreThereAreChosenAndOnlyLongDocumentsCut(t *testing.T) {
 			t.Errorf("got %v, want %q", err, want)
 		}
 	}
-	short := &proposalv1.Document{Path: "long.md", Text: "# Plan\n"}
+	long := func(text string) []*proposalv1.Document {
+		return []*proposalv1.Document{{Path: "long.md", Text: text}, project.Documents[1]}
+	}
+	short := long("# Plan\nWhat it is for.\n## Lamps\nThey shine.\n\n[Left out: Bells]\n")
 	for want, out := range map[string]*proposalv1.Project{
-		"":                         {Files: project.Files, Documents: []*proposalv1.Document{short, project.Documents[1]}},
-		"keeps its files":          {Documents: []*proposalv1.Document{short, project.Documents[1]}},
-		`"a.md" was not to be cut`: {Files: project.Files, Documents: []*proposalv1.Document{short, {Path: "a.md"}}},
+		"":                         {Files: project.Files, Documents: short},
+		"keeps its repository":     {Documents: short},
+		`"a.md" was not to be cut`: {Files: project.Files, Documents: []*proposalv1.Document{short[0], {Path: "a.md"}}},
+		"is no part of":            {Files: project.Files, Documents: long("# Plan\nWhat it is not for.\n")},
+		"have room":                {Files: project.Files, Documents: long(roadmap)},
 	} {
 		err := refusal(t, propose.CutProject, &proposalv1.CutProjectRequest{Project: project}, out)
 		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
