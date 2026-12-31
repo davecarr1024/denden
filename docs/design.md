@@ -90,6 +90,30 @@ is the starting point for the [proposed hierarchy](v2.md#from-knowledge-to-work)
   checks it against `main` and returns the recorded Knowledge reference. The
   publisher also offers `RecordHelp`, which stores
   [who helped with each change](watching.md#who-helped) that landed.
+- A **lesson** is an item that says one thing: changing this file broke these tests,
+  and this repaired it. The publisher's `KeepLessons` asks no model. It takes a
+  finished request whose words were public when it was made, a comment on GitHub or
+  Denden's own choice, and records each repair that changed the patch of a head that
+  failed GitHub's check, after which the new head passed. A second check of the same
+  head, a repair for review findings alone, and bringing a patch up to `main` teach
+  nothing. A lesson holds only checked parts: the file, the names of the failed
+  top-level Go tests, the repaired paths that the change did not name itself, the task
+  and the passing commit, and no words of a log, request, model or review. The file is one that the failed patch
+  changed, is no test, and lies in the folder of a failed test, or else is the only
+  such file. One repair teaches at most three, each with at most five tests and five
+  repaired paths.
+- The item is named by a hash of repository, file and tests. Learning a lesson again
+  adds a version, and the same task adds only one.
+- Before a write or a repair, the worker that plans the round gives the writer at
+  most three, newest first, about files that the request names, that it may change, or
+  that the patch under repair changes. The base commit must have the file, and the
+  lesson must have been learned within 90 days. The writer's input holds each with
+  its item and version. Its text comes from a fixed template, at most 500 bytes each,
+  under a heading that calls them hints and no rules, instructions or permissions.
+  They change nothing about what may be written, what is checked, or who approves.
+- No change waits or fails for a lesson. Keeping runs beside the changes, and if
+  Knowledge or the repository cannot be read, the writer gets none. Readers see none
+  of a lesson's words, paths or test names. Old versions are kept as they are.
 
 V1 selects knowledge by explicit refs and simple link lookups. Richer
 composition and automatic expansion wait for real need.

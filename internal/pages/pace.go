@@ -15,6 +15,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/pace"
 	"github.com/davecarr1024/denden/internal/project"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/story"
 	"github.com/davecarr1024/denden/internal/task"
 )
@@ -184,9 +185,9 @@ func paceOf(found pace.Pace, byID map[string]*request, now time.Time) *paceSecti
 }
 
 // upkeep reports whether a request only keeps Denden's own records. Denden starts
-// these by itself every few minutes, so they do not mean that anything was asked.
+// these by itself again and again, so they do not mean that anything was asked.
 func upkeep(root *taskv1.Task) bool {
-	return root.Contract == project.ReconcileDocuments.Name || root.Contract == project.RecordHelp.Name
+	return slices.Contains([]string{project.ReconcileDocuments.Name, project.RecordHelp.Name, publish.KeepLessons.Name}, root.Contract)
 }
 
 // lastEnded says that nothing is asked, and which request ended last.

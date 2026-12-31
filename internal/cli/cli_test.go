@@ -310,7 +310,7 @@ func TestDriftReportsThatGitHubDoesNotAnswer(t *testing.T) {
 func TestAPersonAsksForAChange(t *testing.T) {
 	t.Parallel()
 	c := open(t)
-	c.work(develop.Implementations()...)
+	c.work(develop.Implementations(develop.Lessons{})...)
 	c.cli.Tasks = &forgetful{TaskServiceClient: c.server.Tasks}
 	ask := []string{"-cap", "5", "-rounds", "2", "-no-review", "-may-change", "a_test.go", "-may-change", "bob's test.go", "-key", "fold"}
 
