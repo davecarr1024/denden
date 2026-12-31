@@ -20,9 +20,10 @@
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
 <section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}}>
-<h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
+<h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a> <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .ThingsLeftOut}} <span class="left-out">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}
+{{range .Things}}{{template "thing" .}}{{end}}
 </section>
 {{end}}{{end}}
 </div>
@@ -39,6 +40,7 @@
 <li><i class="shape" data-look="cancelled" aria-hidden="true"><b>−</b></i>cancelled</li>
 <li><i class="shape" data-look="view" aria-hidden="true"></i>reused view</li>
 <li><i class="shape" data-look="known" aria-hidden="true"><b>≡</b></i>knowledge</li>
+<li><i class="shape" data-look="outside" aria-hidden="true"></i>something outside Denden, seen closer</li>
 <li><i class="line child" aria-hidden="true"></i>submitted a child</li>
 <li><i class="line input" aria-hidden="true"></i>supplies an input to</li>
 <li><i class="line handoff" aria-hidden="true"></i>handed off to</li>
@@ -86,12 +88,31 @@
 </div>
 {{end}}
 
+{{define "thing"}}
+<div class="thing" data-thing="{{.ID}}" data-beside="{{.Beside.Id}}" data-made="{{with .Maker}}{{.Id}}{{end}}">
+  {{range .Users}}<span hidden data-used="{{.Id}}"></span>{{end}}
+  <a href="#{{.ID}}" class="select">
+    <i class="shape" data-look="outside" aria-hidden="true"><b>{{.Sign}}</b></i>
+    <strong>{{.Name}}</strong>
+  </a>
+  <template>
+    <h3>{{.Name}}</h3>
+    <p>{{.What}}. {{.State}}</p>
+    {{with .Text}}<p class="asked">{{text .}}</p>{{end}}
+    {{with .Maker}}<p>Made by the task <a href="{{link .Id}}">{{text .Name}}</a>.</p>{{end}}
+    {{range .Users}}<p>Given to the task <a href="{{link .Id}}">{{text .Name}}</a>.</p>{{end}}
+    {{with .Link}}<a class="details" href="{{.}}" target="_blank" rel="noopener noreferrer">Open it in a new tab →</a>{{end}}
+  </template>
+</div>
+{{end}}
+
 {{define "point"}}{{if .Visible}}
 <div class="point {{.Sign.Look}}"{{with .Age}} data-age="{{.}}"{{end}}data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-order="{{.Order}}" data-parent="{{owner .Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}" data-submitted="{{with .SubmittedAt}}{{clock .}}{{end}}"{{if .Blocked}} data-blocked="yes"{{end}} {{if .Selected}}data-selected{{end}}>
   <a href="{{if eq .Sign.Look "asks"}}{{.ForYou}}{{else}}{{link .Id}}{{end}}" class="select">
-    <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i></span>
+    <span class="halo"><i class="shape" data-look="{{.Sign.Look}}" aria-hidden="true"><b></b></i>{{with .Things}}<span class="mark" aria-hidden="true">{{.}}</span>{{end}}</span>
     <strong>{{text .Name}}</strong>{{if .Twin}} <span class="sr">{{text .Id}}</span>{{end}}
-    <span class="sign">{{.Sign.Words}}</span>
+    <span class="sign">{{.Sign.Words}}</span>{{with .Things}}
+    <span class="things-said">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden</span>{{end}}
   </a>
   <template>
     <h3>{{text .Id}}</h3>
