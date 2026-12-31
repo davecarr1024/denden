@@ -103,11 +103,11 @@ How to pick:
   or needs something from the owner first.
 - If earlier work failed, see why. Pick it again only as something simpler, or with what was
   missing. After %d failures on the same words of the plan, those are not taken again, and nor is a
-  finding after as many repairs, also if they are on main.
+  finding after %d repairs, also if they are on main.
 - If nothing is left that fits, say so. That is a good answer.
 
 Each part has at most %d bytes. All of it can become public.
-`, strings.Join(plans, " and "), minWords, maxPart, guarded, maxFailures, maxPart)
+`, strings.Join(plans, " and "), minWords, maxPart, guarded, maxFailures, MaxRepairs, maxPart)
 
 var wordInstructions = fmt.Sprintf(`Word the request for one change to the project below. Its aim, which comes first below, is decided. An AI
 writer makes the change, who sees the repository and this request, and nothing else. It

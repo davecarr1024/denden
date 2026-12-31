@@ -1632,7 +1632,10 @@ built from:
    which work failed twice among those changes. Instead of a piece of the plan it can pick the
    repair of a finding, which it has to name. That comes before the plan if it still wastes
    work, adds no feature, and makes no test check less. After two repairs, on `main` or not, the
-   same finding is not taken again.
+   same finding is not taken again. If it is still there, the publisher asks once for a
+   [proposal](#proposals) on it with a cap of 5 dollars, so that the owner hears of it and decides.
+   It does that at most once a day, and not while another
+   proposal goes on or one of the repairs still waits to be landed.
 4. **Word.** A model words the request, with the documents that say how things are built. A title
    that an earlier request had is refused. The request also asks to take a piece of the plan out of
    [where things stand](standing.md), or it would be picked again. Refused is also a request that may change a file in a
@@ -1641,8 +1644,8 @@ built from:
 The contract of the whole choice promises the same as those of the two answers, but for the
 quote, because a choice does not have the document. So the publisher looks up the quote at that
 commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
-10 dollars. A choice has a cap of 3 dollars, so with three changes a day all of it counts at most 42
-dollars. An approval of anything is not part of it. Either provider can pick and word, and
+10 dollars. A choice has a cap of 3 dollars, and the proposal that may come once a day has one of 5. So with
+three changes a day all of it counts at most 47 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
 belongs to an open milestone, is free, costs no money, and needs nothing from the owner is asked
 of the model, and nothing else checks it. The same holds for whether a finding is a fault at all: a test
