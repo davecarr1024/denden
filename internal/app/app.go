@@ -65,6 +65,7 @@ import (
 	"github.com/davecarr1024/denden/internal/stop"
 	"github.com/davecarr1024/denden/internal/strictjson"
 	"github.com/davecarr1024/denden/internal/trouble"
+	"github.com/davecarr1024/denden/internal/upkeep"
 	"github.com/davecarr1024/denden/internal/view"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -256,7 +257,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	}
 	routes := map[string][]string{
 		develop.WriteChange.Name: writers, develop.FixChange.Name: writers, propose.DraftProposal.Name: writers, propose.ChooseParts.Name: writers,
-		planning.PickNext.Name: writers, planning.WordChange.Name: writers,
+		planning.PickNext.Name: writers, planning.WordChange.Name: writers, upkeep.JudgeAlignment.Name: writers,
 		// The owner is not kept waiting for one plan. Any model may explain a change.
 		judge.ExplainChange.Name: writers,
 	}
@@ -277,7 +278,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 			develop.WriteChange.Name, develop.FixChange.Name, review.SecondOpinion.Name, review.FindDefects.Name,
 			review.FindSimplifications.Name, review.FindProjectDefects.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.AvailableOpinion.Name,
 			judge.JudgeChange.Name, judge.ExplainChange.Name, review.AvailableProjectDefects.Name,
-			planning.PickNext.Name, planning.WordChange.Name,
+			planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name,
 		},
 		Routes:        routes,
 		StandIns:      standIns,
@@ -463,7 +464,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			// One answer too, so that it fits the same cap.
 			review.AvailableProject(drafts, cfg.ClaudeQuota).Registered(), judge.By(judges, cfg.ClaudeQuota),
 			judge.ExplainedBy(judges, cfg.ClaudeQuota).Registered(),
-			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota))...)
+			planning.Pick(picks, cfg.ClaudeQuota), planning.Word(words, cfg.ClaudeQuota), upkeep.Judge(picks, cfg.ClaudeQuota))...)
 		worker.Slots, worker.Grace = 1, writeGrace
 	case "none":
 		if cfg.Review != "none" {
@@ -482,7 +483,7 @@ func fulfil(ctx context.Context, getenv func(string) string, log *slog.Logger, i
 			return err
 		}
 		lessons := develop.Lessons{Items: knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)}
-		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(lessons), []work.Implementation{planning.Choose()},
+		worker = work.NewWorker(cfg.Name, tasks, log, slices.Concat(implementations, compare, develop.Implementations(lessons), []work.Implementation{planning.Choose(), upkeep.Review()},
 			drift.Implementations(drift.PublicGitHub(), knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, asWorker)))...)
 	default:
 		return fmt.Errorf("%s must be claude or none, not %q", config.Write, cfg.Write)
@@ -651,12 +652,13 @@ func reviewing(cfg config.Worker, readings reporting, log *slog.Logger) ([]work.
 		// Codex has been asked for high effort since this revision.
 		revision = ".1"
 		writes = append(registered(develop.Writer{Answerer: asked, Quota: plan, Generator: "buf"}), judge.By(asked, plan), judge.ExplainedBy(asked, plan).Registered(),
-			planning.Pick(asked, plan), planning.Word(asked, plan))
+			planning.Pick(asked, plan), planning.Word(asked, plan), upkeep.Judge(asked, plan))
 	default:
 		return nil, nil, fmt.Errorf("%s must be codex, claude, or none; not %q", config.Review, cfg.Review)
 	}
 	offers := slices.Concat(review.Implementations(reviewer, plan, review.Repositories{}),
-		propose.Implementations(drafter, plan, propose.Repositories{}), writes)
+		propose.Implementations(drafter, plan, propose.Repositories{}), writes,
+		[]work.Implementation{upkeep.Gather(upkeep.Repositories{})})
 	for i := range offers {
 		offers[i] = offers[i].Revised(reviewer.Name(), revision)
 	}

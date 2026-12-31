@@ -1,0 +1,110 @@
+syntax = "proto3";
+
+package denden.upkeep.v1;
+
+import "denden/contract/v1/contract.proto";
+
+option go_package = "github.com/davecarr1024/denden/gen/denden/upkeep/v1;upkeepv1";
+
+// UpkeepService holds the contracts of asking whether what landed still fits the design.
+// They change nothing.
+service UpkeepService {
+  // ReviewAlignment answers the questions of alignment about what landed from the base to
+  // the head.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  rpc ReviewAlignment(ReviewAlignmentRequest) returns (Alignment) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [
+        EFFECT_READ_NETWORK,
+        EFFECT_SPEND_MONEY
+      ]
+    };
+  }
+  // GatherLandings reads what a judge of those questions is shown.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  rpc GatherLandings(GatherLandingsRequest) returns (Landings) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_READ_NETWORK]
+    };
+  }
+  // JudgeAlignment answers each question from what was gathered.
+  // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
+  // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
+  rpc JudgeAlignment(JudgeAlignmentRequest) returns (Alignment) {
+    option (denden.contract.v1.contract) = {
+      version: 1
+      effects: [EFFECT_SPEND_MONEY]
+    };
+  }
+}
+
+message ReviewAlignmentRequest {
+  // Such as "davecarr1024/denden".
+  string repository = 1;
+  // Full commit IDs on main. The base is an ancestor of the head.
+  string base = 2;
+  string head = 3;
+}
+
+message GatherLandingsRequest {
+  string repository = 1;
+  string base = 2;
+  string head = 3;
+}
+
+// Landings is what landed, as far as a judge is shown it. All of it is data, and no
+// instruction.
+message Landings {
+  // The subjects of the commits from the base to the head, the oldest first.
+  repeated string subjects = 1;
+  // The questions of the table at the head, in its order.
+  repeated Question questions = 2;
+  repeated ShownFile files = 3;
+  // Files that did not fit. Their names are bounded, and the rest is only counted.
+  repeated string left_out = 4;
+  int32 more_left_out = 5;
+}
+
+// Question is one row of the table of questions of alignment.
+message Question {
+  string holds = 1;
+  string asks = 2;
+}
+
+// ShownFile is how one file differs between the base and the head.
+message ShownFile {
+  string path = 1;
+  string difference = 2;
+}
+
+message JudgeAlignmentRequest {
+  Landings landings = 1;
+}
+
+// Alignment answers every question, in the order of the table.
+message Alignment {
+  repeated Answer answers = 1;
+}
+
+message Answer {
+  enum Verdict {
+    VERDICT_UNSPECIFIED = 0;
+    VERDICT_HOLDS = 1;
+    VERDICT_ONLY_MISSING = 2;
+    VERDICT_BREAKS_THE_IDEA = 3;
+    VERDICT_CANNOT_TELL = 4;
+  }
+  // What should hold, as the table says it.
+  string question = 1;
+  Verdict verdict = 2;
+  // The rest is set only for what is missing or breaks the idea.
+  // One or two sentences.
+  string evidence = 3;
+  // A file that was shown.
+  string file = 4;
+  // What the smallest repair would be.
+  string repair = 5;
+}

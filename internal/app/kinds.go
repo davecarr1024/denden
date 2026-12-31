@@ -14,6 +14,7 @@ import (
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/review"
+	"github.com/davecarr1024/denden/internal/upkeep"
 )
 
 // What each kind of worker fulfils in Den. A contract that no list has is refused to all.
@@ -22,24 +23,25 @@ var (
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name, judge.ExplainChange.Name,
 		review.SecondOpinion.Name, review.AvailableOpinion.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.FindSimplifications.Name,
 		review.AvailableProjectDefects.Name,
-		planning.PickNext.Name, planning.WordChange.Name,
+		planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name,
 	}
 	byCodex = []string{
 		develop.WriteChange.Name, develop.FixChange.Name, judge.JudgeChange.Name, judge.ExplainChange.Name,
 		review.FindDefects.Name, review.FindProjectDefects.Name,
 		review.FindSimplifications.Name, propose.DraftProposal.Name, propose.ChooseParts.Name, review.AvailableProjectDefects.Name,
-		planning.PickNext.Name, planning.WordChange.Name,
+		planning.PickNext.Name, planning.WordChange.Name, upkeep.JudgeAlignment.Name,
 	}
 	// besideCodex is what programs do in the worker that holds Codex's login.
 	besideCodex = []string{
 		review.ReviewChange.Name, review.Prepare.Name, review.ReadInvariant.Name,
 		review.ProjectFindings.Name, review.Combine.Name,
 		propose.Propose.Name, propose.FollowUp.Name, propose.BriefProposal.Name, propose.GatherProject.Name, propose.CutProject.Name,
+		upkeep.GatherLandings.Name,
 	}
 	// byWorker needs no login.
 	byWorker = []string{
 		develop.DevelopChange.Name, develop.NextStep.Name, develop.Answered.Name, planning.ChooseNext.Name,
-		drift.CheckDrift.Name, drift.ExtractFacts.Name, drift.ExtractClaims.Name, drift.Compare.Name,
+		upkeep.ReviewAlignment.Name, drift.CheckDrift.Name, drift.ExtractFacts.Name, drift.ExtractClaims.Name, drift.Compare.Name,
 		drift.Judge.Name, drift.Remember.Name, drift.WriteReport.Name,
 	}
 	byPublisher = []string{
