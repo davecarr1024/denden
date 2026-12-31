@@ -15,6 +15,7 @@ import (
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
@@ -59,9 +60,34 @@ type planState struct {
 	refused string
 }
 
+// HeldTasks is the Tasks of a desk that can also say which requests are held. A desk with
+// any other takes none for held.
+type HeldTasks struct {
+	taskv1connect.TaskServiceClient
+	// Held reports whether the request with this root task is held.
+	Held func(ctx context.Context, root string) (bool, error)
+}
+
+// onHold says which of these requests are held. One of which that cannot be read is not.
+func (d Desk) onHold(ctx context.Context, requests []*taskv1.Task) (map[string]bool, error) {
+	held := map[string]bool{}
+	tasks, asks := d.Tasks.(HeldTasks)
+	if !asks {
+		return held, nil
+	}
+	var failed []error
+	for _, t := range requests {
+		is, err := tasks.Held(ctx, t.Id)
+		held[t.Id] = is && err == nil
+		failed = append(failed, err)
+	}
+	return held, errors.Join(failed...)
+}
+
 // planNext starts what was chosen last, or has the next piece of work chosen, if a writer
-// is free, nothing that Denden chose goes on, and the project allows one more today. What to choose is a task's to
-// say, and which provider answers, and when, is the scheduler's.
+// is free, nothing that Denden chose goes on, and the project allows one more today. A held
+// request does not go on here. What to choose is a task's to say, and which provider
+// answers, and when, is the scheduler's.
 //
 // A choice is named after its hour, so however often this is called, and by however many
 // desks, there is one in an hour, and those of a day can be looked up.
@@ -78,7 +104,9 @@ func (d Desk) planNext(ctx context.Context) error {
 	// A proposal is not among these, because it may wait for the owner for days.
 	unfinished, proposals, err := d.unfinished(ctx)
 	made, now, madeErr := d.made(ctx)
-	if err := errors.Join(err, madeErr); err != nil || len(unfinished) > beside || slices.ContainsFunc(unfinished, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
+	held, heldErr := d.onHold(ctx, unfinished)
+	going := slices.DeleteFunc(slices.Clone(unfinished), func(t *taskv1.Task) bool { return held[t.Id] })
+	if err := errors.Join(err, madeErr, heldErr); err != nil || len(going) > beside || slices.ContainsFunc(going, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
 		return err
 	}
 	var last *taskv1.Task
@@ -119,7 +147,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	if last.GetId() == key || choices >= d.Daily+spareChoices || d.planned.full == key {
 		return nil
 	}
-	record, err := d.record(ctx, base, unfinished)
+	record, err := d.record(ctx, base, unfinished, held)
 	waiting, waitingErr := d.waiting(ctx, made)
 	if err := errors.Join(err, waitingErr); err != nil {
 		return err
@@ -200,8 +228,9 @@ func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals i
 }
 
 // record says what became of earlier changes, what is open and under way, and what goes
-// wrong again and again, or by chance. Main is the commit that main is at.
-func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task) (*planningv1.Record, error) {
+// wrong again and again, or by chance. Main is the commit that main is at. A request under
+// way that is held is said to be.
+func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task, held map[string]bool) (*planningv1.Record, error) {
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
 	if err := errors.Join(err, pullsErr); err != nil {
@@ -221,6 +250,9 @@ func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task
 		asked := "A private request."
 		if published(t) {
 			asked = textOf(t)
+		}
+		if held[t.Id] {
+			asked = "Held, so it waits, and is still under way.\n\n" + asked
 		}
 		record.UnderWay = append(record.UnderWay, asked)
 	}
