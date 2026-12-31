@@ -372,15 +372,15 @@ what holds work back now, and since when. It says the first of these that is tru
 3. Something waits, though other work may run: the cause that holds the most open requests,
    and how long the longest has waited. The other causes follow, one quieter line each. Of two
    that hold as many, the one that has waited longest comes first.
-4. Nothing waits, and it says how many requests are at work. If none is, and none has a wait
-   with a cause, such as one that has only just become ready, it says that instead.
+4. Every open request is held: it says that only held requests are open, and how many.
+5. Nothing waits, and it says how many requests are at work, or that none is.
 
-Each cause links to at most five of its requests on the map, and counts the others. Times are
-in whole minutes.
+If whether Denden is stopped, a history, or the last ended request cannot be read within a
+second, the section says only that what holds work back is not known now.
 
 An open request waits if no task of it runs, by a lease that has not ended, and a wait in its
 [story](#how-it-went) still goes on. Of several such waits, the one that began first counts.
-`internal/pace` decides the cause from the wait and the contract of the task that waits:
+The causes are:
 
 | Cause | The wait |
 | --- | --- |
@@ -393,42 +393,34 @@ An open request waits if no task of it runs, by a lease that has not ended, and 
 | the landing | for something outside, to assess or land a change |
 | something outside | any other for something outside |
 
-A wait for other tasks of the request is no cause, because those have their own. Nor is a
-wait for a worker of less than a minute, since workers look for work every few seconds.
+A wait for other tasks of the request is no cause, nor is a wait for a worker of less than a
+minute.
 
-A [held request](design.md#holding-a-request) waits for none of these. It is still open, so the
-section does not say that nothing is asked; if every open request is held, it says that only held
-requests are open, and how many. One whose step still runs is at work until that ends. The time
-for which a request was held, also earlier, is not counted as time lost to any cause, and a
-question of a held request is not counted for the suggestion to answer.
-
-If whether Denden is stopped, a history, or the last ended request cannot be read within a
-second, the section says only that this is not known now. While Den is updating it is left
-out, because the line above the page says that.
+A [held request](design.md#holding-a-request) waits for none of these, but is still open. One
+whose step still runs is at work until that ends. Time for which a request was held, also
+earlier, is not counted as lost to any cause, and its questions are not counted for the
+suggestion to answer.
+While Den is updating, the section is left out.
 
 A try that only looks whether something is over is no work, also while it runs. A try to publish,
 check, assess or land a change that follows one that only looked leaves the request waiting for
 its first minute.
 
-Reading the documents into Knowledge and recording who helped are Denden's own upkeep, every few
-minutes. They count as no request here.
+Denden's own upkeep, reading the documents into Knowledge and recording who helped, counts as
+no request here.
 
 **Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, added up over all
-requests, so that requests that wait at the same time each count, and the sum can come near the
-whole day or pass it. There is one line for each cause, the one that cost the most first, such as
-*a free writer: 3 h 20 min in 6 requests, about 33 min each*. The last part is the mean, to the
-nearest minute, and is left out with one request.
-`internal/pace` counts it from the stories of the requests that were open at any time in those
-hours. A moment of a request is lost to a cause if no try of it was running and a wait with that
-cause was open; of several, the one that began first counts. A cause under ten minutes has no line.
+requests, so the sum can pass the whole day. Each cause has a line, such as
+*a free writer: 3 h 20 min in 6 requests, about 33 min each*, where the last part is the mean.
+A moment of a request is lost to a cause if no try of it was running and a wait with that cause
+was open; of several, the one that began first counts. A cause under ten minutes has no line.
 
-Below the lines, *Nothing was asked for 1 h 50 min of these 24 hours* says how long no request was
-open. This is time of the day and not of requests, so it is not compared with the causes. Under
-ten minutes it is not said.
+*Nothing was asked for 1 h 50 min of these 24 hours* says how long no request was open, unless
+that is under ten minutes. It is time of the day and not of requests, so do not compare it with
+the causes.
 
 A suggestion follows a fixed rule and no model, and changes nothing by itself. At most one stands
-beside the first line, for the cause that cost the most, and one beside the sentence about
-nothing asked.
+beside the first line, for the cause that cost the most, and one beside *Nothing was asked*.
 
 | Beside | If | Suggestion |
 | --- | --- | --- |
@@ -436,93 +428,67 @@ nothing asked.
 | you | a question waits now | how many do, with a link to *For you* |
 | nothing was asked | no request is open | to ask for something, with a link to what comes next |
 
-The stories of ended requests are kept in memory. A view reads at most ten that are not kept, of
-the 1000 that changed last, within a second. While some are missing, the section says how many, as
-in *12 requests of the last 24 hours are not read yet*, gives no suggestion, and leaves out how
-long nothing was asked. The number has those that could not be read, also open ones, or have no
-recorded end, and those left for a later view that are shown to be of the day: by their own times,
-or by a request listed after them. If there is no such number, it says *Not all of the last 24
-hours is read yet*. If the 1000 do not reach back a day, it says *More than 1000 requests ended in
-the last 24 hours, and not all are read*. Times are counted to the last whole minute.
+A view reads at most ten ended requests that it has not kept, of the 1000 that changed last.
+While some are missing, the section says that not all is read, gives no suggestion, and leaves
+out how long nothing was asked.
 
-Once the day is whole, what the section says is kept in memory until the minute of its reading is
-over, so it can be that much behind, also in the questions that wait. Nothing is kept from someone
-who may only read, or shown to them from what was kept.
+Once the day is whole, the section can be up to a minute behind, also in the questions that wait.
+Someone who may only read is shown nothing that was kept so.
 
 **How long a change takes.** Below the time lost, *Bootstrap* says how long a change took, such
 as *A change took 1 h 5 min from its request to main, the middle of 14. The middle until a
 request ended is 50 min, and from then until main 15 min. Middles need not add up.* The middle is
 the median.
 
-- **Which changes.** Requests for a change that the [record of who helped](#who-helped) names
-  for a landing in the last 24 hours. The record holds only this project. A request whose name
-  it does not keep, such as one that a person chose, is not counted, nor is one that is still
-  open, or no longer among the 1000 ended requests that changed last. One with no time of
-  submission, or a landing before it, is left out and not counted as quick.
+- **Which changes.** Requests for a change that the [record of who helped](#who-helped), which
+  holds only this project, names for a landing in the last 24 hours. Not counted is a request
+  whose name the record does not keep, such as one that a person chose, one still open or no
+  longer among the 1000 ended requests that changed last, and one with no time of submission or
+  a landing before it.
 - **The two parts.** The first is from the submission to the request's end, the second from then
   until the change was on main: the wait for somebody to read and land it. If the request
-  landed it itself, the first ends at the landing and the second is nothing, shown as *under
-  1 min*. Each part is the median of its own times, so the two need not add up.
-- **An end that is not read.** A request may have ended more than a day before its change
-  landed. It counts in the whole time. For its end the page reads its history, of at most ten
-  such requests that it has not read already. If there are more, or one cannot be read, an end is
-  missing. The page then does not divide the time, since leaving out the longest waits would make
-  the second part look short.
-- **Not known.** With fewer than three such changes it says how many there were and no middle.
-  While the record of who helped or the requests of the day are not all read, it says nothing
-  about how long a change took.
+  landed it itself, the second is shown as *under 1 min*.
+- **An end that is not read.** For a request that ended more than a day before its change
+  landed, the page reads at most ten ends that are new to it. If there are more, or one cannot
+  be read, it does not divide the time.
+- **Not known.** With fewer than three such changes there is no middle. While the record of who
+  helped or the requests of the day are not all read, nothing is said about how long a change
+  took.
 
 <a name="how-it-went"></a>
 ## How It Went
 
 The page of a request, which is a task that no other task asked for, says right below its
-state how it went. It begins with one sentence on the result: that it landed, and as which
-commit; that it was left for a person to land, with the pull request if the result names one,
-and then the first reason why it did not land by itself and how many more there are; after how
-many rounds it stopped, and why; that a proposal was answered with yes, and with how many
-steps, or was not approved; that a review gave its findings; for a request that is itself a
-question, its answer; that it was cancelled; or that it failed, and why. What this sentence
-and the page *Changes* both say of a success is in the same words. While it goes on, the
+state how it went. It begins with one sentence on the result, such as that it landed, that it
+was left for a person to land and why, or that it failed and why. While it goes on, the
 sentence names what runs now, or says that nothing does. Where the records do not say what
 came of it, the sentence says that this is not known.
 
-If a pull request was left for a person and the [record of who helped](#who-helped) names the
-request and its commit on `main`, a second sentence says that the change landed later, as which
-commit, and by whom if the record says so. The page and the map go by what the server has kept of
-the record and never wait for it, so it can take another reading to appear, and whoever may not
-see texts is not told.
+If a pull request was left for a person and the [record of who helped](#who-helped) says that it
+landed later, a second sentence says so. That can take another reading to appear, and whoever
+may not see texts is not told.
 
-Of a change that stopped without passing its check, the page then names at most five failed
-tests and places in files from the log of that check, and how many more, or says that the log
-names none, and links to the run if it is one of this project's at GitHub. *Changes* says only
-how many failed tests the log names, and whoever may not see texts is told neither.
+Of a change that stopped without passing its check, the page names at most five failed tests and
+places in files from the check's log. *Changes* says only how many failed tests the log names,
+and whoever may not see texts is told neither.
 
 Below it there is one line for each step that did something, oldest first, and each leads to
-its task:
+its task. It says what was done and by whom, the tries and waits, and any answer or failure. A
+sort of wait that added up to a minute or less is left out. Looking again at the same thing is
+waiting, not another try.
 
-- what it did, in the words of the world view, and the models that answered, or else GitHub
-  or Knowledge if that did it, or the person who answered;
-- how many tries it needed, if more than one, and how long they took;
-- how long it waited and for what, for each sort of wait that added up to more than a
-  minute: other tasks, a worker, a time or something outside such as GitHub's check, a plan
-  or money, or a person. Looking again at the same thing is waiting, not another try;
-- for a question, what was answered and by whom, if that is recorded;
-- that it failed or was cancelled, and why in a word.
-
-What still goes on is said in whole minutes. Steps that only plan or hand on are left out,
-and one line says how many. What is not recorded is left out too, and a reader who sees no
-texts sees none here. **What happened,** with every change of state, is folded below. The
-page of any other task has no such section.
+Steps that only plan or hand on are left out, as is what is not recorded, and a reader who sees
+no texts sees none here. The page of any other task has no such section.
 
 **A question within a request that was answered** is called by its answer, such as *You said:
-yes*, here and on the map, in place of the name and of who and what in its line. *You* is an
-answer given on Den's pages. One given in another way names who was recorded, such as *ann
-said: yes*. A request that is itself a question is then named by what it asks.
+yes*, here and on the map. *You* is an answer given on Den's pages. One given in another way
+names who was recorded, such as *ann said: yes*. A request that is itself a question is then
+named by what it asks.
 
 **The map's inspector** of the first task shows the same sentence, failures of the check and
-lines, above what it says of that task. A line whose task is on the map selects it there and brings it into sight,
-and any other leads to the page of its task. The map reads no history, so its lines leave out
-each wait and time that only the history records, such as how long a question waited.
+lines. A line whose task is on the map selects it there, and any other leads to the page of its
+task. Its lines leave out each wait and time that only the history records, such as how long a
+question waited.
 
 ## Watching From A Session
 
@@ -553,11 +519,10 @@ not show who asked.
 machine observed it, and `event`:
 
 - **`request`** is a request seen for the first time, or one whose `state`, `wait` or `task`
-  differs from its last line. `root` is its root task and `state` that task's state. `task`
-  is the task that the line is about, where one is known. An unchanged request has no new line.
-- **`wait`** is that of the task on which the request waits most directly, in the order in
-  which `/denden status` ranks them. A line without it has a running `task`, has ended, or
-  has no known reason. The waits, the most direct first:
+  differs from its last line. `root` is its root task, `state` that task's state, and `task`
+  the task that the line is about, where one is known.
+- **`wait`** is that of the task on which the request waits most directly. A line without it
+  has a running `task`, has ended, or has no known reason. The waits, the most direct first:
   - `owner`: a person has to decide or answer.
   - `plan_timer`: a plan wait, until a time or for another plan. Another plan may take the
     task earlier.
@@ -566,30 +531,25 @@ machine observed it, and `event`:
   - `monthly_budget` or `budget`: the month's budget or the request's cap has too little left.
   - `other_server`: only a server with another version of a contract can go on.
 
-  A running task comes before all of these: while one holds its lease, the line has its
-  `task` and no `wait`. One whose lease has expired comes after `queued`.
-- **A failure** is `"state":"failed"`, with the task that caused it, or else the root. No
-  wait is a failure.
+  While a task holds its lease, the line has its `task` and no `wait`. One whose lease has
+  expired comes after `queued`.
+- **A failure** is `"state":"failed"`, with the task that caused it, or else the root.
 - **`disconnected`** and **`recovered`**: the server could not be read, and then could again.
 - **`partial`** and **`covered`**: from a `partial` line until the next `covered` or
   `partial`, the looks leave something out, as its `reasons` say. `open_list_full`: more
   than 100 root tasks of any kind are unfinished, and only those that changed last are
   listed. `requests_unread`: more than 20 requests had to be read, or one could not be.
-  `not_looked_at` says how many of those that had to be read were not at this look, and a new
-  `partial` line follows when that number changes. A look reads first those not tried for
-  longest, so each has its turn within a few looks. It does not count what
+  `not_looked_at` counts those that had to be read and were not, but not what
   `open_list_full` leaves out.
 - **`gap`**: the 50 root tasks that ended last are all others than at the look before, so
   some may have ended unseen.
 
-**What it can miss.** It compares looks, so it does not see every transition between two of
-them. At its start, of what has ended it sees only what is among those 50 root tasks of any
-kind. That a request has no newer line never means that it is complete.
+**What it can miss.** It does not see every transition between two looks. At its start, of what
+has ended it sees only what is among those 50 root tasks of any kind. That a request has no
+newer line never means that it is complete.
 
 **Inspect** the task that a line names with `denden task ID`, and `denden questions` for what
-waits for a person. Unlike the log, they show inputs, outcomes and explanations. The lines
-of a watch hold only the fields above: no request text, error, server address, input or
-result.
+waits for a person. They show inputs, outcomes and explanations, which the log does not hold.
 
 ### Cancelling From A Watch
 
@@ -609,8 +569,7 @@ denden watch-cancel ask-12 running repeated-failure >> ~/den-watch.log
 It reads the root again and refuses, with a `cancel_refused` line that says `why`, a child
 (`not_a_root`), a root whose name is of no form that the watch [shows](#watching-from-a-session)
 (`not_a_request`), a root that is `missing`, `unread` or `ended`, an `unknown_state`, and a
-`changed_state`. In a `cancel_refused` line, a `root` that is not a short name of such a
-form is quoted in ASCII, and cut after 100 bytes, which `...` marks. Otherwise it writes these lines, and asks Den once to cancel that root and
+`changed_state`. Otherwise it writes these lines, and asks Den once to cancel that root and
 everything below it, as `denden cancel` does:
 
 - **`cancel_intent`**, before it asks. If this line cannot be written, it does not ask. `call`
@@ -623,25 +582,19 @@ A `cancelled` state has `cancelled_by`. It is `this_call` only if the task's rec
 `call`, and else `not_shown`. The command succeeds only with `this_call`. Otherwise it says
 why on standard error. It never tries again, so read the task before you do anything.
 
-**A reread is not a lock.** The task can change or end between the read and the arrival of
-the cancellation. Only an end leaves it as it is. A task whose state has merely changed, such
-as from ready to running, is still cancelled with everything below it, whatever `STATE` said.
-The check is of the state alone, not of what happens below the root. A cancellation whose reply
-was lost may still be on its way, so a
-root that is read as running can be cancelled after. A worker learns of it only when it next
-asks to keep its lease, so work, spending or an effect outside Den may already be under way,
-and is not undone.
+**A reread is not a lock.** A task that changes state after the read, such as from ready to
+running, is still cancelled with everything below it; only one that has ended is left as it is.
+The check is of the root's state alone. After a lost reply, a root that is read as running can
+still be cancelled later. A worker learns of it only when it next asks to keep its lease, so
+work, spending or an effect outside Den may already be under way, and is not undone.
 
-It cancels only when somebody runs it: no rule of the watch does. It answers no decision,
-raises no cap, and starts no replacement. It needs no permission of its own, and does not
-limit who may use `denden cancel`.
+It cancels only when somebody runs it. It answers no decision, raises no cap, and starts no
+replacement. It needs no permission of its own, and does not limit who may use `denden cancel`.
 
-**The log is yours.** It is a file on this machine. Nothing rotates, expires or uploads it, so
-delete it when you no longer need it. `umask 077` keeps a new file from other users, and does
-not change one that exists. A written line was handed to the system, not forced to disk, so
-a crash of the machine can lose it. A full disk can leave part of a line. Anyone who can write
-the file can change it, so it is no audit record. It holds task IDs, which whoever submitted a
-task chose. Den's history of the task stays the record of what happened.
+**The log is yours.** Nothing rotates, expires or uploads it, so delete it when you no longer
+need it. `umask 077` does not change a file that exists. A crash or a full disk can lose a line
+or part of one. It is no audit record, because anyone who can write the file can change it;
+Den's history of the task is the record.
 
 ## What Waits Outside Den
 
