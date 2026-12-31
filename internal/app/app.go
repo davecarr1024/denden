@@ -319,6 +319,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	server.Handle("POST "+propose.WishPath, held(propose.WishHandler(tasks, build.Commit(), log), "key"))
 	alerts := push.New(pool, tasks, secret, log)
 	noticing := trouble.New(pool, tasks, tasks.Stopped, log)
+	noticing.Held = tasks.Held
 	shown.Plans, shown.Trouble, shown.Updating = readings, authority.ReadTrouble(noticing.Report), tasks.Updating
 	shown.Stopping = func(ctx context.Context) (bool, time.Time, error) {
 		now, err := tasks.Stopping(ctx)
@@ -356,6 +357,7 @@ func serve(ctx context.Context, getenv func(string) string, log *slog.Logger) er
 	stopping := stop.Handler(tasks, owner(), onItsMachine(cfg), shown.Needs, log)
 	server.Handle(stop.Path, stopping)
 	server.Handle(stop.StatePath, stopping)
+	server.Handle(stop.HeldPath, stopping)
 	server.Handle("/", pages.Handler(shown, cfg.Command, cfg.Instance, log))
 
 	listener, err := net.Listen("tcp", cfg.ListenAddr)
@@ -512,6 +514,7 @@ func publisher(ctx context.Context, getenv func(string) string, log *slog.Logger
 	items := knowledgev1connect.NewKnowledgeServiceClient(client, cfg.ServerURL, authority.Show(secret))
 	offers := publish.Publisher{
 		Hub: hub, Tasks: tasks, Wait: checkWait, Now: time.Now, Stopped: stop.Ask(client, cfg.ServerURL),
+		Held: stop.AskHeld(client, cfg.ServerURL),
 	}.Implementations()
 	offers = append(offers, publish.Keeper(items, tasks, log))
 	if project.Composition(hub.Repository) != nil {

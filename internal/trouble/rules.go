@@ -162,8 +162,11 @@ func EndedWithout(tasks []*taskv1.Task) []string {
 	return roots
 }
 
+// stuckPrefix starts the key of every case of work that does not move.
+const stuckPrefix = "stuck|"
+
 // untaken starts the key of a task that could run, and that no worker takes.
-const untaken = "stuck|untaken|"
+const untaken = stuckPrefix + "untaken|"
 
 // stuck says what a ready task waits for. One key stands for everything that waits
 // for the same thing.
