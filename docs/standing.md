@@ -64,7 +64,7 @@ The numbers are those of [the order](roadmap.md#the-order).
 | 3. My stop | Stop, and a Start that only I can give, both used from my phone on 30 December. Who has no name can [only read and stop](design.md#who-may-do-what) | | The exercise with both plans used up |
 | 4. Wrong states | Rules for work that ended with nothing, comes back or does not move, for a worker that a release did not reach, and for a plan that will not last until its reset; the page *Trouble*, one alert for each case; a signal to a watcher outside, which gets it since 16:32 UTC on 30 December | An alert starts a request that finds the cause, and after each release Denden looks whether its changes really work | |
 | 5. Updates | A secret for each kind of worker; pages that stay up during a release, from the one after 83c9c01. A program [copies Knowledge](design.md#den-and-backup) and fills an empty Den from the copy. The server sends one each night to a private repository, once I have [made that and added a key](hosting.md#keep-knowledge-off-the-machine) | Versions of a contract that work side by side, so that a release does not need an empty Den | Hold new requests as text while one still does. A time limit, after which Den goes on and says so. Then release only what changed, then a second server beside the first |
-| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), three changes a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
+| 6. Planning | Proposals and their steps. [Choosing what comes next](design.md#choosing-what-comes-next), one change a day | A pick that lands without a session. The first, on 31 December, was right, but a test on `main` failed by chance, so a session repaired that and landed it (#346). It never picks what somebody is on, what a proposal or a decision waits for, or what has to change a guarded folder | [In this order](#sketch-of-the-planner) |
 | 7. One owner for each kind of state | A test that each table has one owner, and a drill without Knowledge | #155 has linked pieces and reviews of invariants, and does not land as it is | [In this order](#knowledge-in-pieces) |
 
 ### What Comes First
@@ -123,7 +123,7 @@ itself what costs money, raises a limit, changes who may do what, or needs a wor
 
 | Piece | Who has it | Until |
 | --- | --- | --- |
-| Choosing the next work, row 6, which runs since 01:42 UTC on 31 December | A session watches it | One of its pieces has landed without a session |
+| Choosing the next work, row 6, which runs with one change a day since 01:42 UTC on 31 December | A session watches it | One of its pieces has landed without a session |
 | Versions of a contract side by side, releases that need an empty Den, row 5 | A session | They run |
 | Repairs that Denden starts itself, among them a writer that touches the test harness or a file that its request does not name; and a check after each release that a change really works. What to look at on Den, what should be seen and how long to wait is fixed when the change is worded, or that it can't be checked. So this waits until the planner, #283, has finished a few changes | A session, first piece in #280 | They run |
 | Looking at pictures of pages | A session | Codex has room again |
@@ -301,10 +301,8 @@ if it changes neither `scripts/` nor a guarded folder:
 ## Sketch Of The Planner
 
 The [first slice](design.md#choosing-what-comes-next) picks one piece of the plan, words it and
-starts it. Its setting allows three changes a day, each for at most 16 dollars of what the plans
-allow. It began with one, and on 31 December I left the number to the session that coordinates.
-After about ten good picks it is asked whether the plans can set the pace instead. So far one of
-one was good: it chose well, and the change was right. What
+starts it. Its setting allows one change a day, for at most 16 dollars of what the plans
+allow. I said yes to that on 30 December, and more a day needs another yes. What
 follows, in this order. The first comes once the first slice has done real work on Den:
 
 1. **Denden learns from its own record.** A program finds what failed or was tried twice, what it
