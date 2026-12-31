@@ -122,7 +122,7 @@ and two later concept texts, which the history of this directory keeps.
   matches are allowed. What is close enough may belong to the policy, for a review to the
   [review policy](v2.md#ready). A first case was measured: a review that
   still counts after `main` moved, if the change itself is identical. Of about 91 versions reviewed
-  on 30 and 31 December, 4 were reviewed again for that reason, and one of these
+  on 30 and 31 December, counted from the records of the requests that opened a pull request, 4 were reviewed again for that reason, and one of these
   repeats found a real point that the first had missed. So it is not worth building now, unless I
   decide otherwise. It is counted again when signed changes are common, since they wait while
   `main` moves. The smallest rule would be: the text of the change is identical, and `main`

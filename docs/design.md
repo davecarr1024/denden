@@ -1442,7 +1442,7 @@ request shows it, so that it can be compared with what became of the change.
 claims a task, and not for a reused view, a person's answer, or a task that was handed off to.
 The pull request does not check which findings and reasons the judge was shown.
 A repair that changes nothing leaves the head it started from to be judged on the earlier review, but
-not after an answer of the owner, nor if that head was not reviewed or something blocks. A head that
+not after an answer of the owner, nor if a review of that head is missing or something blocks. A head that
 could not be brought up to a `main` that moved is judged all the same.
 
 <a name="the-owners-approval"></a>

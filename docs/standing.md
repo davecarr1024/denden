@@ -4,7 +4,7 @@ Whoever goes on with Denden, with nothing but this repository, starts here. It h
 from day to day: where each piece of work stands, what waits for me, and what was learned since the
 last retrospective. Everything lasting has its own page and is only linked.
 
-*Brought up to date on 31 December 2026, 17:20 UTC. Whoever develops Denden does that at least once
+*Brought up to date on 31 December 2026, 18:35 UTC. Whoever develops Denden does that at least once
 on each day with work. A decision of mine counts as kept only once it is in this repository.*
 
 ## Read First
@@ -91,7 +91,7 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    from 01:00 UTC on Denden wrote eleven of the changes that landed, and a session landed each. Nine were asked for with `-no-review`
    and need a reading from outside until 5 January. The other two, #346 and #347, had also stopped at one test each,
    which a session repaired. On 31 December, with Codex at its stop, #399, #405 and the
-   commit `dc1a87d` landed by themselves after a review by Claude. In the evening came #426, with my signed yes, and #445. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to then,
+   commit `dc1a87d` landed by themselves after a review by Claude. Later came #426, with my signed yes, #440 and #445. Of the 45 changes that Denden opened from 30 December, 20:00 UTC, to the afternoon of 31 December,
    7 touched only files that a rule may land, and were short enough. 22 touched the scripts and styles of the pages, 14 the design, and
    20 were longer than the 400 lines that a rule may land. A script acts with my
    rights in my browser, so it waits for the trial of a model's judgment and not for a looser rule. Until then
