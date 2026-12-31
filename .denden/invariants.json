@@ -7,5 +7,19 @@
       "statement": "Each worker performs one bounded operation under its contract. Complex behavior comes from composing tasks through the execution layer.",
       "test": "Trace a workflow from its request through its tasks. Check that orchestration, waiting, retries and handoffs are recorded by the execution layer. Look for a worker privately running a workflow or keeping progress only in memory."
     }
+  ],
+  "trial": [
+    {
+      "name": "setbacks-wait",
+      "version": 1,
+      "statement": "A cause that can pass by itself, such as an outage, a used-up plan, a restart or a main branch that moved, makes work wait or go another way. It never ends the work, uses up its tries, or is stored as a lasting answer.",
+      "test": "For each call that can fail and each limit that the change adds or alters, ask what happens if it fails for ten minutes and then works. Look for an outage returned as an ordinary error, a missing answer read as none, and a record that is never corrected. A wait has to say what it waits for. A fault that does not pass must still end the work."
+    },
+    {
+      "name": "known-is-said",
+      "version": 1,
+      "statement": "What Denden says about its work follows from what is recorded. What is missing, partial or out of date is said to be so, and is never shown as zero, finished, failed or fine.",
+      "test": "For each statement that the change adds or alters on a page, in an alert, in a comment or in a stored record, name the record that it comes from. Ask what it says if the read fails, if only a part of a list was read, and if the record changes later. Look for two places that work out the same fact separately and can disagree."
+    }
   ]
 }

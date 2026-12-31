@@ -812,16 +812,41 @@ model is asked.
 - A change of `docs/design-reviews.md` or of a `docs/retrospective` document is a **finding
   from a review**.
 - A section that is new in the design or in this document is **what Denden does**: what the
-  documents describe, and not proof that it works. A section that keeps its name is not new.
+  documents describe, and not proof that it works. A section that keeps its name is not new,
+  also when it moves from one of the two to the other.
 
-Each version gives one line for each such document, the newest first, by the day in UTC on
-which the version was recorded. The ten latest are shown, and the others are folded. A line
-opens in place, with the other headings, the start of the new text, and links to the stored
-version and its commit. A page compares only a few pairs of versions that are new to the
-server, so older lines arrive over some readings, and the page says so until then. A version
-that cannot be read, or that Denden has no record of checking, is left out. Lessons from single
-repairs are not among these lines, and [Bootstrap shows them](#lessons-from-repairs). A reader
-sees none of this. The table of all items is below, folded under *The stored record*.
+**A line says what is new,** in the words of the document: the first sentence that the version
+before does not have, without Markdown marks, cut at a word after about 160 characters. An item,
+a row of a table or a block of code is read the same way, and a new heading with no new text is
+told by its words. Below, in small, stand the kind and the heading, with how many more sections
+of that document changed.
+
+- **A setting** of `.denden/project.json` is told by its name, with the old and the new value,
+  such as *planning, daily: from 1 to 3*. A list is told by what was added and taken out. A
+  value longer than about 60 characters is named and not shown. A file that is no valid JSON is
+  compared line by line.
+- **Text that was only taken out** is told as *Taken out:* with the first sentence that is gone,
+  also where another copy of it stays.
+- **Text that only moved** below another heading, or now stands once more, is told as
+  *Now here:* with its first sentence. A design or watching section is not told so.
+- A change of nothing but order or layout says that.
+
+Each version gives one line for each such document, the newest first, under the day in UTC on
+which the version was recorded. Lines that would read the same, also opened and in what they
+leave out, are one, with the later day. The
+ten latest are shown, and the others are folded. A line opens in place, with the other headings,
+the new or removed text up to the end of a sentence or an item, and links to the stored version
+and its commit. Where something is left out, it says *The rest is in the stored version*, with a
+link. It leads to the version before if all that is left out is there, and else to the new one.
+A single sentence too long to show is cut at a word.
+
+A page compares only a few pairs of versions that are new to the server, so older lines arrive
+over some readings, and the page says so until then. A version whose check against `main` has
+not ended is asked for again by a later page, and the version after it is compared only then. A
+version that cannot be read, or that Denden has no record of checking, is left out, and the page
+says so. One that cannot be read is tried again by each page. Lessons from single repairs are
+not among these lines, and [Bootstrap shows them](#lessons-from-repairs). A reader sees none of
+this. The table of all items is below, folded under *The stored record*.
 
 ## Lessons From Repairs
 
@@ -839,6 +864,7 @@ it.
 **Two numbers** count requests for a change, each once, as a share with its count: those that
 needed a repair round after a failed check, and those that ended without a pull request.
 Cancelled and running requests are left out.
+A round that only repairs a conflict with `main` does not count as one after a failed check.
 
 - **Before** is the last 30 such requests that ended before the first lesson was kept.
 - **After** is those that started after it. Under 30 of them, the page says *Too few to say*,

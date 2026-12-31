@@ -129,9 +129,11 @@ first fold in #input and in #timeline. */}}{{define "execution"}}
 {{end}}
 
 {{define "learnedday"}}<h3>{{.Day}} UTC</h3>
-{{range .Lines}}<details data-fold="{{.Key}}"><summary>{{.Kind}}: {{text .Heading}}{{with .Others}} and {{len .}} more{{end}} · {{.Day}}</summary>
+{{range .Lines}}<details data-fold="{{.Key}}"><summary>{{text .Said}}<br><small class="why">{{.Kind}}, in {{text .Heading}}{{with .Further}} and {{.}} more{{end}}</small></summary>
 {{with .Others}}<p>Also:</p><ul>{{range .}}<li>{{text .}}</li>{{end}}</ul>
+{{end}}{{if .Gone}}<p>Taken out:</p>
 {{end}}{{range .Text}}<p>{{text .}}</p>
+{{end}}{{with .Rest}}<p><a href="{{itemlink .}}">The rest is in the stored version</a></p>
 {{end}}<p><a href="{{itemlink .Ref}}">Stored version {{.Ref.Version}}</a>{{with .Commit}} · <a href="{{.}}">Commit on GitHub</a>{{end}}</p></details>
 {{end}}{{end}}
 

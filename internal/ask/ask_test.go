@@ -62,6 +62,21 @@ func (f *tasks) List(ctx context.Context, q *connect.Request[taskv1.ListRequest]
 	return listed, err
 }
 
+func (f *tasks) Get(ctx context.Context, q *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	found, err := f.Faulty.Get(ctx, q)
+	if err == nil {
+		found.Msg.ReadAt = timestamppb.New(found.Msg.ReadAt.AsTime().Add(time.Duration(f.ahead.Load())))
+	}
+	return found, err
+}
+
+func (f *tasks) History(ctx context.Context, q *connect.Request[taskv1.HistoryRequest]) (*connect.Response[taskv1.HistoryResponse], error) {
+	if f.loses("History", q.Msg.Root) {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("no history"))
+	}
+	return f.TaskServiceClient.History(ctx, q)
+}
+
 func (f *tasks) loses(method, id string) bool {
 	_, lost := f.lost.LoadAndDelete(method + " " + id)
 	return lost
@@ -442,6 +457,93 @@ func TestAProposalStopsAtTheFirstStepThatIsNotOnMain(t *testing.T) {
 			expect(t, o.said(2), "denden outcome 1 ", test.want)
 		})
 	}
+}
+
+// unopened is a change whose last version failed the check, so it has no pull request.
+func unopened(commit string) *changev1.Developed {
+	made := opened(commit, false)
+	made.Checked.Result, made.Reviewed, made.Landing = changev1.Checked_RESULT_FAILED, nil, nil
+	made.End = &changev1.Developed_Stopped_{Stopped: changev1.Developed_STOPPED_ROUND_LIMIT}
+	return made
+}
+
+func TestAStepWithoutAPullRequestWhoseVersionIsOnMainLetsTheNextStart(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	landed := o.hub.Base
+	o.decide(approved("Ring", "Stop"), func(text string) *changev1.Developed {
+		if strings.HasPrefix(text, "Ring") {
+			return unopened(landed)
+		}
+		return opened(landed, true)
+	})
+	o.hub.Comment(1, "/denden propose -cap 2")
+	o.start()
+	expect(t, o.said(2), "1. Ring, ask-1-step-1: its last version is on main", "2. Stop, ask-1-step-2: on main with https", "All of it is on main.")
+}
+
+func TestNoStepStartsLongAfterTheOneBeforeItFailed(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	landed := o.hub.Base
+	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return unopened(landed) })
+	// The desk looks at the approval again long after the step ended.
+	o.tasks.ahead.Store(int64(25 * time.Hour))
+	o.tasks.lost.Store("History ask-1-step-1", true)
+	o.hub.Comment(1, "/denden propose -cap 2")
+	o.start()
+	expect(t, o.said(2), "1. Ring, ask-1-step-1: its last version is on main", "2. Stop, ask-1-step-2: not started, because the step before it", "The steps after it are not started.")
+	o.logged("no history")
+	if _, err := o.real.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "ask-1-step-2"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("the second step gave %v", err)
+	}
+}
+
+func TestAStepWithoutAPullRequestIsWaitedForADay(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	aside := o.hub.Aside()
+	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { return unopened(aside) })
+	// When it ended cannot be read at first.
+	o.tasks.lost.Store("History ask-1-step-1", true)
+	o.hub.Comment(1, "/denden propose -cap 2")
+	o.start()
+	o.logged("no history")
+	looks := func() {
+		looked := o.tasks.Calls("Get")
+		eventually.Within(t, 30*time.Second, "the desk to look again", func() error {
+			if o.tasks.Calls("Get") < looked+10 {
+				return errors.New("not yet")
+			}
+			return nil
+		})
+	}
+	looks()
+	o.said(1)
+	o.tasks.ahead.Store(int64(23 * time.Hour))
+	looks()
+	o.said(1)
+	o.tasks.ahead.Store(int64(25 * time.Hour))
+	expect(t, o.said(2), "denden outcome 1 ", "1. Ring, ask-1-step-1: did not end with a pull request\n\nThe steps after it are not started.")
+	if _, err := o.real.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "ask-1-step-2"})); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("the second step gave %v", err)
+	}
+}
+
+func TestACancelledStepIsNotWaitedFor(t *testing.T) {
+	t.Parallel()
+	o := open(t)
+	release := make(chan struct{})
+	o.decide(approved("Ring", "Stop"), func(string) *changev1.Developed { <-release; return nil })
+	// Before the worker is stopped, which waits for what it runs.
+	t.Cleanup(func() { close(release) })
+	o.hub.Comment(1, "/denden propose -cap 2")
+	o.start()
+	eventually.Within(t, 30*time.Second, "the first step to be cancelled", func() error {
+		_, err := o.real.Tasks.Cancel(t.Context(), connect.NewRequest(&taskv1.CancelRequest{Id: "ask-1-step-1", Reason: "enough"}))
+		return err
+	})
+	expect(t, o.said(2), "1. Ring, ask-1-step-1: did not end with a pull request\n\nThe steps after it are not started.")
 }
 
 func TestAStepWaitsForWhoeverLandsIt(t *testing.T) {

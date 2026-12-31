@@ -472,8 +472,8 @@ func TestWhatReviewersFindGoesBackToTheWriter(t *testing.T) {
 		"what blocks is repaired": {
 			team: &team{good: "d1 d2", review: in("d1", all...)}, rounds: 2, reviews: 2, head: "d2", shown: "wrong, long",
 		},
-		"what should be fixed is repaired once, and then only told": {
-			team: &team{good: "d1 d2", review: in("d1 d2", all[1:]...)}, rounds: 2, reviews: 2, head: "d2", open: "long, ugly", shown: "long",
+		"what should be fixed is repaired twice, and then only told": {
+			team: &team{good: "d1 d2 d3", review: in("d1 d2 d3", all[1:]...)}, rounds: 3, reviews: 3, head: "d3", open: "long, ugly", shown: "long",
 		},
 		"what should be fixed is only told after the last round": {
 			team: &team{good: "d5", review: in("d5", all[1])}, rounds: 5, reviews: 1, head: "d5", open: "long",

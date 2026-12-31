@@ -1144,7 +1144,8 @@ says so in that test, and Den has to be stopped for it.
 scripts do for them:
 
 - `make review` shows Codex every commit since `main` and the whole difference, including
-  staged work. It keeps the report on this machine, and posts it only when told to.
+  staged work, and asks for a verdict on each [invariant](#rules-on-trial). It keeps the
+  report on this machine, and posts it only when told to.
 - `make submit` refuses a commit that is not the head of an open pull request to `main`.
   It pushes the commit to a temporary `presubmit/` branch, unless GitHub has already
   passed exactly that commit on the branch where Denden published it. It waits for every run of
@@ -1198,7 +1199,18 @@ the project, in `.denden/invariants.json`. A program carries that file from the 
 built from, and does not start if the file does not hold what reviews use. So a proposed
 change never chooses the rule that judges it, and no review runs without its rule. A change of
 the file needs the owner. Each version keeps its words, because records name the version, so
-new words are a new version. Today there is one rule, about workers.
+new words are a new version. Today one rule is in force, about workers.
+
+<a name="rules-on-trial"></a>
+**Rules on trial.** The same file lists rules that reviews only try out, under `trial`. The
+question that asks about the rule in force asks about these too, in the same call. A break is
+a finding that begins with `[on trial: NAME@VERSION]`. The program makes each such finding
+minor, whatever the model said, and leaves it out of what a model that judges the change is
+shown. So it is shown on the pull request, and neither starts a repair nor stops a landing. Something that is a defect by itself is still reported as one.
+A rule leaves the trial, for `invariants` or for nothing, once about ten changes show
+whether it finds real faults and leaves good changes alone. The owner decides that. A
+second rule in force needs more than a move in the file, because a review's record holds
+the verdict on one.
 
 For a nonempty change to `davecarr1024/denden`, `ReadInvariant` returns the version that the
 review asked for. During an upgrade a program may be asked for a later version than it knows.
@@ -1647,7 +1659,11 @@ nothing.
 
 **A yes starts the changes,** however long ago the proposal was asked for, and wherever.
 The publisher starts each as a request of its own once the last is on `main`, and stops at
-the first that does not get there. The key of each follows from the proposal's, so none
+the first that does not get there. A step that ended without a pull request, but with a
+checked version, still gets there if a person lands that version. The publisher waits for that
+for 24 hours after the step ended, by the database's clock, and says nothing meanwhile. Then it
+says that the steps after it are not started. It starts none of them later either, even if the
+version is on `main` by then, because somebody may have asked for them in another way. The key of each follows from the proposal's, so none
 starts twice, and a task of that name that asks for something else stops it too. A proposal
 for another repository is left to whoever serves that one. What the
 person wrote beside the yes goes into each request, and so into its pull request, which is
@@ -1667,13 +1683,13 @@ If the project allows it, the publisher also starts work of its own accord, so t
 on with the plan while nobody asks for anything. `.denden/project.json` says how much:
 `"planning": {"daily": 3}` lets it start three changes in 24 hours, and without that it starts none.
 
-It looks for work only when at most one other change goes on, so that a writer is free, when
-nothing that it chose goes on, and when Den runs exactly what is on `main`. So a
-release is not held up by something that starts just before it. A proposal that waits does not
+It looks for work only when at most one other change goes on, so that a writer is free, and when
+nothing that it chose goes on. Den may be some changes behind `main`: the choice, the plan that
+it reads and its change start from the commit that is on `main` then. A proposal that waits does not
 count, but a change that waits for the owner's answer does. Then it asks for a choice, at most
 once in an hour, and in a day at most once more than it may start changes. A day is the
 last 24 hours by the database's clock. The setting is that of the commit that the publisher was
-built from:
+built from, and a program that was built from no commit starts nothing:
 
 1. **Record.** The publisher gives the choice what became of the last 25 changes, and the titles
    of the open pull requests from this repository. A stranger's would let them steer the choice.
@@ -1705,8 +1721,8 @@ built from:
    folder that holds the rules for writing, publishing and asking.
 
 The contract of the whole choice promises the same as those of the two answers, but for the
-quote, because a choice does not have the document. So the publisher looks up the quote at that
-commit, and then starts the request as one [like any other](#developing-a-change), with a cap of
+quote, because a choice does not have the document. So the publisher looks up the quote at the
+commit that is on `main` when it starts the change, and then starts the request as one [like any other](#developing-a-change), with a cap of
 10 dollars. A choice has a cap of 3 dollars, and the proposal that may come once a day has one of 5. So with
 three changes a day all of it counts at most 47 dollars. An approval of anything is not part of it. Either provider can pick and word, and
 the scheduler says which one does. What the plan does not decide is not picked. That a piece
@@ -1716,9 +1732,10 @@ can also fail because several changes broke it on purpose.
 
 The publisher keeps nothing about this. A choice is named after its hour, such as
 `next-2026123020`, and its change after the choice, so nothing starts twice. A choice that was
-made for an older `main` is not started, and one that waited for days while `main` stood still is.
-If nothing was picked, or the choice failed, the same
-commit is not weighed again for a day. The publisher sees the latest 200 choices and changes of
+made for an older `main` is started only if it is less than 24 hours old, and one that waited for
+days while `main` stood still is started too. If nothing was picked, the choice failed, or the
+publisher did not find the quote, the same commit is not weighed again for a day. Once `main` has
+moved, the next hour may choose again. The publisher sees the latest 200 choices and changes of
 this kind.
 
 <a name="decisions"></a>
@@ -1776,6 +1793,10 @@ mode, and none that runs a program or reaches the network. [Writing](developing.
 uses this. The container tests have the real program, in the version that the image pins,
 obey a scripted model that tries to read, search, and write outside its directory, also
 through a link, and to run a command. Each is refused.
+
+A question is one request whose cache nothing would read, so the program is run with prompt
+caching off. An edit reads its cache again within minutes, so it keeps one that lasts five
+minutes, which costs less to write than the hour that the program asks for on a plan.
 
 An editor is also told which files it may not change: those of the head that
 [writing](developing.md) would refuse for this request, and the test harness. The

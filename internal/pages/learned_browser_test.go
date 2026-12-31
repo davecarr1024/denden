@@ -39,6 +39,10 @@ func TestWhatWasLearnedOpensInPlaceAndStaysOpen(t *testing.T) {
 			)
 			tab.Wait(`!!document.querySelector('` + line + `') && !document.querySelector('` + line + `').open &&
 				!document.querySelector('` + record + `').open && ` + within)
+			// The line says what is new, and in small where.
+			tab.Wait(`(() => { const summary = document.querySelector('` + line + ` summary'), small = summary.querySelector("small");
+				return summary.innerText.startsWith("Step 1 with") && small.checkVisibility() && small.innerText === "Changed rule, in Rule" &&
+					parseFloat(getComputedStyle(small).fontSize) < parseFloat(getComputedStyle(summary).fontSize) })()`)
 			for _, summary := range []string{line + " summary", record + " summary"} {
 				if phone {
 					browser.Eval[bool](tab, `(document.querySelector('`+summary+`').scrollIntoView({block: "center"}), true)`)
