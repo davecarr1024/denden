@@ -219,11 +219,16 @@ a new trial too.
 <a name="requests-that-are-ready"></a>
 ## Requests That Are Ready
 
+<<<<<<< main
 Written and not sent:
 
 - [The daily review asks whether the documents keep up](requests/documents.txt)
 
 Since #582 Denden starts nothing of its own while all plans are used up or heading to run out. The idle world says so (#615).
+=======
+Since #582 Denden starts nothing of its own while all plans are used up or heading to run out. The world does not name that wait yet,
+so it can show a next start that does not come.
+>>>>>>> change
 
 Of [the world's direction](world.md#order-of-work) the [zoom out to projects](world.md#zoomed-out-to-projects) comes first now. These pieces are
 open too: things that push each other, a text that I write to a
