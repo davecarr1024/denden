@@ -5,6 +5,7 @@ package pages
 // Knowledge and the recorded tasks, and lessons.html shows it.
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -115,17 +116,37 @@ func (p *lessonPart) Used() int {
 	return used
 }
 
+// Shown are the later of the figures that the page gives.
+func (p *lessonPart) Shown() lessonShares {
+	if p.After.Enough() {
+		return p.After
+	}
+	return p.Before
+}
+
 // lessonShares counts requests, those that needed a repair round after a failed
 // check, and those that ended without a pull request.
-type lessonShares struct{ Of, Repaired, Without int }
+type lessonShares struct {
+	Of, Repaired, Without int
+	// Latest are at most ten of those without one, in the order they were added.
+	Latest []lessonEnd
+}
 
-func (s *lessonShares) add(r lessonRequest) {
+type lessonEnd struct {
+	ID, Name string
+	At       *timestamppb.Timestamp
+}
+
+func (s *lessonShares) add(r lessonRequest, name string) {
 	s.Of++
 	if r.repaired {
 		s.Repaired++
 	}
 	if r.without {
 		s.Without++
+		if len(s.Latest) < 10 {
+			s.Latest = append(s.Latest, lessonEnd{r.id, cmp.Or(name, r.id), timestamppb.New(r.ended)})
+		}
 	}
 }
 
@@ -320,12 +341,12 @@ func (o *onceReader) countLessons(ctx context.Context, part *lessonPart, first t
 		switch {
 		case !r.counts:
 		case r.submitted.After(first):
-			part.After.add(r)
+			part.After.add(r, names[r.id])
 			if len(r.given) > 0 {
 				part.Given++
 			}
 		case r.ended.Before(first) && part.Before.Of < lessonsBefore:
-			part.Before.add(r)
+			part.Before.add(r, names[r.id])
 		}
 	}
 }
@@ -429,7 +450,7 @@ func (o *onceReader) endedRequest(ctx context.Context, root *taskv1.Task) (lesso
 	}
 	for _, change := range changes {
 		at := change.At.AsTime()
-		if change.Task == root.Id && task.Final(change.To) {
+		if change.Task == root.Id && task.Final(change.To) && change.At != nil {
 			made.ended = at
 		}
 		if task.Root(change.Task) == root.Id && at.After(made.latest) {
