@@ -128,14 +128,31 @@ var newFile = regexp.MustCompile(`(?m)^new file mode `)
 // It is a first look for a contract's rule. Apply is the check that counts: only
 // it knows that the patch is what it says, and sees the contents.
 func CheckPatch(patch []byte, named []string) error {
-	return eachFile(patch, func(name string, added bool) error { return checkWritable(name, !added, named) })
+	return eachFile(patch, func(name string, file []byte) error {
+		return checkWritable(name, !newFile.Match(file), named)
+	})
+}
+
+// Deletions returns, by path, the part of a patch that deletes each file that it
+// deletes, without git. What is not a patch deletes none.
+func Deletions(patch []byte) map[string]string {
+	gone := map[string]string{}
+	if err := eachFile(patch, func(name string, file []byte) error {
+		if deletion.Match(file) {
+			gone[name] = string(file)
+		}
+		return nil
+	}); err != nil {
+		return nil
+	}
+	return gone
 }
 
 // Paths returns the files that a patch names, without git. What is not a patch
 // names none.
 func Paths(patch []byte) []string {
 	var names []string
-	if err := eachFile(patch, func(name string, _ bool) error {
+	if err := eachFile(patch, func(name string, _ []byte) error {
 		names = append(names, name)
 		return nil
 	}); err != nil {
@@ -144,8 +161,8 @@ func Paths(patch []byte) []string {
 	return names
 }
 
-// eachFile looks at the head of each file of a patch.
-func eachFile(patch []byte, look func(name string, added bool) error) error {
+// eachFile looks at each file of a patch: its path, and its part of the patch.
+func eachFile(patch []byte, look func(name string, file []byte) error) error {
 	headers := header.FindAllIndex(patch, -1)
 	if len(headers) == 0 || headers[0][0] != 0 {
 		return &Refusal{Reason: "the patch is not what git writes"}
@@ -155,13 +172,13 @@ func eachFile(patch []byte, look func(name string, added bool) error) error {
 		if i+1 < len(headers) {
 			end = headers[i+1][0]
 		}
-		line, rest, _ := bytes.Cut(patch[at[1]:end], []byte("\n"))
+		line, _, _ := bytes.Cut(patch[at[1]:end], []byte("\n"))
 		name, err := headerPath(string(line))
 		if err != nil {
 			return err
 		}
 		// Every line of a file's text has a sign or a space before it.
-		if err := look(name, newFile.Match(rest)); err != nil {
+		if err := look(name, patch[at[0]:end]); err != nil {
 			return err
 		}
 	}
