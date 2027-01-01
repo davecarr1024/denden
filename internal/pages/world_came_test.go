@@ -101,10 +101,10 @@ func TestTheInspectorSaysWhatCameOfEachKindOfStep(t *testing.T) {
 		{"fix", develop.FixChange.Name,
 			&changev1.FixChangeRequest{Patch: &changev1.Patch{Request: request}, Findings: five.Findings[:1]},
 			&changev1.Patch{},
-			lines(result) + givenLine("Given the finding: It is mute. It was not tried.")},
+			lines("For 1 finding: It is mute.", "It changed nothing.")},
 		{"repair", develop.FixChange.Name,
 			&changev1.FixChangeRequest{Patch: &changev1.Patch{Request: request}, Findings: five.Findings}, &changev1.Patch{},
-			lines(result) + givenLine("Given 5 findings, the first: It is mute. It was not tried.")},
+			lines("For 5 findings, the first: It is mute.", "It changed nothing.")},
 		{"both", "denden.review.v1.ReviewService.CombineFindings",
 			&reviewv1.CombineFindingsRequest{
 				Defects:         &reviewv1.Findings{Findings: five.Findings[:2]},
@@ -191,6 +191,174 @@ func TestTheInspectorSaysWhatCameOfEachKindOfStep(t *testing.T) {
 	for key, want := range map[string]string{"unknown": lines(result), "handed": "", "broken": ""} {
 		if got := toldOf(t, body, key); got != want {
 			t.Errorf("of %s the inspector says %q, want %q", key, got, want)
+		}
+	}
+}
+
+// changing1 is the part of a difference that changes a line of a file.
+func changing1(file, line string) string {
+	return "diff --git a/" + file + " b/" + file + "\nindex 1111111..2222222 100644\n--- a/" + file +
+		"\n+++ b/" + file + "\n@@ -1 +1 @@\n-a\n+" + line + "\n"
+}
+
+// damaged is a value of the type of a message that cannot be read.
+func damaged(t *testing.T, message proto.Message) *anypb.Any {
+	t.Helper()
+	value := packed(t, message)
+	value.Value = []byte{0xff}
+	return value
+}
+
+// checkSteps compares what the inspector says of each step of one request.
+func checkSteps(t *testing.T, want map[string]string, steps ...*taskv1.Task) {
+	t.Helper()
+	answer, _ := open(unfinishedJob(t, steps...), "/world")
+	if answer.Code != http.StatusOK {
+		t.Fatalf("the map = %d %s", answer.Code, answer.Body)
+	}
+	for key, said := range want {
+		if got := toldOf(t, answer.Body.String(), key); got != said {
+			t.Errorf("of %s the inspector says\n%q, want\n%q", key, got, said)
+		}
+	}
+}
+
+func TestTheInspectorSaysWhatARepairDid(t *testing.T) {
+	t.Parallel()
+	const result = "It has a result, which its task page shows."
+	patch := func(parts ...string) *changev1.Patch {
+		return &changev1.Patch{Title: "Not told", Explanation: "Nor this.", Diff: strings.Join(parts, "")}
+	}
+	a, b := changing1("a.go", "x"), changing1("b.go", "x")
+	mute := []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "a.go", "It is mute.")}
+	failed := &changev1.Checked{Result: changev1.Checked_RESULT_FAILED, Log: "--- FAIL: TestBell (0.00s)\n    bell_test.go:3: no\n"}
+	repair := func(key string, in *changev1.FixChangeRequest, out *changev1.Patch) *taskv1.Task {
+		return stepOf(t, key, develop.FixChange.Name, in, out)
+	}
+	badInput := repair("input", nil, patch(a))
+	badInput.Input = damaged(t, &changev1.FixChangeRequest{})
+	badValue := repair("value", &changev1.FixChangeRequest{Patch: patch(a)}, patch(a))
+	badValue.Outcome.GetValue().Value = []byte{0xff}
+	checkSteps(t, map[string]string{
+		"check": lines("GitHub's check failed.", "First: TestBell in bell_test.go, line 3.", "It changed a.go, b.go.") +
+			givenLine("Given the finding: It is mute."),
+		"many":    lines("It changed a.go, b.go, c.go and 2 more."),
+		"same":    lines("It changed nothing."),
+		"unread":  lines(result),
+		"reason":  lines("For 1 finding: It is mute."),
+		"nopatch": lines("For 1 finding: It is mute."),
+		"input":   lines(result),
+		"value":   lines(result),
+	},
+		repair("check", &changev1.FixChangeRequest{Patch: patch(a), Checked: failed, Findings: mute}, patch(changing1("a.go", "y"), b)),
+		repair("many", &changev1.FixChangeRequest{Patch: patch(a, b, changing1("c.go", "x"), changing1("d.go", "x"), changing1("e.go", "x"))},
+			patch(changing1("d.go", "y"), changing1("c.go", "y"), changing1("b.go", "y"), changing1("a.go", "y"))),
+		// The order of the files is no change.
+		repair("same", &changev1.FixChangeRequest{Patch: patch(a, b)}, patch(b, a)),
+		repair("unread", &changev1.FixChangeRequest{Patch: patch(a)}, patch("not a difference")),
+		repair("reason", &changev1.FixChangeRequest{Patch: patch("not a difference"), Findings: mute}, patch(a)),
+		repair("nopatch", &changev1.FixChangeRequest{Findings: mute}, patch(a)),
+		badInput, badValue,
+	)
+}
+
+func TestTheInspectorSaysWhatPublishingAndPreparingCameTo(t *testing.T) {
+	t.Parallel()
+	const (
+		result  = "It has a result, which its task page shows."
+		update  = "denden.change.v1.ChangeService.UpdateChange"
+		publish = "denden.change.v1.ChangeService.PublishChange"
+		prepare = "denden.review.v1.ReviewService.PrepareReview"
+		read    = "denden.review.v1.InvariantService.ReadInvariant"
+		commit  = "0123456789abcdef0123456789abcdef01234567"
+		brought = "It was brought up to 0123456789ab on main."
+	)
+	on := func(diff string) *changev1.Patch {
+		return &changev1.Patch{Request: &changev1.ChangeRequest{Repository: &changev1.Repository{Commit: commit}}, Diff: diff}
+	}
+	before := &changev1.UpdateChangeRequest{Patch: &changev1.Patch{Diff: changing1("a.go", "x")}}
+	// Only what moves with the commit differs.
+	moved := strings.NewReplacer("1111111", "3333333", "@@ -1 +1 @@\n", "@@ -9 +9 @@\n around\n").Replace(changing1("a.go", "x"))
+	head := &changev1.Head{Repository: &changev1.Repository{Commit: commit}}
+	material := &reviewv1.Material{Files: []*reviewv1.File{{Path: "a.go"}, {Path: "b.go"}}, Unshown: []string{"c.go"}}
+	rule := &reviewv1.ReadInvariantRequest{Ref: &knowledgev1.Ref{Item: "rules/bell", Version: 1}}
+	badHead := stepOf(t, "damaged", publish, nil, head)
+	badHead.Outcome.GetValue().Value = []byte{0xff}
+	checkSteps(t, map[string]string{
+		"same":      lines(brought, "The change itself is the same after it."),
+		"differs":   lines(brought, "The change itself differs after it."),
+		"unread":    lines(brought),
+		"nocommit":  lines(result),
+		"published": lines("It published 0123456789ab for GitHub's check."),
+		"nohead":    lines(result),
+		"damaged":   lines(result),
+		"prepared":  lines("It holds 3 changed files ready for review."),
+		"empty":     lines(result),
+		"rule":      lines("It holds the rule rules/bell ready.") + givenLine("Documents: <a>rules/bell</a>"),
+		"norule":    lines(result),
+	},
+		stepOf(t, "same", update, before, on(moved)),
+		stepOf(t, "differs", update, before, on(changing1("a.go", "y"))),
+		stepOf(t, "unread", update, &changev1.UpdateChangeRequest{}, on(moved)),
+		stepOf(t, "nocommit", update, before, &changev1.Patch{}),
+		stepOf(t, "published", publish, nil, head),
+		stepOf(t, "nohead", publish, nil, &changev1.Head{}),
+		badHead,
+		stepOf(t, "prepared", prepare, nil, material),
+		stepOf(t, "empty", prepare, nil, &reviewv1.Material{}),
+		stepOf(t, "rule", read, rule, &reviewv1.ProjectInvariant{Statement: "A bell rings."}),
+		stepOf(t, "norule", read, nil, &reviewv1.ProjectInvariant{Statement: "A bell rings."}),
+	)
+}
+
+func TestTheInspectorSaysWhatTheLastStepOfAHandoffCameTo(t *testing.T) {
+	t.Parallel()
+	const review = "denden.review.v1.ReviewService.ReviewChange"
+	found := &reviewv1.Findings{}
+	handing := func(key, to string) *taskv1.Task {
+		step := stepOf(t, key, review, nil, found)
+		step.HandedOffTo = "job/" + to
+		return step
+	}
+	checkSteps(t, map[string]string{
+		"one":      lines("Nothing was found."),
+		"one/mid":  lines("Nothing was found."),
+		"unread":   "",
+		"itself":   "",
+		"unworded": "",
+	},
+		handing("one", "one/mid"), handing("one/mid", "one/mid/last"), stepOf(t, "one/mid/last", review, nil, found),
+		handing("unread", "unread/gone"),
+		handing("itself", "itself"),
+		handing("unworded", "unworded/last"), stepOf(t, "unworded/last", review, nil, &changev1.Patch{}),
+	)
+	failed := stepOf(t, "failed/last", review, nil, nil)
+	failed.State = taskv1.State_STATE_FAILED
+	checkSteps(t, map[string]string{"failed": ""}, handing("failed", "failed/last"), failed)
+}
+
+func TestAReaderIsToldNoFileThatARepairChanged(t *testing.T) {
+	t.Parallel()
+	request := &changev1.ChangeRequest{Repository: &changev1.Repository{Commit: strings.Repeat("0123456789", 4)}}
+	before := &changev1.Patch{Request: request, Diff: changing1("secret.go", "x")}
+	after := &changev1.Patch{Request: request, Diff: changing1("secret.go", "y")}
+	tasks := unfinishedJob(t,
+		stepOf(t, "fix", develop.FixChange.Name, &changev1.FixChangeRequest{Patch: before,
+			Findings: []*reviewv1.Finding{finding(reviewv1.Rank_RANK_BLOCKING, "secret.go", "secret problem.")}}, after),
+		stepOf(t, "update", "denden.change.v1.ChangeService.UpdateChange", &changev1.UpdateChangeRequest{Patch: before}, after),
+	)
+	api := around(tasks)
+	api.Tasks = authority.ReadTasks{TaskServiceClient: tasks}
+	handler := authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", nil))
+	get, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/world", http.NoBody), httptest.NewRecorder()
+	get.Header.Set("Tailscale-User-Login", "eve")
+	handler.ServeHTTP(answer, get)
+	for key, want := range map[string]string{
+		"fix":    lines("For 1 finding: …"),
+		"update": lines("It was brought up to 012345678901 on main."),
+	} {
+		if got := toldOf(t, answer.Body.String(), key); got != want {
+			t.Errorf("of %s a reader is told %q, want %q", key, got, want)
 		}
 	}
 }
