@@ -424,6 +424,8 @@ type world struct {
 	// which a task failed. OnHold counts the held ones with no task at work, which
 	// are not among the idle.
 	Working, Idle, Failed, OnHold int
+	// Why says why nothing runs, if the map shows no request and is complete.
+	Why *whyNothing
 	counts
 }
 
@@ -518,6 +520,9 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	// more that ended within the window.
 	if len(shown.Done) == recentRequests {
 		content.Incomplete = content.Incomplete || fallsShort(shown.Done)
+	}
+	if !content.Live && !content.Incomplete {
+		content.Why = p.whyIdle(ctx, shown.Done)
 	}
 	made.Name, made.Content = "world", content
 	made.Title += " · World"
