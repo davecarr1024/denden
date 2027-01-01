@@ -46,7 +46,7 @@ done
 # the others. The coverage gate still notices a package that no test loads.
 list="$(go list -tags integration \
   -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...)"
-slow='/internal/(pages|publish)$'
+slow='/internal/pages$'
 case "$part" in
 slow) list="$(grep -E "$slow" <<<"$list")" ;;
 others) list="$(grep -vE "$slow" <<<"$list")" ;;
