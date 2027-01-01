@@ -6,6 +6,7 @@ package ask
 import (
 	"context"
 	"errors"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -34,6 +35,8 @@ type looked struct {
 	// wrong says for each task what went wrong in it.
 	wrong   []map[string]string
 	chances []chance
+	// here is as noteBuild leaves it, for the failed attempts of all its tasks.
+	here map[string]bool
 }
 
 // chance is a test that failed by chance.
@@ -57,11 +60,16 @@ func (d Desk) lookAt(ctx context.Context, request string) (looked, error) {
 	if err != nil {
 		return looked{}, err
 	}
-	found := looked{}
+	found := looked{here: map[string]bool{}}
 	passed := map[string]time.Time{}
 	var failed []*changev1.Checked
 	for _, t := range listed.Msg.Tasks {
 		found.wrong = append(found.wrong, wrong(t))
+		for _, a := range t.Attempts {
+			if a.State == taskv1.AttemptState_ATTEMPT_STATE_FAILED {
+				noteBuild(found.here, failedAs(t.Contract, a.Explanation), a.Build == d.Commit)
+			}
+		}
 		checked := &changev1.Checked{}
 		if !returned(t, checked) {
 			continue
@@ -99,8 +107,13 @@ func (d Desk) lookAt(ctx context.Context, request string) (looked, error) {
 	return found, nil
 }
 
-// chances returns the failures by chance in these requests that are not too old.
+// chances returns the failures by chance in these requests that are not too old. It forgets
+// what it remembers of other requests, so that what a choice is shown does not depend on
+// when the desk started.
 func (d Desk) chances(ctx context.Context, requests []*taskv1.Task, now time.Time) ([]chance, error) {
+	maps.DeleteFunc(d.looked, func(id string, _ looked) bool {
+		return !slices.ContainsFunc(requests, func(r *taskv1.Task) bool { return r.Id == id })
+	})
 	var all []chance
 	for _, request := range requests {
 		found, err := d.lookAt(ctx, request.Id)
