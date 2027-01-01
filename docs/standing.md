@@ -104,8 +104,9 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    - A request with `-no-review` never lands alone.
 
    On the night to 1 January both writers stood still from 01:17 to 01:32 UTC, because nobody had sent a request and Denden
-   had used up its three choices of 24 hours. #518 raises them to twelve. Of what Denden needs to go on without a session, I said
-   yes to #524, #525, #530, #537 and #542 on 1 January. #518 and #535 are not on `main` yet.
+   had used up its three choices of 24 hours. Since #518 they are twelve, and since #582 Denden
+   starts none of them while both plans run short. Of what Denden needs to go on without a session, I said
+   yes to #518, #524, #525, #530, #537, #542 and #582 on 1 January. #535 is not on `main` yet.
 
    What stopped changes on the way is repaired: a paid task that its cap cannot pay for (#259, #455), a check that
    failed only because `main` had moved (#251, #335), a conflict with `main` (#433), and a finding that
