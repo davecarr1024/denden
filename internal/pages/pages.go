@@ -251,6 +251,8 @@ type node struct {
 	Went *went
 	// Hold says that its request is held. Only the map asks for it.
 	Hold *heldMark
+	// Mark says why its request stands out. Only the map asks for it.
+	Mark *cellMark
 	// Steer is what its panel offers to do with its request. Only the map asks for it.
 	Steer *steer
 	// Told is what came of any other task on the map that ended well.
@@ -320,6 +322,8 @@ type request struct {
 	Twin bool
 	// Hold says that it is held. Only the map asks for it.
 	Hold *heldMark
+	// Mark says why it stands out. Only the map asks for it.
+	Mark *cellMark
 	// Awaited is what it waits for if nothing of it runs, and AlsoAwaited counts
 	// the other tasks that it waits for.
 	Awaited     *node
@@ -424,8 +428,14 @@ type world struct {
 	// which a task failed. OnHold counts the held ones with no task at work, which
 	// are not among the idle.
 	Working, Idle, Failed, OnHold int
+<<<<<<< main
 	// Why says why nothing runs, if the map shows no request and is complete.
 	Why *whyNothing
+=======
+	// Unwell says that nothing may call all well: a request on the map is in
+	// trouble, or what is wrong is not known.
+	Unwell bool
+>>>>>>> change
 	counts
 }
 
@@ -468,6 +478,9 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
+	// Read once. The map is still shown if it cannot be.
+	wrong, sure := p.openCases(ctx)
+	content.Unwell = !sure && p.Trouble != nil
 	for i := range content.Regions {
 		region := &content.Regions[i]
 		if !p.timeEnds(ctx, region) {
@@ -476,6 +489,8 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 		region.keepLive()
 		region.findKnown()
 		region.markHeld(ctx, holds[region.ID])
+		region.standOut(wrong[region.ID])
+		content.Unwell = content.Unwell || region.Live && len(wrong[region.ID]) > 0
 		if err := p.offerSteering(ctx, region); err != nil {
 			return page{}, err
 		}
