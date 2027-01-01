@@ -39,8 +39,8 @@ type Rules struct {
 	// file, or in its contents before or after. Only the plain string is found.
 	Secret string
 	// EmptyDeletes has Edit and Replace delete a file that has contents in the head
-	// and none at all now, and leave out a new one without any. One that comes back
-	// empty, as the base has it, stays. Both writers set it, because they cannot
+	// and none at all now, and leave out a new one without any. One that is empty in
+	// the base may be empty, and stays. Both writers set it, because they cannot
 	// delete otherwise. A file of gen/ is the generator's to delete.
 	EmptyDeletes bool
 	// written is the directory of the files that Edit or Replace wrote, opened before
@@ -284,7 +284,7 @@ func (w *Workspace) Replace(ctx context.Context, files map[string]string, genera
 	if err := w.unused(rules); err != nil {
 		return nil, err
 	}
-	dir, err := w.writeReplacing(ctx, w.head, files)
+	dir, err := w.writeReplacing(ctx, w.head, files, rules.EmptyDeletes)
 	if err == nil {
 		rules.written, err = os.OpenRoot(dir)
 	}
@@ -410,16 +410,16 @@ func groupEnded(command *exec.Cmd, patience time.Duration) bool {
 
 // write replaces the workspace's files with those of a tree.
 func (w *Workspace) write(ctx context.Context, tree string) (string, error) {
-	return w.writeReplacing(ctx, tree, nil)
+	return w.writeReplacing(ctx, tree, nil, false)
 }
 
-func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[string]string) (string, error) {
+func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[string]string, emptyDeletes bool) (string, error) {
 	w.written = true
 	blobs, err := w.list(ctx, tree)
 	if err != nil {
 		return "", err
 	}
-	added, err := w.newFiles(blobs, files)
+	added, err := w.newFiles(blobs, files, emptyDeletes)
 	if err != nil {
 		return "", err
 	}
@@ -456,7 +456,7 @@ func (w *Workspace) writeReplacing(ctx context.Context, tree string, files map[s
 
 // newFiles returns which of the files the tree does not have, and refuses one
 // that cannot be written beside what it has.
-func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]string, error) {
+func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string, emptyDeletes bool) ([]string, error) {
 	var added []string
 	all := maps.Clone(blobs)
 	for _, name := range slices.Sorted(maps.Keys(files)) {
@@ -474,6 +474,13 @@ func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]
 	if len(added) == 0 {
 		return nil, nil
 	}
+	// The limit is on what there is after the deletions.
+	count := len(all)
+	for name, content := range files {
+		if b, there := blobs[name]; emptyDeletes && content == "" && (!there || b.size > 0) && !strings.HasPrefix(name, "gen/") {
+			count--
+		}
+	}
 	// A file that is emptied is deleted, so a new one may have its name in another
 	// case or form, as a rename does.
 	for name, content := range files {
@@ -483,7 +490,8 @@ func (w *Workspace) newFiles(blobs map[string]blob, files map[string]string) ([]
 			delete(all, name)
 		}
 	}
-	if len(all) > w.limits.files {
+	// Empty files are written before they are deleted, so they are not without end.
+	if count > w.limits.files || len(all) > 2*w.limits.files {
 		return nil, &Refusal{Reason: "the new files are too many"}
 	}
 	// A link or a submodule counts as a file, so nothing can be added below one.
@@ -554,7 +562,7 @@ func (w *Workspace) patch(ctx context.Context, rules Rules) ([]byte, error) {
 				mode = programMode
 			}
 		}
-		if rules.EmptyDeletes && id == empty && old.id != empty && !strings.HasPrefix(name, "gen/") {
+		if rules.EmptyDeletes && id == empty && old.id != empty && before[name].id != empty && !strings.HasPrefix(name, "gen/") {
 			// Gone from the files too, so that a generator does not read it.
 			if err := rules.written.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return nil, fmt.Errorf("delete an emptied file: %w", withoutPath(err))
@@ -617,7 +625,9 @@ func (w *Workspace) edited(ctx context.Context, base map[string]blob) (map[strin
 			modes[name] = programMode
 		}
 		total += info.Size()
-		if len(modes) > w.limits.files || total > w.limits.tree {
+		// The files of the result are counted when the patch is judged. This bounds the
+		// work until then: emptied files are not in the way, but are not without end.
+		if len(modes) > 2*w.limits.files || total > w.limits.tree {
 			return &Refusal{Reason: "the edited files are too many or too large"}
 		}
 		return nil

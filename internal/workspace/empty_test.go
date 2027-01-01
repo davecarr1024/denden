@@ -162,6 +162,57 @@ func TestAProgramThatComesBackKeepsItsMode(t *testing.T) {
 	}
 }
 
+func TestTheLimitOfFilesIsCountedAfterDeletions(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"docs/gone": "old\n"})
+	rules := Rules{Allow: anything, EmptyDeletes: true}
+	full := func() *Workspace {
+		w := o.open(base, base)
+		w.limits.files = 1
+		return w
+	}
+	answered, err := full().Replace(t.Context(), map[string]string{"docs/gone": "", "docs/new": "new\n"}, nil, rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := full().Edit(t.Context(), shell(": >docs/gone; echo new >docs/new"), rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, patch := range []string{string(answered), string(edited)} {
+		if !strings.Contains(patch, deleted("docs/gone")) || !strings.Contains(patch, "\n+new\n") {
+			t.Errorf("one file is to take the place of the other:\n%s", patch)
+		}
+	}
+	// Empty files are not without end.
+	_, err = full().Edit(t.Context(), shell(": >docs/a; : >docs/b"), rules)
+	refused(t, err, "", "too many")
+	_, err = full().Replace(t.Context(), map[string]string{"docs/a": "", "docs/b": ""}, nil, rules)
+	refused(t, err, "", "too many")
+}
+
+func TestARepairMayEmptyAFileThatTheBaseHasEmpty(t *testing.T) {
+	t.Parallel()
+	o := newOrigin(t)
+	base := o.commit(map[string]string{"docs/was-empty": "", "docs/kept": "old\n"})
+	head := o.commit(map[string]string{"docs/was-empty": "filled\n", "docs/kept": "new\n"})
+	rules := Rules{Allow: anything, EmptyDeletes: true}
+	answered, err := o.open(base, head).Replace(t.Context(), map[string]string{"docs/was-empty": ""}, nil, rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited, err := o.open(base, head).Edit(t.Context(), shell(": >docs/was-empty"), rules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, patch := range []string{string(answered), string(edited)} {
+		if strings.Contains(patch, "docs/was-empty") || !strings.Contains(patch, "\n+new\n") {
+			t.Errorf("the file is to be empty as in the base, and the other change kept:\n%s", patch)
+		}
+	}
+}
+
 func TestDeletionsAreFoundByPath(t *testing.T) {
 	t.Parallel()
 	// git quotes an unusual name.
