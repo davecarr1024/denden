@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/scheduler"
 	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
@@ -26,6 +27,10 @@ func TestTaskSizesSayHowMuchIsKeptTwice(t *testing.T) {
 	}
 	left.submit("long", tt.Look(strings.Repeat("rail ", 160_000)))
 	left.submit("short", tt.Study("sea"))
+	// A record from before a filled-in input was left out holds the input twice.
+	rewrite(t, left.pool, "long", func(stored *taskv1.Task) {
+		stored.CompleteInput, stored.CompleteInputIsInput = stored.Input, false
+	})
 	name := func(contract string) string { return contract[strings.LastIndexByte(contract, '.')+1:] }
 	want := "tasks 2MB, changed in a day 2MB, input twice 1MB; most: " + name(look) + " 2MB, " + name(study) + " 0MB"
 	if got := said(); got != want {

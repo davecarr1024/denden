@@ -319,6 +319,12 @@ func decode(record []byte, message proto.Message) error {
 // encode returns the bytes that Denden stores for a message. Encoding fails
 // only for text that is not UTF-8, which cannot arrive in a request.
 func encode(message proto.Message) []byte {
+	// A filled-in input that is the input is stored once.
+	if t, ok := message.(*taskv1.Task); ok && t.CompleteInput != nil && proto.Equal(t.Input, t.CompleteInput) {
+		filled := t.CompleteInput
+		t.CompleteInput, t.CompleteInputIsInput = nil, true
+		defer func() { t.CompleteInput, t.CompleteInputIsInput = filled, false }()
+	}
 	record, err := proto.MarshalOptions{Deterministic: true}.Marshal(message)
 	if err != nil {
 		panic(err)

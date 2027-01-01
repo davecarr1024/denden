@@ -15,9 +15,15 @@ func TestARecordMayLeaveOutAFilledInInputThatIsTheInput(t *testing.T) {
 	t.Parallel()
 	left, _ := start(t)
 	left.submit("one", tt.Look("rail"))
-	rewrite(t, left.pool, "one", func(stored *taskv1.Task) {
-		stored.CompleteInput, stored.CompleteInputIsInput = nil, true
-	})
+	// It is stored that way.
+	var record []byte
+	if err := left.pool.QueryRow(t.Context(), "SELECT record FROM tasks WHERE id = 'one'").Scan(&record); err != nil {
+		t.Fatal(err)
+	}
+	stored := &taskv1.Task{}
+	if err := proto.Unmarshal(record, stored); err != nil || stored.CompleteInput != nil || !stored.CompleteInputIsInput {
+		t.Errorf("stored %v and %t, %v, want the input once", stored.CompleteInput, stored.CompleteInputIsInput, err)
+	}
 	// A worker gets its input all the same, and so does a reader.
 	claimed, err := left.tryClaim("ann", offer(look))
 	if err != nil {
