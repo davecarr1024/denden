@@ -373,7 +373,8 @@ function pack(clusters, width, height, wanted, hold, standing = [], step = 8) {
     for (let at = low; at < high; at += step) all.push(at);
     return all;
   };
-  const held = made => hold && wanted.has(made.root) ? 1 : 0;
+  // A request that only has an aim, at its branch, has no place to hold.
+  const held = made => hold && wanted.has(made.root) && !wanted.get(made.root).aim ? 1 : 0;
   for (const made of [...clusters].sort((a, b) => held(b) - held(a) || b.ry - a.ry)) {
     const want = wanted.get(made.root);
     let best = held(made) && fits(made, want.x, want.y) ? want : undefined;
@@ -418,6 +419,8 @@ function keepPlaces(regions, key) {
   const radii = new Map();
   const standing = [];
   const arrived = [];
+  const core = coreIn(width, down);
+  if (core) standing.push(standingCore(core));
   for (const region of regions) {
     const {root, own, long, notes} = region;
     const was = arranged.radii.get(root);
@@ -434,7 +437,9 @@ function keepPlaces(regions, key) {
     centres.set(root, centre);
     standing.push([made, centre]);
   }
-  for (const [root, centre] of placeRequests(arrived, width, Infinity, new Map(), false, standing)) centres.set(root, centre);
+  for (const [root, centre] of pack(arrived, width, Infinity, aims(regions, width, down), false, standing)) {
+    centres.set(root, centre);
+  }
   // A request that grows may reach past any side of the map, which can then be
   // moved that far, and no farther than what is drawn now. A map that is
   // scrolled stays long enough to stay so.
@@ -444,13 +449,59 @@ function keepPlaces(regions, key) {
   const top = Math.floor(Math.min(0, ...all.map(({y, ry}) => y - ry)));
   const seen = Math.max(scrolled, scene.viewport.scrollTop) + height;
   const tall = Math.ceil(Math.max(down, seen, ...all.map(({y, ry}) => y + ry)));
-  return {...arranged, key: key(level), left, wide, top, tall, centres, radii,
+  return {...arranged, key: key(level), left, wide, top, tall, centres, radii, core,
     clusters: new Map([...radii].map(([root, {spots}]) => [root, spots]))};
 }
 
-// The places of the requests in their project. Today they are only packed, and
-// later a request will stand at the piece of the plan that it serves.
-const placeRequests = (...packing) => pack(...packing);
+// The body of the project, in the middle of a room of this size, if the plan is
+// known. Nothing lies on it. Its place and size follow from the room alone.
+const coreIn = (across, down) => scene.body.length
+  ? {x: across / 2, y: down / 2, r: .18 * Math.min(across, down)} : undefined;
+const standingCore = ({x, y, r}) => [{root: "", round: true, rx: r, ry: r}, {x, y}];
+
+// Where the end of a branch lies from the middle of the body: it follows from
+// the order of the rows alone, clockwise from the top.
+function bearing(branch) {
+  const angle = 2 * Math.PI * (branch - .5) / scene.body.length;
+  return {x: Math.sin(angle), y: -Math.cos(angle)};
+}
+
+// How far out on the body a branch ends, of its reach, and where that is.
+const endsAt = .82;
+function branchEnd({x, y, r}, branch) {
+  const way = bearing(branch);
+  return {x: x + endsAt * r * way.x, y: y + endsAt * r * way.y};
+}
+
+// Places what has ended in the room that is left of a room of this size, each
+// where it was if it can. What has no room there stands below all else.
+function placeEnded(ended, placed, centres, wanted, across, down, hold, core, step) {
+  const standing = [standingCore(core), ...placed.map(made => [made, centres.get(made.root)])];
+  const old = made => hold && wanted.has(made.root) && !wanted.get(made.root).aim;
+  const rest = [];
+  for (const made of [...ended].sort((a, b) => old(b) - old(a))) {
+    const at = pack([made], across, down, wanted, hold, standing, step)?.get(made.root);
+    if (at) {
+      centres.set(made.root, at);
+      standing.push([made, at]);
+    } else {
+      rest.push(made);
+    }
+  }
+  const below = Math.max(down, ...standing.map(([made, {y}]) => y + made.ry)) + gap;
+  for (const [root, {x, y}] of pack(rest, across, Infinity, new Map(), false, [], step)) {
+    centres.set(root, {x, y: y + below});
+  }
+}
+
+// Where the requests are wanted that were chosen from a branch and have no place
+// yet: on its side.
+const aims = (regions, across, down) => new Map(regions
+  .filter(({root, branch}) => scene.body.length && branch && !arranged?.centres.has(root))
+  .map(({root, branch}) => {
+    const {x, y} = bearing(branch);
+    return [root, {x: across / 2 * (1 + .55 * x), y: down / 2 * (1 + .55 * y), aim: true}];
+  }));
 
 // Where everything stands in a room of this size. The same shapes in the same
 // room stay where they are. Else each stays as near as it can to where it was.
@@ -459,23 +510,26 @@ function arrange(regions, width, height) {
   // Which shapes are named matters only where not all of them are. The order of
   // the requests does not: one that ends is read after those that have not.
   const held = closer() || (farther() && arranged?.screen === screenSize());
-  const key = level => JSON.stringify([held, width, height, regions.map(region => {
-    const {root, ended, long, notes, own} = region;
+  const body = scene.body.length;
+  const key = level => JSON.stringify([held, width, height, body, regions.map(region => {
+    const {root, ended, long, notes, own, branch} = region;
     const {words, block} = heading(region);
     return [root, ended, long, notes, words, block.below.map(other => other.height),
-      own.map(point => [point.task, point.look === "asks", footprint(point, ended ? last : level)])];
+      own.map(point => [point.task, point.look === "asks", footprint(point, ended ? last : level)]), branch];
   }).sort(([a], [b]) => a < b ? -1 : 1)]);
-  // What goes on has the top of the map, and alone decides how large it is drawn.
-  // What has ended stands below it, at the smallest size, which it keeps when
-  // nothing goes on.
+  // What goes on alone decides how closely its shapes are drawn. What has ended
+  // has the smallest size, which it keeps when nothing goes on. With the body of
+  // the project it takes the room that is left around it, and else it stands
+  // below what goes on.
   const going = regions.filter(region => !region.ended);
   const first = going.length ? going : regions;
   const later = regions.filter(region => !first.includes(region));
   if (arranged && key(arranged.level) === arranged.key) return arranged;
   if (held) return arranged = keepPlaces(regions, key);
   const same = arranged?.width === width && arranged.height === height;
-  const wantedIn = (across, down) => new Map([...arranged?.centres ?? []].map(([root, {x, y}]) =>
-    [root, {x: x * across / arranged.across, y: y * down / arranged.down}]));
+  const wantedIn = (across, down) => new Map([...aims(regions, across, down),
+    ...[...arranged?.centres ?? []].map(([root, {x, y}]) =>
+      [root, {x: x * across / arranged.across, y: y * down / arranged.down}])]);
   for (let level = going.length ? 0 : last; ; level++) {
     const area = first.flatMap(({own}) => own).reduce((sum, point) => {
       const box = footprint(point, level);
@@ -499,8 +553,10 @@ function arrange(regions, width, height) {
     const layOut = (across, down, made, step, endless) => {
       const clusters = first.map(region => made(region, level));
       if (level < last && clusters.some(one => !one.round)) return undefined;
+      const core = coreIn(across, down);
       const wanted = wantedIn(across, down);
-      const packed = (room, aims, hold) => placeRequests(clusters, across, room, aims, hold, [], step);
+      const packed = (room, want, hold) =>
+        pack(clusters, across, room, want, hold, core ? [standingCore(core)] : [], step);
       // What fits without scrolling comes before the places of a map that had grown.
       let centres = same && kept ? packed(down, wanted, true) : undefined;
       if (!centres) {
@@ -509,32 +565,35 @@ function arrange(regions, width, height) {
         const corner = new Map(clusters.map(({root}) => [root, {x: 0, y: 0}]));
         centres = packed(down, wanted, false) ?? packed(down, corner, false);
         if (centres) {
-          spread(clusters, centres, "x", "rx", across);
-          if (!later.length) spread(clusters, centres, "y", "ry", down);
+          // Spreading would move requests from their branches, and onto the body.
+          if (!core) {
+            spread(clusters, centres, "x", "rx", across);
+            if (!later.length) spread(clusters, centres, "y", "ry", down);
+          }
         } else if (endless) {
           // A map that has grown keeps its places where it can.
           centres = same && kept ? packed(arranged.tall, wanted, true) : undefined;
           if (!centres) {
             // With no old places to aim at, each finds room below those before it.
             centres = packed(Infinity, wanted, false) ?? packed(Infinity, new Map(), false);
-            spread(clusters, centres, "x", "rx", across);
+            if (!core) spread(clusters, centres, "x", "rx", across);
           }
         } else {
           return undefined;
         }
       }
-      if (later.length) {
+      if (!core && later.length) {
         const top = Math.min(...clusters.map(one => centres.get(one.root).y - one.ry));
         for (const centre of centres.values()) centre.y -= top;
         const below = Math.max(...clusters.map(one => centres.get(one.root).y + one.ry)) + gap;
         const ended = later.map(region => made(region, last));
-        for (const [root, {x, y}] of placeRequests(ended, across, Infinity, new Map(), false, [], step)) {
+        for (const [root, {x, y}] of pack(ended, across, Infinity, new Map(), false, [], step)) {
           centres.set(root, {x, y: y + below});
         }
         clusters.push(...ended);
       }
       const tall = Math.ceil(Math.max(down, ...clusters.map(one => centres.get(one.root).y + one.ry)));
-      return {clusters, centres, across, down, tall};
+      return {clusters, centres, across, down, tall, core};
     };
     // Rounding may leave a pixel too many.
     const fits = laid => laid !== undefined && laid.tall <= laid.down + 1;
@@ -547,7 +606,8 @@ function arrange(regions, width, height) {
       const free = new Map(regions.map(region => [region.root, make(region, last, Infinity)]));
       const roomy = k => region => free.get(region.root).rx <= width * k / 2 - gap
         ? free.get(region.root) : make(region, last, width * k / 2 - gap);
-      const area = [...free.values()].reduce((sum, {rx, ry}) => sum + (2 * rx + gap) * (2 * ry + gap), 0);
+      // Around the body, what has ended asks for no larger room.
+      const area = (body ? first : regions).map(region => free.get(region.root)).reduce((sum, {rx, ry}) => sum + (2 * rx + gap) * (2 * ry + gap), 0);
       const least = Math.max(1.1, Math.sqrt(area / (width * height)));
       const tries = Array.from({length: 30}, (_, i) => least * 1.1 ** i);
       // The room of the last reading is tried first, so that places are kept.
@@ -582,9 +642,21 @@ function arrange(regions, width, height) {
         [laid, titles] = [again, small];
       }
     }
-    const {clusters, centres, across, down, tall} = laid;
+    let {clusters, centres, across, down, tall, core} = laid;
     const fit = scaled(laid);
-    arranged = {key: key(level), width, height, basis, across, down, grown, fit, titles, left: 0, wide: across, top: 0, tall,
+    // Around the body, what has ended is placed only now, when the size of all
+    // else is settled.
+    if (core && later.length) {
+      const ended = later.map(region => {
+        const one = make(region, last, across / 2 - gap, titles);
+        return titles ? {...one, plain: make(region, last, across / 2 - gap)} : one;
+      });
+      placeEnded(ended, clusters, centres, wantedIn(across, down), across, down, same && kept, core,
+        Math.min(32, 16 * grown));
+      clusters = [...clusters, ...ended];
+      tall = Math.ceil(Math.max(tall, ...ended.map(one => centres.get(one.root).y + one.ry)));
+    }
+    arranged = {key: key(level), width, height, basis, across, down, grown, fit, titles, core, left: 0, wide: across, top: 0, tall,
       screen: screenSize(), level, centres, clusters: new Map(clusters.map(made => [made.root, made.spots])),
       radii: new Map(clusters.map(made => [made.root, made]))};
     return arranged;
@@ -1100,9 +1172,62 @@ function place() {
     region.classList.add("placed");
   }
   join(before);
+  drawCore(plan);
   canvas.querySelectorAll(".region[data-age]").forEach(fade);
   placeProject(plan);
   apply();
+}
+
+// Draws the body of the project: a goal, and from it a branch to a numbered end
+// for each row, with its link over it. A request that was chosen from a row has
+// a stem from that end. Nothing of it says how much is done.
+function drawCore(plan) {
+  const {canvas, regions, body} = scene;
+  const drawing = canvas.querySelector(".core");
+  drawing?.replaceChildren();
+  if (!plan.core) return;
+  const {x, y, r} = plan.core;
+  const out = endsAt * r;
+  // How far apart two ends next to each other are.
+  const apart = body.length > 1 ? 2 * out * Math.sin(Math.PI / body.length) : out;
+  const dot = Math.min(.16 * r, .35 * apart);
+  // A field to tap is as large on the screen as its neighbours leave room for.
+  const field = Math.min(44 / plan.fit, apart, out) + "px";
+  const put = (link, left, top) => Object.assign(link.style,
+    {left: left + "px", top: top + "px", width: field, height: field});
+  put(canvas.querySelector(".branches .goal"), x, y);
+  body.forEach((link, i) => {
+    const {x: endX, y: endY} = branchEnd(plan.core, i + 1);
+    const number = svg("text", {x: endX, y: endY, "font-size": 1.1 * dot});
+    number.textContent = link.dataset.number;
+    const state = link.dataset.unknown ? " unknown" : link.dataset.under ? " under" : "";
+    const end = svg("circle", {class: "end" + state, cx: endX, cy: endY, r: dot});
+    drawing.append(svg("path", {class: "branch", d: `M${x} ${y}L${endX} ${endY}`}), end, number);
+    put(link, endX, endY);
+  });
+  drawing.append(svg("circle", {class: "goal", cx: x, cy: y, r: .26 * r}));
+  for (const {root, branch} of regions) {
+    if (!branch) continue;
+    const path = svg("path", {class: "stem"});
+    path.dataset.of = root;
+    drawing.append(path);
+    stem(root, branch);
+  }
+}
+
+// A stem runs in a slight curve from the end of its branch to the outline of the
+// request.
+function stem(root, branch) {
+  const path = scene.canvas.querySelector(`.core .stem[data-of="${CSS.escape(root)}"]`);
+  if (!path) return;
+  const from = branchEnd(arranged.core, branch);
+  const centre = arranged.centres.get(root);
+  const {rx, ry, round} = cell(root);
+  const [dx, dy] = [from.x - centre.x, from.y - centre.y];
+  const edge = Math.min(1, round ? 1 / Math.hypot(dx / rx, dy / ry) : Math.min(rx / Math.abs(dx), ry / Math.abs(dy)));
+  const to = {x: centre.x + dx * edge, y: centre.y + dy * edge};
+  const bend = {x: (from.x + to.x) / 2 - (to.y - from.y) * .15, y: (from.y + to.y) / 2 + (to.x - from.x) * .15};
+  path.setAttribute("d", `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}`);
 }
 
 // The place of the project in the world is its own: the middle of the room,
@@ -1119,6 +1244,10 @@ function placeProject(plan) {
     const {x, y} = plan.centres.get(root);
     return {x: x - middle.x, y: y - middle.y, rx, ry, round};
   });
+  if (plan.core) {
+    const {x, y, r} = plan.core;
+    cells.push({x: x - middle.x, y: y - middle.y, rx: r, ry: r, round: true});
+  }
   const wide = Math.max(1, ...cells.map(({x, rx}) => Math.abs(x) + rx));
   const high = Math.max(1, ...cells.map(({y, ry}) => Math.abs(y) + ry));
   // How much larger than those sides an oval has to be to hold every cell.
@@ -1147,7 +1276,7 @@ function showDistance() {
   if (!farther()) return;
   const share = (from, to) => Math.max(0, Math.min(1, (away - from) / (to - from)));
   for (const [name, value] of Object.entries({away, back: 1 / (whole.scale * away), cell: share(1, farthest),
-    words: share(.7, .9), last: share(.55, .75), name: share(.55, farthest)})) {
+    words: share(.7, .9), last: share(.55, .75), name: share(.62, farthest)})) {
     canvas.style.setProperty("--" + name, value);
   }
 }
@@ -1305,10 +1434,11 @@ function label() {
   // were none of it.
   scene.canvas.querySelectorAll(".tie").forEach(old => old.remove());
   scene.canvas.querySelectorAll(".aside").forEach(old => old.classList.remove("aside"));
-  for (const {root, things} of scene.regions) {
+  for (const {root, things, branch} of scene.regions) {
     for (const thing of things) delete thing.box;
     scene.canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`)
       .setAttribute("d", outline(arranged.centres.get(root), cell(root), root));
+    if (branch && arranged.core) stem(root, branch); // Its outline may have another size.
   }
   // Names are largest on a map that is not made larger. What is placed by them
   // has to be free of them however closely the map is looked at later.
@@ -1399,7 +1529,10 @@ function label() {
   }
   surround(new Map(names.map(titled)));
   scene.canvas.style.setProperty("--scale", view.scale);
-  if (view.scale >= 1) return;
+  if (view.scale >= 1) {
+    clearSigns();
+    return;
+  }
   const boxes = names.map(({name, rx}) =>
     ({name, rx, said: [...name.querySelectorAll(".held, .stands")], box: name.getBoundingClientRect()}));
   const taken = [];
@@ -1416,6 +1549,25 @@ function label() {
     name.classList.toggle("nameless", said.length > 0);
     taken.push(...said.map(word => word.getBoundingClientRect()));
   });
+  clearSigns();
+}
+
+// Farther out, a question keeps its size on the screen, and so do the words of
+// a request that waits, which would come to lie on it. How far they have to go up
+// depends on the distance, and the style sheet works it out from what is
+// measured here, so that a movement lays nothing out.
+function clearSigns() {
+  if (closer()) return;
+  const scale = Math.min(1, view.scale);
+  for (const {region, own} of scene.regions) {
+    const word = region.querySelector("h2 a.stands");
+    const asks = own.filter(point => point.look === "asks");
+    if (!word || !asks.length) continue;
+    const sign = asks.reduce((high, point) => point.y < high.y ? point : high);
+    const middle = parseFloat(word.parentElement.style.top) + word.offsetTop + word.offsetHeight / 2;
+    word.style.setProperty("--clear", (sign.radius + 6 + word.offsetHeight * scale / 2 + 2) / scale + "px");
+    word.style.setProperty("--gap", sign.y - middle + "px");
+  }
 }
 
 // By arrangement: where the things of each request that was looked at closely
@@ -1570,7 +1722,8 @@ function stepBack(looked, {left, right, top, bottom}, round) {
     const y = Math.max(Math.abs(at.y - middle.y) - mine.y - its.y, 0);
     if (Math.hypot(x, y) > mine.r + its.r) continue;
     const of = CSS.escape(root);
-    for (const drawn of [region, ...scene.canvas.querySelectorAll(`.outlines path[data-of="${of}"], .wires a[data-of="${of}"]`)]) {
+    for (const drawn of [region, ...scene.canvas.querySelectorAll(
+      `.outlines path[data-of="${of}"], .wires a[data-of="${of}"], .core [data-of="${of}"]`)]) {
       drawn.classList.add("aside");
     }
   }
@@ -1607,7 +1760,8 @@ function nearest(scale, x, y, seen) {
     const centre = arranged.centres.get(root);
     return Math.hypot(centre.x - atX, centre.y - atY);
   };
-  return regions.reduce((best, region) => away(region) < away(best) ? region : best).root;
+  // With the body of the project alone there is none.
+  return regions.length ? regions.reduce((best, region) => away(region) < away(best) ? region : best).root : undefined;
 }
 
 // The closest look: one task then fills much of the map.
@@ -1977,7 +2131,7 @@ function draw(live) {
   const viewport = canvas.parentElement;
   const links = new Map();
   const regions = [...canvas.querySelectorAll(".region")].map(region => ({region, root: region.dataset.root,
-    ended: !!region.dataset.ended,
+    ended: !!region.dataset.ended, branch: Number(region.dataset.branch ?? 0),
     // The word of a held or marked request stands below its name, as part of a
     // long one.
     long: region.classList.toggle("long", region.querySelector("h2 a").firstChild.textContent.length > 10 ||
@@ -1999,7 +2153,9 @@ function draw(live) {
     }
   }
   canvas.querySelectorAll(".wires > *, .hex").forEach(old => old.remove());
-  scene = {canvas, viewport, regions, links};
+  // The links to the ends of the branches, in the order of the rows.
+  const body = [...canvas.querySelectorAll(".branches a[data-number]")];
+  scene = {canvas, viewport, regions, links, body};
   const pinned = new URL(location).searchParams.get("id") ??
     canvas.querySelector("[data-selected]")?.dataset.task;
 
@@ -2355,7 +2511,7 @@ function draw(live) {
     : named ? hash
     : points.has(pinned) ? pinned
     : pinned ? undefined
-    : (canvas.querySelector('[data-look="asks"].point') ?? canvas.querySelector(".point")).dataset.task;
+    : (canvas.querySelector('[data-look="asks"].point') ?? canvas.querySelector(".point"))?.dataset.task;
   // An inspector that shows nothing does not hold the map closer.
   if (selected === undefined) asked = false;
   // A fragment that names nothing on the map is left alone.
@@ -2461,8 +2617,8 @@ document.addEventListener("click", event => {
 document.addEventListener("keydown", event => {
   if (!scene || event.ctrlKey || event.metaKey || event.altKey) return;
   if (event.target !== document.body && !event.target.closest?.(".viewport")) return;
-  if (event.key === "-" && !farther()) {
-    back();
+  if (event.key === "-" && away > farthest) {
+    if (closer()) back();
     travel(farthest);
   } else if ((event.key === "+" || event.key === "=") && farther()) travel(1);
 });
@@ -2496,6 +2652,8 @@ document.addEventListener("click", event => {
 
 // The fingers, or the pointer, that are down on the map.
 const fingers = new Map();
+// A wheel, or a finger, that begins on the words that nothing runs is on the map.
+const mapAndWords = ".viewport, .idle";
 let dragged = false; // Whether they moved the map, so that lifting one is no tap.
 // The point between the first two, and how far they are apart.
 function between() {
@@ -2508,7 +2666,9 @@ document.addEventListener("pointerdown", event => {
     fingers.clear();
     dragged = false;
   }
-  if (!scene || event.button !== 0 || !event.target.closest?.(".viewport")) return;
+  // A mouse that is dragged over those words selects them.
+  const on = event.pointerType === "touch" ? mapAndWords : ".viewport";
+  if (!scene || event.button !== 0 || !event.target.closest?.(on)) return;
   const [x, y] = [event.clientX, event.clientY];
   fingers.set(event.pointerId, {x, y, fromX: x, fromY: y});
   if (fingers.size > 1) {
@@ -2556,6 +2716,15 @@ for (const type of ["pointerup", "pointercancel"]) {
     if (!reduced.matches) scene.canvas.animate({translate: [from, "none"]}, {duration: 300, easing: "ease-out", id: "move"});
   });
 }
+// A page that the browser shows again, as it was kept, has no finger on it, and
+// a reading that waited for them comes in.
+addEventListener("pageshow", event => {
+  if (!event.persisted) return;
+  fingers.clear();
+  dragged = false;
+  if (scene) scene.canvas.style.translate = "";
+  endZoom();
+});
 // A click from the keyboard has no count, and is never the end of a drag.
 document.addEventListener("click", event => {
   if (!dragged || !event.detail) return;
@@ -2584,7 +2753,7 @@ document.addEventListener("touchmove", event => {
 // The wheel zooms, as does a trackpad's pinch, which arrives as a wheel with
 // Ctrl. The page never scrolls under the map.
 document.addEventListener("wheel", event => {
-  if (!scene || !event.target.closest?.(".viewport")) return;
+  if (!scene || !event.target.closest?.(mapAndWords)) return;
   event.preventDefault();
   if (!event.deltaY) return;
   // One notch of a mouse wheel is a step, and not the whole way.
