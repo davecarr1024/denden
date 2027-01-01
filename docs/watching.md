@@ -377,10 +377,13 @@ name a task, as in `/world?id=…`.
   parent that handed off is not lit, but its child may be. A question pulses until it is
   answered, unless the system asks for less motion. Every sign also has words.
 - **At work or quiet.** On the map, the outline of a request of which a task runs is stronger and
-  breathes, slowly and not all in step. A request of which nothing runs stands still, with a
-  dimmer outline and shapes and its title as it was. One that waits for you, is in trouble, is
-  held or has ended is not dimmed in this way. Nothing breathes while the facts are old or the
-  page is hidden, or if the system asks for less motion.
+  breathes, slowly and not all in step. It breathes in small steps, which the outlines take at
+  the same moments, so that the map is painted anew less often. A new reading does not start the
+  breath over. The outline of one that waits for you or is in trouble stays at full strength and
+  does not breathe, also while a task of it runs. A request of which nothing runs stands still,
+  with a dimmer outline and shapes and its title as it was. One that waits for you, is in
+  trouble, is held or has ended is not dimmed in this way. Nothing breathes while the facts are
+  old or the page is hidden, or if the system asks for less motion.
 - **Reasons for waiting:** a value from another task, unfinished children, a person, a
   postponement and its end, a price above what is left of the cap, or a contract version
   that this server lacks. A *plan wait* lists the affected plans and their
@@ -717,7 +720,8 @@ so, shows nothing of it, and keeps the rest.
 
 ### The Plan
 
-*The plan*, folded above *What is happening now*, has one line for each row of
+*The plan*, folded above *What is happening now*, unfolds at a tap anywhere on its line. It
+begins with the link *The map of the plan*, and has one line for each row of
 [the order](roadmap.md#the-order), which says in words where the row stands: *Under way:* and the
 first words of that cell, else *Next:* and those of that one, or that no work is named under way
 or next. Of several lines with one number, the first that has such a cell counts. It opens for what
@@ -733,9 +737,13 @@ request works on a row.
 row, in the order, with its number, its title and where it stands, in the same words. A cell with
 something under way has the outline of a live request, and any other a quieter one. The cells fill
 the window below the header, up to twelve without scrolling. A tap, a click or Enter opens a row
-in a panel, with what it opens for here, and Escape, the close link or a second tap closes it.
-Without scripts it is a list of rows that open in place. *The plan* in the lower left corner of the
-world, and the words *The plan* here, lead to it, and *Back to the world* leads back.
+in a panel, with what it opens for here, and Escape, going back, the close link or a second tap
+closes it. Below the cells stand the revisions that the two tables are from, which on a narrow
+screen give their room to an open panel. Without scripts it is a list of rows that open in place,
+and the words *The plan* here are themselves a link to it. *The plan* in the lower left corner of
+the world, and *The map of the plan* here, lead to it, and *Back to the world* leads back. On a
+narrow screen the link on the world is not there while the inspector is open, which takes that
+corner.
 
 ### The Goal
 

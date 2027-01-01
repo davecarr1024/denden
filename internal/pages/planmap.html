@@ -9,6 +9,7 @@
 <h2>{{text .Title}}</h2>
 {{template "planrow" .}}</div></details></li>
 {{end}}</ol>
+{{end}}{{range .Sources}}<p class="why source">From {{.Path}} on main at revision {{text .Revision}}, read {{template "time" .ReadAt}}.</p>
 {{end}}<p class="to-plan"><a href="/world">Back to the world</a></p>
 </div>
 {{end}}

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -18,6 +19,7 @@ import (
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/pages"
 	"github.com/davecarr1024/denden/internal/testkit/browser"
+	tt "github.com/davecarr1024/denden/internal/testkit/tasktest"
 )
 
 func TestARowOfThePlanStaysOpenOnAPhone(t *testing.T) {
@@ -113,9 +115,17 @@ func mapOfThePlan(t *testing.T, width, height int64, touch bool) {
 	const fit = `(() => {
 		const box = (n) => n.getBoundingClientRect();
 		const cells = [...document.querySelectorAll(".plan-cells > li > details > summary")];
-		const others = [...document.querySelectorAll("header, .to-plan a, #den .den-control")].filter((n) => n.checkVisibility());
+		const others = [...document.querySelectorAll("header, .to-plan a, #den .den-control, .plan-map .source")].filter((n) => n.checkVisibility());
 		const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
-		return document.documentElement.classList.contains("planned") && cells.length >= 7 && cells.every((cell, i) => {
+		// The revision of each document is small, seen, and on nothing.
+		const sources = [...document.querySelectorAll(".plan-map .source")];
+		const said = sources.length === 2 && sources.every((n) => {
+			const a = box(n);
+			return n.checkVisibility() && n.innerText.includes("at revision abc123") && a.bottom <= innerHeight &&
+				parseFloat(getComputedStyle(n).fontSize) < 12 &&
+				[...document.querySelectorAll(".to-plan a, #den .den-control")].every((other) => apart(a, box(other)));
+		});
+		return said && document.documentElement.classList.contains("planned") && cells.length >= 7 && cells.every((cell, i) => {
 			const a = box(cell);
 			return a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&
 				cell.scrollHeight <= cell.clientHeight + 1 &&
@@ -137,17 +147,25 @@ func mapOfThePlan(t *testing.T, width, height int64, touch bool) {
 	changes.rewritten.Store(true)
 	tab.Wait(`document.querySelector('` + first + ` > summary').innerText.includes("Under way: a newer step") && ` + rowShown)
 	tab.Press("\u001b")
-	tab.Wait(`!` + isOpen + ` && ` + fit)
+	// The entry of the history that the row had is left too.
+	const left = ` && !history.state?.panel`
+	tab.Wait(`!` + isOpen + left + ` && ` + fit)
+
+	// Going back closes it, and stays on the page.
+	use(first + ` > summary`)
+	tab.Wait(rowShown + ` && !!history.state?.panel`)
+	browser.Eval[bool](tab, `(history.back(), true)`)
+	tab.Wait(`location.pathname === "/plan" && !` + isOpen + left + ` && ` + fit)
 
 	// The close link closes it too, and so does a second use of the cell.
 	use(first + ` > summary`)
 	tab.Wait(rowShown)
 	browser.Eval[bool](tab, `(document.querySelector('`+first+` .close a').click(), true)`)
-	tab.Wait(`!` + isOpen)
+	tab.Wait(`!` + isOpen + left)
 	use(first + ` > summary`)
 	tab.Wait(rowShown)
 	use(first + ` > summary`)
-	tab.Wait(`!` + isOpen + ` && ` + fit)
+	tab.Wait(`!` + isOpen + left + ` && ` + fit)
 
 	use(`.to-plan a`)
 	tab.Arrives("/world")
@@ -195,8 +213,11 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 		}
 	}
 	tab.Wait(`!document.querySelector("#plan details").open`)
-	tap(`#plan > details > summary`)
-	tab.Wait(`document.querySelector("#plan > details").open && ` + within)
+	// The words unfold the line too, and the link to the map is its first line.
+	tab.Wait(`!document.querySelector("#plan summary a")`)
+	tap(`#plan > details > summary h2`)
+	tab.Wait(`location.pathname === "/bootstrap" && document.querySelector("#plan > details").open && ` +
+		`!!document.querySelector('#plan > details > summary + p > a[href="/plan"]')?.checkVisibility() && ` + within)
 	// The closed row says what is under way.
 	tab.Wait(`document.querySelector('` + row + ` > summary').innerText.includes("Under way: the first step")`)
 	tap(row + ` > summary`)
@@ -206,4 +227,51 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 
 	changes.rewritten.Store(true)
 	tab.Wait(`document.querySelector("#plan").innerText.includes("A newer step") && ` + open + ` && !` + other + ` && ` + within)
+	// A new reading leaves the words no link.
+	tab.Wait(`!document.querySelector("#plan summary a")`)
+	tap(`#plan > details > summary + p > a`)
+	tab.Arrives("/plan")
+}
+
+// linkClear is JavaScript for whether the link to the plan lies on nothing and
+// nothing lies on it: at its middle and near its corners it is on top.
+const linkClear = `(() => {
+	const link = document.querySelector('.to-plan a[href="/plan"]');
+	const a = link.getBoundingClientRect();
+	const on = [[8, 8], [a.width - 8, 8], [a.width / 2, a.height / 2], [8, a.height - 8], [a.width - 8, a.height - 8]]
+		.every(([x, y]) => link.contains(document.elementFromPoint(a.left + x, a.top + y)));
+	return on && a.left >= 0 && a.bottom <= innerHeight && [...document.querySelectorAll(
+		"#waits a, .key, #den .den-control, .point .shape, .point strong, .point .sign, .region h2")].every((n) => {
+		const b = n.getBoundingClientRect();
+		return a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+	});
+})()`
+
+func TestTheLinkToThePlanIsClearOfWhatLiesOverTheWorld(t *testing.T) {
+	t.Parallel()
+	s := newSite(t, time.Hour)
+	s.submit(nil, "ask", tt.Review("draft"))
+	s.submit(nil, "job", tt.Look("rail"))
+	s.claim("ann")
+	w := watch(t, s.URL+"/world")
+	w.Phone(390, 844)
+	settled := ` && !history.state?.panel && ` + rested
+
+	// With a question waiting.
+	w.Wait(`!!document.querySelector("#waits a") && document.querySelectorAll(".point.placed").length === 2 && ` +
+		linkClear + settled)
+
+	// With the legend open.
+	w.Tap(w.Middle(`.key summary`))
+	w.Wait(`document.querySelector(".key").open && ` + linkClear + ` && ` + rested)
+	w.Tap(w.Middle(`.key summary`))
+	w.Wait(`!document.querySelector(".key").open` + settled)
+
+	// The inspector takes the corner of the link, which is then not there.
+	w.Tap(w.Middle(`.point[data-task="job"] .shape`))
+	w.Wait(`!document.querySelector("body > aside").classList.contains("closed") &&
+		getComputedStyle(document.querySelector(".to-plan a")).visibility === "hidden" &&
+		!document.querySelector("body > aside").getAnimations().length && ` + rested)
+	w.Tap(w.Middle(`body > aside [data-panel="close"]`))
+	w.Wait(`document.querySelector("body > aside").classList.contains("closed") && ` + linkClear + settled)
 }

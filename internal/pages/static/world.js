@@ -1034,6 +1034,8 @@ function place() {
   canvas.style.height = plan.tall + "px";
   const outlines = canvas.querySelector(".outlines");
   outlines.replaceChildren();
+  // The new outlines breathe on by the clock of the page, for the 3.6s of a breath.
+  outlines.style.setProperty("--breath", -(performance.now() % 3600) + "ms");
   // Only the places of what is drawn now are kept.
   const before = stood;
   stood = new Map();
