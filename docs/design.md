@@ -680,6 +680,22 @@ The following rules let workers and servers come and go.
 
 Code: `internal/scheduler`, `internal/work`, `internal/postgres`, `internal/app`.
 
+<a name="large-values"></a>
+### Large Values
+
+A change's material is copied from the task that prepares it into each task that reads it, so
+a record that held all of its values made the database grow by hundreds of megabytes a day. A
+large input, filled-in input or result is therefore cut into pieces, and **each piece is stored
+once**, under its SHA-256. The record names the pieces in order, and whoever reads it gets the
+value back byte for byte, or an error where a piece is missing or damaged, so no contract, worker or page knows of pieces. The cuts follow the
+content, so a value that holds another shares most of its pieces.
+
+Pieces were chosen over rebuilding a filled-in input from the results that were bound into it:
+the exact input of an old task stays as it was, whatever later code does. A piece is written in
+the transaction that writes its record, and is never changed or removed, so a retry, a backup
+and a restore see either both or neither. A version that reads pieces came before the one that
+writes them, so going back by one version still reads everything.
+
 <a name="task-api"></a>
 ### Task API
 
