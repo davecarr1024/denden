@@ -210,11 +210,17 @@ a new trial too.
 
 Written and not sent, because they change the same files as a pull request that is open:
 
-- [A failure that came with the running release is repaired sooner](requests/cause2.txt), after #518, #525 and #535
-- [Denden starts nothing of its own while the plans are heading to run out](requests/own-pace.txt), after #525, #530 and #535
+- [A failure that came with the running release is repaired sooner](requests/cause2.txt), after #518
 
-Of [the world's direction](world.md#order-of-work) three pieces are open: cells that breathe, which Denden is writing, things that
-push each other, and a text that I write to a cell.
+Denden starts nothing of its own while the plans are heading to run out: #578 is written, and is repaired before it lands. An old
+reading of a plan must not hold work back, because a plan that nobody asks gets no new reading.
+
+Of [the world's direction](world.md#order-of-work) these pieces are open: things that push each other, a text that I write to a
+cell, a lock that keeps the view where I put it, a tint for each kind of work, and a map that says since when it is cut off.
+
+Denden's first [daily look](design-reviews.md) at its own design, on 1 January, found three things. An earlier child with another
+contract was taken for the right one, which is repaired. A change lands when there is no way to ask about a hold, which #577 ends.
+The choice of work on a chance failure asks Git from inside the loop that starts everything else, which waits for #518.
 
 <a name="knowledge-in-pieces"></a>
 ## Knowledge In Pieces
@@ -225,8 +231,8 @@ quotes its evidence, and records where it ended. It stores invariants as Knowled
 change, because they are [state of the project](v2.md#who-owns-what). The order:
 
 1. A review is shown only the sections of the long documents that concern its change, by their
-   [names that stay](v2.md#pieces-from-documents). The documents are about half of what Codex reads for a review.
-   Then the same for the choice of work and for writers.
+   [names that stay](v2.md#pieces-from-documents) (#568). First measure on real reviews what that saves, then do
+   the same for the choice of work and for writers.
 2. The pieces of the documents in Knowledge, without the rules, once something needs their versions.
 3. The review of the project, with what starts it. First one trial with a real model, for quality
    and cost, at about 11 to 17 answers a review.
@@ -283,7 +289,9 @@ Since [the last one](retrospective-first-landings.md), in the order in which the
 - A change that landed by hand while a request ran made that request start over. Landing several
   together costs one check instead of many.
 - Requests that listed every wish got hundreds of lines for small problems. Ask for the simplest
-  bound. Nothing in the loop says *too big for the problem*.
+  bound. Nothing in the loop says *too big for the problem*. On 1 January one folded line on Bootstrap grew to
+  548 lines in five rounds (#567), and each finding was right about machinery that nobody needed. Asked again with a limit
+  of 150 lines and no reading of its own, it landed by itself.
 - Findings of the second review alone started no repair.
 - Both reviewers missed that a trial copy of Den, with its real data, would alert the real phone.
   Reviewers see the patch, and not how it runs.
