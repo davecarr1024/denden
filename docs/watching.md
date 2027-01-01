@@ -244,9 +244,9 @@ Code: `internal/pages/short.go`, `internal/pages/world.html`, `internal/pages/st
   than it. The page says that they waited for a person at that choice, or, if some are newer,
   only that they were left for one. When it may start the next is left out while Denden is or may
   be stopped, while a plan of the writers is used up, and where what cannot be read may hide that
-  three wait. The page does not yet tell of the
-  [wait for plans that are heading to run out](design.md#choosing-what-comes-next), so the time
-  that it names can pass without a start.
+  three wait. Where the page would say when it may start the next, and the model plans are
+  [heading to run out](design.md#choosing-what-comes-next), it says instead that Denden's own
+  work waits for that reason, and that a request still starts.
 
 Code: `internal/pages/names.go`, `internal/pages/came.go`, `internal/pages/stands.go`, `internal/pages/idle.go`, `internal/pages/static/world.js`.
 
