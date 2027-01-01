@@ -17,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/work"
 )
 
@@ -211,8 +213,12 @@ func (c Client) CreateBranch(ctx context.Context, name, commit string) error {
 }
 
 // Advance moves a branch forward to a commit. GitHub refuses it if the branch is
-// not at an ancestor of the commit, or if a rule forbids it.
+// not at an ancestor of the commit, or if a rule forbids it. To GitHub this is the same
+// permission as making a branch, so whether the contract permits it is asked here.
 func (c Client) Advance(ctx context.Context, name, commit string) error {
+	if permitted, _ := work.Permits(ctx, contractv1.Effect_EFFECT_LAND_CHANGE); !permitted {
+		return &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: "only a task whose contract permits landing may move " + name}
+	}
 	var moved struct{}
 	return c.call(ctx, http.MethodPatch, "/git/refs/heads/"+name, map[string]any{"sha": commit, "force": false}, &moved)
 }

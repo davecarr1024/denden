@@ -13,6 +13,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	contractv1 "github.com/davecarr1024/denden/gen/denden/contract/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/build"
@@ -262,17 +263,36 @@ func (w *Worker) run(ctx context.Context, task *Task, claimed *taskv1.Task) (req
 			err = fmt.Errorf("the implementation panicked: %v", cause)
 		}
 	}()
-	return w.runs[claimed.Contract].run(context.WithValue(ctx, attemptKey{}, task.lease), task, claimed.CompleteInput)
+	return w.runs[claimed.Contract].run(InAttempt(ctx, task.lease, claimed.Contract, claimed.ContractVersion), task, claimed.CompleteInput)
 }
 
 type attemptKey struct{}
+
+type running struct {
+	lease    *taskv1.Lease
+	contract string
+	version  int32
+}
+
+// InAttempt returns a context that belongs to an attempt at a version of a contract. A
+// worker gives each implementation such a context, and so does a test that stands in for one.
+func InAttempt(ctx context.Context, lease *taskv1.Lease, contract string, version int32) context.Context {
+	return context.WithValue(ctx, attemptKey{}, running{lease, contract, version})
+}
+
+// Permits reports whether the contract of the attempt that a context belongs to permits an
+// effect, and whether there is such an attempt.
+func Permits(ctx context.Context, effect contractv1.Effect) (permitted, inside bool) {
+	now, inside := ctx.Value(attemptKey{}).(running)
+	return inside && contract.Permits(now.contract, now.version, effect), inside
+}
 
 // Attempt returns a copy of the lease of the attempt that a context belongs to, or nil
 // outside of one. Whoever keeps what an implementation wants to change asks by it whether the
 // attempt may.
 func Attempt(ctx context.Context) *taskv1.Lease {
-	lease, _ := ctx.Value(attemptKey{}).(*taskv1.Lease)
-	return proto.CloneOf(lease)
+	now, _ := ctx.Value(attemptKey{}).(running)
+	return proto.CloneOf(now.lease)
 }
 
 // finish reports a result, again and again while the scheduler cannot be

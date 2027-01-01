@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 )
 
@@ -26,7 +27,7 @@ func TestABranchIsMadeOnceThoughTheAnswerIsLost(t *testing.T) {
 	client := hub.Client()
 	hub.LoseAnswers(1)
 	for range 2 {
-		if err := client.CreateBranch(t.Context(), "denden/a", hub.Base); err != nil {
+		if err := client.CreateBranch(githubtest.As(t.Context(), publish.PublishChange.Name, publish.PublishChange.Version), "denden/a", hub.Base); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -254,6 +255,68 @@ func TestAnAppKeepsItsTokenUntilItIsNearlyOver(t *testing.T) {
 	app.Key = &rsa.PrivateKey{PublicKey: rsa.PublicKey{N: big.NewInt(1), E: 3}, D: big.NewInt(1)}
 	if err := token(); err == nil {
 		t.Fatal("a broken key signed")
+	}
+}
+
+// What a caller may write, as GitHub itself sees it from the token, and who may move main.
+func TestATokenAllowsWhatTheContractPermits(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		contract                  string
+		version                   int32
+		branch, pull, say, moving bool
+	}{
+		"publishing":                  {publish.PublishChange.Name, publish.PublishChange.Version, true, true, true, false},
+		"landing":                     {publish.LandChange.Name, publish.LandChange.Version, true, false, false, true},
+		"reading":                     {publish.AssessChange.Name, publish.AssessChange.Version, false, false, false, false},
+		"a version that nobody knows": {publish.PublishChange.Name, 1 << 20, false, false, false, false},
+		"outside of an attempt":       {"", 0, false, true, true, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			hub := githubtest.New(t, nil)
+			hub.LetIn()
+			client, ctx := hub.Client(), t.Context()
+			if test.contract != "" {
+				ctx = githubtest.As(ctx, test.contract, test.version)
+			}
+			_, pull := client.CreatePull(ctx, "a", "main", "t", "b")
+			_, say := client.Say(ctx, 1, "a")
+			for what, one := range map[string]struct {
+				err  error
+				want bool
+			}{
+				"a branch":       {client.CreateBranch(ctx, "a", hub.Base), test.branch},
+				"a pull request": {pull, test.pull},
+				"a comment":      {say, test.say},
+				"main":           {client.Advance(ctx, "main", hub.Base), test.moving},
+			} {
+				if (one.err == nil) != one.want {
+					t.Errorf("%s: got %v", what, one.err)
+				}
+			}
+			// Everyone may read.
+			if _, _, err := client.Branch(ctx, "main"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+func TestATokenIsNotPassedOnToAnotherContract(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, nil)
+	client := hub.Client()
+	publishing := githubtest.As(t.Context(), publish.PublishChange.Name, publish.PublishChange.Version)
+	reading := githubtest.As(t.Context(), publish.AssessChange.Name, publish.AssessChange.Version)
+	if err := client.CreateBranch(publishing, "a", hub.Base); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.CreateBranch(reading, "b", hub.Base); err == nil {
+		t.Error("a contract that only reads wrote with another's token")
+	}
+	if err := client.CreateBranch(publishing, "c", hub.Base); err != nil {
+		t.Error(err)
 	}
 }
 

@@ -4,6 +4,7 @@
 package githubtest
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -21,13 +22,15 @@ import (
 	"testing"
 	"time"
 
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/github"
+	"github.com/davecarr1024/denden/internal/work"
 )
 
 // Name is the repository that the fake holds.
 const Name = "owner/project"
 
-// token is what the fake gives to an App, and then asks for.
+// token begins what the fake gives to an App. After it comes what the token may write.
 const token = "fake-installation-token"
 
 // Bot is the account that the fake's App comments under.
@@ -150,6 +153,12 @@ func (g *GitHub) App() *github.App {
 func (g *GitHub) Client() github.Client {
 	g.t.Helper()
 	return github.Client{HTTP: g.server.Client(), API: g.server.URL, Repository: Name, Tokens: g.App()}
+}
+
+// As returns the context of an attempt at a contract, with which an App gives what that
+// contract permits.
+func As(ctx context.Context, name string, version int32) context.Context {
+	return work.InAttempt(ctx, &taskv1.Lease{Task: "a", Attempt: 1}, name, version)
 }
 
 // Branches returns every branch and its commit.
@@ -327,8 +336,16 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(value)
 	}
 	if r.URL.Path == "/app/installations/2/access_tokens" {
+		var asked struct{ Permissions map[string]string }
+		_ = json.NewDecoder(r.Body).Decode(&asked)
+		given := token
+		for _, name := range []string{"contents", "pull_requests"} {
+			if asked.Permissions[name] == "write" {
+				given += " " + name
+			}
+		}
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(map[string]any{"token": token, "expires_at": time.Now().Add(time.Hour)})
+		_ = json.NewEncoder(w).Encode(map[string]any{"token": given, "expires_at": time.Now().Add(time.Hour)})
 		return
 	}
 	if r.URL.Path == "/app" {
@@ -342,13 +359,22 @@ func (g *GitHub) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(g.runs[id-1].jobs[job].Log))
 		return
 	}
-	if r.Header.Get("Authorization") != "Bearer "+token {
+	writes, known := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "+token)
+	if !known {
 		refuse(http.StatusUnauthorized, "bad credentials")
 		return
 	}
 	path, found := strings.CutPrefix(r.URL.Path, "/repos/"+Name)
 	if !found {
 		refuse(http.StatusNotFound, "Not Found")
+		return
+	}
+	needs := "pull_requests"
+	if strings.HasPrefix(path, "/git/") {
+		needs = "contents"
+	}
+	if r.Method != http.MethodGet && !strings.Contains(writes, needs) {
+		refuse(http.StatusForbidden, "Resource not accessible by integration")
 		return
 	}
 	g.start()

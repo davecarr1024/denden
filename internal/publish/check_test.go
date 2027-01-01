@@ -1,6 +1,7 @@
 package publish_test
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -11,18 +12,23 @@ import (
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
 )
 
+// checking is the context of an attempt that looks at a check.
+func checking(t *testing.T) context.Context {
+	return githubtest.As(t.Context(), publish.CheckChange.Name, publish.CheckChange.Version)
+}
+
 // checked publishes the base commit to its check branch, as a head, and returns
 // a way to look at its check.
 func checked(t *testing.T) (*githubtest.GitHub, func() *publish.Verdict) {
 	t.Helper()
 	hub := githubtest.New(t, map[string]string{"a.txt": "a"})
 	client := hub.Client()
-	if err := client.CreateBranch(t.Context(), "presubmit/denden-"+hub.Base, hub.Base); err != nil {
+	if err := client.CreateBranch(checking(t), "presubmit/denden-"+hub.Base, hub.Base); err != nil {
 		t.Fatal(err)
 	}
 	return hub, func() *publish.Verdict {
 		t.Helper()
-		verdict, err := publish.Check(t.Context(), client, hub.Base, "", time.Now())
+		verdict, err := publish.Check(checking(t), client, hub.Base, "", time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +144,7 @@ func TestAFailingGitHubFailsTheLook(t *testing.T) {
 				githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
 			client := hub.Client()
 			client.HTTP = &http.Client{Transport: failing{http.MethodGet, path, http.DefaultTransport}}
-			if verdict, err := publish.Check(t.Context(), client, hub.Base, "", time.Now()); err == nil {
+			if verdict, err := publish.Check(checking(t), client, hub.Base, "", time.Now()); err == nil {
 				t.Fatalf("got %+v", verdict)
 			}
 		})
@@ -151,12 +157,12 @@ func TestARunThatNeverStartsDoesNotKeepTheCheckWaiting(t *testing.T) {
 	hub.Silence()
 	client := hub.Client()
 	first := "presubmit/denden-" + hub.Base
-	if err := client.CreateBranch(t.Context(), first, hub.Base); err != nil {
+	if err := client.CreateBranch(checking(t), first, hub.Base); err != nil {
 		t.Fatal(err)
 	}
 	now := time.Now()
 	look := func() error {
-		verdict, err := publish.Check(t.Context(), client, hub.Base, "", now)
+		verdict, err := publish.Check(checking(t), client, hub.Base, "", now)
 		if verdict != nil {
 			t.Fatalf("got %+v", verdict)
 		}
@@ -175,7 +181,7 @@ func TestARunThatNeverStartsDoesNotKeepTheCheckWaiting(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 	client.HTTP = &http.Client{Transport: failing{http.MethodGet, "/activity", http.DefaultTransport}}
-	if _, err := publish.Check(t.Context(), client, hub.Base, "", now); err == nil {
+	if _, err := publish.Check(checking(t), client, hub.Base, "", now); err == nil {
 		t.Fatal("GitHub failed, and the look did not")
 	}
 }
@@ -191,7 +197,7 @@ func TestAFailedRunIsRunOnceMore(t *testing.T) {
 			client := hub.Client()
 			again := func() *publish.Verdict {
 				t.Helper()
-				verdict, err := publish.Check(t.Context(), client, hub.Base, failed, time.Now())
+				verdict, err := publish.Check(checking(t), client, hub.Base, failed, time.Now())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -230,7 +236,7 @@ func TestAHeadWithNoRunLeftKeepsItsVerdict(t *testing.T) {
 	}
 	hub.Finish(branch+"-3", "failure", githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
 	failed := look().URL
-	verdict, err := publish.Check(t.Context(), hub.Client(), hub.Base, failed, time.Now())
+	verdict, err := publish.Check(checking(t), hub.Client(), hub.Base, failed, time.Now())
 	if err != nil || verdict == nil || verdict.Passed || verdict.URL != failed || len(hub.Runs()) != 3 {
 		t.Fatalf("got %+v, %v, and runs %v", verdict, err, hub.Runs())
 	}
@@ -254,12 +260,12 @@ func TestAPassIsNotGivenWithoutKnowingWhatFailed(t *testing.T) {
 	hub.Finish(branch, "failure", githubtest.Job{Name: "test", Conclusion: "failure", FailedStep: "Run x"})
 	failed := look().URL
 	client := hub.Client()
-	if _, err := publish.Check(t.Context(), client, hub.Base, failed, time.Now()); err != nil {
+	if _, err := publish.Check(checking(t), client, hub.Base, failed, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	hub.Finish(branch+"-2", "success")
 	client.HTTP = &http.Client{Transport: failing{http.MethodGet, "/jobs", http.DefaultTransport}}
-	if verdict, err := publish.Check(t.Context(), client, hub.Base, failed, time.Now()); err == nil {
+	if verdict, err := publish.Check(checking(t), client, hub.Base, failed, time.Now()); err == nil {
 		t.Fatalf("got %+v", verdict)
 	}
 }
