@@ -65,7 +65,7 @@ func Needs(tasks taskv1connect.TaskServiceClient, noticed func(context.Context) 
 // that it belongs to, if any.
 var untabbed = map[string]struct{ title, tab string }{
 	"overview": {"Overview", "bootstrap"}, "changes": {"Changes", "bootstrap"}, "tasks": {"Tasks", "execution"},
-	"views": {"Views", "knowledge"}, "trouble": {"Trouble", "for-you"},
+	"views": {"Views", "knowledge"}, "trouble": {"Trouble", "for-you"}, "plan": {"The plan", "world"},
 	"task": {title: "Task"}, "item": {title: "Item"}, "view": {title: "View"}, "decision": {title: "Decision"}, "passkey": {title: "Passkey"},
 }
 

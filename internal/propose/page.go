@@ -36,7 +36,7 @@ var pageTitles = map[string]string{
 	"/decision": decisionTitle, "/task": taskTitle, "/item": itemTitle, "/view": "View",
 	"/bootstrap": "Bootstrap", "/changes": "Changes", "/tasks": "Tasks", "/execution": "Execution",
 	"/knowledge": "Knowledge", "/views": "Views", "/trouble": "Trouble", "/passkey": "Passkey",
-	"/stop": "Stop", "/acts": "Who did what",
+	"/stop": "Stop", "/acts": "Who did what", "/plan": "The plan",
 }
 
 // subjectForm is the form of the name of a task or an item.
