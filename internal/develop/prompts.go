@@ -37,7 +37,8 @@ var placeRule = `- You may only write under cmd/, internal/, docs/, and proto/. 
   names it. It holds a hash for each version of a contract, which you cannot compute. The
   check fails and its log says which lines to add, and only then add exactly those.
   The same holds for internal/contract/shapes.txt, which needs no naming: add the
-  lines that the log gives at its end.
+  lines that the log gives at its end. A contract needs no new version when neither
+  its shape nor its meaning changes, also if the contract of a child does.
 `
 
 // compileRule names mistakes that cost a round each, because the model cannot

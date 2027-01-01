@@ -300,8 +300,9 @@ An upgrade then does not wait for them. The program proves this itself, from the
 shape it keeps of each published version (`internal/contract/shapes.txt`) and
 from its own types. A changed or removed field, a new field in a oneof or with
 options, a changed enum or method, and a version raised only because something
-means something else are all refused, and the upgrade waits as before. So does
-one from a version published before the shapes were kept.
+means something else are all refused, also if a later version adds something, and
+the upgrade waits as before. So does one from a version published before the
+shapes were kept.
 
 The shapes say nothing about code. Whoever adds a field sees to it that a task
 without it means what it meant before. Views are not carried: a value is reused
