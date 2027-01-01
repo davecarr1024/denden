@@ -342,7 +342,8 @@ view, if there was one.
 <a name="tasks-execution-rules"></a>
 ## Tasks: Execution Rules
 
-A change of a task is saved with its transitions in one database transaction. A
+**Transitions are pure.** One function, `Apply(state, command, now)`, decides every
+change of a task, which is saved with its transitions in one database transaction. A
 root task and its descendants form a tree. A database lock on the root serializes
 commands on a tree, and time comes from the database clock. Correctness never
 depends on there being only one scheduler process.
