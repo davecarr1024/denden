@@ -864,6 +864,28 @@ func TestServersGiveUpOnceATaskHasWaitedForACheaperWorker(t *testing.T) {
 	}
 }
 
+// Giving a request up cancels its tasks, so not one that the same look has just claimed.
+func TestALookDoesNotGiveUpTheRequestThatItClaimsFrom(t *testing.T) {
+	t.Parallel()
+	left, _ := start(t)
+	left.submit("job", tt.Study("rail").Cap(100))
+	owner := left.claim("job", costing(study, 100))
+	left.submitChild(owner, "look", tt.Look("sea"))
+	left.finish(owner, postpone(time.Millisecond))
+	time.Sleep(5 * time.Millisecond)
+	spent := &taskv1.ReportUsageRequest{Lease: owner, Usage: &taskv1.Usage{Microdollars: 100}}
+	if _, err := left.ReportUsage(t.Context(), connect.NewRequest(spent)); err != nil {
+		t.Fatal(err)
+	}
+
+	child := left.claim("job/look", costing(study, 100), offer(look))
+
+	left.expectState("job", tt.Ready)
+	left.finish(child, note("seen"))
+	left.claim("", costing(study, 100))
+	left.expectState("job", tt.Failed)
+}
+
 func TestTheWaitForACheaperWorkerBeginsAnewWhenWorkIsStartedAgain(t *testing.T) {
 	t.Parallel()
 	left, right := start(t)

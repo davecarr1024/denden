@@ -505,7 +505,7 @@ func (p pages) world(ctx context.Context, r *http.Request) (page, error) {
 	for _, region := range content.Regions {
 		// Also of a root that is not drawn, since this counts the tries of the others.
 		if region.Live {
-			region.Root.Went = howItWent(region, nil)
+			region.Root.Went = howItWent(region, nil, holdSpans(holds[region.ID]))
 			region.Root.Went.Result += p.later(ctx, region)
 			for _, n := range region.All {
 				if n.Visible && n != region.Root {
@@ -648,7 +648,12 @@ func (p pages) task(ctx context.Context, r *http.Request) (page, error) {
 		}
 	}
 	if id == root {
-		content.Went = howItWent(whole, content.Events)
+		// The story is still told if the holds cannot be read, with held time as waiting.
+		holds, err := p.Holdings.read(ctx)
+		if err != nil {
+			p.log.ErrorContext(ctx, "which requests are held could not be read", "code", connect.CodeOf(err))
+		}
+		content.Went = howItWent(whole, content.Events, holdSpans(holds[whole.ID]))
 		content.Went.Result += p.later(ctx, whole)
 	}
 	return page{Title: shown.Key + ": " + shown.Sign.Words, ReadAt: listed.ReadAt, Name: "task", Content: content}, nil

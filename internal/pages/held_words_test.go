@@ -52,3 +52,39 @@ func TestTheWordsForHeldRequests(t *testing.T) {
 		t.Errorf("quiet = %q", got)
 	}
 }
+
+func TestHeldTimeIsNotToldAsAWaitForAWorker(t *testing.T) {
+	t.Parallel()
+	start := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	minute := func(m int) time.Time { return start.Add(time.Duration(m) * time.Minute) }
+	change := func(m int, to taskv1.State) *taskv1.Transition {
+		return &taskv1.Transition{Task: "job", To: to, At: timestamppb.New(minute(m))}
+	}
+	root := &node{Task: &taskv1.Task{Id: "job", Contract: "x.Look", State: taskv1.State_STATE_READY}}
+	history := []*taskv1.Transition{change(0, taskv1.State_STATE_BLOCKED), change(0, taskv1.State_STATE_READY)}
+	told := func(holds ...pace.Span) string {
+		r := request{ID: "job", Root: root, All: []*node{root}, ReadAt: minute(40)}
+		made := howItWent(r, history, holds)
+		var said []string
+		for _, step := range made.Steps {
+			said = append(said, step.Waited...)
+		}
+		return strings.Join(said, ", ")
+	}
+	root.Attempts = []*taskv1.Attempt{{Number: 1, State: taskv1.AttemptState_ATTEMPT_STATE_ACTIVE, StartedAt: timestamppb.New(minute(30))}}
+	root.State = taskv1.State_STATE_RUNNING
+	history = append(history, change(30, taskv1.State_STATE_RUNNING))
+
+	for want, holds := range map[string][]pace.Span{
+		"30m0s for a worker": nil,
+		// One that began before the wait, one within it, and one after it.
+		"15m0s for a worker, 15m0s on hold": {
+			{From: minute(-5), To: minute(5)}, {From: minute(10), To: minute(20)}, {From: minute(35), To: minute(36)},
+		},
+		"10m0s for a worker, 20m0s on hold": {{From: minute(10)}},
+	} {
+		if got := told(holds...); got != want {
+			t.Errorf("with %v it says %q, want %q", holds, got, want)
+		}
+	}
+}

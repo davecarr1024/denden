@@ -857,6 +857,19 @@ func TestATaskEndsOnceACheaperWorkerHasHadItsTime(t *testing.T) {
 	s.Refused(task.Conflict, "may still be done").Do(giveUp) // Another server was as quick.
 }
 
+// A price that the month refused and the cap cannot pay is no reason to wait.
+func TestAPriceBeyondTheCapIsNotWaitedFor(t *testing.T) {
+	t.Parallel()
+	s := tt.New(t)
+	tooDear(s)
+	s.Rewrite("job", func(stored *taskv1.Task) { stored.MonthlyHeldMicrodollars = 45 })
+	s.MonthlyBudget(89) // The attempt spent 60 of it, so 29 are left.
+	s.Advance(priceWait)
+	s.Do(task.GiveUp{Task: "job"})
+	s.ExpectFailure("job", taskv1.Reason_REASON_BUDGET_EXHAUSTED, "",
+		"only $0.000040 was left of the cap, and the lowest price of an attempt was $0.000045")
+}
+
 func TestTheWaitForACheaperWorkerCountsFromTheEndOfAPause(t *testing.T) {
 	t.Parallel()
 	s := tt.New(t)
