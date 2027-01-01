@@ -413,6 +413,20 @@ func (t *Task) Get(ctx context.Context, id string) (*taskv1.Task, error) {
 	return task, err
 }
 
+// List returns a root task and all below it, as they are now, such as to see
+// what a request has cost.
+func (t *Task) List(ctx context.Context, root string) ([]*taskv1.Task, error) {
+	var tasks []*taskv1.Task
+	err := retry(ctx, func() error {
+		response, err := t.worker.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Root: root}))
+		if err == nil {
+			tasks = response.Msg.Tasks
+		}
+		return err
+	})
+	return tasks, err
+}
+
 func (t *Task) await(ctx context.Context, id string) (*taskv1.Task, error) {
 	if _, err := childKey(t.ID, id); err != nil {
 		return nil, err
