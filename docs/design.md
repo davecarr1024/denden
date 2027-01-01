@@ -868,7 +868,9 @@ start Den. While a request is held:
 A held request also does not stop Denden from [starting work of its own](#choosing-what-comes-next),
 neither as one that it chose nor among the other changes that go on. A held choice also does not
 keep the same commit from being weighed again. A choice is still told of a held request, as under
-way and held. While it cannot be read whether a request is held, nothing new starts.
+way and held. While it cannot be read whether such a choice or change is held,
+[choosing what comes next](#choosing-what-comes-next) starts nothing new. The daily review of the
+design and check of the pieces do not ask about holds.
 
 Each hold has a number and is stored in the database with who placed and lifted it, and when.
 A call that comes twice, or late, does nothing: a hold names the latest one that its sender
@@ -1972,10 +1974,11 @@ proposals to the owner go on, and the log says once when the wait begins.
    the publisher takes out before it starts the change if it could not check it.
 
 The choice's contract cannot check the quote, so the publisher looks it up on `main` before it
-starts the request [like any other](#developing-a-change), capped at 10 dollars. A choice is
-capped at 3 dollars, the daily proposal at 5 and the
-[review of the design](#asking-whether-the-design-still-holds) at 3, so twelve changes a day count
-at most 167 dollars, approvals not included. Either provider can pick and word.
+starts the request [like any other](#developing-a-change), capped at 9 dollars. A choice is
+capped at 3 dollars, the daily proposal at 5, the
+[review of the design](#asking-whether-the-design-still-holds) at 3 and the daily
+[check of the pieces](#asking-whether-the-pieces-are-there) at 6, so twelve changes a day count
+at most 161 dollars, approvals not included. Either provider can pick and word.
 
 What the plan does not decide is not picked, and at most proposed to the owner. Only the model is asked whether a piece belongs to
 an open milestone, is free, costs no money and needs nothing from the owner, or whether a
@@ -2034,8 +2037,17 @@ Code: `internal/upkeep`, `internal/ask`.
 ### Asking Whether The Pieces Of The Plan Are There
 
 A job that succeeded does not say that the [piece of the plan](roadmap.md#updates-without-a-gap) it
-was meant for is there, so a task can judge that from evidence. **Nothing starts it yet, and nothing
-acts on its answer.**
+was meant for is there, so a task can judge that from evidence. The publisher asks once a day, and no
+command or page does. **Nothing acts on its answer yet:** a person or a session reads it in Den and
+with `/denden task`.
+
+- **When.** Only where Denden [may start work of its own accord](#choosing-what-comes-next), and at
+  most once in 24 hours, whatever became of the last one. It neither waits for changes that go on nor
+  holds them up, and it does not count towards the changes of a day.
+- **What.** The repository of the project and `main` as it is then. If `main` is still the commit of
+  the last check and that one succeeded or still goes on, nothing is started.
+- **How.** It is named after its hour, such as `pieces-2026123020`, so two desks start one. Its origin
+  is Denden, and its cap is 6 dollars, counted on the plan.
 
 `CheckPieces` takes a repository and a full commit ID on `main`; whoever asks sees to that. A program
 reads `docs/roadmap.md` at that commit. A section with a line that begins with `Kind:` is a piece,
@@ -2054,7 +2066,7 @@ or decided, not that it was seen to work. What was gathered names no commit and 
 verdict is [reused](#views) while neither the words nor the evidence of its piece change. So it
 says what they showed, and nothing about the time since.
 
-Code: `internal/upkeep`.
+Code: `internal/upkeep`, `internal/ask`.
 
 <a name="decisions"></a>
 ### Decisions
