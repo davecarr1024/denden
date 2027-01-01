@@ -144,24 +144,27 @@ func (e *noAnswerError) Error() string { return e.err.Error() }
 
 func (e *noAnswerError) Unwrap() error { return e.err }
 
-// Away reports whether an error means that GitHub cannot answer now, so that the
-// same request may succeed later. Everything else that GitHub says is an answer.
+// name is who is away in an outage of GitHub.
+const name = "GitHub"
+
+// Away has a task wait for GitHub.
+func (e *noAnswerError) Away() string { return name }
+
+// Away has a task wait for GitHub if it cannot answer now, so that the same request
+// may succeed later. Everything else that it says is an answer, and returns nothing.
+func (e *StatusError) Away() string {
+	switch {
+	case e.Status == http.StatusRequestTimeout, e.Status == http.StatusTooManyRequests, e.Status >= 500 && e.Status <= 599,
+		e.Status == http.StatusForbidden && strings.Contains(strings.ToLower(e.Message), "rate limit"):
+		return name
+	}
+	return ""
+}
+
+// Away reports whether an error means that GitHub cannot answer now.
 func Away(err error) bool {
-	var silent *noAnswerError
-	if errors.As(err, &silent) {
-		return true
-	}
-	var status *StatusError
-	if !errors.As(err, &status) {
-		return false
-	}
-	switch status.Status {
-	case http.StatusRequestTimeout, http.StatusTooManyRequests:
-		return true
-	case http.StatusForbidden:
-		return strings.Contains(strings.ToLower(status.Message), "rate limit")
-	}
-	return status.Status >= 500 && status.Status <= 599
+	var outage interface{ Away() string }
+	return errors.As(err, &outage) && outage.Away() == name
 }
 
 // answerBody marks an answer that is cut off while it is read.

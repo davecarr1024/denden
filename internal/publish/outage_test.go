@@ -15,8 +15,6 @@ import (
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
-	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/testkit/githubtest"
@@ -70,7 +68,7 @@ func (n *trouble) moves() int {
 }
 
 // troubled replaces the publisher with one whose way to GitHub can go wrong.
-func (o office) troubled(tasks taskv1connect.TaskServiceClient, repositories string) *trouble {
+func (o office) troubled(repositories string) *trouble {
 	o.t.Helper()
 	way := &trouble{}
 	client := o.hub.Client()
@@ -78,7 +76,7 @@ func (o office) troubled(tasks taskv1connect.TaskServiceClient, repositories str
 	o.first.Stop()
 	o.first.Wait()
 	o.Worker("troubled", publish.Publisher{
-		Hub: client, Tasks: tasks, Wait: 50 * time.Millisecond, LocalRepositories: repositories, Stopped: working, Held: unheld,
+		Hub: client, Tasks: o.Tasks, Wait: 50 * time.Millisecond, LocalRepositories: repositories, Stopped: working, Held: unheld,
 		Now: func() time.Time { return time.Now().Add(o.later()) },
 	}.Implementations()...).Start()
 	return way
@@ -137,7 +135,7 @@ func givesUp(o office, checking work.Handle[*changev1.Checked]) {
 func TestOutagesBetweenGoodLooksDoNotAddUp(t *testing.T) {
 	t.Parallel()
 	o := publishing(t)
-	way := o.troubled(o.Tasks, o.hub.Repositories)
+	way := o.troubled(o.hub.Repositories)
 	head := published(o)
 	checking := o.checking(head)
 	for n := range 3 {
@@ -152,7 +150,7 @@ func TestOutagesBetweenGoodLooksDoNotAddUp(t *testing.T) {
 func TestALongerOutageMakesEveryStepWait(t *testing.T) {
 	t.Parallel()
 	o, in := opened(t, ordinary, "echo b >> docs/a.md")
-	way := o.troubled(o.Tasks, o.hub.Repositories)
+	way := o.troubled(o.hub.Repositories)
 	patch := o.patch("echo c >> docs/a.md")
 
 	way.fail(5, "", "", 0, "")
@@ -194,7 +192,7 @@ func TestARateLimitWhenMainIsMovedMakesALandingWait(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			o, in := opened(t, ordinary, "echo b >> docs/a.md")
-			way := o.troubled(o.Tasks, o.hub.Repositories)
+			way := o.troubled(o.hub.Repositories)
 			commit, main, moves, waits := in.PullRequest.Head.Repository.Commit, o.hub.Base, 0, 0
 			if test.waits {
 				main, moves, waits = commit, 1, 1
@@ -237,7 +235,7 @@ func TestWhatGitHubSaysDecidesWhetherATaskWaits(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			o := publishing(t)
-			way := o.troubled(o.Tasks, o.hub.Repositories)
+			way := o.troubled(o.hub.Repositories)
 			head := published(o)
 			o.hub.Finish(head.Branch, "success")
 			count, want := 100, 0
@@ -254,61 +252,6 @@ func TestWhatGitHubSaysDecidesWhetherATaskWaits(t *testing.T) {
 			if got := waited(o.Task(checking.ID)); got != want {
 				t.Errorf("waited %d times, not %d", got, want)
 			}
-		})
-	}
-}
-
-func TestAnOutageOfADayEndsTheTask(t *testing.T) {
-	t.Parallel()
-	o := publishing(t)
-	way := o.troubled(o.Tasks, o.hub.Repositories)
-	head := published(o)
-	way.fail(1000, "", "/actions/runs", 0, "")
-	checking := o.checking(head)
-	o.Until(checking.ID, "waiting for GitHub", func(task *taskv1.Task) bool { return waited(task) >= 2 })
-	o.skip.Add(int64(25 * time.Hour))
-	givesUp(o, checking)
-}
-
-func TestAGoodLookStartsTheDayAgain(t *testing.T) {
-	t.Parallel()
-	o := publishing(t)
-	way := o.troubled(o.Tasks, o.hub.Repositories)
-	head := published(o)
-	way.fail(1, "", "/actions/runs", 0, "")
-	checking := o.checking(head)
-	o.Until(checking.ID, "waiting for GitHub", func(task *taskv1.Task) bool { return waited(task) == 1 })
-	good := o.Until(checking.ID, "looking again", func(task *taskv1.Task) bool { return latest(task) == "GitHub's check" })
-	// The first outage is made to be more than a day old.
-	old := int32(len(good.Attempts))
-	o.Tasks.Alter(func(response any) {
-		if got, ok := response.(*taskv1.GetResponse); ok {
-			for _, attempt := range got.Task.Attempts {
-				if attempt.Number <= old && attempt.Explanation == away {
-					attempt.EndedAt = timestamppb.New(time.Now().Add(-25 * time.Hour))
-				}
-			}
-		}
-	})
-	way.fail(3, "", "/actions/runs", 0, "")
-	o.Until(checking.ID, "waiting again", func(task *taskv1.Task) bool { return waited(task) == 4 })
-	o.hub.Finish(head.Branch, "success")
-	passes(o, checking)
-}
-
-func TestWithoutTheRecordOfATaskAnOutageCounts(t *testing.T) {
-	t.Parallel()
-	for name, tasks := range map[string]func(office) taskv1connect.TaskServiceClient{
-		"it cannot be read": func(o office) taskv1connect.TaskServiceClient { return forgetful{o.Tasks} },
-		"there is no way":   func(office) taskv1connect.TaskServiceClient { return nil },
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			o := publishing(t)
-			way := o.troubled(tasks(o), o.hub.Repositories)
-			head := published(o)
-			way.fail(100, "", "/actions/runs", 0, "")
-			givesUp(o, o.checking(head))
 		})
 	}
 }
@@ -383,7 +326,7 @@ func TestAFailureOfGitWaitsOnlyWhileGitHubIsAway(t *testing.T) {
 			t.Parallel()
 			o := publishing(t)
 			patch := o.patch("echo b >> docs/a.md")
-			way := o.troubled(o.Tasks, t.TempDir())
+			way := o.troubled(t.TempDir())
 			way.fail(count, http.MethodGet, "/git/ref/heads/main", http.StatusServiceUnavailable, "away")
 			asked := worktest.Ask(o.Office, "publish", publish.PublishChange, &changev1.PublishChangeRequest{Patch: patch})
 			if _, err := worktest.Await(o.Office, asked); err == nil || !strings.Contains(err.Error(), "gave up after 3 attempts") {

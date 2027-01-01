@@ -63,7 +63,7 @@ func (l *losing) PutVersion(ctx context.Context, request *connect.Request[knowle
 }
 
 // hurried is a scheduler that cuts every postponement short, so that a test need
-// not wait for it. It counts those that asked for half a minute for Knowledge.
+// not wait for it. It counts those for Knowledge.
 type hurried struct {
 	taskv1connect.TaskServiceClient
 	waits atomic.Int32
@@ -71,7 +71,7 @@ type hurried struct {
 
 func (h *hurried) Finish(ctx context.Context, request *connect.Request[taskv1.FinishRequest]) (*connect.Response[taskv1.FinishResponse], error) {
 	if p := request.Msg.GetPostpone(); p != nil {
-		if p.Delay.AsDuration() == 30*time.Second && strings.HasPrefix(p.WaitingFor, "Knowledge to answer") {
+		if p.WaitingFor == "Denden's server to answer" {
 			h.waits.Add(1)
 		}
 		p.Delay = durationpb.New(time.Millisecond)
@@ -155,7 +155,7 @@ func TestTheTextOfAnOutageIsNotRecorded(t *testing.T) {
 	}
 	eventually.Within(t, limit, "the task to wait", func() error {
 		attempts := s.task("remember").Attempts
-		if len(attempts) == 0 || attempts[0].Explanation != "Knowledge to answer (unavailable)" {
+		if len(attempts) == 0 || attempts[0].Explanation != "Denden's server to answer" {
 			return fmt.Errorf("attempts: %v", attempts)
 		}
 		return nil

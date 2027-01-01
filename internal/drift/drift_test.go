@@ -702,7 +702,7 @@ type forgetful struct {
 
 func (f forgetful) GetVersion(ctx context.Context, request *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
 	if request.Msg.Version != 0 {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("cannot recall"))
+		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot recall"))
 	}
 	return f.KnowledgeServiceClient.GetVersion(ctx, request)
 }
@@ -720,7 +720,7 @@ func TestRememberingNeedsTheOlderVersions(t *testing.T) {
 	}
 	s.stop()
 	startWorker(t, s.server, s.server.Tasks, drift.Implementations(s.github.GitHub, forgetful{s.server.Knowledge})...)
-	expectBrokenAttempt(t, s.server, drift.Remember.Name, about(3), "Knowledge to answer (unavailable)")
+	expectBrokenAttempt(t, s.server, drift.Remember.Name, about(3), "cannot recall")
 }
 
 func TestThePublicGitHubIsUsedOutsideTests(t *testing.T) {

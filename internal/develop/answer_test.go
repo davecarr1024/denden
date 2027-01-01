@@ -160,6 +160,32 @@ func postponed[In proto.Message](t *testing.T, w develop.Writer, c contract.Cont
 	return task.WaitingFor
 }
 
+// An outage of GitHub must not use up what was set aside for a model that was never asked.
+func TestAFetchThatFailsCostsNothing(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"AGENTS.md": "guide"})
+	for name, w := range map[string]develop.Writer{
+		"a model that answers": {Answerer: &answerer{}, LocalRepositories: t.TempDir()},
+		"an editor":            {Editor: &editor{}, LocalRepositories: t.TempDir()},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			o := worktest.Simulated(t, 5*time.Second)
+			o.Worker("writer", w.Implementations()...).Start()
+			h, err := work.Submit(t.Context(), work.Client{Tasks: o.Tasks, CapMicrodollars: 1_000_000}, "change", develop.WriteChange,
+				&changev1.WriteChangeRequest{Request: namedRequest(hub.Base)})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, attempt := range o.Ended(h.ID).Attempts {
+				if attempt.ReservedMicrodollars == 0 || attempt.Usage == nil || attempt.Usage.Microdollars != 0 {
+					t.Errorf("an attempt without a question is %v", attempt)
+				}
+			}
+		})
+	}
+}
+
 func TestIncompleteMaterialWaitsWithoutAsking(t *testing.T) {
 	t.Parallel()
 	files := map[string]string{"AGENTS.md": "guide", "docs/huge.md": strings.Repeat("a", 512<<10+1)}

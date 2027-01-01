@@ -108,15 +108,15 @@ six places where the core still uses an application.
 ### What A Program Could Check
 
 *A look by a session on 1 January 2027, at e3c61da:* the three rules that a model judges, by the
-[hierarchy of assurance](design.md#rules-on-trial). **Nothing of the last column is built or decided.**
+[hierarchy of assurance](design.md#rules-on-trial). **Of the last column only the first row is built.**
 
 | Rule | What stays with a model | What a program could take over |
 | --- | --- | --- |
-| `setbacks-wait` | Whether a limit fits what it waits for | *At runtime:* after an ordinary error a task tries again after 1 and then 2 seconds, and fails at the third. So any outage of some seconds ends it, unless its worker knows that kind of outage. Only the publisher has a policy for GitHub, of 24 hours. One policy in `internal/work`, for every call that finds its service away, would keep the rule for all workers |
+| `setbacks-wait` | Whether a limit fits what it waits for | *At runtime, built:* after an ordinary error a task tries again after 1 and then 2 seconds, and fails at the third. So an outage of some seconds ended it, unless its worker knew that kind of outage. Now [one policy](design.md#outages) has every worker wait. It does not know an outage of Codex yet |
 | `known-is-said` | Whether a sentence says more than its record | *Before landing:* a time that is missing reads as 1970, and a list that was cut short reads as whole. Several findings of the trial were one of these two. Reading both through helpers that return whether they are known, and a check that refuses the bare calls, would end them |
 | `atomic-workers` | Whether an operation is one job | *Before landing:* that a worker does not sleep or try again by itself, and uses no other worker's package |
 
-The first row would do most: it takes away a fault that reviews found again and again, in place of finding it.
+The first row came first, because it takes away a fault that reviews found again and again, in place of finding it.
 
 **Authority at the effect.** A contract lists the effects that it is permitted, and a child may not
 declare more than its parent. That each service that makes a change also checks this for the calling

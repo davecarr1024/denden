@@ -24,7 +24,14 @@ var errTooMuch = errors.New("the output is too large")
 
 // ErrUnreachable says that a fetch or a push could not reach the other
 // repository, so another try may succeed.
-var ErrUnreachable = errors.New("the other repository could not be reached")
+var ErrUnreachable error = unreachable{}
+
+type unreachable struct{}
+
+func (unreachable) Error() string { return "the other repository could not be reached" }
+
+// Away has a task wait for GitHub, where the other repository is.
+func (unreachable) Away() string { return "GitHub" }
 
 // What git 2.43 writes, with LC_ALL=C, when it goes to another repository. Each
 // pattern starts at the start of a line, so text that the server sends through,

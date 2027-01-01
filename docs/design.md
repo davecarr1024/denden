@@ -469,11 +469,36 @@ Code: `internal/task`, `internal/scheduler`, `internal/work`.
   of the task: the task waits and records when to try again. Such an attempt does
   not count towards the limit on attempts, so a task can wait like this for as
   long as it takes.
-- **Outages of Knowledge.** If a drift check cannot reach Knowledge to store its
-  evidence, or the answer comes too late, the task waits 30 seconds and asks
-  again. This too counts towards no limit. Any other error breaks the attempt.
+- **Outages.** [One policy](#outages) has every task wait for a service that is away.
 
 Code: `internal/task`, `internal/scheduler`, `internal/plans`.
+
+<a name="outages"></a>
+### Outages
+
+Whatever a worker needs can be away for a while: GitHub, Claude, or Denden's own server. That is
+no failure of the task, so the worker gives the task back until later. This is the same for all
+workers, in `internal/work/outage.go`:
+
+- **What counts.** A service of Denden answers `unavailable` or not in time, or an error says
+  itself who is away. So the core need not know whom its workers talk to. Any other error breaks
+  the attempt as before: the task tries again after 1 and then 2 seconds, and fails at the third.
+- **How long.** The task waits 30 seconds, and twice as long each time, up to 5 minutes. The
+  outages so far took from seconds to 19 minutes. After 24 hours of nothing else the errors
+  count again. So the work ends within seconds and says who did not answer, and for how long.
+  A broken attempt does not start the 24 hours again, and any other end of an attempt does.
+- **What it may cost.** Only an attempt that cost nothing waits like this. One that has paid, or
+  may have and did not say, breaks. So an outage repeats paid work at most twice, and each
+  repetition needs room under the cap for its full price first. A writer whose fetch fails
+  reports a cost of zero, because it asked no model, which frees what was set aside for it.
+- **What is recorded.** Who is away, and never the text of the error, which can name an address.
+
+Claude is away if its program reports a 5xx. Codex's program reports no such number, so an outage
+of Codex still breaks attempts. Three tasks that only keep records, `ReconcileDocuments`,
+`RecordHelp` and `KeepLessons`, have a wait of their own: 15 minutes after any error, without an
+end, because they cost nothing.
+
+Code: `internal/work`.
 
 <a name="authority-and-files"></a>
 ### Authority And Files
@@ -1501,17 +1526,14 @@ Code: `internal/publish`, `internal/github`.
 <a name="when-github-is-away"></a>
 ### When GitHub Is Away
 
-An outage of GitHub makes each of these tasks wait, and uses up no attempt. GitHub is away
+An outage of GitHub makes each of these tasks wait, [as any outage does](#outages). GitHub is away
 if a request gets no whole answer, or the answer is 408, 429, a 5xx, or a 403 that speaks
 of a rate limit. It is away for git if a fetch or a push cannot connect, loses the
 connection, or gets 408, 429 or a 5xx, and if a fetch runs into its time limit. Git says
 why only in words, so the end of its error output of these two commands is compared with
 fixed patterns, and goes into no error or log. After any other error that would break an
 attempt, the publisher asks where `main` is, and waits if that gets no answer.
-The waits for `GitHub to answer` double from the publisher's usual one up to 5 minutes.
-After 24 hours of them, or if the task cannot be read, the error breaks the attempt, so a
-lasting fault still ends the work. Any other postponement, such as a look at a check that
-still runs, starts that time again. If
+A look at a check that still runs starts the 24 hours again. If
 GitHub refuses to move `main` with a 403 or a 422, `LandChange` returns that as its
 reason. A 403 that speaks of a rate limit is no refusal, and the landing waits.
 
