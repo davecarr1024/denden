@@ -56,6 +56,11 @@ body:has(.world) { max-width: none; }
 .core .stem { fill: none; stroke: #a9b596; stroke-width: 1.5; }
 .core .end.unknown { stroke-dasharray: 3 2; }
 .core .aside { opacity: .3; }
+/* The end, or the center, that the panel shows. */
+.core circle.chosen { stroke: var(--ink); stroke-width: 4; }
+/* A request that has ended and found no room around the body has left the map. */
+.canvas .gone, .canvas .gone * { visibility: hidden; }
+.canvas .wires a.gone .hit { pointer-events: none; }
 /* Without the script the branches are a plain list of links. With it, each is a
    field over its end, whose words are only read aloud. */
 .mapped .branches { margin: 0; padding: 0; list-style: none; }

@@ -443,13 +443,14 @@ function keepPlaces(regions, key) {
   // A request that grows may reach past any side of the map, which can then be
   // moved that far, and no farther than what is drawn now. A map that is
   // scrolled stays long enough to stay so.
-  const all = [...radii].map(([root, {rx, ry}]) => ({...centres.get(root), rx, ry}));
+  const all = [...radii].filter(([root]) => !arranged.rest?.has(root))
+    .map(([root, {rx, ry}]) => ({...centres.get(root), rx, ry}));
   const left = Math.floor(Math.min(0, ...all.map(({x, rx}) => x - rx)));
   const wide = Math.ceil(Math.max(width, ...all.map(({x, rx}) => x + rx)));
   const top = Math.floor(Math.min(0, ...all.map(({y, ry}) => y - ry)));
   const seen = Math.max(scrolled, scene.viewport.scrollTop) + height;
   const tall = Math.ceil(Math.max(down, seen, ...all.map(({y, ry}) => y + ry)));
-  return {...arranged, key: key(level), left, wide, top, tall, centres, radii, core,
+  return {...arranged, key: key(level), left, wide, top, tall, floor: tall, centres, radii, core,
     clusters: new Map([...radii].map(([root, {spots}]) => [root, spots]))};
 }
 
@@ -474,7 +475,8 @@ function branchEnd({x, y, r}, branch) {
 }
 
 // Places what has ended in the room that is left of a room of this size, each
-// where it was if it can. What has no room there stands below all else.
+// where it was if it can. What has no room there stands below all else, and is
+// returned: it leaves the map unless it is selected.
 function placeEnded(ended, placed, centres, wanted, across, down, hold, core, step) {
   const standing = [standingCore(core), ...placed.map(made => [made, centres.get(made.root)])];
   const old = made => hold && wanted.has(made.root) && !wanted.get(made.root).aim;
@@ -492,6 +494,7 @@ function placeEnded(ended, placed, centres, wanted, across, down, hold, core, st
   for (const [root, {x, y}] of pack(rest, across, Infinity, new Map(), false, [], step)) {
     centres.set(root, {x, y: y + below});
   }
+  return new Set(rest.map(made => made.root));
 }
 
 // Where the requests are wanted that were chosen from a branch and have no place
@@ -646,17 +649,21 @@ function arrange(regions, width, height) {
     const fit = scaled(laid);
     // Around the body, what has ended is placed only now, when the size of all
     // else is settled.
+    let rest;
+    let floor = tall; // How far down all that surely stays on the map reaches.
     if (core && later.length) {
       const ended = later.map(region => {
         const one = make(region, last, across / 2 - gap, titles);
         return titles ? {...one, plain: make(region, last, across / 2 - gap)} : one;
       });
-      placeEnded(ended, clusters, centres, wantedIn(across, down), across, down, same && kept, core,
+      rest = placeEnded(ended, clusters, centres, wantedIn(across, down), across, down, same && kept, core,
         Math.min(32, 16 * grown));
       clusters = [...clusters, ...ended];
-      tall = Math.ceil(Math.max(tall, ...ended.map(one => centres.get(one.root).y + one.ry)));
+      floor = Math.ceil(Math.max(tall, ...ended.filter(one => !rest.has(one.root))
+        .map(one => centres.get(one.root).y + one.ry)));
+      tall = floor;
     }
-    arranged = {key: key(level), width, height, basis, across, down, grown, fit, titles, core, left: 0, wide: across, top: 0, tall,
+    arranged = {key: key(level), width, height, basis, across, down, grown, fit, titles, core, left: 0, wide: across, top: 0, tall, floor, rest,
       screen: screenSize(), level, centres, clusters: new Map(clusters.map(made => [made.root, made.spots])),
       radii: new Map(clusters.map(made => [made.root, made]))};
     return arranged;
@@ -1110,6 +1117,17 @@ function place() {
   if (unplaced) return;
   const plan = arrange(regions, width, height);
   whole.scale = plan.fit;
+  // What found no room around the body has left the map, unless the reader
+  // selected something of it.
+  const holds = ({root, own, things}) => asked && (scene.links.get(selected)?.to.root === root ||
+    [...own, ...things].some(one => one.task === selected));
+  plan.gone = new Set(regions.filter(one => plan.rest?.has(one.root) && !holds(one)).map(one => one.root));
+  if (plan.rest) {
+    plan.tall = Math.ceil(Math.max(plan.floor, ...regions
+      .filter(({root}) => plan.rest.has(root) && !plan.gone.has(root))
+      .map(({root}) => plan.centres.get(root).y + plan.radii.get(root).ry)));
+    surrounded.delete(plan);
+  }
   const size = sizes[plan.level];
   canvas.dataset.size = plan.level;
   canvas.style.setProperty("--shape", size.shape + "px");
@@ -1164,6 +1182,7 @@ function place() {
     const resting = region.dataset.runs === "no" && !ended && !region.dataset.stands && !region.querySelector("h2 .held");
     for (const drawn of [region, path]) drawn.classList.toggle("resting", resting);
     path.dataset.of = root;
+    for (const drawn of [region, path]) drawn.classList.toggle("gone", plan.gone.has(root));
     outlines.append(path);
     // One ended task may say the name already, where it is named.
     const called = fullName(region.querySelector("h2 a"));
@@ -1172,6 +1191,7 @@ function place() {
     region.classList.add("placed");
   }
   join(before);
+  for (const line of canvas.querySelectorAll(".wires a")) line.classList.toggle("gone", plan.gone.has(line.dataset.of));
   drawCore(plan);
   canvas.querySelectorAll(".region[data-age]").forEach(fade);
   placeProject(plan);
@@ -1188,9 +1208,8 @@ function drawCore(plan) {
   if (!plan.core) return;
   const {x, y, r} = plan.core;
   const out = endsAt * r;
-  // How far apart two ends next to each other are.
-  const apart = body.length > 1 ? 2 * out * Math.sin(Math.PI / body.length) : out;
-  const dot = Math.min(.16 * r, .35 * apart);
+  const apart = endsApart(r);
+  const dot = endRadius(r);
   // A field to tap is as large on the screen as its neighbours leave room for.
   const field = Math.min(44 / plan.fit, apart, out) + "px";
   const put = (link, left, top) => Object.assign(link.style,
@@ -1202,30 +1221,52 @@ function drawCore(plan) {
     number.textContent = link.dataset.number;
     const state = link.dataset.unknown ? " unknown" : link.dataset.under ? " under" : "";
     const end = svg("circle", {class: "end" + state, cx: endX, cy: endY, r: dot});
+    end.dataset.plan = "plan:" + (i + 1);
     drawing.append(svg("path", {class: "branch", d: `M${x} ${y}L${endX} ${endY}`}), end, number);
     put(link, endX, endY);
   });
-  drawing.append(svg("circle", {class: "goal", cx: x, cy: y, r: .26 * r}));
+  const goal = svg("circle", {class: "goal", cx: x, cy: y, r: .26 * r});
+  goal.dataset.plan = "plan:0";
+  drawing.append(goal);
   for (const {root, branch} of regions) {
-    if (!branch) continue;
+    if (!branch || plan.gone.has(root)) continue;
     const path = svg("path", {class: "stem"});
     path.dataset.of = root;
-    drawing.append(path);
+    drawing.prepend(path); // Below all ends, branches and the center.
     stem(root, branch);
+  }
+  markPlan();
+}
+
+// How far apart two ends next to each other are, on a body of this reach, and
+// how large each is drawn.
+function endsApart(r) {
+  const out = endsAt * r;
+  const ends = scene.body.length;
+  return ends > 1 ? 2 * out * Math.sin(Math.PI / ends) : out;
+}
+const endRadius = r => Math.min(.16 * r, .35 * endsApart(r));
+
+// Marks the end, or the center, that the panel shows.
+function markPlan() {
+  for (const circle of scene.canvas.querySelectorAll(".core [data-plan]")) {
+    circle.classList.toggle("chosen", circle.dataset.plan === selected);
   }
 }
 
-// A stem runs in a slight curve from the end of its branch to the outline of the
-// request.
+// A stem runs in a slight curve from the edge of the end of its branch to the
+// outline of the request.
 function stem(root, branch) {
   const path = scene.canvas.querySelector(`.core .stem[data-of="${CSS.escape(root)}"]`);
   if (!path) return;
-  const from = branchEnd(arranged.core, branch);
+  const end = branchEnd(arranged.core, branch);
   const centre = arranged.centres.get(root);
   const {rx, ry, round} = cell(root);
-  const [dx, dy] = [from.x - centre.x, from.y - centre.y];
+  const [dx, dy] = [end.x - centre.x, end.y - centre.y];
   const edge = Math.min(1, round ? 1 / Math.hypot(dx / rx, dy / ry) : Math.min(rx / Math.abs(dx), ry / Math.abs(dy)));
   const to = {x: centre.x + dx * edge, y: centre.y + dy * edge};
+  const out = endRadius(arranged.core.r) / (Math.hypot(to.x - end.x, to.y - end.y) || 1);
+  const from = {x: end.x + (to.x - end.x) * out, y: end.y + (to.y - end.y) * out};
   const bend = {x: (from.x + to.x) / 2 - (to.y - from.y) * .15, y: (from.y + to.y) / 2 + (to.x - from.x) * .15};
   path.setAttribute("d", `M${from.x} ${from.y}Q${bend.x} ${bend.y} ${to.x} ${to.y}`);
 }
@@ -1240,7 +1281,7 @@ function placeProject(plan) {
     return;
   }
   const middle = {x: plan.width / 2 / plan.fit, y: plan.height / 2 / plan.fit};
-  const cells = [...plan.radii].map(([root, {rx, ry, round}]) => {
+  const cells = [...plan.radii].filter(([root]) => !plan.gone.has(root)).map(([root, {rx, ry, round}]) => {
     const {x, y} = plan.centres.get(root);
     return {x: x - middle.x, y: y - middle.y, rx, ry, round};
   });
@@ -2156,6 +2197,9 @@ function draw(live) {
   // The links to the ends of the branches, in the order of the rows.
   const body = [...canvas.querySelectorAll(".branches a[data-number]")];
   scene = {canvas, viewport, regions, links, body};
+  // What the panel can show of the plan: the center, and then each end.
+  const goal = canvas.querySelector(".branches .goal");
+  const panels = new Map(goal ? [goal, ...body].map((link, i) => ["plan:" + i, link]) : []);
   const pinned = new URL(location).searchParams.get("id") ??
     canvas.querySelector("[data-selected]")?.dataset.task;
 
@@ -2164,6 +2208,13 @@ function draw(live) {
   function remember(id) {
     const edge = links.get(id);
     const url = new URL(location);
+    // The plan belongs to no task.
+    if (panels.has(id)) {
+      url.searchParams.delete("id");
+      url.hash = fragment(id);
+      history.replaceState(history.state, "", url);
+      return;
+    }
     const near = [edge?.to, edge?.from, points.get(id), points.get(things.get(id)?.beside)]
       .find(point => point && !point.item) ??
       [...points.values()].find(point => point.given.has(id) || point.stored.has(id));
@@ -2171,9 +2222,9 @@ function draw(live) {
     url.hash = near.task === id ? "" : fragment(id);
     history.replaceState(history.state, "", url); // The entry may be that of an open panel.
   }
-  const anchor = id => points.get(id)?.node.querySelector("a") ?? things.get(id)?.node.querySelector("a") ??
-    links.get(id).element;
-  const drawn = id => points.has(id) || links.has(id) || things.has(id);
+  const anchor = id => panels.get(id) ?? points.get(id)?.node.querySelector("a") ??
+    things.get(id)?.node.querySelector("a") ?? links.get(id).element;
+  const drawn = id => panels.has(id) || points.has(id) || links.has(id) || things.has(id);
   function choose(id) {
     if (!drawn(id)) return;
     selected = id;
@@ -2185,7 +2236,9 @@ function draw(live) {
       document.querySelector("header :popover-open")?.hidePopover();
     }
     inspector().classList.remove("closed");
-    remember(id);
+    // What had left the map is back while it is selected.
+    if (arranged?.rest?.size) place();
+    if (!panels.has(id)) remember(id);
     render();
     if (first) {
       openedFor = id;
@@ -2193,6 +2246,9 @@ function draw(live) {
     }
     reveal(anchor(id));
     document.dispatchEvent(new Event("panel"));
+    // The plan is named only in the entry of the open panel, so that the one
+    // below it does not open it again once it was closed.
+    if (panels.has(id)) remember(id);
   }
   dismiss = () => {
     const within = inspector().contains(document.activeElement);
@@ -2305,7 +2361,12 @@ function draw(live) {
     const button = inspect.contains(document.activeElement) && document.activeElement.matches(".steer button")
       ? document.activeElement.value : undefined;
     inspect.written = into.innerHTML;
+    // What the reader opened in the panel stays open.
+    const unfolded = new Set([...inspect.querySelectorAll("details[open] > summary")].map(s => s.textContent));
     inspect.replaceChildren(...into.childNodes);
+    for (const summary of inspect.querySelectorAll("summary")) {
+      if (unfolded.has(summary.textContent)) summary.parentElement.open = true;
+    }
     if (had) {
       // Something new may stand before the link that had the keyboard, so it is
       // found by what it is, not by where it was. Its words may change.
@@ -2330,7 +2391,20 @@ function draw(live) {
       // Chosen by the reader, not by the map: seen also where its request stepped back.
       point.node.classList.toggle("picked", current && asked);
       point.node.classList.toggle("held", held.has(point.task));
-      if (current) into.append(point.node.querySelector("template").content.cloneNode(true));
+      if (current) {
+        into.append(point.node.querySelector("template").content.cloneNode(true));
+        const line = point.item ? undefined : placeInPlan(point.region);
+        if (line) into.prepend(line); // Seen without scrolling the panel.
+      }
+    }
+    markPlan();
+    for (const [id, link] of panels) {
+      if (id === selected) {
+        link.setAttribute("aria-current", "true");
+        into.append(link.parentElement.querySelector("template").content.cloneNode(true));
+      } else {
+        link.removeAttribute("aria-current");
+      }
     }
     // Selecting something else drops what was asked for and said.
     if (confirming !== selected) confirming = undefined;
@@ -2367,7 +2441,8 @@ function draw(live) {
       into.textContent = "Open a task for its attempts and history, or knowledge for its contents.";
       return;
     }
-    if (things.has(selected)) return; // All that it says is written above.
+    // All that these say is written above.
+    if (things.has(selected) || panels.has(selected)) return;
     const edge = links.get(selected);
     if (edge) {
       // A reused view has a page of its own.
@@ -2415,6 +2490,32 @@ function draw(live) {
     if (same.length) into.append(element("h4", "Also on this map"));
     for (const other of same) into.append(pointer(other.task, other.words + " in " + other.root));
   }
+
+  // The row of the plan that a request was chosen for, which leads to that row.
+  // Where that is not known, nothing is said of it.
+  function placeInPlan(region) {
+    const id = "plan:" + (region.dataset.branch ?? "");
+    const link = panels.get(id);
+    if (link) {
+      const row = link.parentElement.querySelector("template").content.querySelector("h3").textContent;
+      return paragraph("Row of the plan: ", pointer(id, row));
+    }
+    return region.dataset.unplaced ? paragraph("No recorded place in the plan") : undefined;
+  }
+
+  // A tap, a click or Enter on the center or an end opens it here. From farther
+  // out a tap on the body opens the center, and the map stays there.
+  for (const [id, link] of panels) {
+    link.onclick = event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      choose(farther() && event.detail ? "plan:0" : id);
+    };
+  }
+  if (panels.size) scene.openGoal = () => choose("plan:0");
+  scene.rename = () => {
+    if (panels.has(selected)) remember(selected);
+  };
 
   const wires = canvas.querySelector(".wires");
   const news = []; // The lines that changed since the last reading.
@@ -2503,7 +2604,7 @@ function draw(live) {
   }
 
   const hash = unfragment(location.hash);
-  const named = links.has(hash) || things.has(hash) || !!points.get(hash)?.item;
+  const named = panels.has(hash) || links.has(hash) || things.has(hash) || !!points.get(hash)?.item;
   // Nothing takes the place of a selection that left the map, or of a task that
   // the address names and the map does not show.
   expired ||= selected !== undefined && !drawn(selected);
@@ -2519,7 +2620,15 @@ function draw(live) {
   render();
   refocus(viewport);
   // What is selected may be far down the map. Later, the reader decides where to look.
-  if (!opened && selected !== undefined) show(anchor(selected));
+  // The plan that the address names opens again. That waits for the other
+  // scripts, of which one gives an open panel its entry of the history.
+  if (!opened && panels.has(selected)) {
+    const id = selected;
+    addEventListener("DOMContentLoaded", () => {
+      if (!history.state?.panel) history.replaceState(history.state, "", location.pathname + location.search);
+      choose(id);
+    }, {once: true});
+  } else if (!opened && selected !== undefined) show(anchor(selected));
   opened = true;
   // A question that arrives moves the link back down, which may then lie on the
   // name of the request that was gone to. It is then gone to anew.
@@ -2572,6 +2681,9 @@ document.addEventListener("submit", async event => {
 });
 
 draw(false);
+// A panel that was opened while the entry of the last one was being left gets
+// its own entry only now, from bar.js, and is named there.
+addEventListener("popstate", () => setTimeout(() => history.state?.panel && scene?.rename?.()));
 document.addEventListener("pagereplace", () => {
   waited = !!document.querySelector(".world #waits");
   focused = document.activeElement?.closest(".map-layout, .nothing") ? document.activeElement : null;
@@ -2636,14 +2748,20 @@ document.addEventListener("click", event => {
     return;
   }
   if (event.target.closest("a")) return;
-  // With a panel open, a click on empty space only closes it.
-  if (shut()) return;
   settle();
   const box = scene.canvas.getBoundingClientRect();
   const drawnAt = view.scale * away;
   const point = new DOMPoint((event.clientX - box.left) / drawnAt, (event.clientY - box.top) / drawnAt);
+  // From farther out, a tap on the body of the project opens its center.
+  const core = farther() && scene.openGoal && arranged.core;
+  if (core && Math.hypot(point.x - core.x, point.y - core.y) <= core.r) {
+    scene.openGoal();
+    return;
+  }
+  // With a panel open, a click on empty space only closes it.
+  if (shut()) return;
   // A request is where its outline is drawn. One that stepped back gives way.
-  const drawn = [...scene.canvas.querySelectorAll(".outlines path")]
+  const drawn = [...scene.canvas.querySelectorAll(".outlines path:not(.gone)")]
     .sort((a, b) => a.classList.contains("aside") - b.classList.contains("aside"))
     .find(path => path.isPointInFill(point));
   if (drawn) visit(drawn.dataset.of);
