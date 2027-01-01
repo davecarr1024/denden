@@ -5,9 +5,11 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	upkeepv1 "github.com/davecarr1024/denden/gen/denden/upkeep/v1"
+	"github.com/davecarr1024/denden/internal/task"
 	"github.com/davecarr1024/denden/internal/upkeep"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -24,6 +26,10 @@ const (
 	reviewMost = 100
 	// reviewBack is how many first parents from main the first one begins.
 	reviewBack = 40
+	// piecesStart is what the names of the checks of the pieces of the plan begin with.
+	piecesStart = "pieces-"
+	// piecesCap is what one may count, in dollars.
+	piecesCap = 6
 )
 
 // reviewAlignment has what landed judged by the questions of alignment, if the project
@@ -36,7 +42,7 @@ func (d Desk) reviewAlignment(ctx context.Context) error {
 	if d.Daily == 0 || !commit.MatchString(d.Commit) {
 		return nil
 	}
-	last, now, err := d.lastReview(ctx)
+	last, now, err := d.latest(ctx, reviewStart, upkeep.ReviewAlignment.Name, &upkeepv1.ReviewAlignmentRequest{})
 	if err != nil || last != nil && now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour {
 		return err
 	}
@@ -68,18 +74,51 @@ func (d Desk) reviewAlignment(ctx context.Context) error {
 	return err
 }
 
-// lastReview returns the latest review of this repository, or nil if there was none, and
-// the time by the clock that says when it was asked for.
-func (d Desk) lastReview(ctx context.Context) (last *taskv1.Task, now time.Time, err error) {
-	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent, IdPrefix: reviewStart}))
+// checkPieces has each piece of the plan judged from what shows it at main, if the project
+// lets Denden start work of its own accord and the last check is a day old. One that
+// succeeded or still goes on for the same main is not repeated. It waits for no other work,
+// and nothing does anything with the answer yet.
+//
+// A check is named after its hour, so of two desks only one starts it.
+func (d Desk) checkPieces(ctx context.Context) error {
+	if d.Daily == 0 || !commit.MatchString(d.Commit) {
+		return nil
+	}
+	asked := &upkeepv1.CheckPiecesRequest{}
+	last, now, err := d.latest(ctx, piecesStart, upkeep.CheckPieces.Name, asked)
+	if err != nil || last != nil && now.Sub(last.SubmittedAt.AsTime()) < 24*time.Hour {
+		return err
+	}
+	head, _, err := d.Hub.Branch(ctx, mainBranch)
+	if err != nil {
+		return err
+	}
+	// One that waits, such as for a plan, would else gather copies of itself.
+	answers := last != nil && (last.State == taskv1.State_STATE_SUCCEEDED || !task.Final(last.State))
+	if answers && last.Input.UnmarshalTo(asked) == nil && asked.Commit == head {
+		return nil
+	}
+	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: piecesCap * 1e6, Origin: byDenden},
+		piecesStart+now.UTC().Format("2006010215"), upkeep.CheckPieces,
+		&upkeepv1.CheckPiecesRequest{Repository: d.Hub.Repository, Commit: head})
+	return err
+}
+
+// latest returns the latest task of this contract for this repository whose name begins so,
+// or nil if there was none, and the time by the clock that says when it was asked for. Each
+// input is read into asked.
+func (d Desk) latest(ctx context.Context, start, contract string, asked interface {
+	proto.Message
+	GetRepository() string
+}) (last *taskv1.Task, now time.Time, err error) {
+	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent, IdPrefix: start}))
 	if err != nil {
 		return nil, time.Time{}, err
 	}
 	for _, t := range listed.Msg.Tasks {
-		asked := &upkeepv1.ReviewAlignmentRequest{}
 		// The names are in the order of their hours.
-		if t.Contract == upkeep.ReviewAlignment.Name && t.Input.UnmarshalTo(asked) == nil &&
-			asked.Repository == d.Hub.Repository && t.Id > last.GetId() {
+		if t.Contract == contract && t.Input.UnmarshalTo(asked) == nil &&
+			asked.GetRepository() == d.Hub.Repository && t.Id > last.GetId() {
 			last = t
 		}
 	}
