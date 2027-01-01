@@ -538,63 +538,8 @@ three stages:
    still needs a session is written down here with the reason, and that list of missing
    features decides what is built next. Each retrospective goes through the list. What a
    session uses is not measured, so it is written as unknown.
-   The requests to Denden are on Den's page of changes and in their pull requests, and
-   their tasks record the cost. The table below holds those up to #74. From then on, one is
-   added only if it failed or somebody had to step in, with the reason.
    Requests are made [on GitHub](design.md#asking-on-github), so nobody has to be at
    Den's terminal to start one or to see how it ended.
-
-   | Asked for | Task | Pull request | Rounds | Steps by hand after the request |
-   | --- | --- | --- | --- | --- |
-   | `denden version` | not noted | #35 | 1 | Review and landing |
-   | Plan use is not shown as money | `ask-8149176004` | #41 | 1 | Review and landing |
-   | Fixes that Codex's review of #38 asked for | `ask-8149238366` | #42 | 1 | Review and landing, merged with #40 |
-   | Reviewers see every file that a commit touched | `ask-8149426731` | none | | Asked again: the patch touched a guarded file that the request did not name |
-   | The same, with that file named | `ask-8149621957` | #45 | 1 | Review and landing, merged with others |
-   | Two gaps in publishing | `ask-8149427071` | none | | Asked again, for the same reason |
-   | The same, with that file named | `ask-8149622247` | #46 | 1 | Review and landing, merged with others |
-   | The writer knows the guarded folders | `ask-8149621655` | #47 | 2, for formatting | Review and landing, merged with others |
-   | Stricter reading of plans and of Codex's events | `ask-8149678341` | #49 | 2, for formatting | Review and landing, merged with others |
-   | Five faults of the live map | `ask-8149703614` | #50 | 2, for a wrong test | Review and landing, merged with others |
-   | Go files are formatted before a patch is taken | `ask-8150395308` | #54 | 1 | Review and landing, merged with others |
-   | Wrong flags are refused early | `ask-8150395627` | #57 | 2 | None: `main` moved under it, and a merge had a conflict. Asked again |
-   | Two small faults that reviews of older changes found | `ask-8150411872` | #56 | 1 | Review and landing, merged with others |
-   | The same wrong flags, on the current `main` | `ask-8151752191` | #61 | 2, for a failed check | Landing. The first that both providers reviewed before it opened |
-   | A model's error is not lost if its usage cannot be reported | `ask-8152267676` | #63 | 1 | Landing |
-   | A failed repair round is counted | `ask-8152857463` | #66 | 2, for a finding that the writer disputed | Landing, merged with others |
-   | A page that lists Denden's changes, the trial for landing | `ask-8153364175` | #68 | 1 | Landing |
-   | That page shows failed repairs and skipped reviews | `ask-8156397816` | #70 | 1 | None. The first that landed by itself |
-   | How long each attempt took | `ask-8158416410` | #73 | 1 | None |
-   | A skipped review is called that | `ask-8158416081` | #74 | 1 | None. It ran together with #73, and was brought up to it, checked, and reviewed again |
-   | The writer looks for clashing names and missing imports | `ask-8163445760` | none | | Asked again, which became #96: GitHub showed a pushed branch late, and the request failed for good |
-   | Publishing waits until GitHub shows the branch | `ask-8163560965` | none | | Asked again: the request named a file of the test harness, which nothing opens |
-   | The same, without that file | `ask-8164403491` | #95 | 2 | Landing, because publishing is closed, merged with #92 |
-   | A finished step of a proposal costs no more calls to GitHub | `ask-8164887634` | #100 | 2 | Landing, because the desk that takes requests is closed |
-   | A check waits for a branch that is missing | `ask-8164887928` | #101, closed | 3 | Dropped: the request measured the wait from when the task was made, and a check is made long before its head. #95 had mended the cause, so another try was not worth it |
-   | A request that permits a file which nothing opens is refused before it costs anything | `ask-8165893202` | #104 | 2 | Landing, because the writer's own code is closed |
-   | The page of changes keeps what it read | `ask-8166629969` | none | | Asked again: a test that the request did not name stood against it, and the writer said so |
-   | The same, with those tests named | `ask-8166665819` | #109, closed | 3 | Dropped: 575 lines for a small problem. A simpler wish became #111 |
-   | A fixer can say that a request cannot be done | `ask-8166480581` | #110, closed | 3 | Dropped: too much for a case that has not happened |
-   | The world shows only running work, step 1 of my first request | `ask-8204266394-step-1` | none | | Asked again: Codex needed six files that the request did not name, and Claude found a test in the way that was not named |
-   | The same, with those tests named | `ask-8204427080` | none | 2 | Cancelled and asked again: tests still demanded that shapes keep their places, which my request had ended. The step should have said so. It wants row 1: the wording of a step is checked against the tests that it breaks |
-   | The tab's title stays the same, my fifth request | `ask-8205468300` | none | 2 | Landing: the reviews needed more than was left of a cap of 6 dollars, so it would have waited for good. Denden should say at the start that a cap cannot pay for its own reviews |
-   | What a repeated send from the box says | `ask-8205561661` | none | 2 | The same |
-   | Three faults of the world | `ask-8206613019` | none | 3 | Joining: main had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
-   | The next step of a plan, *Compare weekly finishes* | `ask-8205468782-step-3` | none | - | Cancelled. Landing the step before it started this one, just as Den tried a release that needs it to be without open work, so Den refused the release. Denden should hold new work by itself while such a release waits |
-   | A request without meaning, sent from the box to test it | about a minute | - | - | None. Denden guessed a meaning and made a proposal, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
-   | The box for a request at the top of every page, my third request | `ask-8208629463` | #189 | 3 | Landing. A first try without a file that Codex was missing was cancelled, so that [the look-up](design.md#choosing-an-implementation) could be released first. Then Codex asked for its files and got them, but handed back because its answer would have been too long |
-   | The pace week by week, asked again after step 3 was cancelled | `ask-8208629689` | #188 | 2 | None |
-   | A request fades as a whole in the world | `ask-8209903905` | none | | Asked again: two tests in the way were not named. The writer found them, and said what to ask for |
-   | The same, with those tests named | `ask-8210577463` | #192 | 3 | Landing, because of its size and the script of the page |
-   | Repairs of the box, asked for from the reviews of #189 | `ask-8210577760` | #193 | 3 | Landing, because the words of a request are guarded |
-   | The world arranges itself without a zoom | `ask-8211690794` | #195 | 3 | Landing, because of its size and two tests that went with the zoom |
-   | Decisions stand first in the world | `ask-8212808882` | #197 | 2 | Landing, because of the pages and styles |
-   | One item less on the page of decisions, which I [signed](#the-first-signed-change) | `ask-8218713509` | #203 | 1 | Wording the request, choosing its hour, reading the patch before I was told, and holding other landings back. It landed by itself |
-   | Zoom and tap in the world | `ask-8226840181` | none | | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
-   | Who helped with each change | `ask-8225438098` | #237 | | Asked again as `ask-8226933711`: a session found that the new contract lacked an effect, a request that pins its work, and a ref to what it stored |
-   | More of what reviews find is repaired | `ask-8228815386` | none | 1 | Asked again in two parts, the first as `ask-8228985514`, and that once more as `ask-8230689026`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
-   | The same | `ask-8231601079` | none | 1 | To be asked again: a session sent it before the end of an unpaid round was on `main`, and the writer changed nothing and said so |
-   | The world follows a mouse | `ask-8228985171` | none | 3 | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check, and the fixer had nothing to repair. #251 lets such a head be brought up in every round |
 
    A request stays inside what Denden may write: `cmd/`, `internal/`, `docs/`, and the
    contract files that it names, with the code generated from them. The README comes next,
@@ -603,6 +548,47 @@ three stages:
 3. **Denden by default.** As we work toward [the goal](#the-goal), all work
    starts as a request to Denden. A session is an exception, for repairing Denden
    when it cannot repair itself.
+
+#### Requests To Denden
+
+The requests are on Den's page of changes and in their pull requests, and their tasks record
+the cost. Those up to #74 were all listed here. From then on, one is added only if it failed or
+somebody had to step in, with the reason.
+
+- Done: #35, #41, #42, #45, #46, #47, #49, #50, #54, #56, #61, #63, #66, #68, #70, #73, and #74.
+  A session reviewed and landed those up to #56, and landed #61 to #68. Both providers reviewed
+  #61 before it opened, and #70 was the first that landed by itself.
+- Asked again before it was done: #45 and #46, because the patch touched a guarded file that the
+  request did not name; #57, which became #61, because `main` moved under it and a merge had a
+  conflict; #96, because GitHub showed a pushed branch late and the request failed for good; and
+  #95, because the request named a file of the test harness, which nothing opens.
+- Done with a session's landing: #95, because publishing is closed; #100, because the desk that
+  takes requests is closed; #193, repairs of the box from the reviews of #189, because the words
+  of a request are guarded; #195, because of its size and two tests that went with the zoom; and
+  #197, because of the pages and styles. #188 was done with no step by hand.
+- #203, which I [signed](#the-first-signed-change), landed by itself, but a session worded the
+  request, chose its hour, read the patch before I was told, and held other landings back.
+- #237 was asked again as `ask-8226933711`, because a session found that the new contract lacked
+  an effect, a request that pins its work, and a ref to what it stored.
+- #101 was dropped: the request measured the wait for a missing branch from when the task was
+  made, and a check is made long before its head. #95 had mended the cause.
+
+| Asked for | Outcome, and what a session did |
+| --- | --- |
+| A request that permits a file which nothing opens is refused before it costs anything | #104. Landing, because the writer's own code is closed |
+| The page of changes keeps what it read (`ask-8166629969`, then `ask-8166665819`) | Asked again: a test that the request did not name stood against it. Then #109, dropped: 575 lines for a small problem. A simpler wish became #111 |
+| A fixer can say that a request cannot be done | #110, dropped: too much for a case that has not happened |
+| Step 1 of my first request: the world shows only running work (`ask-8204266394-step-1`, then `ask-8204427080`) | Asked again: Codex needed six files, and Claude found a test in the way, that were not named. Then cancelled and asked again: tests still demanded that shapes keep their places, which my request had ended. It wants row 1: the wording of a step is checked against the tests that it breaks |
+| My fifth request, the tab's title (`ask-8205468300`), and what a repeated send from the box says (`ask-8205561661`) | Landing: the reviews needed more than was left of a cap of 6 dollars, so they would have waited for good. Denden should say at the start that a cap cannot pay for its own reviews |
+| Three faults of the world (`ask-8206613019`) | Joining: `main` had changed one line beside it, and each update was refused while the repairs went on. An overlap needs a repair of its own, before the next round |
+| *Compare weekly finishes*, the next step of a plan (`ask-8205468782-step-3`) | Cancelled: it started just as Den tried a release that needs it to be without open work, so Den refused it. Denden should hold new work by itself while such a release waits |
+| A request without meaning, sent from the box to test it | Denden made a proposal of a guess, which I rejected. It should have [said that it did not know](#saying-that-it-does-not-know). Nobody outside Den could see it, so a session asked for a list of open requests in `/denden status` |
+| My third request, the box at the top of every page | #189. Landing. A first try without a file that Codex was missing was cancelled, so that [the look-up](design.md#choosing-an-implementation) could be released first |
+| A request fades as a whole in the world (`ask-8209903905`, then `ask-8210577463`) | Asked again: two tests were not named. Then #192. Landing, because of its size and the script of the page |
+| Zoom and tap in the world (`ask-8226840181`) | Asked again as `ask-8227134742`: the writer wanted a new file in `internal/testkit`, which is closed to it. The request now says how to test without |
+| More of what reviews find is repaired (`ask-8228815386`) | Asked again in two parts, the first as `ask-8228985514`, then `ask-8230689026`: the writer changed nothing and showed that a round which the cap cannot pay for would wait for good |
+| The same (`ask-8231601079`) | To be asked again: a session sent it before the end of an unpaid round was on `main`, and the writer changed nothing and said so |
+| The world follows a mouse (`ask-8228985171`) | Asked again as `ask-8229590648`: a repaired head failed only because `main` had moved during its check. #251 lets such a head be brought up in every round |
 
 ### Who Decides What Is Built
 
