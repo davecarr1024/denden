@@ -81,7 +81,66 @@ func TestAWriterWaitsWhereWhatItAsksForCannotBeShown(t *testing.T) {
 			if !strings.Contains(reason, "I need the page.") || len(a.questions) != 1 {
 				t.Errorf("after %d questions it waits for %q", len(a.questions), reason)
 			}
+			var names []string
+			if err := json.Unmarshal([]byte(need), &names); err != nil {
+				t.Fatal(err)
+			}
+			told := "the files it asked for could not be shown"
+			if len(names) == 0 {
+				if strings.Contains(reason, told) {
+					t.Errorf("it names files where none were asked for: %q", reason)
+				}
+			} else if !strings.Contains(reason, told+": "+strings.Join(names, ", ")) {
+				t.Errorf("it waits for %q", reason)
+			}
 		})
+	}
+}
+
+func TestAWaitDoesNotNameWhatHoldsTheLogin(t *testing.T) {
+	t.Parallel()
+	hub := githubtest.New(t, map[string]string{"docs/old.md": "old\n"})
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	w := develop.Writer{Answerer: &asker{need: `["docs/my-login.md"]`}, LocalRepositories: hub.Repositories, Login: "my-login"}
+
+	reason := waiting(t, w, req, 25)
+	if !strings.Contains(reason, "could not be shown") || strings.Contains(reason, "my-login") {
+		t.Errorf("it waits for %q", reason)
+	}
+}
+
+func TestAWriterIsShownThoseOfTheFilesThatCanBe(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"docs/old.md": "old\n", "docs/page.js": "old script\n", "README.md": "guide\n",
+		"docs/huge.md": strings.Repeat("a", 511<<10), "gen/made.go": "package gen\n",
+	}
+	need := []string{"docs/none.md", "README.md", "gen/made.go", "docs/old.md", "docs/huge.md", "docs/page.js", "docs/page.js"}
+	// With the page these are one more than may be asked for.
+	for i := range 8 {
+		name := "docs/more" + strconv.Itoa(i) + ".md"
+		files[name], need = "x\n", append(need, name)
+	}
+	hub := githubtest.New(t, files)
+	req := namedRequest(hub.Base)
+	req.Repository.Name = githubtest.Name
+	list, err := json.Marshal(need)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := &asker{need: string(list)}
+
+	_, patch, err := run(t, develop.Writer{Answerer: a, LocalRepositories: hub.Repositories}, develop.WriteChange,
+		&changev1.WriteChangeRequest{Request: req})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(patch.Diff, "+new script\n") || len(a.questions) != 2 {
+		t.Fatalf("after %d questions, patch = %s", len(a.questions), patch.Diff)
+	}
+	if !strings.Contains(a.questions[1], `"docs/more6.md":"x\n"`) || strings.Contains(a.questions[1], `"docs/more7.md":"x\n"`) {
+		t.Errorf("the second question does not show the first 8 that can be: %s", a.questions[1])
 	}
 }
 

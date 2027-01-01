@@ -319,7 +319,9 @@ that each declares, so that a new name does not clash with one. It may be
 incomplete, so a name missing from it may still be taken. To change a file of the commit, it must be in "files":
 return its path, and either its complete new "contents", or "replace": pieces,
 each with "old", copied from the file so exactly that it is in it just once, and
-"new", which takes its place. They are applied in order. Set the other of the two
+"new", which takes its place. Each "old" should be a few whole lines, enough to
+be found exactly once, and must not be a single common line such as a closing
+brace. They are applied in order. Set the other of the two
 to null. Replace pieces of a long file, so that the answer stays small. To add a
 file, return a path that the commit does not have, with its contents and a null
 "replace". Give each path once and leave out unchanged files. You cannot delete
@@ -567,8 +569,12 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 	if err != nil {
 		return said{}, nil, err
 	}
-	if may, _ := facts["may_need"].(bool); may && edits == nil && fits(ctx, files, head, tree, need, shown, len(input)) {
-		return said{}, nil, &missing{error: errors.New("the writer asks for more files"), paths: need}
+	var notShown string
+	if may, _ := facts["may_need"].(bool); may && edits == nil && len(need) > 0 {
+		if can := showable(ctx, files, head, tree, need, shown, len(input)); len(can) > 0 {
+			return said{}, nil, &missing{error: errors.New("the writer asks for more files"), paths: can}
+		}
+		notShown = strings.Map(printable, strings.Join(need, ", "))
 	}
 	if _, repair := facts["diff"]; edits == nil || !repair && len(edits) == 0 {
 		// The answer cost something. Keep its usage, and let the editor
@@ -577,8 +583,14 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 		why := strings.Join(strings.Fields(strings.Map(printable, answer.Explanation)), " ")
 		// Judged before it is cut, because a part of the login is one too many.
 		if w.Login == "" || !strings.Contains(why, w.Login) {
-			told := []rune(why)
-			unavailable.WaitingFor += ", because of the writer that answers: " + string(told[:min(len(told), 600)])
+			unavailable.WaitingFor += ", because of the writer that answers: " + cut(why)
+		}
+		if notShown != "" {
+			unavailable.WaitingFor += "; the files it asked for could not be shown"
+			// The names are the model's words too.
+			if w.mayAsk(notShown) {
+				unavailable.WaitingFor += ": " + cut(notShown)
+			}
 		}
 		return said{}, nil, unavailable
 	}
@@ -600,29 +612,39 @@ func (w Writer) ask(ctx context.Context, t *work.Task, files *workspace.Workspac
 // lookLimit is the most files that a writer may ask to see.
 const lookLimit = 8
 
-// fits reports whether a writer may be shown the files that it asks for: a few
-// files of the commit that it does not have yet, which a second question of
-// about the same size still has room for. A guide is not one: asking for it would
-// make it a file that may be changed.
-func fits(ctx context.Context, files *workspace.Workspace, head string, tree, need []string, shown map[string]string, asked int) bool {
-	if len(need) == 0 || len(need) > lookLimit || len(shown)+len(need) > fileLimit {
-		return false
-	}
+// showable returns which of the files that a writer asks for it may be shown, in
+// the order named: a few files of the commit that it does not have yet, which a
+// second question of about the same size still has room for. A guide is not one:
+// asking for it would make it a file that may be changed.
+func showable(ctx context.Context, files *workspace.Workspace, head string, tree, need []string, shown map[string]string, asked int) []string {
 	// The tests and the declared names give way to files.
 	left := materialLimit - len(question("", map[string]any{"files": shown})) - min(asked, materialLimit/4)
+	var can []string
 	for _, name := range need {
+		if len(can) == lookLimit || len(shown)+len(can) >= fileLimit {
+			break
+		}
 		_, seen := shown[name]
-		if _, found := slices.BinarySearch(tree, name); !found || seen || strings.HasPrefix(name, "gen/") || slices.Contains(guideFiles, name) {
-			return false
+		if _, found := slices.BinarySearch(tree, name); !found || seen || slices.Contains(can, name) ||
+			strings.HasPrefix(name, "gen/") || slices.Contains(guideFiles, name) {
+			continue
 		}
 		content, ok, err := files.File(ctx, head, name, max(left, 0))
 		if err != nil || !ok {
-			return false
+			continue
 		}
-		left -= entrySize(name, content)
+		// A file may take more as the question writes it than it is long.
+		if size := entrySize(name, content); size <= left {
+			can, left = append(can, name), left-size
+		}
 	}
-	// The last one may take more as the question writes it than it is long.
-	return left >= 0
+	return can
+}
+
+// cut shortens what a model said to what a wait keeps of it.
+func cut(text string) string {
+	told := []rune(text)
+	return string(told[:min(len(told), 600)])
 }
 
 // printable replaces what cannot be stored or shown, such as a NUL, with a space.
