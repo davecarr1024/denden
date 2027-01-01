@@ -169,6 +169,8 @@ It fails as *budget exhausted* [once the cap can no longer pay for it](design.md
 A head that passed waits until then, and goes on to its pull request. Cancelling the request
 meanwhile gives it up; cancelling only the round or the review that waits has it opened.
 
+Code: `internal/develop`, `internal/workspace`, `.denden/project.json`.
+
 <a name="looking-at-a-page"></a>
 ## Looking At A Page
 

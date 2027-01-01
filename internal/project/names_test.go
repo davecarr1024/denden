@@ -175,3 +175,38 @@ func TestWhatIsWrongWithNamesAndLinks(t *testing.T) {
 		}
 	}
 }
+
+// A review is shown the sections that name what its change touches. So each package stands in
+// one of them, and what they name is there.
+func TestSectionsNameTheirCode(t *testing.T) {
+	t.Parallel()
+	var code strings.Builder
+	for _, name := range []string{"docs/design.md", "docs/developing.md", "docs/watching.md"} {
+		text, err := os.ReadFile("../../" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for line := range strings.Lines(string(text)) {
+			if !strings.HasPrefix(line, "Code: ") {
+				continue
+			}
+			code.WriteString(line)
+			for _, span := range codeSpan.FindAllString(line, -1) {
+				if _, err := os.Stat("../../" + strings.Trim(span, "`")); err != nil {
+					t.Errorf("%s names code that is not there: %s", name, span)
+				}
+			}
+		}
+	}
+	packages, err := os.ReadDir("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// These hold a few lines that every part uses, and the tests' own tools.
+	small := []string{"build", "rpcerr", "strictjson", "testkit"}
+	for _, entry := range packages {
+		if entry.IsDir() && !slices.Contains(small, entry.Name()) && !strings.Contains(code.String(), "`internal/"+entry.Name()+"`") {
+			t.Errorf("name internal/%s in a line \"Code:\" at the end of the section of docs/design.md that describes it", entry.Name())
+		}
+	}
+}
