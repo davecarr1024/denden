@@ -1838,6 +1838,11 @@ hour, and in the last 24 hours, by the database's clock, at most once more than 
 publisher's commit, and a program built from none starts nothing. The choice, the plan it reads
 and its change start from the current `main`, even if Den is behind.
 
+The publisher asks for no choice and starts no chosen change while every model plan with a
+reading less than an hour old is used up or, at its pace so far, runs out before a window of it
+resets; one plan with room, or no such reading, holds nothing back. A choice already made keeps
+its usual time limit, and the log says once when the wait begins.
+
 1. **Record.** The choice gets what became of the last 25 changes, and the titles of this
    repository's open pull requests, not a stranger's, which would let them steer it. The choice
    becomes public, so it sees the words only of requests from a GitHub comment or from Denden
