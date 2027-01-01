@@ -70,6 +70,8 @@ func rowOfThePlanStaysOpen(t *testing.T, width, height int64, touch bool) {
 	tab.Wait(`!document.querySelector("#plan details").open`)
 	tap(`#plan > details > summary`)
 	tab.Wait(`document.querySelector("#plan > details").open && ` + within)
+	// The closed row says what is under way.
+	tab.Wait(`document.querySelector('` + row + ` > summary').innerText.includes("Under way: the first step")`)
 	tap(row + ` > summary`)
 	tab.Wait(`document.querySelector('` + row + `').open`)
 	tap(rest + ` > summary`)

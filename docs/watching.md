@@ -210,14 +210,16 @@ name a task, as in `/world?id=…`.
   that ended last, the only ones read, may not reach back 60 seconds, or a history cannot be read.
   **Why nothing runs** stands below it then, so that idle never looks like stuck: what ended
   last, with what came of it and how long ago; why nothing follows, which is that Denden is
-  stopped, else that a plan of the writers is used up and when it resets, else that nobody has
-  asked for anything; how many changes Denden started by itself in 24 hours, whether its last
+  stopped, else that a plan of the writers is used up and when it resets, else that no request
+  is open; how many changes Denden started by itself in 24 hours, whether its last
   choice picked something, and when it may start the next; and, to whoever can send a request,
   that work begins at the box at the top of the page. What cannot be read is left out, and if it
-  cannot be read whether Denden is stopped, no reason is given. That three of its changes wait
-  for a person is said by what the last choice was told was open, and by which changes left for
-  a person are newer than it. When it may start the next is left out while Denden is or may be
-  stopped, and where what cannot be read may hide that three wait.
+  cannot be read whether Denden is stopped, no reason is given. Three or more changes are counted
+  by what the last choice was told was open, and by which changes left for a person are newer
+  than it. The page says that they waited for a person at that choice, or, if some are newer,
+  only that they were left for one. When it may start the next is left out while Denden is or may
+  be stopped, while a plan of the writers is used up, and where what cannot be read may hide that
+  three wait.
 
 ### Knowledge And Things Outside Denden
 
@@ -711,7 +713,9 @@ so, shows nothing of it, and keeps the rest.
 ### The Plan
 
 *The plan*, folded above *What is happening now*, has one line for each row of
-[the order](roadmap.md#the-order), which says in words where the row stands. It opens for what
+[the order](roadmap.md#the-order), which says in words where the row stands: *Under way:* and the
+first words of that cell, else *Next:* and those of that one, or that no work is named under way
+or next. Of several lines with one number, the first that has such a cell counts. It opens for what
 the row is to deliver, and for *On main*, *Under way* and *Next* of
 [where each piece stands](standing.md#where-each-piece-stands), matched by the row's number. Both
 are read as the list above is, from one edition, which is also that of the list, and nothing is

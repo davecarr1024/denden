@@ -33,7 +33,7 @@ const (
 	// chosenDay is the time in which Denden starts only so many changes of its own.
 	chosenDay = 24 * time.Hour
 	// chosenWaiting is how many changes that Denden chose may wait for a person
-	// before it starts nothing more, and chosenSpare how many choices beyond the
+	// before it chooses nothing more, and chosenSpare how many choices beyond the
 	// daily changes it may make in a day. The desk has the same numbers.
 	chosenWaiting, chosenSpare = 3, 1
 	// usedUntil is how the table of the plans ends the row of a window that is
@@ -68,13 +68,17 @@ type chosenPart struct {
 	// Ago is how long ago the last choice was made, or "" if none is recorded,
 	// and Picked what came of it, or "" if that cannot be read.
 	Ago, Picked string
-	// Waiting counts its changes that wait for a person, if they are so many that
-	// it starts nothing more. Else Next is when it may start the next one, if it
-	// has reached a limit of the day.
+	// Waiting counts its changes that, by leftWaiting, still wait for a person, if
+	// they are so many that it chooses nothing more. Newer says that some of them
+	// are newer than the last choice, so that it was not told of them. Without
+	// such a count, Next is when it may start the next one, if it has reached a
+	// limit of the day.
 	Waiting int
+	Newer   bool
 	Next    *timestamppb.Timestamp
 	// Unsaid says that when it may choose again is not told: Denden is or may be
-	// stopped, or it cannot be read how many of its changes wait.
+	// stopped, a plan of the writers is used up, or it cannot be read how many of
+	// its changes wait.
 	Unsaid bool
 }
 
@@ -90,7 +94,7 @@ func (p pages) whyIdle(ctx context.Context, done []request) *whyNothing {
 	if daily := approval.Daily(denden.Project); daily > 0 {
 		why.Chosen = p.chose(ctx, daily)
 	}
-	if why.Chosen != nil && (why.Stopped || why.StopUnread) {
+	if why.Chosen != nil && (why.Stopped || why.StopUnread || why.Used != nil) {
 		why.Chosen.Unsaid = true
 	}
 	return why
@@ -218,9 +222,9 @@ func (p pages) chose(ctx context.Context, daily int) *chosenPart {
 	if last != nil {
 		made.Ago, made.Picked = waited(now.Sub(last.SubmittedAt.AsTime())), picked(last)
 	}
-	waiting, unsure := leftWaiting(changes, last)
+	waiting, newer, unsure := leftWaiting(changes, last)
 	if waiting >= chosenWaiting {
-		made.Waiting = waiting
+		made.Waiting, made.Newer = waiting, newer > 0
 		return made
 	}
 	// Those that cannot be told may be enough to stop it.
@@ -263,9 +267,10 @@ func picked(t *taskv1.Task) string {
 
 // leftWaiting counts the changes that were left for a person and, by the records,
 // still wait: the last choice was told that their pull request is open, or they
-// are newer than that choice. unsure counts the older ones left for a person of
-// which that cannot be told, because what the choice was told cannot be read.
-func leftWaiting(changes []*taskv1.Task, last *taskv1.Task) (count, unsure int) {
+// are newer than that choice, which newer counts. unsure counts the older ones
+// left for a person of which that cannot be told, because what the choice was
+// told cannot be read.
+func leftWaiting(changes []*taskv1.Task, last *taskv1.Task) (count, newer, unsure int) {
 	told := &planningv1.ChooseNextRequest{}
 	unread := last != nil && last.GetInput().UnmarshalTo(told) != nil ||
 		slices.Contains(told.Record.GetOpen(), authority.Hidden)
@@ -277,12 +282,14 @@ func leftWaiting(changes []*taskv1.Task, last *taskv1.Task) (count, unsure int) 
 		}
 		pull := fmt.Sprintf("#%d,", end.GetPullRequest().Number)
 		switch {
-		case t.SubmittedAt.AsTime().After(last.GetSubmittedAt().AsTime()) ||
-			slices.ContainsFunc(told.Record.GetOpen(), func(open string) bool { return strings.HasPrefix(open, pull) }):
+		case t.SubmittedAt.AsTime().After(last.GetSubmittedAt().AsTime()):
+			count++
+			newer++
+		case slices.ContainsFunc(told.Record.GetOpen(), func(open string) bool { return strings.HasPrefix(open, pull) }):
 			count++
 		case unread:
 			unsure++
 		}
 	}
-	return count, unsure
+	return count, newer, unsure
 }

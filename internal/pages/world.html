@@ -65,8 +65,8 @@
 {{end}}{{if .Stopped}}<p><a href="/stop">Denden is stopped</a>, since {{template "time" .Since}}.</p>
 {{else if .StopUnread}}<p>Whether Denden is stopped cannot be read.</p>
 {{else if .Used}}{{with .Used}}<p>{{text .Plan}} is used up: its {{text .Window}} window resets {{.Resets}}.</p>{{end}}
-{{else if not .PlansUnread}}<p>Nothing is open: nobody has asked for anything.</p>
-{{end}}{{with .Chosen}}<p>Denden started {{.Started}} {{if eq .Started 1}}change{{else}}changes{{end}} of its own in the last 24 hours. {{if not .Ago}}No choice of its own is recorded.{{else if .Picked}}Its last choice, {{.Ago}} ago, {{.Picked}}.{{else}}Its last choice was {{.Ago}} ago.{{end}} {{if .Waiting}}{{.Waiting}} of its changes wait for a person, so it starts nothing more.{{else if not .Unsaid}}{{with .Next}}It may start the next one after {{template "time" .}}.{{else}}It may choose again within the hour when something new is on main.{{end}}{{end}}</p>
+{{else if not .PlansUnread}}<p>No request is open.</p>
+{{end}}{{with .Chosen}}<p>Denden started {{.Started}} {{if eq .Started 1}}change{{else}}changes{{end}} of its own in the last 24 hours. {{if not .Ago}}No choice of its own is recorded.{{else if .Picked}}Its last choice, {{.Ago}} ago, {{.Picked}}.{{else}}Its last choice was {{.Ago}} ago.{{end}} {{if .Waiting}}{{if .Newer}}{{.Waiting}} of its changes were left for a person.{{else}}At its last choice, {{.Waiting}} of its changes waited for a person.{{end}}{{else if not .Unsaid}}{{with .Next}}It may start the next one after {{template "time" .}}.{{else}}It may choose again within the hour when something new is on main.{{end}}{{end}}</p>
 {{end}}{{if .Box}}<p>To begin work, send a request from the box at the top of the page.</p>
 {{end}}</div></div>{{end}}
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
