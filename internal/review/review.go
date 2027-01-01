@@ -254,7 +254,7 @@ func inspect(ctx context.Context, t *work.Task, m model.Model, k kind, material 
 		})
 	}
 	if rule != nil {
-		onTrial(found)
+		rankByRule(found)
 	}
 	// Caught here, so that the failure says which model it was.
 	if err := grounded(material, found); err != nil {
@@ -271,7 +271,7 @@ const opening = "You review a change to a project: your task stands at the very 
 // question writes out everything that the model is shown.
 func question(k kind, m *reviewv1.Material, rule *reviewv1.ProjectInvariant) string {
 	if rule != nil {
-		k.task += invariantQuestion(rule) + trialQuestion(project.Trials(m.GetChange().GetRepository()))
+		k.task += invariantQuestion(rule) + rulesQuestion(project.Rules(m.GetChange().GetRepository()))
 	}
 	var b strings.Builder
 	b.WriteString(opening)

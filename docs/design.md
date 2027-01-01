@@ -1328,20 +1328,26 @@ the project, in `.denden/invariants.json`. A program carries that file from the 
 built from, and does not start if the file does not hold what reviews use. So a proposed
 change never chooses the rule that judges it, and no review runs without its rule. A change of
 the file needs the owner. Each version keeps its words, because records name the version, so
-new words are a new version. Today one rule is in force, about workers.
+new words are a new version. Today that is one rule, about workers.
 
 Code: `internal/review`, `internal/project`.
 
 <a name="rules-on-trial"></a>
-**Rules on trial.** The same file lists rules that reviews only try out, under `trial`. The
-question that asks about the rule in force asks about these too, in the same call. A break is
-a finding that begins with `[on trial: NAME@VERSION]`. The program makes each such finding
-minor, whatever the model said, and leaves it out of what a model that judges the change is
-shown. So it is shown on the pull request, and neither starts a repair nor stops a landing. Something that is a defect by itself is still reported as one.
-A rule leaves the trial, for `invariants` or for nothing, once about ten changes show
-whether it finds real faults and leaves good changes alone. The owner decides that. A
-second rule in force needs more than a move in the file, because a review's record holds
-the verdict on one.
+**Ranked rules.** The same file lists further `rules`, each with a rank. The question that
+asks about the rule in force asks about these too, in the same call. A break is a finding
+that begins with `[rule: NAME@VERSION]`, and the program gives it the rank of the rule,
+whatever the model said:
+
+- `setbacks-wait` is *blocking*: what can pass by itself makes work wait and never ends it. A
+  break stops a landing until it is repaired.
+- `known-is-said` is *should fix*: Denden says no more than what is recorded. A break can start
+  a repair, as far as a round is left for it, and never stops a landing. So a model that judges
+  the change is not shown it. What has to block by itself is reported once more without the mark.
+- A new rule starts as *minor*, which holds nothing up, until some ten changes show whether it
+  finds real faults and leaves good changes alone. The owner decides what it becomes.
+
+The record of a review holds a verdict only on the rule about workers. These rules leave
+findings and nothing else.
 
 For a nonempty change to `davecarr1024/denden`, `ReadInvariant` returns the version that the
 review asked for. During an upgrade a program may be asked for a later version than it knows.

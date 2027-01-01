@@ -72,35 +72,25 @@ func TestInvariantEvidenceAndFindings(t *testing.T) {
 	}
 }
 
-func TestARuleOnTrialHoldsNothingUp(t *testing.T) {
+func TestReviewsAskAboutTheProjectsOtherRules(t *testing.T) {
 	t.Parallel()
-	trials := project.Trials("davecarr1024/denden")
-	if len(trials) == 0 {
-		t.Skip("no rule is on trial")
-	}
 	in := sample()
+	rules := project.Rules(in.Material.Change.Repository)
 	asked := question(defects, in.Material, in.Invariant)
 	trusted := asked[strings.LastIndex(asked, "\n--- end of material "):]
-	for _, one := range trials {
+	for _, one := range rules {
 		if !strings.Contains(trusted, one.Mark+" "+one.Statement+" "+one.Test) {
 			t.Errorf("the question does not ask about %s", one.Mark)
 		}
+		if again := strings.Contains(trusted, one.Test+" If a break has to block"); again == one.Blocks {
+			t.Errorf("%s blocks: %t, and asks for a second finding: %t", one.Mark, one.Blocks, again)
+		}
+		if strings.Contains(question(opinion, in.Material, nil), one.Mark) {
+			t.Errorf("a review without the project's invariant asks about %s", one.Mark)
+		}
 	}
-	if other := question(opinion, in.Material, nil); strings.Contains(other, trials[0].Mark) {
-		t.Error("a review without the project's rules tries one out")
-	}
-	if trialQuestion(nil) != "" {
-		t.Error("it asks about rules on trial where there are none")
-	}
-
-	blocking := reviewv1.Rank_RANK_BLOCKING
-	found := &reviewv1.Findings{Findings: []*reviewv1.Finding{
-		{Rank: blocking, Problem: trials[0].Mark + " An outage ends the work."},
-		{Rank: blocking, Problem: "An outage loses the answer."},
-	}}
-	onTrial(found)
-	if found.Findings[0].Rank != reviewv1.Rank_RANK_MINOR || found.Findings[1].Rank != blocking {
-		t.Errorf("findings = %v, want only the first made minor", found)
+	if len(rules) == 0 || rulesQuestion(nil) != "" {
+		t.Errorf("%d rules, and %q where there are none", len(rules), rulesQuestion(nil))
 	}
 }
 

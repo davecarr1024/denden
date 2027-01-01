@@ -55,7 +55,7 @@ func TestInvariantReviewIgnoresTheProposedRule(t *testing.T) {
 	}
 	m := reviewer{
 		defects: `{"findings":[{"rank":"minor","file":"worker.go","problem":"name"},
-		    {"rank":"blocking","file":"worker.go","problem":"[on trial: setbacks-wait@1] It gives up."}],
+		    {"rank":"minor","file":"worker.go","problem":"[rule: setbacks-wait@1] It gives up."}],
 		  "invariant":{"verdict":"fail","file":"worker.go","quote":"privately retries the whole workflow",
 		  "evidence":"Retry policy is hidden in a worker."}}`,
 		simplifications: `{"findings":[]}`, questions: make(chan string, 6), schemas: make(chan string, 6),
@@ -67,7 +67,7 @@ func TestInvariantReviewIgnoresTheProposedRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(found.Findings) != 3 || found.Findings[0].Problem != "name" || found.Findings[1].Rank != reviewv1.Rank_RANK_MINOR ||
+	if len(found.Findings) != 3 || found.Findings[0].Problem != "name" || found.Findings[1].Rank != reviewv1.Rank_RANK_BLOCKING ||
 		found.Findings[2].Rank != reviewv1.Rank_RANK_BLOCKING || !strings.Contains(found.Findings[2].Problem, ref.Item+"@1") {
 		t.Fatalf("findings = %v", found)
 	}

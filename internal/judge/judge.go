@@ -117,8 +117,12 @@ func shown(why string, in interface {
 	}
 	fmt.Fprintf(&b, "\n# The request\n\n%s\n\n# What the writer says\n\n%s\n\n%s\n\n# What the reviewers found\n\n",
 		in.GetPatch().GetRequest().GetText(), in.GetPatch().GetTitle(), in.GetPatch().GetExplanation())
-	// A rule on trial holds nothing up, so a judge does not hear of it.
-	findings := slices.DeleteFunc(slices.Clone(in.GetFindings()), func(f *reviewv1.Finding) bool { return project.OnTrial(f.Problem) })
+	// A change with a broken rule that blocks does not come here. The other rules never
+	// stop a landing, so a judge does not hear of them.
+	findings := slices.DeleteFunc(slices.Clone(in.GetFindings()), func(f *reviewv1.Finding) bool {
+		_, ruled := project.Ruled(f.Problem)
+		return ruled
+	})
 	for _, f := range findings {
 		rank := strings.ReplaceAll(strings.ToLower(strings.TrimPrefix(f.Rank.String(), "RANK_")), "_", " ")
 		fmt.Fprintf(&b, "- %s, %s: %s\n", rank, f.File, f.Problem)
