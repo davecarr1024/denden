@@ -252,9 +252,10 @@ name a task, as in `/world?id=…`.
   one task fills much of it.
   A finger, or a mouse that drags the background, moves a closer map. A drag opens nothing. A
   tap or click on a request, or its name, goes to it, so that it fills the map and names all
-  its tasks, also those of a crowded map. Where not all names have room, some are cut or not
-  seen: coming closer shows more, and a mouse that rests on the shape, and a screen reader,
-  get all of a name. A zoom or a drag goes to no request, but names all tasks of the request
+  its tasks, also those of a crowded map. A name of a task, a document or a thing breaks only
+  between words and after a hyphen. Where not all names have room, some are cut with *…* or not
+  seen: coming closer shows more, and the inspector and a screen reader get all of a name.
+  A zoom or a drag goes to no request, but names all tasks of the request
   nearest the middle of the window. A tap or click on a task or a line does what it always
   does, and one on empty space, Escape, or the link *Show everything* in the corner of a closer
   map goes back to the whole map. By keyboard, Enter on the name of a request goes to it. The
