@@ -1,0 +1,285 @@
+package pages_test
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	denden "github.com/davecarr1024/denden"
+	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
+	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
+	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
+	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
+	"github.com/davecarr1024/denden/internal/approval"
+	"github.com/davecarr1024/denden/internal/authority"
+	"github.com/davecarr1024/denden/internal/develop"
+	"github.com/davecarr1024/denden/internal/pages"
+	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/project"
+	"github.com/davecarr1024/denden/internal/testkit/servertest"
+)
+
+// idleWorld is a scheduler that also has choices of next work and the changes
+// that came of them, or cannot list them.
+type idleWorld struct {
+	recorded
+	chosen []*taskv1.Task
+	broken bool
+}
+
+func (w idleWorld) List(ctx context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	if r.Msg.IdPrefix != "next-" {
+		return w.recorded.List(ctx, r)
+	}
+	if w.broken {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	}
+	return connect.NewResponse(&taskv1.ListResponse{ReadAt: timestamppb.New(noon), Tasks: w.chosen}), nil
+}
+
+// planReadings are the readings of the plans, or none that can be read.
+type planReadings struct {
+	planv1connect.PlanServiceClient
+	readings []*planv1.Reading
+	broken   bool
+}
+
+func (p planReadings) ListReadings(context.Context, *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	if p.broken {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	}
+	return connect.NewResponse(&planv1.ListReadingsResponse{ReadAt: timestamppb.New(noon), Readings: p.readings}), nil
+}
+
+// endedWith is a request for a change that ended so long before noon.
+func endedWith(t *testing.T, id string, ago time.Duration, text string, end *changev1.Developed) *taskv1.Task {
+	t.Helper()
+	made := done(id, ago)
+	made.Contract = develop.DevelopChange.Name
+	made.Input = packed(t, &changev1.DevelopChangeRequest{Request: &changev1.ChangeRequest{Text: text}})
+	made.Outcome = &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packed(t, end)}}
+	return made
+}
+
+// madeChoice is a choice of next work that succeeded so long before noon.
+func madeChoice(t *testing.T, id string, ago time.Duration, picked bool, open ...string) *taskv1.Task {
+	t.Helper()
+	choice := &planningv1.Choice{}
+	if picked {
+		choice.Change = &proposalv1.Step{Title: "Next"}
+	}
+	return &taskv1.Task{
+		Id: id, Contract: planning.ChooseNext.Name, State: taskv1.State_STATE_SUCCEEDED,
+		SubmittedAt: timestamppb.New(noon.Add(-ago)),
+		Input:       packed(t, &planningv1.ChooseNextRequest{Record: &planningv1.Record{Open: open}}),
+		Outcome:     &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packed(t, choice)}},
+	}
+}
+
+// madeChange is a change that Denden started so long before noon. With a number,
+// it was left for a person in that pull request.
+func madeChange(t *testing.T, id string, ago time.Duration, number int64) *taskv1.Task {
+	t.Helper()
+	made := endedWith(t, id, 0, "Chosen", &changev1.Developed{})
+	if number != 0 {
+		made = endedWith(t, id, 0, "Chosen", &changev1.Developed{End: &changev1.Developed_PullRequest{
+			PullRequest: &changev1.PullRequest{Number: number},
+		}})
+	}
+	made.SubmittedAt = timestamppb.New(noon.Add(-ago))
+	return made
+}
+
+// idleSays is what the world says to whoever has this login.
+func idleSays(t *testing.T, api pages.API, login string) string {
+	t.Helper()
+	handler := pages.Handler(api, "denden", "", (&servertest.Logs{}).Logger())
+	request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/world", http.NoBody), httptest.NewRecorder()
+	if login != "" {
+		handler = authority.Entrance(authority.Only([]string{"ann"}))(handler)
+		request.Header.Set("Tailscale-User-Login", login)
+	}
+	handler.ServeHTTP(answer, request)
+	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), "secret") {
+		t.Fatalf("the world = %d:\n%s", answer.Code, answer.Body)
+	}
+	return answer.Body.String()
+}
+
+func says(t *testing.T, name, body string, want, not []string) {
+	t.Helper()
+	for _, part := range want {
+		if !strings.Contains(body, part) {
+			t.Errorf("%s: want %q:\n%s", name, part, body)
+		}
+	}
+	for _, part := range not {
+		if strings.Contains(body, part) {
+			t.Errorf("%s: do not want %q:\n%s", name, part, body)
+		}
+	}
+}
+
+const (
+	nothingOpen = "Nothing is open: nobody has asked for anything."
+	beginWork   = "To begin work, send a request from the box at the top of the page."
+)
+
+func TestAnIdleWorldSaysWhatEndedLastAndWhyNothingFollows(t *testing.T) {
+	t.Parallel()
+	landed := &changev1.Developed{Landing: &changev1.Landing{Commit: strings.Repeat("a", 40)}}
+	last := endedWith(t, "job", 3*time.Hour, "Add a map", landed)
+	upkept := done("kept", time.Hour)
+	upkept.Contract = project.ReconcileDocuments.Name
+	world := &clocked{}
+	world.set(noon, endedWith(t, "old", 5*time.Hour, "Older work", landed), last, upkept)
+	api := around(idleWorld{recorded: recorded{clocked: world}})
+
+	says(t, "idle", idleSays(t, api, ""), []string{
+		`Last ended, 3 h 0 min ago: <a href="/task?id=job">Add a map</a>: landed as aaaaaaaaaaaa`,
+		nothingOpen, beginWork,
+	}, []string{"Denden is stopped"})
+	api.Stopping = func(context.Context) (bool, time.Time, error) { return false, time.Time{}, nil }
+	says(t, "working", idleSays(t, api, ""), []string{nothingOpen}, []string{"Denden is stopped"})
+
+	api.Stopping = func(context.Context) (bool, time.Time, error) { return true, noon.Add(-time.Hour), nil }
+	says(t, "stopped", idleSays(t, api, ""),
+		[]string{`<a href="/stop">Denden is stopped</a>, since <time datetime="2026-12-27T11:00:00Z">`}, []string{nothingOpen})
+
+	api.Stopping = func(context.Context) (bool, time.Time, error) { return false, time.Time{}, errors.New("secret detail") }
+	says(t, "unread", idleSays(t, api, ""),
+		[]string{"Whether Denden is stopped cannot be read.", "Add a map"}, []string{nothingOpen, "is used up"})
+
+	// A reader is not shown the title.
+	api.Stopping = nil
+	api.Tasks = authority.ReadTasks{TaskServiceClient: api.Tasks}
+	says(t, "a reader", idleSays(t, api, "eve"), []string{`<a href="/task?id=job">…</a>`, nothingOpen}, []string{"Add a map"})
+
+	// One whose end is not recorded may have ended last.
+	world.set(noon, last, &taskv1.Task{Id: "gone", State: taskv1.State_STATE_CANCELLED})
+	says(t, "undated", idleSays(t, around(idleWorld{recorded: recorded{clocked: world}}), ""),
+		[]string{nothingOpen}, []string{"Last ended"})
+
+	world.set(noon)
+	says(t, "no records", idleSays(t, around(idleWorld{recorded: recorded{clocked: world}}), ""),
+		[]string{nothingOpen, beginWork}, []string{"Last ended"})
+
+	world.set(noon, running("job"))
+	says(t, "running", idleSays(t, around(idleWorld{recorded: recorded{clocked: world}}), ""), nil,
+		[]string{nothingOpen, beginWork, "of its own"})
+}
+
+func TestAnIdleWorldSaysThatAPlanOfTheWritersIsUsedUp(t *testing.T) {
+	t.Parallel()
+	reading := func(plan string, used int32, resets, age time.Duration) *planv1.Reading {
+		return &planv1.Reading{Plan: plan, StopPercent: 80, ReadAt: timestamppb.New(noon.Add(-age)), Windows: []*planv1.Window{
+			{Name: "5-hour", UsedPercent: 1, ResetsAt: timestamppb.New(noon.Add(time.Hour))},
+			{Name: "weekly", UsedPercent: used, ResetsAt: timestamppb.New(noon.Add(resets))},
+		}}
+	}
+	claude := reading("claude-plan", 90, 50*time.Hour, 0)
+	const claudeSaid = "claude-plan is used up: its weekly window resets in 2 d 2 h."
+	for name, test := range map[string]struct {
+		readings []*planv1.Reading
+		want     string
+	}{
+		"the only one":          {[]*planv1.Reading{claude}, claudeSaid},
+		"the other has room":    {[]*planv1.Reading{claude, reading("codex-plan", 10, time.Hour, 0)}, nothingOpen},
+		"the other resets soon": {[]*planv1.Reading{claude, reading("codex-plan", 90, 3*time.Hour, 0)}, "codex-plan is used up: its weekly window resets in 3 h 0 min."},
+		"the other resets late": {[]*planv1.Reading{claude, reading("codex-plan", 90, 60*time.Hour, 0)}, claudeSaid},
+		"only the other":        {[]*planv1.Reading{reading("codex-plan", 90, time.Hour, 0)}, nothingOpen},
+		"an old reading":        {[]*planv1.Reading{reading("claude-plan", 90, 50*time.Hour, 24*time.Hour)}, nothingOpen},
+	} {
+		world := &clocked{}
+		world.set(noon)
+		api := around(idleWorld{recorded: recorded{clocked: world}})
+		api.Plans = planReadings{readings: test.readings}
+		says(t, name, idleSays(t, api, ""), []string{test.want}, nil)
+	}
+	world := &clocked{}
+	world.set(noon)
+	api := around(idleWorld{recorded: recorded{clocked: world}})
+	api.Plans = planReadings{broken: true}
+	says(t, "unread", idleSays(t, api, ""), []string{nothingOpen}, []string{"is used up"})
+}
+
+func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
+	t.Parallel()
+	if daily := approval.Daily(denden.Project); daily != 3 {
+		t.Fatalf("the cases are for 3 changes a day, and the project allows %d", daily)
+	}
+	const (
+		again  = "It may choose again within the hour when something new is on main."
+		waits  = "3 of its changes wait for a person, so it starts nothing more."
+		nextAt = `It may start the next one after <time datetime="`
+	)
+	failed := madeChoice(t, "next-1", time.Hour, false)
+	failed.State = taskv1.State_STATE_FAILED
+	ready := madeChoice(t, "next-1", time.Hour, false)
+	ready.State = taskv1.State_STATE_READY
+	unread := madeChoice(t, "next-1", time.Hour, false)
+	unread.Outcome = nil
+	for name, test := range map[string]struct {
+		chosen []*taskv1.Task
+		want   []string
+	}{
+		"no choice": {nil, []string{"Denden started 0 changes of its own in the last 24 hours. No choice of its own is recorded.", again}},
+		"picked nothing": {
+			[]*taskv1.Task{madeChoice(t, "next-1", 2*time.Hour, false), madeChoice(t, "next-0", 30*time.Hour, true)},
+			[]string{"Its last choice, 2 h 0 min ago, found nothing to do.", again},
+		},
+		"picked": {
+			[]*taskv1.Task{madeChoice(t, "next-1", time.Hour, true), madeChange(t, "next-1-change", time.Hour, 0)},
+			[]string{"Denden started 1 change of its own", "Its last choice, 1 h 0 min ago, picked something.", again},
+		},
+		"failed":    {[]*taskv1.Task{failed}, []string{"ago, ended without picking anything."}},
+		"not ended": {[]*taskv1.Task{ready}, []string{"ago, has not ended."}},
+		"unread":    {[]*taskv1.Task{unread}, []string{"Its last choice was 1 h 0 min ago."}},
+		"as many changes as a day has": {
+			[]*taskv1.Task{
+				madeChange(t, "next-a-change", time.Hour, 0), madeChange(t, "next-b-change", 23*time.Hour, 0),
+				madeChange(t, "next-c-change", 2*time.Hour, 0), madeChange(t, "next-d-change", 25*time.Hour, 0),
+			},
+			[]string{"Denden started 3 changes", nextAt + "2026-12-27T13:00:00Z"},
+		},
+		"as many choices as a day has": {
+			[]*taskv1.Task{
+				madeChoice(t, "next-1", time.Hour, false), madeChoice(t, "next-2", 2*time.Hour, false),
+				madeChoice(t, "next-3", 3*time.Hour, false), madeChoice(t, "next-4", 20*time.Hour, false),
+			},
+			[]string{nextAt + "2026-12-27T16:00:00Z"},
+		},
+		"three wait": {
+			[]*taskv1.Task{
+				madeChoice(t, "next-1", 48*time.Hour, true, "#7, Chosen"),
+				madeChange(t, "next-old-change", 72*time.Hour, 7), madeChange(t, "next-closed-change", 72*time.Hour, 70),
+				madeChange(t, "next-a-change", 30*time.Hour, 8), madeChange(t, "next-b-change", 30*time.Hour, 9),
+			},
+			[]string{waits},
+		},
+		"two wait": {
+			[]*taskv1.Task{
+				madeChoice(t, "next-1", 48*time.Hour, true), madeChange(t, "next-old-change", 72*time.Hour, 7),
+				madeChange(t, "next-a-change", 30*time.Hour, 8), madeChange(t, "next-b-change", 30*time.Hour, 9),
+			},
+			[]string{again},
+		},
+	} {
+		world := &clocked{}
+		world.set(noon)
+		says(t, name, idleSays(t, around(idleWorld{recorded: recorded{clocked: world}, chosen: test.chosen}), ""), test.want, nil)
+	}
+	world := &clocked{}
+	world.set(noon)
+	says(t, "choices that cannot be read", idleSays(t, around(idleWorld{recorded: recorded{clocked: world}, broken: true}), ""),
+		[]string{nothingOpen, beginWork}, []string{"of its own"})
+}
