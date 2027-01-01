@@ -26,8 +26,9 @@ import (
 const version = "v1"
 
 // questionVersion is that of the implementations that ask a model without the project's
-// rules. v2 puts the task after the material.
-const questionVersion = "v2"
+// rules. v2 puts the task after the material, and v3 shows of the long documents only the
+// sections that concern the change.
+const questionVersion = "v3"
 
 // The contracts of a review.
 var (
@@ -116,12 +117,14 @@ var coreRules = []string{"AGENTS.md", "CLAUDE.md", "docs/decisions.md"}
 const standInRoom = 260_000
 
 // leftOut returns the rule files that a kind of review is not shown, in the order of
-// the material. The largest goes first where there is not enough room.
+// the material. The largest goes first where there is not enough room. Each counts with
+// what would be shown of it.
 func leftOut(k kind, m *reviewv1.Material) []string {
 	var size int
 	var others []*reviewv1.File
+	shown := shownRules(m)
 	for _, rule := range m.GetRules() {
-		size += len(rule.Text)
+		size += len(shown[rule.Path])
 		if !slices.Contains(coreRules, rule.Path) {
 			others = append(others, rule)
 		}
@@ -133,12 +136,12 @@ func leftOut(k kind, m *reviewv1.Material) []string {
 	for _, file := range m.GetFiles() {
 		size += len(file.Text)
 	}
-	bySize := slices.SortedStableFunc(slices.Values(others), func(a, b *reviewv1.File) int { return len(b.Text) - len(a.Text) })
+	bySize := slices.SortedStableFunc(slices.Values(others), func(a, b *reviewv1.File) int { return len(shown[b.Path]) - len(shown[a.Path]) })
 	left := map[string]bool{}
 	for _, rule := range bySize {
 		if k.source == simplifications.source || k.room > 0 && size > k.room {
 			left[rule.Path] = true
-			size -= len(rule.Text)
+			size -= len(shown[rule.Path])
 		}
 	}
 	var names []string
@@ -272,12 +275,12 @@ func question(k kind, m *reviewv1.Material, rule *reviewv1.ProjectInvariant) str
 	}
 	var b strings.Builder
 	b.WriteString(opening)
-	left := leftOut(k, m)
+	left, shown := leftOut(k, m), shownRules(m)
 	// The core rules come first, because every kind of review is shown them.
 	for _, core := range []bool{true, false} {
 		for _, rule := range m.Rules {
 			if slices.Contains(coreRules, rule.Path) == core && !slices.Contains(left, rule.Path) {
-				fmt.Fprintf(&b, "\n# Rules: %s, before the change\n\n%s\n", rule.Path, rule.Text)
+				fmt.Fprintf(&b, "\n# Rules: %s, before the change\n\n%s\n", rule.Path, shown[rule.Path])
 			}
 		}
 	}
