@@ -38,11 +38,20 @@ func (silent) Ask(context.Context, string, string) (model.Answer, error) {
 	return model.Answer{Output: []byte(`{"findings": []}`), Usage: &taskv1.Usage{}}, nil
 }
 
+// blobs are the names that git gives to the contents of docs/a.md, which the
+// publisher wants a patch to hold.
+var blobs = map[string]string{
+	"a": "78981922613b2afb6025042ff6bd878ac1994e85",
+	"b": "61780798228d17af2d34fce4cfbdf35556832472",
+	"c": "f2ad6c76f0115a6ba5b00456a849810e7ec0af20",
+}
+
 // changing is a patch that makes the one line of docs/a.md say this.
 func changing(request *changev1.ChangeRequest, line string) *changev1.Patch {
 	return &changev1.Patch{
 		Request: request, Title: "Say " + line, Explanation: "It says " + line + ".",
-		Diff: "diff --git a/docs/a.md b/docs/a.md\n--- a/docs/a.md\n+++ b/docs/a.md\n@@ -1 +1 @@\n-a\n+" + line + "\n",
+		Diff: "diff --git a/docs/a.md b/docs/a.md\nindex " + blobs["a"] + ".." + blobs[line] +
+			" 100644\n--- a/docs/a.md\n+++ b/docs/a.md\n@@ -1 +1 @@\n-a\n+" + line + "\n",
 	}
 }
 
