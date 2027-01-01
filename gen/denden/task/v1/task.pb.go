@@ -275,9 +275,9 @@ type Task struct {
 	// The next three are set only in a stored record. A large value is left empty
 	// there, and these name the pieces that it was cut into, in order, by their
 	// SHA-256. Whoever reads a record puts the values back.
-	InputPieces         [][]byte `protobuf:"bytes,23,rep,name=input_pieces,json=inputPieces,proto3" json:"input_pieces,omitempty"`
-	CompleteInputPieces [][]byte `protobuf:"bytes,24,rep,name=complete_input_pieces,json=completeInputPieces,proto3" json:"complete_input_pieces,omitempty"`
-	ValuePieces         [][]byte `protobuf:"bytes,25,rep,name=value_pieces,json=valuePieces,proto3" json:"value_pieces,omitempty"` // Of the value of outcome.
+	InputPieces         [][]byte `protobuf:"bytes,24,rep,name=input_pieces,json=inputPieces,proto3" json:"input_pieces,omitempty"`
+	CompleteInputPieces [][]byte `protobuf:"bytes,25,rep,name=complete_input_pieces,json=completeInputPieces,proto3" json:"complete_input_pieces,omitempty"`
+	ValuePieces         [][]byte `protobuf:"bytes,26,rep,name=value_pieces,json=valuePieces,proto3" json:"value_pieces,omitempty"` // Of the value of outcome.
 	unknownFields       protoimpl.UnknownFields
 	sizeCache           protoimpl.SizeCache
 }
@@ -1762,9 +1762,9 @@ const file_denden_task_v1_task_proto_rawDesc = "" +
 	"\x19monthly_held_microdollars\x18\x13 \x01(\x03R\x17monthlyHeldMicrodollars\x12\x16\n" +
 	"\x06unlike\x18\x14 \x03(\tR\x06unlike\x12.\n" +
 	"\x06origin\x18\x16 \x01(\v2\x16.denden.task.v1.OriginR\x06origin\x12!\n" +
-	"\finput_pieces\x18\x17 \x03(\fR\vinputPieces\x122\n" +
-	"\x15complete_input_pieces\x18\x18 \x03(\fR\x13completeInputPieces\x12!\n" +
-	"\fvalue_pieces\x18\x19 \x03(\fR\vvaluePieces\"0\n" +
+	"\finput_pieces\x18\x18 \x03(\fR\vinputPieces\x122\n" +
+	"\x15complete_input_pieces\x18\x19 \x03(\fR\x13completeInputPieces\x12!\n" +
+	"\fvalue_pieces\x18\x1a \x03(\fR\vvaluePieces\"0\n" +
 	"\x06Origin\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
 	"\x04link\x18\x02 \x01(\tR\x04link\"3\n" +
