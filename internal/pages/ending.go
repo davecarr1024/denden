@@ -13,6 +13,7 @@ import (
 	reviewv1 "github.com/davecarr1024/denden/gen/denden/review/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/decision"
+	"github.com/davecarr1024/denden/internal/task"
 )
 
 // unknownEnd is said of a request whose records do not say what came of it.
@@ -27,6 +28,9 @@ func (r *request) result() string {
 	}
 	switch r.Root.State {
 	case taskv1.State_STATE_CANCELLED:
+		if r.Root.Outcome.GetFailure().GetExplanation() == task.Lapsed {
+			return "The question was not answered within a week."
+		}
 		return "It was cancelled."
 	case taskv1.State_STATE_FAILED:
 		failure := r.Root.Outcome.GetFailure()

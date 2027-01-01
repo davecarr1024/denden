@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/anypb"
 
@@ -68,6 +69,7 @@ type system struct {
 	server *servertest.Server
 	hub    *githubtest.GitHub
 	asked  chan string
+	db     *pgxpool.Pool
 }
 
 // start runs a server, and a worker that proposes with a model of this answer.
@@ -79,9 +81,10 @@ func start(t *testing.T, output string, err error) system {
 // startOn is start for a project with this roadmap.
 func startOn(t *testing.T, roadmap string, w writer) system {
 	t.Helper()
+	db := dbtest.New(t)
 	s := system{
 		t: t, hub: githubtest.New(t, map[string]string{"docs/roadmap.md": roadmap, "code.go": "package code\n"}), asked: make(chan string, 20),
-		server: servertest.Start(t, dbtest.URL(dbtest.New(t)), map[string]string{config.HumanContracts: decision.Decide.Name}),
+		server: servertest.Start(t, dbtest.URL(db), map[string]string{config.HumanContracts: decision.Decide.Name}), db: db,
 	}
 	w.questions = s.asked
 	worker := work.NewWorker("worker", s.server.Tasks, s.server.Logs.Logger(), propose.Implementations(
@@ -144,7 +147,7 @@ func (s system) try(response *decisionv1.Response) (*decisionv1.Brief, error) {
 	if err := errors.Join(waiting.CompleteInput.UnmarshalTo(asked), value.MarshalFrom(response)); err != nil {
 		s.t.Fatal(err)
 	}
-	_, err := s.server.Tasks.Answer(s.t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: waiting.Id, By: "dave", ContractVersion: 1, Value: value}))
+	_, err := s.server.Tasks.Answer(s.t.Context(), connect.NewRequest(&taskv1.AnswerRequest{Id: waiting.Id, By: "dave", ContractVersion: decision.Decide.Version, Value: value}))
 	return asked.Brief, err
 }
 

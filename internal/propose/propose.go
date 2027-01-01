@@ -183,27 +183,39 @@ func DraftBy(m model.Model, plan string) work.Implementation {
 
 // propose hands off, so that nothing has to stay alive while a person thinks.
 func propose(ctx context.Context, t *work.Task, in *proposalv1.ProposeRequest) (work.Result[*proposalv1.Decided], error) {
-	return discuss(work.NewPlan(ctx, t), &proposalv1.FollowUpRequest{Request: in})
+	p := work.NewPlan(ctx, t)
+	var box bool
+	box, p.Err = fromBox(ctx, t)
+	return discuss(p, box, &proposalv1.FollowUpRequest{Request: in})
 }
 
-// discuss has a proposal written, after what was said so far, and asks about it.
-func discuss(p *work.Plan, so *proposalv1.FollowUpRequest) (work.Result[*proposalv1.Decided], error) {
+// fromBox reports whether the request that a task is part of came from the box.
+func fromBox(ctx context.Context, t *work.Task) (bool, error) {
+	root, _, _ := strings.Cut(t.ID, "/")
+	asked, err := t.Get(ctx, root)
+	return asked.GetOrigin().GetKind() == "box", err
+}
+
+// discuss has a proposal written, after what was said so far, and asks about it. A
+// question about a request from the box may lapse.
+func discuss(p *work.Plan, box bool, so *proposalv1.FollowUpRequest) (work.Result[*proposalv1.Decided], error) {
 	project := work.Step(p, "gather", GatherProject, &proposalv1.GatherProjectRequest{Repository: so.Request.GetRepository(), Documents: documents})
 	parts := work.Step(p, "choose", ChooseParts, &proposalv1.ChoosePartsRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier},
 		work.Bind("project", project))
 	short := work.Step(p, "cut", CutProject, &proposalv1.CutProjectRequest{}, work.Bind("project", project), work.Bind("parts", parts))
 	drafted := work.Step(p, "draft", DraftProposal, &proposalv1.DraftProposalRequest{Wish: so.Request.GetWish(), Earlier: so.Earlier, Page: so.Request.GetPage()},
 		work.Bind("project", short))
-	return askAbout(p, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1}, work.Bind("proposal", drafted))
+	return askAbout(p, box, &proposalv1.FollowUpRequest{Request: so.Request, Earlier: so.Earlier, Asked: so.Asked + 1}, work.Bind("proposal", drafted))
 }
 
 // askAbout prepares a proposal for a person, asks, and hands off to what follows, which
 // is about the same proposal. That is in the input, or else bound to it.
-func askAbout(p *work.Plan, next *proposalv1.FollowUpRequest, bound ...work.Binding) (work.Result[*proposalv1.Decided], error) {
+func askAbout(p *work.Plan, box bool, next *proposalv1.FollowUpRequest, bound ...work.Binding) (work.Result[*proposalv1.Decided], error) {
 	brief := work.Step(p, "brief", BriefProposal, &proposalv1.BriefProposalRequest{
 		Repository: next.Request.GetRepository(), Proposal: next.Proposal, Wish: next.Request.GetWish(),
 	}, bound...)
-	response := work.Step(p, "decide", decision.Decide, &decisionv1.DecideRequest{}, work.Bind("brief", brief))
+	// Only the brief of a question has so few options that it can lapse.
+	response := work.Step(p, "decide", decision.Decide, &decisionv1.DecideRequest{QuestionExpires: box}, work.Bind("brief", brief))
 	followed := work.Step(p, "follow-up", FollowUp, next, append(bound, work.Bind("response", response))...)
 	return work.HandOff(followed, p.Err)
 }
@@ -234,6 +246,8 @@ func followUp(ctx context.Context, t *work.Task, in *proposalv1.FollowUpRequest)
 	if in.Asked >= maxAsked {
 		return work.Return(&proposalv1.Decided{Proposal: in.Proposal, Note: strings.TrimSpace(fmt.Sprintf(unanswered+"%d times without a yes or no.\n%s", in.Asked, r.Text))})
 	}
+	var box bool
+	box, p.Err = fromBox(ctx, t)
 	if r.Defer {
 		earlier := in.Earlier
 		if r.Text != "" {
@@ -241,13 +255,13 @@ func followUp(ctx context.Context, t *work.Task, in *proposalv1.FollowUpRequest)
 			earlier = append(earlier, &proposalv1.Turn{Proposal: in.Proposal, Said: r.Text})
 		}
 		// A new question comes after all that wait already.
-		return askAbout(p, &proposalv1.FollowUpRequest{Request: in.Request, Earlier: earlier, Asked: in.Asked + 1, Proposal: in.Proposal})
+		return askAbout(p, box, &proposalv1.FollowUpRequest{Request: in.Request, Earlier: earlier, Asked: in.Asked + 1, Proposal: in.Proposal})
 	}
 	said := r.Text
 	if r.TellMore {
 		said = strings.TrimSpace(tellMore + "\n" + said)
 	}
-	return discuss(p, &proposalv1.FollowUpRequest{
+	return discuss(p, box, &proposalv1.FollowUpRequest{
 		Request: in.Request, Asked: in.Asked,
 		Earlier: append(in.Earlier, &proposalv1.Turn{Proposal: in.Proposal, Said: said}),
 	})
