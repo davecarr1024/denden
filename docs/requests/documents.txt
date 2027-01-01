@@ -1,0 +1,13 @@
+/denden change -cap 12 -rounds 5 -may-change proto/denden/upkeep/v1/upkeep.proto -may-change gen/denden/upkeep/v1/upkeep.pb.go -may-change internal/contract/published-contracts.txt -may-change internal/upkeep/upkeep_test.go -may-change docs/design-reviews.md -may-change docs/roadmap.md
+Let the daily review ask whether the documents keep up with the decisions and with main
+
+Row 6 of "What Sessions Still Do" in docs/roadmap.md. The daily review of alignment is shown the subjects of what landed and how Go files and contracts differ. So it cannot see that docs/standing.md still calls a change open that has landed, or that a new decision contradicts an older sentence. A session does that by hand today.
+
+- `GatherLandings` also shows AGENTS.md, docs/decisions.md and docs/standing.md whole, as they are at the head, before any other file, each with how it differs from the base if it does. Use a new optional field of `ShownFile` for the whole text. It only adds something, so the version of the contract stays. A document that does not fit is left out and named, as other files are. Everything stays within `maxShown`.
+- The table under "Questions Of Alignment" in docs/design-reviews.md gets one more row: "The documents keep up", which asks whether one of the three contradicts another, or the newest decision, or still calls something open that the subjects show as landed.
+- The prompt says that a document is shown whole, and that evidence for this question names both sentences that disagree, or the sentence and the commit.
+- All else stays: how often the review runs, its cap, how many answers may be findings, and what happens with them.
+
+Tests: the three documents come first and whole; one that is too large is left out and named, and the rest still fits; a project without them is reviewed as today; what is shown never goes over the bound. Ordinary tests call no model.
+
+Change the state of row 6 of docs/roadmap.md in one sentence. Write no other document. No setting, migration or dependency changes. internal/testkit is closed to you, also for a new file. Prefer the smallest change.

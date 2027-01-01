@@ -18,11 +18,10 @@ UTC. How it works is in the document that it links to.
 | --- | --- |
 | Normal use of Denden needs no terminal. What I type on the server today gets a place in Den, with the right proof of who does it, and a record. Only the way in for an emergency stays a matter of the terminal. [How](roadmap.md#what-sessions-still-do) | 2026-12-30 |
 | The state of the work is kept in this repository, so that the loss of a conversation loses nothing. [Where things stand](standing.md) | 2026-12-30 |
-| The sessions set the order of the work. | 2026-12-30 |
 | Denden adapts to what already works for a person, and does not ask them to work differently. [Why](philosophy.md#keeping-what-works) | 2026-12-30 |
 | Work is [one prioritized list](roadmap.md#the-order), done from the top. Nothing is planned for after a test or a date. | 2026-12-30 |
 | The architecture stays fluid for now, with experiments and improvements. What has to be clear is the [goals](roadmap.md#what-stays-firm): Denden develops itself, manages its cost, is easy to watch and look into, and optimizes and tunes itself. | 2026-12-30 |
-| The sessions that develop Denden for now use their judgment, within what was decided and these documents, and may change or add goals. That gives Denden itself no such right. | 2026-12-30 |
+| The sessions that develop Denden own that development and its pace. They use their judgment within what was decided and these documents, find the main points there instead of asking me again, and do not wait for my opinion: I would rather react to what I can see. They may add goals and adjust them, and a real change of direction stays mine. That gives Denden itself no such right. [How](../AGENTS.md#how-sessions-work) | 2027-01-01 |
 | Developing Denden is a pilot of using it, and a way to find out what it must be able to do. | 2026-12-30 |
 | Den is to end up dependable, able to grow and shrink with its load, and changeable while it runs: solid deployments, monitoring, and a system that heals itself. It gets there in steps, because it already runs. | 2026-12-30 |
 | Running into the limits of the plans, and work that then stands still, is a greater worry than what the plans cost. Fewer tokens come from managing and sharing context, and not from less quality. | 2026-12-30 |
@@ -40,6 +39,10 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
+| A project is a large, structured set of facts that tasks can ask: goals of development, goals of operation, invariants, policies and guidelines, with their links. [How](v2.md#what-a-project-is) | 2027-01-01 |
+| A project has a life of its own: agents and workflows judge whether jobs fulfil its requirements and bring it on. That a job succeeded does not say so. [How](v2.md#what-a-project-is) | 2027-01-01 |
+| Requirements, policies, invariants and guidelines also exist for a user, as a layer above the project's. A user's rules are limits that a project can only tighten, and guidelines are defaults that it may replace. [How](v2.md#what-a-project-is) | 2027-01-01 |
+| All of this about projects, and how they are drawn, is a first design. It stays loose until real use shows how it holds up. | 2027-01-01 |
 | Something outside the machine notices when Den is silent, for free. | 2026-12-30 |
 | At night Den has to get by without me. | 2026-12-30 |
 | Subsystems become services with clear interfaces and boundaries, so that each can be tested, copied, and changed alone, and Denden can change a feature by adding or removing an implementation. | 2026-12-30 |
@@ -95,7 +98,6 @@ UTC. How it works is in the document that it links to.
 | A project's policy says which reviews a change needs, such as one or two independent ones, or one by a model and then one by a person. A task assesses the risk, and risk and policy together lead to the plan for the reviews. | 2026-12-29 |
 | Items of Knowledge are protected by policies for writing, set for a person and for a project. Some critical ones need a person's approval. | 2026-12-29 |
 | What Codex wrote still gets an independent review by Claude where one is required. What guards authorization and checks stays as it is while this is built. | 2026-12-29 |
-| While Claude is out of quota, a second review by Codex may stand in for Claude's, for ordinary changes with a low impact. This ends once the project's own numbers of reviews are built: then one review is enough there. [How that works](design.md#a-second-opinion-while-a-plan-is-used-up). | 2026-12-29 |
 | In a first review Claude looks for simplifications and Codex for defects, so that Codex's weekly limit lasts. Codex takes both only while Claude's plan is used up. | 2026-12-30 |
 | How many reviews a change needs is a setting of the project, with a number that it wants and a number that it needs. For Denden itself that is two and one. The second review comes only from another provider: a second one from the same provider costs time and money and adds little, so it is left out. The one that is needed is the first review, which Claude gives while Codex's plan is used up. A second opinion is dropped for any delay that its provider reports, not only for a used-up plan, and the change says that it had one review. Changes that are hard to undo, such as security, money, the rules for landing and upgrades, also need a person's yes, which takes the place of the second review. | 2026-12-30 |
 | While Codex is at its stop or used too fast, the pace of Codex's weekly limit comes before a second provider's reading in what sessions land. One reading by Claude, independent of who wrote it, is enough for the ordinary parts of a batch, and Codex reads what is hard to undo: security, money, the rules for landing, contracts and upgrades. Denden's own rules for landing stay as they are. | 2026-12-30 |
@@ -111,7 +113,12 @@ UTC. How it works is in the document that it links to.
 
 | Decided | On |
 | --- | --- |
-| The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. When that is gone too, it is empty, but for decisions that wait for me. [What it does today](watching.md) | 2026-12-30 |
+| The body of a project stays visible when nothing runs, since it shows what is meant to last. This replaces the empty world of 30 December for the body. Jobs still fade. [How it looks](world.md#zoomed-out-to-projects) | 2027-01-01 |
+| The top of the world is one smooth zoom, in which all cells become small parts of their project, and it shows every project. Its details are reached from there, with a click as the first idea, and a tab holds them too. The map of the plan as a page of its own is not it. | 2027-01-01 |
+| A project is drawn as a body that grows outwards like a job, from its goal to the pieces of its plan, with the jobs around it. What was dropped stays visible, and may fade slowly. It begins with one branch. On a phone, smaller jobs are tried, with less detail before things shrink. | 2027-01-01 |
+| To notice from the corner of the eye, to know one's way around, to see patterns and to enjoy it are aims of the world too, beside finding something fast. | 2027-01-01 |
+| A project has jobs, and a job has tasks. I suggested the name, and the sessions settled it. A request is what somebody asks for. | 2027-01-01 |
+| The world is to be live, and not a history. It shows what runs, and what ended in about the last minute, which fades. What waits for me stays. [What it does today](watching.md) | 2026-12-30 |
 | In the world, a request fades as a whole, and not part by part. While it runs, all of it stays: what it did, what runs, and what is planned, as far as Denden knows that already. Each looks different. When the request has ended, its cluster fades in about a minute. | 2026-12-30 |
 | The world is to arrange itself anew all the time, in round clusters around the tasks, so that everything fits the screen at hand. Then it needs no zoom. | 2026-12-30 |
 | In the world, a decision that waits is to stand out, and to open its page under *For you*. Everything else opens to look deeper. | 2026-12-30 |
@@ -128,7 +135,7 @@ UTC. How it works is in the document that it links to.
 | On a phone, every page has one slim bar on top, with a menu for the pages and a button for the box. It leaves while I scroll down and returns when I scroll up. What waits for me shows in it. Larger screens stay as they are, but for the page of the world. | 2026-12-30 |
 | Den's pages get tests that use a real browser with its own mouse and touch, since what I do with my hands is what they are for. It is worth building the helpers for that now. | 2026-12-30 |
 | The world view and Den's pages are pursued briskly, in a lane of their own beside the plan. This replaces the pause of the world view. | 2026-12-30 |
-| Den has five tabs: World, For you with Trouble, Bootstrap, Knowledge, and Execution. The other pages open by a link. This is because the tabs repeat much of each other. | 2026-12-31 |
+| Den has five tabs: World, For you with Trouble, Bootstrap, Knowledge, and Execution. The other pages open by a link, and a tab for projects comes with the zoom to them. This is because the tabs repeat much of each other. | 2026-12-31 |
 | Bootstrap answers *How are we doing?* with more pictures: first what is spent, then the progress, the pace, what holds work up, and the list of changes. | 2026-12-31 |
 | Stop is no tab, but a control in the corner of every page that turns all of Denden off and on. Who may start it again [stays as it is](design.md#who-may-do-what). | 2026-12-31 |
 | Every page has three depths: a summary, details on demand, and below them the stored data as it is, for finding faults. | 2026-12-31 |
@@ -166,6 +173,9 @@ UTC. How it works is in the document that it links to.
 
 Taken for now, until I say otherwise:
 
+- Denden marks a single piece of the plan as done, with its evidence, and I confirm only a whole branch. The
+  repair of a goal of operation that no longer holds goes ahead of new development, within today's limits.
+- In the drawing of a job, each step keeps one place, and its other links are drawn across.
 - When [goals](roadmap.md#what-stays-firm) are in each other's way, being dependable comes first, then
   Denden developing itself, then cost.
 - The reviewed files on `main` are the source of a project's rules and settings, and of whatever
