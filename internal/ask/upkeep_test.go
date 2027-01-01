@@ -249,8 +249,9 @@ func TestNoReviewIsStartedWhereDendenMayStartNothing(t *testing.T) {
 func TestADeskThatCannotFindOutWhatToReviewTriesAgain(t *testing.T) {
 	t.Parallel()
 	p, m := over(t, 3, 300)
-	// The first call for main of each look is for planning, so the third is a review's.
-	m.fail = map[string]int{"main": 3, "commit": 1, "range": 1}
+	// The first look asks for main to plan and to check the pieces, and the second first to
+	// plan, so the fourth call is a review's.
+	m.fail = map[string]int{"main": 4, "commit": 1, "range": 1}
 	p.tasks.lost.Store("List upkeep-", true)
 	p.plans(p.hub.Base)
 	p.reviewed([2]int{180, 300})
@@ -259,4 +260,146 @@ func TestADeskThatCannotFindOutWhatToReviewTriesAgain(t *testing.T) {
 			t.Errorf("GitHub was never asked for %s", kind)
 		}
 	}
+}
+
+// piecesChecked waits until there are so many checks of the pieces of the plan, each at one
+// of these commits, the latest last. It also checks that no more follow.
+func (p *planner) piecesChecked(commits ...int) (found []*taskv1.Task) {
+	p.t.Helper()
+	list := func() error {
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "pieces-"}))
+		if err != nil {
+			return err
+		}
+		found = listed.Msg.Tasks
+		if len(found) != len(commits) {
+			return fmt.Errorf("there are %d; the log says %s", len(found), p.logs)
+		}
+		return nil
+	}
+	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("%d checks of the pieces", len(commits)), list)
+	p.chosen(0)
+	if err := list(); err != nil {
+		p.t.Fatal(err)
+	}
+	slices.SortFunc(found, func(a, b *taskv1.Task) int { return strings.Compare(a.Id, b.Id) })
+	for i, want := range commits {
+		asked := &upkeepv1.CheckPiecesRequest{}
+		if err := found[i].Input.UnmarshalTo(asked); err != nil {
+			p.t.Fatal(err)
+		}
+		if asked.Repository != githubtest.Name || asked.Commit != commitAt(want) {
+			p.t.Errorf("check %d is of %v, want %v", i+1, asked, want)
+		}
+	}
+	return found
+}
+
+// judges has a worker answer each check of the pieces, or fail it.
+func (p *planner) judges(fails bool) {
+	p.work(work.Implement(upkeep.CheckPieces, "fake", "1", func(context.Context, *work.Task, *upkeepv1.CheckPiecesRequest) (work.Result[*upkeepv1.PieceVerdicts], error) {
+		if fails {
+			return work.Result[*upkeepv1.PieceVerdicts]{}, &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "no"}
+		}
+		return work.Return(&upkeepv1.PieceVerdicts{Verdicts: []*upkeepv1.PieceVerdict{{
+			Name: "Bell", State: upkeepv1.PieceVerdict_STATE_UNKNOWN, Why: "Nothing shows it.", Missing: "A sight of it.",
+		}}})
+	}))
+}
+
+// becomes waits until a task is in this state.
+func (p *planner) becomes(id string, state taskv1.State) {
+	p.t.Helper()
+	eventually.Within(p.t, 30*time.Second, id+" to become "+state.String(), func() error {
+		found, err := p.real.Tasks.Get(p.t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+		if err == nil && found.Msg.Task.State != state {
+			err = errors.New("not yet")
+		}
+		return err
+	})
+}
+
+func TestTheFirstCheckOfThePiecesIsOfMain(t *testing.T) {
+	t.Parallel()
+	p, _ := over(t, 3, 5)
+	p.plans(p.hub.Base)
+	task := p.piecesChecked(5)[0]
+	if task.Contract != upkeep.CheckPieces.Name || task.CapMicrodollars != 6e6 || task.Origin.GetKind() != "denden" ||
+		len(task.Id) != len("pieces-2026123020") {
+		t.Errorf("asked for %v", task)
+	}
+}
+
+func TestThePiecesAreNotCheckedTwiceInADay(t *testing.T) {
+	t.Parallel()
+	p, m := over(t, 3, 5)
+	p.plans(p.hub.Base)
+	p.piecesChecked(5)
+	m.move(6)
+	p.later(22 * time.Hour)
+	p.piecesChecked(5)
+	p.later(3 * time.Hour)
+	p.piecesChecked(5, 6)
+}
+
+func TestThePiecesAreNotCheckedAgainForTheSameMain(t *testing.T) {
+	t.Parallel()
+	p, m := over(t, 3, 5)
+	p.judges(false)
+	p.plans(p.hub.Base)
+	p.becomes(p.piecesChecked(5)[0].Id, taskv1.State_STATE_SUCCEEDED)
+	p.later(25 * time.Hour)
+	p.piecesChecked(5)
+	m.move(6)
+	p.piecesChecked(5, 6)
+}
+
+func TestThePiecesAreCheckedAgainAfterAFailedCheck(t *testing.T) {
+	t.Parallel()
+	p, _ := over(t, 3, 5)
+	p.judges(true)
+	p.plans(p.hub.Base)
+	p.becomes(p.piecesChecked(5)[0].Id, taskv1.State_STATE_FAILED)
+	p.later(25 * time.Hour)
+	p.piecesChecked(5, 5)
+}
+
+func TestNoPiecesAreCheckedWhereDendenMayStartNothing(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		daily     int
+		committed bool
+	}{
+		"the project lets it start none": {daily: 0, committed: true},
+		"the program knows no commit":    {daily: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p, m := over(t, test.daily, 5)
+			built := ""
+			if test.committed {
+				built = p.hub.Base
+			}
+			p.plans(built)
+			p.piecesChecked()
+			if asked := m.count("main"); asked != 0 {
+				t.Errorf("GitHub was asked for main %d times", asked)
+			}
+		})
+	}
+}
+
+func TestADeskThatCannotFindOutWhetherToCheckThePiecesTriesAgain(t *testing.T) {
+	t.Parallel()
+	p, m := over(t, 3, 5)
+	// A review would ask for main too.
+	p.judgedToday()
+	// The first look asks for main only to plan, because the tasks cannot be listed. The
+	// second asks to plan, and then to check the pieces.
+	p.tasks.lost.Store("List pieces-", true)
+	m.fail = map[string]int{"main": 3}
+	p.plans(p.hub.Base)
+	p.piecesChecked(5)
+	p.logged("no list")
+	p.logged("no way there")
 }

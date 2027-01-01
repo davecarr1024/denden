@@ -150,11 +150,13 @@ func TestDendensOwnUpkeepIsNoRequest(t *testing.T) {
 		&taskv1.Task{Id: "records", Contract: project.RecordHelp.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "lessons", Contract: publish.KeepLessons.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "aligned", Contract: upkeep.ReviewAlignment.Name, State: taskv1.State_STATE_SUCCEEDED},
+		&taskv1.Task{Id: "pieces", Contract: upkeep.CheckPieces.Name, State: taskv1.State_STATE_SUCCEEDED},
 		&taskv1.Task{Id: "old", Contract: develop.WriteChange.Name, State: taskv1.State_STATE_SUCCEEDED, SubmittedAt: timestamppb.New(noon.Add(-30 * time.Hour))})
 	h.history = []*taskv1.Transition{
 		{Task: "lessons", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
 		{Task: "records", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
 		{Task: "aligned", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
+		{Task: "pieces", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon)},
 		{Task: "old", To: taskv1.State_STATE_SUCCEEDED, At: timestamppb.New(noon.Add(-time.Hour))},
 	}
 	want := `Nothing is asked of Denden. The last request ended <time datetime="2026-12-27T11:00:00Z">`

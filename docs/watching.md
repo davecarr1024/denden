@@ -507,7 +507,8 @@ check, assess or land a change that follows one that only looked leaves the requ
 its first minute.
 
 Denden's own upkeep, reading the documents into Knowledge, recording who helped, and once a day
-[asking whether the design still holds](design.md#asking-whether-the-design-still-holds), counts
+[asking whether the design still holds](design.md#asking-whether-the-design-still-holds) and
+[whether the pieces of the plan are there](design.md#asking-whether-the-pieces-are-there), counts
 as no request here.
 
 **Time lost.** *Bootstrap* alone then says what cost time in the last 24 hours, added up over all
