@@ -210,3 +210,61 @@ func TestSectionsNameTheirCode(t *testing.T) {
 		}
 	}
 }
+
+// formedPiece says what is wrong with the lines of a piece of the plan, which a section is if
+// it has a line "Kind:".
+func formedPiece(p Piece) []string {
+	lines := map[string][]string{}
+	for line := range strings.Lines(p.Text) {
+		for _, key := range []string{"Kind", "Done when", "Holds while", "Serves"} {
+			if value, is := strings.CutPrefix(strings.TrimSpace(line), key+": "); is {
+				lines[key] = append(lines[key], value)
+			}
+		}
+	}
+	var wrong []string
+	shown, other := "Done when", "Holds while"
+	switch kind := strings.Join(lines["Kind"], " "); kind {
+	case "":
+		return nil
+	case "development goal.":
+	case "operational goal.":
+		shown, other = other, shown
+	default:
+		wrong = append(wrong, "its kind is to be a development goal or an operational goal, not "+strconv.Quote(kind))
+	}
+	if len(lines[shown]) != 1 || len(lines[other]) != 0 {
+		wrong = append(wrong, fmt.Sprintf("it needs one line %q and none %q", shown+":", other+":"))
+	}
+	if len(lines["Serves"]) != 1 || !pieceLink.MatchString(lines["Serves"][0]) {
+		wrong = append(wrong, `it needs one line "Serves:" with a link to a section`)
+	}
+	return wrong
+}
+
+func TestPiecesOfThePlanSayWhatWouldShowThem(t *testing.T) {
+	t.Parallel()
+	text, err := os.ReadFile("../../docs/roadmap.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, piece := range Pieces("docs/roadmap.md", string(text)) {
+		for _, wrong := range formedPiece(piece) {
+			t.Errorf("%q in docs/roadmap.md: %s", piece.Heading, wrong)
+		}
+	}
+	const serves = "\n\nServes: [it](#it).\n"
+	for text, want := range map[string]int{
+		"No piece of the plan.\n":                                            0,
+		"Kind: development goal.\n\nDone when: it runs." + serves:            0,
+		"Kind: operational goal.\n\nHolds while: it runs." + serves:          0,
+		"Kind: operational goal.\n\nDone when: it runs." + serves:            1,
+		"Kind: development goal.\n\nDone when: it runs.\n\nServes: me.\n":    1,
+		"Kind: development goal.\n\nDone when: a.\n\nDone when: b." + serves: 1,
+		"Kind: wish.\n\nHolds while: it runs.\n":                             3,
+	} {
+		if got := formedPiece(Piece{Text: text}); len(got) != want {
+			t.Errorf("%q: %q, want %d", text, got, want)
+		}
+	}
+}
