@@ -34,6 +34,10 @@ type planBoard struct {
 	Stands                        bool
 	Total, Under, Unlisted, Added int
 	Sources                       []planSource
+	// Only the map asks for these. Elsewhere counts the requests at work that
+	// are in no row, and Unread says that the requests are not known.
+	Elsewhere int
+	Unread    bool
 }
 
 // planSource is the edition of a document that a table was read from.
@@ -49,6 +53,10 @@ type planRow struct {
 	Lines         []planLine
 	// Where says in words where the row stands.
 	Where string
+	// Now are the requests at work for the row, and quoted is what a choice may
+	// have quoted of it.
+	Now    []planRequest
+	quoted []planQuote
 }
 
 // planLine is one line of where the pieces stand.
@@ -61,10 +69,10 @@ type planLine struct {
 type planText struct{ First, Rest string }
 
 // planEntry is a row of one of the tables, with a cell for each column that is
-// read of it.
+// read of it. The text has every cell, as the document does.
 type planEntry struct {
-	number, title string
-	cells         []string
+	number, title, text string
+	cells               []string
 }
 
 // planFrom reads the two tables. The rows are matched by number, which only one
@@ -74,7 +82,8 @@ func planFrom(roadmap, standing projectDocument) planBoard {
 	order := planTable(&board, roadmap, orderPath, "The Order", "What to deliver on Den")
 	stands := planTable(&board, standing, outsidePath, "Where Each Piece Stands", "On main", "Under way", "Next")
 	for _, e := range order {
-		board.Rows = append(board.Rows, planRow{Number: e.number, Title: e.title, Deliver: planTextOf(e.cells[0])})
+		board.Rows = append(board.Rows, planRow{Number: e.number, Title: e.title, Deliver: planTextOf(e.cells[0]),
+			quoted: []planQuote{{orderPath, e.text}}})
 	}
 	for _, e := range stands {
 		at := slices.IndexFunc(board.Rows, func(r planRow) bool { return r.Number == e.number })
@@ -82,6 +91,7 @@ func planFrom(roadmap, standing projectDocument) planBoard {
 			at = len(board.Rows)
 			board.Rows = append(board.Rows, planRow{Number: e.number, Title: e.title})
 		}
+		board.Rows[at].quoted = append(board.Rows[at].quoted, planQuote{outsidePath, e.text})
 		board.Rows[at].Lines = append(board.Rows[at].Lines,
 			planLine{Title: e.title, Main: planTextOf(e.cells[0]), Under: planTextOf(e.cells[1]), Next: planTextOf(e.cells[2])})
 	}
@@ -185,7 +195,8 @@ func planEntries(lines, heads []string) ([]planEntry, bool) {
 		if named == nil || len(row) > len(table[0]) {
 			return nil, false
 		}
-		e := planEntry{number: named[1], title: named[2], cells: make([]string, len(heads))}
+		e := planEntry{number: named[1], title: named[2], cells: make([]string, len(heads)),
+			text: spaced("| " + strings.Join(row, " | ") + " |")}
 		copy(e.cells, row[1:])
 		entries = append(entries, e)
 	}
