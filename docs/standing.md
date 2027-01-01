@@ -32,7 +32,7 @@ on each day with work. A decision of mine counts as kept only once it is in this
 - **A request goes out with a review** and with `-rounds 5`. If its files all stand under `rule` in `.denden/project.json`, it
   can land without a session. If Codex is at its stop, Claude [stands in](design.md#reviews).
 - **Codex's week** ends on 8 January, 01:16 UTC. On 1 January 20 percent of it was used at 17:00 UTC and 26 at 18:23.
-  About 9.5 percent a day lasts until then, and reviews alone use two to three times that. Without #614 it reaches its
+  From there about 8.6 percent a day lasts until then, and reviews alone use two to three times that. Without #614 it reaches its
   stop around 3 January, and Claude stands in for all of its reviews, also of what is hard to undo.
 - **A fault in an open pull request of Denden** is repaired with `/denden repair` [there](design.md#asking-on-github).
 - **Codex writes only what fits:** at most 32 files and 512 KiB. So a request names with `-may-change` the tests that it
@@ -108,7 +108,7 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    On the night to 1 January both writers stood still from 01:17 to 01:32 UTC, because nobody had sent a request and Denden
    had used up its three choices of 24 hours. Since #518 they are twelve, and since #582 Denden
    starts none of them while both plans run short. What I said yes to on 1 January is all on `main` since 17:04 UTC. The first
-   choice after that came at 17:52 UTC, within minutes of the moment from which it was possible: a test that fails by chance. What
+   choice after that came at 17:52 UTC: to repair a test that fails by chance. What
    counts next is how many of its choices land without a session. #535 waits for two more [daily looks](design-reviews.md), to see
    whether their findings are worth a repair.
 
@@ -147,7 +147,7 @@ first, and nobody waits for my opinion on what is not [mine to decide](../AGENTS
 | Invariants | [Recovery with a bound](design.md#rules-on-trial), and verdicts for what sessions write (#605) | One policy of recovery for all workers (#613), which is read and waits for my yes. Today a third error within seconds ends a task |
 | Who may act | The server checks at each write to Knowledge that the calling task may do it (#612). It is read and waits for my yes | The same for GitHub |
 | Self-repair | A failure that came with the running release is repaired sooner (#617). It is read and waits for my yes | Denden's own picks say what will show that they work |
-| Speed and observability | Both savings are measured. A check takes 314 seconds at the median, and took 391 (#592). Codex reads 87,000 tokens in its search for defects, and read 110,000, though the changes grew (#568). Under way: a reviewer is shown the patch of a single commit once, and not twice (#619) | The daily look at the design |
+| Speed and observability | Both savings are measured. A check takes 314 seconds at the median, and took 391 (#592). Codex reads 87,000 tokens in its search for defects, and read 110,000, though the changes grew (#568). Since #619 a reviewer is shown the patch of a single commit once, and not twice, which is not measured yet | The daily look at the design |
 | Claude and Codex | While Codex would run out early, Claude alone searches ordinary changes for defects (#614). It is read and waits for my yes. OpenAI's cache can't help, because each run gets a key of its own | Whether Codex hands back fewer writes since #539. It has answered none since |
 | Reading, and landing | One session reads and another lands | |
 
@@ -243,8 +243,9 @@ quotes its evidence, and records where it ended. It stores invariants as Knowled
 change, because they are [state of the project](v2.md#who-owns-what). The order:
 
 1. A review is shown only the sections of the long documents that concern its change, by their
-   [names that stay](v2.md#pieces-from-documents) (#568). First measure on real reviews what that saves, then do
-   the same for the choice of work and for writers.
+   [names that stay](v2.md#pieces-from-documents) (#568). Of these documents a review is shown a fifth
+   at the median, which saves about 44,000 tokens a question. The choice of work reads parts of them already, and
+   for writers it would save little now.
 2. The pieces of the documents in Knowledge, without the rules, once something needs their versions.
 3. The review of the project, with what starts it. First one trial with a real model, for quality
    and cost, at about 11 to 17 answers a review.
