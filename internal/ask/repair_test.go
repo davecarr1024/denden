@@ -181,7 +181,7 @@ func TestTheOwnerHasAnOpenPullRequestRepaired(t *testing.T) {
 
 	fix := given.Load()
 	findings := fix.GetFindings()
-	if len(findings) != 1 || findings[0].Rank != reviewv1.Rank_RANK_SHOULD_FIX || findings[0].Problem != "It should say c." {
+	if len(findings) != 1 || findings[0].Rank != reviewv1.Rank_RANK_SHOULD_FIX || findings[0].Problem != "It should say c." || findings[0].Source != develop.ByPerson {
 		t.Errorf("the fixer was given %v", findings)
 	}
 	if fix.GetChecked().GetHead().GetRepository().GetCommit() != first.Head.SHA || !strings.Contains(fix.GetPatch().GetDiff(), "+b\n") {

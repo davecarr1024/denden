@@ -23,8 +23,6 @@ import (
 const (
 	// repairRounds is how many rounds a repair of an open pull request may take.
 	repairRounds = 2
-	// byOwner is the source of the finding that a comment asks to have repaired.
-	byOwner = "the owner, in a comment"
 	// stillGoing is why nothing else goes on from a pull request meanwhile.
 	stillGoing = "a change of this pull request is still going on"
 )
@@ -132,7 +130,7 @@ func (d Desk) repairOf(ctx context.Context, r request) (next *changev1.DevelopCh
 		Request: patch.Request, WithoutReview: first.WithoutReview,
 		// The opened version counts as the one round that has ended.
 		MaxRounds: 1 + repairRounds, FinishedRounds: 1, LastPatch: patch, LastChecked: opened.Checked,
-		LastReviewed: &changev1.Reviewed{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, Problem: r.text, Source: byOwner}}},
+		LastReviewed: &changev1.Reviewed{Findings: []*reviewv1.Finding{{Rank: reviewv1.Rank_RANK_SHOULD_FIX, Problem: r.text, Source: develop.ByPerson}}},
 	}, "", nil
 }
 
