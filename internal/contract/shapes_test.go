@@ -27,8 +27,12 @@ func TestEveryContractHasItsShapeListed(t *testing.T) {
 			t.Fatal(err)
 		}
 		if !slices.Equal(listed[key], parts) {
-			t.Errorf("add this line at the end of shapes.txt, and never change another of %s:\n%s",
-				key, shapeLine(listed, name, version, parts))
+			line, hint := shapeLine(listed, name, version, parts), ""
+			if line == key {
+				hint = "\nNothing in its shape changed. Unless something means something else now, take the raise back: " +
+					"a changed contract of a child needs none."
+			}
+			t.Errorf("add this line at the end of shapes.txt, and never change another of %s:\n%s%s", key, line, hint)
 		}
 	}
 }
@@ -68,6 +72,10 @@ func TestALaterLineSaysOnlyWhatDiffers(t *testing.T) {
 	}
 	if got := contract.ReadShapes(first + line + "\n")["a.B 2"]; !slices.Equal(got, []string{"y", "z"}) {
 		t.Errorf("version 2 has %v", got)
+	}
+	same := shapeLine(contract.ReadShapes(first), "a.B", "2", []string{"x", "y"})
+	if got := contract.ReadShapes(first + same + "\n")["a.B 2"]; same != "a.B 2" || !slices.Equal(got, []string{"x", "y"}) {
+		t.Errorf("a version with the same shape is listed as %q, with %v", same, got)
 	}
 }
 
@@ -115,12 +123,12 @@ func TestAProgramTakesAnOlderVersionOnlyIfOptionalThingsWereAdded(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Version = 100
 	without := func(i int) []string { return slices.Delete(slices.Clone(parts), i, i+1) }
 	var taken int
+	d.Version = 1
 	for i := range parts {
-		contract.AddShape(name, int32(i), without(i))
-		if d.Takes(int32(i)) {
+		contract.AddShape(name, 0, without(i))
+		if d.Takes(0) {
 			taken++
 		}
 	}
@@ -128,13 +136,43 @@ func TestAProgramTakesAnOlderVersionOnlyIfOptionalThingsWereAdded(t *testing.T) 
 	if taken == 0 || taken == len(parts) {
 		t.Errorf("took %d of %d", taken, len(parts))
 	}
-	contract.AddShape(name, 90, parts)
-	contract.AddShape(name, 91, append(slices.Clone(parts), "gone"))
-	contract.AddShape(name, 101, without(0))
-	for version, want := range map[int32]bool{100: true, 90: false, 91: false, 101: false, 99: false} {
-		if got := d.Takes(version); got != want {
-			t.Errorf("version %d is taken: %t, want %t", version, got, want)
+	// Some part may be added: the last one that was taken.
+	var less []string
+	for i := range parts {
+		contract.AddShape(name, 0, without(i))
+		if d.Takes(0) {
+			less = without(i)
 		}
+	}
+	more := append(slices.Clone(parts), "gone")
+	for _, c := range []struct {
+		why      string
+		versions [][]string // From 101 on. The contract's version is the one after them.
+		want     bool
+	}{
+		{"one step that adds", [][]string{less}, true},
+		{"a raise that adds nothing", [][]string{parts}, false},
+		{"something is gone", [][]string{more}, false},
+		{"an earlier raise that added nothing", [][]string{less, less}, false},
+		{"a later step lost a part", [][]string{less, more}, false},
+	} {
+		for i, shape := range c.versions {
+			contract.AddShape(name, int32(101+i), shape)
+		}
+		d.Version = int32(101 + len(c.versions))
+		if got := d.Takes(101); got != c.want {
+			t.Errorf("%s: taken is %t", c.why, got)
+		}
+	}
+	// A version in between that is not listed could have changed anything.
+	contract.AddShape(name, 201, less)
+	d.Version = 203
+	if d.Takes(201) || d.Takes(204) || !d.Takes(203) {
+		t.Error("only its own version is taken without a whole list")
+	}
+	contract.AddShape("no.such.Contract", 1, less)
+	if (contract.Definition{Name: "no.such.Contract", Version: 2}).Takes(1) {
+		t.Error("a contract that this program does not have takes an old version")
 	}
 	if _, err := contract.Shape("nothing"); err == nil {
 		t.Error("no such name has a shape")

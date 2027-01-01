@@ -31,7 +31,8 @@ import (
 // A shape is a set of parts, each a short hash: the method, every message and enum
 // that the input and output reach, and every field. A line of shapes.txt is
 // "name version part...". The first line of a contract holds its whole shape, and each
-// later one only what differs from the line before: +part and -part.
+// later one only what differs from the line before: +part and -part. A version that
+// was raised without a change of shape has a line with nothing after its number.
 
 //go:embed shapes.txt
 var shapesList string
@@ -52,7 +53,7 @@ func ReadShapes(list string) map[string][]string {
 	last := map[string][]string{}
 	for line := range strings.Lines(list) {
 		fields := strings.Fields(line)
-		if len(fields) < 3 || strings.HasPrefix(fields[0], "#") {
+		if len(fields) < 2 || strings.HasPrefix(fields[0], "#") {
 			continue
 		}
 		name := fields[0]
@@ -87,12 +88,42 @@ func (d Definition) Takes(version int32) bool {
 	if version == d.Version {
 		return true
 	}
-	found, ok := shapes().Load(d.Name + " " + strconv.Itoa(int(version)))
+	old, ok := listed(d.Name, version)
 	if !ok || version > d.Version {
 		return false
 	}
 	parts, err := partsOf(d.Name)
-	return err == nil && onlyAdds(found.([]string), parts)
+	if err != nil {
+		return false
+	}
+	// Every version since must have added something. One that did not was raised
+	// because something means something else, also if a later one adds.
+	had := old
+	for next := version + 1; next < d.Version; next++ {
+		have, ok := listed(d.Name, next)
+		if !ok || !grew(had, have) {
+			return false
+		}
+		had = have
+	}
+	var now []string
+	for _, p := range parts {
+		now = append(now, p.hash)
+	}
+	return grew(had, now) && onlyAdds(old, parts)
+}
+
+func listed(name string, version int32) ([]string, bool) {
+	found, ok := shapes().Load(name + " " + strconv.Itoa(int(version)))
+	if !ok {
+		return nil, false
+	}
+	return found.([]string), true
+}
+
+// grew reports whether now has all the parts of before, and more.
+func grew(before, now []string) bool {
+	return len(now) > len(before) && !slices.ContainsFunc(before, func(p string) bool { return !slices.Contains(now, p) })
 }
 
 // Older returns the earlier versions whose tasks this program takes.
@@ -106,25 +137,9 @@ func (d Definition) Older() []int32 {
 	return versions
 }
 
-// onlyAdds reports whether parts are the old ones and more, of which each may be
-// added. A new version that adds nothing changed only what something means.
+// onlyAdds reports whether each part that is not an old one may be added.
 func onlyAdds(old []string, parts []part) bool {
-	had := map[string]bool{}
-	for _, p := range old {
-		had[p] = true
-	}
-	kept, added := 0, 0
-	for _, p := range parts {
-		switch {
-		case had[p.hash]:
-			kept++
-		case p.addable:
-			added++
-		default:
-			return false
-		}
-	}
-	return kept == len(had) && added > 0
+	return !slices.ContainsFunc(parts, func(p part) bool { return !p.addable && !slices.Contains(old, p.hash) })
 }
 
 // Shape returns the parts of a contract as this program has it, in order.
