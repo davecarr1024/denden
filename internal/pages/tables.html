@@ -18,6 +18,7 @@
 {{template "plans" .Plans}}
 {{template "pace" .Pace}}
 {{template "goals" .}}
+{{template "cleared" .}}
 {{template "improved" .Improved}}
 {{template "weekly" .Weekly}}
 {{template "lessons" .Lessons}}
@@ -28,6 +29,7 @@
 
 {{define "changes"}}
 <p><a href="/bootstrap">How are we doing? See Bootstrap</a></p>
+{{template "cleared" .}}
 {{template "improved" .Improved}}
 {{template "weekly" .Weekly}}
 {{template "list" .}}
@@ -45,6 +47,15 @@
 
 {{/* A cell without a name is empty, and a narrow window leaves it out. */}}{{define "changerow"}}<tr data-task="{{text .Task.Id}}" id="change-{{.Task.Id}}"><td class="lead" data-label="Asked for"><a href="{{link .Task.Id}}">{{text .Asked}}</a></td><td class="{{.Sign.Look}} told" data-label="State"><i class="lamp" aria-hidden="true"></i>{{template "sign" .Sign}} {{template "why" .Sign}}{{range .Now}}<br>now {{.Doing}}{{with .Since}} since {{template "time" .}}{{end}}{{with .Held}} {{template "sign" .}} {{template "why" .}}{{end}}{{end}}{{if .Unread}}<br>Denden cannot read its details now.{{end}}</td><td{{if .Came}} class="told" data-label="What came of it"{{end}}>{{template "came" .}}</td><td{{if .Rounds}} data-label="Rounds"{{end}}>{{if .Rounds}}{{if .RepairFailed}}at least {{end}}{{.Rounds}}{{end}}</td><td{{if .Findings}} data-label="Reviewers' findings"{{end}}>{{text .Findings}}</td><td{{if .Task.SubmittedAt}} data-label="Submitted"{{end}}>{{with .Task.SubmittedAt}}{{template "time" .}}{{end}}</td><td{{if .Took}} data-label="Took"{{end}}>{{.Took}}</td><td{{if .Cost}} data-label="Cost"{{end}}>{{text .Cost}}</td></tr>
 {{end}}
+
+{{define "cleared"}}{{with .Cleared}}<section id="cleared">
+<details><summary><h2>Landed without asking you: {{if $.More}}at least {{end}}{{len .}} change{{if ne (len .) 1}}s{{end}}</h2></summary>
+<p>A rule could not approve these. An AI from the other provider than the writer's found that they loosen nothing, cost nothing and can be undone.</p>
+<ul>{{range .}}<li><a href="{{link .Task.Id}}">{{text .Title}}</a>{{with .URL}}, <a href="{{.}}">pull request</a>{{end}}<br>{{text .Cleared}}</li>
+{{end}}</ul>
+<p class="why">If one of them should have come to you, tell Denden.</p>
+</details></section>
+{{end}}{{end}}
 
 {{define "improved"}}
 <section id="improved">

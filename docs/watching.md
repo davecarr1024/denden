@@ -907,6 +907,17 @@ without a development agent, [on the tab *Bootstrap*](#how-are-we-doing). Every 
 A record is not judged again. The fake GitHub of the tests stands in for the real one, so
 how GitHub lists and marks what was merged has not been tried there.
 
+<a name="what-nobody-was-asked-about"></a>
+## What Nobody Was Asked About
+
+Above what improved stands *Landed without asking you*: each change that a rule could not approve and that
+landed because [a model cleared it](design.md#a-models-opinion-on-landing), with that model's reason and a link to
+the pull request. It reads the value of each of the latest requests and nothing below them, so it holds
+more than the ten that are read in detail, and says *at least* where older requests are left out. What an
+older version of Denden landed does not say what cleared it. Without such a change the part is missing.
+
+Code: `internal/pages/changes.go`.
+
 <a name="what-improved"></a>
 ## What Improved
 

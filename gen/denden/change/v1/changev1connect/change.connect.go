@@ -85,6 +85,7 @@ type ChangeServiceClient interface {
 	// Version 6 keeps the round and its approval steps on the same contracts.
 	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
 	// Version 9 has a failed head that the fixer left as it is checked once more.
+	// Version 10 says what cleared a landed change.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -111,6 +112,7 @@ type ChangeServiceClient interface {
 	// Version 8 asks a model whether a change may land that a model may approve.
 	// Version 9 has a change explained before its owner is asked.
 	// Version 10 has a failed head that the fixer left as it is checked once more.
+	// Version 11 says what cleared a landed change.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -170,6 +172,7 @@ type ChangeServiceClient interface {
 	// Version 3 goes on with that next step, and so does 4.
 	// Version 5 has the change repaired if the owner asks for that.
 	// Version 6 goes on with the next step that can have a failed head checked once more.
+	// Version 7 says what cleared a landed change.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -182,6 +185,7 @@ type ChangeServiceClient interface {
 	// Version 5 accepts a review that stood in, for an ordinary change.
 	// Version 6 needs as many reviews as the project's settings say, and accepts a first
 	// review that stood in for any change.
+	// Version 7 says what cleared a landed change.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }
@@ -393,6 +397,7 @@ type ChangeServiceHandler interface {
 	// Version 6 keeps the round and its approval steps on the same contracts.
 	// Version 7 keeps the round on the same contracts as the next step, and so does 8.
 	// Version 9 has a failed head that the fixer left as it is checked once more.
+	// Version 10 says what cleared a landed change.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	DevelopChange(context.Context, *connect.Request[v1.DevelopChangeRequest]) (*connect.Response[v1.Developed], error)
@@ -419,6 +424,7 @@ type ChangeServiceHandler interface {
 	// Version 8 asks a model whether a change may land that a model may approve.
 	// Version 9 has a change explained before its owner is asked.
 	// Version 10 has a failed head that the fixer left as it is checked once more.
+	// Version 11 says what cleared a landed change.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	NextStep(context.Context, *connect.Request[v1.NextStepRequest]) (*connect.Response[v1.Developed], error)
@@ -478,6 +484,7 @@ type ChangeServiceHandler interface {
 	// Version 3 goes on with that next step, and so does 4.
 	// Version 5 has the change repaired if the owner asks for that.
 	// Version 6 goes on with the next step that can have a failed head checked once more.
+	// Version 7 says what cleared a landed change.
 	// buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	Answered(context.Context, *connect.Request[v1.AnsweredRequest]) (*connect.Response[v1.Developed], error)
@@ -490,6 +497,7 @@ type ChangeServiceHandler interface {
 	// Version 5 accepts a review that stood in, for an ordinary change.
 	// Version 6 needs as many reviews as the project's settings say, and accepts a first
 	// review that stood in for any change.
+	// Version 7 says what cleared a landed change.
 	// buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
 	LandChange(context.Context, *connect.Request[v1.LandChangeRequest]) (*connect.Response[v1.Landing], error)
 }

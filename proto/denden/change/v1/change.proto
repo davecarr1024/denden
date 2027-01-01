@@ -19,11 +19,12 @@ service ChangeService {
   // Version 6 keeps the round and its approval steps on the same contracts.
   // Version 7 keeps the round on the same contracts as the next step, and so does 8.
   // Version 9 has a failed head that the fixer left as it is checked once more.
+  // Version 10 says what cleared a landed change.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc DevelopChange(DevelopChangeRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 9
+      version: 10
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -71,11 +72,12 @@ service ChangeService {
   // Version 8 asks a model whether a change may land that a model may approve.
   // Version 9 has a change explained before its owner is asked.
   // Version 10 has a failed head that the fixer left as it is checked once more.
+  // Version 11 says what cleared a landed change.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc NextStep(NextStepRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 10
+      version: 11
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -196,11 +198,12 @@ service ChangeService {
   // Version 3 goes on with that next step, and so does 4.
   // Version 5 has the change repaired if the owner asks for that.
   // Version 6 goes on with the next step that can have a failed head checked once more.
+  // Version 7 says what cleared a landed change.
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc Answered(AnsweredRequest) returns (Developed) {
     option (denden.contract.v1.contract) = {
-      version: 6
+      version: 7
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_SPEND_MONEY,
@@ -218,10 +221,11 @@ service ChangeService {
   // Version 5 accepts a review that stood in, for an ordinary change.
   // Version 6 needs as many reviews as the project's settings say, and accepts a first
   // review that stood in for any change.
+  // Version 7 says what cleared a landed change.
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc LandChange(LandChangeRequest) returns (Landing) {
     option (denden.contract.v1.contract) = {
-      version: 6
+      version: 7
       effects: [
         EFFECT_READ_NETWORK,
         EFFECT_LAND_CHANGE
@@ -444,6 +448,9 @@ message Landing {
   string commit = 1;
   // Everything that keeps the change from being landed, if it was not.
   repeated string reasons = 2;
+  // Whose model cleared a landed change that a rule could not approve, and why, in words. It
+  // is empty if a rule or the owner approved it, and for what an older version landed.
+  string cleared = 3;
 }
 
 message DevelopChangeRequest {

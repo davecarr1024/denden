@@ -1617,7 +1617,10 @@ type Landing struct {
 	// The commit that is now on main. It is empty if the change was not landed.
 	Commit string `protobuf:"bytes,1,opt,name=commit,proto3" json:"commit,omitempty"`
 	// Everything that keeps the change from being landed, if it was not.
-	Reasons       []string `protobuf:"bytes,2,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	Reasons []string `protobuf:"bytes,2,rep,name=reasons,proto3" json:"reasons,omitempty"`
+	// Whose model cleared a landed change that a rule could not approve, and why, in words. It
+	// is empty if a rule or the owner approved it, and for what an older version landed.
+	Cleared       string `protobuf:"bytes,3,opt,name=cleared,proto3" json:"cleared,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1664,6 +1667,13 @@ func (x *Landing) GetReasons() []string {
 		return x.Reasons
 	}
 	return nil
+}
+
+func (x *Landing) GetCleared() string {
+	if x != nil {
+		return x.Cleared
+	}
+	return ""
 }
 
 type DevelopChangeRequest struct {
@@ -2485,10 +2495,11 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x04step\x18\x01 \x01(\v2!.denden.change.v1.NextStepRequestR\x04step\x12>\n" +
 	"\bquestion\x18\x02 \x01(\v2\".denden.decision.v1.ApproveRequestR\bquestion\x128\n" +
 	"\bapproval\x18\x03 \x01(\v2\x1c.denden.decision.v1.ApprovalR\bapproval\x12\x1a\n" +
-	"\bapproved\x18\x04 \x01(\tR\bapproved\";\n" +
+	"\bapproved\x18\x04 \x01(\tR\bapproved\"U\n" +
 	"\aLanding\x12\x16\n" +
 	"\x06commit\x18\x01 \x01(\tR\x06commit\x12\x18\n" +
-	"\areasons\x18\x02 \x03(\tR\areasons\"\xd2\x03\n" +
+	"\areasons\x18\x02 \x03(\tR\areasons\x12\x18\n" +
+	"\acleared\x18\x03 \x01(\tR\acleared\"\xd2\x03\n" +
 	"\x14DevelopChangeRequest\x129\n" +
 	"\arequest\x18\x01 \x01(\v2\x1f.denden.change.v1.ChangeRequestR\arequest\x12\x1d\n" +
 	"\n" +
@@ -2549,13 +2560,13 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\x03end2\xfd\n" +
 	"\n" +
 	"\rChangeService\x12b\n" +
-	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\t\x1a\x04\x01\x02\x04\x05\x12X\n" +
+	"\rDevelopChange\x12&.denden.change.v1.DevelopChangeRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\n" +
+	"\x1a\x04\x01\x02\x04\x05\x12X\n" +
 	"\vWriteChange\x12$.denden.change.v1.WriteChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x03\x1a\x02\x01\x02\x12T\n" +
 	"\tFixChange\x12\".denden.change.v1.FixChangeRequest\x1a\x17.denden.change.v1.Patch\"\n" +
 	"\xa2\xbb\x18\x06\b\x04\x1a\x02\x01\x02\x12X\n" +
-	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\n" +
-	"\x1a\x04\x01\x02\x04\x05\x12Y\n" +
+	"\bNextStep\x12!.denden.change.v1.NextStepRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\v\x1a\x04\x01\x02\x04\x05\x12Y\n" +
 	"\fUpdateChange\x12%.denden.change.v1.UpdateChangeRequest\x1a\x17.denden.change.v1.Patch\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x01\x12[\n" +
 	"\rPublishChange\x12&.denden.change.v1.PublishChangeRequest\x1a\x16.denden.change.v1.Head\"\n" +
 	"\xa2\xbb\x18\x06\b\x01\x1a\x02\x01\x04\x12Z\n" +
@@ -2569,10 +2580,10 @@ const file_denden_change_v1_change_proto_rawDesc = "" +
 	"\vJudgeChange\x12$.denden.change.v1.JudgeChangeRequest\x1a\x1a.denden.change.v1.Judgment\"\t\xa2\xbb\x18\x05\b\x02\x1a\x01\x02\x12b\n" +
 	"\rExplainChange\x12&.denden.change.v1.ExplainChangeRequest\x1a\x1e.denden.change.v1.Consequences\"\t\xa2\xbb\x18\x05\b\x01\x1a\x01\x02\x12Q\n" +
 	"\bAskOwner\x12!.denden.change.v1.AskOwnerRequest\x1a\x17.denden.change.v1.Asked\"\t\xa2\xbb\x18\x05\b\x03\x1a\x01\x01\x12X\n" +
-	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\x06\x1a\x04\x01\x02\x04\x05\x12X\n" +
+	"\bAnswered\x12!.denden.change.v1.AnsweredRequest\x1a\x1b.denden.change.v1.Developed\"\f\xa2\xbb\x18\b\b\a\x1a\x04\x01\x02\x04\x05\x12X\n" +
 	"\n" +
 	"LandChange\x12#.denden.change.v1.LandChangeRequest\x1a\x19.denden.change.v1.Landing\"\n" +
-	"\xa2\xbb\x18\x06\b\x06\x1a\x02\x01\x05B>Z<github.com/davecarr1024/denden/gen/denden/change/v1;changev1b\x06proto3"
+	"\xa2\xbb\x18\x06\b\a\x1a\x02\x01\x05B>Z<github.com/davecarr1024/denden/gen/denden/change/v1;changev1b\x06proto3"
 
 var (
 	file_denden_change_v1_change_proto_rawDescOnce sync.Once
