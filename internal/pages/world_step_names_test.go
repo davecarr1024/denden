@@ -22,7 +22,8 @@ const wronglyNamed = `((mayBeCut) => {
 	if (!region) return ["no request is looked at closely"];
 	// What is only read aloud is one pixel wide in the layout, and wider than that
 	// on the screen where the map is drawn larger.
-	const seen = (n) => n.checkVisibility() && n.offsetWidth > 1;
+	// A request that stepped back is no obstacle.
+	const seen = (n) => n.checkVisibility({checkOpacity: true}) && n.offsetWidth > 1 && !n.closest(".region.aside");
 	const rects = (node) => {
 		const range = document.createRange();
 		range.selectNodeContents(node);
