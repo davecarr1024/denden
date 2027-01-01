@@ -132,8 +132,7 @@ waits for a reading by Codex.*
   is cached costs a twentieth. The documents are the same each time, but the question before them differs, and
   so do the form of the answer and the key that the program sends. Whether another order would help has to be
   measured. Do that before cutting more out of reviews.
-- **No code uses it:** `Get` in `internal/view/compute.go`, with `explain` and `unpack`, about 120
-  lines. Only tests use `Edit` in `internal/workspace`.
+- **Only tests use it:** `Edit` in `internal/workspace`.
 - **Before a model's yes lands changes (#228):** `judged` in `internal/publish` compares the input as it was
   submitted, while the rest of landing compares the complete one. And two functions named `provider` read
   who made something in two ways, from the last attempt and from the one that succeeded.
