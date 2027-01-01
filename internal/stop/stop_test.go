@@ -62,6 +62,15 @@ func signed(s passkey.Signature) string {
 	return form.Encode()
 }
 
+// ownClient returns a client with a transport of its own. Closing any test server closes
+// the idle connections of Go's default transport, also under a request of another test.
+func ownClient(t *testing.T) *http.Client {
+	t.Helper()
+	transport := &http.Transport{}
+	t.Cleanup(transport.CloseIdleConnections)
+	return &http.Client{Transport: transport}
+}
+
 // send asks as a browser does, through a proxy that names ann if no other login is given, and returns the status and the page.
 func send(t *testing.T, method, url, form, site string, login ...string) (int, string) {
 	t.Helper()
@@ -72,7 +81,7 @@ func send(t *testing.T, method, url, form, site string, login ...string) (int, s
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	request.Header.Set("Sec-Fetch-Site", site)
 	request.Header.Set("Tailscale-User-Login", append(login, "ann@example.com")[0])
-	response, err := http.DefaultClient.Do(request)
+	response, err := ownClient(t).Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +109,7 @@ func TestTheOwnerStopsAndStartsFromThePage(t *testing.T) {
 	t.Parallel()
 	d, key := &den{}, passkeytest.New(t)
 	at := serve(t, d, key.Public())
-	ask := stop.Ask(http.DefaultClient, at+"/")
+	ask := stop.Ask(ownClient(t), at+"/")
 
 	status, body := send(t, http.MethodGet, at+stop.Path, "", "")
 	expect(t, status, body, http.StatusOK, "Denden is working", `value="stop"`, `href="/execution"`)
@@ -209,7 +218,7 @@ func TestTheWorkersAddressOnlySaysWhetherItIsStopped(t *testing.T) {
 			status, body := send(t, http.MethodPost, server.URL+stop.Path, form, "same-origin", "ann@example.com")
 			expect(t, status, body, http.StatusForbidden, "This address is for its workers")
 		}
-		if got, err := stop.Ask(http.DefaultClient, server.URL)(t.Context()); err != nil || got != stopped || d.now.Number != 7 {
+		if got, err := stop.Ask(ownClient(t), server.URL)(t.Context()); err != nil || got != stopped || d.now.Number != 7 {
 			t.Errorf("asked, it says %v, %v, and is %+v", got, err, d.now)
 		}
 	}
@@ -276,7 +285,7 @@ func TestAskingFailsWithoutAClearAnswer(t *testing.T) {
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
 	for _, server := range []string{other.URL, gone.URL, "http://\x00"} {
-		if _, err := stop.Ask(http.DefaultClient, server)(t.Context()); err == nil {
+		if _, err := stop.Ask(ownClient(t), server)(t.Context()); err == nil {
 			t.Errorf("an answer from %q", server)
 		}
 	}
