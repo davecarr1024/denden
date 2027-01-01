@@ -105,6 +105,24 @@ panel: at the right of a wide window, and from the bottom of a narrow one. Only 
 selected stays in view beside it, and Escape or a click on empty space closes it. A drag of the mouse never
 selects the map as text.
 
+## Zoomed Out To Projects
+
+*Decided on 1 January. The [map of the plan](watching.md) at `/plan` is not it: that is a page of its own, one step beside the world.*
+
+- **One smooth zoom.** Farther out, all cells of requests shrink to small parts and become part of one larger cell,
+  their project. Nothing is exchanged for another picture on the way, and zooming in leads back to the same requests.
+- **Every project is there,** each as a cell of its own, also when only one exists.
+- **The details of a project are reached from it:** its goals, how far it is, and links to what Den knows of its
+  state. The first idea is a click that opens the panel, as for a request. A tab for projects holds the same.
+
+Not decided:
+
+- **How goals are drawn.** Shapes inside the project that stand for its goals, beside the cells at work, and
+  can be zoomed into, are one thought.
+- **The name for a cell.** It is called a cell or a request today. *Job* is proposed, so that a project has jobs
+  and a job has tasks. Until that is settled, nothing is renamed.
+- **What becomes of `/plan`** once the zoom leads to projects.
+
 ## Reaching In
 
 - **What is that?** A click on a piece of information or a result shows what it really is, in place.
@@ -126,6 +144,8 @@ this order, and [where things stand](standing.md) says how far each is:
 6. Nothing jumps, and things push, with the same posture for the same kind; then the tint of each kind,
    and then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
+8. The [zoom out to projects](#zoomed-out-to-projects), which goes before what is still open above: first the zoom
+   itself, then the panel and the tab
 
 It goes on in a lane of its own, [beside the rest of the plan](standing.md#what-comes-first).
 What comes later is under [ideas](ideas.md#the-world-as-a-place).

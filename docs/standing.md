@@ -216,7 +216,8 @@ Written and not sent, because they change the same files as a pull request that 
 Denden starts nothing of its own while the plans are heading to run out: #578 is written, and is repaired before it lands. An old
 reading of a plan must not hold work back, because a plan that nobody asks gets no new reading.
 
-Of [the world's direction](world.md#order-of-work) these pieces are open: things that push each other, a text that I write to a
+Of [the world's direction](world.md#order-of-work) the [zoom out to projects](world.md#zoomed-out-to-projects) comes first now. These pieces are
+open too: things that push each other, a text that I write to a
 cell, a lock that keeps the view where I put it, a tint for each kind of work, and a map that says since when it is cut off.
 
 Denden's first [daily look](design-reviews.md) at its own design, on 1 January, found three things. An earlier child with another
