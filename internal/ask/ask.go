@@ -83,6 +83,9 @@ type Desk struct {
 	landed map[string]bool
 	// looked holds what was found in the tasks of finished requests. Run makes it.
 	looked map[string]looked
+	// built says whether a build, the first of the two commits, holds the second. That
+	// never changes. Run makes it.
+	built map[[2]string]bool
 	// Commit is what this program was built from.
 	Commit string
 	// Daily is how many changes the project lets Denden start of its own accord in a day,
@@ -101,6 +104,7 @@ var errStranger = errors.New("GitHub shows an answer as another account's")
 // Run looks for requests until the context ends.
 func (d Desk) Run(ctx context.Context) {
 	d.landed, d.looked, d.planned = map[string]bool{}, map[string]looked{}, &planState{}
+	d.built = map[[2]string]bool{}
 	for {
 		err := d.look(ctx)
 		if errors.Is(err, errStranger) {
@@ -193,7 +197,8 @@ func (d Desk) look(ctx context.Context) error {
 		}
 	}
 	// After the steps of a proposal, which are as good as begun.
-	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx), d.reviewAlignment(ctx))...)
+	return errors.Join(append(failed, d.goOn(ctx, seen), d.planNext(ctx), d.reviewAlignment(ctx),
+		d.checkShows(ctx, me, said))...)
 }
 
 // by reports whether the desk made a comment. Anyone can write its marks, but not as
