@@ -207,7 +207,7 @@ func (p *planner) changes(count int) (found []*taskv1.Task) {
 func (p *planner) awaited() {
 	p.t.Helper()
 	eventually.Within(p.t, 30*time.Second, "a choice to be asked for", func() error {
-		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "next-"}))
 		if err == nil && len(listed.Msg.Tasks) == 0 {
 			err = errors.New("not yet")
 		}
@@ -242,10 +242,22 @@ func (p *planner) judgedToday() {
 	}
 }
 
+// checkedToday asks for a check of the pieces, so that for a day the desk starts none.
+func (p *planner) checkedToday() {
+	p.t.Helper()
+	_, err := work.Submit(p.t.Context(), work.Client{Tasks: p.real.Tasks, CapMicrodollars: 1e6}, "pieces-today", upkeep.CheckPieces,
+		&upkeepv1.CheckPiecesRequest{Repository: githubtest.Name, Commit: p.hub.Base})
+	if err != nil {
+		p.t.Fatal(err)
+	}
+}
+
 func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 3)
 	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring", "Shine")
+	// Else the second lost answer could be that of a check of the pieces.
+	p.checkedToday()
 	// The answers to asking for a choice and to starting it are lost.
 	p.tasks.Next("Submit", worktest.AnswerLost, worktest.AnswerLost)
 	p.tasks.Next("Get", worktest.Unavailable)
@@ -257,7 +269,7 @@ func TestTheDeskStartsWhatWasChosenAndThenHasTheNextChosen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if asked.Request.Text != "Ring\n\nDo it.\n\nDenden chose this from docs/roadmap.md, which says:\nIt rings when asked." ||
-		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 10e6 || task.Origin.GetKind() != "denden" {
+		asked.Request.Repository.Commit != p.hub.Base || len(asked.Request.MayChange) != 1 || task.CapMicrodollars != 9e6 || task.Origin.GetKind() != "denden" {
 		t.Errorf("asked for %v", task)
 	}
 
@@ -526,11 +538,11 @@ func TestAHeldChangeThatDendenChoseDoesNotStopTheNextChoice(t *testing.T) {
 	p.chosen(3)
 }
 
-// roots waits until there are so many requests, and returns them.
+// roots waits until there are so many choices and changes of them, and returns them.
 func (p *planner) roots(count int) (found []*taskv1.Task) {
 	p.t.Helper()
 	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("request %d", count), func() error {
-		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true}))
+		listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "next-"}))
 		if err != nil {
 			return err
 		}
