@@ -5,7 +5,6 @@ package drift_test
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,7 +22,6 @@ import (
 	"github.com/davecarr1024/denden/internal/config"
 	"github.com/davecarr1024/denden/internal/drift"
 	"github.com/davecarr1024/denden/internal/testkit/dbtest"
-	"github.com/davecarr1024/denden/internal/testkit/eventually"
 	"github.com/davecarr1024/denden/internal/testkit/servertest"
 	"github.com/davecarr1024/denden/internal/work"
 )
@@ -63,7 +61,7 @@ func (l *losing) PutVersion(ctx context.Context, request *connect.Request[knowle
 }
 
 // hurried is a scheduler that cuts every postponement short, so that a test need
-// not wait for it. It counts those that asked for half a minute for Knowledge.
+// not wait for it. It counts those for Knowledge.
 type hurried struct {
 	taskv1connect.TaskServiceClient
 	waits atomic.Int32
@@ -71,7 +69,7 @@ type hurried struct {
 
 func (h *hurried) Finish(ctx context.Context, request *connect.Request[taskv1.FinishRequest]) (*connect.Response[taskv1.FinishResponse], error) {
 	if p := request.Msg.GetPostpone(); p != nil {
-		if p.Delay.AsDuration() == 30*time.Second && strings.HasPrefix(p.WaitingFor, "Knowledge to answer") {
+		if p.WaitingFor == "Denden's server to answer" {
 			h.waits.Add(1)
 		}
 		p.Delay = durationpb.New(time.Millisecond)
@@ -141,23 +139,4 @@ func TestWhatWasStoredBeforeAnOutageIsFoundAgain(t *testing.T) {
 	if got := store.puts.Load(); got != 2 {
 		t.Errorf("%d versions were put, want 2", got)
 	}
-}
-
-func TestTheTextOfAnOutageIsNotRecorded(t *testing.T) {
-	t.Parallel()
-	s, _ := outlasting(t, func(k knowledgev1connect.KnowledgeServiceClient) knowledgev1connect.KnowledgeServiceClient {
-		return &unreachable{KnowledgeServiceClient: k, outages: 1_000_000}
-	})
-	if _, err := work.Submit(t.Context(), s.client, "remember", drift.Remember, &driftv1.RememberRequest{
-		Claims: &driftv1.Claims{Record: recordAt},
-	}); err != nil {
-		t.Fatal(err)
-	}
-	eventually.Within(t, limit, "the task to wait", func() error {
-		attempts := s.task("remember").Attempts
-		if len(attempts) == 0 || attempts[0].Explanation != "Knowledge to answer (unavailable)" {
-			return fmt.Errorf("attempts: %v", attempts)
-		}
-		return nil
-	})
 }

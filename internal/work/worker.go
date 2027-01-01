@@ -115,6 +115,8 @@ type Worker struct {
 	Slots int
 	// Poll is how long to wait when there is nothing to do.
 	Poll time.Duration
+	// Pause is the least that a task waits for who is away.
+	Pause time.Duration
 	// Grace is how long running attempts may continue after a stop.
 	Grace time.Duration
 
@@ -129,7 +131,7 @@ type Worker struct {
 // an attempt was promised, and paid for.
 func NewWorker(name string, tasks taskv1connect.TaskServiceClient, log *slog.Logger, implementations ...Implementation) *Worker {
 	w := &Worker{
-		Name: name, Tasks: tasks, Log: log, Slots: defaultSlots, Poll: defaultPoll, Grace: defaultGrace,
+		Name: name, Tasks: tasks, Log: log, Slots: defaultSlots, Poll: defaultPoll, Pause: firstPause, Grace: defaultGrace,
 		runs: map[string]Implementation{},
 	}
 	for _, i := range implementations {
@@ -237,6 +239,7 @@ func (w *Worker) attempt(ctx context.Context, claimed *taskv1.ClaimResponse, ask
 	}
 	succeeded := err == nil
 	if err != nil {
+		err = w.outlast(err, task, claimed.Task.Attempts)
 		log.InfoContext(ctx, "attempt did not succeed", "error", err)
 		request = finishError(err)
 	}
@@ -350,6 +353,7 @@ type Task struct {
 	waiting   int
 	holdsSlot bool
 	models    []string
+	usage     *taskv1.Usage // What the scheduler knows that this attempt cost.
 }
 
 // AnsweredBy records the names of models that have answered, as their provider
@@ -452,8 +456,14 @@ func (t *Task) freeSlot() {
 func (t *Task) ReportUsage(ctx context.Context, usage *taskv1.Usage) error {
 	ctx, end := outlive(ctx, reportLimit)
 	defer end()
-	return retry(ctx, func() error {
+	err := retry(ctx, func() error {
 		_, err := t.worker.Tasks.ReportUsage(ctx, connect.NewRequest(&taskv1.ReportUsageRequest{Lease: t.lease, Usage: usage}))
 		return err
 	})
+	if err == nil {
+		t.mu.Lock()
+		defer t.mu.Unlock()
+		t.usage = usage
+	}
+	return err
 }

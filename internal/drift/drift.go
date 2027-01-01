@@ -33,9 +33,6 @@ const (
 	maxKinds   = 5
 	maxExcerpt = 4000 // bytes
 	maxClaim   = 1000 // bytes
-
-	// knowledgeDelay is how long a task waits before it asks Knowledge again.
-	knowledgeDelay = 30 * time.Second
 )
 
 // The contracts of status drift.
@@ -235,12 +232,6 @@ func (s store) remember(ctx context.Context, _ *work.Task, in *driftv1.RememberR
 	remembered := &driftv1.Remembered{}
 	save := func(item string, value proto.Message, from *driftv1.Repository) error {
 		ref, err := s.save(ctx, item, value, from)
-		// An outage is no fault of the task, so it costs no attempt.
-		if code := connect.CodeOf(err); code == connect.CodeUnavailable || code == connect.CodeDeadlineExceeded {
-			// Only the code is recorded, because the text of an error can name an
-			// address, which can hold a password, and tasks are shown in public.
-			return &work.Postponement{Delay: knowledgeDelay, WaitingFor: "Knowledge to answer (" + code.String() + ")"}
-		}
 		if err == nil {
 			remembered.Refs = append(remembered.Refs, ref)
 		}

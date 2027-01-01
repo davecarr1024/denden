@@ -278,7 +278,8 @@ func (w Writer) edit(ctx context.Context, t *work.Task, request *changev1.Change
 		LocalRepositories: w.LocalRepositories,
 	})
 	if err != nil {
-		return nil, err
+		// No model was asked, so an outage of GitHub costs nothing and the task waits.
+		return nil, errors.Join(err, t.ReportUsage(ctx, &taskv1.Usage{}))
 	}
 	defer func() { err = errors.Join(err, files.Close()) }()
 

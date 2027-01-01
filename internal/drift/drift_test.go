@@ -552,7 +552,6 @@ func TestBrokenDownloadsAreTriedAgain(t *testing.T) {
 			_ = tar.NewWriter(zipped).WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: "x/README.md", Size: 1000})
 			_ = zipped.Close()
 		},
-		"server error": func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -561,9 +560,21 @@ func TestBrokenDownloadsAreTriedAgain(t *testing.T) {
 			expectRetry(t, drift.GitHub{Client: bad.Client(), Archives: bad.URL, MaxBytes: 1 << 20, MaxFiles: 10}, "dave/spring_body_lab")
 		})
 	}
+	t.Run("server error", func(t *testing.T) {
+		t.Parallel()
+		bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusBadGateway) }))
+		t.Cleanup(bad.Close)
+		expectRetry(t, drift.GitHub{Client: bad.Client(), Archives: bad.URL}, "GitHub to answer")
+	})
 	t.Run("nothing there", func(t *testing.T) {
 		t.Parallel()
-		expectRetry(t, drift.GitHub{Client: http.DefaultClient, Archives: "http://127.0.0.1:1"}, "download")
+		expectRetry(t, drift.GitHub{Client: http.DefaultClient, Archives: "http://127.0.0.1:1"}, "GitHub to answer")
+	})
+	t.Run("refused", func(t *testing.T) {
+		t.Parallel()
+		bad := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }))
+		t.Cleanup(bad.Close)
+		expectRetry(t, drift.GitHub{Client: bad.Client(), Archives: bad.URL}, "GitHub answered 403")
 	})
 	t.Run("bad address", func(t *testing.T) {
 		t.Parallel()
@@ -702,7 +713,7 @@ type forgetful struct {
 
 func (f forgetful) GetVersion(ctx context.Context, request *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
 	if request.Msg.Version != 0 {
-		return nil, connect.NewError(connect.CodeUnavailable, errors.New("cannot recall"))
+		return nil, connect.NewError(connect.CodeInternal, errors.New("cannot recall"))
 	}
 	return f.KnowledgeServiceClient.GetVersion(ctx, request)
 }
@@ -720,7 +731,7 @@ func TestRememberingNeedsTheOlderVersions(t *testing.T) {
 	}
 	s.stop()
 	startWorker(t, s.server, s.server.Tasks, drift.Implementations(s.github.GitHub, forgetful{s.server.Knowledge})...)
-	expectBrokenAttempt(t, s.server, drift.Remember.Name, about(3), "Knowledge to answer (unavailable)")
+	expectBrokenAttempt(t, s.server, drift.Remember.Name, about(3), "cannot recall")
 }
 
 func TestThePublicGitHubIsUsedOutsideTests(t *testing.T) {

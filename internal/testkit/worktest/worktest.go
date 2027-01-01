@@ -200,7 +200,7 @@ type Worker struct {
 // which needs more must say so.
 func (o *Office) Worker(name string, implementations ...work.Implementation) *Worker {
 	w := work.NewWorker(name, o.Tasks, o.Logs.Logger(), implementations...)
-	w.Slots, w.Poll, w.Grace = 1, poll, grace
+	w.Slots, w.Poll, w.Pause, w.Grace = 1, poll, poll, grace
 	return &Worker{Worker: w, t: o.t, stopped: make(chan struct{})}
 }
 
