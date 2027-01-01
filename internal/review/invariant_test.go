@@ -82,6 +82,9 @@ func TestReviewsAskAboutTheProjectsOtherRules(t *testing.T) {
 		if !strings.Contains(trusted, one.Mark+" "+one.Statement+" "+one.Test) {
 			t.Errorf("the question does not ask about %s", one.Mark)
 		}
+		if again := strings.Contains(trusted, one.Test+" If a break has to block"); again == one.Blocks {
+			t.Errorf("%s blocks: %t, and asks for a second finding: %t", one.Mark, one.Blocks, again)
+		}
 		if strings.Contains(question(opinion, in.Material, nil), one.Mark) {
 			t.Errorf("a review without the project's invariant asks about %s", one.Mark)
 		}

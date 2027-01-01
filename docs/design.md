@@ -1261,7 +1261,7 @@ Code: `scripts/den.sh`, `scripts/host.sh`, `scripts/home.sh`, `internal/heartbea
 scripts do for them:
 
 - `make review` shows Codex every commit since `main` and the whole difference, including
-  staged work, and asks for a verdict on each [invariant](#ranked-rules). It keeps the
+  staged work, and asks for a verdict on each [invariant](#rules-on-trial). It keeps the
   report on this machine, and posts it only when told to.
 - `make submit` refuses a commit that is not the head of an open pull request to `main`.
   It pushes the commit to a temporary `presubmit/` branch, unless GitHub has already
@@ -1332,7 +1332,7 @@ new words are a new version. Today that is one rule, about workers.
 
 Code: `internal/review`, `internal/project`.
 
-<a name="ranked-rules"></a>
+<a name="rules-on-trial"></a>
 **Ranked rules.** The same file lists further `rules`, each with a rank. The question that
 asks about the rule in force asks about these too, in the same call. A break is a finding
 that begins with `[rule: NAME@VERSION]`, and the program gives it the rank of the rule,

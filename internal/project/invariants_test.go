@@ -68,12 +68,12 @@ func TestARuleKeepsItsWords(t *testing.T) {
 
 func TestABreakOfARuleHasTheRankOfTheRule(t *testing.T) {
 	t.Parallel()
-	const waits, said, minor = reviewv1.Rank_RANK_BLOCKING, reviewv1.Rank_RANK_SHOULD_FIX, reviewv1.Rank_RANK_MINOR
+	const waits, said = reviewv1.Rank_RANK_BLOCKING, reviewv1.Rank_RANK_SHOULD_FIX
 	for problem, want := range map[string]reviewv1.Rank{
 		"[rule: setbacks-wait@1] It ends.":     waits,
 		"\n **[rule: known-is-said@1]** It.":   said,
 		"- `[rule: setbacks-wait@2]` It ends.": waits,
-		"[rule: made-up@1] It ends.":           minor,
+		"[rule: setback-wait@1] It ends.":      0,
 		"It ends, see [rule: setbacks-wait@1]": 0,
 		"":                                     0,
 	} {

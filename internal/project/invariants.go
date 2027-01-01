@@ -121,8 +121,9 @@ func Definition() *reviewv1.ProjectInvariant {
 const ruled = "[rule: "
 
 // Ruled returns the rank of a finding that a rule is broken, by the mark that begins it,
-// whatever rank the model gave. It is false for any other finding. A model may put a space
-// or Markdown before the mark.
+// whatever rank the model gave. It is false for any other finding, also for one whose mark
+// names no rule, so that a mistyped name hides nothing. A model may put a space or Markdown
+// before the mark.
 func Ruled(problem string) (reviewv1.Rank, bool) {
 	marked, found := strings.CutPrefix(strings.TrimLeft(problem, " \t\r\n*_`#>-"), ruled)
 	if !found {
@@ -134,13 +135,15 @@ func Ruled(problem string) (reviewv1.Rank, bool) {
 			return ranks[one.Rank], true
 		}
 	}
-	return reviewv1.Rank_RANK_MINOR, true // The model made the name up.
+	return 0, false
 }
 
 // Rule is what reviews ask about beside the invariant.
 type Rule struct {
 	// Mark begins each finding about the rule, and names its version.
 	Mark, Statement, Test string
+	// Blocks says that a break stops a landing.
+	Blocks bool
 }
 
 // Rules returns the rules that a repository's reviews ask about.
@@ -150,7 +153,7 @@ func Rules(name string) []Rule {
 	}
 	var all []Rule
 	for _, one := range configured.Rules {
-		all = append(all, Rule{fmt.Sprintf("%s%s@%d]", ruled, one.Name, one.Version), one.Statement, one.Test})
+		all = append(all, Rule{fmt.Sprintf("%s%s@%d]", ruled, one.Name, one.Version), one.Statement, one.Test, one.Rank == "blocking"})
 	}
 	return all
 }

@@ -115,11 +115,13 @@ func rulesQuestion(rules []project.Rule) string {
 	var b strings.Builder
 	b.WriteString("\n\nThe project has these rules too. If the change breaks one, add a finding whose problem begins with " +
 		"the mark of the rule, exactly as it stands here, and then shows the break with a case that can really happen. " +
-		"Its rank is set by the rule, whatever you give. Report the same thing again without the mark only if it has to " +
-		"block the change by itself. What the documents already say on purpose at the base is no break. " +
+		"Give the rank that the fault deserves. The rule may change it. What the documents already say on purpose at the base is no break. " +
 		"Say nothing about a rule that the change keeps or does not concern.")
 	for _, one := range rules {
 		b.WriteString("\n" + one.Mark + " " + one.Statement + " " + one.Test)
+		if !one.Blocks {
+			b.WriteString(" If a break has to block the change by itself, report it once more without the mark.")
+		}
 	}
 	return b.String()
 }
