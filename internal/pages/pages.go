@@ -83,7 +83,7 @@ func Handler(api API, command, instance string, log *slog.Logger) http.Handler {
 	if log == nil {
 		log = slog.Default()
 	}
-	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}, held: map[int32]*edition{}}, taught: &lessonCache{first: map[string]time.Time{}, read: map[string]*changev1.Lesson{}, ended: map[lessonKey]lessonRequest{}}}
+	p := pages{API: api, command: command, instance: instance, log: log, documents: &documentCache{last: map[string]projectDocument{}}, help: &helpCache{busy: make(chan struct{}, 1), versions: map[int32]*helpKept{}, requests: map[string]laterLanding{}}, ends: &lostCache{kept: map[string]lostKept{}}, learning: &learnedCache{busy: make(chan struct{}, 1), lines: map[int32][]learnedLine{}, left: map[int32]bool{}, held: map[int32]*edition{}}, taught: &lessonCache{first: map[string]time.Time{}, read: map[string]*changev1.Lesson{}, ended: map[lessonKey]lessonRequest{}, unchanged: map[lessonKey]unchangedLine{}, missed: map[lessonKey]time.Time{}}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", p.show("task", p.world))
 	mux.HandleFunc("GET /overview", p.show("page", p.overview))

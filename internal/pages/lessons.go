@@ -50,6 +50,10 @@ type lessonCache struct {
 	first map[string]time.Time
 	read  map[string]*changev1.Lesson
 	ended map[lessonKey]lessonRequest
+	// unchanged is kept for the requests without a change.
+	unchanged map[lessonKey]unchangedLine
+	// missed is when one of those was last tried and could not be read.
+	missed map[lessonKey]time.Time
 }
 
 type lessonKey struct {
@@ -423,19 +427,11 @@ func (o *onceReader) givenTo(ctx context.Context, root *taskv1.Task) (lessonRequ
 // result cannot be read, counts as not read.
 func (o *onceReader) endedRequest(ctx context.Context, root *taskv1.Task) (lessonRequest, bool) {
 	made, ok := o.givenTo(ctx, root)
-	changes, err := o.history(ctx, root.Id)
+	ended, latest, err := o.transitionTimes(ctx, root.Id)
 	if !ok || err != nil {
 		return made, false
 	}
-	for _, change := range changes {
-		at := change.At.AsTime()
-		if change.Task == root.Id && task.Final(change.To) {
-			made.ended = at
-		}
-		if task.Root(change.Task) == root.Id && at.After(made.latest) {
-			made.latest = at
-		}
-	}
+	made.ended, made.latest = ended, latest
 	switch root.State {
 	case taskv1.State_STATE_SUCCEEDED:
 		developed := &changev1.Developed{}
@@ -447,6 +443,22 @@ func (o *onceReader) endedRequest(ctx context.Context, root *taskv1.Task) (lesso
 		made.counts, made.without = true, true
 	}
 	return made, !made.ended.IsZero()
+}
+
+// transitionTimes reads from its history when a request ended, and the latest
+// transition of its tree. Either is zero if none is recorded.
+func (o *onceReader) transitionTimes(ctx context.Context, root string) (ended, latest time.Time, err error) {
+	changes, err := o.history(ctx, root)
+	for _, change := range changes {
+		at := change.At.AsTime()
+		if change.Task == root && task.Final(change.To) {
+			ended = at
+		}
+		if task.Root(change.Task) == root && at.After(latest) {
+			latest = at
+		}
+	}
+	return ended, latest, err
 }
 
 // movedFiles returns the files that a diff deletes or renames away, and those
