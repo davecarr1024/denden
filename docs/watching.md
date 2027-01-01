@@ -690,6 +690,18 @@ begins with a short title in bold, goes on with the reason, and continues in ind
 title opens on a tap for its reason. If the section is missing or in another form, the page says
 so, shows nothing of it, and keeps the rest.
 
+### The Plan
+
+*The plan*, folded above *What is happening now*, has one line for each row of
+[the order](roadmap.md#the-order), which says in words where the row stands. It opens for what
+the row is to deliver, and for *On main*, *Under way* and *Next* of
+[where each piece stands](standing.md#where-each-piece-stands), matched by the row's number. Both
+are read as the list above is, from one edition, which is also that of the list, and nothing is
+said that they do not say. An empty cell is how they name nothing. A row that the second table
+lacks says so. One that only the second table has is shown, and not counted. A missing
+section, or one without its table, is named, and the rest stays. It does not yet say which
+request works on a row.
+
 ### The Goal
 
 It is read from `docs/roadmap.md` in the synced project documents: *The Goal*, up to its first
