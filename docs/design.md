@@ -1624,9 +1624,8 @@ Say here, in as many lines as it takes, what to change.
 - `/denden status` counts unfinished tasks across Den, children included, at the
   database's time. It takes up to 200, starting with the requests that changed last,
   and says when the count is partial. The public reply gives fixed labels, counts, times and names that Denden made.
-  It separates tasks waiting for Claude or Codex quota from blocked tasks. The retry
-  time includes the earliest plan retry. A plan wait may still permit another
-  implementation to take the task.
+  It separates tasks waiting for Claude or Codex quota, with the earliest retry, from
+  blocked ones, though another implementation may still take a waiting task.
   After the counts it lists at most 20 unfinished requests, the tasks without a parent,
   newest first, with what each waits for, by the
   same labels. The label is that of the task of the request that it waits on most directly:
@@ -1655,6 +1654,14 @@ Say here, in as many lines as it takes, what to change.
 - `/denden task ID` shows any task, and `/denden cancel ID` stops one.
 
 A line of three dashes ends the text, so that a signature can follow.
+
+In a request for a change whose words were public, up to three lines, `Shows: CONTRACT succeeds`
+or `Shows: "WORDS" ends` with at least three words, say what will show that it works. For three
+days after such a request ends with a pull request, once the change is on `main`, the publisher
+looks for this in attempts by programs built with it, and says once on the pull request what was
+seen, was not, or cannot be told. `succeeds` is seen once a task of the contract succeeds, and
+`ends` once no attempt has failed with the words for a day and a contract that failed with them
+before has succeeded. A line that starts with `Shows:` in neither form is said to be unreadable.
 
 **Who may ask:** only the owner of the repository, as GitHub says. A comment that was
 edited does not count, because others with rights here may edit it, and neither does one
