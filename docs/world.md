@@ -115,13 +115,23 @@ selects the map as text.
 - **The details of a project are reached from it:** its goals, how far it is, and links to what Den knows of its
   state. The first idea is a click that opens the panel, as for a request. A tab for projects holds the same.
 
-Not decided:
+- **A project has a lasting body, and jobs live around it.** The body stands for what is meant to last: who the
+  project is, its branches of planned work, and the pieces on them. The cells around it are what happens now to
+  serve that, and a stem leads from a job to the piece that it was recorded to serve. So one sees its growth over
+  months and its activity over minutes in one picture.
+- **The body stays when nothing runs.** What an empty world shows today changes with the first piece of this.
+- **A finished job does not finish a piece of the plan.** That is judged [on its own](v2.md#what-a-project-is).
+- **A cell is a *job*.** A project has jobs, and a job has tasks. The pages take the word after the zoom.
+- **Levels:** the world with its projects and shared resources, a project, a job, a task with its attempts, and at
+  last the information itself. Each shows what belongs to it, instead of the same things smaller, and the way
+  between them is one movement.
+- **It need not only be the fastest way to find something.** To notice from the corner of the eye, to know one's way
+  around, to see patterns, and to enjoy watching are aims too, and are judged beside plain usability.
 
-- **How goals are drawn.** Shapes inside the project that stand for its goals, beside the cells at work, and
-  can be zoomed into, are one thought.
-- **The name for a cell.** It is called a cell or a request today. *Job* is proposed, so that a project has jobs
-  and a job has tasks. Until that is settled, nothing is renamed.
-- **What becomes of `/plan`** once the zoom leads to projects.
+It begins small: one branch of one project, and smaller jobs on a phone as a trial. Rules, invariants and lessons stay
+in the panel at first, since not every relation has to be a shape.
+
+Not decided: what becomes of `/plan` once the zoom leads to projects.
 
 ## Reaching In
 
