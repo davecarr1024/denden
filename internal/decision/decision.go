@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	decisionv1 "github.com/davecarr1024/denden/gen/denden/decision/v1"
 	"github.com/davecarr1024/denden/internal/contract"
@@ -18,7 +19,16 @@ const MaxText = 4000
 
 // Decide is fulfilled by a person.
 var Decide = contract.Must[*decisionv1.DecideRequest, *decisionv1.Response]("denden.decision.v1.DecisionService.Decide").
-	Promising(func(in *decisionv1.DecideRequest, out *decisionv1.Response) error { return answers(in.Brief, out) })
+	Promising(func(in *decisionv1.DecideRequest, out *decisionv1.Response) error { return answers(in.Brief, out) }).
+	Lapsing(answerWithin)
+
+// answerWithin is how long a question that may lapse waits, as DecideRequest says.
+func answerWithin(in *decisionv1.DecideRequest) time.Duration {
+	if in.GetQuestionExpires() && len(in.GetBrief().GetOptions()) <= 1 {
+		return 7 * 24 * time.Hour
+	}
+	return 0
+}
 
 // answers checks that a response says one thing, and only what was offered.
 func answers(brief *decisionv1.Brief, r *decisionv1.Response) error {

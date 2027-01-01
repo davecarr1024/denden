@@ -434,15 +434,16 @@ func (s *Service) ReportUsage(ctx context.Context, req *connect.Request[taskv1.R
 }
 
 // ExpireLeases ends attempts that ran out of time, which frees their tasks even
-// if nobody asks about them. It also goes on with tasks that a server with
+// if nobody asks about them, and questions that lapsed. It also goes on with tasks that a server with
 // another version of their contract had to leave. Every server does this. Doing
 // it twice is harmless.
 func (s *Service) ExpireLeases(ctx context.Context) error {
 	// Query reports its own failure through the rows it returns.
 	rows, _ := s.pool.Query(ctx, `
 		SELECT DISTINCT root, CASE WHEN stalled THEN contract ELSE '' END, contract_version FROM tasks
-		WHERE (state = $1 AND deadline <= clock_timestamp()) OR (state IN ($2, $3) AND stalled)`,
-		int32(taskv1.State_STATE_RUNNING), int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF))
+		WHERE (state IN ($1, $4) AND deadline <= clock_timestamp()) OR (state IN ($2, $3) AND stalled)`,
+		int32(taskv1.State_STATE_RUNNING), int32(taskv1.State_STATE_BLOCKED), int32(taskv1.State_STATE_HANDED_OFF),
+		int32(taskv1.State_STATE_READY))
 	type waiting struct {
 		Root, Stalled string // Stalled is the contract that some server lacked.
 		Version       int32

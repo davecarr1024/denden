@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -101,6 +102,30 @@ func (c Contract[In, Out]) PromisingForTask(rule func(string, In, Out) error) Co
 		return nil
 	}
 	return c
+}
+
+// Like rules, these are registered during initialization.
+var waits = map[string]func(*anypb.Any) time.Duration{}
+
+// Lapsing limits how long a task of the contract waits for a person, from its
+// complete input. Zero is no limit.
+func (c Contract[In, Out]) Lapsing(wait func(In) time.Duration) Contract[In, Out] {
+	waits[c.Name] = func(input *anypb.Any) time.Duration {
+		// The input was checked, so it unpacks.
+		message, _ := input.UnmarshalNew()
+		in, _ := message.(In)
+		return wait(in)
+	}
+	return c
+}
+
+// Wait takes a checked input, and returns how long a person's task with it waits
+// for an answer. Zero is no limit.
+func (d Definition) Wait(input *anypb.Any) time.Duration {
+	if wait := waits[d.Name]; wait != nil {
+		return wait(input)
+	}
+	return 0
 }
 
 // Like rules, these functions are registered during initialization.
