@@ -1,0 +1,26 @@
+name: Go, with what main compiled
+description: Installs Go and takes what fill-cache.yml stored on main. It stores nothing itself.
+
+inputs:
+  kind:
+    description: Which of the stored caches to take, "test" or "cluster"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+        # It would also store one for the branch, which no other run can read.
+        cache: false
+    # The newest one of main. Without any, everything is compiled here.
+    - uses: actions/cache/restore@v6
+      with:
+        # The same lines as in fill-cache.yml, because a cache is found only by them.
+        path: |
+          ~/.cache/go-build
+          ~/.cache/golangci-lint
+          ~/go/pkg/mod
+        key: check-${{ inputs.kind }}-${{ github.sha }}
+        restore-keys: check-${{ inputs.kind }}-

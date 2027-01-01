@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 # Runs the unit, database, and browser tests against a throwaway PostgreSQL and
-# Chrome. "scripts/test.sh slow" runs only the packages that take longest, and
-# "scripts/test.sh others" the rest.
+# Chrome. "scripts/test.sh pages" and "scripts/test.sh publish" run only that package,
+# because they take longest, and "scripts/test.sh others" the rest.
+# "scripts/test.sh compile" runs none and only leaves Go what it compiled.
 part="${1:-all}"
-case "$part" in all | slow | others) ;; *) echo "say slow, others, or nothing" >&2 && exit 2 ;; esac
+case "$part" in all | pages | publish | others | compile) ;;
+*) echo "say pages, publish, others, compile, or nothing" >&2 && exit 2 ;; esac
 source "$(dirname "$0")/lib.sh"
 lock_checkout
+
+production="$(scripts/production-packages.sh | paste -sd,)"
+tests=(go test -race -tags integration -count=1 -covermode=atomic -coverpkg="$production")
+if [ "$part" = compile ]; then
+  "${tests[@]}" -exec true ./... >/dev/null
+  exit
+fi
 
 cover="$(fresh_cover_dir test)"
 run="$(od -An -N4 -tx4 /dev/urandom | tr -d ' ')"
@@ -48,15 +57,19 @@ list="$(go list -tags integration \
   -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...)"
 slow='/internal/(pages|publish)$'
 case "$part" in
-slow) list="$(grep -E "$slow" <<<"$list")" ;;
+pages | publish)
+  list="$(grep "/internal/$part\$" <<<"$list")"
+  # These mostly wait for Chrome and Git, so more run at once than the machine has
+  # processors. The others don't: their packages already run side by side, and with
+  # this some waited too long for an answer.
+  tests+=(-parallel 8)
+  ;;
 others) list="$(grep -vE "$slow" <<<"$list")" ;;
 esac
 mapfile -t tested <<<"$list"
-production="$(scripts/production-packages.sh | paste -sd,)"
 
 # Coverage is judged once, over all tests, so the partial figures are removed.
 DENDEN_TEST_DATABASE_URL="postgres://postgres:denden@$(docker port "$database" 5432/tcp)/postgres?sslmode=disable" \
   DENDEN_TEST_BROWSER_URL="$browser_url" \
-  go test -race -tags integration -count=1 -covermode=atomic \
-  -coverpkg="$production" "${tested[@]}" \
+  "${tests[@]}" "${tested[@]}" \
   -args -test.gocoverdir="$cover" | sed 's/\tcoverage: .*//'
