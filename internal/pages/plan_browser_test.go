@@ -42,6 +42,89 @@ func TestTheMapOfThePlanOnADesktop(t *testing.T) {
 	mapOfThePlan(t, 1440, 900, false)
 }
 
+func TestWhatIsAtWorkOnTheMapOfThePlanOnAPhone(t *testing.T) {
+	t.Parallel()
+	workOnTheMapOfThePlan(t, 390, 844, true)
+}
+
+func TestWhatIsAtWorkOnTheMapOfThePlanOnADesktop(t *testing.T) {
+	t.Parallel()
+	workOnTheMapOfThePlan(t, 1440, 900, false)
+}
+
+// workOnTheMapOfThePlan reads a plan of seven rows with requests at work, opens
+// a row while one comes and goes, and follows a request to the world.
+func workOnTheMapOfThePlan(t *testing.T, width, height int64, touch bool) {
+	t.Helper()
+	order, stands := planOrderHead, planStandsHead
+	for i := range 7 {
+		order += fmt.Sprintf("| %d. A row of the plan %d | It delivers thing %d. | Try. |\n", i+1, i+1, i+1)
+		stands += fmt.Sprintf("| %d. Row %d | %s | A step that is under way | |\n", i+1, i+1, strings.Repeat("long words, ", 300))
+	}
+	work := plannedWork{arrived: &atomic.Bool{}}
+	work.chose(t, "next-1", "The first request of the row", quoting("roadmap.md", "It delivers thing 1."))
+	work.chose(t, "next-2", "The second request of the row", quoting("roadmap.md", "A row of the plan 1"))
+	work.open = append(work.open, asking(t, "job", "By hand", taskv1.State_STATE_READY))
+	first := len(work.open)
+	work.chose(t, "next-3", "A third request comes", quoting("roadmap.md", "It delivers thing 1."))
+	work.open, work.later = work.open[:first], work.open[first:]
+
+	server := httptest.NewServer(pagesOfWork(planDocuments(t, order, stands), work))
+	t.Cleanup(server.Close)
+	tab := browser.Open(t, server.URL+"/plan")
+	if touch {
+		tab.Phone(width, height)
+	} else {
+		tab.Resize(width, height)
+	}
+	use := func(selector string) {
+		if touch {
+			tab.Tap(tab.Middle(selector))
+		} else {
+			tab.Click(tab.Middle(selector))
+		}
+	}
+
+	// Every cell holds its words, and nothing lies on another.
+	tab.Wait(`(() => {
+		const box = (n) => n.getBoundingClientRect();
+		const cells = [...document.querySelectorAll(".plan-cells > li > details > summary")];
+		const others = [...document.querySelectorAll("header, .plan-map .requests-now, .plan-map .source, .to-plan a, #den .den-control")]
+			.filter((n) => n.checkVisibility());
+		const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+		return document.documentElement.classList.contains("planned") && cells.length === 7 &&
+			cells[0].innerText.includes("2 requests now") &&
+			document.querySelector(".requests-now")?.innerText === "1 request now is in no row of the plan" &&
+			cells.every((cell, i) => {
+				const a = box(cell);
+				return a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight &&
+					cell.scrollHeight <= cell.clientHeight + 1 &&
+					[...cell.children].every((n) => { const b = box(n); return b.left >= a.left && b.right <= a.right && b.top >= a.top && b.bottom <= a.bottom; }) &&
+					[...cells.slice(i + 1), ...others].every((n) => apart(a, box(n)));
+			}) &&
+			others.every((n, i) => others.slice(i + 1).every((other) => apart(box(n), box(other))));
+	})()`)
+
+	const (
+		row   = `.plan-cells li[value="1"] > details`
+		panel = `document.querySelector('` + row + ` .plan-row')`
+		still = `document.querySelector('` + row + `').open && ` + panel + `.scrollTop === 60`
+		count = `document.querySelector('` + row + ` > summary').innerText.includes`
+	)
+	use(row + ` > summary`)
+	tab.Wait(`document.querySelector('` + row + `').open && ` + panel + `.checkVisibility() && !` + panel + `.getAnimations().length`)
+	browser.Eval[bool](tab, `(`+panel+`.scrollTop = 60, true)`)
+	work.arrived.Store(true)
+	tab.Wait(count + `("3 requests now") && ` + still)
+	work.arrived.Store(false)
+	tab.Wait(count + `("2 requests now") && ` + still)
+
+	browser.Eval[bool](tab, `(`+panel+`.scrollTop = 0, true)`)
+	use(row + ` .requests a`)
+	tab.Arrives("/world")
+	tab.Wait(`location.search === "?id=next-1-change" && !!document.querySelector('.point[data-task="next-1-change"]')`)
+}
+
 // underPlan has one open request for the world, and the reconciliations of the
 // documents of the plan.
 type underPlan struct {

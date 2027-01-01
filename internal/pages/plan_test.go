@@ -2,17 +2,22 @@ package pages_test
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	knowledgev1 "github.com/davecarr1024/denden/gen/denden/knowledge/v1"
 	"github.com/davecarr1024/denden/gen/denden/knowledge/v1/knowledgev1connect"
+	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/internal/authority"
 	"github.com/davecarr1024/denden/internal/pages"
@@ -280,6 +285,192 @@ func TestBothTablesOfThePlanAreOfOneEdition(t *testing.T) {
 	}
 	// What comes next stands on the same page, and is of the same edition.
 	shows(t, answer.Body.String(), "<summary>"+name+" step.</summary>")
+}
+
+// plannedWork is a scheduler with requests that are not over, and the choices
+// that some of them were made by.
+type plannedWork struct {
+	checked
+	open, later []*taskv1.Task
+	arrived     *atomic.Bool // Whether the later requests are there too.
+	choices     map[string]*taskv1.Task
+	over        string // A request that ends after the list of them was read.
+	fails       string // Which read fails: "list", "tree", "choice" or "slow".
+	read        *[]string
+}
+
+func (w plannedWork) requests() []*taskv1.Task {
+	if w.arrived != nil && w.arrived.Load() {
+		return slices.Concat(w.open, w.later)
+	}
+	return w.open
+}
+
+func (w plannedWork) List(_ context.Context, r *connect.Request[taskv1.ListRequest]) (*connect.Response[taskv1.ListResponse], error) {
+	unavailable := connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	response := &taskv1.ListResponse{ReadAt: timestamppb.New(noon)}
+	switch {
+	case r.Msg.Root != "":
+		if w.fails == "tree" {
+			return nil, unavailable
+		}
+		for _, t := range w.requests() {
+			if t.Id != r.Msg.Root {
+				continue
+			}
+			if t.Id == w.over {
+				t = &taskv1.Task{Id: t.Id, Contract: t.Contract, State: taskv1.State_STATE_SUCCEEDED, Input: t.Input}
+			}
+			response.Tasks = []*taskv1.Task{t}
+		}
+	case r.Msg.Progress == taskv1.Progress_PROGRESS_UNFINISHED:
+		if w.fails == "list" {
+			return nil, unavailable
+		}
+		response.Tasks = w.requests()
+	}
+	return connect.NewResponse(response), nil
+}
+
+func (w plannedWork) Get(ctx context.Context, r *connect.Request[taskv1.GetRequest]) (*connect.Response[taskv1.GetResponse], error) {
+	if !strings.HasPrefix(r.Msg.Id, "next-") {
+		return w.checked.Get(ctx, r)
+	}
+	if w.read != nil {
+		*w.read = append(*w.read, r.Msg.Id)
+	}
+	switch w.fails {
+	case "choice":
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("secret detail"))
+	case "slow":
+		<-ctx.Done()
+		return nil, connect.NewError(connect.CodeDeadlineExceeded, ctx.Err())
+	}
+	choice, found := w.choices[r.Msg.Id]
+	if !found {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no such task"))
+	}
+	return connect.NewResponse(&taskv1.GetResponse{Task: choice}), nil
+}
+
+// chose is a request that Denden chose for the words of a piece of work.
+func (w *plannedWork) chose(t *testing.T, id, title string, piece *planningv1.Piece) {
+	t.Helper()
+	if w.choices == nil {
+		w.choices = map[string]*taskv1.Task{}
+	}
+	w.choices[id] = &taskv1.Task{
+		Id: id, State: taskv1.State_STATE_SUCCEEDED,
+		Outcome: &taskv1.Outcome{Kind: &taskv1.Outcome_Value{Value: packed(t, &planningv1.Choice{Pick: &planningv1.Pick{Piece: piece}})}},
+	}
+	w.open = append(w.open, asking(t, id+"-change", title, taskv1.State_STATE_READY))
+}
+
+func pagesOfWork(knowledge *shelf, work plannedWork) http.Handler {
+	work.checked = checked{changing{}, knowledge}
+	api := around(work)
+	api.Knowledge = knowledge
+	return authority.Entrance(authority.Only([]string{"ann"}))(pages.Handler(api, "denden", "", slog.New(slog.DiscardHandler)))
+}
+
+func planRead(t *testing.T, work plannedWork, login string) string {
+	t.Helper()
+	request, answer := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/plan", http.NoBody), httptest.NewRecorder()
+	request.Header.Set("Tailscale-User-Login", login)
+	pagesOfWork(planDocuments(t, planOrderText, planStandsText), work).ServeHTTP(answer, request)
+	if answer.Code != http.StatusOK || strings.Contains(answer.Body.String(), "secret") {
+		t.Fatalf("status = %d:\n%s", answer.Code, answer.Body.String())
+	}
+	return answer.Body.String()
+}
+
+func quoting(path, words string) *planningv1.Piece {
+	return &planningv1.Piece{Path: "docs/" + path, Words: words}
+}
+
+func TestTheMapOfThePlanSaysWhatIsAtWork(t *testing.T) {
+	t.Parallel()
+	read := []string{}
+	work := plannedWork{read: &read, over: "next-9-change"}
+	// The words wrap where the row of the table does not.
+	work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "A [task](x.md) ends\n   **once**  for <good>."))
+	work.chose(t, "next-2", "Second for the first row", quoting("standing.md", "The [trial](#trial) | Later on"))
+	work.chose(t, "next-3", "For the stop", quoting("standing.md", "| 3. My stop | Stop\nworks |"))
+	// None of these is in one row.
+	work.chose(t, "next-4", "In no row", quoting("roadmap.md", "Words that no row has"))
+	work.chose(t, "next-5", "In two rows", quoting("roadmap.md", "My "))
+	work.chose(t, "next-6", "In another document", quoting("roadmap.md", "Denden asks"))
+	work.chose(t, "next-7", "A finding", &planningv1.Piece{Finding: "f"})
+	work.chose(t, "next-8", "Chose nothing", nil)
+	work.choices["next-8"].Outcome = nil
+	// It ends while the page is read.
+	work.chose(t, "next-9", "Over meanwhile", quoting("roadmap.md", "I can stop."))
+	work.chose(t, "next-10", "Over already", quoting("roadmap.md", "I can stop."))
+	work.open[len(work.open)-1].State = taskv1.State_STATE_SUCCEEDED
+	work.open = append(work.open,
+		asking(t, "job", "By hand", taskv1.State_STATE_READY),
+		asking(t, "wish-abc", "From the box", taskv1.State_STATE_READY),
+		asking(t, "next-11-change", "Only named like one", taskv1.State_STATE_READY),
+	)
+	body := planRead(t, work, "ann")
+	inOrder(t, body,
+		`<li value="1">`, `Under way: the trial</span> <span class="why now">2 requests now</span></summary>`,
+		`<p class="why">Requests now</p><ul class="requests"><li><a href="/world?id=next-1-change">Wrapped words</a></li><li><a href="/world?id=next-2-change">Second for the first row</a></li></ul>`,
+		`<li value="2">`, `<li value="3">`, `<span class="why now">1 request now</span></summary>`,
+		`<a href="/world?id=next-3-change">For the stop</a>`, `<li value="4">`, `</ol>`,
+		`<p class="requests-now"><a href="/world">8 requests now are in no row of the plan</a></p>`,
+		"From docs/roadmap.md",
+	)
+	for _, unwanted := range []string{"In no row", "By hand", "Over meanwhile", "Over already", "not known just now"} {
+		if strings.Contains(body, unwanted) {
+			t.Errorf("want no %q:\n%s", unwanted, body)
+		}
+	}
+	if slices.Contains(read, "next-9") || slices.Contains(read, "next-10") {
+		t.Errorf("read the choice of a request that is over: %v", read)
+	}
+}
+
+func TestOneRequestThatIsInNoRowOfThePlan(t *testing.T) {
+	t.Parallel()
+	work := plannedWork{open: []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}}
+	shows(t, planRead(t, work, "ann"), `<a href="/world">1 request now is in no row of the plan</a>`)
+}
+
+func TestTheMapOfThePlanSaysNothingWithoutARequest(t *testing.T) {
+	t.Parallel()
+	body := planRead(t, plannedWork{}, "ann")
+	if strings.Contains(body, "requests-now") || strings.Contains(body, "Requests now") {
+		t.Errorf("want nothing of requests:\n%s", body)
+	}
+}
+
+func TestTheMapOfThePlanSaysThatTheRequestsAreNotKnown(t *testing.T) {
+	t.Parallel()
+	for _, fails := range []string{"list", "tree", "choice", "slow"} {
+		work := plannedWork{fails: fails}
+		work.open = []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}
+		work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "I can stop."))
+		body := planRead(t, work, "ann")
+		shows(t, body, "Which requests are at work is not known just now.", "Only in the order", "From docs/roadmap.md")
+		for _, unwanted := range []string{"request now", "requests now", "in no row", "Wrapped words"} {
+			if strings.Contains(body, unwanted) {
+				t.Errorf("%s: want no %q:\n%s", fails, unwanted, body)
+			}
+		}
+	}
+}
+
+func TestAReaderIsToldNothingOfTheRequestsOfThePlan(t *testing.T) {
+	t.Parallel()
+	read := []string{}
+	work := plannedWork{read: &read}
+	work.chose(t, "next-1", "Wrapped words", quoting("roadmap.md", "I can stop."))
+	body := planRead(t, work, "eve")
+	if strings.Contains(body, "requests-now") || strings.Contains(body, "Requests now") ||
+		strings.Contains(body, "Wrapped words") || len(read) > 0 {
+		t.Errorf("tells a reader of requests, or read %v:\n%s", read, body)
+	}
 }
 
 // The page and the documents cannot drift apart unnoticed.

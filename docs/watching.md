@@ -735,8 +735,16 @@ the row is to deliver, and for *On main*, *Under way* and *Next* of
 are read as the list above is, from one edition, which is also that of the list, and nothing is
 said that they do not say. An empty cell is how they name nothing. A row that the second table
 lacks says so. One that only the second table has is shown, and not counted. A missing
-section, or one without its table, is named, and the rest stays. It does not yet say which
-request works on a row.
+section, or one without its table, is named, and the rest stays. This list does not say which
+request works on a row, which only the map below does.
+
+**The map names the requests at work.** A cell counts those of its row, as *2 requests now*, and
+the open row names them, each with a link to it on the world. Only a change that Denden chose
+itself has a row: the one in which the words that its choice quoted stand, with runs of white
+space taken as one. Words in no row or in several match none, and nothing is guessed from a
+title. Below the cells, one line counts all other requests that are not over, also those by hand
+or from the box, and leads to the world. It says so if the requests cannot be read. Without the
+rows, as for a reader, nothing is said of them.
 
 **The plan as a map,** at `/plan`, is one step farther out than the world: a round cell for each
 row, in the order, with its number, its title and where it stands, in the same words. A cell with
