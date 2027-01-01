@@ -133,6 +133,21 @@ func TestStatusListsRequestsNewestFirstByWhatTheyWaitFor(t *testing.T) {
 	}
 }
 
+func TestStatusShowsTheNameOfAReviewInNoOtherForm(t *testing.T) {
+	t.Parallel()
+	const review = "upkeep-2026123020"
+	if got := shownName(review); got != review {
+		t.Errorf("%s is shown as %q", review, got)
+	}
+	for _, id := range []string{
+		"upkeep-today", "upkeep-202612302", "upkeep-20261230200", review + "-change", review + "-step-1", "private-" + review,
+	} {
+		if got := shownName(id); got != "other" {
+			t.Errorf("%s is shown as %q", id, got)
+		}
+	}
+}
+
 func TestStatusListsOnlyTheNewestRequests(t *testing.T) {
 	t.Parallel()
 	list := &taskv1.ListResponse{ReadAt: timestamppb.New(time.Unix(1000, 0))}

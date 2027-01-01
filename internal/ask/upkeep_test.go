@@ -249,8 +249,9 @@ func TestNoReviewIsStartedWhereDendenMayStartNothing(t *testing.T) {
 func TestADeskThatCannotFindOutWhatToReviewTriesAgain(t *testing.T) {
 	t.Parallel()
 	p, m := over(t, 3, 300)
-	// The first call for main of each look is for planning, so the third is a review's.
-	m.fail = map[string]int{"main": 3, "commit": 1, "range": 1}
+	// A choice reads the reviews first, so it loses that list and asks for nothing. The
+	// first call for main is for planning, so the second is a review's.
+	m.fail = map[string]int{"main": 2, "commit": 1, "range": 1}
 	p.tasks.lost.Store("List upkeep-", true)
 	p.plans(p.hub.Base)
 	p.reviewed([2]int{180, 300})

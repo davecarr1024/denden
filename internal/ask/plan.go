@@ -170,7 +170,7 @@ func (d Desk) planNext(ctx context.Context) error {
 	if last.GetId() == key || choices >= d.Daily+spareChoices || d.planned.full == key {
 		return nil
 	}
-	record, err := d.record(ctx, base, unfinished, held)
+	record, err := d.record(ctx, base, unfinished, made, held)
 	waiting, waitingErr := d.waiting(ctx, made)
 	if err := errors.Join(err, waitingErr); err != nil {
 		return err
@@ -251,12 +251,13 @@ func (d Desk) unfinished(ctx context.Context) (found []*taskv1.Task, proposals i
 }
 
 // record says what became of earlier changes, what is open and under way, and what was
-// found in them, or failed by chance. Main is the commit that main is at. A request under
-// way that is held is said to be.
-func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task, held map[string]bool) (*planningv1.Record, error) {
+// found in them, or failed by chance, or by a review of the design. Main is the commit that
+// main is at. A request under way that is held is said to be. Made is what made lists.
+func (d Desk) record(ctx context.Context, main string, unfinished, made []*taskv1.Task, held map[string]bool) (*planningv1.Record, error) {
 	listed, err := d.Tasks.List(ctx, connect.NewRequest(&taskv1.ListRequest{Roots: true, LastChangedFirst: true, Limit: recent}))
 	pulls, pullsErr := d.Hub.OpenPulls(ctx)
-	if err := errors.Join(err, pullsErr); err != nil {
+	reviews, now, reviewsErr := d.reviews(ctx)
+	if err := errors.Join(err, pullsErr, reviewsErr); err != nil {
 		return nil, err
 	}
 	tasks := slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) })
@@ -280,14 +281,14 @@ func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task
 		record.UnderWay = append(record.UnderWay, asked)
 	}
 	pieces := map[string]*planningv1.Piece{}
-	for _, t := range tasks {
+	for _, t := range slices.Concat(tasks, made) {
 		if choice := (&planningv1.Choice{}); isChoice(t) && returned(t, choice) {
 			pieces[t.Id+changeEnd] = choice.Pick.GetPiece()
 		}
 	}
 	// study are the recent requests to look through, and older those before them.
 	var study, older []*taskv1.Task
-	repaired := map[string]string{}
+	repaired, known := map[string]string{}, map[string]bool{}
 	for _, t := range tasks {
 		if isChoice(t) || !task.Final(t.State) {
 			continue
@@ -308,20 +309,30 @@ func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task
 		}
 		noteRepair(repaired, t, w)
 		record.Recent = append(record.Recent, w)
+		known[t.Id] = true
 	}
 	chances, err := d.chances(ctx, slices.Concat(study, older), listed.Msg.ReadAt.AsTime())
 	if err != nil {
 		return nil, err
 	}
-	// A repair of what failed by chance counts also if it is older than the recent work.
-	chanced := map[string]bool{}
+	// A repair of what failed by chance, or of what a review doubts, counts also if it is
+	// older than the recent work.
+	chanced, reviewed := map[string]bool{}, map[string]bool{}
 	for _, c := range chances {
 		chanced[findingID(c.what)] = true
 	}
+	doubted := doubts(reviews, now)
+	for _, one := range doubted {
+		reviewed[findingID(one.what)] = true
+	}
 	var repairs []*planningv1.Work
 	fixed := maps.Clone(repaired)
-	for _, t := range older {
-		if !chanced[pieces[t.Id].GetFinding()] {
+	// They are looked for among what Denden made, which other requests cannot push out of
+	// its list.
+	own := slices.Clone(made)
+	slices.SortStableFunc(own, func(a, b *taskv1.Task) int { return b.SubmittedAt.AsTime().Compare(a.SubmittedAt.AsTime()) })
+	for _, t := range own {
+		if id := pieces[t.Id].GetFinding(); known[t.Id] || !task.Final(t.State) || !chanced[id] && !reviewed[id] {
 			continue
 		}
 		w, recallErr := d.recall(ctx, t, pieces[t.Id])
@@ -329,10 +340,10 @@ func (d Desk) record(ctx context.Context, main string, unfinished []*taskv1.Task
 		noteRepair(fixed, t, w)
 		repairs = append(repairs, w)
 	}
-	findings, certain, findingsErr := d.findings(ctx, main, study, chances, repaired, fixed)
+	findings, certain, findingsErr := d.findings(ctx, main, study, chances, doubted, repaired, fixed)
 	record.Findings = findings
 	for _, w := range repairs {
-		if certain[w.Finding] {
+		if certain[w.Finding] || reviewed[w.Finding] {
 			record.Recent = append(record.Recent, w)
 		}
 	}

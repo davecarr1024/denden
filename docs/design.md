@@ -1761,6 +1761,12 @@ and its change start from the current `main`, even if Den is behind.
    names still has the test in a `_test.go` file, that file is unchanged since it failed, and no
    repair of it is on `main` since. Repairs older than the 25 changes then count too. What was
    found in a finished request's tasks is remembered until a restart.
+
+   Each answer of a [review of the design](#asking-whether-the-design-still-holds) that says the
+   idea is broken is a finding too, and one is enough: it names the reviews that say so, among
+   Denden's own successful ones of this repository asked for in the last 7 days, by the
+   database's clock. Once a repair of it is on `main`, also one older than the 25 changes, only
+   reviews count whose head has it.
 3. **Pick.** A model picks one piece from [where things stand](standing.md), the roadmap and the
    decisions, or says that nothing fits. It has to quote the words that decide on the piece; a
    quote that the roadmap or that page does not hold, or on which work failed twice among those
@@ -1797,8 +1803,9 @@ this kind.
 ### Asking Whether The Design Still Holds
 
 A task can ask the [questions of alignment](design-reviews.md) about what landed. The publisher asks
-once a day, and no command or page does. **Nothing acts on its answer yet:** a person or a session
-reads it in Den and with `/denden task`.
+once a day, and no command or page does. What its answer says breaks the idea is a finding for
+[the choice of the next work](#choosing-what-comes-next). The rest a person or a session reads in
+Den and with `/denden task`.
 
 - **When.** Only where Denden [may start work of its own accord](#choosing-what-comes-next). At most
   once in 24 hours, whatever became of the last one, and only if at least 20 commits are on `main`
