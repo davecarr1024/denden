@@ -1789,7 +1789,8 @@ If the last choice, less than a day old, succeeded and picked nothing, the publi
 [proposal](#proposals), capped at 5 dollars, on what the owner has to decide to bring the open
 milestone furthest, and names the earlier ones of this kind so that it asks for something else. It
 is named after the choice, such as `undecided-2026123020`; there is at most one in 24 hours,
-counting those on findings, and none while any proposal is unfinished.
+counting those on findings, and none while any proposal is unfinished or three changes that
+Denden chose wait for a person.
 
 A choice is named after its hour, such as `next-2026123020`, and its change after the choice,
 so nothing starts twice. One made for an older `main` is started only if less than 24 hours

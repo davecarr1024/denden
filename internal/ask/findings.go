@@ -222,15 +222,19 @@ func (d Desk) askOwner(ctx context.Context, base, key, wish string) error {
 }
 
 // askUndecided has one thing proposed to the owner if the last choice found nothing to
-// start, unless a proposal is unfinished, which waiting says, or Denden made one in the
-// last 24 hours. An older choice says nothing, because the plan is weighed again first.
-func (d Desk) askUndecided(ctx context.Context, base string, now time.Time, last *taskv1.Task, waiting bool) error {
+// start, unless a proposal is unfinished, which waiting says, Denden made one in the last
+// 24 hours, or too much of what it chose waits for a person. An older choice says nothing,
+// because the plan is weighed again first.
+func (d Desk) askUndecided(ctx context.Context, base string, now time.Time, chose []*taskv1.Task, last *taskv1.Task, waiting bool) error {
 	choice := &planningv1.Choice{}
 	if waiting || last == nil || now.Sub(last.SubmittedAt.AsTime()) >= 24*time.Hour || !returned(last, choice) || choice.Pick.GetPiece() != nil {
 		return nil
 	}
 	made, today, err := d.ownProposals(ctx)
 	if err != nil || today {
+		return err
+	}
+	if full, err := d.full(ctx, chose, choiceName(now)); err != nil || full {
 		return err
 	}
 	var b strings.Builder
@@ -271,8 +275,7 @@ func (d Desk) answered(ctx context.Context, t *taskv1.Task) (title, how string, 
 		switch {
 		case decided.Approved:
 			how = "the owner said yes"
-		// This is how one ends that was put off or asked about for too long.
-		case strings.HasPrefix(decided.Note, "It was asked "):
+		case propose.Unanswered(decided):
 			how = none
 		default:
 			how = "the owner said no"

@@ -151,7 +151,7 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 		}
 	}
 	// A proposal holds up nothing, so it follows all else, also while no writer is free.
-	defer func() { failed = errors.Join(failed, d.askUndecided(ctx, base, now, last, proposals > 0)) }()
+	defer func() { failed = errors.Join(failed, d.askUndecided(ctx, base, now, made, last, proposals > 0)) }()
 	if len(going) > beside || slices.ContainsFunc(going, func(t *taskv1.Task) bool { return isChoice(t) || chosen(t) }) {
 		return nil
 	}
@@ -173,18 +173,16 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 		}
 	}
 	key := choiceName(now)
-	if last.GetId() == key || choices >= d.Daily+spareChoices || d.planned.full == key {
+	if last.GetId() == key || choices >= d.Daily+spareChoices {
 		return nil
 	}
-	record, err := d.record(ctx, base, unfinished, held)
-	waiting, waitingErr := d.waiting(ctx, made)
-	if err := errors.Join(err, waitingErr); err != nil {
+	if full, err := d.full(ctx, made, key); err != nil || full {
 		return err
 	}
-	if waiting >= maxOpen {
-		d.planned.full = key
-		d.Log.InfoContext(ctx, "starts nothing by itself, because its changes wait for a person", "waiting", waiting)
-		return nil
+	last = nil // A new choice weighs the plan, so nothing is proposed after the one before it.
+	record, err := d.record(ctx, base, unfinished, held)
+	if err != nil {
+		return err
 	}
 	if err := d.giveUp(ctx, base, record, proposals > 0); err != nil {
 		return err
@@ -206,6 +204,21 @@ func (d Desk) made(ctx context.Context) ([]*taskv1.Task, time.Time, error) {
 	}
 	tasks := slices.DeleteFunc(listed.Msg.Tasks, func(t *taskv1.Task) bool { return !d.mine(t) || !isChoice(t) && !chosen(t) })
 	return tasks, listed.Msg.ReadAt.AsTime(), nil
+}
+
+// full reports whether so much of what Denden chose waits for a person that it starts
+// nothing more by itself in this hour, of which key is the name of a choice.
+func (d Desk) full(ctx context.Context, made []*taskv1.Task, key string) (bool, error) {
+	if d.planned.full == key {
+		return true, nil
+	}
+	waiting, err := d.waiting(ctx, made)
+	if err != nil || waiting < maxOpen {
+		return false, err
+	}
+	d.planned.full = key
+	d.Log.InfoContext(ctx, "starts nothing by itself, because its changes wait for a person", "waiting", waiting)
+	return true, nil
 }
 
 // waiting counts the changes that Denden chose and a person has to land, up to maxOpen.

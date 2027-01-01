@@ -616,6 +616,58 @@ func TestNothingMoreIsStartedWhileTooMuchWaitsForAPerson(t *testing.T) {
 	p.changes(4)
 }
 
+func TestNothingIsProposedWhileTooMuchWaitsForAPerson(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	p.hub.Block("topic")
+	if _, err := p.hub.Client().CreatePull(t.Context(), "topic", "main", "Sing", "b"); err != nil {
+		t.Fatal(err)
+	}
+	turn := func(state string) { p.hub.ChangePull(1, func(pull *github.Pull) { pull.State = state }) }
+	waits := p.hub.Aside()
+	p.chooses(nil, "a", "b", "c")
+	p.work(work.Implement(develop.DevelopChange, "fake", "1", func(context.Context, *work.Task, *changev1.DevelopChangeRequest) (work.Result[*changev1.Developed], error) {
+		return work.Return(opened(waits, false))
+	}))
+	// Until it is dropped, no proposal follows the choice of nothing.
+	p.asks("wait", "")
+	p.plans(p.hub.Base)
+	for n := range 3 {
+		p.changes(n + 1)
+		p.later(time.Hour)
+	}
+	p.logged("wait for a person")
+	turn("closed")
+	p.later(time.Hour)
+	p.chosen(4)
+	turn("open")
+	p.later(time.Hour)
+	p.drop("wait")
+	p.chosen(4)
+	p.offered(0)
+	turn("closed")
+	p.later(time.Hour)
+	p.offered(1)
+}
+
+func TestNothingIsProposedAfterAnOlderChoiceOnceANewOneIsAskedFor(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil, "", "Ring")
+	p.asks("wait", "")
+	stop := p.plans(p.hub.Base)
+	p.chosen(1)
+	stop()
+	// The next look finds both that a proposal may be made and that main has moved.
+	p.drop("wait")
+	p.hub.Commit("docs/a.md", "b\n")
+	p.later(time.Hour)
+	p.plans(p.hub.Base)
+	p.changes(1)
+	p.chosen(2)
+	p.offered(0)
+}
+
 // aged is a Tasks by which the proposals of 2020 were asked for two days earlier.
 type aged struct {
 	taskv1connect.TaskServiceClient

@@ -293,7 +293,7 @@ func TestAQuestionIsNotAskedForEver(t *testing.T) {
 		s.answer(&decisionv1.Response{Defer: true, Text: "Not today."})
 	}
 	got, err := await(s, h)
-	if err != nil || got.Approved || !strings.Contains(got.Note, "asked 12 times") || !strings.Contains(got.Note, "Not today.") {
+	if err != nil || got.Approved || !propose.Unanswered(got) || !strings.Contains(got.Note, "asked 12 times") || !strings.Contains(got.Note, "Not today.") {
 		t.Errorf("got %v, %v", got, err)
 	}
 }
