@@ -60,6 +60,15 @@
 {{range .Regions}}{{if and .Live .Awaited}}<p class="node dim awaits"><a href="{{link .ID}}">{{text .Name}}</a>{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}: nothing runs. It waits at <a href="{{link .Awaited.Id}}">{{text .Awaited.Name}}</a>{{if .Awaited.Twin}} <span class="sr">{{text .Awaited.Id}}</span>{{end}}, {{.Awaited.Sign.Words}}:{{template "why" .Awaited.Sign}}{{with .AlsoAwaited}} ({{.}} more {{if eq . 1}}task waits{{else}}tasks wait{{end}} too){{end}}</p>
 {{end}}{{end}}
 {{else if not .Incomplete}}<p class="none nothing" tabindex="-1"><span class="loading">Loading: this reading is not confirmed as live yet.</span><span class="fresh">Nothing running.</span><span class="stale">These facts are old: whether anything is running now is not known.</span></p>{{end}}
+{{with .Why}}<div class="nothing"><div class="fresh">
+{{with .Last}}<p>Last ended, {{.Ago}} ago: <a href="{{link .ID}}">{{text .Name}}</a>: {{text .Came}}</p>
+{{end}}{{if .Stopped}}<p><a href="/stop">Denden is stopped</a>, since {{template "time" .Since}}.</p>
+{{else if .StopUnread}}<p>Whether Denden is stopped cannot be read.</p>
+{{else}}{{with .Used}}<p>{{text .Plan}} is used up: its {{text .Window}} window resets {{.Resets}}.</p>
+{{else}}<p>Nothing is open: nobody has asked for anything.</p>
+{{end}}{{end}}{{with .Chosen}}<p>Denden started {{.Started}} {{if eq .Started 1}}change{{else}}changes{{end}} of its own in the last 24 hours. {{if not .Ago}}No choice of its own is recorded.{{else if .Picked}}Its last choice, {{.Ago}} ago, {{.Picked}}.{{else}}Its last choice was {{.Ago}} ago.{{end}} {{if .Waiting}}{{.Waiting}} of its changes wait for a person, so it starts nothing more.{{else}}{{with .Next}}It may start the next one after {{template "time" .}}.{{else}}It may choose again within the hour when something new is on main.{{end}}{{end}}</p>
+{{end}}<p>To begin work, send a request from the box at the top of the page.</p>
+</div></div>{{end}}
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
 <span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
 </div>
