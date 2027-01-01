@@ -35,6 +35,7 @@ const sizes = [
 const last = sizes.length - 1;
 const gap = 4; // Between two shapes, and between two requests.
 const band = 18; // The room for the name of a request, above its tasks.
+const rounding = 24; // The radius of the corners of an outline with straight sides.
 
 let arranged; // How the map was last arranged.
 let stood = new Map(); // Where each shape was last put, to move it from there.
@@ -581,11 +582,10 @@ function outline({x, y}, {round, rx, ry}, root) {
   if (!round) {
     const [left, right, top, bottom] = [x - rx, x + rx, y - ry, y + ry].map(Math.round);
     // Small enough to leave the highest and lowest shapes at the sides within.
-    const bend = 24;
-    const corner = (toX, toY) => `A${bend} ${bend} 0 0 1 ${toX} ${toY}`;
-    return `M${left + bend} ${top}H${right - bend}${corner(right, top + bend)}` +
-      `V${bottom - bend}${corner(right - bend, bottom)}H${left + bend}${corner(left, bottom - bend)}` +
-      `V${top + bend}${corner(left + bend, top)}Z`;
+    const corner = (toX, toY) => `A${rounding} ${rounding} 0 0 1 ${toX} ${toY}`;
+    return `M${left + rounding} ${top}H${right - rounding}${corner(right, top + rounding)}` +
+      `V${bottom - rounding}${corner(right - rounding, bottom)}H${left + rounding}${corner(left, bottom - rounding)}` +
+      `V${top + rounding}${corner(left + rounding, top)}Z`;
   }
   const seed = [...root].reduce((sum, letter) => sum + letter.codePointAt(0), 0);
   const points = Array.from({length: 24}, (_, i) => {
@@ -869,7 +869,7 @@ function ranked(steps) {
 function goHome() {
   for (const one of scene.regions) {
     const {root, own} = one;
-    one.stepped = []; // What its outline has to hold, and its things stay off.
+    one.stepped = []; // What was moved apart, and its things stay off.
     for (const {node, item} of own) {
       if (!node.matches(".stepped, .unroomed, .below")) continue;
       node.classList.remove("stepped", "unroomed", "below");
@@ -1364,7 +1364,8 @@ function surround(titles) {
   const made = reached();
   const key = thing => thing.task + " " + thing.beside;
   const edge = 8; // Between a thing and the outline that holds it.
-  for (const {region, root, things, stepped} of regions) {
+  for (const one of regions) {
+    const {region, root, things, stepped} = one;
     if (!region.classList.contains("near")) continue;
     const centre = arranged.centres.get(root);
     const {rx, ry} = cell(root);
@@ -1443,7 +1444,9 @@ function surround(titles) {
     // The outline stays if it holds everything. Else it takes straight sides,
     // and grows only to where something stands outside it.
     const path = canvas.querySelector(`.outlines path[data-of="${CSS.escape(root)}"]`);
-    const added = [...title.raised ? [title] : [], ...stepped, ...things.map(thing => thing.box)];
+    // All that is drawn for it counts, where it now is: also names, marks, reused
+    // views and things.
+    const added = [...title.raised ? [title] : [], ...covered(one)];
     const held = added.every(box => [box.left, box.right].every(x =>
       [box.top, box.bottom].every(y => path.isPointInFill(new DOMPoint(x, y)))));
     let [left, right, top, bottom] = [centre.x - rx, centre.x + rx, centre.y - ry, centre.y + ry];
@@ -1466,11 +1469,13 @@ function surround(titles) {
 
 // Has each request whose cell meets what the one that is looked at now covers
 // step back. Nothing of it moves. With round, what is covered is the round
-// outline within these sides, and not their corners.
+// outline within these sides. Else it has straight sides. Neither has the square
+// corners that outline() does not draw.
 function stepBack(looked, {left, right, top, bottom}, round) {
   const middle = {x: (left + right) / 2, y: (top + bottom) / 2};
   // Each is a box of these half sides, grown by r all around: a circle is all r.
-  const shape = (wide, high, circle) => circle ? {x: 0, y: 0, r: wide} : {x: wide, y: high, r: 0};
+  const shape = (wide, high, circle) => circle ? {x: 0, y: 0, r: wide}
+    : {x: wide - rounding, y: high - rounding, r: rounding};
   const mine = shape((right - left) / 2, (bottom - top) / 2, round);
   for (const {region, root} of scene.regions) {
     if (root === looked) continue;
