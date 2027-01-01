@@ -73,9 +73,9 @@ const priceWait = 15 * time.Minute
 // does so at once, because no paid attempt can ever fit. If something is left,
 // it first waits priceWait from the first refusal, or from the end of a pause or
 // the last start of work if that is later, and leaves a task alone that what is
-// left of the month's budget still holds. If
-// such a hold is over by then, and the cap covers the price that the month
-// refused, it does not end the task but begins priceWait again. It refuses
+// left of the month's budget still holds, if the cap could pay that price. If
+// such a hold is over by then, it does not end the task but begins priceWait
+// again. It refuses
 // otherwise. A tree without a cap is left alone: free work may still take its
 // tasks.
 type GiveUp struct{ Task string }
@@ -94,18 +94,21 @@ func (c GiveUp) apply(s *step) error {
 		if !s.waitedForPrice(task) {
 			return refuse(Conflict, "%s may still be done", task.Id)
 		}
-		// The month is asked last, because that makes other paid claims wait.
-		if held := task.MonthlyHeldMicrodollars; held > 0 {
+		// The month is asked last, because that makes other paid claims wait. A
+		// price that the cap cannot pay either is of no use to wait for.
+		held := task.MonthlyHeldMicrodollars
+		if held > 0 && held <= left {
 			if held > s.monthLeft() {
 				return refuse(Conflict, "%s may still be done", task.Id)
 			}
-			if held <= left {
-				// The hold is over, and that price can be paid again. Its worker
-				// gets priceWait anew. This is no refusal, because a refused
-				// command changes nothing.
-				task.MonthlyHeldMicrodollars, task.UnaffordableSince = 0, s.now()
-				return nil
-			}
+			// The hold is over, and that price can be paid again. Its worker gets
+			// priceWait anew. This is no refusal, because a refused command
+			// changes nothing.
+			task.MonthlyHeldMicrodollars, task.UnaffordableSince = 0, s.now()
+			return nil
+		}
+		if held > 0 {
+			price = min(price, held)
 		}
 		why = fmt.Sprintf("only %s was left of the cap, and the lowest price of an attempt was %s", dollars(left), dollars(price))
 	}
