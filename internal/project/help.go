@@ -131,7 +131,7 @@ func (r recorder) record(ctx context.Context, _ *work.Task, in *reviewv1.RecordH
 	switch {
 	case errors.Is(err, errWaitingToLand), errors.Is(err, errWaitingMerged):
 		return none, &work.Postponement{Delay: time.Minute, WaitingFor: err.Error()}
-	case errors.Is(err, errConflict):
+	case errors.Is(err, errConflict), errors.Is(err, errRefused):
 		return none, &work.Failure{Reason: taskv1.Reason_REASON_NOT_PERMITTED, Explanation: err.Error()}
 	case err != nil:
 		// What GitHub and the services say may hold more than belongs in a task.
@@ -180,7 +180,9 @@ func (r recorder) store(ctx context.Context, pin string, from int32) (*knowledge
 	if err := put(ctx, r.items, &knowledgev1.PutVersionRequest{
 		Item: Help, Replaces: from, Value: value,
 		Source: &knowledgev1.Source{Uri: origin, Revision: source},
-	}); err != nil {
+	}); errors.Is(err, errRefused) {
+		return nil, err
+	} else if err != nil {
 		// Whoever replaced it meanwhile is found by the next attempt.
 		return nil, errUnavailable
 	}

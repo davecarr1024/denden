@@ -261,6 +261,7 @@ func TestRacesAndReadFailuresLeaveKnowledgeAlone(t *testing.T) {
 	run(&answers{readErr: errors.New("private")}, hub.Repositories, errUnavailable)
 	run(&answers{}, t.TempDir(), errUnavailable)
 	run(&answers{writeErr: connect.NewError(connect.CodeAborted, errors.New("race"))}, hub.Repositories, errConflict)
+	run(&answers{writeErr: connect.NewError(connect.CodePermissionDenied, errors.New("not declared"))}, hub.Repositories, errRefused)
 	first := hub.Base
 	client.Tokens = &beforeSecond{TokenSource: client.Tokens, act: func() error {
 		hub.Commit("AGENTS.md", "changed meanwhile")

@@ -48,10 +48,12 @@ var (
 	errStale        = errors.New("the requested commit is no longer main")
 	errConflict     = errors.New("project knowledge differs from its source")
 	errUnavailable  = errors.New("cannot read project knowledge or main")
-	errUnsafe       = errors.New("project documents are incomplete, too large or may contain a credential")
-	commit          = regexp.MustCompile(`^[0-9a-f]{40}$`)
-	document        = regexp.MustCompile(`^(AGENTS\.md|README\.md|\.denden/project\.json|docs/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.md)$`)
-	secret          = regexp.MustCompile(credential.Pattern + `|(?i)(password|secret|token|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9_/-]+`)
+	// errRefused stays until the contract or the worker changes, so nobody waits for it.
+	errRefused = errors.New("the server refuses what this task writes to project knowledge")
+	errUnsafe  = errors.New("project documents are incomplete, too large or may contain a credential")
+	commit     = regexp.MustCompile(`^[0-9a-f]{40}$`)
+	document   = regexp.MustCompile(`^(AGENTS\.md|README\.md|\.denden/project\.json|docs/([A-Za-z0-9_-]+/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.md)$`)
+	secret     = regexp.MustCompile(credential.Pattern + `|(?i)(password|secret|token|api[_-]?key)["']?\s*[:=]\s*["']?[a-z0-9_/-]+`)
 )
 
 // ReconcileDocuments records one edition at a verified main commit.
@@ -194,6 +196,9 @@ func put(ctx context.Context, items knowledgev1connect.KnowledgeServiceClient, r
 	_, err := items.PutVersion(ctx, connect.NewRequest(request))
 	if connect.CodeOf(err) == connect.CodeAborted {
 		return errConflict
+	}
+	if connect.CodeOf(err) == connect.CodePermissionDenied {
+		return errRefused
 	}
 	if err != nil {
 		return errUnavailable

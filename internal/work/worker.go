@@ -259,7 +259,17 @@ func (w *Worker) run(ctx context.Context, task *Task, claimed *taskv1.Task) (req
 			err = fmt.Errorf("the implementation panicked: %v", cause)
 		}
 	}()
-	return w.runs[claimed.Contract].run(ctx, task, claimed.CompleteInput)
+	return w.runs[claimed.Contract].run(context.WithValue(ctx, attemptKey{}, task.lease), task, claimed.CompleteInput)
+}
+
+type attemptKey struct{}
+
+// Attempt returns a copy of the lease of the attempt that a context belongs to, or nil
+// outside of one. Whoever keeps what an implementation wants to change asks by it whether the
+// attempt may.
+func Attempt(ctx context.Context) *taskv1.Lease {
+	lease, _ := ctx.Value(attemptKey{}).(*taskv1.Lease)
+	return proto.CloneOf(lease)
 }
 
 // finish reports a result, again and again while the scheduler cannot be
