@@ -21,7 +21,6 @@ import (
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
 	"github.com/davecarr1024/denden/internal/plans"
-	"github.com/davecarr1024/denden/internal/plans/readingage"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
@@ -73,29 +72,13 @@ type planState struct {
 // waitsForRoom reports whether Denden is to ask for no choice and start no chosen change,
 // because every plan with a reading is heading to run out or used up. It logs when it
 // begins to wait. Without any reading, also if none can be read, it does not.
-//
-// A reading is made only when its plan is used. So an old one holds nothing back, or the
-// wait could keep it old, unless it says that the plan is used up until a later reset.
 func (d Desk) waitsForRoom(ctx context.Context) bool {
 	ctx, cancel := context.WithTimeout(ctx, plansWait)
 	defer cancel()
 	short := false
 	listed, err := d.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
 	if err == nil {
-		now := listed.Msg.ReadAt.AsTime()
-		hasRoom := func(r *planv1.Reading) bool {
-			recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
-			return !slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
-				usedUp := w.UsedPercent >= r.StopPercent
-				if !recent {
-					return usedUp && w.ResetsAt.AsTime().After(now)
-				}
-				left, _ := plans.AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
-				// A window that is used up can have exactly nothing left.
-				return left < 0 || left == 0 && usedUp
-			})
-		}
-		short = len(listed.Msg.Readings) > 0 && !slices.ContainsFunc(listed.Msg.Readings, hasRoom)
+		short = plans.Short(listed.Msg)
 	}
 	if short && !d.planned.short {
 		d.Log.InfoContext(ctx, "asks for no choice and starts no chosen change, because the model plans are heading to run out")
