@@ -334,6 +334,16 @@ Code: `internal/pages/live.go`, `internal/pages/static/world.js`.
   taller or shorter, as when a phone's bars slide away or its keyboard closes, leaves the
   map as close as it was. Room that the map does not cover stays empty.
 
+  **Farther than whole,** a pinch or the wheel outwards goes on making the same map smaller,
+  down to 0.42 of it, and it rests where the movement stops. Nothing is arranged anew. An
+  outline around all requests appears, the cell of their project, with its name, *Denden*, and a
+  line such as *4 requests at work · 1 waits for you · 1 in trouble*. Titles, names of steps and
+  small numbers fade, those of running requests last, and are still read aloud. Outlines, the
+  sign of a question and the words for waiting and trouble keep their size. A tap on a request
+  goes to it. A tap on the project or beside it, Escape and the same 2 minutes lead back to the
+  whole. The button *Zoom out* beside *The plan*, which far out says *Zoom in*, does the same
+  without a pointer.
+
 Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
 
 <a name="how-the-map-is-arranged"></a>
@@ -829,7 +839,7 @@ title. Below the cells, one line counts all other requests that are not over, al
 or from the box, as *not matched to a row*, and leads to the world. It says so if the requests
 cannot be read. Without the rows, as for a reader, nothing is said of them.
 
-**The plan as a map,** at `/plan`, is one step farther out than the world: a round cell for each
+**The plan as a map,** at `/plan`, is a page that the world links to: a round cell for each
 row, in the order, with its number, its title and where it stands, in the same words. A cell with
 something under way has the outline of a live request, and any other a quieter one. The cells fill
 the window below the header, up to twelve without scrolling. A tap, a click or Enter opens a row
@@ -839,17 +849,6 @@ screen give their room to an open panel. Without scripts it is a list of rows th
 *The plan* in the lower left corner of the world, and *The map of the plan* here, lead to it, and
 *Back to the world* leads back. On a narrow screen the link on the world is not there while the
 inspector is open, which takes that corner.
-
-**Zooming leads there too.** A pinch that begins on the whole world and goes on outwards, by
-about a zoom by half, leads to the plan, and one inwards on the plan leads back. So does the
-wheel, which takes about four notches in one movement, there and back, so that a scroll by habit
-leaves neither. A trackpad's pinch counts as a pinch. The map becomes a little smaller or
-larger, and paler, the less of the way is left, and springs back if the movement stops early.
-A zoom that brings a closer map back to the whole ends there. An open row does not zoom, and on
-a plan that scrolls, only a movement that begins at its top leads back. With less motion the map
-only becomes paler. A new reading of the world waits while two fingers hold it so. When the
-movement is over and the other page has not come, the map springs back and zooms as before, also
-where a reader has stopped the loading.
 
 Code: `internal/pages/plan.go`, `internal/pages/planmap.go`, `internal/pages/planwork.go`, `internal/pages/static/plan.js`.
 

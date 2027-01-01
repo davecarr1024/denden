@@ -18,6 +18,9 @@
 {{end -}}
 <div class="viewport" tabindex="0" role="region" aria-label="Map">
 <div class="canvas">
+<div class="project"><svg aria-hidden="true"><path/></svg>
+<p class="project-name">Denden</p>
+<p class="project-line"><span class="stale">Old facts: </span>{{$.Line}}</p></div>
 <svg class="outlines" aria-hidden="true"></svg>
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
@@ -71,7 +74,7 @@
 {{end}}{{with .Chosen}}<p>Denden started {{.Started}} {{if eq .Started 1}}change{{else}}changes{{end}} of its own in the last 24 hours. {{if not .Ago}}No choice of its own is recorded.{{else if .Picked}}Its last choice, {{.Ago}} ago, {{.Picked}}.{{else}}Its last choice was {{.Ago}} ago.{{end}} {{if .Waiting}}{{if .Newer}}{{.Waiting}} of its changes were left for a person.{{else}}At its last choice, {{.Waiting}} of its changes waited for a person.{{end}}{{else if not .Unsaid}}{{with .Next}}It may start the next one after {{template "time" .}}.{{else}}It may choose again within the hour when something new is on main.{{end}}{{end}}</p>
 {{end}}{{if .Box}}<p>To begin work, send a request from the box at the top of the page.</p>
 {{end}}</div></div>{{end}}
-<p class="to-plan"><a href="/plan">The plan</a></p>
+<p class="to-plan"><a href="/plan">The plan</a>{{if .Live}} <button type="button" class="distance" data-distance>Zoom out</button>{{end}}</p>
 <div hidden>{{range .Regions}}{{range .All}}{{if not .Visible}}
 <span class="unseen" data-look="{{.Sign.Look}}" data-task="{{.Id}}" data-handoff="{{.HandedOffTo}}" data-complete="{{if .CompleteInput}}yes{{end}}" data-reused="{{with .ReusedView}}{{.}}{{end}}">{{template "recorded" .}}</span>{{end}}{{end}}{{end}}</div>
 </div>
