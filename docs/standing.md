@@ -104,8 +104,8 @@ go on beside each other. Pieces of other rows go on too, where they wait for not
    - A request with `-no-review` never lands alone.
 
    On the night to 1 January both writers stood still from 01:17 to 01:32 UTC, because nobody had sent a request and Denden
-   had used up its three choices of 24 hours. #518 raises them to twelve. Of what Denden needs to go on without a session, seven
-   pull requests wait for my yes: #518, #524, #525, #530, #535, #537 and #542.
+   had used up its three choices of 24 hours. #518 raises them to twelve. Of what Denden needs to go on without a session, I said
+   yes to #524, #525, #530, #537 and #542 on 1 January. #518 and #535 are not on `main` yet.
 
    What stopped changes on the way is repaired: a paid task that its cap cannot pay for (#259, #455), a check that
    failed only because `main` had moved (#251, #335), a conflict with `main` (#433), and a finding that
@@ -262,7 +262,7 @@ ten good ones, the plans may set the pace instead. What follows, in this order:
 1. **Denden learns from its own record.** A program finds what failed in three requests (#376), what became dearer or slower
    and why changes were left to a session (#479), and Denden may pick the repair. After two repairs that did not help it asks me
    once (#378). Missing is what waited. What the plan covers goes ahead, and a new feature becomes a
-   [proposal](design.md#proposals) that I answer, at most one a day and none while one waits (#525, not yet on `main`). The
+   [proposal](design.md#proposals) that I answer, at most one a day and none while one waits (#525). The
    usual rules hold, also in the [days without a session](roadmap.md#days-without-a-session).
 2. **Giving up** failed work is recorded with its reason, and later picks see it. A hard case is
    put to me.
