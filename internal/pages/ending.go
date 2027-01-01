@@ -88,7 +88,7 @@ func (r *request) result() string {
 // asAStep says what came of a request in the words that the map has for a step,
 // each line ended so that they can be read one after another.
 func asAStep(t *taskv1.Task) string {
-	lines := resultLines(t)
+	lines, _ := resultLines(t)
 	if lines[0] == unworded {
 		return "It succeeded. " + unworded
 	}

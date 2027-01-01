@@ -218,8 +218,12 @@ Code: `internal/pages/short.go`, `internal/pages/world.html`, `internal/pages/st
   For the first task of a request, it first tells of the whole request: the sentence and the
   lines of [How It Went](#how-it-went).
   For any other step that succeeded, it says under the name **what came of it**, from the value
-  that the step returned: a written or repaired change by its title, its first sentences of
-  reasons, its files and lines; a review by how many findings it has and the first three, each
+  that the step returned: a written change by its title, its first sentences of reasons, its
+  files and lines; a repair by the failed check, the conflict with `main` or the findings that it
+  was for and the files that it changed; a change brought up to `main` by the commit and whether its added and
+  removed lines or else a file's mode or the like differ, and either of the two says so where it could not compare; a publication by its commit; a prepared review or a read rule by what it holds
+  ready; a step that handed off by what its last step came to, if that one has words; a review
+  by how many findings it has and the first three, each
   with its weight, file and first sentence; GitHub's check by its verdict and the first failure;
   an assessment, a choice, an answer or a landing with its reason in one sentence; the daily look
   at the design by how many findings it has and the first in one sentence. Of any other
