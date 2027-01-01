@@ -42,15 +42,33 @@ func TestTheWorldHasABranchForEachRowOfTheOrder(t *testing.T) {
 	body := worldRead(t, work, "ann")
 	inOrder(t, body,
 		`<a class="goal" href="/plan">`,
-		`<a href="/plan" data-number="1" data-under="yes"><span>What is in review</span></a>`,
-		`<a href="/plan" data-number="2"><span>My five requests</span></a>`,
-		`<a href="/plan" data-number="3"><span>My stop</span></a>`,
-		`<a href="/plan" data-number="4"><span>Only in the order</span></a>`,
-		`data-root="next-1-change"`,
+		`<a href="/plan#row-1" data-number="1" data-under="yes"><span>What is in review</span></a>`,
+		`<a href="/plan#row-2" data-number="2"><span>My five requests</span></a>`,
+		`<a href="/plan#row-3" data-number="3"><span>My stop</span></a>`,
+		`<h3>3. My stop</h3>`, `data-go="next-1-change"`,
+		`<a href="/plan#row-4" data-number="4" data-unknown="yes"><span>Only in the order: what is under way is not known</span></a>`,
+		`<p>Not listed in where each piece stands.</p>`,
+		`data-root="next-1-change"`, `data-root="next-2-change"`,
 	)
 	if strings.Contains(body, `data-number="5"`) || strings.Count(body, "data-branch=") != 1 || !strings.Contains(body, `data-branch="3"`) {
 		t.Errorf("want four branches, and one request at the third:\n%s", body)
 	}
+	// The second was chosen for a row that only the second table has, and is not
+	// said to have no place.
+	if strings.Contains(body, "data-unplaced") {
+		t.Errorf("says that a recorded place is none:\n%s", body)
+	}
+	shows(t, body, "2 requests now, 0 of them with no recorded place in the plan. For 1 of them the place is not known.")
+}
+
+func TestTheCenterOfTheBodyTellsTheGoalAndWhatHasNoPlace(t *testing.T) {
+	t.Parallel()
+	work := plannedWork{open: []*taskv1.Task{asking(t, "job", "By hand", taskv1.State_STATE_READY)}}
+	order := "## The Goal\n\nDenden develops **itself**.\n\n" + planOrderText
+	body := readWorld(t, pagesOfWork(planDocuments(t, order, planStandsText), work), "ann")
+	shows(t, body, `<h3>The goal</h3>`, `<p>Denden develops itself.</p>`, `data-unplaced="yes"`,
+		"1 request now, 1 of them with no recorded place in the plan.</p>", `href="/plan">The whole plan`)
+	shows(t, worldRead(t, plannedWork{}, "ann"), "docs/roadmap.md states no goal.", "No request is at work on this row.")
 }
 
 func TestTheWorldWithNothingRunningKeepsItsMapForTheBody(t *testing.T) {
@@ -70,8 +88,10 @@ func TestTheWorldSaysThatWhatIsUnderWayIsNotKnown(t *testing.T) {
 		body := readWorld(t, pagesOfWork(planDocuments(t, planOrderText, stands), plannedWork{}), "ann")
 		shows(t, body, `data-number="1" data-unknown="yes"><span>What is in review: what is under way is not known</span>`)
 	}
-	if body := worldRead(t, plannedWork{}, "ann"); strings.Contains(body, "data-unknown") || strings.Contains(body, "is not known</span></a>") {
-		t.Errorf("says that what is known is not:\n%s", body)
+	// Only the row that the table lacks is not known.
+	if body := worldRead(t, plannedWork{}, "ann"); strings.Count(body, "data-unknown") != 1 ||
+		strings.Count(body, "is not known</span></a>") != 1 {
+		t.Errorf("says of more than the row that the table lacks that it is not known:\n%s", body)
 	}
 }
 

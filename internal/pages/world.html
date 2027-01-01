@@ -25,14 +25,26 @@
 <p class="project-line"><span class="stale">Old facts: </span>{{if .Incomplete}}Incomplete: {{end}}{{.Line}}</p></div>
 {{with .Body}}<svg class="core" aria-hidden="true"></svg>
 <ul class="branches" aria-label="The project">
-<li><a class="goal" href="/plan"><span>The plan</span></a></li>
-{{range .}}<li><a href="/plan" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if $.Unstated}} data-unknown="yes"{{end}}><span>{{text .Title}}{{if $.Unstated}}: what is under way is not known{{end}}</span></a></li>
+<li><a class="goal" href="/plan"><span>The plan</span></a><template>
+<h3>The goal</h3>
+{{range $.Goal}}<p>{{text .Text}}</p>
+{{else}}<p>docs/roadmap.md states no goal.</p>
+{{end}}<p>{{$.Open}} {{if eq $.Open 1}}request{{else}}requests{{end}} now, {{$.Unplaced}} of them with no recorded place in the plan.{{with $.Unknown}} For {{.}} of them the place is not known.{{end}}</p>
+<p><a class="details" href="/plan">The whole plan →</a></p>
+</template></li>
+{{range .}}<li><a href="/plan#row-{{.Number}}" data-number="{{.Number}}"{{if .UnderWay}} data-under="yes"{{end}}{{if not .Lines}} data-unknown="yes"{{end}}><span>{{text .Title}}{{if not .Lines}}: what is under way is not known{{end}}</span></a><template>
+<h3>{{.Number}}. {{text .Title}}</h3>
+{{if .Now}}<p class="why">Requests now</p>
+{{range .Now}}<p><a data-go="{{.ID}}" href="{{link .ID}}">{{text .Name}}</a></p>
+{{end}}{{else}}<p>No request is {{if $.Unstated}}known to be{{end}} at work on this row.</p>
+{{end}}{{if and (not .Lines) (not $.Unstated)}}<p>{{.Where}}.</p>
+{{end}}{{template "planrow" .}}</template></li>
 {{end}}</ul>
 {{end -}}
 <svg class="outlines" aria-hidden="true"></svg>
 <svg class="wires" aria-label="Connections"></svg>
 {{range .Regions}}{{if .Live}}
-<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}} data-runs="{{if .Running}}yes{{else}}no{{end}}"{{with .Branch}} data-branch="{{.}}"{{end}}{{with .Mark}} data-stands="{{if .Waits}}waits{{else}}wrong{{end}}"{{end}}>
+<section class="region" data-root="{{.ID}}"{{if .Ended}} data-ended="yes"{{end}}{{with .Age}} data-age="{{.}}"{{end}} data-runs="{{if .Running}}yes{{else}}no{{end}}"{{with .Branch}} data-branch="{{.}}"{{end}}{{if .Unplaced}} data-unplaced="yes"{{end}}{{with .Mark}} data-stands="{{if .Waits}}waits{{else}}wrong{{end}}"{{end}}>
 <h2><a href="{{link .ID}}">{{text .Name}}{{if .Twin}} <span class="sr">{{text .ID}}</span>{{end}}</a>{{with .Hold}} <span class="held">{{.Words}}</span>{{end}}{{with .Mark}} {{if .Waits}}<a class="stands" href="/for-you">Waits for you</a>{{else}}<a class="stands" href="/trouble">In trouble</a>{{end}}{{end}} <span class="counts">{{with .Running}}{{.}} running {{end}}{{with .Waiting}}{{.}} waiting {{end}}{{with .Asking}}{{.}} for you{{end}}</span>{{with .LeftOut}} <span class="left-out">{{.}} knowledge {{if eq . 1}}version{{else}}versions{{end}} not drawn</span>{{end}}{{with .ThingsLeftOut}} <span class="left-out">{{.}} {{if eq . 1}}thing{{else}}things{{end}} outside Denden not drawn</span>{{end}}{{with .LeftOutTasks}} <span class="more">{{.}} other {{if eq . 1}}task{{else}}tasks{{end}} not drawn</span>{{end}}</h2>
 {{template "point" .Root}}
 {{range .Known}}{{template "known" .}}{{end}}

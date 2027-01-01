@@ -41,13 +41,24 @@ const (
 		return [box.x + box.width / 2, box.y + box.height / 2];
 	})()`
 	// stemsFromBranches is JavaScript for whether a request chosen from a row has
-	// a stem that begins at the end of its branch, and one by hand has none.
+	// a stem that begins at the edge of the end of its branch, drawn below all
+	// ends, branches and the center, and one by hand has none.
 	stemsFromBranches = `(() => {
 		const ends = [...document.querySelectorAll(".core .end")];
-		const from = (id) => document.querySelector('.core .stem[data-of="' + id + '"]')?.getAttribute("d").split("Q")[0];
-		return ends.length === 7 && !from("job-0") && [1, 2].every((row) =>
-			from("next-" + row + "-change") === "M" + ends[row - 1].getAttribute("cx") + " " + ends[row - 1].getAttribute("cy"));
+		const stem = (id) => document.querySelector('.core .stem[data-of="' + id + '"]');
+		const below = (node) => [...document.querySelectorAll(".core :is(.branch, circle, text)")]
+			.every((other) => node.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING);
+		return ends.length === 7 && !stem("job-0") && [1, 2].every((row) => {
+			const path = stem("next-" + row + "-change");
+			if (!path) return false;
+			const [x, y] = path.getAttribute("d").slice(1).split("Q")[0].split(" ").map(Number);
+			const end = ends[row - 1];
+			const far = Math.hypot(x - end.getAttribute("cx"), y - end.getAttribute("cy"));
+			return Math.abs(far - end.getAttribute("r")) < .1 && below(path);
+		});
 	})()`
+	// panelHas is JavaScript for whether the open panel has this heading.
+	panelHas = `document.querySelector("body > aside:not(.closed) #inspect h3")?.textContent === `
 	// idleAboveTheBody is JavaScript for whether the words that nothing runs and
 	// why are seen above the body, apart from it.
 	idleAboveTheBody = `(() => {
@@ -141,7 +152,94 @@ func bodyStays(t *testing.T, requests int, touch bool) {
 	stayed("after the last one ended")
 }
 
-func TestTheBodyAloneZoomsOutAndBackAndLeadsToThePlan(t *testing.T) {
+// A hand opens an end and the center, goes from a row to its request and back,
+// and closes the panel again.
+func TestTheBodyOpensBesideTheMap(t *testing.T) {
+	t.Parallel()
+	for _, touch := range []bool{true, false} {
+		url, arrived := worldWithAPlan(t, 3)
+		arrived.Store(true)
+		w := watch(t, url)
+		if touch {
+			w.Phone(390, 844)
+		} else {
+			w.Resize(1440, 900)
+		}
+		press := func(selector string) {
+			t.Helper()
+			// Neither the map nor the panel is still on its way.
+			w.Wait(rested + ` && document.getAnimations().every((a) => a.animationName !== "slide")`)
+			if touch {
+				w.Tap(w.Middle(selector))
+			} else {
+				w.Click(w.Middle(selector))
+			}
+		}
+		const (
+			second = `.branches a[data-number="2"]`
+			row    = panelHas + `"2. A row of the plan 2" && location.hash === "#plan:2"`
+			closed = `document.querySelector("body > aside").classList.contains("closed") && !location.hash`
+		)
+		w.Wait(`document.querySelectorAll(".region.placed").length === 3 && ` + rested)
+
+		press(second)
+		w.Wait(row + ` && document.querySelector(".core .chosen").dataset.plan === "plan:2"` +
+			` && document.querySelector("#inspect").innerText.includes("A step that is under way")`)
+		press(`#inspect a[href="#next-2-change"]`)
+		w.Wait(`document.querySelector("#inspect").innerText.includes("Row of the plan: 2.")`)
+		press(`#inspect a[href="#plan:2"]`)
+		w.Wait(row)
+		press(`body > aside [data-panel="close"]`)
+		w.Wait(closed + ` && document.activeElement.matches('` + second + `')`)
+
+		press(second)
+		w.Wait(row)
+		w.Press("\u001b")
+		w.Wait(closed + ` && document.activeElement.matches('` + second + `')`)
+
+		press(second)
+		w.Wait(row + ` && history.state?.panel`)
+		browser.Eval[any](w.Tab, `void history.back()`)
+		w.Wait(closed + ` && document.activeElement.matches('` + second + `')`)
+
+		press(`.branches .goal`)
+		w.Wait(panelHas + `"The goal" && document.querySelector("#inspect").innerText.includes(` +
+			`"3 requests now, 1 of them with no recorded place")`)
+		// The last request ends, and the panel stays.
+		arrived.Store(false)
+		w.Wait(panelHas + `"The goal" && document.querySelector("#inspect").innerText.includes("0 requests now")`)
+
+		// Loading the address anew opens it again.
+		again := watch(t, url+"#plan:0")
+		again.Wait(panelHas + `"The goal" && location.hash === "#plan:0"`)
+	}
+}
+
+func TestFarOutATapOnTheBodyOpensTheCenterAndStaysThere(t *testing.T) {
+	t.Parallel()
+	url, _ := worldWithAPlan(t, 0)
+	w := watch(t, url)
+	w.Resize(1440, 900)
+	w.Wait(idleAboveTheBody + " && " + rested)
+	w.Press("-")
+	w.Wait(farthestOut)
+	w.Click(w.Middle(`.branches a[data-number="1"]`))
+	w.Wait(panelHas + `"The goal" && ` + farthestOut)
+}
+
+// A request that was not chosen from a row says so in its panel.
+func TestARequestWithoutARowSaysSo(t *testing.T) {
+	t.Parallel()
+	url, arrived := worldWithAPlan(t, 3)
+	arrived.Store(true)
+	w := watch(t, url)
+	w.Resize(1440, 900)
+	w.Wait(`document.querySelectorAll(".region.placed").length === 3 && ` + rested)
+	w.Click(w.Middle(`.point[data-task="job-0"] .shape`))
+	w.Wait(`document.querySelector("body > aside:not(.closed) #inspect")?.innerText.includes("No recorded place in the plan")`)
+}
+
+func TestTheBodyAloneZoomsOutAndBack(t *testing.T) {
 	t.Parallel()
 	for _, touch := range []bool{true, false} {
 		url, _ := worldWithAPlan(t, 0)
@@ -176,7 +274,7 @@ func TestTheBodyAloneZoomsOutAndBackAndLeadsToThePlan(t *testing.T) {
 		} else {
 			w.Click(end)
 		}
-		w.Arrives("/plan")
+		w.Wait(panelHas + `"1. A row of the plan 1" && location.pathname === "/world"`)
 	}
 }
 
