@@ -119,7 +119,10 @@ selects the map as text.
   project is, its branches of planned work, and the pieces on them. The cells around it are what happens now to
   serve that, and a stem leads from a job to the piece that it was recorded to serve. So one sees its growth over
   months and its activity over minutes in one picture.
-- **The body stays when nothing runs.** What an empty world shows today changes with the first piece of this.
+- **The body stays when nothing runs.** For the body this replaces principle 6 above and the decision of 30
+  December that an empty world shows nothing. Jobs still fade. The page changes with the first piece of this.
+- **What has no place on the plan says so.** A job without a recorded target stands unattached, and a branch that was
+  dropped stays visible as a decision of the past.
 - **A finished job does not finish a piece of the plan.** That is judged [on its own](v2.md#what-a-project-is).
 - **A cell is a *job*.** A project has jobs, and a job has tasks. The pages take the word after the zoom.
 - **Levels:** the world with its projects and shared resources, a project, a job, a task with its attempts, and at
@@ -128,7 +131,7 @@ selects the map as text.
 - **It need not only be the fastest way to find something.** To notice from the corner of the eye, to know one's way
   around, to see patterns, and to enjoy watching are aims too, and are judged beside plain usability.
 
-It begins small: one branch of one project, and smaller jobs on a phone as a trial. Rules, invariants and lessons stay
+All of this is a first design, to be kept loose until it has been used. It begins small: one branch of one project, and smaller jobs on a phone as a trial. Rules, invariants and lessons stay
 in the panel at first, since not every relation has to be a shape.
 
 Not decided: what becomes of `/plan` once the zoom leads to projects.
@@ -155,7 +158,7 @@ this order, and [where things stand](standing.md) says how far each is:
    and then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
 8. The [zoom out to projects](#zoomed-out-to-projects), which goes before what is still open above: first the zoom
-   itself, then the panel and the tab
+   itself, then the panel and the tab, and the body with one branch
 
 It goes on in a lane of its own, [beside the rest of the plan](standing.md#what-comes-first).
 What comes later is under [ideas](ideas.md#the-world-as-a-place).
