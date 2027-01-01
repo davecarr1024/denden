@@ -32,6 +32,20 @@ func who(step approval.Step) string {
 	return "a " + step.String()
 }
 
+// hasTo joins who has to approve a change and why, in the reasons of an assessment.
+const hasTo = " has to approve it: "
+
+// ForModel returns why a model has to approve a change, if that is what a reason of an
+// assessment says.
+func ForModel(reason string) (why string, ok bool) {
+	for _, step := range []approval.Step{approval.Model, approval.StrongerModel} {
+		if why, ok = strings.CutPrefix(reason, who(step)+hasTo); ok {
+			return why, true
+		}
+	}
+	return "", false
+}
+
 // Subject names what a yes to a patch permits in the work of one root task, whatever commit
 // the patch is on.
 func Subject(root string, patch *changev1.Patch) *decisionv1.Subject {

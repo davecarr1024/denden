@@ -19,7 +19,7 @@ func theOther(t *testing.T, plan string) func(any) {
 	t.Helper()
 	change := func(one *taskv1.Task) {
 		if strings.HasSuffix(one.GetId(), "/next/review/defects") && len(one.Attempts) > 0 {
-			one.Attempts = []*taskv1.Attempt{{Implementation: "codex/a"}, {Implementation: "claude-code/b", StandsInFor: plan, State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
+			one.Attempts = []*taskv1.Attempt{{Implementation: "codex/a", Quota: plan, QuotaLimited: true}, {Implementation: "claude-code/b", StandsInFor: plan, State: taskv1.AttemptState_ATTEMPT_STATE_SUCCEEDED}}
 		}
 	}
 	return func(response any) {
@@ -147,5 +147,42 @@ func TestAReviewIsOfTheProviderThatLookedForDefects(t *testing.T) {
 				t.Errorf("got %v, %v, want %q", got, err, want)
 			}
 		})
+	}
+}
+
+func TestAPullRequestSaysThatAPlanWasSpared(t *testing.T) {
+	t.Parallel()
+	o, _ := opened(t, ordinary, "echo b >> docs/a.md")
+	patch := o.patch("echo c >> docs/a.md")
+	head, err := o.publish("again", patch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	o.hub.Finish(head.Branch, "success")
+	o.round("round", head.Repository.Commit, func(p *work.Plan) {
+		// Claude took it, and Codex was never asked.
+		spared := theOther(t, "codex-plan")
+		o.Tasks.Alter(func(response any) {
+			spared(response)
+			if got, ok := response.(*taskv1.GetResponse); ok && strings.HasSuffix(got.Task.GetId(), "/next/review/defects") && len(got.Task.Attempts) > 0 {
+				got.Task.Attempts = got.Task.Attempts[len(got.Task.Attempts)-1:]
+			}
+		})
+		if _, err := work.Outcome(p, work.Step(p, "open", publish.OpenChange, &changev1.OpenChangeRequest{
+			Patch: patch, Checked: &changev1.Checked{Head: head, Result: changev1.Checked_RESULT_PASSED},
+			Review: "round/next/review", SecondOpinion: "round/next/second",
+		})); err != nil {
+			t.Error(err)
+		}
+	})
+	_, bodies := o.hub.Pulls()
+	for _, want := range []string{
+		"**One of two reviews.** Codex was being spared\n",
+		"because codex-plan was heading to run out.",
+		"The next one stood in for codex-plan, which was heading to run out.",
+	} {
+		if !strings.Contains(bodies[2], want) {
+			t.Errorf("the pull request does not say %q: %q", want, bodies[2])
+		}
 	}
 }

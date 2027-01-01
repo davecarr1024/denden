@@ -1462,7 +1462,7 @@ gave the first. A change that a person has to approve needs no more AI reviews t
 **The first review is the one that has to be there.** It judges the project's invariant.
 `ReviewChange` asks for the search for defects as `AvailableProjectDefects`. Codex's plan is
 first on its list, and Claude does it only after Codex's plan refused that very task for its
-quota, and only until that attempt may be repeated. For Codex, a reading of its plan at
+quota, and only until that attempt may be repeated, or to spare Codex, as below. For Codex, a reading of its plan at
 Denden's ceiling counts as such a refusal, and so does one that says the limit is reached. A
 message alone does not, and neither does a worker that is not there or only busy. The
 scheduler writes on the attempt for whom Claude stood in. It gets the same question and
@@ -1471,6 +1471,19 @@ at most $1, and stops at half of that, because a price is only known after a rep
 of 370 KB went past that half. So where what would be shown is over 260 KB, the largest rule
 files are left out until it fits. `AGENTS.md`, `CLAUDE.md` and the decisions always stay, and the
 question names what was left out.
+
+**Claude also takes it to spare Codex.** While Codex's plan is heading to run out before its
+reset, by the [rule](#plan-readings) that the plan warning uses, and Claude's is not, the search
+for defects is routed like other work for a change that no person has to approve and that
+touches no contract: Claude first, and Codex if Claude cannot take it, such as after a quarter
+of an hour of being busy. Who has to approve it is what `AssessChange` said, beside the review.
+A review that somebody asks for by itself was not assessed, and stays with Codex. So do
+migrations, which a person approves. What may land by itself is not changed.
+A reading of Codex's plan at the ceiling lets Claude take such a review without Codex having
+refused it. The attempt says that Claude stood in, so there is no second opinion from Claude, and the pull
+request says so and asks for Codex to read it again.
+
+Code: `internal/develop` (`Sparable`), `internal/scheduler`.
 
 **The second opinion is Claude's.** `NextStep` asks for it once the first review is there,
 and not if Claude gave that one. Where one review is enough, it asks for an

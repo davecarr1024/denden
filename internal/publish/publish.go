@@ -471,10 +471,13 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 		why := Public(strings.Join(strings.Fields(second.out), " "))
 		if first.standsFor != "" {
 			why = "Codex was out"
+			if first.spared {
+				why = "Codex was being spared"
+			}
 		}
 		fmt.Fprintf(&text, "\n%s\n", strings.TrimSpace("**One of two reviews.** "+why))
 		if first.standsFor != "" {
-			fmt.Fprintf(&text, "\n**%s:** only %s has seen this change, because %s was used up.\n", ReadAgain, first.provider, first.standsFor)
+			fmt.Fprintf(&text, "\n**%s:** only %s has seen this change, because %s was %s.\n", ReadAgain, first.provider, first.standsFor, first.because())
 		}
 	}
 	for _, one := range []struct {
@@ -495,7 +498,7 @@ func reviews(in *changev1.OpenChangeRequest, first, second opinion) string {
 		}
 		task := Public(one.task)
 		if one.standsFor != "" {
-			fmt.Fprintf(&text, "\nThe next one stood in for %s, which was used up.\n", one.standsFor)
+			fmt.Fprintf(&text, "\nThe next one stood in for %s, which was %s.\n", one.standsFor, one.because())
 		}
 		switch {
 		case one.provider == "":

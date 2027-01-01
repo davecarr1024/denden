@@ -39,6 +39,7 @@ type Service struct {
 	routes        map[string][]string
 	busyWait      time.Duration
 	standIns      []string
+	spares        func(task func(string) *taskv1.Task, t *taskv1.Task) bool
 	disabled      []string
 	paid          []string
 	// kept spares readings the records that have not changed.
@@ -67,6 +68,10 @@ type Options struct {
 	// verifiably used up. Otherwise plans rank by what is left of
 	// them, as plans.Left says.
 	StandIns []string
+	// Spares says whether a task of a stand-in contract may be kept off its first plan
+	// while that one is heading to run out. It is then routed like any other work. Task
+	// looks up a task of the same request. Nil means never.
+	Spares func(task func(string) *taskv1.Task, t *taskv1.Task) bool
 	// BusyWait is how long a ready task waits for a busy plan, rather than go to
 	// one that runs out before its reset. Zero means a quarter of an hour.
 	BusyWait time.Duration
@@ -78,7 +83,7 @@ func NewService(pool *pgxpool.Pool, log *slog.Logger, options Options) *Service 
 		busyWait: cmp.Or(options.BusyWait, busyWait),
 		kept:     newRecordCache(),
 		pool:     pool, log: log, lease: options.Lease, human: options.Human,
-		monthlyBudget: options.MonthlyBudget, routes: options.Routes, standIns: options.StandIns, disabled: options.Disabled, paid: options.Paid,
+		monthlyBudget: options.MonthlyBudget, routes: options.Routes, standIns: options.StandIns, spares: options.Spares, disabled: options.Disabled, paid: options.Paid,
 	}
 }
 
@@ -377,7 +382,7 @@ func (s *Service) Claim(ctx context.Context, req *connect.Request[taskv1.ClaimRe
 	// Only an idle worker advertises capacity. A busy reviewer must not
 	// repeatedly win work it cannot take.
 	for i, offer := range offers {
-		if routed[i] && !slices.Contains(s.standIns, offer.Contract) { // Those compare no offers.
+		if routed[i] {
 			if err := s.register(ctx, offer); err != nil {
 				return nil, rpcerr.Storage(ctx, s.log, "register implementation", err)
 			}

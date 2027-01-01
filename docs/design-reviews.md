@@ -148,10 +148,12 @@ waits for a reading by Codex.*
 ### Put Off
 
 - **The roadmap holds much history** that Den or the retrospectives keep.
-- **Almost nothing that Codex reads is taken from OpenAI's cache:** 0.2% of 20 million tokens, and what
-  is cached costs a twentieth. The documents are the same each time, but the question before them differs, and
-  so do the form of the answer and the key that the program sends. Whether another order would help has to be
-  measured. Do that before cutting more out of reviews.
+- **Almost nothing that Codex reads is taken from OpenAI's cache,** and another order of the question
+  would not change that. Each run of `codex exec` sends its new thread's ID as the cache key, which
+  [cannot be set](https://github.com/openai/codex/issues/29377), and on the models in use a run reads only
+  what its own key wrote. The whole question is also one message, and OpenAI reads only up to marked points,
+  by default the ends of messages. In 37 answers on 1 January no new run read more than the 2,560 tokens
+  that every run may share. Nothing was measured live on purpose. Look again when Codex lets the key be set.
 - **Only tests use it:** `Edit` in `internal/workspace`.
 - **Before a model's yes lands changes (#228):** `judged` in `internal/publish` compares the input as it was
   submitted, while the rest of landing compares the complete one. And two functions named `provider` read
