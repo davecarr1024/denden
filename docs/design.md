@@ -139,11 +139,11 @@ A view answers: has this contract already been fulfilled for these inputs?
   implementation's values are withdrawn.
   A caller storing a new value names the latest retirement it has seen, so that
   repeating an old request never brings a withdrawn value back.
-- **Every answer explains itself:** reused, or computed because no view matched
-  or the match had been retired.
+- **A lookup explains itself:** a view to reuse, or none because reuse is not
+  allowed, no view matched, or the match had been retired.
 
-Programs can also call `view.Get` in process. The scheduler uses the same
-stored views. Two unfinished tasks can still do the same work.
+The scheduler uses the same stored views. Two unfinished tasks can still do the
+same work.
 
 <a name="the-contract-rule"></a>
 ## The Contract Rule
@@ -156,7 +156,7 @@ This is the hard requirement that everything else must fit:
 It has these consequences:
 
 - **Values are checked, not trusted.** The layer that accepts a value checks
-  it: Views for in-process work, the scheduler for tasks. A value that does not
+  it: Views for a value stored in them, the scheduler for tasks. A value that does not
   match the output type is rejected and counts as a failure. A contract can also
   state a rule that ties the value to its input, such as that every finding
   quotes a claim. It is checked in the same place, whoever made the value. A
