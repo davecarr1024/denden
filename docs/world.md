@@ -108,8 +108,8 @@ selects the map as text.
 
 ## Zoomed Out To Projects
 
-*Decided on 1 January. The zoom itself runs since that day, and the rest does not yet. It is a first design, kept loose
-until it has been used.
+*Decided on 1 January. The zoom and the body with its branches run since that day, and the rest does not yet. It is a
+first design, kept loose until it has been used.
 [What a project is](v2.md#what-a-project-is) has its own home. The [map of the plan](watching.md) at `/plan` is not it:
 that is a page of its own, one step beside the world.*
 
