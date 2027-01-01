@@ -154,7 +154,9 @@ func (p pages) forYou(ctx context.Context, r *http.Request) (page, error) {
 				made.Steps = append(made.Steps, one)
 			}
 			content.Decided = append(content.Decided, made)
-		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id):
+		// One whose question lapsed leaves the page, and asks nothing more of anybody.
+		case (t.State == taskv1.State_STATE_FAILED || t.State == taskv1.State_STATE_CANCELLED) && propose.FromBox(t.Id) &&
+			t.Outcome.GetFailure().GetExplanation() != task.Lapsed:
 			content.Unprepared = append(content.Unprepared, undecided{ID: t.Id, Start: startOf(t), Sign: signOf(task.NewTree(t), t, roots.ReadAt.AsTime())})
 		}
 	}
