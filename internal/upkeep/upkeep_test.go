@@ -160,6 +160,119 @@ func TestContractsAreGatheredFirstAndWhatDoesNotFitIsNamed(t *testing.T) {
 	}
 }
 
+func TestTheDocumentsComeFirstAndWhole(t *testing.T) {
+	t.Parallel()
+	r := newRepository(t)
+	base := r.commit("Begin", map[string]string{
+		"docs/design-reviews.md": table, "AGENTS.md": "A guide.\n", "docs/decisions.md": "Old decision.\n",
+	})
+	head := r.commit("Decide", map[string]string{
+		"docs/decisions.md": "New decision.\n", "docs/standing.md": "Still open.\n", "proto/a.proto": "syntax = \"proto3\";\n",
+	})
+
+	got, err := gather(t, r, base, head)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"AGENTS.md", "docs/decisions.md", "docs/standing.md", "proto/a.proto"}; !slices.Equal(paths(got), want) {
+		t.Fatalf("showed %q, want %q", paths(got), want)
+	}
+	for i, want := range []string{"A guide.\n", "New decision.\n", "Still open.\n", ""} {
+		if got.Files[i].Whole != want {
+			t.Errorf("%s is whole as %q, want %q", got.Files[i].Path, got.Files[i].Whole, want)
+		}
+	}
+	if d := got.Files[0].Difference; d != "" {
+		t.Errorf("the guide did not change, and differs by %q", d)
+	}
+	if d := got.Files[1].Difference; !strings.Contains(d, "-Old decision.\n+New decision.\n") {
+		t.Errorf("the decisions differ by %q", d)
+	}
+}
+
+func TestADocumentThatDoesNotFitIsNamedAndTheRestFits(t *testing.T) {
+	t.Parallel()
+	for test, size := range map[string]int{"too large to read": 400 << 10, "too large for what is left": 299 << 10} {
+		t.Run(test, func(t *testing.T) {
+			t.Parallel()
+			r := newRepository(t)
+			base := r.commit("Begin", map[string]string{"docs/design-reviews.md": table})
+			head := r.commit("Write much", map[string]string{
+				"AGENTS.md": "A guide.\n", "docs/decisions.md": strings.Repeat("d", size), "docs/standing.md": "Still open.\n",
+				"a.go": "package a\n",
+			})
+
+			got, err := gather(t, r, base, head)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := []string{"AGENTS.md", "docs/standing.md", "a.go"}; !slices.Equal(paths(got), want) {
+				t.Errorf("showed %q, want %q", paths(got), want)
+			}
+			if !slices.Equal(got.LeftOut, []string{"docs/decisions.md"}) || got.MoreLeftOut != 0 {
+				t.Errorf("left out %q and %d more", got.LeftOut, got.MoreLeftOut)
+			}
+			if size := proto.Size(got); size > 300<<10 {
+				t.Errorf("it takes %d bytes", size)
+			}
+		})
+	}
+}
+
+func TestTheJudgeIsShownTheDocumentsAndMayFindOneBehind(t *testing.T) {
+	t.Parallel()
+	const question = "The documents keep up"
+	for test, c := range map[string]struct {
+		answer string
+		want   *upkeepv1.Answer
+	}{
+		"one is behind": {
+			`"verdict": "only_missing", "evidence": "It says \"The fix is open\", but \"Land the fix\" landed.", "file": "docs/standing.md", "repair": "Say that it landed."`,
+			&upkeepv1.Answer{
+				Question: question, Verdict: missing, Evidence: `It says "The fix is open", but "Land the fix" landed.`,
+				File: "docs/standing.md", Repair: "Say that it landed.",
+			},
+		},
+		"nothing is wrong": {
+			`"verdict": "holds", "evidence": "", "file": "", "repair": ""`,
+			&upkeepv1.Answer{Question: question, Verdict: holds},
+		},
+	} {
+		t.Run(test, func(t *testing.T) {
+			t.Parallel()
+			r := newRepository(t)
+			base := r.commit("Begin", map[string]string{
+				"docs/design-reviews.md": "### Questions Of Alignment\n\n| Holds | Asks |\n| --- | --- |\n| " + question + " | Do they? |\n",
+				"AGENTS.md":              "A guide.\n",
+			})
+			head := r.commit("Land the fix", map[string]string{"docs/standing.md": "The fix is open.\n"})
+			j := judge{answer: `{"answers": [{"question": "` + question + `", ` + c.answer + `}]}`, asked: make(chan string, 1)}
+
+			got, err := ask(t, r, j, upkeep.ReviewAlignment, &upkeepv1.ReviewAlignmentRequest{Repository: name, Base: base, Head: head})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := (&upkeepv1.Alignment{Answers: []*upkeepv1.Answer{c.want}}); !proto.Equal(got, want) {
+				t.Errorf("got %v, want %v", got, want)
+			}
+			asked := <-j.asked
+			for _, shown := range []string{
+				"names both sentences that disagree", "the verdict is cannot_tell", "- Land the fix\n",
+				"# Document AGENTS.md, whole, as it is now\n\nA guide.\n",
+				"# Document docs/standing.md, whole, as it is now\n\nThe fix is open.\n",
+				"# File docs/standing.md\n\ndiff --git a/docs/standing.md b/docs/standing.md\n",
+			} {
+				if !strings.Contains(asked, shown) {
+					t.Errorf("the question does not show %q", shown)
+				}
+			}
+			if strings.Contains(asked, "# File AGENTS.md") {
+				t.Error("the guide did not change")
+			}
+		})
+	}
+}
+
 func TestTheNamesOfWhatIsLeftOutAreBounded(t *testing.T) {
 	t.Parallel()
 	r := newRepository(t)

@@ -20,6 +20,8 @@ import (
 
 const (
 	version = "v1"
+	// judgeVersion is that of the judge, and changes with its prompt.
+	judgeVersion = "v2"
 	// maxPart is the most bytes of the evidence and of the repair of an answer.
 	maxPart = 1000
 	// maxFindings is how many answers may say that something is wrong.
@@ -105,7 +107,7 @@ func compose(ctx context.Context, t *work.Task, in *upkeepv1.ReviewAlignmentRequ
 // Judge returns how a model judges. Every provider can offer it, and the scheduler says
 // which one does. The plan is the one that the model draws on.
 func Judge(m model.Model, plan string) work.Implementation {
-	return work.Implement(JudgeAlignment, m.Name(), version, func(ctx context.Context, t *work.Task, in *upkeepv1.JudgeAlignmentRequest) (work.Result[*upkeepv1.Alignment], error) {
+	return work.Implement(JudgeAlignment, m.Name(), judgeVersion, func(ctx context.Context, t *work.Task, in *upkeepv1.JudgeAlignmentRequest) (work.Result[*upkeepv1.Alignment], error) {
 		a, err := model.Ask[reply](ctx, t, m, question(in.Landings), schema)
 		if err != nil {
 			return work.Result[*upkeepv1.Alignment]{}, err
