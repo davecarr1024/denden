@@ -231,6 +231,39 @@ func approveInTurn(t *testing.T, mine passkeytest.Key, cases []approving) {
 	})
 }
 
+// The question is made again to land it, so what the model found has to be looked up the same.
+func TestTheOwnerIsToldWhatAModelFound(t *testing.T) {
+	t.Parallel()
+	mine := passkeytest.New(t)
+	o, in := opened(t, strings.Replace(ownedBy(mine), `"denden"`, `"denden", "judged": true`, 1), "mkdir cmd; echo b > cmd/b")
+	o.Worker("judge", judge.By(sure{"claude-code/b", "yes"}, "plan")).Start()
+	in.Review, in.SecondOpinion = "round/next/review", "round/next/second"
+	o.round("round", in.PullRequest.Head.Repository.Commit, func(p *work.Plan) {
+		if _, err := work.Outcome(p, work.Step(p, "judge", judge.JudgeChange, &changev1.JudgeChangeRequest{Patch: in.Patch}, work.Unlike("round/write"))); err != nil {
+			t.Error(err)
+		}
+		question, err := asked(p, "ask-owner", &changev1.AskOwnerRequest{
+			Patch: in.Patch, Head: in.PullRequest.Head.Repository.Commit, Review: in.Review, SecondOpinion: in.SecondOpinion,
+		})
+		if err != nil || question == nil {
+			t.Errorf("the owner is asked %v, %v", question, err)
+			return
+		}
+		first := question.Brief.Sections[0]
+		if first.Heading != "Why you are asked" || first.Text != "claude-code read it for this: It loosens a limit, a permission or a rule. so" {
+			t.Errorf("the owner is told first %v", first)
+		}
+		approve := work.Step(p, "approve", decision.Approve, question)
+		if err := o.Answer(approve.ID, decision.Approve.Version, func(*taskv1.Task) proto.Message { return mine.Yes(approve.ID, question) }); err != nil {
+			t.Error(err)
+		}
+		in.Approved = approve.ID
+		if got, err := landing(p, "land", in); err != nil || got.Commit == "" {
+			t.Errorf("after a yes it ended with %v, %v", got, err)
+		}
+	})
+}
+
 func TestTheOwnerIsAskedOnlyWhenThatIsAllThatIsMissing(t *testing.T) {
 	t.Parallel()
 	owned := ownedBy(passkeytest.New(t))

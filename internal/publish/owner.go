@@ -164,6 +164,14 @@ func (p Publisher) question(ctx context.Context, t *work.Task, in *changev1.AskO
 	}
 	brief := p.briefOf(in, made, said, by, first, second)
 	brief.Sections = append(brief.Sections, ask.permits)
+	judged, err := p.judgment(ctx, t, in.Patch)
+	if err != nil {
+		return ask, err
+	}
+	if judged != nil {
+		why := &decisionv1.Section{Heading: "Why you are asked", Text: provider(judged.task) + " read it for this: " + judged.reason}
+		brief.Sections = slices.Insert(brief.Sections, 0, why)
+	}
 	ask.question = &decisionv1.ApproveRequest{
 		Brief:      brief,
 		Subject:    Subject(task.Root(t.ID), in.Patch),

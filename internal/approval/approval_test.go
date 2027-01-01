@@ -58,6 +58,7 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 	const (
 		owner  = "it says who has to approve what"
 		rules  = "it holds the rules of approval, or what enforces them"
+		starts = "it holds what starts, asks for or connects the work"
 		unseen = "a mistake in it could pass unseen, or last"
 	)
 	for name, want := range map[string]approval.Need{
@@ -67,14 +68,14 @@ func TestTheHighestStepOfAFileCounts(t *testing.T) {
 		"internal/drift/own.go": {Step: approval.Person, Why: "mine"},
 		// Nobody has said what these can do.
 		"README.md.go":    {Step: approval.Person, Why: "no policy names it"},
-		"cmd/a.go":        {Step: approval.Person, Why: rules},
+		"cmd/a.go":        {Step: approval.Person, Why: starts},
 		"other/docs/a.md": {Step: approval.Person, Why: "no policy names it"},
 		// Whatever the standards say, these stay.
 		"docs/design.md":                 {Step: approval.StrongerModel, Why: unseen},
 		"internal/pages/static/live.js":  {Step: approval.StrongerModel, Why: unseen},
 		".denden/project.json":           {Step: approval.Owner, Why: owner},
 		"internal/approval/approval.go":  {Step: approval.Owner, Why: owner},
-		"internal/publish/land.go":       {Step: approval.Person, Why: rules},
+		"internal/publish/land.go":       {Step: approval.Owner, Why: rules},
 		"internal/task/apply.go":         {Step: approval.Person, Why: "it holds a limit on spending"},
 		"internal/authority/a.go":        {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
 		"internal/develop/write.go":      {Step: approval.Person, Why: "it holds logins, secrets, or what confines a program"},
@@ -91,14 +92,18 @@ func TestTheFloorHoldsWhateverTheStandardsSay(t *testing.T) {
 	t.Parallel()
 	open := approval.Standards{Policies: []approval.Policy{{Effect: "all", Step: "rule"}}}
 	floor := map[approval.Step][]string{
-		approval.Owner: {".denden/", "docs/decisions.md", "internal/approval/"},
+		approval.Owner: {
+			".denden/", "docs/decisions.md", "internal/approval/", ".github/", "AGENTS.md", "CLAUDE.md", "scripts/submit.sh", "scripts/coverage-exceptions.txt",
+			"internal/decision/", "internal/github/", "internal/judge/", "internal/passkey/", "internal/project/", "internal/publish/", "internal/review/",
+			"internal/workspace/", "internal/postgres/migrations/",
+		},
 		approval.Person: {
-			".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/passkey/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
+			"compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/pages/static/passkey.js", "internal/stop/stop.go", "project.go",
 			"internal/ask/", "internal/authority/", "internal/claude/", "internal/cli/", "internal/codex/", "internal/config/",
-			"internal/contract/", "internal/decision/", "internal/develop/write.go", "internal/github/", "internal/httpserver/",
-			"internal/model/", "internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/project/", "internal/propose/",
-			"internal/publish/", "internal/push/", "internal/review/", "internal/runas/", "internal/scheduler/", "internal/task/",
-			"internal/work/", "internal/workspace/",
+			"internal/contract/", "internal/develop/write.go", "internal/httpserver/",
+			"internal/model/", "internal/planning/", "internal/plans/", "internal/postgres/", "internal/program/", "internal/propose/",
+			"internal/push/", "internal/runas/", "internal/scheduler/", "internal/task/",
+			"internal/work/",
 		},
 		approval.StrongerModel: {
 			"Dockerfile", "go.mod", "go.sum", "gen/", "proto/", "docs/design.md", "docs/roadmap.md", "docs/v2.md", "internal/knowledge/",

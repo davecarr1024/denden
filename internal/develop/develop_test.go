@@ -925,13 +925,17 @@ func TestASecondOpinionIsAskedForAsTheProjectSays(t *testing.T) {
 	}
 }
 
-// opinionated judges every change, or fails to.
+// opinionated says no to every change, or fails to.
 func opinionated(name string, err error) work.Implementation {
+	return answering(name, changev1.Judgment_ANSWER_NO, err)
+}
+
+func answering(name string, answer changev1.Judgment_Answer, err error) work.Implementation {
 	return work.Implement(judge.JudgeChange, name, "1", func(_ context.Context, _ *work.Task, in *changev1.JudgeChangeRequest) (work.Result[*changev1.Judgment], error) {
 		if err != nil {
 			return work.Result[*changev1.Judgment]{}, err
 		}
-		return work.Return(&changev1.Judgment{Answer: changev1.Judgment_ANSWER_NO, Reason: strings.Join(in.Reasons, "; ")})
+		return work.Return(&changev1.Judgment{Answer: answer, Reason: strings.Join(in.Reasons, "; ")})
 	})
 }
 

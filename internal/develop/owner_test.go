@@ -290,6 +290,61 @@ func TestTheOwnerIsAskedOnlyOnceTheChangeWasExplained(t *testing.T) {
 	}
 }
 
+// The owner is asked only if a model that did not write the change does not clear it.
+func TestTheOwnerIsAskedOnlyAboutWhatAModelDoesNotClear(t *testing.T) {
+	for name, test := range map[string]struct {
+		answer changev1.Judgment_Answer
+		fails  error
+		older  bool // An older program began the step.
+		asked  bool
+		judged bool
+	}{
+		"it may land":     {answer: changev1.Judgment_ANSWER_YES, judged: true},
+		"it may not":      {answer: changev1.Judgment_ANSWER_NO, asked: true, judged: true},
+		"it is not sure":  {answer: changev1.Judgment_ANSWER_UNSURE, asked: true, judged: true},
+		"the judge fails": {fails: &work.Failure{Reason: taskv1.Reason_REASON_NOT_POSSIBLE, Explanation: "out"}, asked: true, judged: true},
+		"an older step":   {answer: changev1.Judgment_ANSWER_YES, older: true, asked: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			simulate(t, func(t *testing.T, o *worktest.Office) {
+				key := passkeytest.New(t)
+				s := &team{good: "d1", question: asksOwner(key), writers: []string{"change/write"}}
+				if test.older {
+					o.Tasks.Alter(func(response any) {
+						if got, ok := response.(*taskv1.GetResponse); ok && got.Task.GetId() == "change/next" {
+							got.Task.Attempts[0].ImplementationVersion = "v16"
+						}
+					})
+				}
+				o.Worker("w", s.implementations()...).Start()
+				o.Worker("other", answering("other/judge", test.answer, test.fails)).Start()
+				asked := ask(t, o, &changev1.DevelopChangeRequest{Request: request()})
+				if test.asked {
+					if err := o.Answer("change/next/approve", decision.Approve.Version, func(waiting *taskv1.Task) proto.Message {
+						question := &decisionv1.ApproveRequest{}
+						if err := waiting.CompleteInput.UnmarshalTo(question); err != nil {
+							t.Error(err)
+						}
+						return key.Yes(waiting.Id, question)
+					}); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if got, err := worktest.Await(o, asked); err != nil || got.GetPullRequest() == nil {
+					t.Errorf("it ended with %v, %v", got, err)
+				}
+				look := func(id string) bool {
+					_, err := o.Tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: id}))
+					return err == nil
+				}
+				if look("change/next/ask-owner") != test.asked || look("change/next/judge") != test.judged {
+					t.Errorf("the owner was asked: %t, and a model: %t", look("change/next/ask-owner"), look("change/next/judge"))
+				}
+			})
+		})
+	}
+}
+
 // Words alone send a change back to its writer, and the owner is asked about what comes of it.
 func TestWhatTheOwnerWantsDifferentIsRepaired(t *testing.T) {
 	const words = "Say it in one line."

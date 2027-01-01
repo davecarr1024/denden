@@ -393,7 +393,9 @@ func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.Assess
 	defer func() { err = errors.Join(err, made.files.Close()) }()
 	assessed, byModel, err := p.assessed(ctx, made, in.Patch)
 	if err == nil && byModel {
-		assessed.Writers, err = p.writers(ctx, t, in.Patch)
+		var tasks []*taskv1.Task
+		tasks, err = p.tree(ctx, t)
+		assessed.Writers = writers(tasks, in.Patch)
 	}
 	if err != nil {
 		return result, err
@@ -403,11 +405,10 @@ func (p Publisher) assess(ctx context.Context, t *work.Task, in *changev1.Assess
 
 // writers returns the tasks that wrote a change, if one provider wrote all of it, so that
 // a model of another one can judge it.
-func (p Publisher) writers(ctx context.Context, t *work.Task, patch *changev1.Patch) (ids []string, err error) {
-	tasks, err := p.tree(ctx, t)
+func writers(tasks []*taskv1.Task, patch *changev1.Patch) (ids []string) {
 	history, byID, providers := made{tasks: tasks, seen: map[*taskv1.Task]bool{}}, map[string]*taskv1.Task{}, map[string]bool{}
 	if !history.written(patch) {
-		return nil, err
+		return nil
 	}
 	for _, one := range tasks {
 		byID[one.Id] = one
@@ -421,23 +422,37 @@ func (p Publisher) writers(ctx context.Context, t *work.Task, patch *changev1.Pa
 		}
 	}
 	if len(providers) != 1 || providers[""] {
-		return nil, err
+		return nil
 	}
 	slices.Sort(ids) // The same change has to give the same answer.
-	return slices.Compact(ids), err
+	return slices.Compact(ids)
 }
 
 func (p Publisher) assessed(ctx context.Context, made commit, patch *changev1.Patch) (assessed *changev1.Assessment, byModel bool, err error) {
-	_, needs, reasons, err := p.standards(ctx, made, patch)
-	settled, highest := err == nil && len(reasons) == 0, approval.Rule
+	standards, needs, reasons, err := p.standards(ctx, made, patch)
+	byModel = err == nil && len(reasons) == 0 && judgeable(standards, needs)
+	reasons = append(reasons, beyond(needs, approval.Rule)...)
+	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, byModel, err
+}
+
+// judgeable reports whether a rule cannot approve everything, and a model can that finds
+// nothing for a person in it.
+func judgeable(standards approval.Standards, needs []approval.Need) bool {
+	highest := approval.Rule
 	for _, need := range needs {
 		highest = max(highest, need.Step)
-		if need.Step > approval.Rule {
+	}
+	return standards.Landing.Judged && highest > approval.Rule && highest <= approval.Person
+}
+
+// beyond says what needs a higher step than the one that approved.
+func beyond(needs []approval.Need, approved approval.Step) (reasons []string) {
+	for _, need := range needs {
+		if need.Step > approved {
 			reasons = append(reasons, who(need.Step)+hasTo+need.Why)
 		}
 	}
-	byModel = settled && (highest == approval.Model || highest == approval.StrongerModel)
-	return &changev1.Assessment{Ordinary: err == nil && len(reasons) == 0, Reasons: reasons}, byModel, err
+	return reasons
 }
 
 func ordinaryOrNot(_ *changev1.AssessChangeRequest, out *changev1.Assessment) error {
@@ -584,12 +599,18 @@ func (p Publisher) unapproved(ctx context.Context, t *work.Task, made commit, in
 			}
 		}
 	}
-	for _, need := range needs {
-		if need.Step > approved {
-			reasons = append(reasons, who(need.Step)+hasTo+need.Why)
+	if in.Approved == "" && len(reasons) == 0 && judgeable(standards, needs) {
+		refusal, err := p.unjudged(ctx, t, made, beyond(needs, approval.Rule), in)
+		switch {
+		case err != nil:
+			return nil, err
+		case refusal == "":
+			approved = approval.Person
+		default:
+			reasons = append(reasons, refusal)
 		}
 	}
-	return reasons, nil
+	return append(reasons, beyond(needs, approved)...), nil
 }
 
 // maxLines is how many lines a rule approves at most, added and deleted. Reviewers miss

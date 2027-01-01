@@ -11,7 +11,6 @@ import (
 	"github.com/go-json-experiment/json"
 
 	"github.com/davecarr1024/denden/internal/passkey"
-	"github.com/davecarr1024/denden/internal/workspace"
 )
 
 // File is where a project keeps its standards. Denden cannot write a name that starts
@@ -53,6 +52,10 @@ type Standards struct {
 		// By is "denden" if it may land what is approved, or "person" if every change
 		// waits for one.
 		By string `json:"by"`
+		// Judged has a model that wrote none of a change approve what a person may, if it
+		// finds that the change loosens nothing, costs nothing and can be undone. What is
+		// left to the owner stays with the owner.
+		Judged bool `json:"judged"`
 	} `json:"landing"`
 	// Owner is how the owner's signature is recognized. Without it, what is left to the
 	// owner waits like what is left to a person.
@@ -165,11 +168,17 @@ var floor = []struct {
 }{
 	{Need{Owner, "it says who has to approve what"}, []string{".denden/", "internal/approval/"}},
 	{Need{Owner, "it holds what the owner has decided"}, []string{"docs/decisions.md"}},
-	{Need{Person, "it holds the rules of approval, or what enforces them"}, append(workspace.Guarded(),
-		".github/", "AGENTS.md", "CLAUDE.md", "compose.yaml", "scripts/", "cmd/",
-		"internal/app/", "internal/cli/", "internal/contract/", "internal/decision/",
-		"internal/planning/", "internal/project/", "internal/propose/", "internal/review/",
-	)},
+	{Need{Owner, "it holds the rules of approval, or what enforces them"}, []string{
+		".github/", "AGENTS.md", "CLAUDE.md", "scripts/check.sh", "scripts/coverage-exceptions.txt", "scripts/coverage.sh",
+		"scripts/lib.sh", "scripts/lint.sh", "scripts/production-packages.sh", "scripts/review.sh", "scripts/submit.sh", "scripts/test.sh",
+		"internal/decision/", "internal/github/", "internal/judge/", "internal/passkey/", "internal/project/",
+		"internal/publish/", "internal/review/", "internal/workspace/",
+	}},
+	{Need{Owner, "going back does not repair it"}, []string{"internal/postgres/migrations/"}},
+	{Need{Person, "it holds what starts, asks for or connects the work"}, []string{
+		"compose.yaml", "scripts/", "cmd/", "internal/app/", "internal/ask/", "internal/cli/", "internal/contract/",
+		"internal/planning/", "internal/propose/",
+	}},
 	{Need{Person, "it holds logins, secrets, or what confines a program"}, []string{
 		"internal/authority/", "internal/config/", "internal/develop/write.go", "internal/httpserver/", "internal/pages/static/passkey.js", "internal/program/", "internal/push/", "internal/runas/", "internal/stop/", "project.go",
 	}},

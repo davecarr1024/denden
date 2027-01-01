@@ -17,7 +17,6 @@ import (
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/contract"
 	"github.com/davecarr1024/denden/internal/github"
-	"github.com/davecarr1024/denden/internal/judge"
 	"github.com/davecarr1024/denden/internal/work"
 	"github.com/davecarr1024/denden/internal/workspace"
 )
@@ -435,25 +434,6 @@ func description(patch *changev1.Patch, verdict *Verdict) string {
 		text += fmt.Sprintf("\nThe check of this version failed once before it passed: %s\n", verdict.FailedBefore)
 	}
 	return text
-}
-
-// judged says what a model answered to whether this change may land, if one was asked. The
-// input could name any task, so what counts is what that one was asked.
-func (p Publisher) judged(ctx context.Context, t *work.Task, in *changev1.OpenChangeRequest) (string, error) {
-	look := lookup{ctx: ctx, tasks: p.Tasks}
-	one := look.succeeded(in.Judgment, judge.JudgeChange.Name, nil)
-	asked, said := &changev1.JudgeChangeRequest{}, &changev1.Judgment{}
-	if one == nil || one.HandedOffTo != "" || one.Input.UnmarshalTo(asked) != nil || !proto.Equal(asked.Patch, in.Patch) || !succeeded(one, said) {
-		return "", look.err
-	}
-	// Tasks name only others of their own work there, so this is a judgment of this work too.
-	writers, err := p.writers(ctx, t, in.Patch)
-	if len(writers) == 0 || !slices.Equal(one.Unlike, writers) {
-		return "", err
-	}
-	answer := strings.ToLower(strings.TrimPrefix(said.Answer.String(), "ANSWER_"))
-	return fmt.Sprintf("\n## May it land?\n\n%s, in task %s, says **%s**: %s\n\nThis is an opinion on trial. Nothing lands by it.\n",
-		Public(provider(one)), Public(one.Id), answer, Public(strings.Join(strings.Fields(said.Reason), " "))), nil
 }
 
 // ReadAgain marks a pull request that the first provider is to read once its plan is open
