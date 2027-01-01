@@ -10,11 +10,7 @@ source "$(dirname "$0")/lib.sh"
 lock_checkout
 
 production="$(scripts/production-packages.sh | paste -sd,)"
-# Most tests wait for a database, for Chrome, or for Git, so more than one for each
-# processor run at once.
-parallel="$(nproc)"
-if [ "$parallel" -lt 8 ]; then parallel=8; fi
-tests=(go test -parallel "$parallel" -race -tags integration -count=1 -covermode=atomic -coverpkg="$production")
+tests=(go test -race -tags integration -count=1 -covermode=atomic -coverpkg="$production")
 if [ "$part" = compile ]; then
   "${tests[@]}" -exec true ./... >/dev/null
   exit
@@ -61,7 +57,13 @@ list="$(go list -tags integration \
   -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./...)"
 slow='/internal/(pages|publish)$'
 case "$part" in
-pages | publish) list="$(grep "/internal/$part\$" <<<"$list")" ;;
+pages | publish)
+  list="$(grep "/internal/$part\$" <<<"$list")"
+  # These mostly wait for Chrome and Git, so more run at once than the machine has
+  # processors. The others don't: their packages already run side by side, and with
+  # this some waited too long for an answer.
+  tests+=(-parallel 8)
+  ;;
 others) list="$(grep -vE "$slow" <<<"$list")" ;;
 esac
 mapfile -t tested <<<"$list"
