@@ -20,6 +20,8 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
+	"github.com/davecarr1024/denden/gen/denden/plan/v1/planv1connect"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	proposalv1 "github.com/davecarr1024/denden/gen/denden/proposal/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
@@ -52,7 +54,9 @@ type planner struct {
 	held func(ctx context.Context, root string) (bool, error)
 	// aged has the desk take the proposals of 2020 for older than they are.
 	aged bool
-	mu   sync.Mutex
+	// readings is where the desk reads the plans, if it is not the server.
+	readings planv1connect.PlanServiceClient
+	mu       sync.Mutex
 	// asked holds what each choice was asked with.
 	asked []*planningv1.ChooseNextRequest
 }
@@ -136,6 +140,9 @@ func (p *planner) plans(commit string) (stop func()) {
 	}
 	if p.aged {
 		desk.Tasks = aged{p.tasks}
+	}
+	if p.readings != nil {
+		desk.Plans = p.readings
 	}
 	if p.held != nil {
 		desk.Tasks = ask.HeldTasks{TaskServiceClient: p.tasks, Held: p.held}
@@ -344,6 +351,138 @@ func TestAChoiceIsMadeBesideAnotherChangeAndKnowsOfIt(t *testing.T) {
 		// Its own change goes on, so it chooses nothing else.
 		p.later(time.Hour)
 		p.chosen(1)
+	}
+}
+
+// used reports a reading, made so long ago, of a plan that stops at 80 percent and has one
+// window, which resets in six days. Of a "weekly" one the pace is known, and 60 percent used
+// is heading to run out.
+func (p *planner) used(plan, window string, percent int32, ago time.Duration) {
+	p.t.Helper()
+	now := time.Now()
+	_, err := p.real.Plans.ReportReading(p.t.Context(), connect.NewRequest(&planv1.ReportReadingRequest{Reading: &planv1.Reading{
+		Plan: plan, ReadAt: timestamppb.New(now.Add(-ago)), StopPercent: 80,
+		Windows: []*planv1.Window{{Name: window, UsedPercent: percent, ResetsAt: timestamppb.New(now.Add(6 * 24 * time.Hour))}},
+	}}))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// own returns the choices and the changes that Denden has asked for.
+func (p *planner) own() []*taskv1.Task {
+	p.t.Helper()
+	listed, err := p.real.Tasks.List(p.t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "next-"}))
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return listed.Msg.Tasks
+}
+
+// waited waits until the desk has said so many times that it waits for the plans, and then
+// for some more looks, and checks that it has not said it again.
+func (p *planner) waited(times int) {
+	p.t.Helper()
+	said := func() int { return strings.Count(p.logs.String(), "the model plans are heading to run out") }
+	eventually.Within(p.t, 30*time.Second, fmt.Sprintf("wait %d for the plans", times), func() error {
+		if said() < times {
+			return fmt.Errorf("the log says %s", p.logs)
+		}
+		return nil
+	})
+	p.chosen(len(p.choices()))
+	if got := said(); got != times {
+		p.t.Errorf("said %d times that it waits, want %d", got, times)
+	}
+}
+
+func TestDendenStartsNothingOfItsOwnWhileThePlansRunOut(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.used("claude-plan", "weekly", 60, 0)
+	// Used up until its reset, which an old reading tells as well.
+	p.used("codex-plan", "monthly", 80, 2*time.Hour)
+	p.plans(p.hub.Base)
+	p.waited(1)
+	if own := p.own(); len(own) != 0 {
+		t.Fatalf("asked for %v", own)
+	}
+
+	// The owner's request starts all the same.
+	p.hub.Comment(7, "/denden change -cap 5\nSay b.")
+	eventually.Within(t, 30*time.Second, "the owner's request to start", func() error {
+		_, err := p.tasks.Get(t.Context(), connect.NewRequest(&taskv1.GetRequest{Id: "ask-1"}))
+		return err
+	})
+
+	// One plan with room is enough. Nobody chooses yet.
+	p.used("codex-plan", "monthly", 10, 0)
+	eventually.Within(t, 30*time.Second, "a choice to be asked for", func() error {
+		if len(p.own()) == 0 {
+			return errors.New("not yet")
+		}
+		return nil
+	})
+
+	// The choice is made while both run out, so its change waits.
+	p.used("codex-plan", "monthly", 80, 0)
+	p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring")
+	p.waited(2)
+	if own := p.own(); len(own) != 1 {
+		t.Fatalf("asked for %v", own)
+	}
+
+	p.used("claude-plan", "weekly", 0, 0)
+	p.changes(1)
+}
+
+func TestTheLastChoiceStillLeadsToAProposalWhileNoNewOneIsAskedFor(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 3)
+	p.chooses(nil)
+	p.asks("wait", "")
+	stop := p.plans(p.hub.Base)
+	p.chosen(1)
+	stop()
+	// The next look finds that a proposal may be made, that main has moved, and that the plans
+	// are running out.
+	p.drop("wait")
+	p.used("claude-plan", "weekly", 60, 0)
+	p.hub.Commit("docs/a.md", "b\n")
+	p.later(time.Hour)
+	p.plans(p.hub.Base)
+	p.offered(1)
+	p.waited(1)
+}
+
+// unread is a server of which the readings cannot be read.
+type unread struct {
+	planv1connect.PlanServiceClient
+}
+
+func (unread) ListReadings(context.Context, *connect.Request[planv1.ListReadingsRequest]) (*connect.Response[planv1.ListReadingsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnavailable, errors.New("no readings"))
+}
+
+func TestAnOldOrUnreadableReadingHoldsNothingBack(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		ago      time.Duration
+		readings planv1connect.PlanServiceClient
+	}{
+		"old":        {ago: 2 * time.Hour},
+		"unreadable": {readings: unread{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := plan(t, 3)
+			p.readings = test.readings
+			p.used("claude-plan", "weekly", 60, test.ago)
+			p.used("codex-plan", "monthly", 80, 0)
+			p.chooses(func(string) *changev1.Developed { return opened(p.hub.Base, true) }, "Ring")
+			p.plans(p.hub.Base)
+			p.changes(1)
+		})
 	}
 }
 

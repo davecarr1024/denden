@@ -172,6 +172,32 @@ func TestTheOwnerIsAskedOnceAboutWhatTwoRepairsDidNotEnd(t *testing.T) {
 	asked(6, 2)
 }
 
+func TestAFindingIsGivenUpAlsoWhileThePlansRunOut(t *testing.T) {
+	t.Parallel()
+	p := plan(t, 9)
+	p.repairs(map[string]string{"a": failing("TestRing")}, true)
+	p.fails(1, "a")
+	p.plans(p.hub.Base)
+	for n := range 2 {
+		p.changes(n + 1)
+		p.ended()
+		if n == 1 {
+			p.used("claude-plan", "weekly", 60, 0)
+		}
+		p.fails(n+2, "a")
+		p.later(time.Hour)
+	}
+	eventually.Within(t, 30*time.Second, "the owner to be asked", func() error {
+		listed, err := p.real.Tasks.List(t.Context(), connect.NewRequest(&taskv1.ListRequest{Roots: true, IdPrefix: "unrepaired-"}))
+		if err == nil && len(listed.Msg.Tasks) != 1 {
+			err = fmt.Errorf("there are %v; the log says %s", listed.Msg.Tasks, p.logs)
+		}
+		return err
+	})
+	p.waited(1)
+	p.chosen(2)
+}
+
 func TestAFindingIsLeftAloneWhileItsRepairWaits(t *testing.T) {
 	t.Parallel()
 	p := plan(t, 9)

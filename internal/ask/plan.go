@@ -13,12 +13,14 @@ import (
 	"connectrpc.com/connect"
 
 	changev1 "github.com/davecarr1024/denden/gen/denden/change/v1"
+	planv1 "github.com/davecarr1024/denden/gen/denden/plan/v1"
 	planningv1 "github.com/davecarr1024/denden/gen/denden/planning/v1"
 	taskv1 "github.com/davecarr1024/denden/gen/denden/task/v1"
 	"github.com/davecarr1024/denden/gen/denden/task/v1/taskv1connect"
 	"github.com/davecarr1024/denden/internal/develop"
 	"github.com/davecarr1024/denden/internal/github"
 	"github.com/davecarr1024/denden/internal/planning"
+	"github.com/davecarr1024/denden/internal/plans"
 	"github.com/davecarr1024/denden/internal/propose"
 	"github.com/davecarr1024/denden/internal/publish"
 	"github.com/davecarr1024/denden/internal/task"
@@ -60,6 +62,29 @@ type planState struct {
 	refused string
 	// tasks are those of finished requests, as tasksOf keeps them.
 	tasks map[string][]*taskv1.Task
+	// short says that the last look at the plans found none with room.
+	short bool
+	// gaveUp is the hour in which findings were last given up during such a wait, as the name
+	// of a choice.
+	gaveUp string
+}
+
+// waitsForRoom reports whether Denden is to ask for no choice and start no chosen change,
+// because every plan with a reading is heading to run out or used up. It logs when it
+// begins to wait. Without any reading, also if none can be read, it does not.
+func (d Desk) waitsForRoom(ctx context.Context) bool {
+	ctx, cancel := context.WithTimeout(ctx, plansWait)
+	defer cancel()
+	short := false
+	listed, err := d.Plans.ListReadings(ctx, connect.NewRequest(&planv1.ListReadingsRequest{}))
+	if err == nil {
+		short = plans.Short(listed.Msg)
+	}
+	if short && !d.planned.short {
+		d.Log.InfoContext(ctx, "asks for no choice and starts no chosen change, because the model plans are heading to run out")
+	}
+	d.planned.short = short
+	return short
 }
 
 // tasksOf lists the tasks of a finished request, which no longer change, or remembers
@@ -107,9 +132,9 @@ func (d Desk) onHold(ctx context.Context, requests []*taskv1.Task) (map[string]b
 }
 
 // planNext starts what was chosen last, or has the next piece of work chosen, if a writer
-// is free, nothing that Denden chose goes on, and the project allows one more today. A held
-// request does not go on here. What to choose is a task's to say, and which provider
-// answers, and when, is the scheduler's.
+// is free, nothing that Denden chose goes on, the project allows one more today, and a model
+// plan has room. A held request does not go on here. What to choose is a task's to say, and
+// which provider answers, and when, is the scheduler's.
 //
 // A choice is named after its hour, so however often this is called, and by however many
 // desks, there is one in an hour, and those of a day can be looked up. A choice that found
@@ -165,6 +190,9 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 		// Main can move between a choice and its change, so a choice for an older main is
 		// started for a day. startChange looks up what it quotes in the newest one.
 		if (same || fresh) && returned(last, choice) && choice.Change != nil && d.planned.refused != last.Id {
+			if d.waitsForRoom(ctx) {
+				return nil // The choice is kept.
+			}
 			return d.startChange(ctx, last.Id, base, asked.Record, choice)
 		}
 		// A held choice has weighed nothing yet, and may not for long.
@@ -179,13 +207,23 @@ func (d Desk) planNext(ctx context.Context) (failed error) {
 	if full, err := d.full(ctx, made, key); err != nil || full {
 		return err
 	}
-	last = nil // A new choice weighs the plan, so nothing is proposed after the one before it.
+	waits := d.waitsForRoom(ctx)
+	if waits && d.planned.gaveUp == key {
+		return nil
+	}
+	if !waits {
+		last = nil // A new choice weighs the plan, so nothing is proposed after the one before it.
+	}
 	record, err := d.record(ctx, base, unfinished, held)
 	if err != nil {
 		return err
 	}
 	if err := d.giveUp(ctx, base, record, proposals > 0); err != nil {
 		return err
+	}
+	if waits { // The owner still hears of what repairs did not end, looked up once an hour.
+		d.planned.gaveUp = key
+		return nil
 	}
 	_, err = work.Submit(ctx, work.Client{Tasks: d.Tasks, CapMicrodollars: choiceCap * 1e6, Origin: byDenden}, key, planning.ChooseNext,
 		&planningv1.ChooseNextRequest{Repository: &changev1.Repository{Name: d.Hub.Repository, Commit: base}, Record: record})

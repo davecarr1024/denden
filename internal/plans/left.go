@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -48,6 +49,29 @@ func AtReset(window *planv1.Window, stopPercent int32, readAt, now time.Time) (l
 
 func hasReset(window *planv1.Window, now time.Time) bool {
 	return window.ResetsAt != nil && !window.ResetsAt.AsTime().After(now)
+}
+
+// Short reports whether every plan with a reading is used up or heading to run out before
+// a window of it resets, at its pace so far, and there is such a plan.
+//
+// A reading is made only when its plan is used. So an old one counts as room, or work that
+// waits for room could keep it old, unless it says that the plan is used up until a later
+// reset.
+func Short(listed *planv1.ListReadingsResponse) bool {
+	now := listed.ReadAt.AsTime()
+	hasRoom := func(r *planv1.Reading) bool {
+		recent := now.Sub(r.ReadAt.AsTime()) < readingage.Limit
+		return !slices.ContainsFunc(r.Windows, func(w *planv1.Window) bool {
+			usedUp := w.UsedPercent >= r.StopPercent
+			if !recent {
+				return usedUp && w.ResetsAt.AsTime().After(now)
+			}
+			left, _ := AtReset(w, r.StopPercent, r.ReadAt.AsTime(), now)
+			// A window that is used up can have exactly nothing left.
+			return left < 0 || left == 0 && usedUp
+		})
+	}
+	return len(listed.Readings) > 0 && !slices.ContainsFunc(listed.Readings, hasRoom)
 }
 
 // Recent returns, by plan, the readings that are not too old to go by.
