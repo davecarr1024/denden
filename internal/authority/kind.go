@@ -176,6 +176,10 @@ func (w Workers) refuseEffect(ctx context.Context, kind *Kind, shown http.Header
 	if attempt.State != taskv1.AttemptState_ATTEMPT_STATE_ACTIVE {
 		return errOver
 	}
+	if !contract.Takes(task.Contract, task.ContractVersion) {
+		// While servers are being replaced, another one may know it.
+		return connect.NewError(connect.CodeUnavailable, fmt.Errorf("this server does not know version %d of %s", task.ContractVersion, task.Contract))
+	}
 	if !contract.Permits(task.Contract, task.ContractVersion, effect) {
 		return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s does not declare %s", task.Contract, effect))
 	}

@@ -63,7 +63,7 @@ func TestAnEffectNeedsARunningAttemptThatDeclaresIt(t *testing.T) {
 	}{
 		"declared":                       {"worker", in("remember", 2), through},
 		"not declared":                   {"worker", in("compare", 2), refused},
-		"a version that nobody knows":    {"worker", in("newer", 2), refused},
+		"a version that nobody knows":    {"worker", in("newer", 2), connect.CodeUnavailable},
 		"an attempt that is over":        {"worker", in("remember", 1), gone},
 		"an attempt yet to come":         {"worker", in("remember", 3), gone},
 		"a task that is not there":       {"worker", in("none", 1), connect.CodeNotFound},

@@ -37,6 +37,9 @@ func (s *lessonShelf) PutVersion(_ context.Context, r *connect.Request[knowledge
 	if s.fails == "put" {
 		return nil, errShelf
 	}
+	if s.fails == "refused" {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("not declared"))
+	}
 	in := r.Msg
 	ref := &knowledgev1.Ref{Item: in.Item, Version: in.Replaces + 1}
 	s.items[in.Item] = append(s.items[in.Item], &knowledgev1.Version{Ref: ref, Value: in.Value, Source: in.Source, RecordedAt: timestamppb.New(lessonNow)})
@@ -199,6 +202,12 @@ func TestARepairOfAPublicChangeTeachesALesson(t *testing.T) {
 		if _, err := k.keep(t.Context(), nil, &changev1.KeepLessonsRequest{Task: "ask-3"}); !errors.As(err, &later) {
 			t.Error(fails, err)
 		}
+	}
+	// Nothing waits for a refusal to pass.
+	shelf.fails, tasks.away = "refused", false
+	var ended *work.Failure
+	if _, err := k.keep(t.Context(), nil, &changev1.KeepLessonsRequest{Task: "ask-3"}); !errors.As(err, &ended) || ended.Reason != taskv1.Reason_REASON_NOT_PERMITTED {
+		t.Error("refused", err)
 	}
 	Keeper(shelf, tasks, k.log)
 }

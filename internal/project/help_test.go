@@ -284,6 +284,8 @@ type ledger struct {
 	// failRead is the version whose read fails, -1 for none.
 	failRead int32
 	failPut  bool
+	// refusePut is how the server answers a task that may not write.
+	refusePut bool
 }
 
 func (l *ledger) GetVersion(_ context.Context, req *connect.Request[knowledgev1.GetVersionRequest]) (*connect.Response[knowledgev1.GetVersionResponse], error) {
@@ -301,6 +303,9 @@ func (l *ledger) GetVersion(_ context.Context, req *connect.Request[knowledgev1.
 }
 
 func (l *ledger) PutVersion(_ context.Context, req *connect.Request[knowledgev1.PutVersionRequest]) (*connect.Response[knowledgev1.PutVersionResponse], error) {
+	if l.refusePut {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("not declared"))
+	}
 	if l.failPut {
 		return nil, errors.New("a private response")
 	}
@@ -815,6 +820,15 @@ func TestAFailureLeavesTheRecordAsItWas(t *testing.T) {
 	var later *work.Postponement
 	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(3), Version: 1}); !errors.As(err, &later) {
 		t.Errorf("record: %v", err)
+	}
+
+	// Nothing waits for a refusal to pass.
+	refused := from(t, 1)
+	refused.refusePut = true
+	f.fail, r.items = "", refused
+	var ended *work.Failure
+	if _, err := r.record(t.Context(), nil, &reviewv1.RecordHelpRequest{Commit: sha(3), Version: 1}); !errors.As(err, &ended) || ended.Reason != taskv1.Reason_REASON_NOT_PERMITTED {
+		t.Errorf("refused: %v", err)
 	}
 }
 

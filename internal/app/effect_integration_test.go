@@ -63,13 +63,13 @@ func TestOnlyATaskThatDeclaresItWritesKnowledge(t *testing.T) {
 			if _, err := work.Submit(ctx, client, "extract", drift.ExtractFacts, &driftv1.ExtractFactsRequest{}); err != nil {
 				t.Fatal(err)
 			}
-			if err := <-declared; err != nil {
+			if err := next(ctx, t, declared); err != nil {
 				t.Errorf("a contract that declares it could not write: %v", err)
 			}
-			if err := <-undeclared; connect.CodeOf(err) != connect.CodePermissionDenied {
+			if err := next(ctx, t, undeclared); connect.CodeOf(err) != connect.CodePermissionDenied {
 				t.Errorf("a contract that does not declare it wrote: %v", err)
 			}
-			attempt := <-attempts
+			attempt := next(ctx, t, attempts)
 			if _, err := work.Await(ctx, client, remember); !errors.As(err, new(*work.Failure)) {
 				t.Errorf("the task ended with %v, want its failure", err)
 			}
@@ -78,4 +78,15 @@ func TestOnlyATaskThatDeclaresItWritesKnowledge(t *testing.T) {
 			}
 		})
 	}
+}
+
+// next waits for what an attempt sends, and no longer than ctx lasts.
+func next[T any](ctx context.Context, t *testing.T, sent <-chan T) (got T) {
+	t.Helper()
+	select {
+	case got = <-sent:
+	case <-ctx.Done():
+		t.Fatal("no attempt got so far")
+	}
+	return got
 }

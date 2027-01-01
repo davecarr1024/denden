@@ -695,8 +695,10 @@ takes over one worker can do the work of its kind, and no more:
   attempt's context its lease, the client sends that along, and the server looks the attempt up.
   So an implementation needs to do nothing for it, and one that does what its contract does not
   declare is refused, also in development. A service that comes later names the effect of its
-  calls in `effects`, in `internal/authority`, and has the same check. The check does not say
-  which item an attempt may write.
+  calls in `effects`, in `internal/authority`, and has the same check. A refusal does not
+  pass by itself, so a task that gets one fails and says so. The check is made
+  just before the write, so an attempt may still end in between. It does not say which item an
+  attempt may write.
 - Whoever shows the server's secret can do the work of all. That is how development works,
   where every worker has it, and also Claude as a reviewer or for comparing, which Den does not
   run. A worker of an earlier version still has it, and may finish.
