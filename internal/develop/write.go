@@ -458,7 +458,8 @@ docs/decisions.md, docs/design.md and docs/roadmap.md.
 }`
 )
 
-// guideFiles are shown to be read. One can be changed only if the request names it.
+// guideFiles are shown to be read. One can be changed only if the request permits
+// it, or, before a look-up or in a repair, if its text or patch names it.
 var guideFiles = []string{"AGENTS.md", "README.md", "docs/decisions.md", "docs/design.md", "docs/roadmap.md"}
 
 var fileWord = regexp.MustCompile(`[A-Za-z0-9_./-]+`)
@@ -496,6 +497,13 @@ func material(ctx context.Context, files *workspace.Workspace, head string, requ
 	names = slices.Compact(names)
 	if len(names) > fileLimit {
 		return nil, nil, nil
+	}
+	// After a look-up, a guide that is not permitted is only to be read, also if
+	// the request's text names it.
+	if len(lookAt) > 0 {
+		names = slices.DeleteFunc(names, func(name string) bool {
+			return slices.Contains(guideFiles, name) && !slices.Contains(request.GetMayChange(), name)
+		})
 	}
 	guides := map[string]string{}
 	facts["guides"] = guides
@@ -741,10 +749,10 @@ const lookLimit = 8
 
 // showable returns which of the files that a writer asks for it may be shown, in
 // the order named: a few files of the commit that it does not have yet, which the
-// second question has room for and may hold. A guide is not one: asking for it
-// would make it a file that may be changed. No more than fileLimit files are
-// read, however many are named. A read that fails is an error, because the file
-// may well be shown another time.
+// second question has room for and may hold. A guide is not one: every question
+// shows those that the commit has. No more than fileLimit files are read, however
+// many are named. A read that fails is an error, because the file may well be
+// shown another time.
 func (w Writer) showable(ctx context.Context, files *workspace.Workspace, head string, tree, need []string,
 	shown map[string]string, prompt string, facts map[string]any,
 ) ([]string, error) {

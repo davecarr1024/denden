@@ -132,7 +132,8 @@ directories declare, so that a new name does not clash with one. That list may b
 incomplete, and GitHub's check still decides.
 
 It can change the files that the request, its permissions, or the patch name, and add new
-ones, but not change a document that it was shown only as a guide. It deletes a file by giving it
+ones, but not change a document that it was shown only as a guide, as a second question shows every
+guide that the permissions do not name. It deletes a file by giving it
 empty contents. A file that an earlier patch deleted is not among those it is shown, because the
 patch holds all that was in it.
 
