@@ -122,6 +122,11 @@ cannot build, run, or look anything up, and cannot ask back.
   change, which tests show it, and which document describes it. Leave the way to the writer
   unless the plan prescribes one. Name a file only if you are sure of it. Ask for no more
   than the aim, and for the simplest thing that reaches it.
+  Only if Den by itself will show that it works, add to text one line, alone, that says
+  that a task of a contract that the change touches succeeds, or that a failure ends, in words
+  copied from the finding. None for a change of a test, page or document. The two forms:
+Shows: denden.change.v1.ChangeService.WriteChange succeeds
+Shows: "three or more words" ends
 %s- Also name in may_change every existing test that the change is likely to break. The
   writer refuses if one is missing. Never name a file in %s,
   and none of %s.
