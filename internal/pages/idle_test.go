@@ -222,8 +222,9 @@ func TestAnIdleWorldSaysThatAPlanOfTheWritersIsUsedUp(t *testing.T) {
 
 func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 	t.Parallel()
-	if daily := approval.Daily(denden.Project); daily != 3 {
-		t.Fatalf("the cases are for 3 changes a day, and the project allows %d", daily)
+	daily := approval.Daily(denden.Project)
+	if daily < 2 {
+		t.Fatalf("the cases are for at least 2 changes a day, and the project allows %d", daily)
 	}
 	const (
 		again  = "It may choose again within the hour when something new is on main."
@@ -237,6 +238,13 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 	ready.State = taskv1.State_STATE_READY
 	unread := madeChoice(t, "next-1", time.Hour, false)
 	unread.Outcome = nil
+	// The oldest of these leave the day first, and one more change left it already.
+	started := []*taskv1.Task{madeChange(t, "next-a-change", 23*time.Hour, 0), madeChange(t, "next-b-change", 25*time.Hour, 0)}
+	asked := []*taskv1.Task{madeChoice(t, "next-a", 20*time.Hour, false), madeChoice(t, "next-b", 2*time.Hour, false)}
+	for i := 1; i < daily; i++ {
+		started = append(started, madeChange(t, fmt.Sprintf("next-%d-change", i), time.Hour, 0))
+		asked = append(asked, madeChoice(t, fmt.Sprintf("next-%d", i), time.Hour, false))
+	}
 	for name, test := range map[string]struct {
 		chosen []*taskv1.Task
 		want   []string
@@ -254,17 +262,11 @@ func TestAnIdleWorldSaysWhatDendenChose(t *testing.T) {
 		"not ended": {[]*taskv1.Task{ready}, []string{"ago, has not ended."}},
 		"unread":    {[]*taskv1.Task{unread}, []string{"Its last choice was 1 h 0 min ago."}},
 		"as many changes as a day has": {
-			[]*taskv1.Task{
-				madeChange(t, "next-a-change", time.Hour, 0), madeChange(t, "next-b-change", 23*time.Hour, 0),
-				madeChange(t, "next-c-change", 2*time.Hour, 0), madeChange(t, "next-d-change", 25*time.Hour, 0),
-			},
-			[]string{"Denden started 3 changes", nextAt + "2026-12-27T13:00:00Z"},
+			started,
+			[]string{fmt.Sprintf("Denden started %d changes", daily), nextAt + "2026-12-27T13:00:00Z"},
 		},
 		"as many choices as a day has": {
-			[]*taskv1.Task{
-				madeChoice(t, "next-1", time.Hour, false), madeChoice(t, "next-2", 2*time.Hour, false),
-				madeChoice(t, "next-3", 3*time.Hour, false), madeChoice(t, "next-4", 20*time.Hour, false),
-			},
+			asked,
 			[]string{nextAt + "2026-12-27T16:00:00Z"},
 		},
 		"three wait": {
