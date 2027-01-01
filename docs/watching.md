@@ -380,6 +380,10 @@ Code: `internal/pages/static/world.js`, `internal/pages/static/world.css`.
   map is looked at closer. Without the plan the map is as if there were no body. A request that has
   ended and finds no room around the body leaves the map at once, unless something of it is
   selected.
+  **Each end has the title of its row beside it,** outward of the body, in at most three lines, cut
+  after a whole word. It has 12 pixels on the screen, 14 in a wide window, and at least 10.5 where the
+  map is drawn smaller. No request, end or other title lies under it, and one with no room at all
+  leaves its end the number. A tap on it is a tap on the end. Farther out the titles fade first.
   **The center and each end open in the inspector's panel.** An end shows its row and the requests
   that are not over and were chosen for it, each leading to its place on the map. The center shows
   the goal in the words of the roadmap, how many requests are not over, how many of those have no
@@ -862,16 +866,15 @@ title. Below the cells, one line counts all other requests that are not over, al
 or from the box, as *not matched to a row*, and leads to the world. It says so if the requests
 cannot be read. Without the rows, as for a reader, nothing is said of them.
 
-**The plan as a map,** at `/plan`, is a page that the world links to: a round cell for each
+**The plan as a map,** at `/plan`, is a page that the world's center leads to: a round cell for each
 row, in the order, with its number, its title and where it stands, in the same words. A cell with
 something under way has the outline of a live request, and any other a quieter one. The cells fill
 the window below the header, up to twelve without scrolling. A tap, a click or Enter opens a row
 in a panel, with what it opens for here, and Escape, going back, the close link or a second tap
 closes it. Below the cells stand the revisions that the two tables are from, which on a narrow
 screen give their room to an open panel. Without scripts it is a list of rows that open in place.
-*The plan* in the lower left corner of the world, and *The map of the plan* here, lead to it, and
-*Back to the world* leads back. On a narrow screen the link on the world is not there while the
-inspector is open, which takes that corner.
+*The whole plan* in the panel of the world's center, and *The map of the plan* here, lead to it, and
+*Back to the world* leads back.
 
 Code: `internal/pages/plan.go`, `internal/pages/planmap.go`, `internal/pages/planwork.go`, `internal/pages/static/plan.js`.
 

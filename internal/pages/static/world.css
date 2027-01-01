@@ -62,14 +62,19 @@ body:has(.world) { max-width: none; }
 .canvas .gone, .canvas .gone * { visibility: hidden; }
 .canvas .wires a.gone .hit { pointer-events: none; }
 /* Without the script the branches are a plain list of links. With it, each is a
-   field over its end, whose words are only read aloud. */
+   field over its end. The title of a row stands beside it, and all other words
+   are only read aloud. */
 .mapped .branches { margin: 0; padding: 0; list-style: none; }
 .mapped .branches a { position: absolute; z-index: 1; transform: translate(-50%, -50%); }
 .mapped .branches span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mapped .branches span.title { height: auto; overflow: visible; clip-path: none; white-space: normal; }
+/* Also for the copy that the script measures. A stem is drawn below it, and its
+   edge in the color of the ground keeps it readable where one passes. */
+.map .title { color: var(--ink); font: 600 12px/1.2 system-ui; overflow-wrap: break-word; text-wrap: balance; text-shadow: 0 0 1px #f8f9ee, 0 0 2px #f8f9ee, 0 0 2px #f8f9ee, 0 0 3px #f8f9ee; }
 /* That nothing runs, and why, stands in the upper part of the map, above the body.
-   It has all the room down to the body, whose reach follows from the width or the
+   It has all the room down to the body and the titles above it, whose reach follows from the width or the
    height of the map inside its padding, also on a short screen. */
-.mapped .idle { position: absolute; z-index: 2; top: 3.5rem; left: .6rem; right: .6rem; max-height: calc(50% - min(18vw, 18% - 1.1rem) - 3.75rem); overflow: auto; text-align: center; touch-action: pan-y; }
+.mapped .idle { position: absolute; z-index: 2; top: 3.5rem; left: .6rem; right: .6rem; max-height: calc(50% - min(18vw, 18% - 1.1rem) - 5.75rem); overflow: auto; text-align: center; touch-action: pan-y; }
 .mapped .idle p { margin: 0 0 .3rem; }
 /* Looked at closer, they are out of the way of the branches, and still read aloud. */
 .mapped .map:has(.viewport.closer) .idle:not(:focus-within) { opacity: 0; pointer-events: none; }
@@ -357,6 +362,9 @@ body:not(.old) .lit .halo::after { animation: breathe 3.6s ease-in-out infinite;
 .canvas.farther :is(.outlines, .project) path { vector-effect: non-scaling-stroke; stroke-width: calc(1.5px / var(--away)); }
 .canvas.farther .outlines path:is(.waits, .wrong) { stroke-width: calc(3.5px / (min(var(--scale, 1), 1) * var(--away))); }
 body:not(.old) .canvas.farther .outlines path.runs:not(.waits, .wrong) { stroke-width: calc(3px / (min(var(--scale, 1), 1) * var(--away))); }
+/* The titles of the rows go first, and only the numbers of the ends stay. */
+.canvas.farther .branches span.title { opacity: var(--titles); pointer-events: none; }
+.canvas.farther .branches a:focus-visible span.title { opacity: 1; }
 /* A name that the keyboard is on is seen. */
 .canvas.farther .region h2 > a:first-child:focus-visible, .canvas.farther .point:focus-within .select :is(strong, .sign) { opacity: 1; }
 .canvas.farther .point.asks .halo { scale: calc(1 / (min(var(--scale), 1) * var(--away))); }
@@ -458,11 +466,10 @@ html.mapped, .mapped body { height: 100vh; height: 100dvh; overflow: hidden; ove
   .mapped .key[open] .legend { max-height: min(60dvh, calc(100dvh - 15rem)); }
 }
 
-/* The links between the world and the plan stand in the same corner of both.
-   Over a map that fills the window, that is in the room beside the legend. */
+/* The link from the plan back to the world. */
 .to-plan a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; white-space: nowrap; }
-.mapped .to-plan, .planned .to-plan { position: absolute; z-index: 2; left: 7rem; bottom: .3rem; margin: 0; }
-.mapped .to-plan a, .planned .to-plan a { padding: 0 .8rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .4rem; font-size: .75rem; text-decoration: none; }
+.planned .to-plan { position: absolute; z-index: 2; left: 7rem; bottom: .3rem; margin: 0; }
+.planned .to-plan a { padding: 0 .8rem; background: var(--wall); border: 1px solid var(--edge); border-radius: .4rem; font-size: .75rem; text-decoration: none; }
 
 /* The map of the plan. Without the script it is a list whose rows open in place,
    and with it the cells fill the window below the bar. */
@@ -518,9 +525,6 @@ html.planned, .planned body { height: 100vh; height: 100dvh; overflow: hidden; o
   /* The map of the plan has no legend to leave room for, and beside that room
      the link back would lie under the control in the other corner. */
   .planned .to-plan { left: .6rem; }
-  /* The inspector takes the corner of the link to the plan. Above it, the link
-     would lie on the map. */
-  .mapped body:has(> aside:not(.closed)) .to-plan { visibility: hidden; }
 }
 
 /* Without the script, on a narrow screen the inspector and the legend stand below the map. */

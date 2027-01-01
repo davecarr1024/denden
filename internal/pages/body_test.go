@@ -46,7 +46,7 @@ func TestTheWorldHasABranchForEachRowOfTheOrder(t *testing.T) {
 		`<a href="/plan#row-2" data-number="2"><span>My five requests</span></a>`,
 		`<a href="/plan#row-3" data-number="3"><span>My stop</span></a>`,
 		`<h3>3. My stop</h3>`, `data-go="next-1-change"`,
-		`<a href="/plan#row-4" data-number="4" data-unknown="yes"><span>Only in the order: what is under way is not known</span></a>`,
+		`<a href="/plan#row-4" data-number="4" data-unknown="yes"><span>Only in the order</span><span>: what is under way is not known</span></a>`,
 		`<p>Not listed in where each piece stands.</p>`,
 		`data-root="next-1-change"`, `data-root="next-2-change"`,
 	)
@@ -86,7 +86,7 @@ func TestTheWorldSaysThatWhatIsUnderWayIsNotKnown(t *testing.T) {
 	t.Parallel()
 	for _, stands := range []string{"## Other\n", "## Where Each Piece Stands\n\nNothing.\n"} {
 		body := readWorld(t, pagesOfWork(planDocuments(t, planOrderText, stands), plannedWork{}), "ann")
-		shows(t, body, `data-number="1" data-unknown="yes"><span>What is in review: what is under way is not known</span>`)
+		shows(t, body, `data-number="1" data-unknown="yes"><span>What is in review</span><span>: what is under way is not known</span>`)
 	}
 	// Only the row that the table lacks is not known.
 	if body := worldRead(t, plannedWork{}, "ann"); strings.Count(body, "data-unknown") != 1 ||

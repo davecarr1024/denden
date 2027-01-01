@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -78,9 +79,19 @@ const (
 // there once arrived says so.
 func worldWithAPlan(t *testing.T, requests int) (string, *atomic.Bool) {
 	t.Helper()
+	titles := make([]string, 7)
+	for i := range titles {
+		titles[i] = fmt.Sprintf("A row of the plan %d", i+1)
+	}
+	return worldWithRows(t, titles, requests)
+}
+
+// worldWithRows is worldWithAPlan with rows of these titles.
+func worldWithRows(t *testing.T, titles []string, requests int) (string, *atomic.Bool) {
+	t.Helper()
 	order, stands := planOrderHead, planStandsHead
-	for i := range 7 {
-		order += fmt.Sprintf("| %d. A row of the plan %d | It delivers thing %d. | Try. |\n", i+1, i+1, i+1)
+	for i, title := range titles {
+		order += fmt.Sprintf("| %d. %s | It delivers thing %d. | Try. |\n", i+1, title, i+1)
 		stands += fmt.Sprintf("| %d. Row %d | | A step that is under way | |\n", i+1, i+1)
 	}
 	work := plannedWork{arrived: &atomic.Bool{}}
@@ -150,6 +161,115 @@ func bodyStays(t *testing.T, requests int, touch bool) {
 	arrived.Store(false)
 	w.Wait(`!document.querySelector(".region") && ` + alone)
 	stayed("after the last one ended")
+}
+
+// orderTitles are the titles of the rows of docs/roadmap.md.
+var orderTitles = []string{
+	"What is in review", "My five requests", "My stop", "States that are wrong",
+	"Updates without a gap", "Planning", "One owner for each kind of state",
+}
+
+// titlesSeen is JavaScript for whether each end has the whole of its title
+// beside it, seen in the window, large enough to read, and on no request, end,
+// other title or word that nothing runs.
+func titlesSeen() string {
+	return `(() => {
+		const want = ["` + strings.Join(orderTitles, `", "`) + `"];
+		const box = (n) => n.getBoundingClientRect();
+		const apart = (a, b) => a.right <= b.left + .5 || b.right <= a.left + .5 || a.bottom <= b.top + .5 || b.bottom <= a.top + .5;
+		const shown = [...document.querySelectorAll(".branches a[data-number] .title")];
+		const others = [...document.querySelectorAll(".core .end, .core .goal, .outlines path:not(.gone), .map .idle")].map(box);
+		const view = box(document.querySelector(".viewport"));
+		return shown.length === want.length && shown.every((title, i) => {
+			const a = box(title);
+			return title.textContent === want[i] && title.checkVisibility({opacityProperty: true}) &&
+				a.left >= Math.max(0, view.left) && a.right <= Math.min(innerWidth, view.right) &&
+				a.top >= Math.max(0, view.top) && a.bottom <= Math.min(innerHeight, view.bottom) &&
+				parseFloat(getComputedStyle(title).fontSize) * a.width / title.offsetWidth >= 10.45 &&
+				others.every((b) => apart(a, b)) && shown.slice(i + 1).every((other) => apart(a, box(other)));
+		});
+	})()`
+}
+
+func TestEachEndHasItsTitleBesideItOnAPhone(t *testing.T) {
+	t.Parallel()
+	for _, requests := range []int{0, 5, 11} {
+		titlesStand(t, requests, true)
+	}
+}
+
+func TestEachEndHasItsTitleBesideItOnADesktop(t *testing.T) {
+	t.Parallel()
+	for _, requests := range []int{0, 5, 11} {
+		titlesStand(t, requests, false)
+	}
+}
+
+// titlesStand reads the titles among so many requests, sees them go farther
+// out, and opens a row by its title.
+func titlesStand(t *testing.T, requests int, touch bool) {
+	t.Helper()
+	url, arrived := worldWithRows(t, orderTitles, requests)
+	arrived.Store(true)
+	w := watch(t, url)
+	if touch {
+		w.Phone(390, 844)
+	} else {
+		w.Resize(1440, 900)
+	}
+	seen := fmt.Sprintf(`document.querySelectorAll(".region.placed").length === %d && `, requests) +
+		titlesSeen() + " && " + rested
+	w.Wait(seen + ` && !document.querySelector(".to-plan")`)
+
+	w.Press("-")
+	w.Wait(farthestOut + ` && [...document.querySelectorAll(".branches .title")]` +
+		`.every((n) => getComputedStyle(n).opacity === "0") && [...document.querySelectorAll(".core text")]` +
+		`.filter((n) => n.checkVisibility({opacityProperty: true})).length === 7`)
+	w.Press("+")
+	w.Wait(`!document.querySelector(".canvas.farther") && ` + seen)
+
+	title := w.Middle(`.branches a[data-number="3"] .title`)
+	if touch {
+		w.Tap(title)
+	} else {
+		w.Click(title)
+	}
+	w.Wait(panelHas + `"3. My stop" && location.hash === "#plan:3"`)
+}
+
+func TestALongTitleIsCutAndMovesNothingElse(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat("word ", 39) + "words" // 200 characters.
+	titles := append([]string{long}, orderTitles[1:]...)
+	// Where the body, its ends and the other titles are.
+	const others = `JSON.stringify([...document.querySelectorAll(` +
+		`".core .goal, .core .end, .branches a:not([data-number='1']) .title")].map((n) => {
+			const box = n.getBoundingClientRect();
+			return [box.x, box.y, box.width, box.height].map(Math.round);
+		}))`
+	for _, touch := range []bool{true, false} {
+		look := func(titles []string, first string) string {
+			url, _ := worldWithRows(t, titles, 0)
+			w := watch(t, url)
+			if touch {
+				w.Phone(390, 844)
+			} else {
+				w.Resize(1440, 900)
+			}
+			w.Wait(`document.querySelectorAll(".branches .title").length === 7 && (() => {
+				const link = document.querySelector('.branches a[data-number="1"]');
+				const title = link.querySelector(".title");
+				return ` + first + `;
+			})() && ` + rested)
+			return browser.Eval[string](w.Tab, others)
+		}
+		short := look(orderTitles, `title.textContent === "What is in review"`)
+		cut := look(titles, `title.textContent.endsWith("word…") && link.getAttribute("aria-label") === "`+long+`" &&
+			title.offsetHeight <= 3 * 1.2 * parseFloat(getComputedStyle(title).fontSize) + 1`)
+		if cut != short {
+			t.Errorf("with touch %t, beside a long title the others are at %s, and else at %s", touch, cut, short)
+		}
+	}
 }
 
 // A hand opens an end and the center, goes from a row to its request and back,
