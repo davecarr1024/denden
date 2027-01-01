@@ -22,8 +22,9 @@ One that is done or refuted leaves this page.
 6. Check each finding against `main`. Many are wrong or already known.
 7. Send at most three on, write down the rest here, and tell me in a few lines what needs me.
 
-It is skipped when fewer than about ten changes have landed since the last one, except for step 5. Denden can take
-that step over in a [small part](requests/documents.txt): which documents contradict each other, or what landed.
+It is skipped when fewer than about ten changes have landed since the last one, except for step 5. Denden takes
+over a small part of that step, as one of the [questions of alignment](#questions-of-alignment): which documents
+contradict each other, or what landed. It repairs nothing.
 
 ## Principles Of Operation
 
@@ -80,7 +81,7 @@ is an opinion and no measurement.
 **Proposed, and not in force:** nine questions from my review of the architecture on 31 December 2026, which
 ask whether Denden is still the general system that I set out to build. They stand beside the five
 principles and are no rules of the project. A finding names its evidence, and says whether something is
-only missing or breaks the idea.
+only missing or breaks the idea. A tenth, the last row, asks about the documents.
 
 | What should hold | What a review asks |
 | --- | --- |
@@ -93,6 +94,7 @@ only missing or breaks the idea.
 | Resources are accounted for | Can I say what an accepted result used up? |
 | Applications are apart | Could another application use this machinery unchanged? |
 | Improvement is shown | Is it shown that an optimization helps, and weakens no guarantee? |
+| The documents keep up | Does one of `AGENTS.md`, `docs/decisions.md` and `docs/standing.md` contradict another, or the newest decision, or still call something open that the subjects show as landed? |
 
 *A first look by a session on 31 December 2026, at 4bd9d54, at the third question only:* the states of a task,
 the scheduler and the work package import no part of the application, and treat contracts, plans and origins as names

@@ -26,7 +26,7 @@ service UpkeepService {
   // buf:lint:ignore RPC_RESPONSE_STANDARD_NAME
   rpc GatherLandings(GatherLandingsRequest) returns (Landings) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_READ_NETWORK]
     };
   }
@@ -35,7 +35,7 @@ service UpkeepService {
   // buf:lint:ignore RPC_REQUEST_RESPONSE_UNIQUE
   rpc JudgeAlignment(JudgeAlignmentRequest) returns (Alignment) {
     option (denden.contract.v1.contract) = {
-      version: 1
+      version: 2
       effects: [EFFECT_SPEND_MONEY]
     };
   }
@@ -103,10 +103,15 @@ message Question {
   string asks = 2;
 }
 
-// ShownFile is how one file differs between the base and the head.
+// ShownFile is how one file differs between the base and the head. A document of the
+// project is also shown whole.
 message ShownFile {
   string path = 1;
+  // Empty for a document that does not differ.
   string difference = 2;
+  // The text of a document as it is at the head. Empty for any other file. It is not
+  // declared "optional", so that unfinished tasks of version 1 go on.
+  string whole = 3;
 }
 
 message JudgeAlignmentRequest {

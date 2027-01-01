@@ -53,7 +53,7 @@ var mapWords = map[string]string{
 	planning.WordChange.Name:            "Wording the request",
 	alignment.ReviewAlignment.Name:      "Asking whether the design still holds",
 	alignment.GatherLandings.Name:       "Gathering what landed",
-	alignment.JudgeAlignment.Name:       "Judging the nine questions",
+	alignment.JudgeAlignment.Name:       "Judging the questions of alignment",
 	alignment.CheckPieces.Name:          "Asking which pieces of the plan are there",
 	alignment.GatherPieces.Name:         "Gathering what shows each piece",
 	alignment.JudgePiece.Name:           "Judging one piece of the plan",
