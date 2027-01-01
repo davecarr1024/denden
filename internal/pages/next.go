@@ -5,7 +5,6 @@ package pages
 // there is no second list here.
 
 import (
-	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -16,9 +15,8 @@ const nextSection = "What Comes First"
 
 var numberedItem = regexp.MustCompile(`^[0-9]+\.\s`)
 
-// next reads what comes next.
-func (p pages) next(ctx context.Context) titledReading {
-	read := p.document(ctx, outsidePath)
+// nextFrom reads what comes next.
+func nextFrom(read projectDocument) titledReading {
 	if read.Problem != "" {
 		return titledReading{Problem: read.Problem}
 	}
