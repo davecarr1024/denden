@@ -30,7 +30,8 @@ room, the titles of work that is running are the last words to go. Zooming in is
 3. **Things stay where one knows them.** Cells keep their neighborhood and only make room for each other.
 4. **Movement always means something true.** What moves has a recorded reason.
 5. **What needs the owner is loud, and the rest is calm.**
-6. **It shows now, and no history.** When nothing runs it shows little, except what waits for the owner.
+6. **Jobs show now, and no history.** When nothing runs, little is there today, except what waits for the owner.
+   Once [projects](#zoomed-out-to-projects) have a body, that stays.
 7. **One learns to tell the kinds apart.** The same kind of work settles into the same posture. A faint tint
    of the inside follows from the mix of its tasks, such as warm for writing and cool for reviewing, and
    shifts as the work moves on. A new round visibly grows the body. All of it comes from the work itself, so a
@@ -107,21 +108,53 @@ selects the map as text.
 
 ## Zoomed Out To Projects
 
-*Decided on 1 January. The [map of the plan](watching.md) at `/plan` is not it: that is a page of its own, one step beside the world.*
+*Decided on 1 January. Nothing of this section runs yet, and it is a first design, kept loose until it has been used.
+[What a project is](v2.md#what-a-project-is) has its own home. The [map of the plan](watching.md) at `/plan` is not it:
+that is a page of its own, one step beside the world.*
 
-- **One smooth zoom.** Farther out, all cells of requests shrink to small parts and become part of one larger cell,
-  their project. Nothing is exchanged for another picture on the way, and zooming in leads back to the same requests.
+**A project is what should be true, and its jobs are what happens now.** The project is lasting: its goal, its plan
+and what was dropped. The jobs are a picture of this moment, and come and go around it.
+
+**The names:** a project has jobs, and a job has tasks. A *job* is the cell on the map, called a cell or a request
+on these pages so far. A *request* is only what a person asks for, and it starts a job.
+
+- **One smooth zoom,** from the steps of a job out to all projects. Farther out, all jobs shrink to small parts
+  of one larger cell, their project. Nothing is exchanged for another picture on the way, and zooming never moves
+  anything to another place.
 - **Every project is there,** each as a cell of its own, also when only one exists.
-- **The details of a project are reached from it:** its goals, how far it is, and links to what Den knows of its
-  state. The first idea is a click that opens the panel, as for a request. A tab for projects holds the same.
+- **A project has a body.** The goal is its center, each large part of the plan is a branch, and the pieces grow
+  outward on it, as the steps of a job do. The body is small and dense, lies still in the middle, and stays when
+  nothing runs.
+- **The jobs stand around the body,** near the branch that they serve, with a thin stem to it. The stem says what
+  a job was meant for, not what it achieved. A job whose target is not recorded says so, and nothing guesses one.
+- **A job that succeeds never marks a piece as done.** That is [judged on its own](v2.md#what-a-project-is), and the
+  map shows only what was recorded.
+- **No percentage, and no end.** A project may never be finished, and has to look right without that. Distance from
+  the center has no meaning of its own, and no piece gets a date that the plan doesn't have.
+- **What was dropped stays visible,** as the stub of a branch that grows dimmer over weeks. A tap says when, why, and
+  what replaced it. It is never shown as trouble.
+- **The panel holds the rest,** and a tab for projects holds the same: requirements, policies, invariants, decisions
+  and lessons. They have no place on the map, because any place would be invented.
+- **Levels:** the world, a project, a job, a task with its attempts, and at last the information itself. Each shows
+  what belongs to it, instead of the same things smaller.
+- **On a phone** jobs may become smaller to leave room for the body, as an experiment. Details go before sizes do.
 
-Not decided:
+**Where a step stands when branches join again.** Each step has one parent, the step that asked for it, and that
+alone gives it its place. Whatever else it was given is a thin line across. When such a line appears, only the
+nearest neighbors move. Laying out the whole graph again shows loops better, but moves steps far from where one
+knew them.
 
-- **How goals are drawn.** Shapes inside the project that stand for its goals, beside the cells at work, and
-  can be zoomed into, are one thought.
-- **The name for a cell.** It is called a cell or a request today. *Job* is proposed, so that a project has jobs
-  and a job has tasks. Until that is settled, nothing is renamed.
-- **What becomes of `/plan`** once the zoom leads to projects.
+**First one branch, as a trial:** *Updates without a gap* opens into its pieces, and the others stay folded. After a
+few days of use it is judged by more than speed, since noticing, knowing one's way around and enjoyment are aims too:
+
+- Can the owner say at a glance what runs and what waits, and what a running job is for?
+- Does the owner know where a branch is before looking, and notice something on the map first?
+- Is it still fun to leave open?
+
+It stops or changes when what waits for the owner is found more slowly than before, or when jobs are often read as
+belonging to the wrong branch.
+
+Not decided: **what becomes of `/plan`** once the zoom leads to projects. The idea is that it becomes the tab.
 
 ## Reaching In
 
@@ -145,7 +178,7 @@ this order, and [where things stand](standing.md) says how far each is:
    and then active cells breathe
 7. The bubble on each cell, first as a proposal that the owner answers
 8. The [zoom out to projects](#zoomed-out-to-projects), which goes before what is still open above: first the zoom
-   itself, then the panel and the tab
+   itself, then the body with one branch as a trial, then the panel and the tab
 
 It goes on in a lane of its own, [beside the rest of the plan](standing.md#what-comes-first).
 What comes later is under [ideas](ideas.md#the-world-as-a-place).
